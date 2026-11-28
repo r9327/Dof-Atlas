@@ -1,0 +1,64 @@
+name: PR 363 temporary read-only merge snapshot
+on:
+  push:
+    branches:
+      - integration/pr363-merge-snapshot
+    paths:
+      - .github/workflows/pr363-temporary-merge-snapshot.yml
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          sparse-checkout: .github/workflows
+      - name: Fetch exact read-only revisions
+        run: |
+          git fetch --no-tags --depth=1 --filter=blob:none origin 76c0008bdfcbb8dca3315121496e5e52388e0b9f 432650113141b26df897465f22ee40bc7f7e4a00 c14b0406e2243079768ed57c050a83b83869c5ff
+      - name: Export exact changed sources and bounded Python checkout
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, pathlib, subprocess
+          out = pathlib.Path("merge-snapshot")
+          out.mkdir()
+          refs = {
+              "base": "76c0008bdfcbb8dca3315121496e5e52388e0b9f",
+              "head": "432650113141b26df897465f22ee40bc7f7e4a00",
+              "main": "c14b0406e2243079768ed57c050a83b83869c5ff",
+          }
+          def run(*args):
+              return subprocess.check_output(["git", *args])
+          paths = run("diff", "--name-only", "-z", refs["base"], refs["head"]).decode().strip("\0").split("\0")
+          assert len(paths) == 85, len(paths)
+          manifest = {"refs": refs, "paths": paths, "blobs": {}}
+          for name, sha in refs.items():
+              listing = run("ls-tree", "-r", "-z", sha).split(b"\0")
+              tree = {}
+              for row in listing:
+                  if row:
+                      meta, filename = row.split(b"\t", 1)
+                      mode, kind, blob = meta.decode().split()
+                      if kind == "blob":
+                          tree[filename.decode()] = blob
+              selected = [p for p in paths if p in tree]
+              manifest["blobs"][name] = {p: tree.get(p) for p in paths}
+              with (out / (name + ".tar.gz")).open("wb") as dest:
+                  subprocess.run(["git", "archive", "--format=tar.gz", sha, "--", *selected], stdout=dest, check=True)
+              if name == "main":
+                  source = [p for p in tree if (p.endswith(".py") and (p.startswith(("app/", "tests/", "tools/", "scripts/")) or "/" not in p)) or p.startswith(".ai/") or ("/" not in p and p.endswith((".md", ".toml", ".ini", ".cfg", ".txt")))]
+                  assert 0 < len(source) < 5000, len(source)
+                  with (out / "main-python.tar.gz").open("wb") as dest:
+                      subprocess.run(["git", "archive", "--format=tar.gz", sha, "--", *source], stdout=dest, check=True)
+          (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr363-read-only-merge-snapshot
+          path: merge-snapshot/
+          retention-days: 1
+          if-no-files-found: error
