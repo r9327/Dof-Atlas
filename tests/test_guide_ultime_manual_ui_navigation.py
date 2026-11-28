@@ -882,13 +882,23 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             view.close()
 
-    def test_no_sommaire_widgets_remain_in_shared_reader(self) -> None:
-        _service, view = self._view()
+    def test_canonical_sommaire_is_lazy_and_navigates_to_selected_sheet(self) -> None:
+        service, view = self._view()
         try:
             self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
             self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
             self.assertFalse(hasattr(view, "summary_list"))
             self.assertIs(view.summary_button, view.reading_header.summary_button)
+            summary = view.reading_header.summary_panel
+            self.assertEqual(summary.count(), 0)
+            view.global_details_button.setChecked(True)
+            view.summary_button.setChecked(True)
+            self.assertEqual(summary.count(), len(service.cards))
+            self.assertTrue(summary.item(0).text().startswith("1. "))
+            self.assertGreaterEqual(summary.count(), 2)
+            summary.setCurrentRow(1)
+            self.assertEqual(view.view_index, 1)
+            self.assertEqual(view.page_jump.value(), 2)
         finally:
             view.close()
 

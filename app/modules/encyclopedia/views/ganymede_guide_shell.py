@@ -86,6 +86,7 @@ class GanymedeGuideShell(SharedGuideManualView):
         for widget in (
             self.global_progress_bar,
             self.preparation_bar,
+            self.reading_header.summary_bar,
             self.preparation_button,
             self.global_details_button,
             self.summary_button,
@@ -98,12 +99,14 @@ class GanymedeGuideShell(SharedGuideManualView):
         for progress in (
             self.global_progress_bar,
             self.preparation_bar,
+            self.reading_header.summary_bar,
         ):
             progress.setRange(0, 1)
             progress.setValue(0)
             progress.setAccessibleName("Progression indisponible : aucune route certifiée")
         self.global_progress_label.setText("—")
         self.preparation_progress_label.setText("—")
+        self.reading_header.summary_progress_label.setText("—")
 
     def _refresh_participants_panel(self) -> None:
         """No account/character lookup for a metadata-only container."""
@@ -255,6 +258,9 @@ class GanymedeGuideShell(SharedGuideManualView):
                     break
             self._preparation_tab_changed("À préparer")
             self.service.cards = ()
+            # Clear previous source titles even when the summary drawer is closed.
+            self.reading_header.set_summary_position(-1)
+            self.reading_header._refresh_summary_rows()
             self._clear_cards()
             # The validation host owns the temporary read-only check button,
             # so clearing cards alone would leave an orphaned widget visible.
