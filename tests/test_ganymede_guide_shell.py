@@ -185,7 +185,7 @@ class GanymedeGuideShellTests(unittest.TestCase):
         checks[0].click()
         self.assertTrue(checks[0].isChecked())
         self.assertFalse(hasattr(shell.service, "guide_progress"))
-        self.assertEqual(len(shell.findChildren(QToolButton, "GuideMetricDropdown")), 2)
+        self.assertEqual(len(shell.findChildren(QToolButton, "GuideMetricDropdown")), 3)
         # The second click collapses global details; a third click restores
         # the same nested preparation panel without losing its state.
         shell.global_details_button.click()

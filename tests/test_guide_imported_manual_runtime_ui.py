@@ -1010,7 +1010,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["item_id"], 44)
         self.assertEqual(rows[0]["quantity"], 8)
-        self.assertFalse(hasattr(reader, "summary_button"))
+        self.assertIs(reader.summary_button, reader.reading_header.summary_button)
 
         buttons = reader.preparation_panel.findChildren(
             QPushButton, "GuidePreparationItemCopy"

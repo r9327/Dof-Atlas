@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from app.ui.unity_skin import UNITY_PALETTE, unity_skin_stylesheet
 from app.ui.entity_link_roles import ENTITY_LINK_COLOR_ROLES, entity_link_colors
+from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX
 
 
 # One Unity visual language, shared by every Qt page. The remaining keys are
@@ -48,34 +49,8 @@ SPACING = {
     "SPACE_3XL": "24px",
 }
 
-# Indexed Qt layout metrics for the single Guide reading surface.
-# All sizes derive from the same Dev UI spacing tokens, not per-guide CSS.
-_GUIDE_SPACE_PX = {
-    key: int(value.removesuffix("px")) for key, value in SPACING.items()
-}
-GUIDE_READING_METRICS = {
-    "sheet_horizontal": _GUIDE_SPACE_PX["SPACE_LG"],
-    "sheet_vertical": _GUIDE_SPACE_PX["SPACE_MD"],
-    "sheet_spacing": _GUIDE_SPACE_PX["SPACE_SM"],
-    "section_horizontal": _GUIDE_SPACE_PX["SPACE_MD"],
-    "section_vertical": _GUIDE_SPACE_PX["SPACE_SM"],
-    "section_spacing": _GUIDE_SPACE_PX["SPACE_XS"],
-    "row_spacing": _GUIDE_SPACE_PX["SPACE_XS"],
-    "reading_gap": _GUIDE_SPACE_PX["SPACE_SM"],
-    # Shared thumbnail dimensions for original embedded guide media.
-    "source_image_max_width": 240,
-    "source_image_max_height": 160,
-    "source_quantity_width": 90,
-    # Indexed full-width source drawer: enough room to browse requirements,
-    # while retaining a scrollbar for unusually long preparation lists.
-    "source_drawer_max_height": 340,
-    "source_drawer_min_height": 280,
-    "source_drawer_compact_min_height": 156,
-    "normal_drawer_max_height": 210,
-    "normal_drawer_min_height": 126,
-    "zoom_dialog_width": 760,
-    "zoom_dialog_height": 540,
-}
+# Guide dimensions come from the canonical #365 index.
+GUIDE_READING_METRICS = UNITY_GUIDE_READING_METRICS_PX
 
 SIZES = {
     "RADIUS_XS": "4px",

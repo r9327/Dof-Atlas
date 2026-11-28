@@ -10,8 +10,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QCursor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QCursor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -42,9 +42,12 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 )
 from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
-    AtlasButton, AtlasGuideDisclosure, AtlasGuideCharacterButton, atlas_guide_arrow_icon,
+    AtlasButton, atlas_guide_arrow_icon,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
-    atlas_guide_character_icon, GUIDE_CHARACTER_BUTTON_PX, GUIDE_CHARACTER_ICON_PX,
+    AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
+    AtlasGuidePreparationPanel, atlas_preparation_copy_button,
+    atlas_guide_symbol_icon as _guide_symbol_icon,
+    _cached_atlas_guide_symbol_icon as _cached_guide_symbol_icon,
 )
 from app.ui.unity_skin import apply_unity_panel_shadow, sprite_icon_path
 from app.constants import DATA_DIR
@@ -128,113 +131,6 @@ _PREPARATION_QUANTITY_RE = re.compile(
     r"\bpr[ée]pare\s+(\d+)\s*[×x]\s*(.+?)(?:[.;]|$)",
     re.IGNORECASE,
 )
-
-
-def _guide_symbol_icon(
-    widget: QWidget, symbol: str, *, size: int = 18, color: str | None = None
-) -> QIcon:
-    """Share tiny semantic Qt icons instead of repainting one per row."""
-    # Retain the historical widget-taking API; this artwork is independent of
-    # widget identity and must not pin deleted QObjects in a global cache.
-    return _cached_guide_symbol_icon(symbol, size, color or PALETTE["TEXT_SOFT"])
-
-
-@lru_cache(maxsize=32)
-def _cached_guide_symbol_icon(symbol: str, size: int, color: str) -> QIcon:
-    """Build at most 32 lightweight icon rasters, on the Qt GUI thread."""
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.Antialiasing)
-    pen = QPen(QColor(color), 1.6)
-    pen.setCapStyle(Qt.RoundCap)
-    pen.setJoinStyle(Qt.RoundJoin)
-    painter.setPen(pen)
-    painter.setBrush(Qt.NoBrush)
-    if symbol == "target":
-        painter.drawEllipse(QPointF(9, 9), 5.3, 5.3)
-        painter.drawEllipse(QPointF(9, 9), 2.2, 2.2)
-        painter.drawLine(QPointF(9, 1), QPointF(9, 5))
-        painter.drawLine(QPointF(9, 13), QPointF(9, 17))
-        painter.drawLine(QPointF(1, 9), QPointF(5, 9))
-        painter.drawLine(QPointF(13, 9), QPointF(17, 9))
-    elif symbol == "cube":
-        painter.drawPolyline([QPointF(9, 2), QPointF(16, 5.5), QPointF(9, 9), QPointF(2, 5.5), QPointF(9, 2)])
-        painter.drawPolyline([QPointF(2, 5.5), QPointF(2, 13), QPointF(9, 17), QPointF(16, 13), QPointF(16, 5.5)])
-        painter.drawLine(QPointF(9, 9), QPointF(9, 17))
-    elif symbol == "trophy":
-        painter.drawRoundedRect(QRectF(5, 2, 8, 9), 2, 2)
-        painter.drawArc(QRectF(1.5, 2.5, 6.5, 8), 125 * 16, 205 * 16)
-        painter.drawArc(QRectF(10, 2.5, 6.5, 8), 210 * 16, 205 * 16)
-        painter.drawLine(QPointF(9, 11), QPointF(9, 15))
-        painter.drawLine(QPointF(5, 16), QPointF(13, 16))
-    elif symbol == "guide":
-        painter.drawPolyline([QPointF(9, 4), QPointF(6, 2.5), QPointF(2, 3.5), QPointF(2, 14), QPointF(6, 13), QPointF(9, 15)])
-        painter.drawPolyline([QPointF(9, 4), QPointF(12, 2.5), QPointF(16, 3.5), QPointF(16, 14), QPointF(12, 13), QPointF(9, 15)])
-        painter.drawLine(QPointF(9, 4), QPointF(9, 15))
-    elif symbol == "settings":
-        center = QPointF(size / 2, size / 2)
-        painter.drawEllipse(center, 3.0, 3.0)
-        painter.drawEllipse(center, 5.6, 5.6)
-        for dx, dy in ((0, -7), (0, 7), (-7, 0), (7, 0), (-5, -5), (5, 5), (-5, 5), (5, -5)):
-            start = QPointF(center.x() + dx * 0.72, center.y() + dy * 0.72)
-            end = QPointF(center.x() + dx, center.y() + dy)
-            painter.drawLine(start, end)
-    elif symbol == "map":
-        painter.drawPolyline(
-            [QPointF(2, 4), QPointF(6.5, 2), QPointF(11.5, 4), QPointF(16, 2)]
-        )
-        painter.drawPolyline(
-            [QPointF(2, 4), QPointF(2, 15), QPointF(6.5, 13), QPointF(11.5, 15), QPointF(16, 13), QPointF(16, 2)]
-        )
-        painter.drawLine(QPointF(6.5, 2), QPointF(6.5, 13))
-        painter.drawLine(QPointF(11.5, 4), QPointF(11.5, 15))
-    elif symbol == "location":
-        painter.drawEllipse(QPointF(9, 6.5), 4.2, 4.2)
-        painter.drawEllipse(QPointF(9, 6.5), 1.2, 1.2)
-        painter.drawLine(QPointF(6.2, 9.7), QPointF(9, 16))
-        painter.drawLine(QPointF(11.8, 9.7), QPointF(9, 16))
-    elif symbol == "zaap":
-        # Small cached portal/stone pictogram, drawn locally with the shared
-        # theme palette. No remote image, file scan or per-row paint job.
-        painter.drawEllipse(QRectF(3, 2, 12, 13))
-        painter.drawArc(QRectF(5.5, 4.5, 7, 8), 45 * 16, 270 * 16)
-        painter.drawLine(QPointF(5, 16), QPointF(13, 16))
-        painter.drawLine(QPointF(7, 12.5), QPointF(9, 7))
-        painter.drawLine(QPointF(9, 7), QPointF(11, 12.5))
-    elif symbol == "clipboard":
-        painter.drawRoundedRect(QRectF(3, 3, 12, 13), 1.5, 1.5)
-        painter.drawRoundedRect(QRectF(6, 1.5, 6, 4), 1.2, 1.2)
-        painter.drawLine(QPointF(6, 9), QPointF(12, 9))
-        painter.drawLine(QPointF(6, 12), QPointF(12, 12))
-    elif symbol == "people":
-        painter.drawEllipse(QPointF(6.2, 6), 2.6, 2.6)
-        painter.drawEllipse(QPointF(12.2, 7), 2.2, 2.2)
-        painter.drawArc(QRectF(1.5, 8.5, 9.5, 7), 20 * 16, 140 * 16)
-        painter.drawArc(QRectF(8, 10, 8, 5), 20 * 16, 140 * 16)
-    elif symbol == "summary":
-        for y in (4, 9, 14):
-            painter.drawEllipse(QPointF(3, y), 0.8, 0.8)
-            painter.drawLine(QPointF(6, y), QPointF(16, y))
-    elif symbol == "current":
-        painter.drawArc(QRectF(3, 3, 11, 11), 35 * 16, 285 * 16)
-        painter.drawLine(QPointF(3, 4), QPointF(3, 9))
-        painter.drawLine(QPointF(3, 4), QPointF(8, 4))
-    elif symbol == "lock":
-        painter.drawRoundedRect(QRectF(4, 8, 10, 8), 1.5, 1.5)
-        painter.drawArc(QRectF(6, 2, 6, 9), 0, 180 * 16)
-    elif symbol == "unlock":
-        painter.drawRoundedRect(QRectF(4, 8, 10, 8), 1.5, 1.5)
-        painter.drawArc(QRectF(8, 2, 6, 9), 0, 180 * 16)
-    elif symbol == "back":
-        painter.drawLine(QPointF(13, 9), QPointF(3, 9))
-        painter.drawLine(QPointF(8, 4), QPointF(3, 9))
-        painter.drawLine(QPointF(3, 9), QPointF(8, 14))
-    elif symbol == "check":
-        painter.drawLine(QPointF(3, 9), QPointF(7, 13))
-        painter.drawLine(QPointF(7, 13), QPointF(15, 4))
-    painter.end()
-    return QIcon(pixmap)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1631,32 +1527,14 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.scroll.setWidget(self.content)
         root.addWidget(self.scroll, 1)
 
-        nav = QFrame()
-        nav.setObjectName("GuideManualNav")
-        nav_layout = QHBoxLayout(nav)
-        nav_layout.setContentsMargins(8, 4, 8, 6)
-        nav_layout.setSpacing(8)
-        self.prev_button = QPushButton("Précédent")
-        self.prev_button.setObjectName("GuideManualPrev")
-        self.prev_button.setIcon(atlas_guide_arrow_icon("left"))
-        self.prev_button.setIconSize(QSize(14, 14))
+        nav = AtlasGuideReadingNav(self)
+        self.reading_nav = nav
+        self.prev_button = nav.previous_button
+        self.next_button = nav.next_button
+        self.validation_host = nav.validation_host
+        self.validation_layout = nav.validation_layout
         self.prev_button.clicked.connect(lambda: self.navigate_relative(-1))
-        nav_layout.addWidget(self.prev_button)
-        nav_layout.addStretch(1)
-        self.validation_host = QFrame()
-        self.validation_host.setObjectName("GuideManualValidationHost")
-        self.validation_layout = QHBoxLayout(self.validation_host)
-        self.validation_layout.setContentsMargins(0, 0, 0, 0)
-        self.validation_layout.setSpacing(0)
-        nav_layout.addWidget(self.validation_host)
-        nav_layout.addStretch(1)
-        self.next_button = QPushButton("Suivant")
-        self.next_button.setObjectName("GuideManualNextButton")
-        self.next_button.setIcon(atlas_guide_arrow_icon("right"))
-        self.next_button.setIconSize(QSize(14, 14))
         self.next_button.clicked.connect(lambda: self.navigate_relative(1))
-        nav_layout.addWidget(self.next_button)
-        apply_unity_panel_shadow(nav, blur=14, vertical=3)
         root.addWidget(nav)
 
         self.progress_details = QLabel()
@@ -1665,158 +1543,46 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.position_label.setVisible(False)
 
     def _build_compact_header(self, root: QVBoxLayout) -> None:
-        """One global progress bar and one indexed À préparer panel."""
-        header = QFrame()
-        header.setObjectName("GuideCompactHeader")
-        outer = QHBoxLayout(header)
-        outer.setContentsMargins(10, 6, 10, 7)
-        outer.setSpacing(10)
-
-        right = QVBoxLayout()
-        right.setSpacing(6)
-        outer.addLayout(right, 1)
-        self.progress_donut = AtlasGuideProgressDonut()
-        self.progress_donut.hide()
-        self.donut_count_label = QLabel()
-        self.donut_count_label.hide()
-        self.global_progress_bar = QProgressBar()
-        self.global_progress_bar.setObjectName("GuideGlobalProgress")
-        self.global_progress_bar.setRange(0, 100)
-        self.global_progress_bar.setTextVisible(False)
-        self.global_progress_bar.setFixedHeight(11)
-        self.global_progress_label = QLabel("—")
-        self.global_progress_label.setObjectName("GuideCompactMetricValue")
-        self._metric_columns: dict[str, QVBoxLayout] = {}
-
-        # Row 1: active guide, instant sheet selector and compact commands.
-        title_row = QHBoxLayout()
-        title_row.setSpacing(6)
-        self.guide_button = AtlasButton("")
-        self.guide_button.setIcon(atlas_guide_arrow_icon("left"))
-        self.guide_button.setIconSize(QSize(14, 14))
-        self.guide_button.setObjectName("GuideManualGuideButton")
-        self.guide_button.setToolTip("Revenir à la fiche actuelle, puis au catalogue des guides")
-        self.guide_button.setAccessibleName("Fiche actuelle ou catalogue des guides")
-        self.guide_button.setMaximumWidth(35)
-        self.guide_button.clicked.connect(
-            lambda _checked=False: self._guide_button_clicked()
+        guide_data = getattr(self.service, "guide", None)
+        title = self._guide_title()
+        header = AtlasGuideReadingHeader(
+            title, image_path=getattr(self.service, "image_path", None) or getattr(guide_data, "image_path", None),
+            category="dofus" if "dofus" in title.casefold() else "guide",
         )
-        # Keep the back action available beside the sheet title, outside
-        # the three-row compact progress header agreed with the user.
-        guide_icon = QLabel()
-        guide_icon.setObjectName("GuideCompactTitleIcon")
-        guide_symbol = "trophy" if "succès" in self._guide_title().casefold() else "guide"
-        guide_icon.setPixmap(_guide_symbol_icon(guide_icon, guide_symbol, size=16).pixmap(16, 16))
-        guide_icon.setFixedSize(32, 32)
-        self.guide_icon_label = guide_icon
-        title_row.addWidget(guide_icon)
-        self.guide_title_label = QLabel(self._guide_title())
-        self.guide_title_label.setObjectName("GuideCompactTitle")
-        self.guide_title_label.setMinimumWidth(0)
-        self.guide_title_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.guide_title_label.setToolTip(self._guide_title())
-        title_row.addWidget(self.guide_title_label, 1)
-
-        # The sheet selector lives beside its stage title, not here.
+        self.reading_header = header
+        header.set_summary_provider(lambda: tuple(
+            re.sub(r"^Step (?=\d+\b)", "Étape ",
+                   str(card.get("manual_title") or card.get("destination") or "Fiche").strip())
+            for card in self.service.cards
+        ))
+        header.summaryRequested.connect(self._show_index)
+        self.global_progress_bar = header.global_progress_bar
+        self.global_progress_label = header.global_progress_label
+        self.guide_icon_label = header.guide_icon_label
+        self.guide_title_label = header.guide_title_label
+        self.global_details_button = header.global_details_button
+        self.global_details_panel = header.global_details_panel
+        self.global_details_rows = header.global_details_rows
+        self.global_details_layout = header.global_details_layout
+        self.preparation_button = header.preparation_button
+        self.preparation_bar = header.preparation_bar
+        self.preparation_progress_label = header.preparation_progress_label
+        self.summary_button = header.summary_button
+        self._metric_columns = {"Préparation": header.preparation_drawer}
+        self._metric_caption_labels = {"Préparation": header.preparation_caption}
+        self._compact_title_row = header.title_row
+        self._header_content_layout = header.content_layout
+        self.participants_button = header.participants_button
+        self.participants_panel = header.participants_panel
+        self.participants_layout = header.participants_layout
+        self.global_details_button.toggled.connect(self._global_details_toggled)
+        self.progress_donut = AtlasGuideProgressDonut(self)
+        self.progress_donut.hide()
+        self.donut_count_label = QLabel(self)
+        self.donut_count_label.hide()
         self.nav_page_label = QLabel(self)
         self.nav_page_label.setObjectName("GuideManualNavPage")
-        self.nav_page_label.setVisible(False)
-        self.overlay_button = QToolButton()
-        self.overlay_button.setObjectName("GuideCompactOverlayButton")
-        self.overlay_button.setIcon(_guide_symbol_icon(self.overlay_button, "map"))
-        self.overlay_button.setIconSize(QSize(16, 16))
-        self.overlay_button.setToolTip("Overlay indisponible dans ce runtime")
-        self.overlay_button.setAccessibleName("Overlay")
-        self.overlay_button.setEnabled(False)
-        title_row.addWidget(self.overlay_button)
-        right.addLayout(title_row)
-        self._compact_title_row = title_row
-
-        overall_caption = QHBoxLayout()
-        overall_title = QLabel("Progression globale")
-        overall_title.setObjectName("GuideGlobalProgressTitle")
-        overall_caption.addWidget(overall_title)
-        self.global_details_button = AtlasGuideDisclosure()
-        self.global_details_button.setFixedSize(18, 18)
-        self.global_details_button.setCursor(Qt.PointingHandCursor)
-        self.global_details_button.setToolTip("Afficher la progression et les préparatifs")
-        self.global_details_button.setAccessibleName("Déplier la progression globale")
-        overall_caption.addWidget(self.global_details_button, 0, Qt.AlignVCenter)
-        overall_caption.addStretch(1)
-        overall_caption.addWidget(self.global_progress_label)
-
-        # One main progress metric. Preparation belongs INSIDE its disclosure,
-        # not in a second column outside the global panel.
-        global_metric = QVBoxLayout()
-        global_metric.setSpacing(2)
-        global_metric.addLayout(overall_caption)
-        global_metric.addWidget(self.global_progress_bar)
-        right.addLayout(global_metric)
-
-        self.global_details_panel = QFrame()
-        self.global_details_panel.setObjectName("GuideGlobalDetailsPanel")
-        global_details_content = QVBoxLayout(self.global_details_panel)
-        global_details_content.setContentsMargins(10, 8, 10, 9)
-        global_details_content.setSpacing(GUIDE_READING_METRICS["row_spacing"])
-
-        # Per-character rows are refreshed independently: never clear the
-        # preparation progress and its own expandable drawer on refresh.
-        self.global_details_rows = QWidget()
-        self.global_details_rows.setObjectName("GuideGlobalCharacterProgress")
-        self.global_details_layout = QVBoxLayout(self.global_details_rows)
-        self.global_details_layout.setContentsMargins(0, 0, 0, 0)
-        self.global_details_layout.setSpacing(GUIDE_READING_METRICS["row_spacing"])
-        global_details_content.addWidget(self.global_details_rows)
-
-        self._metric_caption_labels: dict[str, QLabel] = {}
-        preparation_metric = QVBoxLayout()
-        preparation_metric.setSpacing(2)
-
-        caption = QHBoxLayout()
-        caption.setSpacing(4)
-        icon = QLabel()
-        icon.setObjectName("GuideCompactMetricIconCube")
-        icon.setPixmap(
-            _guide_symbol_icon(icon, "cube", size=16, color=PALETTE["GREEN"]).pixmap(16, 16)
-        )
-        icon.setFixedSize(16, 16)
-        caption.addWidget(icon)
-        caption_label = QLabel("À préparer")
-        caption_label.setToolTip("Préparation")
-        caption_label.setMinimumWidth(0)
-        self._metric_caption_labels["Préparation"] = caption_label
-        caption.addWidget(caption_label)
-        caption.addStretch(1)
-        self.preparation_progress_label = QLabel("—")
-        self.preparation_progress_label.setObjectName("GuideCompactMetricValue")
-        caption.addWidget(self.preparation_progress_label)
-
-        self.preparation_button = AtlasGuideDisclosure()
-        self.preparation_button.setFixedSize(18, 18)
-        self.preparation_button.setCursor(Qt.PointingHandCursor)
-        self.preparation_button.setToolTip("Ouvrir Préparation")
-        self.preparation_button.setAccessibleName("Afficher Préparation")
-        caption.insertWidget(2, self.preparation_button, 0, Qt.AlignVCenter)
-        preparation_metric.addLayout(caption)
-
-        self.preparation_bar = QProgressBar()
-        self.preparation_bar.setObjectName("GuideCompactPreparationProgress")
-        self.preparation_bar.setTextVisible(False)
-        self.preparation_bar.setFixedHeight(7)
-        preparation_metric.addWidget(self.preparation_bar)
-
-        drawer_column = QVBoxLayout()
-        drawer_column.setContentsMargins(0, 0, 0, 0)
-        self._metric_columns = {"Préparation": drawer_column}
-        preparation_metric.addLayout(drawer_column)
-        global_details_content.addLayout(preparation_metric)
-
-        self.global_details_panel.setVisible(False)
-        self.global_details_button.toggled.connect(self._global_details_toggled)
-        right.addWidget(self.global_details_panel)
-        self._header_content_layout = right
-
-        apply_unity_panel_shadow(header, blur=18, vertical=4)
+        self.nav_page_label.hide()
         root.addWidget(header)
 
     def _global_details_toggled(self, opened: bool) -> None:
@@ -1861,25 +1627,24 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.global_details_layout.addWidget(label)
 
     def _build_preparation_panel(self, root: QVBoxLayout) -> None:
-        self.preparation_button.toggled.connect(self._preparation_toggled)
-
-        self.preparation_panel = QFrame()
-        self.preparation_panel.setObjectName("GuidePreparationPanel")
-        panel_layout = QVBoxLayout(self.preparation_panel)
-        panel_layout.setContentsMargins(10, 8, 10, 9)
-        panel_layout.setSpacing(7)
-        # Two actual tabs, sharing the indexed Unity selection style.
-        # Prerequisites must not be mixed into the materials list.
-        # Keep materials as the default for existing playable guides.
-        # A metadata-only preview may explicitly select prerequisites.
+        panel = AtlasGuidePreparationPanel(("Métiers", "Potions", "Pierres d'âme", "Clefs", "Objets"))
+        self.preparation_panel = panel
+        self.preparation_filter = panel.category_filter
+        self.preparation_filter_host = self.preparation_filter
+        self.preparation_scroll = panel.scroll
+        self.preparation_content = panel.content
+        self.preparation_rows_layout = panel.rows_layout
+        self.preparation_rows_layout.setSizeConstraint(QLayout.SetMinimumSize)
+        self.preparation_scroll.setMinimumHeight(GUIDE_READING_METRICS["normal_drawer_min_height"])
+        self.preparation_scroll.setMaximumHeight(GUIDE_READING_METRICS["normal_drawer_max_height"])
+        # Source prerequisites remain separate from material preparation.
         self._preparation_tab = "À préparer"
         self._source_prerequisites_defaulted = False
         self.preparation_tab_group = QButtonGroup(self)
         self.preparation_tab_group.setExclusive(True)
         tab_row = QHBoxLayout()
-        tab_row.setSpacing(5)
         for tab in ("Prérequis", "À préparer"):
-            button = QPushButton(tab)
+            button = AtlasButton(tab, size="compact")
             button.setObjectName("GuidePreparationModeTab")
             button.setCheckable(True)
             button.setChecked(tab == self._preparation_tab)
@@ -1890,57 +1655,13 @@ class SharedGuideManualView(GuideUltimeManualView):
             )
             tab_row.addWidget(button)
         tab_row.addStretch(1)
-        panel_layout.addLayout(tab_row)
+        panel.layout().insertLayout(0, tab_row)
+        self.preparation_filter.currentTextChanged.connect(self._render_preparation)
+        self.reading_header.attach_preparation(panel)
+        self.preparation_button.toggled.connect(self._preparation_toggled)
 
-        self.preparation_filter_host = QFrame()
-        self.preparation_filter_host.setObjectName("GuidePreparationFilterHost")
-        # Indexed Dev UI buttons wrap inside the half-width progress column.
-        filters = QGridLayout(self.preparation_filter_host)
-        filters.setContentsMargins(0, 0, 0, 0)
-        filters.setHorizontalSpacing(5)
-        filters.setVerticalSpacing(5)
-        self._preparation_filters_layout = filters
-        self.preparation_filter_group = QButtonGroup(self)
-        self.preparation_filter_group.setExclusive(True)
-        for label in ("Tout", "Métiers", "Potions", "Pierres d'âme", "Clefs", "Objets"):
-            self._add_preparation_filter(label)
-        self.preparation_filter_host.show()
-        panel_layout.addWidget(self.preparation_filter_host)
-
-        self.preparation_scroll = QScrollArea()
-        self.preparation_scroll.setObjectName("GuidePreparationScroll")
-        self.preparation_scroll.setWidgetResizable(True)
-        self.preparation_scroll.setFrameShape(QFrame.NoFrame)
-        self.preparation_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.preparation_scroll.setMinimumHeight(126)
-        self.preparation_scroll.setMaximumHeight(210)
-        self.preparation_content = QWidget()
-        self.preparation_content.setObjectName("GuidePreparationContent")
-        self.preparation_rows_layout = QVBoxLayout(self.preparation_content)
-        # Keep each real row's minimum size even when more items fit than
-        # the visible drawer. The Qt scroll area, not the rows, must scroll.
-        self.preparation_rows_layout.setSizeConstraint(QLayout.SetMinimumSize)
-        self.preparation_rows_layout.setContentsMargins(0, 0, 0, 0)
-        self.preparation_rows_layout.setSpacing(GUIDE_READING_METRICS["row_spacing"])
-        self.preparation_scroll.setWidget(self.preparation_content)
-        panel_layout.addWidget(self.preparation_scroll)
-        self.preparation_panel.setVisible(False)
-        apply_unity_panel_shadow(self.preparation_panel, blur=16, vertical=4)
-        # The sole drawer remains aligned with its preparation bar.
-        self._metric_columns["Préparation"].addWidget(self.preparation_panel)
-
-    def _add_preparation_filter(self, label: str) -> None:
-        button = QPushButton(label)
-        button.setObjectName("GuidePreparationFilter")
-        button.setCheckable(True)
-        button.setProperty("filterKey", label)
-        button.setChecked(label == "Tout")
-        self.preparation_filter_group.addButton(button)
-        button.clicked.connect(
-            lambda _checked=False, value=label: self._render_preparation(value)
-        )
-        index = len(self.preparation_filter_group.buttons()) - 1
-        self._preparation_filters_layout.addWidget(button, index // 3, index % 3)
+    def _selected_preparation_filter(self) -> str:
+        return self.preparation_filter.currentText() or "Tout"
 
     def _ensure_preparation_filters(self) -> None:
         from app.modules.encyclopedia.services.guide_preparation_model import category_for
@@ -1961,38 +1682,21 @@ class SharedGuideManualView(GuideUltimeManualView):
                 for row in global_source_material_rows(self.service.cards)
             )
         existing = {
-            str(button.property("filterKey"))
-            for button in self.preparation_filter_group.buttons()
+            self.preparation_filter.itemText(index)
+            for index in range(self.preparation_filter.count())
         }
         for category in sorted(categories - existing):
-            self._add_preparation_filter(category)
+            self.preparation_filter.addItem(category)
 
     def _build_sheet_header(self, root: QVBoxLayout) -> None:
-        header = QFrame()
-        header.setObjectName("GuideSheetHeader")
-        layout = QVBoxLayout(header)
-        layout.setContentsMargins(10, 7, 10, 7)
-        layout.setSpacing(6)
-        top = QHBoxLayout()
-        top.setSpacing(7)
-        top.addWidget(self.guide_button, 0, Qt.AlignVCenter)
-        labels = QVBoxLayout()
-        labels.setSpacing(1)
-        self.sheet_meta_label = QLabel()
-        self.sheet_meta_label.setObjectName("GuideSheetMeta")
-        labels.addWidget(self.sheet_meta_label)
-        self.sheet_title_label = QLabel()
-        self.sheet_title_label.setObjectName("GuideSheetTitle")
-        self.sheet_title_label.setWordWrap(True)
-        labels.addWidget(self.sheet_title_label)
-        top.addLayout(labels, 1)
-        self.page_jump = QSpinBox()
-        self.page_jump.setObjectName("GuideCompactPageJump")
-        self.page_jump.setRange(1, max(1, len(self.service.cards)))
-        self.page_jump.setSuffix(f" / {len(self.service.cards)}")
-        self.page_jump.setMaximumWidth(110)
-        self.page_jump.setToolTip("Ouvrir directement la fiche sélectionnée")
-        self.page_jump.setAccessibleName("Sélectionner la fiche du guide")
+        header = AtlasGuideSheetHeader(total=len(self.service.cards))
+        self.sheet_header = header
+        self.guide_button = header.back_button
+        self.guide_button.clicked.connect(lambda _checked=False: self._guide_button_clicked())
+        self.sheet_title_label = header.title_label
+        self.sheet_meta_label = QLabel(self)
+        self.sheet_meta_label.hide()
+        self.page_jump = header.page_jump
         self.page_jump.valueChanged.connect(
             lambda value: (
                 self._show_reading_page(value - 1)
@@ -2000,42 +1704,7 @@ class SharedGuideManualView(GuideUltimeManualView):
                 else self._show_index(value - 1)
             )
         )
-        top.addWidget(self.page_jump, 0, Qt.AlignTop)
-        self.participants_button = AtlasGuideCharacterButton()
-        self.participants_button.setObjectName("GuideParticipantsButton")
-        self.participants_button.setText("")
-        character_icon = atlas_guide_character_icon(GUIDE_CHARACTER_ICON_PX)
-        if character_icon.isNull():
-            character_icon = _guide_symbol_icon(self.participants_button, "people")
-        self.participants_button.setIcon(character_icon)
-        self.participants_button.setToolButtonStyle(Qt.ToolButtonIconOnly)
-        self.participants_button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        self.participants_button.setFixedSize(
-            GUIDE_CHARACTER_BUTTON_PX, GUIDE_CHARACTER_BUTTON_PX
-        )
-        self.participants_button.setIconSize(QSize(
-            GUIDE_CHARACTER_ICON_PX, GUIDE_CHARACTER_ICON_PX
-        ))
-        self.participants_button.setCheckable(True)
-        self.participants_button.setCursor(Qt.PointingHandCursor)
-        # The shared character selector stays on the compact title row.
-        self._compact_title_row.addWidget(self.participants_button, 0, Qt.AlignVCenter)
-        layout.addLayout(top)
-
-        self.participants_panel = QFrame()
-        self.participants_panel.setObjectName("GuideParticipantsPanel")
-        self.participants_layout = QHBoxLayout(self.participants_panel)
-        self.participants_layout.setContentsMargins(7, 5, 7, 5)
-        self.participants_layout.setSpacing(5)
-        self.participants_panel.setVisible(False)
-        self.participants_button.toggled.connect(self.participants_panel.setVisible)
-        # Characters expand below the guide title, above global progress.
-        self._header_content_layout.insertWidget(1, self.participants_panel)
-
-        apply_unity_panel_shadow(header, blur=15, vertical=3)
         root.addWidget(header)
-        # Ganymede metadata shells override participant refresh; apply the
-        # universal compact geometry even before any guide is loaded.
         self._sync_compact_action_labels()
         self._refresh_participants_panel()
 
@@ -2179,9 +1848,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             if button is None:
                 continue
             progress = self._participant_progress(character.key)
-            if button.progress != progress:
-                button.progress = progress
-                button.update()
+            button.set_percent(progress)
             class_label = str(button.property("guideClassLabel") or "")
             button.setToolTip(self._participant_tooltip(character, class_label, progress))
 
@@ -2220,10 +1887,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         if self.preparation_panel.isVisible():
             if not self._preparation_loaded:
                 self._load_preparation_needs()
-            checked = self.preparation_filter_group.checkedButton()
-            self._render_preparation(
-                str(checked.property("filterKey") if checked else "Tout")
-            )
+            self._render_preparation(self._selected_preparation_filter())
 
     def _preparation_toggled(self, opened: bool) -> None:
         if opened:
@@ -2256,10 +1920,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             return
         if not self._preparation_loaded:
             self._load_preparation_needs()
-        checked = self.preparation_filter_group.checkedButton()
-        self._render_preparation(
-            str(checked.property("filterKey") if checked is not None else "Tout")
-        )
+        self._render_preparation(self._selected_preparation_filter())
 
     def _progress_participant_keys(self) -> tuple[str, ...]:
         # A global character is a browsing context, never implicit consent to
@@ -2524,10 +2185,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             # Source routes may be revoked after a preparation row was painted.
             # Never bypass the independent authorization through the raw
             # multi-character GuideProgressService batch API.
-            checked_button = self.preparation_filter_group.checkedButton()
-            selected_filter = str(
-                checked_button.property("filterKey") if checked_button is not None else "Tout"
-            )
+            selected_filter = self._selected_preparation_filter()
             self._render_preparation(selected_filter)
             self._update_preparation_progress()
             return
@@ -2554,10 +2212,7 @@ class SharedGuideManualView(GuideUltimeManualView):
                 "Sauvegarde atomique multi-personnages indisponible."
             )
             return
-        checked_button = self.preparation_filter_group.checkedButton()
-        current_filter = str(
-            checked_button.property("filterKey") if checked_button is not None else "Tout"
-        )
+        current_filter = self._selected_preparation_filter()
         self._render_preparation(current_filter)
         self._update_preparation_progress()
 
@@ -2615,10 +2270,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.validation_host.setToolTip(
                 "Préparation modifiée ailleurs ; quantités actualisées."
             )
-        filter_button = self.preparation_filter_group.checkedButton()
-        selected_filter = str(
-            filter_button.property("filterKey") if filter_button else "Tout"
-        )
+        selected_filter = self._selected_preparation_filter()
         self._render_preparation(selected_filter)
         self._update_preparation_progress()
 
@@ -2633,10 +2285,7 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _show_more_preparation(self) -> None:
         self._preparation_visible_limit += 80
-        checked = self.preparation_filter_group.checkedButton()
-        current_filter = str(
-            checked.property("filterKey") if checked is not None else "Tout"
-        )
+        current_filter = self._selected_preparation_filter()
         self._render_preparation(current_filter)
 
     def _append_preparation_more(self, remaining: int) -> None:
@@ -3066,13 +2715,7 @@ class SharedGuideManualView(GuideUltimeManualView):
     def _copyable_preparation_item(self, name: str, display: str,
                                    item_id: int | None,
                                    *, image_kind: str = "item") -> QPushButton:
-        button = QPushButton(display)
-        button.setObjectName("GuidePreparationItemCopy")
-        button.setFlat(True)
-        button.setCursor(Qt.PointingHandCursor)
-        button.setToolTip(f"Cliquer pour copier : {name}")
-        button.setAccessibleName(f"Copier {name}")
-        button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        button = atlas_preparation_copy_button(name, display)
         if item_id is not None:
             path = _guide_entity_icon_path(image_kind, item_id)
             if path is not None:
@@ -3082,8 +2725,6 @@ class SharedGuideManualView(GuideUltimeManualView):
         # Never substitute the same backpack for unrelated objects: real
         # indexed artwork is optional; the checkbox is the preparation icon.
         button.setIconSize(QSize(24, 24))
-        button.clicked.connect(lambda _checked=False, value=name:
-                               QApplication.clipboard().setText(value))
         return button
 
     def _preparation_row(self, need: _PreparationNeed) -> QWidget:
@@ -3276,10 +2917,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._preparation_needs = ()
         if self.preparation_button.isChecked():
             self._load_preparation_needs()
-            checked_button = self.preparation_filter_group.checkedButton()
-            self._render_preparation(
-                str(checked_button.property("filterKey") if checked_button else "Tout")
-            )
+            self._render_preparation(self._selected_preparation_filter())
         self._refresh_header()
         # Selection changes must immediately replace the live Valider control.
         self._render_window()
@@ -3441,6 +3079,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.page_jump.setSuffix(f" / {total_cards}")
             self.page_jump.setValue(index + 1)
             self.page_jump.blockSignals(False)
+        self.reading_header.set_summary_position(index)
 
     def set_character_key(self, character_key: str) -> None:
         super().set_character_key(character_key)

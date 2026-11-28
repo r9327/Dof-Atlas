@@ -502,13 +502,12 @@ class LanyelSharedManualUiTests(unittest.TestCase):
             # Both metrics share indexed disclosures and can remain open.
             self.assertEqual(
                 set(compact.findChildren(QToolButton, "GuideMetricDropdown")),
-                {shared.preparation_button, shared.global_details_button},
+                {shared.preparation_button, shared.global_details_button, shared.summary_button},
             )
-            self.assertFalse(hasattr(shared, "summary_button"))
+            self.assertIs(shared.summary_button, shared.reading_header.summary_button)
             self.assertFalse(hasattr(shared, "route_bar"))
             self.assertEqual(shared._metric_caption_labels["Préparation"].text(), "À préparer")
-            grid = shared._metric_columns["Préparation"].parent()
-            self.assertIsInstance(grid, QGridLayout)
+            self.assertIs(shared._metric_columns["Préparation"], shared.reading_header.preparation_drawer)
             self.assertIs(shared._compact_title_row.itemAt(
                 shared._compact_title_row.count() - 1
             ).widget(), shared.participants_button)
@@ -517,7 +516,10 @@ class LanyelSharedManualUiTests(unittest.TestCase):
             shared.global_details_button.setChecked(True)
             shared.participants_button.setChecked(True)
             self.app.processEvents()
-            self.assertIsNone(shared.findChild(QFrame, "GuideSummaryPanel"))
+            self.assertFalse(shared.reading_header.summary_panel.isVisibleTo(compact))
+            shared.summary_button.setChecked(True)
+            self.assertGreater(shared.reading_header.summary_panel.count(), 0)
+            shared.summary_button.setChecked(False)
             self.assertTrue(shared.preparation_panel.isVisibleTo(compact))
             self.assertTrue(shared.global_details_panel.isVisibleTo(compact))
             self.assertTrue(shared.participants_panel.isVisibleTo(compact))
@@ -535,7 +537,7 @@ class LanyelSharedManualUiTests(unittest.TestCase):
                 shared.guide_button,
             )
             self.assertFalse(shared.guide_button.icon().isNull())
-            self.assertFalse(shared.overlay_button.isEnabled())
+            self.assertIs(shared.reading_nav.previous_button, shared.prev_button)
             self.assertGreater(len(shared.service.cards), 1)
             shared.page_jump.setValue(2)
             self.app.processEvents()

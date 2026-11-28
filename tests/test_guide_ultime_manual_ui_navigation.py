@@ -224,7 +224,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertTrue(view.sheet_meta_label.isHidden())
             self.assertEqual(view.nav_page_label.text(), "Page 1 / 2")
             self.assertFalse(hasattr(view, "route_lock_check"))
-            self.assertFalse(hasattr(view, "summary_button"))
+            self.assertIs(view.summary_button, view.reading_header.summary_button)
         finally:
             view.close()
 
@@ -888,7 +888,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
             self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
             self.assertFalse(hasattr(view, "summary_list"))
-            self.assertFalse(hasattr(view, "summary_button"))
+            self.assertIs(view.summary_button, view.reading_header.summary_button)
         finally:
             view.close()
 
@@ -946,11 +946,8 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
                 ("Pierres d'âme", "Pierre d'âme moyenne"),
                 ("Clefs", "Clef de test"),
             ):
-                button = next(
-                    button for button in view.preparation_filter_group.buttons()
-                    if button.property("filterKey") == filter_key
-                )
-                button.click()
+                self.assertGreaterEqual(view.preparation_filter.findText(filter_key), 0)
+                view.preparation_filter.setCurrentText(filter_key)
                 QApplication.processEvents()
                 selected_rows = [
                     view.preparation_rows_layout.itemAt(i).widget()
@@ -981,12 +978,8 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         )
         try:
             view.preparation_button.click()
-            potions = next(
-                button
-                for button in view.preparation_filter_group.buttons()
-                if button.property("filterKey") == "Potions"
-            )
-            potions.click()
+            self.assertGreaterEqual(view.preparation_filter.findText("Potions"), 0)
+            view.preparation_filter.setCurrentText("Potions")
             ready = view.findChild(QCheckBox, "GuidePreparationReady")
             # Exact visual/functional row order, shared by Guide and Ganymède.
             line = ready.parentWidget().layout().itemAt(0).layout()

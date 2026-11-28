@@ -100,15 +100,16 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
         assert "SharedGuideManualView(" in source
         assert "ContinuousGuideRoutePanel(" in continuous_router
         assert 'replacement_status") == "TRUSTED_SOURCE_STEPS"' in continuous_router
-        for renderer in (continuous, shared):
-            for role in ("GuideCompactHeader", "GuideGlobalProgress",
-                         "GuideParticipantsButton", "GuideCompactPreparationProgress"):
-                assert role in renderer, (role, renderer[:80])
-        # Drawer geometry/arrow behaviour now lives in the indexed shared
-        # component instead of duplicating an object name in every renderer.
         controls = (ROOT / "app/ui/components.py").read_text(encoding="utf-8")
-        assert 'self.setObjectName("GuideMetricDropdown")' in controls
-        assert "AtlasGuideDisclosure(" in shared
+        for role in ("GuideCompactHeader", "GuideGlobalProgress",
+                     "GuideParticipantsButton", "GuideCompactPreparationProgress"):
+            assert role in continuous
+            assert role in controls
+        assert "AtlasGuideReadingHeader(" in shared
+        assert "AtlasGuidePreparationPanel(" in shared
+        assert "AtlasGuideReadingNav(" in shared
+        assert "AtlasGuideSheetHeader(" in shared
+        assert 'object_name="GuideMetricDropdown"' in controls
         assert "GuideMetricDropdown" in continuous
         assert "background" not in (VIEWS / "guide_continuous_route_panel.py").name
 
@@ -127,7 +128,7 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
         assert "for number in self._reading_step_range(index):" in shared
         assert "self._sync_validation_control(widget.page_check" in shared
         assert "widget.page_check.hide()" in shared
-        assert "self.page_jump = QSpinBox()" in shared
+        assert "self.page_jump = header.page_jump" in shared
         assert "self.page_jump.valueChanged.connect(" in shared
         assert "self.summary_list" not in shared
         assert "self.route_bar" not in shared
