@@ -43,6 +43,7 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
     AtlasButton, AtlasGuideDisclosure, AtlasGuideCharacterButton, atlas_guide_arrow_icon,
+    AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     atlas_guide_character_icon, GUIDE_CHARACTER_BUTTON_PX, GUIDE_CHARACTER_ICON_PX,
 )
 from app.ui.unity_skin import apply_unity_panel_shadow, sprite_icon_path
@@ -258,79 +259,6 @@ class _PreparationNeed:
             # Shared materials are acquired once, even for six participants.
             return values[0] if len(set(values)) == 1 else None
         return sum(values) if self.scope == "per_character" else None
-
-
-class _GuideProgressDonut(QWidget):
-    """Small palette-aware route progress indicator used in the fixed header."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._percent: int | None = None
-        self.setObjectName("GuideCompactDonut")
-        self.setFixedSize(66, 66)
-
-    def set_percent(self, value: int | None) -> None:
-        value = None if value is None else max(0, min(100, int(value)))
-        if value == self._percent:
-            return
-        self._percent = value
-        self.update()
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
-        del event
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        ring = self.rect().adjusted(7, 7, -7, -7)
-        pen = QPen(self.palette().mid().color(), 6)
-        pen.setCapStyle(Qt.RoundCap)
-        painter.setPen(pen)
-        painter.drawArc(ring, 0, 360 * 16)
-        pen.setColor(self.palette().highlight().color())
-        painter.setPen(pen)
-        if self._percent is not None:
-            painter.drawArc(ring, 90 * 16, -round(360 * 16 * self._percent / 100))
-        painter.setPen(self.palette().text().color())
-        painter.drawText(self.rect(), Qt.AlignCenter,
-                         f"{self._percent} %" if self._percent is not None else "—")
-
-
-class _ParticipantPortraitButton(QToolButton):
-    """Real class portrait button with a compact individual progress ring."""
-
-    def __init__(
-        self,
-        character_key: str,
-        *,
-        progress: int | None,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        self.character_key = str(character_key)
-        self.progress = None if progress is None else max(0, min(100, int(progress)))
-        self.setObjectName("GuideParticipantPortrait")
-        self.setCheckable(True)
-        self.setFixedSize(42, 42)
-        self.setIconSize(QSize(32, 32))
-        self.setCursor(Qt.PointingHandCursor)
-
-    def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
-        super().paintEvent(event)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        # Keep the ring in Unity accents; gray looks like a disabled portrait.
-        color = QColor(
-            PALETTE["GREEN"] if self.isChecked() else PALETTE["BORDER_STRONG"]
-        )
-        pen = QPen(color, 3)
-        pen.setCapStyle(Qt.RoundCap)
-        painter.setPen(pen)
-        if self.progress is not None:
-            painter.drawArc(
-                self.rect().adjusted(2, 2, -2, -2),
-                90 * 16,
-                -round(360 * 16 * self.progress / 100),
-            )
-
 
 
 class _GuideZoomableSourceImage(QLabel):
@@ -1670,7 +1598,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         # Review-only checklist state is temporary UI, never game progression.
         self._preview_preparation_checked: dict[tuple[str, str, int | None], bool] = {}
         self._preparation_visible_limit = 80
-        self._participant_buttons: dict[str, _ParticipantPortraitButton] = {}
+        self._participant_buttons: dict[str, AtlasGuideParticipantPortrait] = {}
         # One bounded SQLite detail per tick. A navigation change stops the
         # previous neighborhood before reading anything for the new sheet.
         self._catalog_prefetch_index: int | None = None
@@ -1747,7 +1675,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         right = QVBoxLayout()
         right.setSpacing(6)
         outer.addLayout(right, 1)
-        self.progress_donut = _GuideProgressDonut()
+        self.progress_donut = AtlasGuideProgressDonut()
         self.progress_donut.hide()
         self.donut_count_label = QLabel()
         self.donut_count_label.hide()
@@ -2208,7 +2136,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         characters = tuple(self.participant_service.available_characters())
         for character in characters:
             progress = self._participant_progress(character.key)
-            button = _ParticipantPortraitButton(
+            button = AtlasGuideParticipantPortrait(
                 character.key,
                 progress=progress,
             )

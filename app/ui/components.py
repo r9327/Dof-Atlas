@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QIcon, QImage, QPixmap, QTransform, QPainter
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap, QTransform, QPainter, QPen
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -134,6 +134,81 @@ def atlas_guide_arrow_icon(direction: str) -> QIcon:
     icon.addPixmap(pixmap, QIcon.Normal)
     icon.addPixmap(pixmap, QIcon.Disabled)
     return icon
+
+
+class AtlasGuideProgressDonut(QWidget):
+    """Small palette-aware route progress indicator used in the fixed header."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._percent: int | None = None
+        self.setObjectName("GuideCompactDonut")
+        self.setFixedSize(66, 66)
+
+    def set_percent(self, value: int | None) -> None:
+        value = None if value is None else max(0, min(100, int(value)))
+        if value == self._percent:
+            return
+        self._percent = value
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        ring = self.rect().adjusted(7, 7, -7, -7)
+        pen = QPen(self.palette().mid().color(), 6)
+        pen.setCapStyle(Qt.RoundCap)
+        painter.setPen(pen)
+        painter.drawArc(ring, 0, 360 * 16)
+        pen.setColor(self.palette().highlight().color())
+        painter.setPen(pen)
+        if self._percent is not None:
+            painter.drawArc(ring, 90 * 16, -round(360 * 16 * self._percent / 100))
+        painter.setPen(self.palette().text().color())
+        painter.drawText(self.rect(), Qt.AlignCenter,
+                         f"{self._percent} %" if self._percent is not None else "—")
+
+
+class AtlasGuideParticipantPortrait(QToolButton):
+    """Real class portrait button with a compact individual progress ring."""
+
+    def __init__(
+        self,
+        character_key: str,
+        *,
+        progress: int | None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.character_key = str(character_key)
+        self.progress = None if progress is None else max(0, min(100, int(progress)))
+        self.setObjectName("GuideParticipantPortrait")
+        self.setCheckable(True)
+        self.setFixedSize(42, 42)
+        self.setIconSize(QSize(32, 32))
+        self.setCursor(Qt.PointingHandCursor)
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        # Keep the ring in Unity accents; gray looks like a disabled portrait.
+        from app.ui.theme import PALETTE
+
+        color = QColor(
+            PALETTE["GREEN"] if self.isChecked() else PALETTE["BORDER_STRONG"]
+        )
+        pen = QPen(color, 3)
+        pen.setCapStyle(Qt.RoundCap)
+        painter.setPen(pen)
+        if self.progress is not None:
+            painter.drawArc(
+                self.rect().adjusted(2, 2, -2, -2),
+                90 * 16,
+                -round(360 * 16 * self.progress / 100),
+            )
+
 
 
 class AtlasGuideCharacterButton(QToolButton):
