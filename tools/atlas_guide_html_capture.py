@@ -626,7 +626,49 @@ def extract_saved_html(html: str, *, assets: dict[str, Path] | None = None
 
 
 
-def inspect_saved_capture(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
+def _local_entity_lookup():
+    """Reuse the existing local catalogue owners; never fetch from the web."""
+    from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
+    from app.modules.encyclopedia.providers.quest_provider import QuestProvider
+
+    items = DofusItemProvider()
+    quests = QuestProvider()
+    return {
+        "item": items.get_by_id,
+        "equipment": items.get_by_id,
+        "quest": quests.get_quest,
+    }
+
+
+def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any]:
+    role = node.attrs["type"]
+    raw_id = node.attrs.get("dofusdbid", "")
+    name = " ".join(_plain(node).split())
+    row = {"role": role, "source_name": name, "entity_id": None}
+    if not raw_id:
+        return {**row, "status": "MISSING_ID"}
+    if not raw_id.isascii() or not raw_id.isdigit() or not 0 < int(raw_id) <= 2**31 - 1:
+        return {**row, "status": "INVALID_ID"}
+    entity_id = int(raw_id)
+    row["entity_id"] = entity_id
+    lookup = lookups.get(role)
+    if lookup is None:
+        return {**row, "status": "UNVERIFIED_ROLE"}
+    record = lookup(entity_id)
+    if record is None:
+        return {**row, "status": "UNKNOWN_ID"}
+    local_name = getattr(record, "name", None)
+    if not isinstance(local_name, str) or not local_name.strip():
+        return {**row, "status": "UNVERIFIED_NAME"}
+    matches = " ".join(local_name.split()).casefold() == name.casefold()
+    return {**row, "local_name": local_name,
+            "status": "MATCHED" if matches else "NAME_MISMATCH"}
+
+
+def inspect_saved_capture(
+    manifest: dict[str, Any], *, root: Path,
+    entity_lookups: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Inventory saved authorized pages and missing media without copying prose.
 
     This is a source-file preflight, NOT an import or source-fidelity proof.
@@ -654,6 +696,7 @@ def inspect_saved_capture(manifest: dict[str, Any], *, root: Path) -> dict[str, 
         seen_guides.add(guide_id)
         required: set[str] = set()
         missing: set[str] = set()
+        entity_checks: list[dict[str, Any]] = []
         number = 0
         for filename in pages:
             path = _within(root, filename)
@@ -686,6 +729,12 @@ def inspect_saved_capture(manifest: dict[str, Any], *, root: Path) -> dict[str, 
                         f"step {number}: missing/ambiguous source content"
                     )
                 for node in _desc(content[0]):
+                    if (entity_lookups is not None
+                            and node.attrs.get("data-type") == "custom-tag"
+                            and node.attrs.get("type") in SOURCE_ENTITY_ID_ROLES):
+                        entity_checks.append({
+                            "step": number, **_entity_inventory_row(node, entity_lookups),
+                        })
                     if node.tag != "img" or node.attrs.get("alt") in _DECORATIVE_TAG_IMAGE_ALTS:
                         continue
                     src = node.attrs.get("src", "")
@@ -712,6 +761,9 @@ def inspect_saved_capture(manifest: dict[str, Any], *, root: Path) -> dict[str, 
             "steps": number,
             "required_media_urls": sorted(required),
             "missing_media_urls": sorted(missing),
+            **({"entity_checks": entity_checks,
+                "unresolved_entities": sum(row["status"] != "MATCHED" for row in entity_checks)}
+               if entity_lookups is not None else {}),
         })
     return {
         "status": "INVENTORY_ONLY_NOT_CERTIFIED",
@@ -803,6 +855,8 @@ def main(argv: list[str] | None = None) -> int:
     cli = argparse.ArgumentParser(description="Offline authorized Ganymede HTML -> full Atlas JSON")
     cli.add_argument("--inventory-only", action="store_true",
                      help="List all missing source images without importing guide text")
+    cli.add_argument("--verify-entities", action="store_true",
+                     help="Check typed IDs against available local catalogues in inventory mode")
     cli.add_argument("--manifest", type=Path, required=True)
     cli.add_argument("--output", type=Path, required=True,
                      help="New explicit .json under artifacts/, never installed data")
@@ -814,7 +868,11 @@ def main(argv: list[str] | None = None) -> int:
                 or "artifacts" not in args.output.parts
                 or any(x in {".git", "data", "saves", "profiles"} for x in args.output.parts)):
             raise SourceCaptureError("output must be a new artifacts/*.json file")
-        result = (inspect_saved_capture(manifest, root=args.manifest.parent.resolve())
+        if args.verify_entities and not args.inventory_only:
+            raise SourceCaptureError("--verify-entities requires --inventory-only")
+        result = (inspect_saved_capture(
+                      manifest, root=args.manifest.parent.resolve(),
+                      entity_lookups=_local_entity_lookup() if args.verify_entities else None)
                   if args.inventory_only
                   else convert_manifest(manifest, root=args.manifest.parent.resolve()))
         output.parent.mkdir(parents=True, exist_ok=True)
