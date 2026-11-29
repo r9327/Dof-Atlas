@@ -164,6 +164,29 @@ class SourceMaterialDisplayTests(unittest.TestCase):
                 self.assertEqual(authored_material_rows([card])[0]["quantity"], expected)
 
 
+    def test_variable_or_party_shared_amounts_remain_unverified(self):
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            global_source_material_rows, source_preparation_notes,
+        )
+        for suffix in (
+            " ou 5", " (au minimum)", " pour le groupe", " par groupe",
+            " for the party", " selon le nombre de personnages", " si nécessaire",
+        ):
+            with self.subTest(suffix=suffix):
+                runs = [{"text": "2 "}, {"text": "Objet", "role": "item", "entity_id": 44},
+                        {"text": suffix}]
+                card = {"manual_preparation_block_indexes": [0],
+                        "manual_runtime_metadata": {"source_step": {
+                            "actions": [{"rich_blocks": [{"type": "paragraph", "runs": runs}]}]
+                        }}}
+                row = global_source_material_rows([card])[0]
+                self.assertIsNone(row["quantity"])
+                self.assertFalse(row["verified_quantity"])
+                self.assertEqual(source_preparation_notes([card]), ((0, runs),))
+        # A simple exact amount with an acquisition note still has its count.
+        runs[-1]["text"] = " (droppable plus tard)"
+        self.assertEqual(global_source_material_rows([card])[0]["quantity"], 2)
+
     def test_optional_materials_never_become_required_quantities(self):
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
             global_source_material_rows,

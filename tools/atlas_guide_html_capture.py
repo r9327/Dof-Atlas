@@ -135,9 +135,14 @@ def _source_media_url(src: str) -> str:
     """Resolve an explicit same-origin relative image; never infer a host."""
     if src.startswith("/") and not src.startswith("//"):
         src = urljoin("https://ganymede-app.com", src)
-    parts = urlsplit(src)
+    try:
+        parts = urlsplit(src)
+        port = parts.port
+    except ValueError as exc:
+        raise SourceCaptureError("unsupported external image URL") from exc
     if (parts.scheme != "https" or not parts.hostname
             or parts.username is not None or parts.password is not None
+            or (port is not None and not 1 <= port <= 65535)
             or any(c.isspace() for c in src)):
         raise SourceCaptureError("unsupported external image URL")
     return src
@@ -270,6 +275,8 @@ def _media(node: _Node, assets: dict[str, Path]) -> dict[str, Any]:
         if not match:
             raise SourceCaptureError("image data URL is unsupported or malformed")
         mime, encoded = match.groups()
+        if len(encoded) > (2 * 1024 * 1024 * 4 // 3 + 8):
+            raise SourceCaptureError("oversized source image encoding")
         try:
             data = base64.b64decode(encoded, validate=True)
         except (ValueError, base64.binascii.Error) as exc:
@@ -279,9 +286,11 @@ def _media(node: _Node, assets: dict[str, Path]) -> dict[str, Any]:
         path = assets.get(src)
         if path is None:
             raise SourceCaptureError(f"source image missing local authorized asset: {src}")
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+        if (path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+                or not path.is_file() or path.stat().st_size > 2 * 1024 * 1024):
             raise SourceCaptureError(f"invalid source media file for {src}")
-        data = path.read_bytes()
+        with path.open("rb") as stream:
+            data = stream.read(2 * 1024 * 1024 + 1)
         suffix = path.suffix.lower()
         mime = next((name for name, ext in _MIME.items() if suffix == ext), None)
         if suffix == ".jpeg":
@@ -550,7 +559,10 @@ _SOURCE_MATERIALS_START = re.compile(
 )
 _SOURCE_MATERIALS_END = re.compile(
     r"^\s*(?:ensuite\b|puis allez\b|continuez\b|rendez[- ]vous\b|"
-    r"ensuite allez\b|then go\b|afterwards go\b)", re.I,
+    r"ensuite allez\b|then go\b|afterwards go\b|"
+    r"r[eé]compenses?\s*:|rewards?\s*:|vous (?:recevrez|obtiendrez|gagnerez)\b|"
+    r"you (?:will receive|will obtain|will earn)\b|"
+    r"utilisez\b|donnez\b|remettez\b|[eé]quipez\b|use\b|give\b|equip\b)", re.I,
 )
 _SOURCE_GROUP_GATE = re.compile(
     r"^\s*(pr[eé]voyez l['’]aide de\s+([1-9]\d*)\s+personnages)"
@@ -756,7 +768,12 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
     lookup = lookups.get(role)
     if lookup is None:
         return {**row, "status": "UNVERIFIED_ROLE"}
-    record = lookup(entity_id)
+    try:
+        record = lookup(entity_id)
+    except Exception:
+        # A broken local catalogue is not evidence of a missing entity.
+        # Preserve the unresolved occurrence and continue the preflight.
+        return {**row, "status": "LOOKUP_FAILED"}
     if record is None:
         return {**row, "status": "UNKNOWN_ID"}
     local_name = getattr(record, "name", None)
@@ -796,6 +813,7 @@ def inspect_saved_capture(
                 or not isinstance(media_files, dict)):
             raise SourceCaptureError("invalid guide inventory entry")
         seen_guides.add(guide_id)
+        assets = _capture_assets(root, media_files)
         required: set[str] = set()
         missing: set[str] = set()
         entity_checks: list[dict[str, Any]] = []
@@ -843,13 +861,9 @@ def inspect_saved_capture(
                         continue  # Inlined image validation occurs during full conversion.
                     src = _source_media_url(src)
                     required.add(src)
-                    local_name = media_files.get(src)
-                    if local_name is None:
+                    local_path = assets.get(src)
+                    if local_path is None or not local_path.is_file():
                         missing.add(src)
-                    else:
-                        local_path = _within(root, local_name)
-                        if not local_path.is_file() or local_path.is_symlink():
-                            missing.add(src)
         if number != count:
             raise SourceCaptureError(
                 f"guide {guide_id}: incomplete paginated capture: {number}/{count}"
@@ -900,20 +914,16 @@ def convert_manifest(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
         if guide_id in seen_guides:
             raise SourceCaptureError(f"duplicate guide ID: {guide_id}")
         seen_guides.add(guide_id)
-        assets: dict[str, Path] = {}
-        media_files = guide.get("media_files", {})
-        if not isinstance(media_files, dict):
-            raise SourceCaptureError("media_files must be a URL-to-file mapping")
-        for url, filename in media_files.items():
-            if not isinstance(url, str) or not url.startswith("https://"):
-                raise SourceCaptureError("media URL must be HTTPS")
-            assets[url] = _within(root, filename)
+        assets = _capture_assets(root, guide.get("media_files", {}))
         steps: list[dict[str, Any]] = []
         for filename in pages:
             path = _within(root, filename)
             if not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
                 raise SourceCaptureError("missing or oversized saved HTML page")
             html = path.read_text(encoding="utf-8")
+            # One page fingerprint, not a full HTML encode/hash for every
+            # article on that page (some saved pages contain many fiches).
+            capture_id = hashlib.sha256(html.encode()).hexdigest()
             for entry in extract_saved_html(html, assets=assets):
                 expected_number = len(steps) + 1
                 if entry["number"] != expected_number:
@@ -921,7 +931,7 @@ def convert_manifest(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
                         f"guide {guide_id}: missing/duplicate/reordered step "
                         f"{expected_number}, found {entry['number']}"
                     )
-                entry["step"]["capture_id"] = hashlib.sha256(html.encode()).hexdigest()
+                entry["step"]["capture_id"] = capture_id
                 steps.append(entry["step"])
         if len(steps) != count:
             raise SourceCaptureError(
@@ -947,8 +957,21 @@ def convert_manifest(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
     }
 
 
+def _capture_assets(root: Path, media_files: Any) -> dict[str, Path]:
+    """Inventory and conversion validate the same explicit sidecar mapping."""
+    if not isinstance(media_files, dict):
+        raise SourceCaptureError("media_files must be a URL-to-file mapping")
+    assets: dict[str, Path] = {}
+    for url, filename in media_files.items():
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise SourceCaptureError("media URL must be HTTPS")
+        assets[_source_media_url(url)] = _within(root, filename)
+    return assets
+
+
 def _within(root: Path, filename: Any) -> Path:
-    if not isinstance(filename, str) or not filename or "\\" in filename:
+    if (not isinstance(filename, str) or not filename
+            or "\\" in filename or ":" in filename):
         raise SourceCaptureError("invalid local capture path")
     relative = Path(filename)
     if relative.is_absolute() or ".." in relative.parts:
@@ -960,6 +983,23 @@ def _within(root: Path, filename: Any) -> Path:
     ):
         raise SourceCaptureError("linked capture path is not supported")
     return target
+
+
+def _capture_output_path(path: Path) -> Path:
+    """Reject redirected output directories and existing files before writing."""
+    if (".." in path.parts or path.suffix != ".json"
+            or ":" in path.name):
+        raise SourceCaptureError("output must be a new artifacts/*.json file")
+    absolute = path.absolute()
+    parts = {part.casefold() for part in absolute.parts}
+    if ("artifacts" not in parts
+            or parts & {".git", "data", "saves", "profiles"}
+            or any(boundary.is_symlink()
+                   or getattr(boundary, "is_junction", lambda: False)()
+                   for boundary in (absolute, *absolute.parents))
+            or absolute.exists()):
+        raise SourceCaptureError("output must be a new artifacts/*.json file")
+    return absolute
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -974,11 +1014,7 @@ def main(argv: list[str] | None = None) -> int:
     args = cli.parse_args(argv)
     try:
         manifest = _load_strict_json(args.manifest)
-        output = args.output.resolve()
-        if (args.output.exists() or args.output.suffix != ".json"
-                or "artifacts" not in args.output.parts
-                or any(x in {".git", "data", "saves", "profiles"} for x in args.output.parts)):
-            raise SourceCaptureError("output must be a new artifacts/*.json file")
+        output = _capture_output_path(args.output)
         if args.verify_entities and not args.inventory_only:
             raise SourceCaptureError("--verify-entities requires --inventory-only")
         result = (inspect_saved_capture(
@@ -987,7 +1023,13 @@ def main(argv: list[str] | None = None) -> int:
                   if args.inventory_only
                   else convert_manifest(manifest, root=args.manifest.parent.resolve()))
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        # Recheck after mkdir; exclusive creation also protects a file that
+        # appeared during conversion. Stream JSON rather than building another
+        # full serialized copy of all the captured guides in memory.
+        output = _capture_output_path(output)
+        with output.open("x", encoding="utf-8") as stream:
+            json.dump(result, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
         print(json.dumps({
             "status": ("INVENTORY_ONLY_NOT_CERTIFIED" if args.inventory_only
                        else "FULL_SOURCE_CAPTURE_PREVIEW_ONLY"),

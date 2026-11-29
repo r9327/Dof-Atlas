@@ -125,7 +125,13 @@ and reports every non-decorative source image requiring an explicitly supplied
 local `media_files` sidecar. It writes only image URLs and step counts, **no
 source-authored text or image bytes**. It still demands a declared authorized
 capture, never claims text fidelity, and cannot activate a guide. A clean
-inventory is not a successful conversion; run full capture afterwards.
+inventory is not a successful conversion; run full capture afterwards. Both modes validate every media
+sidecar path and URL with the same rules. Capture fingerprints are computed
+once per saved HTML page. Explicit output is new-only under `artifacts/`,
+rejects redirected paths and traversal, and streams JSON into an exclusively
+created file. Reward/usage instructions terminate material-list classification;
+variable or party-shared amounts retain their source notes and are never
+treated as verified per-player quantities.
 
 The converter checks every sequential step number and exact
 `expected_steps`. The media inventory and converter share the same typed-icon

@@ -12,6 +12,17 @@ from typing import Any
 
 _SOURCE_ITEM_ROLES = frozenset({"item", "equipment"})
 _QUANTITY_PREFIX = re.compile(r"^\s*(\d{1,4})(?:\s*[×x])?\s+", re.I)
+# The existing group editor assumes a per-player quantity. An author may
+# instead specify a shared amount, range, alternative, or contingent need.
+# Keep those original notes, but do not certify a fabricated numeric total.
+_UNCERTAIN_QUANTITY_SUFFIX = re.compile(
+    r"(?:\b(?:ou|or|[aà]|to)\s+\d|\b(?:minimum|maximum|au moins|au plus|"
+    r"at least|at most|up to|environ|approximately)\b|"
+    r"\b(?:pour (?:le groupe|toute l['’][eé]quipe|l['’][eé]quipe)|"
+    r"par groupe|for (?:the|your) (?:party|group|team)|per (?:group|party|team))\b|"
+    r"\b(?:selon|suivant le nombre|depending on|si n[eé]cessaire|if needed)\b)",
+    re.I,
+)
 
 
 def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -35,6 +46,9 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
     prefix = "".join(str(r["text"]) for r in runs[:runs.index(typed[0])])
     # An alternative or qualified prefix is not a proven exact amount.
     quantity = _QUANTITY_PREFIX.fullmatch(prefix)
+    suffix = "".join(str(r["text"]) for r in runs[runs.index(typed[0]) + 1:])
+    if _UNCERTAIN_QUANTITY_SUFFIX.search(suffix):
+        quantity = None
     return {
         "kind": next(iter(kinds)),
         "name": item_name,

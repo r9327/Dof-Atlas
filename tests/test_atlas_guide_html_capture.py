@@ -344,6 +344,69 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 with self.assertRaisesRegex(SourceCaptureError, "rights/reference"):
                     convert_manifest(source, root=self.root)
 
+    def test_inventory_and_conversion_reject_all_malformed_sidecars(self):
+        for media in (
+            {"http://example.org/unused.png": "photo.png"},
+            {"https://example.org:99999/unused.png": "photo.png"},
+            {"https://example.org/unused.png": "../photo.png"},
+            {"https://example.org/unused.png": "photo.png:stream"},
+        ):
+            with self.subTest(media=media):
+                manifest = copy.deepcopy(self.manifest)
+                manifest["guides"][0]["media_files"] = media
+                for reader in (inspect_saved_capture, convert_manifest):
+                    with self.assertRaises(SourceCaptureError):
+                        reader(manifest, root=self.root)
+
+    def test_page_capture_digest_is_computed_once_for_multiple_articles(self):
+        from unittest.mock import patch
+        html = STEP_ONE + STEP_TWO
+        (self.root / "both.html").write_text(html, encoding="utf-8")
+        self.manifest["guides"][0]["pages"] = ["both.html"]
+        digest = hashlib.sha256(html.encode()).hexdigest()
+        with patch("tools.atlas_guide_html_capture.hashlib.sha256",
+                   wraps=hashlib.sha256) as sha:
+            source = convert_manifest(self.manifest, root=self.root)
+        self.assertEqual([step["capture_id"] for step in source["guides"][0]["steps"]],
+                         [digest, digest])
+        self.assertEqual(sum(call.args == (html.encode(),)
+                             for call in sha.call_args_list), 1)
+
+    def test_cli_output_is_exclusive_and_cannot_escape_artifacts(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from tools.atlas_guide_html_capture import main
+        manifest = self.root / "manifest.json"
+        manifest.write_text(json.dumps(self.manifest), encoding="utf-8")
+        artifacts = self.root / "artifacts"
+        target = artifacts / "report.json"
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            self.assertEqual(main(["--manifest", str(manifest),
+                                   "--output", str(target), "--inventory-only"]), 0)
+            before = target.read_bytes()
+            for unsafe in (target, artifacts / ".." / "escape.json",
+                           artifacts / "DATA" / "unsafe.json",
+                           artifacts / "file:stream.json"):
+                with self.subTest(unsafe=unsafe), self.assertRaises(SystemExit) as error:
+                    main(["--manifest", str(manifest), "--output", str(unsafe),
+                          "--inventory-only"])
+                self.assertEqual(error.exception.code, 2)
+            self.assertEqual(target.read_bytes(), before)
+            self.assertFalse((self.root / "escape.json").exists())
+
+    def test_cli_rejects_symlinked_artifact_directory(self):
+        from tools.atlas_guide_html_capture import _capture_output_path
+        outside = self.root / "outside"
+        outside.mkdir()
+        linked = self.root / "artifacts"
+        try:
+            linked.symlink_to(outside, target_is_directory=True)
+        except OSError:
+            self.skipTest("directory symlinks not available")
+        with self.assertRaises(SourceCaptureError):
+            _capture_output_path(linked / "new.json")
+        self.assertFalse((outside / "new.json").exists())
+
     def test_media_traversal_or_missing_page_is_blocking(self):
         self.manifest["guides"][0]["pages"] = ["../outside.html"]
         with self.assertRaisesRegex(SourceCaptureError, "path escapes"):
@@ -474,6 +537,23 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual([g["quest_id"] for g in step["prerequisites"]], [827])
         self.assertNotIn("prerequisite_block_indexes", step)
         self.assertEqual(len(step["actions"][0]["rich_blocks"][1]["items"]), 2)
+
+    def test_rewards_and_item_usage_are_not_preparation(self):
+        for instruction in (
+            "Vous recevrez 2 ", "Récompenses : 2 ", "Donnez 2 ",
+            "Utilisez 2 ", "You will receive 2 ",
+        ):
+            with self.subTest(instruction=instruction):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content"><p>Prévoyez les ressources suivantes :</p>'
+                    '<p>1 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span></p>'
+                    f'<p>{instruction}<span data-type="custom-tag" type="item" '
+                    'dofusdbid="55">Autre objet</span></p></div></article>'
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["preparation_block_indexes"], [0, 1])
+                self.assertEqual(len(step["actions"][0]["rich_blocks"]), 3)
 
     def test_quest_action_after_preparation_remains_in_route(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
@@ -754,6 +834,18 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertFalse(inventory["certified"])
         self.assertNotIn("entity_checks", inspect_saved_capture(
             self.manifest, root=self.root)["guides"][0])
+
+    def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
+        def broken(_entity_id):
+            raise OSError("Local index unavailable")
+        inventory = inspect_saved_capture(
+            self.manifest, root=self.root,
+            entity_lookups={"quest": broken, "item": broken},
+        )
+        rows = inventory["guides"][0]["entity_checks"]
+        self.assertEqual([row["status"] for row in rows], ["LOOKUP_FAILED", "LOOKUP_FAILED"])
+        self.assertEqual(inventory["guides"][0]["unresolved_entities"], 2)
+        self.assertFalse(inventory["safe_to_activate"])
 
 
 if __name__ == "__main__":
