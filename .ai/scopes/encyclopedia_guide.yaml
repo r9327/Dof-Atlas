@@ -2,6 +2,12 @@ schema_version: 1
 scope: encyclopedia_guide
 kind: feature
 working_set:
+  - app/modules/encyclopedia/views/guide_catalog_view.py
+  - tests/test_guide_catalog_view.py
+  - tests/test_guides_lazy_ultime_runtime.py
+  - tests/test_guide_ultime_manual_preview.py
+  - tests/test_shared_guide_single_renderer_contract.py
+  - tests/test_guide_ultime_v5_ui.py
   - app/modules/encyclopedia/views/guide_continuous_route_panel.py
   - tests/test_guide_continuous_route_panel.py
   - app/modules/encyclopedia/providers/memory_bound_guide_provider.py
@@ -11,15 +17,37 @@ working_set:
   - tests/test_guide_route_naming.py
   - tests/test_guide_team_route_order.py
   - tests/test_guide_ganymede_continuous_plan.py
+  - tests/test_guide_ultime_route_sheet_ui.py
   - app/modules/encyclopedia/views/guides_view.py
-  - app/modules/encyclopedia/views/guide_ultime_manual_view.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
+  - app/modules/encyclopedia/views/guide_ultime_generated_view.py
+  - app/modules/encyclopedia/services/image_service.py
+  - app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py
+  - app/modules/encyclopedia/views/guide_ultime_manual_view.py
+  - app/modules/encyclopedia/views/guide_ultime_universal_view.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py
+  - tests/test_guide_manual_route_cache.py
+  - data/routes/guide_ultime_manual/
+  - app/modules/encyclopedia/tools/audit_quests_guides.py
+  - tests/test_guide_image_memory_policy.py
+  - tests/test_guide_home_async_images.py
+  - tests/test_guide_home_image_cache.py
+  - tests/test_guide_home_image_cache_budget.py
+  - tests/test_guide_canonical_button_imports.py
+  - tests/test_shared_guide_visual_flow_contract.py
+  - app/modules/encyclopedia/views/guide_progress_presentation.py
   - app/modules/encyclopedia/views/shared_manual_guide_view.py
   - app/modules/encyclopedia/services/guide_imported_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_route_planner.py
+  - app/modules/encyclopedia/services/guide_preparation_model.py
+  - app/modules/encyclopedia/services/guide_progress_service.py
+  - app/modules/encyclopedia/services/guide_source_preparation_rows.py
+  - app/modules/encyclopedia/services/guide_source_reading_pages.py
+  - app/modules/encyclopedia/services/guide_source_rich_blocks.py
+  - app/modules/encyclopedia/services/guide_cawotte_pilot_preview.py
   - app/modules/encyclopedia/services/guide_shared_route_contract.py
   - app/modules/encyclopedia/services/guide_trusted_source_package.py
-  - app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py
   - tools/atlas_guide_candidate_store.py
   - tools/atlas_guide_conformity.py
   - tools/atlas_guide_importer.py
@@ -37,13 +65,26 @@ working_set:
   - tests/test_guide_imported_manual_runtime_service.py
   - tests/test_guide_imported_manual_runtime_ui.py
   - tests/test_guide_manual_selected_validation.py
+  - tests/test_guide_ultime_manual_ui_navigation.py
   - tests/test_guide_route_planner.py
   - tests/test_guide_shared_route_contract.py
   - tests/test_entity_link_roles.py
   - tests/test_guide_trusted_source_package.py
   - docs/guide_source_runtime_contract.md
   - docs/guides/ATLAS_GUIDE_CONFORMITY.md
-  - data/routes/guide_ultime_manual/
+  - app/core/entity_identity.py
+  - app/modules/encyclopedia/views/ganymede_guide_shell.py
+  - app/modules/encyclopedia/widgets/guide_card.py
+  - tests/test_atlas_guide_cawotte_pilot_preview.py
+  - tests/test_atlas_guide_live_cawotte_probe.py
+  - tests/test_ganymede_guide_shell.py
+  - tests/test_guide_entity_identity.py
+  - tests/test_guide_library_home.py
+  - tests/test_guide_preparation_model.py
+  - tests/test_guide_preparation_model_qt.py
+  - tests/test_guide_progress_persistence.py
+  - tests/test_guide_source_preparation_rows.py
+  - tests/test_guide_source_reading_pages.py
 shared_dependencies:
   - cartography
   - dofus_data

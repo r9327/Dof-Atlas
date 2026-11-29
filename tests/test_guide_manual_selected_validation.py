@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton
 
 from app.modules.encyclopedia.services.guide_progress_service import GuideProgressService
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
@@ -108,6 +108,92 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
         self.view._show_index(index)
         QApplication.processEvents()
 
+    def test_bonta_order_button_targets_selected_not_browsing_character(self) -> None:
+        from unittest.mock import Mock
+
+        self.participants.save_selected_keys(("character:2",))
+        self.service.manual_order_choice_required = (
+            lambda character_key, _card: character_key == "character:2"
+        )
+        self.service.manual_order_options_for_card = (
+            lambda _card: ("Œil Attentif",)
+        )
+        self.service.set_bonta_order = Mock()
+
+        self.view.refresh()
+        button = self.view.findChild(QPushButton, "GuideManualOrderButton")
+        self.assertIsNotNone(button)
+        self.assertEqual(button.text(), "Œil Attentif")
+        button.click()
+        self.service.set_bonta_order.assert_called_once_with(
+            "character:2", "Œil Attentif",
+        )
+
+    def test_multiple_selected_characters_show_order_prompt_not_write_button(self) -> None:
+        from unittest.mock import Mock
+
+        self.participants.save_selected_keys(("character:1", "character:2"))
+        self.service.manual_order_choice_required = (
+            lambda character_key, _card: character_key == "character:2"
+        )
+        self.service.manual_order_options_for_card = (
+            lambda _card: ("Œil Attentif",)
+        )
+        self.service.set_bonta_order = Mock()
+
+        self.view.refresh()
+        notice = self.view.findChild(QFrame, "GuideManualOrderChoice")
+        self.assertIsNotNone(notice)
+        self.assertTrue(any(
+            "un seul personnage" in label.text()
+            for label in notice.findChildren(QLabel)
+        ))
+        self.assertIsNone(self.view.findChild(QPushButton, "GuideManualOrderButton"))
+        self.service.set_bonta_order.assert_not_called()
+
+    def test_order_control_never_writes_browsing_profile_without_selection(self) -> None:
+        from unittest.mock import Mock
+
+        self.participants.save_selected_keys(())
+        self.service.manual_order_choice_required = lambda *_args: True
+        self.service.manual_order_options_for_card = (
+            lambda _card: ("Œil Attentif",)
+        )
+        self.service.set_bonta_order = Mock()
+        self.view.refresh()
+        self.assertIsNone(self.view.findChild(QPushButton, "GuideManualOrderButton"))
+        self.service.set_bonta_order.assert_not_called()
+
+    def test_legend_exists_only_on_first_rendered_guide_sheet(self) -> None:
+        self._show_sheet(0)
+        first = self.view.cards_layout.itemAt(0).widget()
+        self.assertIsNotNone(first.findChild(QFrame, "GuideManualLegendCard"))
+        self._show_sheet(1)
+        second = self.view.cards_layout.itemAt(0).widget()
+        self.assertIsNone(second.findChild(QFrame, "GuideManualLegendCard"))
+        self.assertEqual(self.view.rendered_card_count, 1)
+
+    def test_validation_stays_plain_text_with_indexed_checked_outline(self) -> None:
+        from app.ui.theme import PALETTE, atlas_stylesheet
+
+        style = atlas_stylesheet()
+        checked_selector = "#GuideManualPageCheck:checked,\n#GuideManualPageCheck:checked:disabled {"
+        self.assertIn(checked_selector, style)
+        rules = style.split(checked_selector, 1)[1].split("}", 1)[0]
+        self.assertIn(f"color: {PALETTE['GREEN']}", rules)
+        self.assertIn(f"border-color: {PALETTE['GREEN_BORDER']}", rules)
+        self.assertNotIn("background:", rules)
+        self.participants.save_selected_keys(("character:1",))
+        self._show_sheet()
+        button = self.view.validation_layout.itemAt(0).widget()
+        self.assertEqual(button.text(), "Valider")
+        self.assertFalse(button.isChecked())
+        button.click()
+        self._show_sheet(0)
+        validated = self.view.validation_layout.itemAt(0).widget()
+        self.assertEqual(validated.text(), "Valider")
+        self.assertTrue(validated.isChecked())
+
     def test_empty_selection_never_writes_global_character(self) -> None:
         self.participants.save_selected_keys(())
         self._show_sheet()
@@ -147,7 +233,7 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
         QApplication.processEvents()
         self._show_sheet(0)
         control = self.view.validation_layout.itemAt(0).widget()
-        self.assertEqual(control.text(), "Annuler validation")
+        self.assertEqual(control.text(), "Valider")
         control.click()
         self.assertTrue(self._check("character:1"))
         self.assertFalse(self._check("character:2"))
@@ -168,7 +254,7 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
 
         self.service.automatic.add(("character:2", 0))
         self._show_sheet()
-        self.assertEqual(self.view.validation_layout.itemAt(0).widget().text(), "Annuler validation")
+        self.assertEqual(self.view.validation_layout.itemAt(0).widget().text(), "Valider")
         self.view.validation_layout.itemAt(0).widget().click()
         self.assertFalse(self._check("character:2"))
         self.assertTrue(self.service.card_auto_complete("character:2", self.service.cards[0]))
@@ -239,6 +325,41 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
         self.assertEqual(portrait.progress, 50)
         self.assertIn("50 %", portrait.toolTip())
 
+    def test_live_validation_and_external_selection_reuse_existing_portraits(self) -> None:
+        self.participants.save_selected_keys(("character:1",))
+        self.view.refresh()
+        portrait = self.view._participant_buttons["character:1"]
+        other = self.view._participant_buttons["character:2"]
+        self.view._page_toggled_for_participants(self.service.cards[0], 0, True)
+        QApplication.processEvents()
+        self.assertIs(self.view._participant_buttons["character:1"], portrait)
+        self.assertEqual(portrait.progress, 50)
+        self.participants.save_selected_keys(("character:2",))
+        self.view.refresh()
+        self.assertIs(self.view._participant_buttons["character:1"], portrait)
+        self.assertIs(self.view._participant_buttons["character:2"], other)
+        self.assertFalse(portrait.isChecked())
+        self.assertTrue(other.isChecked())
+        self.assertTrue(self._check("character:1"))
+        self.assertFalse(self._check("character:2"))
+
+    def test_team_progress_reuses_same_sheet_flags_for_preparation(self):
+        from unittest.mock import Mock
+        self.participants.save_selected_keys(("character:1", "character:2"))
+        self.service.route_completion_flags = Mock(side_effect=lambda key:
+            b"\x01\x00" if key == "character:1" else b"\x00\x01")
+        self.service.route_sheet_progress = lambda key: (1, 2)
+        self.service.cards[0]["a_preparer"] = [
+            {"item_id": 1, "name": "Potion", "quantity": 2},
+        ]
+        self.view.refresh()
+        self.assertEqual(self.view.global_progress_bar.value(), 0)
+        self.view.global_details_button.setChecked(True)
+        self.view.preparation_button.setChecked(True)
+        self.assertEqual(len(self.view._preparation_needs), 1)
+        self.assertEqual(dict(self.view._preparation_needs[0].required_by_character),
+                         {"character:2": 2})
+
     def test_team_progress_counts_shared_sheet_intersection(self) -> None:
         self.participants.save_selected_keys(("character:1", "character:2"))
         first, second = self.service.cards
@@ -271,9 +392,9 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
         self.assertFalse(hasattr(self.view, "current_button"))
         self.assertEqual(self.view.global_progress_label.text(), "100 %")
         self.assertEqual(self.view.global_progress_bar.value(), 2)
-        self.assertEqual(self.view.page_jump.suffix(), " / 2")
+        self.assertEqual(self.view.page_jump.suffix(), "/2")
         self.assertEqual(
-            self.view.validation_layout.itemAt(0).widget().text(), "Annuler validation"
+            self.view.validation_layout.itemAt(0).widget().text(), "Valider"
         )
 
     def test_completed_team_has_no_phantom_current_sheet(self) -> None:
@@ -1015,8 +1136,12 @@ class ImportedSourceSharedManualUiTests(unittest.TestCase):
                 raise AssertionError("source preparation must not fall back to legacy")
 
             service.manual_sections_for_card = forbidden_provider
-            requirements = SharedGuideManualView._requirements_from_card(
-                service, "character:1", source_card
+            from app.modules.encyclopedia.services.guide_preparation_model import aggregate_route_team_remaining
+
+            participants = (("character:1", b"\x00"),)
+            requirements = aggregate_route_team_remaining(
+                (source_card,), participants,
+                sections_for_character_card=service.manual_sections_for_card,
             )
             self.assertEqual(requirements, ())
 
@@ -1027,12 +1152,14 @@ class ImportedSourceSharedManualUiTests(unittest.TestCase):
             service.manual_sections_for_card = lambda *_args: {
                 "prepare": [{"text": "Prépare 2 x Composant fictif"}]
             }
-            legacy_requirements = SharedGuideManualView._requirements_from_card(
-                service, "character:1", legacy_card
+            legacy_requirements = aggregate_route_team_remaining(
+                (legacy_card,), participants,
+                sections_for_character_card=service.manual_sections_for_card,
             )
-            self.assertEqual(
-                legacy_requirements[0][:3], (None, "Composant fictif", 2)
-            )
+            self.assertEqual(len(legacy_requirements), 1)
+            legacy = legacy_requirements[0]
+            self.assertEqual((legacy.item_id, legacy.name, legacy.required_total),
+                             (None, "Composant fictif", 2))
 
     def test_imported_source_preparation_uses_own_sections_with_selected_character(self) -> None:
         # The real global panel must never hydrate a legacy catalog when

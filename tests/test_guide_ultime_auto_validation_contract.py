@@ -14,6 +14,7 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
     GuideUltimeManualCard,
 )
 from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualView
+from app.ui.components import AtlasGuideReadingNav
 
 
 class _AchievementProvider:
@@ -192,16 +193,18 @@ class GuideUltimeAutoValidationContractTests(unittest.TestCase):
         self.assertEqual(counts["dungeons_total"], 2)
         self.assertEqual(contract["summary"]["reserved_target_count"], 2)
 
-    def test_manual_view_uses_global_progress_and_direct_xx_navigation(self):
+    def test_manual_view_uses_shared_summary_navigation_and_only_bottom_arrows(self):
         build = inspect.getsource(SharedGuideManualView._build_ui)
         header = inspect.getsource(SharedGuideManualView._build_compact_header)
-        sheet = inspect.getsource(SharedGuideManualView._build_sheet_header)
-        self.assertIn("GuideGlobalProgress", header)
-        self.assertIn("GuideCompactPageJump", sheet)
-        self.assertNotIn("GuideManualProgressBar", header)
-        self.assertNotIn("navigationRequested.connect", header)
-        self.assertIn("Précédent", build)
-        self.assertIn("Suivant", build)
+        self.assertIn("AtlasGuideReadingHeader", header)
+        self.assertIn("header.summaryRequested.connect(self._show_index)", header)
+        self.assertIn("AtlasGuideSheetHeader", inspect.getsource(SharedGuideManualView))
+        self.assertGreater(build.index("AtlasGuideReadingNav()"), build.index("root.addWidget(self.scroll"))
+        footer = inspect.getsource(AtlasGuideReadingNav.__init__)
+        self.assertIn('"Précédent"', footer)
+        self.assertIn('"Suivant"', footer)
+        self.assertNotIn("previous_button", header)
+        self.assertNotIn("next_button", header)
 
     def test_resource_and_npc_emphasis_are_both_bold_but_distinct_colors(self):
         rich = GuideUltimeManualCard._format_line_html(

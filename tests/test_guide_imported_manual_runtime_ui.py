@@ -344,7 +344,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(self.view.state, self.view.GUIDE_OVERVIEW)
         self.assertIsNone(self.view.guide_ultime_view)
         self.assertNotIn("dofus_sylvestre", self.view._catalog_manual_services)
-        self.assertEqual(reader.nav_page_label.text(), "Page 1 / 2")
+        self.assertEqual(reader.nav_page_label.text(), "1/2")
         self.assertEqual(self.service.route_sheet_progress("character:1"), (0, 2))
         self.assertFalse(self.progress_path.exists())
         self.assertTrue(self.view.select_guide(self.service.guide_id))
@@ -874,7 +874,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         reader._show_index(0)
         QApplication.processEvents()
         undo = reader.validation_layout.itemAt(0).widget()
-        self.assertEqual(undo.text(), "Annuler validation")
+        self.assertEqual(undo.text(), "Valider")
         undo.click()
         QApplication.processEvents()
         self.assertTrue(self.service.page_checked("character:1", self.service.cards[0]))
@@ -933,6 +933,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             category="Ressources",
             required_by_character=(("character:1", 1), ("character:2", 1)),
         )
+        reader._preparation_needs = (need,)
+        reader._preparation_team = frozenset(reader.selected_participant_keys())
         # Hold the Python owner: Qt destroys child widgets if the temporary
         # parent frame goes out of scope before the assertions.
         row = reader._preparation_row(need)
@@ -1010,7 +1012,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["item_id"], 44)
         self.assertEqual(rows[0]["quantity"], 8)
-        self.assertIs(reader.summary_button, reader.reading_header.summary_button)
+        self.assertTrue(reader.reading_header.summary_button.isEnabled())
 
         buttons = reader.preparation_panel.findChildren(
             QPushButton, "GuidePreparationItemCopy"

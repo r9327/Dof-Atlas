@@ -815,8 +815,8 @@ class CandidateStoreTests(unittest.TestCase):
                 # not get a valid candidate from ambiguous JSON content.
                 malformed = original.rstrip()[:-1] + ", " + entry + "}\n"
                 digest = hashlib.sha256(malformed.encode("utf-8")).hexdigest()
-                (self.root / "generations" / (digest + ".json")).write_text(
-                    malformed, encoding="utf-8"
+                (self.root / "generations" / (digest + ".json")).write_bytes(
+                    malformed.encode("utf-8")
                 )
                 pointer.write_text(json.dumps({
                     "format": "atlas-guide-candidate-store/v1",

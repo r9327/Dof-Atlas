@@ -7,7 +7,7 @@ import unittest
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFrame
 
 from app.modules.encyclopedia.providers.quest_provider import QuestProvider
 from app.modules.encyclopedia.services.quest_progress_service import QuestProgressService
@@ -18,10 +18,75 @@ from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideM
 
 
 class GuideManualLongLayoutTests(unittest.TestCase):
-    def test_no_secondary_sommaire_index_is_built_for_long_guides(self):
-        self.assertFalse(hasattr(SharedGuideManualView, "_populate_summary"))
-        self.assertFalse(hasattr(SharedGuideManualView, "_filter_summary"))
-        self.assertFalse(hasattr(SharedGuideManualView, "_summary_item_clicked"))
+    def test_global_header_has_no_long_route_summary_index(self):
+        QApplication.instance() or QApplication([])
+        from tests.test_guide_ultime_manual_ui_navigation import (
+            _FakeManualUiService, _FakeParticipantService,
+        )
+        view = SharedGuideManualView(
+            _FakeManualUiService(), character_key="character:1",
+            participant_service=_FakeParticipantService(),
+        )
+        try:
+            self.assertFalse(hasattr(view, "summary_list"))
+            self.assertFalse(hasattr(view, "summary_search"))
+            self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
+            self.assertIsNotNone(view.findChild(QFrame, "GuideGlobalDetailsPanel"))
+            self.assertIsNotNone(view.preparation_button)
+            self.assertEqual(view.rendered_card_count, 1)
+        finally:
+            view.close()
+            view.deleteLater()
+            QCoreApplication.sendPostedEvents(view, QEvent.DeferredDelete)
+
+    def test_long_shared_summary_is_lazy_and_keeps_existing_rows(self):
+        app = QApplication.instance() or QApplication([])
+        from app.ui.components import AtlasGuideReadingHeader
+
+        header = AtlasGuideReadingHeader("Guide long")
+        titles = tuple(f"Fiche {index + 1}" for index in range(267))
+        calls = []
+        requests = []
+
+        def provide_titles():
+            calls.append(True)
+            return titles
+
+        try:
+            header.set_summary_provider(provide_titles)
+            header.summaryRequested.connect(requests.append)
+            header.set_summary_position(10)
+            self.assertEqual(calls, [])
+            self.assertEqual(header.summary_panel.count(), 0)
+            header.global_details_button.click()
+            self.assertEqual(calls, [])
+            header.summary_button.click()
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(header.summary_panel.count(), 267)
+            self.assertEqual(header.summary_panel.currentRow(), 10)
+            first = header.summary_panel.item(0)
+            self.assertEqual(first.text(), "1. Fiche 1")
+            first.setData(Qt.UserRole, "existing-row")
+
+            header.set_summary_position(266)
+            self.assertEqual(header.summary_panel.currentRow(), 266)
+            self.assertEqual(header.summary_panel.item(266).text(), "267. Fiche 267")
+            self.assertEqual(header.summary_panel.item(0).data(Qt.UserRole), "existing-row")
+            self.assertEqual(requests, [])
+
+            header.global_details_button.click()
+            calls_before = len(calls)
+            header.set_summary_position(20)
+            self.assertEqual(len(calls), calls_before)
+            header.global_details_button.click()
+            self.assertEqual(header.summary_panel.currentRow(), 20)
+            self.assertEqual(header.summary_panel.item(0).data(Qt.UserRole), "existing-row")
+            self.assertEqual(requests, [])
+        finally:
+            header.close()
+            header.deleteLater()
+            QCoreApplication.sendPostedEvents(header, QEvent.DeferredDelete)
+            app.processEvents()
 
     def test_long_canonical_card_scrolls_and_navigation_stays_reachable(self):
         app = QApplication.instance() or QApplication([])

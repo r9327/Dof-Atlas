@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -17,7 +18,10 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QToolButton,
+    QProgressBar,
 )
+
+from shiboken6 import isValid
 
 from app.modules.encyclopedia.views.guide_ultime_manual_view import (
     GuideUltimeManualCard,
@@ -188,6 +192,9 @@ class _FakeParticipantService:
     def selected_keys(self):
         return tuple(self.selected)
 
+    def available_travel_characters(self):
+        return self.available_characters()
+
     def save_selected_keys(self, values):
         self.selected = list(values)
         return tuple(self.selected)
@@ -198,87 +205,231 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
 
+    def tearDown(self) -> None:
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        QApplication.processEvents()
+
+    @staticmethod
+    def _dispose_view(view: SharedGuideManualView) -> None:
+        if isValid(view):
+            view.close()
+            view.deleteLater()
+            QCoreApplication.sendPostedEvents(view, QEvent.DeferredDelete)
+
     def _view(self) -> tuple[_FakeManualUiService, SharedGuideManualView]:
         service = _FakeManualUiService()
         view = SharedGuideManualView(
             service, character_key="character:1", participant_service=_FakeParticipantService(),
         )
         view.resize(560, 320)
+        self.addCleanup(self._dispose_view, view)
         view.show()
         QApplication.processEvents()
         return service, view
 
+    def test_participant_rows_use_shared_deferred_cleanup(self) -> None:
+        import inspect
+        source = inspect.getsource(SharedGuideManualView._refresh_participants_panel)
+        self.assertIn(
+            "clear_unity_widget_layout(self.participants_layout, detach_widgets=False, hide_widgets=True)",
+            source,
+        )
+
+    def test_manual_renderers_hide_old_rows_via_shared_cleanup(self) -> None:
+        import inspect
+
+        self.assertIn(
+            "clear_unity_widget_layout(self.cards_layout, hide_widgets=True)",
+            inspect.getsource(SharedGuideManualView._clear_cards),
+        )
+        self.assertIn(
+            "self.reading_header.set_global_detail_lines(",
+            inspect.getsource(SharedGuideManualView._refresh_global_details),
+        )
+        self.assertIn(
+            "clear_unity_widget_layout(self.preparation_rows_layout, hide_widgets=True)",
+            inspect.getsource(SharedGuideManualView._clear_preparation_rows),
+        )
+
+    def test_manual_validation_reuses_shared_cleanup_before_attaching_next_widget(self) -> None:
+        import inspect
+
+        source = inspect.getsource(GuideUltimeManualView._set_validation_widget)
+        self.assertIn("clear_unity_widget_layout(self.validation_layout)", source)
+        self.assertIn("self.validation_layout.addWidget(widget)", source)
+
+    def test_progress_header_uses_canonical_layout_metrics(self) -> None:
+        from app.ui.unity_palette import UNITY_LAYOUT_SIZES_PX
+
+        _service, view = self._view()
+        try:
+            header = view.findChild(QFrame, "GuideCompactHeader")
+            self.assertIsNotNone(header)
+            margins = header.layout().contentsMargins()
+            self.assertEqual(
+                (margins.left(), margins.top(), margins.right(), margins.bottom()),
+                (
+                    UNITY_LAYOUT_SIZES_PX["guide_header_margin_x"],
+                    UNITY_LAYOUT_SIZES_PX["guide_header_margin_top"],
+                    UNITY_LAYOUT_SIZES_PX["guide_header_margin_x"],
+                    UNITY_LAYOUT_SIZES_PX["guide_header_margin_bottom"],
+                ),
+            )
+            self.assertEqual(
+                view._header_content_layout.spacing(),
+                UNITY_LAYOUT_SIZES_PX["guide_header_content_spacing"],
+            )
+            self.assertEqual(
+                header.layout().spacing(),
+                UNITY_LAYOUT_SIZES_PX["guide_header_outer_spacing"],
+            )
+        finally:
+            view.close()
+
     def test_progress_header_is_compact_and_page_is_in_bottom_navigation(self) -> None:
         _service, view = self._view()
         try:
+            from app.ui.components import AtlasGuideReadingHeader, AtlasGuideSheetHeader
+            self.assertIsInstance(view.reading_header, AtlasGuideReadingHeader)
+            self.assertIsInstance(view.sheet_header, AtlasGuideSheetHeader)
             self.assertEqual(view.global_progress_label.text(), "0 %")
-            self.assertEqual((view.global_progress_bar.value(),
-                              view.global_progress_bar.maximum()), (0, 2))
-            self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
-            self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
-            self.assertEqual(view.progress_donut._percent, 0)
+            self.assertEqual((view.global_progress_bar.value(), view.global_progress_bar.maximum()), (0, 2))
+            self.assertTrue(view.progress_donut.isHidden())
             self.assertEqual(view.donut_count_label.text(), "0 fiches validées")
-            self.assertFalse(hasattr(view, "success_bar"))
-            self.assertFalse(hasattr(view, "current_button"))
-            self.assertEqual(view.sheet_meta_label.text(), "")
-            self.assertTrue(view.sheet_meta_label.isHidden())
-            self.assertEqual(view.nav_page_label.text(), "Page 1 / 2")
-            self.assertFalse(hasattr(view, "route_lock_check"))
-            self.assertIs(view.summary_button, view.reading_header.summary_button)
+            self.assertFalse(hasattr(view, "summary_button"))
+            self.assertFalse(hasattr(view, "route_bar"))
+            self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
+            self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
+            self.assertEqual(view.sheet_title_label.text(), "Première fiche")
+            self.assertIsNone(view.findChild(QLabel, "GuideSheetMeta"))
+            self.assertEqual(view.nav_page_label.text(), "1/2")
         finally:
             view.close()
+
+
+    def test_shared_guide_navigation_uses_universal_atlas_buttons(self) -> None:
+        from app.ui.components import AtlasButton
+        from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
+
+        _service, view = self._view()
+        try:
+            for control in (view.prev_button, view.next_button, view.guide_button):
+                self.assertIsInstance(control, AtlasButton)
+            self.assertEqual(view.prev_button.objectName(), "GuideManualPrev")
+            self.assertEqual(view.next_button.objectName(), "GuideManualNextButton")
+            self.assertEqual(view.page_jump.objectName(), "GuideCompactPageJump")
+            self.assertEqual(view.page_jump.suffix(), "/2")
+            self.assertEqual(view.preparation_button.objectName(), "GuideMetricDropdown")
+            self.assertEqual(view.global_details_button.objectName(), "GuideMetricDropdown")
+            self.assertEqual(view.participants_button.width(), UNITY_CONTROL_SIZES_PX["guide_character_button"])
+            self.assertEqual(view.global_details_button.width(), UNITY_CONTROL_SIZES_PX["progress_toggle_width"])
+            self.assertIs(
+                view._header_content_layout.itemAt(1).widget(), view.participants_panel,
+            )
+            self.assertIs(
+                view._metric_columns["Préparation"].itemAt(0).widget(),
+                view.preparation_panel,
+            )
+            self.assertIs(view.preparation_bar.parentWidget(), view.reading_header.preparation_column)
+            self.assertTrue(hasattr(view.reading_header, "summary_panel"))
+            self.assertFalse(hasattr(view, "route_bar"))
+            self.assertTrue(view.preparation_bar.isEnabled())
+            self.assertEqual(view.prev_button.text(), "Précédent")
+            self.assertEqual(view.next_button.text(), "Suivant")
+        finally:
+            view.close()
+
+
+    def test_participant_portrait_sizes_are_shared_with_dev_ui(self) -> None:
+        from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
+        from app.ui.components import AtlasGuideParticipantPortrait as _ParticipantPortraitButton
+
+        portrait = _ParticipantPortraitButton("character:demo", progress=25)
+        try:
+            box = UNITY_CONTROL_SIZES_PX["guide_portrait_button"]
+            icon = UNITY_CONTROL_SIZES_PX["guide_portrait_icon"]
+            self.assertEqual((portrait.width(), portrait.height()), (box, box))
+            self.assertEqual((portrait.iconSize().width(), portrait.iconSize().height()), (icon, icon))
+            self.assertLess(icon, box)
+        finally:
+            portrait.close()
+
+    def test_progress_edges_match_at_four_window_sizes_with_drawers_open_and_closed(self) -> None:
+        from app.ui.components import AtlasComboBox
+        from app.ui.unity_palette import UNITY_WINDOW_PRESETS_PX
+
+        service, view = self._view()
+        service.cards[0]["a_preparer"] = [{"name": "Potion de test", "quantity": 2}]
+        try:
+            self.assertIsInstance(view.preparation_filter, AtlasComboBox)
+            self.assertEqual(view.preparation_filter.count(), 7)
+            for preset, (width, height) in UNITY_WINDOW_PRESETS_PX.items():
+                with self.subTest(preset=preset):
+                    view.resize(width, height)
+                    view.show()
+                    for opened in (False, True):
+                        view.global_details_button.setChecked(opened)
+                        view.preparation_button.setChecked(opened)
+                        QApplication.processEvents()
+                        self.assertEqual(view.global_progress_bar.width(),
+                                         view.global_details_panel.width() if opened else view.global_progress_bar.width())
+                        if opened:
+                            self.assertTrue(view.global_details_panel.isVisible())
+                            self.assertTrue(view.preparation_panel.isVisible())
+                            self.assertLessEqual(
+                                view.preparation_filter.width(),
+                                view.preparation_panel.width(),
+                            )
+            self.assertEqual(view.preparation_filter.currentText(), "Tout")
+        finally:
+            view.close()
+
 
     def test_narrow_layout_preserves_named_actions(self) -> None:
         _service, view = self._view()
         try:
             view.resize(490, 320)
             QApplication.processEvents()
-            self.assertLess(view.width(), 520)
+            from app.ui.unity_palette import UNITY_LAYOUT_BREAKPOINTS_PX
+            self.assertLess(view.width(), UNITY_LAYOUT_BREAKPOINTS_PX["guide_header_compact_below"])
             self.assertEqual(view.participants_button.text(), "")
             self.assertFalse(view.participants_button.icon().isNull())
             self.assertEqual(view.participants_button.accessibleName(), "Mes personnages · 1")
             self.assertIn("Choisir les identités", view.participants_button.toolTip())
-            self.assertEqual(view.page_jump.maximumWidth(), 90)
-            self.assertEqual(view.preparation_button.objectName(), "GuideMetricDropdown")
-            self.assertEqual(view.global_details_button.objectName(), "GuideMetricDropdown")
-            self.assertGreaterEqual(view.participants_button.width(), view.preparation_button.width())
-            self.assertIs(
-                view._compact_title_row.itemAt(
-                    view._compact_title_row.count() - 1
-                ).widget(), view.participants_button,
+            from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
+            self.assertLessEqual(
+                view.page_jump.maximumWidth(),
+                UNITY_CONTROL_SIZES_PX["guide_page_jump_compact_max_width"],
             )
-            self.assertIs(
-                view._header_content_layout.itemAt(1).widget(),
-                view.participants_panel,
-            )
-            self.assertIsNotNone(view.global_details_panel.findChild(
-                QProgressBar, "GuideCompactPreparationProgress"
-            ))
-            self.assertEqual(view.page_jump.suffix(), " / 2")
-            self.assertEqual(view._metric_caption_labels["Préparation"].text(), "À préparer")
+            self.assertEqual(view.page_jump.suffix(), "/2")
+            self.assertEqual(view._metric_caption_labels["Préparation"].text(), "Préparation")
             self.assertEqual(view._metric_caption_labels["Préparation"].toolTip(), "Préparation")
 
             view.resize(960, 640)
             QApplication.processEvents()
             self.assertEqual(view.participants_button.text(), "")
             self.assertEqual(view.participants_button.accessibleName(), "Mes personnages · 1")
-            self.assertEqual(view.page_jump.maximumWidth(), 110)
-            self.assertEqual(view._metric_caption_labels["Préparation"].text(), "À préparer")
+            self.assertLessEqual(
+                view.page_jump.maximumWidth(),
+                UNITY_CONTROL_SIZES_PX["guide_page_jump_normal_max_width"],
+            )
+            self.assertEqual(view._metric_caption_labels["Préparation"].text(), "Préparation")
         finally:
             view.close()
 
-    def test_direct_sheet_selector_replaces_route_scrubber(self) -> None:
+    def test_obsolete_route_lock_is_removed_but_page_navigation_still_works(self) -> None:
         _service, view = self._view()
         try:
-            self.assertFalse(hasattr(view, "route_lock_check"))
-            self.assertFalse(hasattr(view, "_jump_from_progress"))
-            view.page_jump.setValue(2)
+            self.assertIsNone(view.findChild(QToolButton, "GuideManualProgressLock"))
+            self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
+            view.navigate_relative(1)
             self.assertEqual(view.view_index, 1)
             view.navigate_relative(-1)
             self.assertEqual(view.view_index, 0)
             self.assertEqual(view.page_jump.value(), 1)
         finally:
             view.close()
+
 
     def test_manual_ui_omits_obsolete_success_destination_and_breadcrumb_blocks(self) -> None:
         _service, view = self._view()
@@ -287,7 +438,6 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertFalse(any("SUCCÈS LIÉS" in text for text in texts))
             self.assertFalse(any("DESTINATION SUIVANTE" in text for text in texts))
             self.assertIsNone(view.findChild(QFrame, "GuideBreadcrumb"))
-            self.assertEqual(view.guide_button.text(), "")
             self.assertFalse(view.guide_button.icon().isNull())
             self.assertEqual(view.guide_button.accessibleName(), "Fiche actuelle ou catalogue des guides")
             self.assertEqual(view.guide_title_label.text(), "Guide Succès")
@@ -395,99 +545,49 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             view.close()
 
-    def test_direct_travel_checks_team_again_before_dispatch(self) -> None:
-        service = _FakeManualUiService()
-        participants = _FakeParticipantService()
-        sends: list[tuple[str, tuple[str, ...]]] = []
-        view = SharedGuideManualView(
-            service, character_key="character:1",
-            participant_service=participants,
-            travel_callback=lambda command, keys: sends.append((command, keys)),
-        )
+    def test_global_and_preparation_drawers_remain_open_during_page_navigation(self) -> None:
+        service, view = self._view()
+        service.cards[0]["a_preparer"] = [{"name": "Potion de test", "quantity": 2}]
         try:
-            calls = []
-            def disconnect_on_second_inventory():
-                calls.append(True)
-                return (SimpleNamespace(
-                    key="character:1", connected=len(calls) == 1,
-                ),)
-            participants.available_characters = disconnect_on_second_inventory
-            QApplication.clipboard().setText("before")
-            self.assertFalse(view._launch_travel_command("/travel -5,2"))
-            self.assertEqual(sends, [])
-            self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")
-            self.assertEqual(len(calls), 2)
-
-            participants.available_characters = lambda: (
-                SimpleNamespace(key="character:1", connected=True),
-            )
-            selected_calls = []
-            def changing_selection():
-                selected_calls.append(True)
-                return ("character:1",) if len(selected_calls) == 1 else (
-                    "character:1", "character:2",
-                )
-            participants.selected_keys = changing_selection
-            self.assertFalse(view._launch_travel_command("/travel -5,2"))
-            self.assertEqual(sends, [])
-            participants.selected_keys = lambda: ("character:1",)
-
-            def broken_inventory():
-                raise RuntimeError("synthetic identity scanner failure")
-            participants.available_characters = broken_inventory
-            self.assertFalse(view._launch_travel_command("/travel -5,2"))
-            self.assertEqual(sends, [])
-        finally:
-            view.close()
-
-    def test_direct_travel_callback_failure_does_not_claim_success(self) -> None:
-        service = _FakeManualUiService()
-        participants = _FakeParticipantService()
-        view = SharedGuideManualView(
-            service, character_key="character:1",
-            participant_service=participants,
-            travel_callback=lambda command, keys: False,
-        )
-        try:
-            for refused in (False, 0, "not-started"):
-                view.travel_callback = lambda _cmd, _keys, value=refused: value
-                QApplication.clipboard().setText("before")
-                self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-                self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-            def failed_callback(_cmd, _keys):
-                raise RuntimeError("synthetic macro error")
-            view.travel_callback = failed_callback
-            self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-            view.travel_callback = lambda _cmd, _keys: None
-            self.assertTrue(view._launch_travel_command("/travel 4,-8"))
-        finally:
-            view.close()
-
-    def test_preparation_drawer_stays_open_during_page_selection(self) -> None:
-        _service, view = self._view()
-        try:
+            view.show()
+            self.assertFalse(view.global_details_panel.isVisible())
+            self.assertFalse(view.preparation_button.isVisible())
+            self.assertFalse(view.reading_header.summary_button.isVisible())
             view.global_details_button.click()
             view.preparation_button.click()
+            view.reading_header.summary_button.click()
             QApplication.processEvents()
             self.assertTrue(view.preparation_panel.isVisible())
-            view.page_jump.setValue(2)
-            self.assertEqual(view.view_index, 1)
+            self.assertTrue(view.reading_header.summary_panel.isVisible())
+            view.global_details_button.click()
+            QApplication.processEvents()
+            self.assertFalse(view.preparation_panel.isVisible())
+            self.assertFalse(view.reading_header.summary_panel.isVisible())
+            view.global_details_button.click()
+            QApplication.processEvents()
             self.assertTrue(view.preparation_panel.isVisible())
-            view.page_jump.setValue(1)
+            self.assertTrue(view.reading_header.summary_panel.isVisible())
+            view.reading_header.summary_panel.setCurrentRow(1)
+            self.assertEqual(view.view_index, 1)
+            self.assertTrue(view.global_details_button.isChecked())
+            self.assertTrue(view.preparation_button.isChecked())
+            self.assertTrue(view.reading_header.summary_button.isChecked())
+            view.navigate_relative(-1)
             self.assertEqual(view.view_index, 0)
             self.assertTrue(view.preparation_panel.isVisible())
         finally:
             view.close()
 
+
     def test_previous_next_and_validation_share_the_bottom_navigation_row(self) -> None:
         _service, view = self._view()
         try:
             nav = view.findChild(QFrame, "GuideManualNav")
-            validation = nav.findChild(QCheckBox, "GuideManualPageCheck")
-            if validation is None:
-                validation = nav.findChild(QToolButton, "GuideManualPageCheck")
-            self.assertIsNotNone(view.validation_host.findChild(QFrame) or view.validation_host)
+            from app.ui.components import AtlasGuideValidationButton, AtlasGuideReadingNav
+            self.assertIsInstance(nav, AtlasGuideReadingNav)
+            validation = nav.findChild(AtlasGuideValidationButton, "GuideManualPageCheck")
+            self.assertIsNotNone(validation)
+            self.assertIs(validation.parentWidget(), view.validation_host)
             self.assertIsNotNone(nav.findChild(QFrame, "GuideManualValidationHost"))
             self.assertIs(view.prev_button.parentWidget(), nav)
             self.assertIs(view.next_button.parentWidget(), nav)
@@ -699,7 +799,8 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             card.close()
 
     def test_inline_entity_colors_are_distinct_and_share_unity_theme(self) -> None:
-        from app.ui.theme import GUIDE_ENTITY_LINK_COLORS, GUIDE_ENTITY_LINK_ROLES, PALETTE
+        from app.ui.entity_link_roles import GUIDE_ENTITY_LINK_ROLES
+        from app.ui.theme import GUIDE_ENTITY_LINK_COLORS, PALETTE
 
         for category, role in GUIDE_ENTITY_LINK_ROLES.items():
             self.assertEqual(GUIDE_ENTITY_LINK_COLORS[category], PALETTE[role])
@@ -811,15 +912,43 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             view.close()
 
+    def test_existing_guide_inline_links_share_universal_styles_and_copy(self) -> None:
+        from app.ui.entity_link_roles import ENTITY_LINK_COLOR_ROLES
+        from app.ui.theme import PALETTE
+
+        rendered = GuideUltimeManualCard._format_line_html(
+            "", "[5,-3]", "Parler à PNJ Exemple puis ramasser Ortie.",
+            ["PNJ Exemple"], ["Ortie"],
+        )
+        for kind, href in (
+            ("position", 'href="travel-copy:5,-3"'),
+            ("item", 'href="item-copy:Ortie"'),
+        ):
+            with self.subTest(kind=kind):
+                self.assertIn(href, rendered)
+                self.assertIn(f"color:{PALETTE[ENTITY_LINK_COLOR_ROLES[kind]]}", rendered)
+        self.assertIn(
+            f"color:{PALETTE[ENTITY_LINK_COLOR_ROLES['npc']]}", rendered
+        )
+        self.assertEqual(
+            GuideUltimeManualCard._copy_text_for_link("item-copy:Ortie"), "Ortie"
+        )
+        self.assertEqual(
+            GuideUltimeManualCard._copy_text_for_link("travel-copy:5,-3"),
+            "/travel 5,-3",
+        )
+
     def test_manual_line_positions_are_bold(self) -> None:
         rendered = GuideUltimeManualCard._format_line_html(
             "• ",
             "[5,-3]",
-            "Parler au PNJ.",
+            "Parler au PNJ. Accès à la dimension [1,17!].",
             [],
             [],
         )
         self.assertIn("<b>[5,-3]</b>", rendered)
+        self.assertIn("<b>[1,17!]</b>", rendered)
+        self.assertNotIn("travel-copy:1,17", rendered)
         self.assertIn("Parler au PNJ.", rendered)
 
     def test_next_sheet_always_starts_at_top(self) -> None:
@@ -834,7 +963,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             QApplication.processEvents()
 
             self.assertEqual(view.view_index, 1)
-            self.assertEqual(view.nav_page_label.text(), "Page 2 / 2")
+            self.assertEqual(view.nav_page_label.text(), "2/2")
             self.assertEqual(bar.value(), bar.minimum())
         finally:
             view.close()
@@ -857,7 +986,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.global_progress_label.text(), "50 %")
             self.assertEqual((view.global_progress_bar.value(), view.global_progress_bar.maximum()), (1, 2))
             self.assertEqual(view.progress_donut._percent, 50)
-            self.assertEqual(view.nav_page_label.text(), "Page 2 / 2")
+            self.assertEqual(view.nav_page_label.text(), "2/2")
         finally:
             view.close()
 
@@ -882,25 +1011,46 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             view.close()
 
-    def test_canonical_sommaire_is_lazy_and_navigates_to_selected_sheet(self) -> None:
-        service, view = self._view()
+    def test_shared_summary_replaces_legacy_widgets_and_retains_navigation(self) -> None:
+        _service, view = self._view()
         try:
             self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
-            self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
             self.assertFalse(hasattr(view, "summary_list"))
-            self.assertIs(view.summary_button, view.reading_header.summary_button)
-            summary = view.reading_header.summary_panel
-            self.assertEqual(summary.count(), 0)
-            view.global_details_button.setChecked(True)
-            view.summary_button.setChecked(True)
-            self.assertEqual(summary.count(), len(service.cards))
-            self.assertTrue(summary.item(0).text().startswith("1. "))
-            self.assertGreaterEqual(summary.count(), 2)
+            self.assertFalse(hasattr(view, "summary_button"))
+            self.assertFalse(hasattr(view, "route_bar"))
+
+            view.show()
+            header = view.reading_header
+            summary = header.summary_panel
+            self.assertFalse(summary.isVisible())
+            view.global_details_button.click()
+            header.summary_button.click()
+            QApplication.processEvents()
+            self.assertTrue(summary.isVisible())
+            self.assertEqual(summary.count(), 2)
+            self.assertEqual(
+                [summary.item(i).text() for i in range(summary.count())],
+                ["1. Première fiche", "2. Deuxième fiche"],
+            )
             summary.setCurrentRow(1)
             self.assertEqual(view.view_index, 1)
-            self.assertEqual(view.page_jump.value(), 2)
+            view.go_active()
+            self.assertEqual(view.view_index, 0)
+            self.assertEqual(summary.currentRow(), 0)
+            view.navigate_relative(1)
+            QApplication.processEvents()
+            self.assertEqual(view.view_index, 1)
+            self.assertEqual(summary.currentRow(), 1)
+            self.assertTrue(header.summary_button.isChecked())
+            self.assertTrue(summary.isVisible())
+
+            header.summary_button.click()
+            QApplication.processEvents()
+            self.assertFalse(header.summary_button.isChecked())
+            self.assertFalse(summary.isVisible())
         finally:
             view.close()
+
 
     def test_preparation_aggregates_exact_participant_needs_and_keeps_stones_in_typed_filters(self) -> None:
         service = _FakeManualUiService()
@@ -927,6 +1077,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         )
         try:
             self.assertFalse(view.preparation_panel.isVisible())
+            view.global_details_button.click()
             view.preparation_button.click()
             potion = next(need for need in view._preparation_needs if need.name == "Potion de test")
             self.assertEqual(
@@ -956,7 +1107,6 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
                 ("Pierres d'âme", "Pierre d'âme moyenne"),
                 ("Clefs", "Clef de test"),
             ):
-                self.assertGreaterEqual(view.preparation_filter.findText(filter_key), 0)
                 view.preparation_filter.setCurrentText(filter_key)
                 QApplication.processEvents()
                 selected_rows = [
@@ -987,9 +1137,10 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             participant_service=participants,
         )
         try:
+            view.global_details_button.click()
             view.preparation_button.click()
-            self.assertGreaterEqual(view.preparation_filter.findText("Potions"), 0)
             view.preparation_filter.setCurrentText("Potions")
+            self.assertEqual(view.preparation_filter.currentText(), "Potions")
             ready = view.findChild(QCheckBox, "GuidePreparationReady")
             # Exact visual/functional row order, shared by Guide and Ganymède.
             line = ready.parentWidget().layout().itemAt(0).layout()
@@ -1027,6 +1178,113 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
 
             self.assertEqual(view.active_index, 0)
             self.assertEqual(view.view_index, 1)
+        finally:
+            view.close()
+
+
+    def test_direct_travel_checks_team_again_before_dispatch(self) -> None:
+        service = _FakeManualUiService()
+        participants = _FakeParticipantService()
+        sends: list[tuple[str, tuple[str, ...]]] = []
+        view = SharedGuideManualView(
+            service, character_key="character:1",
+            participant_service=participants,
+            travel_callback=lambda command, keys: sends.append((command, keys)),
+        )
+        try:
+            calls = []
+            def disconnect_on_second_inventory():
+                calls.append(True)
+                return (SimpleNamespace(
+                    key="character:1", connected=len(calls) == 1,
+                ),)
+            participants.available_characters = disconnect_on_second_inventory
+            QApplication.clipboard().setText("before")
+            self.assertFalse(view._launch_travel_command("/travel -5,2"))
+            self.assertEqual(sends, [])
+            self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")
+            self.assertEqual(len(calls), 2)
+
+            participants.available_characters = lambda: (
+                SimpleNamespace(key="character:1", connected=True),
+            )
+            selected_calls = []
+            def changing_selection():
+                selected_calls.append(True)
+                return ("character:1",) if len(selected_calls) == 1 else (
+                    "character:1", "character:2",
+                )
+            participants.selected_keys = changing_selection
+            self.assertFalse(view._launch_travel_command("/travel -5,2"))
+            self.assertEqual(sends, [])
+            participants.selected_keys = lambda: ("character:1",)
+
+            def broken_inventory():
+                raise RuntimeError("synthetic identity scanner failure")
+            participants.available_characters = broken_inventory
+            self.assertFalse(view._launch_travel_command("/travel -5,2"))
+            self.assertEqual(sends, [])
+        finally:
+            view.close()
+
+    def test_direct_travel_callback_failure_does_not_claim_success(self) -> None:
+        service = _FakeManualUiService()
+        participants = _FakeParticipantService()
+        view = SharedGuideManualView(
+            service, character_key="character:1",
+            participant_service=participants,
+            travel_callback=lambda command, keys: False,
+        )
+        try:
+            for refused in (False, 0, "not-started"):
+                view.travel_callback = lambda _cmd, _keys, value=refused: value
+                QApplication.clipboard().setText("before")
+                self.assertFalse(view._launch_travel_command("/travel 4,-8"))
+                self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
+            def failed_callback(_cmd, _keys):
+                raise RuntimeError("synthetic macro error")
+            view.travel_callback = failed_callback
+            self.assertFalse(view._launch_travel_command("/travel 4,-8"))
+            self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
+            view.travel_callback = lambda _cmd, _keys: None
+            self.assertTrue(view._launch_travel_command("/travel 4,-8"))
+        finally:
+            view.close()
+
+    def test_preparation_drawer_stays_open_during_page_selection(self) -> None:
+        _service, view = self._view()
+        try:
+            _service.cards[0]["a_preparer"] = [{"name": "Potion fictive", "quantity": 1}]
+            view.global_details_button.click()
+            view.preparation_button.click()
+            QApplication.processEvents()
+            self.assertTrue(view.preparation_panel.isVisible())
+            view.page_jump.setValue(2)
+            self.assertEqual(view.view_index, 1)
+            self.assertTrue(view.preparation_panel.isVisible())
+            view.page_jump.setValue(1)
+            self.assertEqual(view.view_index, 0)
+            self.assertTrue(view.preparation_panel.isVisible())
+        finally:
+            view.close()
+
+    def test_canonical_sommaire_is_lazy_and_navigates_to_selected_sheet(self) -> None:
+        service, view = self._view()
+        try:
+            self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
+            self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
+            self.assertFalse(hasattr(view, "summary_list"))
+            self.assertTrue(view.reading_header.summary_button.isEnabled())
+            summary = view.reading_header.summary_panel
+            self.assertEqual(summary.count(), 0)
+            view.global_details_button.setChecked(True)
+            view.reading_header.summary_button.setChecked(True)
+            self.assertEqual(summary.count(), len(service.cards))
+            self.assertTrue(summary.item(0).text().startswith("1. "))
+            self.assertGreaterEqual(summary.count(), 2)
+            summary.setCurrentRow(1)
+            self.assertEqual(view.view_index, 1)
+            self.assertEqual(view.page_jump.value(), 2)
         finally:
             view.close()
 

@@ -2,13 +2,18 @@ from __future__ import annotations
 
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from app.ui.unity_skin import apply_unity_panel_shadow, sprite_icon_path
-from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListView, QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem,
-    QVBoxLayout, QWidget,
+from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX, UNITY_SPACING_PX
+from app.ui.components import (
+    AtlasButton, AtlasGuidePreparationPanel, AtlasGuideReadingHeader, configure_unity_scroll_area,
 )
-from app.ui.theme import PALETTE
+
+GUIDE_CATALOG_GEOMETRY = UNITY_MODULE_GEOMETRY_PX["guide_catalog"]
+from PySide6.QtWidgets import (
+    QAbstractItemView, QFrame, QHBoxLayout, QLabel, QListView, QListWidgetItem,
+    QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+)
 from app.modules.encyclopedia.views.guide_featured_home import (
     FEATURED, FeaturedGuideCard, FeaturedPair,
 )
@@ -30,6 +35,7 @@ from app.modules.encyclopedia.widgets.guide_card import (
 GUIDE_SUCCESS_CATALOG_ID = "guide_complet"
 GUIDE_ULTIME_TITLE = "Guide Ultime"
 CATALOG_MANUAL_GUIDE_IDS = frozenset({"dofus_sylvestre"})
+OPTIMIZED_GUIDE_IDS = frozenset(guide_id for guide_id, _title in FEATURED)
 
 
 
@@ -71,6 +77,7 @@ class GuideCatalogView(QWidget):
         self.quest_provider = quest_provider
         self._runtime_ready = False
         self._grid_sync_queued = False
+        self._pending_guide_container: QWidget | None = None
         self.search_text = ""
         self.guides = []
         self.visible_guides = []
@@ -88,15 +95,15 @@ class GuideCatalogView(QWidget):
         shell = QVBoxLayout(self)
         shell.setContentsMargins(0, 0, 0, 0)
         shell.setSpacing(0)
-        self.home_scroll = QScrollArea(self)
-        self.home_scroll.setWidgetResizable(True)
-        self.home_scroll.setFrameShape(QFrame.NoFrame)
-        self.home_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.home_scroll = configure_unity_scroll_area(
+            QScrollArea(self), borderless=True,
+        )
         content = QWidget(self.home_scroll)
         content.setObjectName("GuidesHomeContent")
         root = QVBoxLayout(content)
-        root.setContentsMargins(8, 8, 8, 8)
-        root.setSpacing(8)
+        inset = UNITY_SPACING_PX["md"]
+        root.setContentsMargins(inset, inset, inset, inset)
+        root.setSpacing(inset)
         self.home_scroll.setWidget(content)
         # One lazy metadata-only container for all 95 indexed source IDs.
         # It cannot dispatch a playable guide or allocate 95 Qt pages at Home.
@@ -106,9 +113,7 @@ class GuideCatalogView(QWidget):
 
         def heading(text: str) -> QLabel:
             label = QLabel(text)
-            label.setStyleSheet(
-                f"color: {PALETTE['TEXT']}; font-size: 13px; font-weight: 800;"
-            )
+            label.setObjectName("GuideLibrarySectionTitle")
             return label
 
         # Exactly two highlighted guides; alignments remain in the browsable library.
@@ -123,7 +128,7 @@ class GuideCatalogView(QWidget):
         self.library_left.setObjectName("GuideLibraryLeft")
         left_layout = QVBoxLayout(self.library_left)
         left_layout.setContentsMargins(0, 0, 0, 0)
-        left_layout.setSpacing(6)
+        left_layout.setSpacing(UNITY_SPACING_PX["sm"])
         left_layout.addWidget(heading("GUIDES OPTIMISÉS"))
         self.optimized_pair = FeaturedPair(
             (self.featured_cards["guide_complet"],
@@ -150,8 +155,16 @@ class GuideCatalogView(QWidget):
         self.home_dofus_list.setWrapping(True)
         self.home_dofus_list.setResizeMode(QListView.Adjust)
         self.home_dofus_list.setGridSize(QSize(220, 96))
+        # A double-click emits both clicked and activated in Qt. Wiring both
+        # directly causes duplicate guide navigation (and redundant loading).
+        # Mouse uses clicked; focused keyboard users get Return/Numpad Enter.
         self.home_dofus_list.clicked.connect(self._on_clicked)
-        self.home_dofus_list.activated.connect(self._on_clicked)
+        self._grid_open_shortcuts = []
+        for key in (Qt.Key_Return, Qt.Key_Enter):
+            shortcut = QShortcut(QKeySequence(key), self.home_dofus_list)
+            shortcut.setContext(Qt.WidgetShortcut)
+            shortcut.activated.connect(self._activate_selected_card)
+            self._grid_open_shortcuts.append(shortcut)
 
         # Tree nodes are stable across refreshes: expansion is user-controlled.
         self.library_categories = QTreeWidget(self)
@@ -160,23 +173,19 @@ class GuideCatalogView(QWidget):
         self.library_categories.setIndentation(14)
         self.library_categories.setMinimumWidth(0)
         self.library_categories.setUniformRowHeights(True)
-        self.library_categories.setMaximumHeight(250)
-        self.library_categories.setStyleSheet(
-            "QTreeWidget#GuideLibraryCategories { "
-            "background: qlineargradient(x1:0,y1:0,x2:0,y2:1, "
-            "stop:0 #293D65, stop:1 #121D34); border: 1px solid #809AC2; "
-            "border-radius: 8px; padding: 3px; }"
-            "QTreeWidget#GuideLibraryCategories::item { min-height: 23px; "
-            "padding: 2px 5px; border-radius: 4px; }"
-            "QTreeWidget#GuideLibraryCategories::item:hover { "
-            "background: rgba(91, 121, 174, 0.33); }"
-            "QTreeWidget#GuideLibraryCategories::item:selected { "
-            "background: #344978; color: #F1F6FB; }"
-        )
+        # Pixel scrolling ends at the final visible row, rather than exposing
+        # an extra whole item of blank viewport at the bottom of dense menus.
+        self.library_categories.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.library_categories.setMaximumHeight(GUIDE_CATALOG_GEOMETRY["category_tree_max_height"])
         self._category_nodes = {}
-        for category_key, text in CATEGORIES:
-            # These categories already have their own featured/Dofus columns.
-            if category_key in {"optimized", "dofus"}:
+        # Dofus is the default, selectable category; events come last.
+        # Featured optimized routes stay in their own permanent left column.
+        for category_key, text in sorted(
+            CATEGORIES, key=lambda entry: (
+                entry[0] != "dofus", entry[0] == "events",
+            ),
+        ):
+            if category_key == "optimized":
                 continue
             node = QTreeWidgetItem((text,))
             node.setData(0, Qt.UserRole, category_key)
@@ -185,19 +194,24 @@ class GuideCatalogView(QWidget):
                 node.setIcon(0, QIcon(str(art)))
             self.library_categories.addTopLevelItem(node)
             self._category_nodes[category_key] = node
-        self.library_categories.setCurrentItem(self._category_nodes["alignements"])
+        self.library_categories.setCurrentItem(self._category_nodes["dofus"])
         self.library_categories.currentItemChanged.connect(self._on_category_changed)
         self.library_categories.itemClicked.connect(self._toggle_library_category)
         self.library_categories.itemActivated.connect(self._activate_library_item)
-        apply_unity_panel_shadow(self.library_categories, blur=19, vertical=4)
+        # Keep the compact menu only as tall as its visible rows. Expanded
+        # categories can still scroll inside the 250px Unity panel.
+        self.library_categories.itemExpanded.connect(self._on_library_category_expanded)
+        self.library_categories.itemCollapsed.connect(self._sync_library_tree_height)
+        apply_unity_panel_shadow(self.library_categories)
         left_layout.addWidget(self.library_categories, 0)
+        self._sync_library_tree_height()
         left_layout.addStretch(1)
 
         self.library_right = QWidget(self)
         self.library_right.setObjectName("GuideLibraryResults")
         result_layout = QVBoxLayout(self.library_right)
         result_layout.setContentsMargins(0, 0, 0, 0)
-        result_layout.setSpacing(6)
+        result_layout.setSpacing(UNITY_SPACING_PX["sm"])
         self.library_results_title = heading("DOFUS")
         result_layout.addWidget(self.library_results_title)
 
@@ -261,8 +275,15 @@ class GuideCatalogView(QWidget):
         if initial_progress_character_key:
             self._initial_progress_character_key = str(initial_progress_character_key)
         self._runtime_ready = True
-        self._populate_library_tree()
-        self.refresh_home()
+        try:
+            self._populate_library_tree()
+            self.refresh_home()
+        except Exception:
+            # refresh_home needs the ready flag while building the catalogue,
+            # but a partial render is not a successful hydration. Keep retry
+            # available so the next worker result can actually rebuild it.
+            self._runtime_ready = False
+            raise
         self.status_callback(f"{len(self.guides)} guide(s) chargés.")
         return True
 
@@ -270,6 +291,12 @@ class GuideCatalogView(QWidget):
         guide_id = index.data(GUIDE_ID_ROLE)
         if guide_id:
             self.select_guide(str(guide_id))
+
+    def _activate_selected_card(self) -> None:
+        """Open the actual selected model item, without duplicate mouse signals."""
+        index = self.home_dofus_list.currentIndex()
+        if index.isValid():
+            self._on_clicked(index)
 
     def select_guide(self, guide_id: str) -> bool:
         guide_id = str(guide_id or "")
@@ -281,6 +308,58 @@ class GuideCatalogView(QWidget):
         self.pages.setCurrentWidget(self.home_scroll)
         self.guideRequested.emit(guide_id)
         return True
+
+    def show_pending_guide(self, guide_id: str) -> None:
+        guide = next((guide for guide in self.guides if guide.id == guide_id), None)
+        if guide is None:
+            return
+        self._close_pending_guide()
+        self.current_guide_id = guide_id
+        panel = QWidget(self)
+        panel.setObjectName("GuidePendingContainer")
+        body = QVBoxLayout(panel)
+        inset = UNITY_SPACING_PX["md"]
+        body.setContentsMargins(inset, inset, inset, inset)
+        body.setSpacing(inset)
+        back = AtlasButton("Retour aux guides")
+        back.clicked.connect(self._close_pending_guide)
+        body.addWidget(back, 0, Qt.AlignLeft)
+        header = AtlasGuideReadingHeader(
+            guide.title, image_path=guide.image_path, category=guide.category,
+        )
+        header.participants_button.hide()
+        preparation = AtlasGuidePreparationPanel(())
+        preparation.category_filter.hide()
+        preparation_empty = QLabel("La préparation sera affichée ici.")
+        preparation_empty.setObjectName("GuidePreparationEmpty")
+        preparation_empty.setWordWrap(True)
+        preparation.rows_layout.addWidget(preparation_empty)
+        preparation.rows_layout.addStretch(1)
+        header.attach_preparation(preparation)
+        summary_empty = QListWidgetItem("Le sommaire sera affiché ici.")
+        summary_empty.setFlags(Qt.NoItemFlags)
+        header.summary_panel.addItem(summary_empty)
+        header.global_details_button.setChecked(True)
+        body.addWidget(header)
+        pending = QLabel("Suivi des quêtes · En attente du parcours Ganymède")
+        pending.setObjectName("GuidesHomeEmptyText")
+        pending.setWordWrap(True)
+        body.addWidget(pending)
+        body.addStretch(1)
+        self._pending_guide_container = panel
+        self.home_scroll.hide()
+        self.layout().addWidget(panel, 1)
+        back.setFocus()
+
+    def _close_pending_guide(self) -> None:
+        panel = self._pending_guide_container
+        if panel is not None:
+            self._pending_guide_container = None
+            self.current_guide_id = None
+            self.layout().removeWidget(panel)
+            panel.hide()
+            panel.deleteLater()
+            self.home_scroll.show()
 
     def set_search_text(self, text: str) -> None:
         """Retain the programmatic navigation contract without a search widget."""
@@ -390,7 +469,7 @@ class GuideCatalogView(QWidget):
                 pilot = QTreeWidgetItem(("Cawotte · Test UI",))
                 pilot.setData(0, Qt.UserRole + 2, 2205)
                 pilot.setToolTip(0, "Aperçu du conteneur Cawotte, sans fiches chargées")
-                self.library_categories.insertTopLevelItem(0, pilot)
+                self.library_categories.addTopLevelItem(pilot)
                 self._cawotte_pilot_item = pilot
         elif self._cawotte_pilot_item is not None:
             index = self.library_categories.indexOfTopLevelItem(self._cawotte_pilot_item)
@@ -419,6 +498,32 @@ class GuideCatalogView(QWidget):
             # half of the Guide home before the user chooses a section.
             parent.setExpanded(False)
 
+        self._sync_library_tree_height()
+
+    def _sync_library_tree_height(self, _item: QTreeWidgetItem | None = None) -> None:
+        """No dead space below collapsed categories; scroll expanded lists."""
+        tree = self.library_categories
+        visible_rows = tree.topLevelItemCount()
+        for index in range(tree.topLevelItemCount()):
+            parent = tree.topLevelItem(index)
+            if parent.isExpanded():
+                visible_rows += parent.childCount()
+
+        # Qt's delegate can be taller than its font on Windows/high DPI.
+        # Keep the actual styled first-row hint and a small frame/padding
+        # gutter so the last category is never clipped.
+        row_height = max(23, tree.fontMetrics().lineSpacing() + 8, tree.sizeHintForRow(0))
+        wanted = max(row_height + 12, visible_rows * row_height + 12)
+        tree.setFixedHeight(min(GUIDE_CATALOG_GEOMETRY["category_tree_max_height"], wanted))
+
+    def _on_library_category_expanded(self, item: QTreeWidgetItem) -> None:
+        """Expanding an arrow selects that same category in the right pane."""
+        self._sync_library_tree_height(item)
+        if item.data(0, Qt.UserRole) and self.library_categories.currentItem() is not item:
+            # QTreeWidget's expander arrow does not emit currentItemChanged:
+            # go through the normal selection path rather than duplicating it.
+            self.library_categories.setCurrentItem(item)
+
     def _on_category_changed(self, item: QTreeWidgetItem | None, _previous=None) -> None:
         if item is None or not (item.flags() & Qt.ItemIsEnabled):
             return
@@ -433,6 +538,7 @@ class GuideCatalogView(QWidget):
         category = item.data(0, Qt.UserRole)
         if category:
             self.library_category = str(category)
+            self.refresh_home()
 
     def open_ganymede_container(self, source_id: int, *, review_steps: bool = False) -> bool:
         """Open metadata or the explicit read-only Cawotte draft; no live route."""
@@ -504,10 +610,16 @@ class GuideCatalogView(QWidget):
         self.result_model.set_home_column(matched, "left")
         self._apply_catalog_overrides()
 
-        # Browsing the left menu does not replace the permanent Dofus grid.
+        # Only real playable routes enter this catalogue; source-index
+        # metadata stay outside the navigation and cannot become fake cards.
+        category = self.library_category
         shown_guides = [
             guide for guide in matched
-            if guide.category == "dofus" and guide.id not in featured_ids
+            if (
+                ("adventures" if guide.category == "aventure" else guide.category)
+                == category
+                and str(guide.id) not in featured_ids
+            )
         ]
 
         # Read progress only for rendered cards; no eager per-guide widget creation.
@@ -525,10 +637,16 @@ class GuideCatalogView(QWidget):
 
         self.home_dofus_model.set_home_column(shown_guides, "catalog")
         self.home_dofus_model.set_progress(progress)
-        self.library_results_title.setText("DOFUS")
+        self.library_results_title.setText(
+            dict(CATEGORIES).get(category, "Dofus").upper()
+        )
         self.home_dofus_list.setVisible(bool(shown_guides))
 
-        self.home_empty.setText("Aucun Dofus disponible.")
+        self.home_empty.setText(
+            "Aucun Dofus disponible."
+            if category == "dofus"
+            else "Aucun parcours disponible pour cette catégorie."
+        )
         self.home_empty.setVisible(not shown_guides)
         self._sync_grid_columns()
 

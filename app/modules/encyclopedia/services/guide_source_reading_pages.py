@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import copy
 import math
-import re
 from typing import Any
+
+from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
 
 SOURCE_PAGE_TARGET_LINES = 18
 
@@ -101,9 +102,9 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
                 continue
             position = str(row.get("position") or "").strip()
             runs: list[dict[str, Any]] = []
-            match = re.fullmatch(r"\[(-?\d{1,5}),\s*(-?\d{1,5})\]", position)
-            if match:
-                target = f"{match.group(1)},{match.group(2)}"
+            match = BRACKETED_POSITION_RE.fullmatch(position)
+            target = normalize_coordinate_pair(*match.groups()) if match else None
+            if target is not None:
                 runs.append({
                     "text": position, "role": "position",
                     "href": "travel-copy:" + target,

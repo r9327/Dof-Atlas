@@ -66,6 +66,7 @@ class GanymedeGuideShell(SharedGuideManualView):
             participant_service=object(),
         )
 
+        self.summary_button = self.reading_header.summary_button
         self._review_resize_timer = QTimer(self)
         self._review_resize_timer.setSingleShot(True)
         self._review_resize_timer.timeout.connect(self._refit_review_cards)

@@ -63,8 +63,8 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertFalse(shell.page_jump.isEnabled())
         self.assertEqual(shell.page_jump.text(), "—")
         stylesheet = atlas_stylesheet()
-        self.assertIn("QSpinBox#GuideCompactPageJump::up-arrow", stylesheet)
-        self.assertIn("QSpinBox#GuideCompactPageJump::down-arrow", stylesheet)
+        self.assertIn("QSpinBox#GuideCompactPageJump::up-button", stylesheet)
+        self.assertIn("QSpinBox#GuideCompactPageJump::down-button", stylesheet)
         self.assertEqual(shell.global_details_rows.objectName(), "GuideGlobalCharacterProgress")
         self.assertIn("QWidget#GuideGlobalCharacterProgress", stylesheet)
         self.assertEqual(shell.preparation_button.arrowType(), Qt.NoArrow)
@@ -171,7 +171,7 @@ class GanymedeGuideShellTests(unittest.TestCase):
         pages = shell._source_reading_pages()
         self.assertLess(len(pages), 64)
         self.assertGreater(len(pages), 1)
-        self.assertEqual(shell.page_jump.text(), f"1 / {len(pages)}")
+        self.assertEqual(shell.page_jump.text(), f"1/{len(pages)}")
         first = pages[0]
         self.assertGreater(len(first), 1)
         self.assertFalse(shell.validation_host.isVisibleTo(shell))
@@ -211,7 +211,7 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertTrue(shell.preparation_panel.isVisibleTo(shell))
         self.assertIn(
             "aperçu non certifié",
-            shell.global_details_panel.findChild(QLabel, "GuidePreparationEmpty").text(),
+            " ".join(label.text() for label in shell.global_details_rows.findChildren(QLabel)),
         )
 
         # X/X moves between adaptive pages while keeping original card IDs.

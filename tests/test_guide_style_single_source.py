@@ -20,7 +20,7 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
         from app.ui import theme, unity_palette, unity_skin
 
         self.assertIs(unity_skin.UNITY_PALETTE, unity_palette.UNITY_PALETTE)
-        self.assertEqual(theme.PALETTE, unity_palette.UNITY_PALETTE)
+        self.assertEqual(theme.PALETTE, unity_palette.resolve_unity_colors())
 
     def test_number_editors_keep_the_shared_unity_blue_surface(self) -> None:
         from app.ui.theme import atlas_stylesheet
@@ -78,31 +78,26 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
 
         self.assertFalse(Path("app/ui/styles/quests.py").exists())
 
-    def test_shared_guide_content_uses_global_type_and_surface_roles(self) -> None:
-        from app.ui.entity_link_roles import (
-            ENTITY_LINK_COLOR_ROLES, GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
-        )
-        from app.ui.theme import PALETTE, atlas_stylesheet
+    def test_rich_text_guides_and_quests_use_shared_content_fonts(self) -> None:
+        from app.ui.theme import render_theme_template
+        from app.ui.unity_palette import UNITY_TYPOGRAPHY
 
-        source = Path(
-            "app/modules/encyclopedia/views/shared_manual_guide_view.py"
-        ).read_text(encoding="utf-8")
-        self.assertNotIn("rgba(174, 183, 177", source)
-        self.assertNotIn("QFrame#GuideManualLineRow {", source)
-        self.assertNotIn('status_label.setStyleSheet(', source)
-        for role in (*ENTITY_LINK_COLOR_ROLES.values(),
-                     *GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES.values()):
-            self.assertIn(role, PALETTE)
-        theme = atlas_stylesheet()
-        for selector in (
-            'QFrame#GuideManualCombatSection',
-            'QFrame#GuideManualCombatInlineRow',
-            'QFrame#GuideManualLineRow[guideRole="combat"]',
-            'QLabel#GuideManualCombatInlineText',
-            'QLabel#GuideManualLine[guideRole="preparation"]',
-            'QLabel#GuidePreparationRowStatus[state="complete"]',
-        ):
-            self.assertIn(selector, theme)
+        guide = Path("app/modules/encyclopedia/views/guides_view.py").read_text(
+            encoding="utf-8"
+        )
+        quest = Path("app/pages/_quests_page_impl.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("color:@TEXT_SOFT", guide)
+        self.assertIn("color:@YELLOW", guide)
+        self.assertIn("@FONT_CONTENT_H3", guide)
+        for token in ("FONT_BODY", "FONT_CONTENT_H1",
+                      "FONT_CONTENT_H2", "FONT_CONTENT_H3"):
+            self.assertIn("@" + token, quest)
+            self.assertEqual(
+                render_theme_template("size:@" + token),
+                "size:" + UNITY_TYPOGRAPHY[token],
+            )
 
     def test_global_theme_owns_phase2_view_selectors(self) -> None:
         source = Path("app/ui/theme.py").read_text(encoding="utf-8")

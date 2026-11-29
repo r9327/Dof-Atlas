@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import logging
 import html
 import re
@@ -10,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QCursor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -18,7 +17,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -35,24 +33,41 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.core.item_artwork import item_icon_path
+from app.core.numbers import clamped_percent
 from app.modules.encyclopedia.services.guide_quest_view_model import quest_solution_steps
+from app.modules.encyclopedia.services.guide_preparation_model import (
+    PREPARATION_CATEGORIES, TeamPreparationNeed, aggregate_remaining,
+    aggregate_route_team_remaining, category_for, matches_preparation_category,
+    preparation_progress_item_key, preparation_ready_key,
+    preparation_stock_presentation,
+)
+from app.modules.encyclopedia.services.guide_source_media import (
+    has_source_images,
+    resolved_source_images,
+)
 from app.modules.encyclopedia.views.guide_ultime_manual_view import (
     GuideUltimeManualCard,
     GuideUltimeManualView,
 )
 from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
-    AtlasButton, atlas_guide_arrow_icon,
+    AtlasButton, atlas_guide_arrow_icon, configure_unity_scroll_area, clear_unity_widget_layout,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
-    AtlasGuidePreparationPanel, atlas_preparation_copy_button,
+    AtlasGuidePreparationPanel, AtlasGuidePreparationRow, AtlasGuidePreparationSummary,
+    AtlasGuideValidationButton, set_unity_progress_counts, atlas_preparation_copy_button,
     atlas_guide_symbol_icon as _guide_symbol_icon,
     _cached_atlas_guide_symbol_icon as _cached_guide_symbol_icon,
 )
 from app.ui.unity_skin import apply_unity_panel_shadow, sprite_icon_path
 from app.constants import DATA_DIR
 from app.modules.encyclopedia.services.image_service import ENCYCLOPEDIA_IMAGE_SERVICE
-from app.ui.theme import PALETTE, GUIDE_READING_METRICS, SIZES
+from app.ui.theme import PALETTE
+from app.ui.unity_palette import (
+    UNITY_CONTROL_SIZES_PX, UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS,
+    UNITY_SIZES_PX as SIZES, UNITY_SPACING_PX,
+)
 from app.ui.entity_link_roles import (
     ENTITY_LINK_COLOR_ROLES, GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
     entity_text_markup,
@@ -61,16 +76,6 @@ from app.modules.encyclopedia.services.guide_source_rich_blocks import image_byt
 
 LOGGER = logging.getLogger(__name__)
 
-
-@lru_cache(maxsize=1)
-def _preparation_icon_roots() -> tuple[Path, ...]:
-    """Resolve shipped item images once, only on opening Preparation."""
-    roots = (DATA_DIR / "images" / "items", DATA_DIR / "images" / "resources")
-    # Both direct <id>.png and one-level category/<id>.png layouts exist.
-    # Preserve a bounded one-time scan: never walk the entire image library.
-    existing = tuple(root for root in roots if root.is_dir())
-    return existing + tuple(directory for root in existing
-                            for directory in root.iterdir() if directory.is_dir())
 
 
 @lru_cache(maxsize=512)
@@ -84,8 +89,9 @@ def _guide_entity_icon_path(kind: str, game_id: int) -> Path | None:
         return None
     entity_kind, canonical_id = identity.split(":", 1)
     if entity_kind == "item":
-        folders = _preparation_icon_roots()
-    elif entity_kind == "profession":
+        artwork = item_icon_path(game_id)
+        return Path(artwork) if artwork else None
+    if entity_kind == "profession":
         folders = (DATA_DIR / "images" / "misc" / "jobs",)
     elif entity_kind in {"monster", "boss", "dungeon", "npc", "quest", "achievement"}:
         # Optional shipped directories are treated as absent, never fabricated.
@@ -99,11 +105,8 @@ def _guide_entity_icon_path(kind: str, game_id: int) -> Path | None:
     return None
 
 
-@lru_cache(maxsize=1024)
-def _preparation_icon_path(item_id: int) -> Path | None:
-    # The canonical images are grouped by type, not in one flat directory.
-    # No eager image decode or full filesystem index at app startup.
-    return _guide_entity_icon_path("item", item_id)
+
+
 
 
 _COMBAT_STOP_WORDS = {
@@ -127,34 +130,9 @@ _COMBAT_STOP_WORDS = {
     "vaincre",
 }
 
-_PREPARATION_QUANTITY_RE = re.compile(
-    r"\bpr[ée]pare\s+(\d+)\s*[×x]\s*(.+?)(?:[.;]|$)",
-    re.IGNORECASE,
-)
 
 
-@dataclass(frozen=True, slots=True)
-class _PreparationNeed:
-    item_key: str
-    item_id: int | None
-    name: str
-    category: str
-    required_by_character: tuple[tuple[str, int | None], ...]
-    confidence_by_character: tuple[tuple[str, str], ...] = ()
-    sources: tuple[str, ...] = ()
-    scope: str = "per_character"
-    profession_id: int | None = None
-    required_level: int | None = None
-
-    @property
-    def required_total(self) -> int | None:
-        values = [quantity for _key, quantity in self.required_by_character]
-        if not values or any(value is None for value in values):
-            return None
-        if self.scope == "party_shared":
-            # Shared materials are acquired once, even for six participants.
-            return values[0] if len(set(values)) == 1 else None
-        return sum(values) if self.scope == "per_character" else None
+_PreparationNeed = TeamPreparationNeed
 
 
 class _GuideZoomableSourceImage(QLabel):
@@ -520,12 +498,10 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         if blocking:
             label = "Choisir l’ordre" if trigger_ready else "Rang 20 requis"
         elif automatic:
-            label = "Validé ✓"
+            label = "Valider"
         else:
             label = "Valider"
-        self.page_check = QPushButton(label)
-        self.page_check.setObjectName("GuideManualPageCheck")
-        self.page_check.setCheckable(True)
+        self.page_check = AtlasGuideValidationButton(label)
         self.page_check.setChecked(bool((automatic or manual) and not blocking))
         self.page_check.setEnabled(not automatic and not blocking)
         if page_validation_callback is not None:
@@ -610,7 +586,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             QToolTip.showText(
                 QCursor.pos(), "Zaap indisponible : /travel copié", self
             )
-        QTimer.singleShot(800, QToolTip.hideText)
+        QTimer.singleShot(800, self, QToolTip.hideText)
 
     def _display_position(self, raw_position: str) -> str:
         """Show one coordinate per contiguous map group for every shared guide."""
@@ -766,6 +742,29 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             result.append(mark)
         return "".join(result)
 
+    @staticmethod
+    def _append_source_images(
+        layout: QVBoxLayout, image_paths: tuple[str, ...], caption: str,
+    ) -> None:
+        if not image_paths:
+            return
+        # Reuse the existing asynchronous, clickable zoom viewer from Quêtes;
+        # the shared Dev UI metrics own the small inline preview geometry.
+        from app.modules.encyclopedia.views.guides_view import SolutionImageLabel
+
+        size = (
+            GUIDE_READING_METRICS["source_image_max_width"],
+            GUIDE_READING_METRICS["source_image_max_height"],
+        )
+        for path in image_paths:
+            layout.addWidget(
+                SolutionImageLabel(
+                    path, caption=caption, max_preview_size=size,
+                ),
+                0, Qt.AlignLeft,
+            )
+
+
     def _add_source_rich_followups(
         self, target_layout: QVBoxLayout, blocks: list[dict[str, Any]],
     ) -> None:
@@ -818,7 +817,10 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         visible = [
             row
             for row in rows or []
-            if isinstance(row, dict) and str(row.get("text") or "").strip()
+            if isinstance(row, dict) and (
+                str(row.get("text") or "").strip()
+                or has_source_images(row)
+            )
         ]
         if not visible:
             return
@@ -965,6 +967,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             )
             if is_coordinate:
                 coordinate_label = QLabel(row_widget)
+                coordinate_label.setWordWrap(True)
                 self._set_clickable_text(
                     coordinate_label,
                     (
@@ -1185,6 +1188,16 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 combat_heading_added = True
             for target in combat_targets:
                 self._add_combat_target(target_layout, target)
+            images = resolved_source_images(row, roots=(DATA_DIR.parent, DATA_DIR))
+            if images:
+                self._append_source_images(
+                    target_layout, images,
+                    str(row.get("caption") or text),
+                )
+            elif has_source_images(row):
+                missing = QLabel("Illustration absente des fichiers locaux")
+                missing.setObjectName("GuideManualWarning")
+                target_layout.addWidget(missing)
 
         if self._continuous_source:
             root.addLayout(layout)
@@ -1468,7 +1481,6 @@ class SharedGuideManualCard(GuideUltimeManualCard):
 class SharedGuideManualView(GuideUltimeManualView):
     """Guide-agnostic canonical manual road-book renderer."""
 
-
     def _clear_cards(self) -> None:
         """Detach prior sheets immediately; Qt may defer their destruction.
 
@@ -1476,16 +1488,13 @@ class SharedGuideManualView(GuideUltimeManualView):
         until DeferredDelete is processed. Rapid page changes then temporarily
         paint both old and new guide pages.
         """
-        while self.cards_layout.count():
-            item = self.cards_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
+        clear_unity_widget_layout(self.cards_layout, hide_widgets=True)
         self.rendered_card_count = 0
 
     def _build_ui(self) -> None:
+        # The shared reader must not inherit the legacy generated route's
+        # blanket button rules or its opaque background.
+        self.setObjectName("SharedGuideManualView")
         self.filter_mode = "Tout"
         self.navigate_entity = None
         self._preparation_needs: tuple[_PreparationNeed, ...] = ()
@@ -1494,6 +1503,10 @@ class SharedGuideManualView(GuideUltimeManualView):
         # Review-only checklist state is temporary UI, never game progression.
         self._preview_preparation_checked: dict[tuple[str, str, int | None], bool] = {}
         self._preparation_visible_limit = 80
+        self._preparation_rows = []
+        self._preparation_category_labels = []
+        self._preparation_quantity_drafts = {}
+        self._preparation_team = frozenset()
         self._participant_buttons: dict[str, AtlasGuideParticipantPortrait] = {}
         # One bounded SQLite detail per tick. A navigation change stops the
         # previous neighborhood before reading anything for the new sheet.
@@ -1514,11 +1527,8 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._build_preparation_panel(root)
         self._build_sheet_header(root)
 
-        self.scroll = QScrollArea()
+        self.scroll = configure_unity_scroll_area(QScrollArea(), borderless=True)
         self.scroll.setObjectName("GuideManualScroll")
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.NoFrame)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.content = QWidget()
         self.content.setObjectName("GuideManualContent")
         self.cards_layout = QVBoxLayout(self.content)
@@ -1527,7 +1537,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.scroll.setWidget(self.content)
         root.addWidget(self.scroll, 1)
 
-        nav = AtlasGuideReadingNav(self)
+        nav = AtlasGuideReadingNav()
         self.reading_nav = nav
         self.prev_button = nav.previous_button
         self.next_button = nav.next_button
@@ -1567,7 +1577,6 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.preparation_button = header.preparation_button
         self.preparation_bar = header.preparation_bar
         self.preparation_progress_label = header.preparation_progress_label
-        self.summary_button = header.summary_button
         self._metric_columns = {"Préparation": header.preparation_drawer}
         self._metric_caption_labels = {"Préparation": header.preparation_caption}
         self._compact_title_row = header.title_row
@@ -1586,48 +1595,42 @@ class SharedGuideManualView(GuideUltimeManualView):
         root.addWidget(header)
 
     def _global_details_toggled(self, opened: bool) -> None:
-        self.global_details_panel.setVisible(bool(opened))
         if opened:
             self._refresh_global_details()
+            self._refresh_preparation_metric()
+
+    def _refresh_preparation_metric(self) -> None:
+        """Resolve the metric on parent open, but only build an expanded drawer."""
+        if self.global_details_button.isChecked() and not self._preparation_loaded:
+            self._load_preparation_needs()
+            available = bool(self._preparation_needs or self._preparation_preview or self._is_imported_source_guide())
+            if not available:
+                self._clear_preparation_rows()
+            self.reading_header.set_metric_available("preparation", available)
+            if available and self.preparation_button.isChecked():
+                self._render_preparation(self._selected_preparation_filter())
+        else:
+            self._update_preparation_progress()
 
     def _refresh_global_details(self) -> None:
-        """Read-only per-character progress using the existing verified IDs."""
-        while self.global_details_layout.count():
-            item = self.global_details_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
         keys = self._progress_participant_keys()
-        if not keys:
-            message = (
-                "Progression indisponible : aperçu non certifié."
-                if getattr(self, "_inspection_active", False)
-                else "Sélectionne un personnage pour afficher sa progression."
-            )
-            empty = QLabel(message)
-            empty.setObjectName("GuidePreparationEmpty")
-            empty.setWordWrap(True)
-            self.global_details_layout.addWidget(empty)
-            return
-        profiles = {
-            row.key: row.label
-            for row in self.participant_service.available_characters()
-        }
+        names = {row.key: row.label for row in self.participant_service.available_characters()} if keys else {}
+        lines = []
         for key in keys:
             percent = self._participant_progress(key)
-            label = QLabel(
-                f"{profiles.get(key, key)} · {percent} %"
-                if percent is not None
-                else f"{profiles.get(key, key)} · progression inconnue"
+            lines.append(
+                f"{names.get(key, key)} · {percent} %"
+                if percent is not None else
+                f"{names.get(key, key)} · progression inconnue"
             )
-            label.setObjectName("GuidePreparationParticipantNeed")
-            label.setWordWrap(True)
-            self.global_details_layout.addWidget(label)
+        if getattr(self, "_inspection_active", False):
+            lines = ["Progression indisponible : aperçu non certifié."]
+        self.reading_header.set_global_detail_lines(tuple(lines))
 
     def _build_preparation_panel(self, root: QVBoxLayout) -> None:
-        panel = AtlasGuidePreparationPanel(("Métiers", "Potions", "Pierres d'âme", "Clefs", "Objets"))
+        categories = tuple(category for category in PREPARATION_CATEGORIES
+                           if category != "Prérequis" or not self._is_imported_source_guide())
+        panel = AtlasGuidePreparationPanel(categories)
         self.preparation_panel = panel
         self.preparation_filter = panel.category_filter
         self.preparation_filter_host = self.preparation_filter
@@ -1649,6 +1652,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             button.setCheckable(True)
             button.setChecked(tab == self._preparation_tab)
             button.setProperty("tabKey", tab)
+            button.setVisible(self._is_imported_source_guide())
             self.preparation_tab_group.addButton(button)
             button.clicked.connect(
                 lambda _checked=False, value=tab: self._preparation_tab_changed(value)
@@ -1757,19 +1761,19 @@ class SharedGuideManualView(GuideUltimeManualView):
             return
         count = len(self.selected_participant_keys())
         full_label = f"Mes personnages · {count}"
-        narrow = self.width() < 520
         # Icon-only participant selector: the count remains accessible through
         # its tooltip and accessibility label without stretching the header.
         self.participants_button.setText("")
-        self._metric_caption_labels["Préparation"].setText("À préparer")
+        self._metric_caption_labels["Préparation"].setText(
+            "À préparer" if self._is_imported_source_guide() or getattr(self, "_inspection_active", False)
+            else "Préparation"
+        )
         self.preparation_button.setToolTip("Ouvrir Prérequis et À préparer")
         self.preparation_button.setAccessibleName("Afficher Prérequis et À préparer")
         self.participants_button.setAccessibleName(full_label)
         self.participants_button.setToolTip(
             "Choisir les identités stables utilisées par la progression et les déplacements."
         )
-        if hasattr(self, "page_jump"):
-            self.page_jump.setMaximumWidth(90 if narrow else 110)
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)
@@ -1793,16 +1797,33 @@ class SharedGuideManualView(GuideUltimeManualView):
             binding_path=binding_path,
         )
 
-    def _refresh_participants_panel(self) -> None:
-        self._last_participant_source_signature = self._participant_source_signature()
-        while self.participants_layout.count():
-            item = self.participants_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
+    @staticmethod
+    def _participant_roster_signature(characters) -> tuple:
+        return tuple(
+            (character.key, character.label, getattr(character, "class_key", ""))
+            for character in characters
+        )
+
+    def _refresh_participant_controls(self) -> None:
+        characters = tuple(self.participant_service.available_characters())
+        source = self._participant_source_signature()
+        roster = self._participant_roster_signature(characters)
+        if (source != getattr(self, "_last_participant_source_signature", None)
+                or roster != getattr(self, "_last_participant_roster_signature", None)):
+            self._refresh_participants_panel(characters=characters, source=source)
+        else:
+            self._refresh_participant_progress(characters=characters)
+
+    def _refresh_participants_panel(self, *, characters=None, source=None) -> None:
+        characters = (tuple(self.participant_service.available_characters())
+                      if characters is None else characters)
+        self._last_participant_source_signature = (
+            self._participant_source_signature() if source is None else source
+        )
+        self._last_participant_roster_signature = self._participant_roster_signature(characters)
+        clear_unity_widget_layout(self.participants_layout, detach_widgets=False, hide_widgets=True)
         self._participant_buttons.clear()
         selected = set(self.selected_participant_keys())
-        characters = tuple(self.participant_service.available_characters())
         for character in characters:
             progress = self._participant_progress(character.key)
             button = AtlasGuideParticipantPortrait(
@@ -1812,8 +1833,11 @@ class SharedGuideManualView(GuideUltimeManualView):
             button.setChecked(character.key in selected)
             icon_path, class_label = self._participant_icon(character)
             if icon_path:
-                button.setIcon(QIcon(icon_path))
-            else:
+                from app.modules.encyclopedia.services.image_service import ENCYCLOPEDIA_IMAGE_SERVICE
+                pixmap = ENCYCLOPEDIA_IMAGE_SERVICE.load_scaled(Path(icon_path), button.iconSize())
+                if not pixmap.isNull():
+                    button.setIcon(QIcon(pixmap))
+            if button.icon().isNull():
                 button.setIcon(
                     _guide_symbol_icon(button, "people", color=PALETTE["TEXT_SOFT"])
                 )
@@ -1841,16 +1865,26 @@ class SharedGuideManualView(GuideUltimeManualView):
             f"{progress_label} · {status}"
         )
 
-    def _refresh_participant_progress(self) -> None:
-        """Refresh external progress without rebuilding portrait widgets."""
-        for character in self.participant_service.available_characters():
+    def _refresh_participant_progress(self, *, characters=None) -> None:
+        """Refresh saved selection, status and progress without recreating portraits."""
+        if characters is None:
+            characters = self.participant_service.available_characters()
+        selected = set(self.selected_participant_keys())
+        for character in characters:
             button = self._participant_buttons.get(character.key)
             if button is None:
                 continue
+            checked = character.key in selected
+            if button.isChecked() != checked:
+                with QSignalBlocker(button):
+                    button.setChecked(checked)
             progress = self._participant_progress(character.key)
             button.set_percent(progress)
             class_label = str(button.property("guideClassLabel") or "")
-            button.setToolTip(self._participant_tooltip(character, class_label, progress))
+            tooltip = self._participant_tooltip(character, class_label, progress)
+            if button.toolTip() != tooltip:
+                button.setToolTip(tooltip)
+        self._sync_compact_action_labels()
 
     def _participant_icon(self, character) -> tuple[str, str]:
         """Render portraits from the verified identity, never a window-name guess."""
@@ -1874,7 +1908,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             completed, total = self.service.route_sheet_progress(character_key)
         except (AttributeError, KeyError, TypeError, ValueError):
             return None
-        return min(100, round(completed * 100 / total)) if total > 0 else None
+        return clamped_percent(completed, total) if total > 0 else None
 
     def _preparation_tab_changed(self, tab: str) -> None:
         if tab not in {"Prérequis", "À préparer"}:
@@ -1890,36 +1924,14 @@ class SharedGuideManualView(GuideUltimeManualView):
             self._render_preparation(self._selected_preparation_filter())
 
     def _preparation_toggled(self, opened: bool) -> None:
-        if opened:
-            source = self._is_imported_source_guide()
-            # The two half-width drawers must not swallow the reading
-            # viewport on a small display; both scroll independently.
-            self.preparation_scroll.setMaximumHeight(
-                GUIDE_READING_METRICS["source_drawer_max_height"]
-                if source else GUIDE_READING_METRICS["normal_drawer_max_height"]
-            )
-            self.preparation_scroll.setMinimumHeight(
-                GUIDE_READING_METRICS["source_drawer_compact_min_height"]
-                if source else GUIDE_READING_METRICS["normal_drawer_min_height"]
-            )
-            self.preparation_filter_host.setVisible(
-                self._preparation_tab == "À préparer"
-            )
-        if opened and self._is_imported_source_guide() and not self._source_prerequisites_defaulted:
-            # Imported Ganymède always opens the source prerequisites first.
-            # A user-selected À préparer tab is preserved on later opens.
-            self._source_prerequisites_defaulted = True
-            self._preparation_tab = "Prérequis"
-            self.preparation_filter_host.hide()
-            for button in self.preparation_tab_group.buttons():
-                if button.property("tabKey") == "Prérequis":
-                    button.setChecked(True)
-                    break
-        self.preparation_panel.setVisible(bool(opened))
-        if not opened:
+        if not opened or not self.global_details_button.isChecked():
             return
         if not self._preparation_loaded:
             self._load_preparation_needs()
+        if not (self._preparation_needs or self._preparation_preview):
+            self._clear_preparation_rows()
+            self.reading_header.set_metric_available("preparation", False)
+            return
         self._render_preparation(self._selected_preparation_filter())
 
     def _progress_participant_keys(self) -> tuple[str, ...]:
@@ -1942,75 +1954,22 @@ class SharedGuideManualView(GuideUltimeManualView):
             or (callable(checked) and checked(character_key, card, index))
         )
 
-    @staticmethod
-    def _preparation_category(name: str) -> str:
-        normalized = normalize_text(name)
-        if "potion" in normalized:
-            return "Potions"
-        return "Objets"
+    _preparation_item_key = staticmethod(preparation_progress_item_key)
 
-    @staticmethod
-    def _is_soul_stone(name: str) -> bool:
-        normalized = normalize_text(name)
-        return (
-            "pierre d ame" in normalized
-            or "pierres d ame" in normalized
-            or "soul stone" in normalized
+    def _completion_flags(self, character_key: str) -> bytes:
+        getter = getattr(self.service, "route_completion_flags", None)
+        if callable(getter):
+            flags = getter(character_key)
+            if len(flags) == len(self.service.cards):
+                return flags
+        return bytes(
+            self._card_complete(character_key, card, index)
+            for index, card in enumerate(self.service.cards)
         )
 
     @staticmethod
     def _preparation_item_key(item_id: int | None, name: str) -> str:
-        if item_id is not None:
-            return f"item:{item_id}"
-        digest = hashlib.sha256(normalize_text(name).encode("utf-8")).hexdigest()[:16]
-        return f"name:{digest}"
-
-    @classmethod
-    def _requirements_from_card(
-        cls,
-        service,
-        character_key: str,
-        card: dict[str, Any],
-    ) -> tuple[tuple[int | None, str, int, str], ...]:
-        rows: list[tuple[int | None, str, int, str]] = []
-        structured = [
-            raw for raw in card.get("a_preparer", ()) or ()
-            if isinstance(raw, dict)
-        ]
-        for raw in structured:
-            name = str(raw.get("name") or raw.get("label") or "").strip()
-            try:
-                quantity = max(1, int(raw.get("quantity") or 1))
-            except (TypeError, ValueError):
-                quantity = 1
-            try:
-                item_id = int(raw.get("item_id")) if raw.get("item_id") is not None else None
-            except (TypeError, ValueError):
-                item_id = None
-            if name:
-                rows.append((item_id, name, quantity, cls._preparation_category(name)))
-        # Source cards are complete projections: an absent preparation section
-        # means no preparations, not permission to ask a legacy provider to
-        # reconstruct/invent entries (or eagerly hydrate a catalogue).
-        if not rows and not (card.get("manual_source") is True and "source_step_id" in card):
-            sections_for_card = getattr(service, "manual_sections_for_card", None)
-            sections = sections_for_card(character_key, card) if callable(sections_for_card) else {}
-            for raw in sections.get("prepare", ()) if isinstance(sections, dict) else ():
-                text = str(raw.get("text") or "") if isinstance(raw, dict) else str(raw or "")
-                for match in _PREPARATION_QUANTITY_RE.finditer(text):
-                    name = " ".join(match.group(2).split()).strip()
-                    if name:
-                        rows.append(
-                            (None, name, max(1, int(match.group(1))), cls._preparation_category(name))
-                        )
-        for raw in card.get("profession_gates", ()) or ():
-            if isinstance(raw, dict):
-                name = str(raw.get("name") or raw.get("label") or raw.get("text") or "").strip()
-            else:
-                name = str(raw or "").strip()
-            if name:
-                rows.append((None, name, 1, "Métiers"))
-        return tuple(rows)
+        return preparation_progress_item_key(item_id, name)
 
     def _load_preparation_needs(self) -> None:
         from app.modules.encyclopedia.services.guide_preparation_model import (
@@ -2020,6 +1979,11 @@ class SharedGuideManualView(GuideUltimeManualView):
         # A browsing character is never consent for Prêt. The no-selection
         # state remains readable without manufacturing an inventory/progress ID.
         participant_keys = self._progress_participant_keys()
+        team = frozenset(participant_keys)
+        if team != self._preparation_team:
+            self._preparation_quantity_drafts.clear()
+            self._preparation_visible_limit = 80
+            self._preparation_team = team
         if not participant_keys:
             cards = self.service.cards
             if cards and all(card.get("manual_review_only") is True for card in cards):
@@ -2054,83 +2018,27 @@ class SharedGuideManualView(GuideUltimeManualView):
             return
 
         self._preparation_preview = ()
-        aggregated: dict[tuple[str, str], dict[str, Any]] = {}
         sections_getter = getattr(self.service, "manual_sections_for_card", None)
-        for character_key in participant_keys:
-            # No full Qt card materialization; one bounded data traversal for
-            # each explicitly selected verified identity.
-            rows = (
-                (card, self._card_complete(character_key, card, index))
-                for index, card in enumerate(self.service.cards)
-            )
-            for need in aggregate_remaining(
-                rows,
-                sections_for_card=(
-                    lambda card, key=character_key: (
-                        None if "_manual_stage_payload" in card else
-                        card.get("manual_sections", {})
-                        if (card.get("_catalog_route_detail_lazy")
-                            or (card.get("manual_source") is True
-                                and "source_step_id" in card)) else
-                        sections_getter(key, card) if callable(sections_getter)
-                        else card.get("manual_sections", {})
-                    )
-                ),
-            ):
-                item_key = (
-                    need.identity
-                    if need.category == "Métiers" or (
-                        need.category == "Prérequis"
-                        and need.identity.startswith(("quest:", "achievement:"))
-                    )
-                    else self._preparation_item_key(need.item_id, need.name)
-                )
-                row = aggregated.setdefault(
-                    (item_key, need.category, need.scope),
-                    {
-                        "item_id": need.item_id, "name": need.name,
-                        "category": need.category, "required": {},
-                        "confidence": {}, "sources": set(),
-                        "profession_id": need.profession_id,
-                        "required_level": need.required_level,
-                    },
-                )
-                row["required"][character_key] = need.quantity
-                row["confidence"][character_key] = need.confidence
-                row["sources"].update(need.sources)
-                # Different characters may be at different stages: show the
-                # highest verified job level needed across selected players.
-                levels = (row["required_level"], need.required_level)
-                row["required_level"] = (
-                    max(level for level in levels if level is not None)
-                    if all(level is not None for level in levels) else None
-                )
 
-        self._preparation_needs = tuple(
-            _PreparationNeed(
-                item_key=item_key,
-                item_id=row["item_id"],
-                name=row["name"],
-                category=row["category"],
-                required_by_character=tuple(sorted(row["required"].items())),
-                confidence_by_character=tuple(sorted(row["confidence"].items())),
-                sources=tuple(sorted(row["sources"])),
-                scope=scope,
-                profession_id=row["profession_id"],
-                required_level=row["required_level"],
-            )
-            for (item_key, _category, scope), row in sorted(
-                aggregated.items(),
-                key=lambda item: (item[1]["category"], normalize_text(item[1]["name"])),
-            )
+        self._preparation_needs = aggregate_route_team_remaining(
+            self.service.cards,
+            ((key, self._completion_flags(key)) for key in participant_keys),
+            sections_for_character_card=sections_getter,
         )
         self._preparation_loaded = True
         self._update_preparation_progress()
 
     def _ready_progress_key(self, need: _PreparationNeed) -> str:
         guide_id = str(getattr(self.service, "guide_id", "guide_complet") or "guide_complet")
-        key = f"__ui:preparation_ready:{guide_id}:{need.item_key}"
+        key = preparation_ready_key(guide_id, need.item_key)
         return key if need.scope == "per_character" else f"{key}:{need.scope}"
+
+    def _need_confirmed_count(self, need: _PreparationNeed) -> int:
+        getter = getattr(self.service, "manual_checked", None)
+        if not callable(getter):
+            return 0
+        key = self._ready_progress_key(need)
+        return sum(bool(getter(character_key, key)) for character_key, _qty in need.required_by_character)
 
     def _need_ready(self, need: _PreparationNeed) -> bool:
         if not need.required_by_character:
@@ -2168,27 +2076,35 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _set_need_ready(self, need: _PreparationNeed, checked: bool) -> None:
         key = self._ready_progress_key(need)
-        known = set(self._progress_participant_keys())
+        known = frozenset(self._progress_participant_keys())
+        if (known != self._preparation_team
+                or not any(row is need for row in self._preparation_needs)):
+            # A queued click from an old drawer is not consent to persist
+            # the previous team's requirements, even if all old keys remain.
+            self._preparation_loaded = False
+            self._refresh_header()
+            return
         keys = tuple(character_key for character_key, _quantity in need.required_by_character
                      if character_key in known)
         getter = getattr(self.service, "manual_checked", None)
         batcher = getattr(getattr(self.service, "guide_progress", None),
                           "set_manual_steps_for_characters", None)
         setter = getattr(self.service, "set_manual_checked", None)
-        if not keys or not callable(getter):
+        if not keys or len(keys) != len(need.required_by_character) or not callable(getter):
+            # A deleted participant cannot be silently removed from a pending
+            # confirmation. Refresh the real selection instead of writing a subset.
+            self._preparation_loaded = False
+            self._refresh_header()
             return
         expected = {character_key: bool(getter(character_key, key)) for character_key in keys}
         if all(value == bool(checked) for value in expected.values()):
+            self._sync_preparation_ready_rows()
             return
-        source_authorized = getattr(self.service, "can_write_progress", None)
-        if callable(source_authorized) and not source_authorized():
-            # Source routes may be revoked after a preparation row was painted.
-            # Never bypass the independent authorization through the raw
-            # multi-character GuideProgressService batch API.
-            selected_filter = self._selected_preparation_filter()
-            self._render_preparation(selected_filter)
-            self._update_preparation_progress()
+        authorized = getattr(self.service, "can_write_progress", None)
+        if callable(authorized) and not authorized():
+            self._render_preparation(self._selected_preparation_filter())
             return
+        saved = False
         if callable(batcher):
             from app.modules.encyclopedia.services.guide_ultime_generated_service import (
                 GUIDE_ULTIME_PROGRESS_ID,
@@ -2198,6 +2114,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             try:
                 batcher(keys, progress_id, key, bool(checked),
                         expected_completed=expected)
+                saved = True
             except RuntimeError:
                 # Atomic compare-and-swap rejected concurrent progress edits;
                 # never overwrite the other instance's work.
@@ -2207,14 +2124,18 @@ class SharedGuideManualView(GuideUltimeManualView):
                 )
         elif len(keys) == 1 and callable(setter):
             setter(keys[0], key, bool(checked))
+            saved = True
         else:
             self.validation_host.setToolTip(
                 "Sauvegarde atomique multi-personnages indisponible."
             )
-            return
-        current_filter = self._selected_preparation_filter()
-        self._render_preparation(current_filter)
-        self._update_preparation_progress()
+        if saved:
+            self._preparation_quantity_drafts[need.item_key] = (
+                int(need.required_total or 0) if checked else 0
+            )
+        # Both success and conflict refresh the real persisted state without
+        # recreating widgets, image icons, opened details or scroll position.
+        self._sync_preparation_ready_rows()
 
     def _set_preparation_total(
         self, need: _PreparationNeed, target: int,
@@ -2274,14 +2195,27 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._render_preparation(selected_filter)
         self._update_preparation_progress()
 
+    def _set_preparation_draft(self, need: _PreparationNeed, value: int) -> None:
+        if (self._preparation_team == frozenset(self._progress_participant_keys())
+                and any(row is need for row in self._preparation_needs)):
+            self._preparation_quantity_drafts[need.item_key] = value
+
+    def _sync_preparation_ready_rows(self) -> None:
+        counts = {need: self._need_confirmed_count(need) for need in self._preparation_needs}
+        ready_needs = {need for need, count in counts.items()
+                       if need.required_by_character and count == len(need.required_by_character)}
+        for need, row in self._preparation_rows:
+            owned = self._preparation_owned(need)
+            row.set_saved_state(confirmed=counts.get(need, 0),
+                                participants=len(need.required_by_character), owned=owned)
+        for summary, needs in self._preparation_category_labels:
+            summary.set_counts(sum(need in ready_needs for need in needs), len(needs))
+        self._update_preparation_progress(ready_count=len(ready_needs))
+
     def _clear_preparation_rows(self) -> None:
-        while self.preparation_rows_layout.count():
-            item = self.preparation_rows_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
+        self._preparation_rows.clear()
+        self._preparation_category_labels.clear()
+        clear_unity_widget_layout(self.preparation_rows_layout, hide_widgets=True)
 
     def _show_more_preparation(self) -> None:
         self._preparation_visible_limit += 80
@@ -2291,10 +2225,16 @@ class SharedGuideManualView(GuideUltimeManualView):
     def _append_preparation_more(self, remaining: int) -> None:
         if remaining <= 0:
             return
-        button = QPushButton(f"Afficher la suite ({remaining} besoins restants)")
-        button.setObjectName("GuidePreparationShowMore")
+        button = AtlasButton(f"Afficher la suite ({remaining} besoins restants)", size="compact")
+        button.set_style_name("GuidePreparationShowMore")
+        button.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         button.clicked.connect(lambda _checked=False: self._show_more_preparation())
-        self.preparation_rows_layout.addWidget(button)
+        self.preparation_rows_layout.addWidget(button, 0, Qt.AlignLeft)
+
+    def _fit_preparation_scroll_height(self) -> None:
+        self.preparation_panel.fit_content_height(
+            scroll_position=getattr(self, "_preparation_restore_position", 0),
+        )
 
     def _source_global_material_total(self, row: dict[str, Any]) -> int:
         """Explicit manual counter for selected participants, never live stock."""
@@ -2404,7 +2344,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             )
             frame = QFrame()
             frame.setObjectName("GuidePreparationRow")
-            frame.setMinimumHeight(int(SIZES["CONTROL_HEIGHT"].removesuffix("px")))
+            frame.setMinimumHeight(UNITY_CONTROL_SIZES_PX["guide_preparation_min_height"])
             layout = QHBoxLayout(frame)
             layout.setContentsMargins(
                 GUIDE_READING_METRICS["section_horizontal"],
@@ -2582,12 +2522,16 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._active_preparation_filter = selected_filter
         self._ensure_preparation_filters()
         self._clear_preparation_rows()
-        prerequisites_tab = self._preparation_tab == "Prérequis"
-        if self._is_imported_source_guide() and self._render_imported_source_blocks(
+        imported = self._is_imported_source_guide()
+        inspection = getattr(self, "_inspection_active", False)
+        prerequisites_tab = (
+            self._preparation_tab == "Prérequis" if imported or inspection else selected_filter == "Prérequis"
+        )
+        if imported and self._render_imported_source_blocks(
             prerequisites=prerequisites_tab
         ):
             return
-        if not self.selected_participant_keys():
+        if not self._progress_participant_keys():
             label = QLabel(
                 "Prérequis déclarés · vérification en jeu non effectuée."
                 if prerequisites_tab else
@@ -2598,9 +2542,9 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.preparation_rows_layout.addWidget(label)
             preview = tuple(
                 row for row in self._preparation_preview
-                if (row[0] == "Prérequis") == prerequisites_tab
+                if not (imported or inspection) or (row[0] == "Prérequis") == prerequisites_tab
             )
-            if not prerequisites_tab and selected_filter != "Tout":
+            if selected_filter != "Tout" and not ((imported or inspection) and prerequisites_tab):
                 preview = tuple(row for row in preview if row[0] == selected_filter)
             if not preview:
                 self.preparation_rows_layout.addWidget(QLabel("Aucun besoin structuré fiable."))
@@ -2611,10 +2555,10 @@ class SharedGuideManualView(GuideUltimeManualView):
                 for category, name, quantity, item_id in visible:
                     row = QFrame()
                     row.setObjectName("GuidePreparationRow")
-                    row.setMinimumHeight(int(SIZES["CONTROL_HEIGHT"].removesuffix("px")))
+                    row.setMinimumHeight(UNITY_CONTROL_SIZES_PX["guide_preparation_min_height"])
                     row_layout = QHBoxLayout(row)
                     row_layout.setContentsMargins(8, 3, 8, 3)
-                    if not prerequisites_tab:
+                    if inspection and not prerequisites_tab:
                         preview_key = (category, name, item_id)
                         checkbox = QCheckBox()
                         checkbox.setObjectName("GuidePreparationReady")
@@ -2640,6 +2584,7 @@ class SharedGuideManualView(GuideUltimeManualView):
                     len(preview) - self._preparation_visible_limit
                 )
             self.preparation_rows_layout.addStretch(1)
+            self._fit_preparation_scroll_height()
             return
 
         if prerequisites_tab:
@@ -2664,29 +2609,23 @@ class SharedGuideManualView(GuideUltimeManualView):
             # by optimized source data and the shared preparation model.
             categories = tuple(dict.fromkeys(
                 need.category for need in self._preparation_needs
-                if need.category != "Prérequis"
+                if not imported or need.category != "Prérequis"
             ))
-            groups = tuple(
-                (category, lambda need, key=category: need.category == key)
-                for category in categories
-            )
+            grouped = {category: [] for category in categories}
+            for need in self._preparation_needs:
+                if need.category in grouped:
+                    grouped[need.category].append(need)
             if not self._preparation_needs:
                 empty = QLabel("Aucun besoin confirmé sur le parcours restant.")
                 empty.setObjectName("GuidePreparationEmpty")
                 self.preparation_rows_layout.addWidget(empty)
             rendered_count = 0
-            for category, predicate in groups:
-                matching = [need for need in self._preparation_needs if predicate(need)]
+            for category, matching in grouped.items():
                 if not matching:
                     continue
-                summary = QFrame()
-                summary.setObjectName("GuidePreparationSummary")
-                row = QHBoxLayout(summary)
-                row.setContentsMargins(8, 5, 8, 5)
-                row.addWidget(QLabel(category))
-                row.addStretch(1)
                 ready_count = sum(1 for need in matching if self._need_ready(need))
-                row.addWidget(QLabel(f"{ready_count} / {len(matching)} prêts"))
+                summary = AtlasGuidePreparationSummary(category, ready=ready_count, total=len(matching))
+                self._preparation_category_labels.append((summary, tuple(matching)))
                 self.preparation_rows_layout.addWidget(summary)
                 available = max(0, self._preparation_visible_limit - rendered_count)
                 for need in matching[:available]:
@@ -2694,190 +2633,128 @@ class SharedGuideManualView(GuideUltimeManualView):
                 rendered_count += min(len(matching), available)
             self._append_preparation_more(
                 sum(1 for need in self._preparation_needs
-                    if need.category != "Prérequis") - rendered_count
+                    if not imported or need.category != "Prérequis") - rendered_count
             )
             self.preparation_rows_layout.addStretch(1)
+            self._fit_preparation_scroll_height()
             return
 
         matching = [
-            need for need in self._preparation_needs if need.category == selected_filter
+            need for need in self._preparation_needs
+            if matches_preparation_category(
+                need.category, need.name, selected_filter,
+            )
         ]
         if not matching:
             label = QLabel(f"Aucun besoin détaillé dans {selected_filter}.")
             label.setObjectName("GuidePreparationEmpty")
             self.preparation_rows_layout.addWidget(label)
+            self._fit_preparation_scroll_height()
             return
         for need in matching[:self._preparation_visible_limit]:
             self.preparation_rows_layout.addWidget(self._preparation_row(need))
         self._append_preparation_more(len(matching) - self._preparation_visible_limit)
         self.preparation_rows_layout.addStretch(1)
+        self._fit_preparation_scroll_height()
 
     def _copyable_preparation_item(self, name: str, display: str,
                                    item_id: int | None,
                                    *, image_kind: str = "item") -> QPushButton:
         button = atlas_preparation_copy_button(name, display)
         if item_id is not None:
-            path = _guide_entity_icon_path(image_kind, item_id)
-            if path is not None:
-                pixmap = ENCYCLOPEDIA_IMAGE_SERVICE.load_scaled(path, QSize(24, 24))
+            path = item_icon_path(item_id) if image_kind == "item" else _guide_entity_icon_path(image_kind, item_id)
+            if path:
+                icon_size = UNITY_CONTROL_SIZES_PX["guide_preparation_icon"]
+                pixmap = ENCYCLOPEDIA_IMAGE_SERVICE.load_scaled(Path(path), QSize(icon_size, icon_size))
                 if not pixmap.isNull():
                     button.setIcon(QIcon(pixmap))
         # Never substitute the same backpack for unrelated objects: real
         # indexed artwork is optional; the checkbox is the preparation icon.
-        button.setIconSize(QSize(24, 24))
+        icon_size = UNITY_CONTROL_SIZES_PX["guide_preparation_icon"]
+        button.setIconSize(QSize(icon_size, icon_size))
         return button
 
+    def _can_edit_preparation_quantity(self, need: _PreparationNeed) -> bool:
+        progress = getattr(self.service, "guide_progress", None)
+        return (
+            need.scope in {"per_character", "party_shared"}
+            and need.required_total is not None
+            and need.item_key == preparation_progress_item_key(need.item_id, need.name)
+            and callable(getattr(progress, "preparation_quantity", None))
+            and callable(getattr(progress, "set_preparation_quantities_for_characters", None))
+        )
+
+    def _preparation_owned(self, need: _PreparationNeed) -> int:
+        if need.item_key in self._preparation_quantity_drafts:
+            return self._preparation_quantity_drafts[need.item_key]
+        if self._can_edit_preparation_quantity(need):
+            guide = str(getattr(self.service, "progress_id", "") or "")
+            if guide and not self._need_confirmed_count(need) == len(need.required_by_character):
+                getter = self.service.guide_progress.preparation_quantity
+                return min(need.required_total, sum(
+                    min(getter(key, guide, need.item_key), required)
+                    for key, required in need.required_by_character
+                ))
+        return int(need.required_total or 0) if self._need_ready(need) else 0
+
     def _preparation_row(self, need: _PreparationNeed) -> QWidget:
-        frame = QFrame()
-        frame.setObjectName("GuidePreparationRow")
-        frame.setMinimumHeight(int(SIZES["CONTROL_HEIGHT"].removesuffix("px")))
-        layout = QVBoxLayout(frame)
-        layout.setContentsMargins(8, 4, 8, 4)
-        layout.setSpacing(3)
-        top = QHBoxLayout()
-        top.setSpacing(6)
-        ready = self._need_ready(need)
-        confirmed = sum(
-            1 for character_key, _quantity in need.required_by_character
-            if callable(getattr(self.service, "manual_checked", None))
-            and self.service.manual_checked(character_key, self._ready_progress_key(need))
-        )
+        confirmed = self._need_confirmed_count(need)
         total = len(need.required_by_character)
-        quantity = need.required_total
-        amount = (
-            "" if need.category in {"Prérequis", "Métiers"}
-            else f"{quantity} × " if quantity is not None else "? × "
-        )
-        status = "Prêt" if ready else f"{confirmed}/{total} prêts"
-        label = (
-            f"{need.name} · métier niveau {need.required_level} requis"
-            if need.category == "Métiers" and need.required_level is not None
-            else need.name
-        )
-        image_kind = "profession" if need.category == "Métiers" else "item"
+        quantity = (need.required_total if need.category not in {"Prérequis", "Métiers"}
+                    and need.item_key == preparation_progress_item_key(need.item_id, need.name) else None)
+        label = (f"{need.name} · métier niveau {need.required_level} requis"
+                 if need.required_level is not None else need.name)
         image_id = need.profession_id if need.category == "Métiers" else need.item_id
-        if need.category == "Prérequis":
-            kind, _, raw_id = need.item_key.partition(":")
-            if kind in {"quest", "achievement"} and raw_id.isascii() and raw_id.isdigit():
-                image_kind, image_id = kind, int(raw_id)
-        item_button = self._copyable_preparation_item(
-            need.name, label, image_id, image_kind=image_kind,
-        )
+        image_kind = "profession" if need.category == "Métiers" else "item"
+        item_button = self._copyable_preparation_item(need.name, label, image_id, image_kind=image_kind)
         item_button.setToolTip("Cliquer pour copier le nom · " +
                                (" ; ".join(need.sources[:8]) or "Provenance à confirmer"))
-        status_label = QLabel(status)
-        status_label.setObjectName("GuidePreparationRowStatus")
-        progress = getattr(self.service, "guide_progress", None)
-        getter = getattr(progress, "preparation_quantity", None)
-        batcher = getattr(progress, "set_preparation_quantities_for_characters", None)
-        editor = None
-        if (need.scope in {"per_character", "party_shared"} and quantity is not None
-                and need.item_key == self._preparation_item_key(
-                    need.item_id, need.name
-                ) and callable(getter) and callable(batcher)):
-            guide = str(getattr(self.service, "progress_id", "") or "")
-            acquired = min(quantity, sum(
-                min(getter(key, guide, need.item_key), required)
-                for key, required in need.required_by_character
-            ))
-            editor = QSpinBox(frame)
-            editor.setObjectName("GuidePreparationQuantity")
-            editor.setFixedWidth(100)
-            editor.setRange(0, quantity)
-            editor.setValue(acquired)
-            editor.setSuffix(f" / {quantity}")
-            editor.setToolTip(
-                "Total commun préparé par les personnages sélectionnés"
-                if need.scope == "party_shared"
-                else "Quantité préparée pour les personnages sélectionnés"
-            )
-            authorized = getattr(self.service, "can_write_progress", None)
-            if callable(authorized) and not authorized():
-                editor.setEnabled(False)
-                editor.setToolTip("Parcours non autorisé : quantités en lecture seule.")
-            else:
-                editor.editingFinished.connect(
-                    lambda row=need, spin=editor: self._set_preparation_total(
-                        row, spin.value()
-                    )
-                )
-            if acquired == quantity:
-                status_label.setText("Complet")
-                status_label.setProperty("state", "complete")
-        ready_button = QCheckBox()
-        ready_button.setObjectName("GuidePreparationReady")
-        ready_button.setChecked(ready)
+        frame = AtlasGuidePreparationRow(
+            need.name, quantity=quantity, confirmed=confirmed, participants=total,
+            owned=self._preparation_owned(need),
+            stock_formatter=preparation_stock_presentation, name_button=item_button,
+        )
+        counter = frame.quantity_editor
+        ready_button = frame.ready_button
         ready_button.setToolTip("Confirmer Prêt pour les participants sélectionnés concernés")
-        ready_button.setAccessibleName(f"Valider {need.name}")
-        ready_button.setCursor(Qt.PointingHandCursor)
-        source_authorized = getattr(self.service, "can_write_progress", None)
-        if callable(source_authorized) and not source_authorized():
-            ready_button.setEnabled(False)
-            ready_button.setToolTip("Parcours source non autorisé : préparation désactivée.")
-        if len(need.required_by_character) > 1 and not callable(
+        if total > 1 and not callable(
             getattr(getattr(self.service, "guide_progress", None),
                     "set_manual_steps_for_characters", None)
         ):
             ready_button.setEnabled(False)
             ready_button.setToolTip("Sauvegarde atomique indisponible")
-        ready_button.toggled.connect(
-            lambda checked, row=need: self._set_need_ready(row, checked)
-        )
-        # Same indexed row in every guide: ready | quantity | copyable name.
-        ready_button.setFixedWidth(22)
-        top.addWidget(ready_button, 0, Qt.AlignVCenter)
-        if editor is not None:
-            top.addWidget(editor, 0, Qt.AlignVCenter)
-        else:
-            missing_quantity = QLabel("—")
-            missing_quantity.setObjectName("GuidePreparationQuantityPlaceholder")
-            missing_quantity.setFixedWidth(100)
-            missing_quantity.setAlignment(Qt.AlignCenter)
-            top.addWidget(missing_quantity, 0, Qt.AlignVCenter)
-        top.addWidget(item_button, 1, Qt.AlignVCenter)
-        top.addWidget(status_label, 0, Qt.AlignVCenter)
-        details_button = QToolButton()
-        details_button.setObjectName("GuidePreparationDetailsButton")
-        details_button.setArrowType(Qt.RightArrow)
-        details_button.setCheckable(True)
-        top.addWidget(details_button)
-        layout.addLayout(top)
-        details = QFrame()
-        details.setObjectName("GuidePreparationDetails")
-        details_layout = QVBoxLayout(details)
-        details_layout.setContentsMargins(8, 2, 8, 3)
-        details_layout.setSpacing(2)
-        # Most preparation rows stay collapsed. The previous implementation
-        # fetched all character labels and constructed a QLabel per participant
-        # for EVERY need, even if the user never opened its details.
-        # Populate on the first expansion only, preserving copy/ready actions.
-        def populate_details(opened: bool) -> None:
-            if not opened or details_layout.count():
-                return
+        authorized = getattr(self.service, "can_write_progress", None)
+        can_write = not callable(authorized) or authorized()
+        if not can_write:
+            ready_button.setEnabled(False)
+            ready_button.setToolTip("Parcours source non autorisé : préparation désactivée.")
+            if counter is not None:
+                counter.setEnabled(False)
+        if counter is not None and can_write:
+            if self._can_edit_preparation_quantity(need):
+                counter.editingFinished.connect(
+                    lambda row=need, spin=counter: self._set_preparation_total(row, spin.value())
+                )
+            counter.valueChanged.connect(
+                lambda value, row=need: self._set_preparation_draft(row, value)
+            )
+        ready_button.toggled.connect(lambda checked, row=need: self._set_need_ready(row, checked))
+        self._preparation_rows.append((need, frame))
+        def participant_details() -> tuple[str, ...]:
             labels_by_key = {
                 character.key: character.label
                 for character in self.participant_service.available_characters()
             }
-            for character_key, quantity in need.required_by_character:
-                detail = QLabel(
-                    f"{labels_by_key.get(character_key, character_key)} : "
-                    f"besoin {quantity if quantity is not None else 'à confirmer'}"
-                )
-                detail.setObjectName("GuidePreparationParticipantNeed")
-                details_layout.addWidget(detail)
-
-        details.setVisible(False)
-        details_button.toggled.connect(populate_details)
-        details_button.toggled.connect(details.setVisible)
-        details_button.toggled.connect(
-            lambda opened, button=details_button: button.setArrowType(
-                Qt.DownArrow if opened else Qt.RightArrow
+            return tuple(
+                f"{labels_by_key.get(character_key, character_key)} : "
+                f"besoin {quantity if quantity is not None else 'à confirmer'}"
+                for character_key, quantity in need.required_by_character
             )
-        )
-        layout.addWidget(details)
+
+        frame.attach_details(participant_details)
         return frame
 
-    def _update_preparation_progress(self) -> None:
+    def _update_preparation_progress(self, *, ready_count: int | None = None) -> None:
         if self._is_imported_source_guide():
             # A source declaration is not game evidence. Preserve this
             # count when expanding/reloading the drawer; no fake percentage.
@@ -2915,9 +2792,12 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._sync_compact_action_labels()
         self._preparation_loaded = False
         self._preparation_needs = ()
-        if self.preparation_button.isChecked():
-            self._load_preparation_needs()
-            self._render_preparation(self._selected_preparation_filter())
+        self._preparation_preview = ()
+        # Counts belong to the previous team composition, not the new one.
+        # Keep quantity drafts session-local but never apply the old team's
+        # stock to a different participant selection.
+        self._preparation_quantity_drafts.clear()
+        self._preparation_visible_limit = 80
         self._refresh_header()
         # Selection changes must immediately replace the live Valider control.
         self._render_window()
@@ -2941,13 +2821,10 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def refresh(self, *, reset_to_active: bool = False) -> None:
         self.service.reload_progress()
-        if self._participant_source_signature() != getattr(
-            self, "_last_participant_source_signature", None
-        ):
-            self._refresh_participants_panel()
-        else:
-            self._refresh_participant_progress()
+        self._refresh_participant_controls()
         if not self.service.available:
+            self.reading_header.set_metric_available("preparation", False)
+            self.reading_header.set_metric_available("summary", False)
             self._render_missing_data()
             return
         actual_index = self._actual_index_for_participants()
@@ -2957,6 +2834,7 @@ class SharedGuideManualView(GuideUltimeManualView):
                 self.view_index = actual_index
         self._preparation_loaded = False
         self._preparation_needs = ()
+        self._preparation_preview = ()
         self._sync_order_combo()
         self._refresh_header()
         self._render_window()
@@ -2970,11 +2848,18 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _follow_active_after_progress_change(self) -> None:
         previous = self.active_index
+        # Every progress edit can change the remaining inventory, including
+        # the *final* sheet completion where there is no next active index.
+        # Invalidate before the end-of-route branch so an open À préparer
+        # drawer never keeps requirements from a finished route.
+        self._preparation_loaded = False
+        self._preparation_needs = ()
+        self._preparation_preview = ()
         actual_index = self._actual_index_for_participants()
+        self._refresh_participant_controls()
         if actual_index is None:
             # End-of-route and empty-selection transitions must replace the
             # live validation button, not keep its previous checked/label state.
-            self._refresh_participants_panel()
             self._refresh_header()
             self._render_window()
             return
@@ -2982,9 +2867,6 @@ class SharedGuideManualView(GuideUltimeManualView):
         moved = self.view_index == previous and actual_index != previous
         if moved:
             self.view_index = actual_index
-        self._preparation_loaded = False
-        self._preparation_needs = ()
-        self._refresh_participants_panel()
         self._refresh_header()
         self._render_window(reset_scroll=moved)
 
@@ -3010,15 +2892,16 @@ class SharedGuideManualView(GuideUltimeManualView):
             # Common progress is the intersection of completed sheet IDs.
             # The minimum of two counts is not evidence of shared completion.
             if len(keys) > 1:
-                completed = self._common_sheet_count(
-                    keys, self.service.cards, self._card_complete,
-                )
+                if callable(getattr(self.service, "route_completion_flags", None)):
+                    completed = sum(
+                        all(flags) for flags in zip(*(self._completion_flags(key) for key in keys))
+                    )
+                else:
+                    completed = self._common_sheet_count(keys, self.service.cards, self._card_complete)
             else:
                 completed = min(done for done, _total in progress_rows)
-            percent = min(100, round(completed * 100 / total)) if total > 0 else None
+            percent = set_unity_progress_counts(self.global_progress_bar, completed, total)
             self.progress_donut.set_percent(percent)
-            self.global_progress_bar.setRange(0, max(1, total))
-            self.global_progress_bar.setValue(completed)
             self.global_progress_label.setText(f"{percent} %")
             self.donut_count_label.setText(f"{completed} fiches validées")
         else:
@@ -3028,7 +2911,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.global_progress_label.setText("—")
             self.donut_count_label.setText("Fiches à valider")
 
-        self._update_preparation_progress()
+        self._refresh_preparation_metric()
         self._sync_compact_action_labels()
         if self.global_details_panel.isVisible():
             self._refresh_global_details()
@@ -3065,27 +2948,27 @@ class SharedGuideManualView(GuideUltimeManualView):
             page_number = self._source_current_page_number(pages)
             count = max(1, len(pages))
             self.sheet_title_label.setText("Parcours")
-            self.nav_page_label.setText(f"Page {page_number + 1} / {count}")
-            self.page_jump.blockSignals(True)
-            self.page_jump.setRange(1, count)
-            self.page_jump.setSuffix(f" / {count}")
-            self.page_jump.setValue(page_number + 1)
-            self.page_jump.blockSignals(False)
+            self.nav_page_label.setText(f"{page_number + 1}/{count}")
+            self.sheet_header.set_page(page_number + 1, count)
         else:
             self.sheet_title_label.setText(title)
-            self.nav_page_label.setText(f"Page {index + 1} / {total_cards}")
-            self.page_jump.blockSignals(True)
-            self.page_jump.setRange(1, max(1, total_cards))
-            self.page_jump.setSuffix(f" / {total_cards}")
-            self.page_jump.setValue(index + 1)
-            self.page_jump.blockSignals(False)
-        self.reading_header.set_summary_position(index)
+            self.nav_page_label.setText(f"{index + 1 if total_cards else 0}/{total_cards}")
+            self.sheet_header.set_page(index + 1, total_cards)
+        self.reading_header.set_summary_position(index if total_cards else -1)
+        self.reading_header.set_metric_available("summary", bool(total_cards))
 
     def set_character_key(self, character_key: str) -> None:
+        # The base setter invokes refresh() synchronously. Invalidate the
+        # previous browsing context BEFORE it redraws the open preparation;
+        # otherwise it briefly restores stale quantities, then clears the
+        # model while leaving those stale widgets visible.
+        if (character_key or "") != self.character_key:
+            self._preparation_quantity_drafts.clear()
+            self._preparation_loaded = False
+            self._preparation_needs = ()
+            self._preparation_preview = ()
         super().set_character_key(character_key)
-        self._preparation_loaded = False
-        self._preparation_needs = ()
-        self._refresh_participants_panel()
+        self._refresh_participant_controls()
 
     def _validation_status(self, card: dict[str, Any], index: int):
         keys = self._progress_participant_keys()
@@ -3116,9 +2999,9 @@ class SharedGuideManualView(GuideUltimeManualView):
             else:
                 label, hint = "Choisir l’ordre", "Une fiche de la sélection est bloquée : terminez le choix d’ordre avant de valider."
         elif all_done and reversible:
-            label, hint = "Annuler validation", "Retirer uniquement les coches manuelles ; les preuves automatiques sont conservées."
+            label, hint = "Valider", "Retirer uniquement les coches manuelles ; les preuves automatiques sont conservées."
         elif all_done:
-            label, hint = "Validé ✓", "Fiche déjà validée automatiquement pour tous les personnages sélectionnés."
+            label, hint = "Valider", "Fiche déjà validée automatiquement pour tous les personnages sélectionnés."
         else:
             label, hint = "Valider", "Valider la fiche pour les personnages sélectionnés qui en ont besoin."
         if statuses and (not callable(batcher) or not callable(page_key)):
@@ -3130,14 +3013,11 @@ class SharedGuideManualView(GuideUltimeManualView):
             # the direct GuideProgressService multi-character batch method.
             enabled = False
             hint = "Parcours source non autorisé : validation désactivée."
-        button.blockSignals(True)
-        try:
+        with QSignalBlocker(button):
             button.setChecked(all_done)
             button.setText(label)
             button.setEnabled(enabled)
             button.setToolTip(hint)
-        finally:
-            button.blockSignals(False)
 
     def _page_toggled_for_participants(self, card: dict[str, Any], index: int, checked: bool) -> None:
         # Ignore deferred signals from an old card after navigation.
@@ -3184,6 +3064,38 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.validation_host.setToolTip("Progression modifiée ailleurs ; l’état a été rechargé.")
         finally:
             self._follow_active_after_progress_change()
+
+    def _add_manual_order_choice(self, card: dict[str, Any]) -> None:
+        # Order selection is per character and can be irreversible. Unlike
+        # ordinary page validation, never write an unselected browsing
+        # character's Order or apply one click to multiple profiles.
+        keys = self._progress_participant_keys()
+        required = getattr(self.service, "manual_order_choice_required", None)
+        if not callable(required) or not any(required(key, card) for key in keys):
+            return
+        if len(keys) != 1:
+            notice = QFrame()
+            notice.setObjectName("GuideManualOrderChoice")
+            layout = QVBoxLayout(notice)
+            layout.setContentsMargins(14, 11, 14, 11)
+            label = QLabel(
+                "Choisis un seul personnage dans le sélecteur pour définir son Ordre Bonta."
+            )
+            label.setObjectName("GuideManualOrderDetail")
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            self.cards_layout.addWidget(notice)
+            return
+        super()._add_manual_order_choice(card, character_key=keys[0])
+
+    def _select_manual_order(
+        self, order_name: str, character_key: str | None = None,
+    ) -> None:
+        keys = self._progress_participant_keys()
+        if len(keys) != 1 or character_key != keys[0]:
+            return
+        self.service.set_bonta_order(character_key, order_name)
+        self._follow_active_after_progress_change()
 
     def _launch_zaap_travel_plan(self, destination: str) -> bool:
         """Dispatch only an existing, explicitly verified Zaap plan on click.
@@ -3344,25 +3256,14 @@ class SharedGuideManualView(GuideUltimeManualView):
         if hasattr(self, "participants_button"):
             self._sync_compact_action_labels()
         if self._is_continuous_source_reading() and hasattr(self, "scroll"):
-            QTimer.singleShot(0, self._source_resize_reflow)
-
-    # One selected step owns navigation and validation. Nearby steps are
-    # visible below for reading, never independently validated by scrolling.
-    READING_WINDOW_SIZE = 3
+            QTimer.singleShot(0, self, self._source_resize_reflow)
 
     def _reading_step_range(self, start: int) -> range:
+        # Match the shared Guide's one mounted sheet. Neighbor details are
+        # prefetched separately and never add widgets or widen the viewport.
         total = len(self.service.cards)
         begin = max(0, min(int(start), max(0, total - 1)))
-        # 1 authored Ganymede step == 1 Atlas sheet, including its actions.
-        # Never mount the following source step in the current sheet.
-        # Historical optimized guides retain their existing read-ahead.
-        selected = self.service.cards[begin] if total else {}
-        source_sheet = (
-            selected.get("manual_source") is True
-            and "source_step_id" in selected
-        )
-        count = 1 if source_sheet else self.READING_WINDOW_SIZE
-        return range(begin, min(total, begin + count))
+        return range(begin, min(total, begin + 1))
 
     def _configure_imported_sheet_layout(
         self, widget: SharedGuideManualCard, card: dict,
@@ -3515,7 +3416,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         ):
             return
         QToolTip.showText(QCursor.pos(), "Fiche Bestiaire indisponible", self)
-        QTimer.singleShot(800, QToolTip.hideText)
+        QTimer.singleShot(800, self, QToolTip.hideText)
 
     def _open_quest_from_card(self, quest_id: int, stage_id: str, index: int) -> None:
         navigator = self.navigate_entity

@@ -129,6 +129,9 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
         plain = QFrame(sheet)
         plain.setObjectName("GuideManualLineRow")
         QLabel("• Sans position", plain)
+        combat = QFrame(sheet)
+        combat.setObjectName("GuideManualCombatLineRow")
+        QLabel("• Faire les combats requis", combat)
         paired = QFrame(sheet)
         paired.setObjectName("GuideManualLineRow")
         layout = QHBoxLayout(paired)
@@ -145,7 +148,13 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
         layout.addWidget(shortcut)
         self.assertEqual(
             mounted_action_line_html(sheet),
-            ["• Sans position", "• [1,2]", "• [1,2]", "— Dubious duplicate"],
+            [
+                "• Sans position",
+                "• Faire les combats requis",
+                "• [1,2]",
+                "• [1,2]",
+                "— Dubious duplicate",
+            ],
         )
         sheet.deleteLater()
 
@@ -187,6 +196,24 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         self.assertTrue(settle(completed.is_set, timeout=0.5))
         worker.join(0.5)
         self.assertFalse(worker.is_alive())
+
+    def test_doctor_captures_real_guide_preparation_in_verify_mode(self):
+        source = Path("tools/atlas_doctor_lib/doctor_ui_qt.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("preparation_filter_group", source)
+        self.assertIn("view.preparation_filter.setCurrentIndex(index)", source)
+        self.assertIn('"preparation-open"', source)
+        self.assertIn('"preparation-filter-" + filter_name.lower()', source)
+        verify_block = source[
+            source.index("    # Exercise the real Preparation drawer")
+            :source.index("    for turn in range(1 if smoke else repeats):")
+        ]
+        self.assertIn("session.check(", verify_block)
+        self.assertIn("click_target(page, view.preparation_button)", verify_block)
+        self.assertIn("click_target(page, view.global_details_button)", verify_block)
+        self.assertIn("view.global_details_panel.isVisible()", verify_block)
+        self.assertNotIn("view.summary_button", source)
 
     def test_real_scene_prepares_disk_only_quest_indexes_before_interaction(self):
         source = Path(
@@ -329,7 +356,7 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         from PySide6.QtWidgets import QHBoxLayout, QLabel
         from PySide6.QtCore import QRect
 
-        # The scroll bottom is the final read-ahead sheet, not the active one.
+        # The selected sheet owns the bottom scroll content.
         sheet = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
         for index in range(45):
             line = QFrame()
@@ -348,10 +375,10 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         self.assertEqual(healthy["scroll_position"], healthy["scroll_max"])
         self.assertEqual(
             healthy["mounted_stage_ids"],
-            [card["manual_stage_id"] for card in self.service.cards],
+            [self.service.cards[0]["manual_stage_id"]],
         )
         self.assertEqual(
-            healthy["bottom_stage_id"], self.service.cards[-1]["manual_stage_id"],
+            healthy["bottom_stage_id"], self.service.cards[0]["manual_stage_id"],
         )
         self.assertGreater(healthy["visible_line_rows"], 0)
         self.assertGreater(healthy["visible_line_text_labels"], 0)
@@ -371,69 +398,7 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         overlay.deleteLater()
         settle()
 
-    def test_bottom_scroll_rejects_missing_or_duplicate_read_ahead(self):
-        from PySide6.QtWidgets import QVBoxLayout
-
-        current = self.service.cards[0]
-        last = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
-        last.hide()
-        settle()
-        missing = bottom_guide_observations(self.view, self.view, current)
-        self.assertEqual(missing["status"], "FAIL", missing)
-        self.assertEqual(missing["reason"], "BOTTOM_STAGE_CHANGED")
-        last.show()
-        duplicate = QFrame(self.view.content)
-        duplicate.setObjectName("GuideManualSheet")
-        duplicate.card = current
-        duplicate.setLayout(QVBoxLayout())
-        self.view.cards_layout.addWidget(duplicate)
-        duplicate.show()
-        settle()
-        observed = bottom_guide_observations(self.view, self.view, current)
-        self.assertEqual(observed["status"], "FAIL", observed)
-        self.assertEqual(observed["reason"], "BOTTOM_STAGE_CHANGED")
-        duplicate.deleteLater()
-        settle()
-
-    def test_bottom_oracle_detects_changed_source_action_order(self):
-        last = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
-        last.card["manual_source_action_order"] = ["authored-one"]
-        rows = last.findChildren(QFrame, "GuideManualLineRow")
-        self.assertEqual(len(rows), 1)
-        rows[0].setProperty("sourceActionId", "authored-one")
-        healthy = bottom_guide_observations(
-            self.view, self.view, self.service.cards[0],
-        )
-        self.assertEqual(healthy["status"], "PASS", healthy)
-        rows[0].setProperty("sourceActionId", "substituted")
-        broken = bottom_guide_observations(
-            self.view, self.view, self.service.cards[0],
-        )
-        self.assertEqual(broken["status"], "FAIL", broken)
-        self.assertEqual(broken["reason"], "SOURCE_ACTION_ORDER_CHANGED")
-        self.assertEqual(len(broken["source_order_mismatches"]), 1)
-
-    def test_indexed_global_and_preparation_disclosures_keep_nested_state(self):
-        # No replaced Route/Sommaire/lock controls can accidentally satisfy
-        # the Doctor's current Guide UI acceptance contract.
-        self.assertFalse(hasattr(self.view, "route_lock_check"))
-        self.assertFalse(hasattr(self.view, "summary_button"))
-        global_toggle = self.view.global_details_button
-        preparation = self.view.preparation_button
-        self.assertFalse(self.view.global_details_panel.isVisibleTo(self.view))
-        first = click_target(self.view, global_toggle)
-        self.assertTrue(first["accessible"], first)
-        self.assertTrue(self.view.global_details_panel.isVisibleTo(self.view))
-        nested = click_target(self.view, preparation)
-        self.assertTrue(nested["accessible"], nested)
-        self.assertTrue(self.view.preparation_panel.isVisibleTo(self.view))
-        self.assertTrue(click_target(self.view, global_toggle)["accessible"])
-        self.assertFalse(self.view.global_details_panel.isVisibleTo(self.view))
-        self.assertTrue(preparation.isChecked())
-        self.assertTrue(click_target(self.view, global_toggle)["accessible"])
-        self.assertTrue(self.view.preparation_panel.isVisibleTo(self.view))
-
-    def test_collision_overlay_and_hidden_scroll_are_detectable_without_route_lock(self):
+    def test_collision_overlay_hidden_scroll_and_disconnected_global_drawer_are_detectable(self):
         overlay = QPushButton("Occluding overlay", self.view)
         overlay.setGeometry(self.view.next_button.geometry())
         # Map from the nested nav parent into the top-level view.
@@ -448,10 +413,18 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         self.view.content.setMinimumWidth(2000)
         settle()
         self.assertTrue(geometry_observations(self.view, self.view)["horizontal_overflow"])
-        # Route's clickable scrubber/lock were deliberately deleted, not hidden.
-        # The validator must not probe UI that no longer exists in any Guide.
-        self.assertFalse(hasattr(self.view, "settings_button"))
-        self.assertFalse(hasattr(self.view, "route_lock_check"))
+        # This Guide no longer has Route/lock controls. A disconnected
+        # global disclosure must not be mistaken for an opened content panel.
+        self.view.content.setMinimumWidth(0)
+        settle()
+        disclosure = self.view.global_details_button
+        self.assertFalse(disclosure.isChecked())
+        self.assertFalse(self.view.global_details_panel.isVisible())
+        disclosure.toggled.disconnect()
+        disclosure.click()
+        settle()
+        self.assertTrue(disclosure.isChecked())
+        self.assertFalse(self.view.global_details_panel.isVisible())
 
     def test_real_quest_signal_without_final_effect_fails_and_localizes_each_transition(self):
         sheet = self.view.findChild(QFrame, "GuideManualSheet")
@@ -889,9 +862,9 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         # runaway sessions must still fail closed.
         session = UiSession(self.folder, "verify")
         session.scenario = "budget-boundary"
-        session.step = 127
+        session.step = 143
         evidence = session.snapshot(self.view)
-        self.assertEqual(session.step, 128)
+        self.assertEqual(session.step, 144)
         self.assertTrue(all(name.endswith("-tree.json") for name in evidence))
         with self.assertRaisesRegex(RuntimeError, "action budget exceeded"):
             session.snapshot(self.view)
@@ -980,8 +953,12 @@ class DoctorUiQtFaultTests(unittest.TestCase):
             self.assertEqual(first_quest_failure(quest_outcome(page, 321, [spy.at(0)])), "QUESTS_TAB")
 
             sheet, button, spy = reset()
-            with patch.object(page.quest_page, "select_quest", return_value=None):
+            # Inject at selection, after the tab's showEvent has resumed
+            # suspended work. Setting the flag before navigation no longer
+            # represents a stuck current request.
+            def stuck_selection(*_args, **_kwargs):
                 page.quest_page._detail_pending = True
+            with patch.object(page.quest_page, "select_quest", side_effect=stuck_selection):
                 click_target(self.view, button, self.view.scroll)
                 self.assertEqual(first_quest_failure(quest_outcome(page, 321, [spy.at(0)])), "lazy-initialization")
             page.quest_page._detail_pending = False
@@ -1000,6 +977,90 @@ class DoctorUiQtFaultTests(unittest.TestCase):
             page.close()
             page.deleteLater()
             settle()
+
+
+    def test_bottom_scroll_rejects_missing_or_duplicate_sheet(self):
+        from PySide6.QtWidgets import QVBoxLayout
+
+        current = self.service.cards[0]
+        last = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
+        last.hide()
+        settle()
+        missing = bottom_guide_observations(self.view, self.view, current)
+        self.assertEqual(missing["status"], "BLOCKED", missing)
+        self.assertEqual(missing["reason"], "MISSING_REAL_GUIDE_SHEET")
+        last.show()
+        duplicate = QFrame(self.view.content)
+        duplicate.setObjectName("GuideManualSheet")
+        duplicate.card = current
+        duplicate.setLayout(QVBoxLayout())
+        self.view.cards_layout.addWidget(duplicate)
+        duplicate.show()
+        settle()
+        observed = bottom_guide_observations(self.view, self.view, current)
+        self.assertEqual(observed["status"], "FAIL", observed)
+        self.assertEqual(observed["reason"], "BOTTOM_STAGE_CHANGED")
+        duplicate.deleteLater()
+        settle()
+
+    def test_bottom_oracle_detects_changed_source_action_order(self):
+        last = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
+        last.card["manual_source_action_order"] = ["authored-one"]
+        rows = last.findChildren(QFrame, "GuideManualLineRow")
+        self.assertEqual(len(rows), 1)
+        rows[0].setProperty("sourceActionId", "authored-one")
+        healthy = bottom_guide_observations(
+            self.view, self.view, self.service.cards[0],
+        )
+        self.assertEqual(healthy["status"], "PASS", healthy)
+        rows[0].setProperty("sourceActionId", "substituted")
+        broken = bottom_guide_observations(
+            self.view, self.view, self.service.cards[0],
+        )
+        self.assertEqual(broken["status"], "FAIL", broken)
+        self.assertEqual(broken["reason"], "SOURCE_ACTION_ORDER_CHANGED")
+        self.assertEqual(len(broken["source_order_mismatches"]), 1)
+
+    def test_indexed_global_and_preparation_disclosures_keep_nested_state(self):
+        # No replaced Route/Sommaire/lock controls can accidentally satisfy
+        # the Doctor's current Guide UI acceptance contract.
+        self.assertFalse(hasattr(self.view, "route_lock_check"))
+        self.assertFalse(hasattr(self.view, "summary_button"))
+        self.service.cards[0]["a_preparer"] = [{"name": "Potion fictive", "quantity": 1}]
+        global_toggle = self.view.global_details_button
+        preparation = self.view.preparation_button
+        self.assertFalse(self.view.global_details_panel.isVisibleTo(self.view))
+        first = click_target(self.view, global_toggle)
+        self.assertTrue(first["accessible"], first)
+        self.assertTrue(self.view.global_details_panel.isVisibleTo(self.view))
+        nested = click_target(self.view, preparation)
+        self.assertTrue(nested["accessible"], nested)
+        self.assertTrue(self.view.preparation_panel.isVisibleTo(self.view))
+        self.assertTrue(click_target(self.view, global_toggle)["accessible"])
+        self.assertFalse(self.view.global_details_panel.isVisibleTo(self.view))
+        self.assertTrue(preparation.isChecked())
+        self.assertTrue(click_target(self.view, global_toggle)["accessible"])
+        self.assertTrue(self.view.preparation_panel.isVisibleTo(self.view))
+
+    def test_collision_overlay_and_hidden_scroll_are_detectable_without_route_lock(self):
+        overlay = QPushButton("Occluding overlay", self.view)
+        overlay.setGeometry(self.view.next_button.geometry())
+        # Map from the nested nav parent into the top-level view.
+        overlay.move(self.view.next_button.mapTo(self.view, self.view.next_button.rect().topLeft()))
+        overlay.show()
+        overlay.raise_()
+        settle()
+        self.assertFalse(click_target(self.view, self.view.next_button)["accessible"])
+        self.assertIn("GuideManualNextButton", geometry_observations(self.view, self.view)["inaccessible"])
+        overlay.deleteLater()
+        settle()
+        self.view.content.setMinimumWidth(2000)
+        settle()
+        self.assertTrue(geometry_observations(self.view, self.view)["horizontal_overflow"])
+        # Route's clickable scrubber/lock were deliberately deleted, not hidden.
+        # The validator must not probe UI that no longer exists in any Guide.
+        self.assertFalse(hasattr(self.view, "settings_button"))
+        self.assertFalse(hasattr(self.view, "route_lock_check"))
 
 
 if __name__ == "__main__":

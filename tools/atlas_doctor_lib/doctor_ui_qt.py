@@ -343,16 +343,24 @@ class UiSession:
 
         self.step += 1
         # The consolidated 5-scenario run includes four extra real PR254
-        # catalog captures. Its previous 120-action limit cut off four final
-        # assertions after 114 successful checks. Preserve a strict 128 cap.
-        if self.step > 128:
+        # catalog captures plus nine mandatory preparation checks across three
+        # real Guide scenarios. Keep a strict 144-action ceiling, never an
+        # unbounded capture or repeated GUI traversal.
+        if self.step > 144:
             raise RuntimeError("Doctor UI action budget exceeded")
         prefix = f"{self.step:03d}-{self.scenario}"
         tree = widget_tree(root)
         files = [prefix + "-tree.json"]
         write_json(self.folder / files[0], tree)
         if self.mode in {"all", "capture"}:
-            pixmap = root.grab()
+            # Capture the actual backdrop under translucent page surfaces.
+            # QWidget.grab() on a transparent child alone drops its parent paint.
+            backdrop = getattr(root, "_doctor_backdrop", None)
+            if backdrop is not None:
+                backdrop.resize(root.size())
+                pixmap = backdrop.grab()
+            else:
+                pixmap = root.grab()
             if pixmap.isNull() or not pixmap.save(str(self.folder / (prefix + ".png"))):
                 raise RuntimeError("Qt PNG capture failed")
             files.append(prefix + ".png")
@@ -507,6 +515,7 @@ def build_scene(temp: Path):
         ensure_lazy_catalog_cache,
     )
     from app.ui.theme import atlas_stylesheet
+    from app.ui.unity_skin import UnityBackdrop
 
     app = QApplication.instance() or QApplication([])
     app._doctor_font_registration = configure_validation_fonts(app)
@@ -529,14 +538,18 @@ def build_scene(temp: Path):
     for name in ("quests", "achievements", "guides", "profiles", "clients", "items"):
         paths[name] = temp / (name + ".json")
         write_json(paths[name], {})
+    backdrop = UnityBackdrop()
     page = EncyclopediaPage(
-        lambda _message: None, quest_provider=quests,
+        lambda _message: None, parent=backdrop, quest_provider=quests,
         achievement_provider=achievements, guide_provider=guides,
         quest_graph=QuestGraphService(quests, guides, achievements, eager=False),
         progress_path=paths["quests"], achievement_progress_path=paths["achievements"],
         guide_progress_path=paths["guides"], profile_path=paths["profiles"],
         client_index_path=paths["clients"], owned_items_path=paths["items"])
     page.resize(1200, 800)
+    backdrop.resize(page.size())
+    page._doctor_backdrop = backdrop
+    page.destroyed.connect(backdrop.deleteLater)
     page.set_character_key("character:990000001")
     # Local Doctor-only source fixture: genuine canonical IDs with explicit
     # verification provenance. Never infer a progression ID from a slot/name.
@@ -559,6 +572,7 @@ def build_scene(temp: Path):
     page._doctor_participant_service = owner.guide_participant_service
     if not owner._runtime_ready:
         owner.hydrate_runtime(graph=page._quest_graph)
+    backdrop.show()
     page.show()
     settle()
     return app, page, owner
@@ -596,7 +610,10 @@ def mounted_action_line_html(sheet) -> list[str]:
     from PySide6.QtWidgets import QFrame, QLabel, QToolButton
 
     actual = []
-    for row in sheet.findChildren(QFrame, "GuideManualLineRow"):
+    row_names = {"GuideManualLineRow", "GuideManualCombatLineRow"}
+    for row in sheet.findChildren(QFrame):
+        if row.objectName() not in row_names:
+            continue
         labels = [
             widget for widget in row.findChildren(QLabel)
             if widget.parentWidget() is row
@@ -850,18 +867,13 @@ def exercise_guide(session, page, owner, guide_id, repeats, smoke=False):
         view.scroll.verticalScrollBar().setValue(0)
         settle()
         view.global_details_button.setChecked(True)
-        settle()
-        session.snapshot(page)
         view.preparation_button.setChecked(True)
         settle()
         session.snapshot(page)
         for filter_name in ("Potions", "Objets"):
-            filter_button = next(
-                button
-                for button in view.preparation_filter_group.buttons()
-                if button.property("filterKey") == filter_name
-            )
-            filter_button.click()
+            if view.preparation_filter.findText(filter_name) < 0:
+                raise RuntimeError(f"Missing indexed preparation category: {filter_name}")
+            view.preparation_filter.setCurrentText(filter_name)
             settle()
             session.snapshot(page)
         view.preparation_button.setChecked(False)
@@ -900,6 +912,72 @@ def exercise_guide(session, page, owner, guide_id, repeats, smoke=False):
             settle()
     view._show_index(0)
     settle()
+    # Exercise the real Preparation drawer in the verification campaign.
+    # Historically only the Dev UI fiction was captured in CI, while the
+    # production Guide drawer remained closed in every real route image.
+    parent_click = click_target(page, view.global_details_button)
+    settle()
+    preparation_click = (
+        click_target(page, view.preparation_button)
+        if view.preparation_button.isVisible() else
+        {"accessible": False, "reason": "NO_VISIBLE_PREPARATION_COMMAND"}
+    )
+    settle()
+    preparation_open = (
+        view.global_details_panel.isVisible()
+        and view.preparation_panel.isVisible()
+        and view.preparation_scroll.isVisible()
+        and view.preparation_filter.isVisible()
+    )
+    session.check(
+        "preparation-open",
+        "Open the actual indexed Guide preparation drawer on Windows Qt",
+        "Production panel, scroll area and category selector are visibly mounted",
+        {
+            "open": preparation_open,
+            "parent_click": parent_click,
+            "preparation_click": preparation_click,
+            "visible_categories": [
+                view.preparation_filter.itemText(i)
+                for i in range(view.preparation_filter.count())
+            ],
+            "drawer_height": view.preparation_scroll.height(),
+            "drawer_max_height": view.preparation_scroll.maximumHeight(),
+            "loaded_needs": len(view._preparation_needs),
+        },
+        parent_click["accessible"] and preparation_click["accessible"]
+        and preparation_open
+        and bool(view._preparation_needs or view._preparation_preview)
+        and 0 < view.preparation_scroll.height() <= view.preparation_scroll.maximumHeight(),
+        page,
+    )
+    for filter_name in ("Potions", "Objets"):
+        index = view.preparation_filter.findText(filter_name)
+        if index < 0:
+            session.check(
+                "preparation-filter-" + filter_name.lower(),
+                "Find production preparation category", "A real indexed filter exists",
+                {"filter": filter_name, "available": False},
+                False, page, status="BLOCKED",
+            )
+            continue
+        view.preparation_filter.setCurrentIndex(index)
+        settle()
+        session.check(
+            "preparation-filter-" + filter_name.lower(),
+            "Switch production preparation category via the real combo",
+            "Selected category stays visible and drawer retains valid geometry",
+            {"selected": view.preparation_filter.currentText(),
+             "panel_visible": view.preparation_panel.isVisible(),
+             "drawer_height": view.preparation_scroll.height()},
+            view.preparation_filter.currentText() == filter_name
+            and view.preparation_panel.isVisible()
+            and 0 < view.preparation_scroll.height() <= view.preparation_scroll.maximumHeight(),
+            page,
+        )
+    view.preparation_button.setChecked(False)
+    view.global_details_button.setChecked(False)
+    settle()
     for turn in range(1 if smoke else repeats):
         previous_sheet = view.findChild(QFrame, "GuideManualSheet")
         click = click_target(page, view.next_button)
@@ -914,89 +992,61 @@ def exercise_guide(session, page, owner, guide_id, repeats, smoke=False):
         view.refresh_external_progress()
         settle()
         check_sheet(session, page, view, f"refresh-{turn}")
-    # The old Route scrubber, summary and lock controls were removed. Verify
-    # the actual indexed Global > Preparation hierarchy via physical Qt clicks.
-    # Manual progress disk writes and character isolation are still checked
-    # separately below; replacing the absent UI must never waive those proofs.
-    global_toggle = view.global_details_button
-    preparation_toggle = view.preparation_button
-    global_toggle.setChecked(False)
-    preparation_toggle.setChecked(False)
-    settle()
-    initial_index = view.view_index
-    first_card = view.service.cards[0]
-    initial_progress = view.service.page_checked(view.character_key, first_card, 0)
+    # The obsolete Route lock was removed by the shared global-first header.
+    # Two real Qt clicks now verify the canonical disclosure, its accessible
+    # name and that expanding content never mutates Guide progression.
+    disclosure = view.global_details_button
+    if disclosure.isChecked():
+        disclosure.setChecked(False)
+        settle()
+    progress_before = view.global_progress_bar.value()
     trace_path = session.folder / "runtime-trace.json"
     if not trace_path.exists():
         from tools.atlas_doctor_lib.runtime_observation import RuntimeObserver
 
         observer = RuntimeObserver(Path(__file__).resolve().parents[2], max_events=200)
         with observer:
-            global_click = click_target(page, global_toggle)
+            click = click_target(page, disclosure)
         write_json(trace_path, observer.report())
         session.evidence.append(trace_path.name)
     else:
-        global_click = click_target(page, global_toggle)
-    global_open = (
-        global_click["accessible"]
-        and global_toggle.isChecked()
-        and view.global_details_panel.isVisibleTo(view)
-        and view.global_details_panel.findChild(QFrame, "GuidePreparationPanel") is not None
-        and view.view_index == initial_index
-        and view.service.page_checked(view.character_key, first_card, 0) == initial_progress
-    )
-    session.check(
-        "global-progress-disclosure",
-        "QTest click Global progression disclosure",
-        "Nested preparation mounted; no page jump or persistent progress write",
-        {
-            "click": global_click, "opened": global_toggle.isChecked(),
-            "panel_visible": view.global_details_panel.isVisibleTo(view),
-            "page": view.view_index,
-            "disk_progress_unchanged": view.service.page_checked(
-                view.character_key, first_card, 0
-            ) == initial_progress,
-        },
-        global_open, page,
-    )
-    preparation_click = click_target(page, preparation_toggle)
-    preparation_open = (
-        preparation_click["accessible"]
-        and preparation_toggle.isChecked()
-        and view.preparation_panel.isVisibleTo(view)
-    )
-    close_click = click_target(page, global_toggle)
-    folded = (
-        close_click["accessible"]
-        and not view.global_details_panel.isVisibleTo(view)
-        and preparation_toggle.isChecked()
-    )
-    reopen_click = click_target(page, global_toggle)
-    restored = (
-        reopen_click["accessible"]
-        and view.global_details_panel.isVisibleTo(view)
-        and view.preparation_panel.isVisibleTo(view)
-        and preparation_toggle.isChecked()
-    )
-    session.check(
-        "preparation-disclosure",
-        "QTest nested Preparation, collapse Global and reopen",
-        "Preparation stays open within Global; both disclosure hit-targets reachable",
-        {
-            "preparation_click": preparation_click,
-            "global_close_click": close_click,
-            "global_reopen_click": reopen_click,
-            "preparation_open": preparation_open,
-            "global_folded": folded,
-            "restored": restored,
-        },
-        preparation_open and folded and restored and view.view_index == initial_index
-        and view.service.page_checked(view.character_key, first_card, 0)
-        == initial_progress, page,
-    )
-    preparation_toggle.setChecked(False)
-    global_toggle.setChecked(False)
+        click = click_target(page, disclosure)
     settle()
+    header = view.reading_header
+    nested_metrics = (
+        header.preparation_column.parentWidget() is view.global_details_panel
+        and header.summary_column.parentWidget() is view.global_details_panel
+        and header.summary_column.isVisible() == bool(view.service.cards)
+        and header.preparation_column.isVisible()
+        == bool(view._preparation_needs or view._preparation_preview)
+    )
+    expanded = disclosure.isChecked() and view.global_details_panel.isVisible() and nested_metrics
+    session.check(
+        "global-open", "QTest déplier Progression globale",
+        "Real indexed panel visible; accessible name updated; progress unchanged",
+        {"click": click, "expanded": expanded, "label": disclosure.accessibleName(),
+         "progress_before": progress_before, "progress_after": view.global_progress_bar.value()},
+        click["accessible"] and expanded
+        and disclosure.accessibleName() == "Replier la progression globale"
+        and view.global_progress_bar.value() == progress_before, page,
+    )
+    close_click = click_target(page, disclosure)
+    settle()
+    collapsed = (
+        not disclosure.isChecked() and not view.global_details_panel.isVisible()
+        and not header.preparation_column.isVisible()
+        and not header.summary_column.isVisible()
+        and view.global_progress_bar.isVisible()
+    )
+    session.check(
+        "global-close", "QTest replier Progression globale",
+        "Panel hidden; control accessible name restored; progress unchanged",
+        {"click": close_click, "collapsed": collapsed, "label": disclosure.accessibleName(),
+         "progress_before": progress_before, "progress_after": view.global_progress_bar.value()},
+        close_click["accessible"] and collapsed
+        and disclosure.accessibleName() == "Déplier la progression globale"
+        and view.global_progress_bar.value() == progress_before, page,
+    )
     # Blank temporary profile is never evidence for automatic in-game completion.
     card = view.service.cards[0]
     automatic = view.service.card_auto_complete(view.character_key, card)
@@ -2161,7 +2211,9 @@ def worker(folder: Path) -> int:
                         device_pixel_ratio=screen.devicePixelRatio(),
                         data_source="canonical local public catalog + authored Guide data",
                         validation_fonts=getattr(app, "_doctor_font_registration", {}),
-                        progress_source="temporary isolated canonical services")
+                        progress_source="temporary isolated canonical services",
+                        background_source=("local-unity-image" if page._doctor_backdrop.has_wallpaper
+                                           else "unity-blue-gradient"))
         write_json(folder / "manifest.json", manifest)
         for name in request["scenarios"]:
             session.scenario = name

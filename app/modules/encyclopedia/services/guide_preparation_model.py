@@ -518,11 +518,16 @@ class TeamPreparationNeed:
     required_by_character: tuple[tuple[str, int | None], ...]
     confidence_by_character: tuple[tuple[str, str], ...] = ()
     sources: tuple[str, ...] = ()
+    scope: str = "per_character"
+    profession_id: int | None = None
+    required_level: int | None = None
 
     @property
     def required_total(self) -> int | None:
         quantities = [value for _character, value in self.required_by_character]
-        return sum(quantities) if all(value is not None for value in quantities) else None
+        if any(value is None for value in quantities):
+            return None
+        return max(quantities, default=0) if self.scope == "party_shared" else sum(quantities)
 
 
 def preparation_progress_item_key(item_id: int | None, name: str) -> str:
@@ -546,12 +551,17 @@ def aggregate_team_remaining(
     Only already-verified participant keys are passed by the caller.
     Unknown required quantities stay unknown, even for one team member.
     """
-    grouped: dict[tuple[str, str], dict[str, Any]] = {}
+    grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
     for character_key, needs in per_character:
         for need in needs:
-            key = preparation_progress_item_key(need.item_id, need.name)
+            key = (
+                need.identity if need.category == "Métiers" or (
+                    need.category == "Prérequis"
+                    and need.identity.startswith(("quest:", "achievement:"))
+                ) else preparation_progress_item_key(need.item_id, need.name)
+            )
             item = grouped.setdefault(
-                (key, need.category),
+                (key, need.category, need.scope),
                 {
                     "item_id": need.item_id,
                     "name": need.name,
@@ -559,11 +569,14 @@ def aggregate_team_remaining(
                     "required": {},
                     "confidence": {},
                     "sources": set(),
+                    "profession_id": need.profession_id,
+                    "levels": [],
                 },
             )
             item["required"][character_key] = need.quantity
             item["confidence"][character_key] = need.confidence
             item["sources"].update(need.sources)
+            item["levels"].append(need.required_level)
     return tuple(
         TeamPreparationNeed(
             item_key=key, item_id=row["item_id"],
@@ -571,8 +584,10 @@ def aggregate_team_remaining(
             required_by_character=tuple(sorted(row["required"].items())),
             confidence_by_character=tuple(sorted(row["confidence"].items())),
             sources=tuple(sorted(row["sources"])),
+            scope=scope, profession_id=row["profession_id"],
+            required_level=(max(row["levels"]) if all(level is not None for level in row["levels"]) else None),
         )
-        for (key, _category), row in sorted(
+        for (key, _category, scope), row in sorted(
             grouped.items(),
             key=lambda item: (
                 item[1]["category"],
@@ -603,7 +618,7 @@ def aggregate_route_team_remaining(
             ((card, bool(done)) for card, done in zip(cards, flags)),
             sections_for_card=lambda card: (
                 None if "_manual_stage_payload" in card else
-                card.get("manual_sections", {}) if card.get("_catalog_route_detail_lazy") else
+                card.get("manual_sections", {}) if (card.get("_catalog_route_detail_lazy") or "source_step_id" in card) else
                 sections_for_character_card(key, card) if callable(sections_for_character_card) else
                 card.get("manual_sections", {})
             ),
