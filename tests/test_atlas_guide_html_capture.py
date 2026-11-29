@@ -500,5 +500,43 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
             project_authorized_guide(broken)
 
 
+    def test_explicit_entity_ids_survive_capture_and_projection(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        roles = ("quest", "npc", "monster", "boss", "item", "equipment")
+        for role in roles:
+            with self.subTest(role=role):
+                html = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content"><p>Action fictive : '
+                    f'<span data-type="custom-tag" type="{role}" '
+                    'dofusdbid="44">Entité fictive</span></p></div></article>'
+                )
+                step = extract_saved_html(html)[0]["step"]
+                guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+                projected = project_authorized_guide(guide)
+                assert_source_fidelity(guide, projected)
+                runs = step["actions"][0]["rich_blocks"][0]["runs"]
+                typed = next(run for run in runs if run["role"] == role)
+                self.assertEqual(typed["entity_id"], 44)
+                self.assertNotIn("prerequisites", step)
+                self.assertNotIn("preparation_block_indexes", step)
+                for invalid_id in ("0", "-1", "abc", "2147483648"):
+                    with self.assertRaises(SourceCaptureError):
+                        extract_saved_html(html.replace('dofusdbid="44"', f'dofusdbid="{invalid_id}"'))
+
+    def test_nested_typed_entity_does_not_inherit_parent_id(self):
+        html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>Action fictive :
+        <span data-type="custom-tag" type="quest" dofusdbid="44">Quête
+        <span data-type="custom-tag" type="npc">PNJ sans ID</span>
+        </span></p></div></article>"""
+        step = extract_saved_html(html)[0]["step"]
+        runs = step["actions"][0]["rich_blocks"][0]["runs"]
+        self.assertEqual(next(run for run in runs if run["role"] == "quest")["entity_id"], 44)
+        self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "npc"))
+
+
 if __name__ == "__main__":
     unittest.main()
