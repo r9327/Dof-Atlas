@@ -29,6 +29,14 @@ class GuidePackageBlocked(ValueError):
     """A source bundle is not safe or independently approved for runtime."""
 
 
+def _json_bytes(route: dict[str, Any]) -> bytes:
+    """Canonical package bytes retained for the offline publisher."""
+    return json.dumps(
+        route, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+
+
 def _route_sha256(route: dict[str, Any]) -> str:
     """Hash canonical UTF-8 JSON without retaining a second serialized route.
 
