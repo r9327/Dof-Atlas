@@ -208,6 +208,36 @@ Ask before destructive actions, external side effects or major expansion beyond 
 
 Avoid unrelated rewrites or cleanup.
 
+
+### Execution continuity (all agents, including GitHub-only sessions)
+
+Treat the requested functional lot as the unit of delivery, not an individual
+tool call, commit or CI status check. Internal coherent micro-lots and focused
+checks remain required by the guardrails; complete them successively within
+the same work session whenever possible. Keep planning proportionate, batch
+independent reads and checks, implement concrete changes promptly, and fix
+in-scope failures before returning control. Do not ask for an intermediate
+"Go" or end a session merely to report progress when safe in-scope work remains.
+
+When CI is running, complete independent in-scope work without changing a
+candidate SHA under certification. If no independent work remains, use a
+supported bounded wait or an authorized continuation mechanism where available;
+do not busy-poll, rerun CI unnecessarily, or claim background execution that
+the environment cannot provide. Resume the same lot from the actual HEAD and
+run ID, not from a new planning cycle. A failed check requires diagnosis and
+an in-scope correction when permitted; a passing check requires the next
+applicable validation or authorized delivery step, not another status-only
+report.
+
+Return a final delivery report only when the requested scope is complete with
+the required evidence, or when a genuine blocker, required approval, or host
+execution limit prevents further useful action. In the latter case, record the
+exact PR, HEAD, run ID (if applicable), remaining checks, and next executable
+action. Distinguish incomplete work from certification. Never bypass Doctor,
+Graphify, Delivery Guard, review, permissions, or manual acceptance requirements
+to maintain continuity. Do not redirect work to another agent merely to avoid
+implementing it when the current agent has the required capabilities.
+
 ---
 
 ## Tools, plugins and task-specific skills
