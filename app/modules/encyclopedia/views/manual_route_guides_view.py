@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 from app.modules.encyclopedia.services.guide_catalog_route_stats import (
     catalog_route_map_count_hint,
 )
-from app.core.character_identity import is_character_key
 from app.modules.encyclopedia.views.guides_view import (
     GuidesView as _BaseGuidesView,
 )
@@ -120,30 +119,15 @@ class ManualRouteGuidesView(_BaseGuidesView):
 
     def _trusted_source_catalog(self) -> tuple[Guide, ...]:
         """Only explicitly registered, separately approved lightweight cards."""
-        provider = self._imported_source_catalog_provider
-        if provider is None:
+        if self._imported_source_catalog_provider is None:
             return ()
-        try:
-            from app.modules.encyclopedia.models.guide import Guide
-            listed = tuple(provider())
-            known = self._imported_source_factories.keys() | self._imported_source_services.keys()
-            if len(listed) > 95:
-                return ()
-            seen: set[str] = set()
-            for item in listed:
-                if (not isinstance(item, Guide) or item.id not in known
-                        or item.id in seen
-                        or not item.id.startswith("source_guide:")
-                        or item.category not in {
-                            "dofus", "alignements", "iles", "dimensions", "evenements",
-                        }):
-                    return ()
-                seen.add(item.id)
-            return listed
-        except Exception:
-            # An unavailable witness or malformed catalogue must not expose
-            # unqualified source entries on Home.
-            return ()
+        from app.modules.encyclopedia.services.guide_trusted_source_package import (
+            trusted_catalog_entries,
+        )
+        return trusted_catalog_entries(
+            self._imported_source_catalog_provider,
+            self._imported_source_factories.keys() | self._imported_source_services.keys(),
+        )
 
     def _refresh_home_uncached(self) -> None:
         super()._refresh_home_uncached()
@@ -163,19 +147,10 @@ class ManualRouteGuidesView(_BaseGuidesView):
         self.result_model.set_home_column(self.visible_guides, "left")
         self.home_dofus_model.set_home_column(self.visible_guides, "right")
         progress = dict(self.result_model.progress_by_guide)
+        from app.modules.encyclopedia.services.guide_trusted_source_package import source_catalog_progress
         for guide in visible:
-            total = guide.total_steps or 0
-            checked = (
-                len(self.guide_progress_service.manual_steps(
-                    self.current_character_key, guide.id,
-                ))
-                if is_character_key(self.current_character_key) else 0
-            )
-            done = min(checked, total)
-            progress[guide.id] = (
-                done, total,
-                "Terminé" if total and done == total
-                else "En cours" if done else "Non commencé",
+            progress[guide.id] = source_catalog_progress(
+                guide, self.current_character_key, self.guide_progress_service,
             )
         self.result_model.set_progress(progress)
         self.home_dofus_model.set_progress(progress)

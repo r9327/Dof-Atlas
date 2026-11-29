@@ -284,6 +284,69 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             shell.deleteLater()
             QApplication.processEvents()
 
+    def test_compact_catalog_dispatches_only_authorized_source_on_click(self):
+        from app.modules.encyclopedia.views.encyclopedia_page import EncyclopediaPage
+        from app.modules.encyclopedia.views.guide_catalog_view import GuideCatalogView
+        from app.modules.encyclopedia.constants import DUNGEONS_TAB
+        root = Path(self.tmp.name)
+        calls = []
+        key = "source_guide:fictional-home"
+        summary = Guide(id=key, title="Fictional island", category="iles",
+                        category_label="Îles", total_steps=2)
+        legacy = Guide(id="legacy-fixture", title="Legacy", category="dofus")
+
+        def factory():
+            calls.append(key)
+            return ImportedSourceManualRuntimeService(
+                self.quest_progress, self.achievement_progress, self.progress,
+                route=_source_route("fictional-home"),
+            )
+
+        shell = EncyclopediaPage(
+            self.messages.append, quest_provider=self.quests,
+            achievement_provider=self.achievements, guide_provider=self.provider,
+            progress_path=root / "quest_progress.json",
+            achievement_progress_path=root / "achievements.json",
+            guide_progress_path=self.progress_path,
+            profile_path=root / "profiles.json", client_index_path=root / "clients.json",
+            imported_source_factories={key: factory},
+            imported_source_authorizer=lambda _id, _route: self.approved,
+            imported_source_catalog_provider=lambda: (summary,) if self.approved else (),
+            quest_graph=object(), initial_tab=DUNGEONS_TAB,
+        )
+        try:
+            self.approved = True
+            shell.current_character_key = "character:1"
+            shell._guide_runtime_ready = True
+            shell._achievement_ready = False
+            with patch.object(self.provider, "load_all", return_value=[legacy]), patch.object(
+                self.provider, "search", return_value=[],
+            ):
+                catalog = shell.ensure_guides_view()
+                catalog.hydrate_runtime()
+                catalog.library_category = "islands"
+                catalog.refresh_home()
+                self.assertEqual([g.id for g in catalog.visible_guides], [key])
+                self.assertFalse(calls)
+                self.assertFalse(shell.navigate_to_guide("source_guide:unknown"))
+                self.assertTrue(catalog.select_guide(key))
+                reader = shell.guides_view
+                self.assertIsNot(reader, catalog)
+                self.assertEqual(calls, [key])
+                self.assertEqual(reader.current_guide_id, key)
+                self.approved = False
+                reader.show_home()
+                catalog = shell.guides_view
+                self.assertIsInstance(catalog, GuideCatalogView)
+                catalog.library_category = "islands"
+                catalog.refresh_home()
+                self.assertFalse(catalog.select_guide(key))
+                self.assertEqual(calls, [key])
+        finally:
+            shell.close()
+            shell.deleteLater()
+            QApplication.processEvents()
+
     def test_hibernation_retires_source_service_before_deferred_widget_deletion(self):
         from app.modules.encyclopedia.views.memory_bound_encyclopedia_page import (
             MemoryBoundEncyclopediaPage,

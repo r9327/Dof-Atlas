@@ -25,6 +25,54 @@ _MAX_ROUTE_BYTES = 16 * 1024 * 1024
 _HASH_CHUNK_BYTES = 256 * 1024
 
 
+def trusted_catalog_entries(provider, known_ids):
+    """Validate bounded metadata only; never load a route or trust its self-claims."""
+    from itertools import islice
+    from app.modules.encyclopedia.models.guide import Guide
+
+    if not callable(provider):
+        return ()
+    try:
+        listed = tuple(islice(provider(), 96))
+        if len(listed) > 95:
+            return ()
+        seen = set()
+        for item in listed:
+            if (not isinstance(item, Guide) or item.id not in known_ids
+                    or item.id in seen or not item.id.startswith("source_guide:")
+                    or item.category not in {
+                        "dofus", "alignements", "iles", "dimensions", "evenements",
+                    }
+                    or item.parts or item.sections or item.raw or item.context_entities
+                    or type(item.total_steps) is not int or item.total_steps < 1):
+                return ()
+            _canonical_source_identifier(item.id.removeprefix("source_guide:"), "source guide ID")
+            seen.add(item.id)
+        return listed
+    except Exception:
+        return ()
+
+
+def source_catalog_progress(guide, character_key, progress_service):
+    """Count source stage keys only, excluding UI/preparation markers."""
+    from app.core.character_identity import is_character_key
+
+    total = guide.total_steps or 0
+    prefix = "source:" + guide.id.removeprefix("source_guide:") + ":"
+    checked = 0
+    if progress_service is not None and is_character_key(character_key):
+        for key in progress_service.manual_steps(character_key, guide.id):
+            if isinstance(key, str) and key.startswith(prefix):
+                try:
+                    _canonical_source_identifier(key.removeprefix(prefix), "source step ID")
+                except ValueError:
+                    continue
+                checked += 1
+    done = min(checked, total)
+    return (done, total, "Terminé" if total and done == total
+            else "En cours" if done else "Non commencé")
+
+
 class GuidePackageBlocked(ValueError):
     """A source bundle is not safe or independently approved for runtime."""
 

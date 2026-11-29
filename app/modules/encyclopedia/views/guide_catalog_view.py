@@ -61,6 +61,9 @@ class GuideCatalogView(QWidget):
         achievement_provider=None,
         quest_provider=None,
         defer_runtime: bool = False,
+        imported_source_catalog_provider=None,
+        imported_source_ids=(),
+        guide_progress_service=None,
         **_kwargs,
     ) -> None:
         super().__init__()
@@ -81,6 +84,10 @@ class GuideCatalogView(QWidget):
         self.search_text = ""
         self.guides = []
         self.visible_guides = []
+        self._imported_source_catalog_provider = imported_source_catalog_provider
+        self._imported_source_ids = frozenset(imported_source_ids)
+        self._source_catalog_guides = ()
+        self._guide_progress_service = guide_progress_service
         self.ganymede_listings = ()
         self._ganymede_by_id = {}
         self._ganymede_shell = None
@@ -302,7 +309,11 @@ class GuideCatalogView(QWidget):
         guide_id = str(guide_id or "")
         if not guide_id:
             return False
-        if not any(str(getattr(guide, "id", "")) == guide_id for guide in self.guides):
+        if guide_id.startswith("source_guide:"):
+            self.refresh_home()
+            if not any(guide.id == guide_id for guide in self._source_catalog_guides):
+                return False
+        elif not any(str(getattr(guide, "id", "")) == guide_id for guide in self.guides):
             return False
         self.current_guide_id = guide_id
         self.pages.setCurrentWidget(self.home_scroll)
@@ -396,7 +407,17 @@ class GuideCatalogView(QWidget):
         self.refresh_home()
 
     def _progress_snapshot(self) -> dict[str, tuple[int, int, str]]:
-        visible_ids = {str(getattr(guide, "id", "")) for guide in self.visible_guides}
+        source_progress = {}
+        legacy_guides = []
+        for guide in self.visible_guides:
+            if guide.id.startswith("source_guide:"):
+                from app.modules.encyclopedia.services.guide_trusted_source_package import source_catalog_progress
+                source_progress[guide.id] = source_catalog_progress(
+                    guide, self.current_character_key, self._guide_progress_service,
+                )
+            else:
+                legacy_guides.append(guide)
+        visible_ids = {str(guide.id) for guide in legacy_guides}
         if (
             self._initial_progress_by_guide
             and self._initial_progress_character_key == self.current_character_key
@@ -407,14 +428,16 @@ class GuideCatalogView(QWidget):
                 for guide_id in visible_ids
             }
             self._initial_progress_by_guide = {}
-            return result
+            return {**result, **source_progress}
+        if not legacy_guides:
+            return source_progress
 
         completed_ids = QuestProgressService(
             self.quest_progress_path
         ).completed_quest_ids(self.current_character_key)
         compact_ids = getattr(self.provider, "progress_quest_ids_for", None)
-        result: dict[str, tuple[int, int, str]] = {}
-        for guide in self.visible_guides:
+        result: dict[str, tuple[int, int, str]] = dict(source_progress)
+        for guide in legacy_guides:
             guide_id = str(getattr(guide, "id", ""))
             if guide_id == GUIDE_SUCCESS_CATALOG_ID:
                 result[guide_id] = (0, 0, "")
@@ -484,12 +507,13 @@ class GuideCatalogView(QWidget):
             if index >= 0:
                 self.library_categories.takeTopLevelItem(index)
             self._cawotte_pilot_item = None
-        catalog_ids = {str(guide.id) for guide in self.guides}
+        catalogue = [*self.guides, *self._source_catalog_guides]
+        catalog_ids = {str(guide.id) for guide in catalogue}
         featured = {guide_id for guide_id, _title in FEATURED}
         for category, parent in self._category_nodes.items():
             parent.takeChildren()
-            for guide in self.guides:
-                group = "adventures" if guide.category == "aventure" else guide.category
+            for guide in catalogue:
+                group = self._library_group(guide.category)
                 if group != category or str(guide.id) in featured:
                     continue
                 child = QTreeWidgetItem((str(guide.title),))
@@ -498,6 +522,8 @@ class GuideCatalogView(QWidget):
                 parent.addChild(child)
 
             for entry in displayable_listings(self.ganymede_listings, catalog_ids, category):
+                if f"source_guide:{entry.source_id}" in catalog_ids:
+                    continue
                 child = QTreeWidgetItem((entry.title,))
                 child.setData(0, Qt.UserRole + 2, entry.source_id)
                 child.setToolTip(0, "Voir le conteneur UI — parcours indisponible dans Atlas.")
@@ -609,12 +635,41 @@ class GuideCatalogView(QWidget):
         if item.data(0, Qt.UserRole):
             self._toggle_library_category(item, column)
 
+    @staticmethod
+    def _library_group(category: str) -> str:
+        return {"aventure": "adventures", "iles": "islands", "evenements": "events"}.get(
+            category, category,
+        )
+
     def refresh_home(self) -> None:
         if not self._runtime_ready:
             return
         matched = list(self.provider.search(self.search_text))
+        if self._imported_source_catalog_provider is not None:
+            from app.core.text import normalize_key
+            from app.modules.encyclopedia.services.guide_trusted_source_package import trusted_catalog_entries
+
+            catalogue = trusted_catalog_entries(
+                self._imported_source_catalog_provider, self._imported_source_ids,
+            )
+            if catalogue != self._source_catalog_guides:
+                self._source_catalog_guides = catalogue
+                was_blocked = self.library_categories.blockSignals(True)
+                try:
+                    self._populate_library_tree()
+                finally:
+                    self.library_categories.blockSignals(was_blocked)
+            terms = tuple(filter(None, normalize_key(self.search_text).split("_")))
+            matched.extend(
+                guide for guide in self._source_catalog_guides
+                if all(token in normalize_key(
+                    f"{guide.title} {guide.description} {guide.category_label}"
+                ) for token in terms)
+            )
         featured_ids = {guide_id for guide_id, _title in FEATURED}
-        catalog_by_id = {str(guide.id): guide for guide in self.guides}
+        catalog_by_id = {
+            str(guide.id): guide for guide in [*self.guides, *self._source_catalog_guides]
+        }
         self.result_model.set_home_column(matched, "left")
         self._apply_catalog_overrides()
 
@@ -624,8 +679,7 @@ class GuideCatalogView(QWidget):
         shown_guides = [
             guide for guide in matched
             if (
-                ("adventures" if guide.category == "aventure" else guide.category)
-                == category
+                self._library_group(guide.category) == category
                 and str(guide.id) not in featured_ids
             )
         ]

@@ -1412,6 +1412,9 @@ class EncyclopediaPage(QWidget):
                 graph=self._quest_graph,
                 initial_progress_by_guide=self._guide_progress_by_guide,
                 initial_progress_character_key=self._guide_progress_character_key,
+                imported_source_catalog_provider=self._imported_source_catalog_provider,
+                imported_source_ids=self._imported_source_services.keys() | self._imported_source_factories.keys(),
+                guide_progress_service=self.guide_progress_service,
                 defer_runtime=True,
             )
             self.guides_view.guideRequested.connect(self.navigate_to_guide)
@@ -1513,7 +1516,8 @@ class EncyclopediaPage(QWidget):
             from app.modules.encyclopedia.views.guide_catalog_view import OPTIMIZED_GUIDE_IDS
 
             guide_id = self._pending_guide_id
-            needs_detail = guide_id in OPTIMIZED_GUIDE_IDS or (
+            source_requested = guide_id.startswith("source_guide:")
+            needs_detail = guide_id in OPTIMIZED_GUIDE_IDS or source_requested or (
                 self._pending_achievement_context_id is not None
                 and self._achievement_ready
             )
@@ -1524,8 +1528,10 @@ class EncyclopediaPage(QWidget):
             )
             if guide_id:
                 self._pending_guide_id = ""
-                if guide_id in OPTIMIZED_GUIDE_IDS:
-                    view.select_guide(guide_id)
+                if guide_id in OPTIMIZED_GUIDE_IDS or source_requested:
+                    if not view.select_guide(guide_id) and source_requested:
+                        self._restore_guides_catalog_home()
+                        view = self.ensure_guides_view()
                 else:
                     if not isinstance(view, _resolve_guide_catalog_view_type()):
                         self._restore_guides_catalog_home()
@@ -1560,6 +1566,11 @@ class EncyclopediaPage(QWidget):
     def navigate_to_guide(self, guide_id: str) -> bool:
         guide_id = str(guide_id or "").strip()
         if not guide_id:
+            return False
+        if guide_id.startswith("source_guide:") and (
+            guide_id not in self._imported_source_services
+            and guide_id not in self._imported_source_factories
+        ):
             return False
         self._pending_guide_id = guide_id
         self._pending_lazy_tab = GUIDES_TAB
