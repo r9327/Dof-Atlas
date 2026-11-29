@@ -19,6 +19,9 @@ from urllib.parse import urljoin, urlsplit
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
     project_authorized_guide,
 )
+from app.modules.encyclopedia.services.guide_source_rich_blocks import (
+    SOURCE_ENTITY_ID_ROLES,
+)
 from tools.atlas_guide_importer import _load_strict_json
 
 TOOL_SPEC = {
@@ -125,7 +128,7 @@ def _runs(node: _Node) -> list[dict[str, str]]:
         run = {"text": value, "role": role}
         if href:
             run["href"] = href
-        if entity_id is not None and role in {"item", "equipment"}:
+        if entity_id is not None and role in SOURCE_ENTITY_ID_ROLES:
             run["entity_id"] = entity_id
         if result and {k: v for k, v in result[-1].items() if k != "text"} == {
             k: v for k, v in run.items() if k != "text"
@@ -160,11 +163,13 @@ def _runs(node: _Node) -> list[dict[str, str]]:
             typed = current.attrs.get("type", "")
             if typed in _ALLOWED_ROLES:
                 role = typed
-                if typed in {"item", "equipment"}:
+                # A nested entity must not inherit the enclosing entity's ID.
+                entity_id = None
+                if typed in SOURCE_ENTITY_ID_ROLES:
                     raw_id = current.attrs.get("dofusdbid", "")
                     if raw_id:
                         if not raw_id.isascii() or not raw_id.isdigit() or not 0 < int(raw_id) <= 2**31 - 1:
-                            raise SourceCaptureError("invalid typed object ID")
+                            raise SourceCaptureError("invalid typed entity ID")
                         entity_id = int(raw_id)
             icon = True
         if current.tag == "a":
