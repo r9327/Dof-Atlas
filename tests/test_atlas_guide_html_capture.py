@@ -538,5 +538,39 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "npc"))
 
 
+    def test_entity_inventory_checks_local_ids_and_reports_unresolved_mentions(self):
+        from types import SimpleNamespace
+
+        html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>
+          <span data-type="custom-tag" type="item" dofusdbid="10">Objet fictif</span>
+          <span data-type="custom-tag" type="equipment" dofusdbid="11">Autre nom</span>
+          <span data-type="custom-tag" type="quest" dofusdbid="827">Quête inconnue</span>
+          <span data-type="custom-tag" type="monster" dofusdbid="12">Monstre fictif</span>
+          <span data-type="custom-tag" type="npc">PNJ sans ID</span>
+          <span data-type="custom-tag" type="item" dofusdbid="0">Objet invalide</span>
+        </p></div></article>"""
+        (self.root / "one.html").write_text(html, encoding="utf-8")
+        records = {10: SimpleNamespace(name="Objet fictif"),
+                   11: SimpleNamespace(name="Nom local")}
+        inventory = inspect_saved_capture(
+            self.manifest, root=self.root,
+            entity_lookups={"item": records.get, "equipment": records.get,
+                            "quest": lambda _id: None},
+        )
+        guide = inventory["guides"][0]
+        self.assertEqual([row["status"] for row in guide["entity_checks"]], [
+            "MATCHED", "NAME_MISMATCH", "UNKNOWN_ID", "UNVERIFIED_ROLE",
+            "MISSING_ID", "INVALID_ID",
+        ])
+        self.assertEqual(guide["unresolved_entities"], 5)
+        self.assertTrue(all(row["step"] == 1 for row in guide["entity_checks"]))
+        self.assertEqual(guide["entity_checks"][1]["local_name"], "Nom local")
+        self.assertFalse(inventory["safe_to_activate"])
+        self.assertFalse(inventory["certified"])
+        self.assertNotIn("entity_checks", inspect_saved_capture(
+            self.manifest, root=self.root)["guides"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
