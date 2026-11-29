@@ -464,6 +464,26 @@ class LiveMediaInventoryContractTests(unittest.TestCase):
         self.assertNotIn("secret", str(error.exception))
         self.assertNotIn("token=", str(error.exception))
 
+    def test_multiple_inline_images_do_not_create_extra_source_steps(self):
+        import base64
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9eIcyRoAAAAASUVORK5CYII="
+        )
+        source = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+        html = self._html(
+            f'<p>Avant <img src="{source}"> Entre <img src="{source}"> Après</p>'
+        )
+        self.assertEqual(_guide_image_urls(html), set())
+        entries = extract_saved_html(html)
+        self.assertEqual(len(entries), 1)
+        actions = entries[0]["step"]["actions"]
+        self.assertEqual(len(actions), 1)
+        self.assertEqual([block["type"] for block in actions[0]["rich_blocks"]],
+                         ["paragraph", "image", "paragraph", "image", "paragraph"])
+        self.assertEqual(["".join(run["text"] for run in block["runs"])
+                          for block in actions[0]["rich_blocks"]
+                          if block["type"] == "paragraph"], ["Avant", "Entre", "Après"])
+
     def test_inline_image_is_validated_without_download(self):
         import base64
         # The same fictional PNG signature used by the offline fixture.

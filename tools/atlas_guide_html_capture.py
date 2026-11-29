@@ -297,6 +297,36 @@ def _media(node: _Node, assets: dict[str, Path]) -> dict[str, Any]:
     }
 
 
+def _split_inline_source_media(node: _Node, media_ids: set[int]):
+    """Split a text block only at actual image boundaries, retaining wrappers.
+
+    The output is still one authored source action/fiche. An image between
+    two linked or styled fragments must not erase either fragment or
+    reorder the image. Decorative inline entity glyphs remain inside runs.
+    """
+    if id(node) in media_ids:
+        yield node
+        return
+    if node.tag in {"script", "style", "iframe", "video", "canvas"}:
+        raise SourceCaptureError(f"unsupported source element <{node.tag}>")
+    pending = _Node(node.tag, dict(node.attrs))
+    for child in node.children:
+        if isinstance(child, str):
+            pending.children.append(child)
+            continue
+        for part in _split_inline_source_media(child, media_ids):
+            if id(part) in media_ids:
+                if pending.children:
+                    yield pending
+                yield part
+                pending = _Node(node.tag, dict(node.attrs))
+            else:
+                pending.children.append(part)
+    # Preserve empty inline elements such as explicit line breaks and glyphs.
+    if pending.children or not node.children:
+        yield pending
+
+
 def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     check_index = 0
@@ -307,19 +337,21 @@ def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
         if tag in {"script", "style", "iframe", "video", "canvas"}:
             raise SourceCaptureError(f"unsupported guide element <{tag}>")
         if tag in {"p", "h1", "h2", "h3", "h4"}:
-            images = list(_source_media_nodes(node))
-            if images:
-                if len(images) != 1 or _plain(node).strip():
-                    raise SourceCaptureError("mixed inline media/text cannot be imported faithfully")
-                result.append(_media(images[0], assets))
-                return
-            runs = _runs(node)
-            if not "".join(run["text"] for run in runs).strip():
-                return
-            if tag == "p":
-                result.append({"type": "paragraph", "runs": runs})
-            else:
-                result.append({"type": "heading", "level": min(int(tag[1]), 3), "runs": runs})
+            media_ids = {id(image) for image in _source_media_nodes(node)}
+            fragments = (
+                _split_inline_source_media(node, media_ids) if media_ids else (node,)
+            )
+            for fragment in fragments:
+                if id(fragment) in media_ids:
+                    result.append(_media(fragment, assets))
+                    continue
+                runs = _runs(fragment)
+                if not "".join(run["text"] for run in runs).strip():
+                    continue
+                if tag == "p":
+                    result.append({"type": "paragraph", "runs": runs})
+                else:
+                    result.append({"type": "heading", "level": min(int(tag[1]), 3), "runs": runs})
         elif tag == "img":
             result.append(_media(node, assets))
         elif tag in {"ul", "ol"}:

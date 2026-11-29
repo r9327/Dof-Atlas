@@ -281,6 +281,47 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(blocks[1]["sha256"], hashlib.sha256(PNG).hexdigest())
         self.assertEqual(base64.b64decode(blocks[1]["data_base64"]), PNG)
 
+    def test_inline_media_keeps_text_roles_links_and_images_in_original_order(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        url = "https://example.org/photo.png"
+        (self.root / "photo.png").write_bytes(PNG)
+        source = """<article id="step-1"><h2>Step 1 [1,2]</h2>
+        <div class="guide-content"><p>Texte initial.</p>
+        <p><span style="color: rgb(255, 255, 0);">Avant
+        <img src="https://example.org/photo.png" alt="Illustration A">Après</span>
+        <a href="https://example.org/quest/827"><span data-type="custom-tag"
+        type="quest" dofusdbid="827">Quête liée</span></a>
+        <img src="https://example.org/photo.png" alt="Illustration B">
+        Dernière instruction.</p></div></article>"""
+        step = extract_saved_html(source, assets={url: self.root / "photo.png"})[0]["step"]
+        self.assertEqual(len(step["actions"]), 1)
+        blocks = step["actions"][0]["rich_blocks"]
+        self.assertEqual([b["type"] for b in blocks], [
+            "paragraph", "paragraph", "image", "paragraph", "image", "paragraph",
+        ])
+        self.assertEqual(blocks[1]["runs"], [{"text": "Avant", "role": "source-yellow"}])
+        self.assertEqual(blocks[2]["alt"], "Illustration A")
+        self.assertEqual(blocks[3]["runs"][0]["role"], "source-yellow")
+        self.assertTrue(any(run.get("entity_id") == 827 and
+                            run.get("href") == "https://example.org/quest/827"
+                            for run in blocks[3]["runs"]))
+        self.assertEqual(blocks[4]["alt"], "Illustration B")
+        self.assertEqual(blocks[5]["runs"][0]["text"], "Dernière instruction.")
+        self.assertTrue(all(block["sha256"] == hashlib.sha256(PNG).hexdigest()
+                            for block in (blocks[2], blocks[4])))
+        guide = {"guide_id": "fictional-mixed", "title": "Fixture", "steps": [step]}
+        assert_source_fidelity(guide, project_authorized_guide(guide))
+
+    def test_inline_media_inside_unsupported_widget_still_blocks(self):
+        source = """<article id="step-1"><h2>Step 1</h2>
+        <div class="guide-content"><p>Initial.</p>
+        <p><iframe><img src="https://example.org/photo.png"></iframe></p>
+        </div></article>"""
+        with self.assertRaisesRegex(SourceCaptureError, "unsupported source element"):
+            extract_saved_html(source)
+
     def test_missing_media_must_fail_not_discard_source_image(self):
         (self.root / "two.html").write_text(STEP_TWO_WITH_MEDIA, encoding="utf-8")
         with self.assertRaisesRegex(SourceCaptureError, "missing local authorized asset"):

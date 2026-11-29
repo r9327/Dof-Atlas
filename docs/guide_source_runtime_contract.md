@@ -128,7 +128,12 @@ capture, never claims text fidelity, and cannot activate a guide. A clean
 inventory is not a successful conversion; run full capture afterwards.
 
 The converter checks every sequential step number and exact
-`expected_steps`. Missing pages, duplicates, external images without local
+`expected_steps`. The media inventory and converter share the same typed-icon
+classification. Relative media URLs resolve against the fixed Ganymède HTTPS
+origin; offline conversion still requires explicit authorized local bytes.
+Mixed text/image paragraphs are split only at actual image boundaries, with
+original styled/linked runs and image order retained inside the same source
+action and fiche. Missing pages, duplicates, external images without local
 authorized bytes, unsupported rich widgets and changed source semantics
 **block** export. It never fabricates prose or activates a Guide. The
 `rights_verified` and `reference_verified` declarations are inputs,
