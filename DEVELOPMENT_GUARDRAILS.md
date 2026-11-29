@@ -18,7 +18,7 @@ Le process permanent du projet privilégie les **micro-lots cohérents** : petit
 
 Pour toute tâche non triviale :
 
-1. Récupérer et vérifier le **HEAD réel** de la branche de travail. Pour une PR ciblant main, vérifier aussi la base, l'ancêtre commun, le retard et la mergeabilité avec le [préflight de divergence](docs/doctor-on-demand-pr.md#préflight-de-divergence-des-pr--436). Traiter immédiatement un socle dépendant fusionné, un chevauchement ou un conflit avant de poursuivre le lot dépendant. Une preuve inconnue ou périmée ne vaut pas PASS. Ne jamais force-push ni écraser globalement un côté du merge.
+1. Récupérer et vérifier le **HEAD réel** de la branche de travail.
 2. Lire les fichiers actuels réellement concernés avant toute modification.
 3. Rechercher leurs appels, imports et consommateurs, puis identifier la **source de vérité** actuelle.
 4. Identifier les services canoniques existants à réutiliser avant d'en créer un nouveau.

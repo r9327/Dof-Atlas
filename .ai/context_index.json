@@ -27,7 +27,7 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "b7d7f33fc504435bcee04f186c8297db5c303b3b",
+      "sha": "6fd73bbdafeab6c45d15a31b3f5f327c6233180b",
       "type": "tree"
     },
     ".gitignore": {
@@ -52,7 +52,7 @@
     },
     "AI_ENTRYPOINT.md": {
       "mode": "100644",
-      "sha": "5875ff39d487189de6f1766f5d4146cd36eee94d",
+      "sha": "b697fab431c7edc861c859fd4580cd72c2ab0268",
       "type": "blob"
     },
     "CLAUDE.md": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "6f1e49251a4ebc574a7c47f3f88a114a0a239aa8",
+      "sha": "82823c51747cdf613c2f6a7af9961ebed2cb91b2",
       "type": "tree"
     },
     "launch.py": {
@@ -162,12 +162,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "5816c6ca040c3a2ea83448afee1cc8e44d61bbcb",
+      "sha": "a89af3ade849e42a840a1d6ad96af9174894ab8c",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "7ea3ba7baa34b75568c18a288f0c3e659cb407e4",
+      "sha": "6055f0600ebaffbf02b77631c53962a0714afdac",
       "type": "tree"
     }
   },
