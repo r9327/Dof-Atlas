@@ -18,7 +18,8 @@ from urllib.request import Request, urlopen
 from app.constants import DATA_DIR
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
 from tools.atlas_guide_html_capture import (
-    _DECORATIVE_TAG_IMAGE_ALTS, _DOM, _STEP, _desc, extract_saved_html,
+    _DOM, _STEP, _desc, _media, _source_media_nodes, _source_media_url,
+    extract_saved_html,
 )
 
 BASE = "https://ganymede-app.com/guides/24"
@@ -380,18 +381,68 @@ def _guide_image_urls(html: str) -> set[str]:
         ]
         if len(contents) != 1:
             raise ValueError("Ambiguous source guide-content container")
-        for node in _desc(contents[0]):
-            if node.tag != "img" or node.attrs.get("alt") in _DECORATIVE_TAG_IMAGE_ALTS:
+        for node in _source_media_nodes(contents[0]):
+            raw = node.attrs.get("src", "")
+            if raw.startswith("data:"):
+                _media(node, {})  # Validate embedded bytes; no HTTP request.
                 continue
-            src = node.attrs.get("src", "")
+            src = _source_media_url(raw)
             parts = urlsplit(src)
-            if (parts.scheme != "https" or parts.hostname != "ganymede-app.com"
+            if (parts.hostname != "ganymede-app.com"
+                    or parts.port not in (None, 443)
                     or not parts.path.startswith("/storage/guides/")
-                    or not parts.path.endswith((".png", ".jpg", ".jpeg", ".webp"))
+                    or not parts.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
                     or parts.query or parts.fragment):
-                raise ValueError("Unapproved authored image URL in source")
+                # Report only the URL classification, never author text,
+                # image bytes, query values or a complete source URL.
+                raise ValueError(
+                    "Unapproved authored image URL in source: "
+                    f"host={parts.hostname!r}, "
+                    f"approved_path={parts.path.startswith('/storage/guides/')}, "
+                    f"extension={Path(parts.path).suffix.lower()[:12]!r}, "
+                    f"query={bool(parts.query)}, fragment={bool(parts.fragment)}"
+                )
             found.add(src)
     return found
+
+
+class LiveMediaInventoryContractTests(unittest.TestCase):
+    @staticmethod
+    def _html(markup: str) -> str:
+        return (
+            '<article id="step-1"><h2>Step 1</h2><div class="guide-content">'
+            + markup + '</div></article>'
+        )
+
+    def test_typed_icons_are_not_downloaded_and_relative_media_is_exact(self):
+        html = self._html(
+            '<p><span data-type="custom-tag" type="item" dofusdbid="44">'
+            '<img src="https://example.org/icon.png" alt="glyph">Objet</span></p>'
+            '<p><img src="/storage/guides/example.png" alt="Fixture"></p>'
+        )
+        self.assertEqual(_guide_image_urls(html), {
+            "https://ganymede-app.com/storage/guides/example.png",
+        })
+
+    def test_unapproved_real_media_remains_blocked_with_safe_diagnostic(self):
+        html = self._html('<p><img src="https://example.org/photo.png?token=secret"></p>')
+        with self.assertRaisesRegex(ValueError, "host='example.org'") as error:
+            _guide_image_urls(html)
+        self.assertNotIn("secret", str(error.exception))
+        self.assertNotIn("token=", str(error.exception))
+
+    def test_inline_image_is_validated_without_download(self):
+        import base64
+        # The same fictional PNG signature used by the offline fixture.
+        from hashlib import sha256
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9eIcyRoAAAAASUVORK5CYII="
+        )
+        source = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+        html = self._html(f'<p>Fixture</p><p><img src="{source}"></p>')
+        self.assertEqual(_guide_image_urls(html), set())
+        self.assertEqual(extract_saved_html(html)[0]["step"]["actions"][0][
+            "rich_blocks"][1]["sha256"], sha256(png).hexdigest())
 
 
 @unittest.skipUnless(os.environ.get("ATLAS_LIVE_CAWOTTE") == "1",

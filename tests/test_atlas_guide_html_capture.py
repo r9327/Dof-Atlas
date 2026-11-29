@@ -168,6 +168,40 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         ))
         self.assertNotIn("icon.png", json.dumps(blocks))
 
+    def test_nested_entity_glyphs_do_not_become_authored_images(self):
+        source = STEP_ONE.replace('alt="quest"', 'alt="Décor local"')
+        (self.root / "one.html").write_text(source, encoding="utf-8")
+        inventory = inspect_saved_capture(self.manifest, root=self.root)
+        self.assertEqual(inventory["guides"][0]["required_media_urls"], [])
+        blocks = convert_manifest(self.manifest, root=self.root)[
+            "guides"][0]["steps"][0]["actions"][0]["rich_blocks"]
+        self.assertTrue(any(run.get("entity_id") == 827
+                            for run in blocks[1]["runs"]))
+        self.assertNotIn("icon.png", json.dumps(blocks))
+
+    def test_relative_source_media_uses_exact_same_origin_sidecar(self):
+        source = STEP_TWO_WITH_MEDIA.replace(
+            "https://example.org/photo.png", "/storage/guides/photo.png",
+        )
+        (self.root / "two.html").write_text(source, encoding="utf-8")
+        url = "https://ganymede-app.com/storage/guides/photo.png"
+        (self.root / "photo.png").write_bytes(PNG)
+        self.manifest["guides"][0]["media_files"] = {url: "photo.png"}
+        inventory = inspect_saved_capture(self.manifest, root=self.root)
+        self.assertEqual(inventory["guides"][0]["required_media_urls"], [url])
+        self.assertEqual(inventory["guides"][0]["missing_media_urls"], [])
+        blocks = convert_manifest(self.manifest, root=self.root)[
+            "guides"][0]["steps"][1]["actions"][0]["rich_blocks"]
+        self.assertEqual(blocks[1]["sha256"], hashlib.sha256(PNG).hexdigest())
+        (self.root / "two.html").write_text(
+            source.replace("/storage/guides/photo.png", "//example.org/photo.png"),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(SourceCaptureError, "unsupported external image URL"):
+            inspect_saved_capture(self.manifest, root=self.root)
+        with self.assertRaisesRegex(SourceCaptureError, "unsupported external image URL"):
+            convert_manifest(self.manifest, root=self.root)
+
     def test_real_cawotte_html_shapes_are_lossless_and_indexed(self):
         # Fictional prose, but the actual Cawotte HTML structures: relative
         # guide-step link, dungeon glyph, and five authored RGB highlights.

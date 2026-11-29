@@ -334,9 +334,25 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertFalse(image.pixmap().isNull())
         capture_dir = os.environ.get("ATLAS_GUIDE_RICH_CAPTURE_DIR")
         if capture_dir:
+            from app.ui.unity_skin import UnityBackdrop
+            from PySide6.QtWidgets import QVBoxLayout
+            previous_style = self.app.styleSheet()
+            self.app.setStyleSheet(atlas_stylesheet())
+            self.addCleanup(self.app.setStyleSheet, previous_style)
+            backdrop = UnityBackdrop()
+            self.addCleanup(backdrop.deleteLater)
+            self.addCleanup(backdrop.close)
+            backdrop.resize(1280, 820)
+            QVBoxLayout(backdrop).addWidget(shell)
+            backdrop.show()
+            self.app.processEvents()
+            shell._source_resize_reflow()
+            self.app.processEvents()
             target = Path(capture_dir)
             target.mkdir(parents=True, exist_ok=True)
-            self.assertTrue(shell.grab().save(str(target / "fictional-rich-reader-qt.png"), "PNG"))
+            self.assertTrue(backdrop.grab().save(
+                str(target / "fictional-rich-reader-qt.png"), "PNG",
+            ))
         shell._active_preparation_filter = "Tout"
         shell._clear_preparation_rows()
         self.assertTrue(shell._render_source_global_materials())
@@ -347,6 +363,19 @@ class GanymedeGuideShellTests(unittest.TestCase):
                             for label in contexts))
         self.assertEqual(len(shell.preparation_panel.findChildren(
             QFrame, "GuidePreparationRow")), 1)
+        if capture_dir:
+            shell._preparation_loaded = False
+            shell._preparation_needs = ()
+            shell._preparation_preview = ()
+            shell.global_details_button.setChecked(True)
+            shell.preparation_button.setChecked(True)
+            next(button for button in shell.preparation_tab_group.buttons()
+                 if button.text() == "À préparer").click()
+            self.app.processEvents()
+            self.assertTrue(shell.preparation_panel.isVisibleTo(shell))
+            self.assertTrue(backdrop.grab().save(
+                str(target / "fictional-rich-preparation-qt.png"), "PNG",
+            ))
 
     def test_single_sheet_survives_resize_and_long_text(self) -> None:
         import copy

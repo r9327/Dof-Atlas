@@ -110,6 +110,39 @@ def _desc(node: _Node):
             yield from _desc(child)
 
 
+def _source_icon_container(node: _Node) -> bool:
+    marker = node.attrs.get("data-type")
+    return (
+        marker == "custom-tag" and node.attrs.get("type") in _ALLOWED_ROLES | {"dungeon"}
+        or marker == "guide-step"
+    )
+
+
+def _source_media_nodes(node: _Node, *, icon: bool = False, inline: bool = False):
+    """One authored-media inventory for capture, preflight and live diagnostics."""
+    icon = icon or _source_icon_container(node)
+    inline = inline or node.tag in {"p", "h1", "h2", "h3", "h4", "li"}
+    if node.tag == "img":
+        if not icon and not (inline and node.attrs.get("alt") in _DECORATIVE_TAG_IMAGE_ALTS):
+            yield node
+        return
+    for child in node.children:
+        if isinstance(child, _Node):
+            yield from _source_media_nodes(child, icon=icon, inline=inline)
+
+
+def _source_media_url(src: str) -> str:
+    """Resolve an explicit same-origin relative image; never infer a host."""
+    if src.startswith("/") and not src.startswith("//"):
+        src = urljoin("https://ganymede-app.com", src)
+    parts = urlsplit(src)
+    if (parts.scheme != "https" or not parts.hostname
+            or parts.username is not None or parts.password is not None
+            or any(c.isspace() for c in src)):
+        raise SourceCaptureError("unsupported external image URL")
+    return src
+
+
 def _plain(node: _Node) -> str:
     return "".join(
         child if isinstance(child, str) else _plain(child)
@@ -159,6 +192,7 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                     )
                 role = highlight_role
         marker = current.attrs.get("data-type", "")
+        icon = icon or _source_icon_container(current)
         if marker == "custom-tag":
             typed = current.attrs.get("type", "")
             if typed in _ALLOWED_ROLES:
@@ -171,7 +205,6 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                         if not raw_id.isascii() or not raw_id.isdigit() or not 0 < int(raw_id) <= 2**31 - 1:
                             raise SourceCaptureError("invalid typed entity ID")
                         entity_id = int(raw_id)
-            icon = True
         if current.tag == "a":
             link = current.attrs.get("href", "")
             if link:
@@ -242,6 +275,7 @@ def _media(node: _Node, assets: dict[str, Path]) -> dict[str, Any]:
         except (ValueError, base64.binascii.Error) as exc:
             raise SourceCaptureError("invalid source image bytes") from exc
     else:
+        src = _source_media_url(src)
         path = assets.get(src)
         if path is None:
             raise SourceCaptureError(f"source image missing local authorized asset: {src}")
@@ -273,8 +307,7 @@ def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
         if tag in {"script", "style", "iframe", "video", "canvas"}:
             raise SourceCaptureError(f"unsupported guide element <{tag}>")
         if tag in {"p", "h1", "h2", "h3", "h4"}:
-            images = [x for x in _desc(node) if x.tag == "img"
-                      and x.attrs.get("alt") not in _DECORATIVE_TAG_IMAGE_ALTS]
+            images = list(_source_media_nodes(node))
             if images:
                 if len(images) != 1 or _plain(node).strip():
                     raise SourceCaptureError("mixed inline media/text cannot be imported faithfully")
@@ -772,15 +805,11 @@ def inspect_saved_capture(
                         entity_checks.append({
                             "step": number, **_entity_inventory_row(node, entity_lookups),
                         })
-                    if node.tag != "img" or node.attrs.get("alt") in _DECORATIVE_TAG_IMAGE_ALTS:
-                        continue
+                for node in _source_media_nodes(content[0]):
                     src = node.attrs.get("src", "")
                     if src.startswith("data:"):
                         continue  # Inlined image validation occurs during full conversion.
-                    if not src.startswith("https://"):
-                        raise SourceCaptureError(
-                            f"step {number}: unsupported external image URL"
-                        )
+                    src = _source_media_url(src)
                     required.add(src)
                     local_name = media_files.get(src)
                     if local_name is None:
