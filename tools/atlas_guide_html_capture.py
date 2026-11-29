@@ -443,28 +443,34 @@ def _prerequisite_block_indexes(
         if block["type"] != "paragraph":
             continue
         content = "".join(run["text"] for run in block["runs"])
-        if (_REQUIRED_LEVEL.search(content) and has_level
-                or _PRIOR_GUIDE.search(content) and has_guide):
+        has_explicit_lead = (
+            _REQUIRED_LEVEL.search(content) and has_level
+            or _PRIOR_GUIDE.search(content) and has_guide
+        )
+        if has_explicit_lead:
             result.append(index)
-            if (has_quest and _PRIOR_QUESTS.search(content)
-                    and index + 1 < len(blocks)
-                    and blocks[index + 1]["type"] == "checklist"):
-                # Move a complete checklist only when every authored entry
-                # is an explicitly identified prerequisite quest. Mixed
-                # gameplay checklists must remain visible in the route.
-                quest_ids = {g.get("quest_id") for g in gates
-                             if g.get("source_kind") == "quest_prerequisite"}
-                entries = blocks[index + 1]["items"]
-                def is_prerequisite_entry(entry: dict[str, Any]) -> bool:
-                    runs = entry.get("runs", ())
-                    linked = [r for r in runs if r.get("role") == "quest"]
-                    return (len(linked) == 1
-                            and linked[0].get("entity_id") in quest_ids
-                            and not any(r.get("role") in {
-                                "monster", "boss", "npc", "item", "equipment", "position"
-                            } for r in runs))
-                if entries and all(is_prerequisite_entry(entry) for entry in entries):
-                    result.append(index + 1)
+        if (has_quest and _PRIOR_GUIDE.search(content)
+                and _PRIOR_QUESTS.search(content)
+                and index + 1 < len(blocks)
+                and blocks[index + 1]["type"] == "checklist"):
+            # Standalone prerequisite Quest lists do not need a separate
+            # guide dependency. Move only a completely identified checklist.
+            # Mixed gameplay checklists stay in the authored route.
+            quest_ids = {g.get("quest_id") for g in gates
+                         if g.get("source_kind") == "quest_prerequisite"}
+            entries = blocks[index + 1]["items"]
+
+            def is_prerequisite_entry(entry: dict[str, Any]) -> bool:
+                runs = entry.get("runs", ())
+                linked = [r for r in runs if r.get("role") == "quest"]
+                return (len(linked) == 1
+                        and linked[0].get("entity_id") in quest_ids
+                        and not any(r.get("role") in {
+                            "monster", "boss", "npc", "item", "equipment", "position"
+                        } for r in runs))
+
+            if entries and all(is_prerequisite_entry(entry) for entry in entries):
+                result.extend((index, index + 1))
     return sorted(set(result))
 
 
@@ -526,6 +532,8 @@ def _source_explicit_material_indexes(
             )
             if (_SOURCE_MATERIALS_END.match(prose)
                     or re.match(r"^\s*(?:parlez\b|combattez\b|affrontez\b|tuez\b|vainquez\b|talk\b|fight\b|defeat\b)", prose, re.I)
+                    or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
+                        and any(run.get("role") == "quest" for run in runs))
                     or any(run.get("role") in {"monster", "boss", "npc", "position"}
                            for run in runs)):
                 break

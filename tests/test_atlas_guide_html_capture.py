@@ -352,6 +352,56 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(stage["actions"][0]["rich_blocks"][-1]["runs"][0]["text"],
                          "Instructions suivantes.")
 
+    def test_standalone_explicit_quest_prerequisites_move_to_dedicated_panel(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé les quêtes suivantes :</p><p></p>
+        <ul data-type="taskList"><li data-checked="false"><p>
+        <span data-type="custom-tag" type="quest" dofusdbid="827">Quête A</span>
+        </p></li></ul><p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual([g["quest_id"] for g in step["prerequisites"]], [827])
+        self.assertEqual(step["prerequisite_block_indexes"], [0, 1])
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        route = project_authorized_guide(guide)
+        self.assertEqual(route["steps"][0]["manual_prerequisite_block_indexes"], [0, 1])
+        assert_source_fidelity(guide, route)
+
+    def test_standalone_mixed_prerequisites_do_not_hide_combat(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé les quêtes suivantes :</p>
+        <ul data-type="taskList">
+        <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+        dofusdbid="827">Quête A</span></p></li>
+        <li data-checked="false"><p>Affrontez <span data-type="custom-tag"
+        type="monster" dofusdbid="44">Monstre</span></p></li>
+        </ul><p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual([g["quest_id"] for g in step["prerequisites"]], [827])
+        self.assertNotIn("prerequisite_block_indexes", step)
+        self.assertEqual(len(step["actions"][0]["rich_blocks"][1]["items"]), 2)
+
+    def test_quest_action_after_preparation_remains_in_route(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>Prévoyez les ressources suivantes :</p>
+        <p>Quête A :</p>
+        <p>2 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span></p>
+        <p>Lancez la quête <span data-type="custom-tag" type="quest"
+        dofusdbid="827">Quête A</span>.</p>
+        <p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1, 2])
+        self.assertNotIn("prerequisites", step)
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        assert_source_fidelity(guide, project_authorized_guide(guide))
+
     def test_unrelated_checklist_is_not_mislabeled_prerequisite(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content"><p>Parlez au PNJ.</p>
