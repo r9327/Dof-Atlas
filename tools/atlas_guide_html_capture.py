@@ -9,11 +9,13 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+from contextlib import contextmanager
 from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
 from typing import Any
+from types import SimpleNamespace
 from urllib.parse import urljoin, urlsplit
 
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
@@ -740,18 +742,46 @@ def extract_saved_html(html: str, *, assets: dict[str, Path] | None = None
 
 
 
-def _local_entity_lookup():
-    """Reuse the existing local catalogue owners; never fetch from the web."""
+@contextmanager
+def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | None = None):
+    """Reuse the local catalogue owners; never fetch or infer an entity ID.
+
+    NPCs and monsters share the canonical Doduda byte-offset reader already
+    used for Quest objectives. Only requested records are decoded; the
+    disposable offset cache belongs to the existing Quest source service.
+    Boss-specific identity remains unresolved until its own evidence exists.
+    """
+    from app.constants import RAW_QUEST_DATA_DIR
     from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
     from app.modules.encyclopedia.providers.quest_provider import QuestProvider
+    from app.quest_catalog import localized_name
+    from app.quest_catalog_details import _CACHE_ROOT
+    from app.quest_source_index import QuestSources
 
-    items = DofusItemProvider()
-    quests = QuestProvider()
-    return {
-        "item": items.get_by_id,
-        "equipment": items.get_by_id,
-        "quest": quests.get_quest,
-    }
+    directory = Path(data_dir) if data_dir is not None else RAW_QUEST_DATA_DIR
+    cache = Path(cache_root) if cache_root is not None else _CACHE_ROOT / "source_offsets"
+    items = DofusItemProvider(data_dir=directory)
+    quests = QuestProvider(data_dir=directory)
+    sources = QuestSources(cache, disk_backed=True)
+    entries = sources.mapping(directory / "languages" / "fr.json", "entries", required=True)
+
+    def lookup(filename: str, entity_id: int):
+        row = sources.rows(directory / filename).get(entity_id)
+        if row is None:
+            return None
+        return SimpleNamespace(name=localized_name(row, entries))
+
+    try:
+        yield {
+            "item": items.get_by_id,
+            "equipment": items.get_by_id,
+            "quest": quests.get_quest,
+            "npc": lambda entity_id: lookup("npcs.json", entity_id),
+            "monster": lambda entity_id: lookup("monsters.json", entity_id),
+        }
+    finally:
+        sources.close()
+        quests.release_catalogue()
 
 
 def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any]:
@@ -1017,11 +1047,14 @@ def main(argv: list[str] | None = None) -> int:
         output = _capture_output_path(args.output)
         if args.verify_entities and not args.inventory_only:
             raise SourceCaptureError("--verify-entities requires --inventory-only")
-        result = (inspect_saved_capture(
-                      manifest, root=args.manifest.parent.resolve(),
-                      entity_lookups=_local_entity_lookup() if args.verify_entities else None)
-                  if args.inventory_only
-                  else convert_manifest(manifest, root=args.manifest.parent.resolve()))
+        root = args.manifest.parent.resolve()
+        if args.verify_entities:
+            with _local_entity_lookup() as lookups:
+                result = inspect_saved_capture(manifest, root=root, entity_lookups=lookups)
+        elif args.inventory_only:
+            result = inspect_saved_capture(manifest, root=root)
+        else:
+            result = convert_manifest(manifest, root=root)
         output.parent.mkdir(parents=True, exist_ok=True)
         # Recheck after mkdir; exclusive creation also protects a file that
         # appeared during conversion. Stream JSON rather than building another

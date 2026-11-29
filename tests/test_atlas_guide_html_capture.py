@@ -835,6 +835,44 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertNotIn("entity_checks", inspect_saved_capture(
             self.manifest, root=self.root)["guides"][0])
 
+    def test_production_entity_lookup_uses_typed_canonical_local_sources(self):
+        from tools.atlas_guide_html_capture import _local_entity_lookup
+        directory = self.root / "local_catalog"
+        directory.mkdir()
+        languages = directory / "languages"
+        languages.mkdir()
+        (languages / "fr.json").write_text(json.dumps({
+            "entries": {"101": "PNJ fictif", "102": "Monstre fictif"},
+        }), encoding="utf-8")
+        for filename, name_id in (("npcs.json", 101), ("monsters.json", 102)):
+            (directory / filename).write_text(json.dumps({
+                "references": {"RefIds": [
+                    {"rid": 1, "data": {"id": 44, "nameId": name_id}},
+                ]},
+            }), encoding="utf-8")
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>Parler au
+        <span data-type="custom-tag" type="npc" dofusdbid="44">PNJ fictif</span>
+        puis affronter <span data-type="custom-tag" type="monster" dofusdbid="44">Monstre fictif</span>
+        et <span data-type="custom-tag" type="boss" dofusdbid="44">Monstre fictif</span>.
+        <span data-type="custom-tag" type="npc" dofusdbid="999">PNJ inconnu</span>.
+        <span data-type="custom-tag" type="monster" dofusdbid="44">Nom incorrect</span>
+        </p></div></article>"""
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        with _local_entity_lookup(data_dir=directory,
+                                  cache_root=self.root / "offset_cache") as lookups:
+            result = inspect_saved_capture(
+                self.manifest, root=self.root, entity_lookups=lookups,
+            )
+        rows = result["guides"][0]["entity_checks"]
+        self.assertEqual([row["status"] for row in rows], [
+            "MATCHED", "MATCHED", "UNVERIFIED_ROLE", "UNKNOWN_ID", "NAME_MISMATCH",
+        ])
+        self.assertEqual([row["local_name"] for row in rows[:2]],
+                         ["PNJ fictif", "Monstre fictif"])
+        self.assertEqual(result["guides"][0]["unresolved_entities"], 3)
+        self.assertFalse(result["safe_to_activate"])
+
     def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
         def broken(_entity_id):
             raise OSError("Local index unavailable")

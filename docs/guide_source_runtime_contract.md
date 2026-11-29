@@ -131,7 +131,12 @@ once per saved HTML page. Explicit output is new-only under `artifacts/`,
 rejects redirected paths and traversal, and streams JSON into an exclusively
 created file. Reward/usage instructions terminate material-list classification;
 variable or party-shared amounts retain their source notes and are never
-treated as verified per-player quantities.
+treated as verified per-player quantities. Entity preflight reuses Atlas'
+item/Quest providers and the existing indexed Doduda NPC/monster records
+with localized names. Equal numeric IDs in separate entity types never
+alias. A missing or unreadable reference remains explicitly unresolved;
+a monster match does not prove boss-specific identity. The offset cache
+is reconstructible and owned by the existing Quest data service.
 
 The converter checks every sequential step number and exact
 `expected_steps`. The media inventory and converter share the same typed-icon
