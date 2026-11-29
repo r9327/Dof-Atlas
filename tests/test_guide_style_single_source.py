@@ -16,6 +16,12 @@ from app.ui.styles.guide import (
 
 
 class GuideStyleSingleSourceTests(unittest.TestCase):
+    def test_theme_and_skin_use_canonical_unity_palette(self) -> None:
+        from app.ui import theme, unity_palette, unity_skin
+
+        self.assertIs(unity_skin.UNITY_PALETTE, unity_palette.UNITY_PALETTE)
+        self.assertEqual(theme.PALETTE, unity_palette.UNITY_PALETTE)
+
     def test_number_editors_keep_the_shared_unity_blue_surface(self) -> None:
         from app.ui.theme import atlas_stylesheet
         style = atlas_stylesheet({"PANEL_2": "#31486B"})

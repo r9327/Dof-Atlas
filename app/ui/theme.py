@@ -3,25 +3,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from functools import lru_cache
 
-from app.ui.unity_skin import UNITY_PALETTE, unity_skin_stylesheet
+from app.ui.unity_skin import unity_skin_stylesheet
 from app.ui.entity_link_roles import ENTITY_LINK_COLOR_ROLES, entity_link_colors
-from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX
+from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX, UNITY_PALETTE
 
 
 # One Unity visual language, shared by every Qt page. The remaining keys are
 # semantic warning/status roles, not a second (legacy) presentation.
-PALETTE = {
-    **UNITY_PALETTE,
-    "RED": "#D71920",
-    "RED_HOVER": "#EF2028",
-    "RED_DARK": "#9F1016",
-    "YELLOW": "#D6B22D",
-    "DANGER_PANEL": "#2A1118",
-    "DANGER_TEXT": "#FFD6D9",
-    "BADGE_BG": "#2A2B11",
-    "BADGE_BORDER": "#7D8424",
-    "BADGE_TEXT": "#C9D44C",
-}
+PALETTE = dict(UNITY_PALETTE)
 
 # All modules resolve colors from the same typed, Qt-free Unity role index.
 GUIDE_ENTITY_LINK_ROLES = ENTITY_LINK_COLOR_ROLES

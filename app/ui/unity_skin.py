@@ -11,6 +11,8 @@ from PySide6.QtCore import QRectF
 from PySide6.QtGui import QColor, QFontDatabase, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
 
+from app.ui.unity_palette import UNITY_PALETTE
+
 
 _ASSETS = Path(__file__).resolve().parents[1] / "assets" / "themes" / "dofus_unity"
 # A personal theme survives every transactional EXE update and is never
@@ -19,41 +21,6 @@ _PERSONAL_ASSETS = (
     Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
     / "DofusAtlas" / "themes" / "dofus_unity"
 )
-UNITY_PALETTE = {
-    "BG": "#151821",
-    "BG_GRADIENT_START": "#253967",
-    "SIDEBAR": "#19243F",
-    "PANEL": "#1B2746",
-    "PANEL_2": "#213154",
-    "PANEL_HOVER": "#2C3C69",
-    "PANEL_ACTIVE": "#344978",
-    "BORDER": "#475F89",
-    "BORDER_SOFT": "#354966",
-    "BORDER_CARD": "#617CA6",
-    "BORDER_STRONG": "#7B9BC8",
-    "TEXT": "#F1F6FB",
-    "TEXT_SOFT": "#D9EAF2",
-    "TEXT_MUTED": "#B8C6E3",
-    "TEXT_DISABLED": "#8998B6",
-    "GREEN": "#9FCE51",
-    "GREEN_HOVER": "#B1DC64",
-    "GREEN_DARK": "#497332",
-    "GREEN_BORDER": "#94BA62",
-    "GUIDE_PREPARATION_BORDER": "#8299C0",
-    "GUIDE_PREPARATION_TEXT": "#FFFFFF",
-    "GUIDE_ITEM_TEXT": "#F6F8FE",
-    "GUIDE_STATUS_TEXT": "#E4EDFC",
-    "GUIDE_NAV_BORDER": "#6B87B3",
-    "GUIDE_TOGGLE_TOP": "#445B89",
-    "GUIDE_TOGGLE_BOTTOM": "#273A62",
-    "GUIDE_TOGGLE_BORDER": "#8098BF",
-    "GUIDE_TOGGLE_ACTIVE": "#536F9D",
-    "GUIDE_TOGGLE_ACTIVE_BORDER": "#B8CBE8",
-    "GUIDE_TOGGLE_HOVER": "#516EA0",
-    "SHELL_GRADIENT": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #192657, stop:1 #151821)",
-    "PANEL_GRADIENT": "qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #24395F, stop:1 #192657)",
-    "ACTIVE_GRADIENT": "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #6E9B41, stop:1 #497332)",
-}
 
 
 def unity_enabled() -> bool:
