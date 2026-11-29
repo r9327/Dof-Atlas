@@ -493,6 +493,22 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual([g.get("quest_id") for g in step["prerequisites"]], [None, 827])
         self.assertEqual(len(step["actions"][0]["rich_blocks"][1]["items"]), 2)
 
+    def test_mixed_quest_and_monster_entry_never_creates_a_hard_gate(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devriez avoir fait le guide <a href="/guides/3">
+        <span data-type="guide-step" guideid="3">Guide</span></a>
+        et particulièrement les quêtes suivantes :</p>
+        <ul data-type="taskList">
+        <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+        dofusdbid="827">Quête</span> : affrontez <span data-type="custom-tag"
+        type="monster" dofusdbid="827">Monstre</span></p></li>
+        </ul></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual([g["source_kind"] for g in step["prerequisites"]],
+                         ["guide_dependency"])
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+
     def test_source_materials_without_typed_link_stay_in_route(self):
         html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">

@@ -22,7 +22,10 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
         # Preserve guide/Quest headings as grouped context, never objects.
         return {"kind": "context", "runs": runs}
     kinds = {str(r["role"]) for r in typed}
-    if len(typed) != 1 or len(kinds) != 1:
+    if len(typed) != 1 or len(kinds) != 1 or any(
+        run.get("role") in {"monster", "boss", "npc", "quest", "position"}
+        for run in runs
+    ):
         # Cannot prove a single item and quantity from one mixed source
         # paragraph: preserve the authored phrase, but do not count it.
         return {"kind": "context", "runs": runs}
@@ -35,7 +38,7 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "kind": next(iter(kinds)),
         "name": item_name,
-        "quantity": int(quantity.group(1)) if quantity else None,
+        "quantity": int(quantity.group(1)) if quantity and int(quantity.group(1)) > 0 else None,
         "item_id": typed[0].get("entity_id"),
         "runs": runs,
     }

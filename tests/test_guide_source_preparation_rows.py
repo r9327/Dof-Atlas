@@ -126,10 +126,28 @@ class SourceMaterialDisplayTests(unittest.TestCase):
         self.assertIsNone(row["quantity"])
 
 
+    def test_mixed_entity_roles_are_not_countable_items(self):
+        for role in ("monster", "boss", "npc", "quest", "position"):
+            with self.subTest(role=role):
+                card = {
+                    "manual_preparation_block_indexes": [0],
+                    "manual_runtime_metadata": {"source_step": {
+                        "actions": [{"rich_blocks": [{
+                            "type": "paragraph", "runs": [
+                                {"text": "2 ", "role": "plain"},
+                                {"text": "Objet", "role": "item", "entity_id": 44},
+                                {"text": " et ", "role": "plain"},
+                                {"text": "Autre", "role": role, "entity_id": 44},
+                            ],
+                        }]}],
+                    }},
+                }
+                self.assertEqual(authored_material_rows([card])[0]["kind"], "context")
+
     def test_alternative_and_qualified_prefixes_do_not_invent_quantity(self):
         for prefix, expected in (
             ("3 ou 5 ", None), ("2 à 4 ", None), ("1 pour chaque ", None),
-            ("3 ", 3), ("3 × ", 3),
+            ("3 ", 3), ("3 × ", 3), ("0 ", None),
         ):
             with self.subTest(prefix=prefix):
                 card = {

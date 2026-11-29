@@ -377,7 +377,8 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                 continue
             guide_id = tag.attrs.get("guideid", "")
             title = " ".join(_plain(tag).split()).strip()
-            if guide_id.isdigit() and title:
+            if (guide_id.isascii() and guide_id.isdigit()
+                    and 0 < int(guide_id) <= 2**31 - 1 and title):
                 append(
                     {"name": f"Guide à terminer : {title}",
                      "guide_id": int(guide_id), "source_kind": "guide_dependency"},
@@ -402,12 +403,16 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                     if tag.attrs.get("data-type") == "custom-tag"
                     and tag.attrs.get("type") == "quest"
                 ]
-                if len(quest_tags) != 1:
-                    continue  # Ambiguous source link: not a typed prerequisite.
+                if len(quest_tags) != 1 or any(
+                    run.get("role") in {"monster", "boss", "npc", "item", "equipment", "position"}
+                    for run in _runs(li)
+                ):
+                    continue  # Mixed gameplay entries are not prerequisite quests.
                 quest = quest_tags[0]
                 quest_id = quest.attrs.get("dofusdbid", "")
                 name = " ".join(_plain(quest).split()).strip()
-                if quest_id.isdigit() and name:
+                if (quest_id.isascii() and quest_id.isdigit()
+                        and 0 < int(quest_id) <= 2**31 - 1 and name):
                     append(
                         {"name": f"Quête à terminer : {name}",
                          "quest_id": int(quest_id),
