@@ -126,5 +126,25 @@ class SourceMaterialDisplayTests(unittest.TestCase):
         self.assertIsNone(row["quantity"])
 
 
+    def test_alternative_and_qualified_prefixes_do_not_invent_quantity(self):
+        for prefix, expected in (
+            ("3 ou 5 ", None), ("2 à 4 ", None), ("1 pour chaque ", None),
+            ("3 ", 3), ("3 × ", 3),
+        ):
+            with self.subTest(prefix=prefix):
+                card = {
+                    "manual_preparation_block_indexes": [0],
+                    "manual_runtime_metadata": {"source_step": {
+                        "actions": [{"rich_blocks": [{
+                            "type": "paragraph", "runs": [
+                                {"text": prefix, "role": "plain"},
+                                {"text": "Cawotte", "role": "item", "entity_id": 44},
+                            ],
+                        }]}],
+                    }},
+                }
+                self.assertEqual(authored_material_rows([card])[0]["quantity"], expected)
+
+
 if __name__ == "__main__":
     unittest.main()
