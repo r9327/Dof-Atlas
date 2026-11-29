@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStyledItemDelegate,
     QSizePolicy,
+    QSlider,
     QSpinBox,
     QToolButton,
     QVBoxLayout,
@@ -1826,10 +1827,13 @@ def exec_transient_dialog(dialog: QDialog) -> int:
 
 
 class AtlasImagePopup(QDialog):
-    """Shared nonmodal image zoom for all document/Guide previews."""
+    """Shared image popup, with optional scrollable original-pixel zoom."""
 
-    def __init__(self, source: QPixmap, parent: QWidget, *, title: str = "") -> None:
-        super().__init__(parent, Qt.Popup)
+    def __init__(
+        self, source: QPixmap, parent: QWidget, *, title: str = "",
+        interactive_zoom: bool = False,
+    ) -> None:
+        super().__init__(parent, Qt.Dialog if interactive_zoom else Qt.Popup)
         self.setObjectName("AtlasDialog")
         self.setWindowTitle(title or "Image de solution")
         metrics = UNITY_GUIDE_READING_METRICS_PX
@@ -1858,9 +1862,37 @@ class AtlasImagePopup(QDialog):
             max(1, max_height - inset),
             Qt.KeepAspectRatio,
         )
-        image.setPixmap(source.scaled(target, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        root.addWidget(image)
-        self.resize(target.width() + margin * 2, target.height() + margin * 2)
+        if interactive_zoom:
+            scroll = QScrollArea(self)
+            scroll.setWidgetResizable(False)
+            scroll.setWidget(image)
+            root.addWidget(scroll, 1)
+            zoom = QSlider(Qt.Horizontal, self)
+            zoom.setObjectName("GuideSourceImageZoomSlider")
+            zoom.setRange(25, 300)
+            zoom.setSingleStep(10)
+            zoom.setPageStep(25)
+            zoom.setValue(100)
+            zoom.setAccessibleName("Zoom de l'illustration")
+            zoom.setToolTip("Zoom de 25 % à 300 %")
+
+            def draw(percent: int) -> None:
+                size = QSize(
+                    max(1, source.width() * percent // 100),
+                    max(1, source.height() * percent // 100),
+                )
+                pixmap = source.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                image.setPixmap(pixmap)
+                image.resize(pixmap.size())
+
+            zoom.valueChanged.connect(draw)
+            draw(100)
+            root.addWidget(zoom)
+            self.resize(max_width, max_height)
+        else:
+            image.setPixmap(source.scaled(target, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            root.addWidget(image)
+            self.resize(target.width() + margin * 2, target.height() + margin * 2)
         center = parent.mapToGlobal(parent.rect().center())
         x = center.x() - self.width() // 2
         y = center.y() - self.height() // 2

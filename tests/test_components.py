@@ -657,6 +657,29 @@ class SharedUiComponentsTests(unittest.TestCase):
             dialog.deleteLater()
             parent.deleteLater()
 
+    def test_shared_image_popup_interactive_zoom_preserves_original_pixels(self) -> None:
+        from PySide6.QtGui import QPixmap
+        from PySide6.QtWidgets import QLabel, QSlider, QScrollArea
+        from app.ui.components import AtlasImagePopup
+        parent = QWidget()
+        source = QPixmap(200, 100)
+        source.fill(Qt.transparent)
+        dialog = AtlasImagePopup(source, parent, interactive_zoom=True)
+        try:
+            self.assertEqual(dialog.windowType(), Qt.Dialog)
+            image = dialog.findChild(QLabel, "QuestSolutionImage")
+            zoom = dialog.findChild(QSlider, "GuideSourceImageZoomSlider")
+            self.assertIsNotNone(dialog.findChild(QScrollArea))
+            self.assertEqual(zoom.value(), 100)
+            self.assertEqual(image.pixmap().size(), source.size())
+            zoom.setValue(200)
+            self.assertEqual((image.pixmap().width(), image.pixmap().height()), (400, 200))
+            zoom.setValue(25)
+            self.assertEqual((image.pixmap().width(), image.pixmap().height()), (50, 25))
+        finally:
+            dialog.deleteLater()
+            parent.deleteLater()
+
     def test_stale_dialog_never_clears_its_newer_replacement(self) -> None:
         from types import SimpleNamespace
         from PySide6.QtWidgets import QDialog

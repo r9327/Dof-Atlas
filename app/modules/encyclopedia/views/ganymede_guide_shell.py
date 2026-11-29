@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QWidget
 
@@ -53,9 +53,6 @@ class GanymedeGuideShell(SharedGuideManualView):
     ) -> None:
         self._listing: GanymedeListing | None = None
         self._inspection_active = False
-        self._review_end_index = 0
-        self._review_history: list[int] = []
-        self._review_viewport_size: tuple[int, int] = (0, 0)
 
         # Initialize the real Qt inheritance chain. The preview overrides
         # refresh and participant loading, so this only constructs the shared
@@ -67,9 +64,6 @@ class GanymedeGuideShell(SharedGuideManualView):
         )
 
         self.summary_button = self.reading_header.summary_button
-        self._review_resize_timer = QTimer(self)
-        self._review_resize_timer.setSingleShot(True)
-        self._review_resize_timer.timeout.connect(self._refit_review_cards)
         self.backToGuidesRequested.connect(on_back)
         self.guide_button.setToolTip("Retour au catalogue des Guides")
         self.guide_button.setAccessibleName("Retour aux Guides")
@@ -141,11 +135,11 @@ class GanymedeGuideShell(SharedGuideManualView):
         self.reading_header.set_guide_title(self.service.guide_title)
         self.view_index = 0
         self.active_index = 0
-        self._review_end_index = 0
-        self._review_history.clear()
         self._preview_preparation_checked.clear()
         self._source_page_override = None
         self._source_pages_cache_key = None
+        self._source_rendered_pages_key = None
+        self._source_rendered_anchor = None
         # The metadata shell uses a special dash for its 0/0 selector;
         # clear that sentinel before the real 1-based draft navigation.
         self.page_jump.setSpecialValueText("")
@@ -174,56 +168,10 @@ class GanymedeGuideShell(SharedGuideManualView):
         return True
 
 
-    def _show_index(self, index: int) -> None:
-        if self._inspection_active:
-            # A direct jump selects a source step, not a fabricated page ID.
-            self._review_history.clear()
-        super()._show_index(index)
-
     def _render_window(self, *, reset_scroll: bool = False) -> None:
-        # All 95 source containers use the shared reading/page composition.
-        # The metadata-only pilot adds no independently styled renderer.
         super()._render_window(reset_scroll=reset_scroll)
         if self._inspection_active:
-            if self._is_continuous_source_reading():
-                pages = self._source_reading_pages()
-                page = self._source_current_page_number(pages)
-                entries = pages[page] if pages else ()
-                self._review_end_index = (
-                    max(entry["source_index"] for entry in entries) + 1
-                    if entries else self.view_index
-                )
-            else:
-                self._review_end_index = self.view_index + self.rendered_card_count
-            viewport = self.scroll.viewport()
-            self._review_viewport_size = (viewport.width(), viewport.height())
             self.guide_button.setToolTip("Retour au catalogue des Guides")
-
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
-        super().resizeEvent(event)
-        if self._inspection_active and hasattr(self, "_review_resize_timer"):
-            self._review_resize_timer.start(0)
-
-    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
-        super().showEvent(event)
-        if self._inspection_active and hasattr(self, "_review_resize_timer"):
-            # The real catalogue sets the page visible AFTER the initial
-            # candidate construction. Qt must lay out the actual viewport
-            # before we measure/present cards, or page 1 may paint blank.
-            self._review_viewport_size = (0, 0)
-            self._review_resize_timer.start(0)
-
-    def _refit_review_cards(self) -> None:
-        if not self._inspection_active:
-            return
-        viewport = self.scroll.viewport()
-        size = (viewport.width(), viewport.height())
-        if size != self._review_viewport_size:
-            # A resized viewport invalidates page-history boundaries, never
-            # the identities or ordering of the 64 original source steps.
-            self._review_history.clear()
-            self._refresh_header()
-            self._render_window(reset_scroll=True)
 
     def set_listing(self, listing: GanymedeListing, *, artwork: QPixmap | None = None) -> None:
         """Switch metadata and evict draft sheets from the reused renderer."""
@@ -233,10 +181,13 @@ class GanymedeGuideShell(SharedGuideManualView):
             raise ValueError("Playable Guides must use the authorized runtime")
         if self._inspection_active:
             self._inspection_active = False
-            self._review_resize_timer.stop()
-            self._review_history.clear()
-            self._review_end_index = 0
-            self._review_viewport_size = (0, 0)
+            self._source_reflow_timer.stop()
+            self._source_pages_cache = ()
+            self._source_pages_cache_key = None
+            self._source_page_override = None
+            self._source_rendered_pages_key = None
+            self._source_rendered_anchor = None
+            self._preview_preparation_checked.clear()
             self.preparation_button.setChecked(False)
             self.preparation_button.setEnabled(False)
             self.summary_button.setChecked(False)

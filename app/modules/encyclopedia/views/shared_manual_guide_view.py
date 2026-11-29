@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QCheckBox,
-    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -23,7 +22,6 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
-    QSlider,
     QSizePolicy,
     QSpinBox,
     QStyle,
@@ -52,7 +50,8 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 )
 from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
-    AtlasButton, atlas_guide_arrow_icon, configure_unity_scroll_area, clear_unity_widget_layout,
+    AtlasButton, AtlasImagePopup, exec_transient_dialog,
+    atlas_guide_arrow_icon, configure_unity_scroll_area, clear_unity_widget_layout,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
     AtlasGuidePreparationPanel, AtlasGuidePreparationRow, AtlasGuidePreparationSummary,
@@ -170,50 +169,11 @@ class _GuideZoomableSourceImage(QLabel):
     def open_zoom(self) -> None:
         if self._full_source_pixmap.isNull():
             return
-        dialog = QDialog(self.window())
-        dialog.setObjectName("GuideSourceImageZoomDialog")
-        dialog.setWindowTitle("Illustration du guide · zoom")
-        dialog.resize(
-            GUIDE_READING_METRICS["zoom_dialog_width"],
-            GUIDE_READING_METRICS["zoom_dialog_height"],
+        dialog = AtlasImagePopup(
+            self._full_source_pixmap, self,
+            title="Illustration du guide · zoom", interactive_zoom=True,
         )
-        layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(
-            GUIDE_READING_METRICS["section_horizontal"],
-            GUIDE_READING_METRICS["section_vertical"],
-            GUIDE_READING_METRICS["section_horizontal"],
-            GUIDE_READING_METRICS["section_vertical"],
-        )
-        scroll = QScrollArea(dialog)
-        scroll.setObjectName("GuideSourceImageZoomViewport")
-        scroll.setWidgetResizable(False)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        image = QLabel()
-        image.setObjectName("GuideSourceImageZoomed")
-        image.setAlignment(Qt.AlignCenter)
-        scroll.setWidget(image)
-        layout.addWidget(scroll, 1)
-        zoom = QSlider(Qt.Horizontal, dialog)
-        zoom.setObjectName("GuideSourceImageZoomSlider")
-        zoom.setRange(25, 300)
-        zoom.setSingleStep(10)
-        zoom.setPageStep(25)
-        zoom.setValue(100)
-        zoom.setToolTip("Zoom de 25 % à 300 %")
-        zoom.setAccessibleName("Zoom de l'illustration")
-        def draw(percent: int) -> None:
-            size = self._full_source_pixmap.size() * (percent / 100.0)
-            pix = self._full_source_pixmap.scaled(
-                QSize(max(1, int(size.width())), max(1, int(size.height()))),
-                Qt.KeepAspectRatio, Qt.SmoothTransformation,
-            )
-            image.setPixmap(pix)
-            image.resize(pix.size())
-        zoom.valueChanged.connect(draw)
-        draw(100)
-        layout.addWidget(zoom)
-        dialog.exec()
+        exec_transient_dialog(dialog)
 
 
 class _GuideContinuousSourcePage(QFrame):
@@ -1514,6 +1474,11 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._catalog_prefetch_timer = QTimer(self)
         self._catalog_prefetch_timer.setInterval(16)
         self._catalog_prefetch_timer.timeout.connect(self._prefetch_catalog_slice)
+        self._source_reflow_timer = QTimer(self)
+        self._source_reflow_timer.setSingleShot(True)
+        self._source_reflow_timer.timeout.connect(self._source_resize_reflow)
+        self._source_rendered_pages_key = None
+        self._source_rendered_anchor = None
         root = QVBoxLayout(self)
         # Qt's default layout minimum otherwise forces the guide wider than
         # the available viewport, preventing the compact labels from activating.
@@ -1731,29 +1696,16 @@ class SharedGuideManualView(GuideUltimeManualView):
         )
 
     def _is_continuous_source_reading(self) -> bool:
-        """Only the actual original HTML rich blocks use reflow pagination.
+        """Only non-playable reviews may group multiple source identities.
 
-        Other authorized source routes may contain multiple typed actions per
-        source step. Preserve their stable validation, step navigation and
-        existing shared card reader. Never infer this mode from the guide ID.
+        Authorized rich steps must retain the same one-step validation as
+        all other source cards. A reading-page index is not a progress ID.
         """
-        if not self.service.cards:
-            return False
-        if all(card.get("manual_review_only") is True
-               and "source_step_id" in card for card in self.service.cards):
-            # Candidate previews are intentionally not certified imports.
-            # They still share adaptive reading without gaining write rights.
-            return True
-        if not self._is_imported_source_guide():
-            return False
-        for card in self.service.cards:
-            step = (card.get("manual_runtime_metadata") or {}).get("source_step")
-            actions = step.get("actions") if isinstance(step, dict) else None
-            if (not isinstance(actions, list) or len(actions) != 1
-                    or not isinstance(actions[0], dict)
-                    or not isinstance(actions[0].get("rich_blocks"), list)):
-                return False
-        return True
+        cards = self.service.cards
+        return bool(cards) and all(
+            card.get("manual_review_only") is True
+            and "source_step_id" in card for card in cards
+        )
 
     def _sync_compact_action_labels(self) -> None:
         """Preserve clickable actions and screen-reader names when space is scarce."""
@@ -3226,32 +3178,40 @@ class SharedGuideManualView(GuideUltimeManualView):
             super().navigate_relative(delta)
 
     def _source_resize_reflow(self) -> None:
-        if not self._is_continuous_source_reading() or not self.service.cards:
+        if not self._is_continuous_source_reading():
             return
-        width = self.scroll.viewport().width()
-        bucket = max(1, width // 80)
-        if bucket == getattr(self, "_source_resize_bucket", None):
-            return
-        self._source_resize_bucket = bucket
-        # Preserve the currently visible reading page index as far as
-        # possible after the viewport's natural wrapping changes.
-        self._source_pages_cache_key = None
         pages = self._source_reading_pages()
-        self._source_page_override = min(
-            self._source_current_page_number(pages),
-            max(0, len(pages) - 1),
+        if self._source_rendered_pages_key == self._source_pages_cache_key:
+            return
+        if not pages:
+            self._refresh_header()
+            self._render_window(reset_scroll=True)
+            return
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            source_page_for_index,
         )
-        self._refresh_header()
-        self._render_window(reset_scroll=True)
+        # Reflow keeps the first visible authored action, not an obsolete
+        # numerical page. If that action disappeared, use its source index.
+        anchor = self._source_rendered_anchor
+        page = next(
+            (number for number, entries in enumerate(pages) if anchor in entries),
+            source_page_for_index(pages, self.view_index),
+        )
+        self._show_reading_page(page)
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
-        # Preserve the existing compact width contract (90px selector at
-        # <520px) when reflowing imported source pages.
         if hasattr(self, "participants_button"):
             self._sync_compact_action_labels()
-        if self._is_continuous_source_reading() and hasattr(self, "scroll"):
-            QTimer.singleShot(0, self, self._source_resize_reflow)
+        if hasattr(self, "_source_reflow_timer") and self._is_continuous_source_reading():
+            self._source_reflow_timer.start(0)
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().showEvent(event)
+        # The catalogue can build a reader before making it visible. Measure
+        # the actual viewport after Qt lays it out, through the same timer.
+        if hasattr(self, "_source_reflow_timer") and self._is_continuous_source_reading():
+            self._source_reflow_timer.start(0)
 
     def _reading_step_range(self, start: int) -> range:
         # Match the shared Guide's one mounted sheet. Neighbor details are
@@ -3316,6 +3276,8 @@ class SharedGuideManualView(GuideUltimeManualView):
             pages = self._source_reading_pages()
             page_idx = self._source_current_page_number(pages)
             entries = pages[page_idx] if pages else ()
+            self._source_rendered_pages_key = self._source_pages_cache_key
+            self._source_rendered_anchor = entries[0] if entries else None
             widget = _GuideContinuousSourcePage(entries, parent=self.content)
             self.cards_layout.addWidget(widget)
             widget.show()
@@ -3368,6 +3330,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             if active and not review_only:
                 self._sync_validation_control(widget.page_check, card, number)
                 self._set_validation_widget(widget.page_check)
+                self.validation_host.show()
             else:
                 # Read-only source review and inactive read-ahead cards have
                 # no validation control or progress-write callback.

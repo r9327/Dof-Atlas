@@ -421,6 +421,41 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             action,
         )
 
+    def test_authorized_rich_steps_use_one_source_identity_per_validation(self):
+        route = project_authorized_guide({
+            "guide_id": "fictional-rich-validation", "title": "Fixture",
+            "steps": [
+                {"source_step_id": f"step-{i}", "title": f"Step {i}",
+                 "actions": [{"action_id": "a", "kind": "quest",
+                              "text": f"Instruction {i}",
+                              "rich_blocks": [{"type": "paragraph",
+                                               "runs": [{"text": f"Instruction {i}"}]}]}]}
+                for i in (1, 2)
+            ],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress,
+            route=route,
+        )
+        reader = SharedGuideManualView(
+            service, character_key="character:1",
+            participant_service=_FakeParticipantService(),
+        )
+        self.addCleanup(reader.deleteLater)
+        reader.show()
+        reader._show_index(0)
+        self.app.processEvents()
+        self.assertFalse(reader._is_continuous_source_reading())
+        self.assertEqual(reader.rendered_card_count, 1)
+        self.assertEqual(reader.page_jump.maximum(), 2)
+        self.assertEqual(reader.cards_layout.itemAt(0).widget().card["source_step_id"], "step-1")
+        self.assertEqual(reader.validation_layout.count(), 1)
+        self.assertTrue(reader.validation_host.isVisibleTo(reader))
+        reader.navigate_relative(1)
+        self.assertEqual(reader.cards_layout.itemAt(0).widget().card["source_step_id"], "step-2")
+        self.assertEqual(reader.validation_layout.count(), 1)
+        self.assertEqual(reader.page_jump.value(), 2)
+
     def test_source_highlights_and_checklist_links_use_unity_tokens(self):
         """Author color spans + linked checks use ONE indexed shared renderer."""
         from PySide6.QtWidgets import QCheckBox

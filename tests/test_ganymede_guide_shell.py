@@ -230,6 +230,8 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertTrue(catalog.open_ganymede_container(other.source_id))
         self.assertIs(catalog._ganymede_shell, shell)
         self.assertEqual(shell.service.cards, ())
+        self.assertEqual(shell._source_pages_cache, ())
+        self.assertIsNone(shell._source_rendered_anchor)
         self.assertEqual(shell.rendered_card_count, 0)
         self.assertFalse(shell.page_jump.isEnabled())
         self.assertFalse(shell.summary_button.isEnabled())
@@ -258,9 +260,16 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertEqual(shell.rendered_card_count, 1)
         wide_pages = shell._source_reading_pages()
         self.assertGreater(len(wide_pages[0]), 1)
+        shell._show_reading_page(1)
+        anchor = shell._source_rendered_anchor
+        self.assertIsNotNone(anchor)
         shell.resize(760, 560)
         self.app.processEvents()
         self.assertEqual(shell.rendered_card_count, 1)
+        pages_after_resize = shell._source_reading_pages()
+        self.assertIn(anchor, pages_after_resize[shell._source_current_page_number()])
+        self.assertEqual(shell.view_index,
+                         pages_after_resize[shell._source_current_page_number()][0]["source_index"])
         self.assertGreaterEqual(len(shell._source_reading_pages()), len(wide_pages))
 
         extended = copy.deepcopy(shell.service.cards[1])

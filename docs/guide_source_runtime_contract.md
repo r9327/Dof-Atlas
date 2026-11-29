@@ -26,10 +26,15 @@ runtime boundary for the eventual one-by-one certified import.
 
 ## Source-first fidelity: one contract for every guide
 
-****Universal rendering invariant: 1 original Ganymède sheet = 1 Atlas sheet.**
+**Universal rendering invariant: 1 original Ganymède sheet = 1 Atlas sheet.**
 `SharedGuideManualView._reading_step_range` mounts only the selected
-`source_step_id` for every authorized source guide, while preserving the
-legacy three-sheet read-ahead for existing optimized guides. All source
+`source_step_id` for an authorized source guide. Adjacent optimized-guide
+details may be prefetched without mounting extra Qt sheets. A non-playable
+review can reflow whole authored candidate actions into reading pages, but
+never gains a validation control or a numerical progress identity.
+The canonical reader owns that reflow and its single timer; leaving the
+review evicts its cached pages. Original-pixel image zoom uses the common
+`AtlasImagePopup` with its interactive variant. All source
 actions, rich paragraphs and linked entities stay inside that single sheet,
 in source order, separated by ordinary layout line breaks. No inner Atlas
 cards, invented action headings, combat sub-steps or duplicate page titles
@@ -39,15 +44,15 @@ policy serve Cawotte's read-only candidate and future authorized imports;
 second renderer. Source prerequisites and preparation remain inspectable in
 their dedicated shared panel without pretending preview progress.
 
-The authored guide is immutable input, never material for an Atlas rewrite.**
+**The authored guide is immutable input, never material for an Atlas rewrite.**
 Keep each original step and every action in the original order and retain
 its complete source metadata in `manual_runtime_metadata.source_step`;
 guide-level metadata is retained once in `source_guide_metadata`.
 Atlas' UI sections, clicks, typography, progress and preparation aggregate
 are a **derived, separate presentation layer**, not a replacement for the
-authored source. In particular, source preparation instructions remain
-visible on the original step, even when Atlas also exposes them in its
-global preparation panel.
+authored source. Explicitly indexed preparation and prerequisite instructions
+are shown in their dedicated panels rather than duplicated in Route. The
+complete original source snapshot is retained for fidelity comparison.
 
 `project_authorized_guide` invokes `assert_source_fidelity` on **every**
 guide. It fails on a lost/added/reordered action, changed instruction,
@@ -148,9 +153,9 @@ source JSON after the producer has established rights and provenance.
 - Every original action keeps its `action_id`, text, coordinates, exact JSON
   snapshot and order in `manual_source_action_order`. Presentation keeps
   consecutive source actions as unboxed lines; it never sorts them into
-  fixed category buckets or fabricates Atlas sub-steps. The global
-  preparation panel is additional;
-  original preparation instructions remain on their exact source step.
+  fixed category buckets or fabricates Atlas sub-steps. Explicit source
+  preparation indexes move presentation into the dedicated panel without
+  modifying the original step snapshot.
 - Per-action source checklist boxes are currently **read-only** in the preview;
   they are not falsely wired to Quest completion. A future certified action
   progress contract must own user-specific checkbox persistence. If a guide
@@ -284,8 +289,8 @@ Unity tokens, typography, icons, button states, badges, breadcrumbs,
 scrolling, panels, spacing and hover/focus behavior. PR #363 must keep
 using `SharedGuideManualView`, `AtlasButton` and the existing global Qt
 stylesheet; no Guide-specific parallel palette or second style system. The
-styling rollout remains owned by #365, which is not yet merged; this
-architecture change intentionally does not cherry-pick its QSS or widgets.
+styling rollout is owned by merged #365; #363 consumes that base and must
+not reintroduce a parallel renderer or duplicate QSS.
 
 A source Guide reader is now cached only while that source route is active.
 Selecting another source, an existing optimized/legacy route, going Home,

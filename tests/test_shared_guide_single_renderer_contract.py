@@ -36,6 +36,10 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
         self.assertEqual(methods.count("resizeEvent"), 1)
         shell_methods = _class_methods(VIEWS / "ganymede_guide_shell.py", "GanymedeGuideShell")
         self.assertNotIn("navigate_relative", shell_methods)
+        self.assertNotIn("resizeEvent", shell_methods)
+        self.assertNotIn("showEvent", shell_methods)
+        self.assertNotIn("_refit_review_cards", shell_methods)
+        self.assertIn("AtlasImagePopup(", SHARED.read_text(encoding="utf-8"))
 
     def test_only_shared_guide_classes_own_visual_composition(self) -> None:
         legacy_view = _class_methods(LEGACY, "GuideUltimeManualView")
