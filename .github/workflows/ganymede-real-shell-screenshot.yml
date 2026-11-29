@@ -7,6 +7,9 @@ on:
     paths:
       - .github/workflows/ganymede-real-shell-screenshot.yml
       - app/modules/encyclopedia/views/ganymede_guide_shell.py
+      - app/modules/encyclopedia/views/shared_manual_guide_view.py
+      - app/modules/encyclopedia/services/guide_source_reading_pages.py
+      - app/ui/components.py
       - tests/test_ganymede_guide_shell.py
   push:
     branches:
@@ -14,6 +17,8 @@ on:
     paths:
       - .github/workflows/ganymede-real-shell-screenshot.yml
       - app/modules/encyclopedia/views/ganymede_guide_shell.py
+      - app/modules/encyclopedia/views/shared_manual_guide_view.py
+      - app/modules/encyclopedia/services/guide_source_reading_pages.py
       - app/modules/encyclopedia/services/guide_cawotte_pilot_preview.py
       - app/modules/encyclopedia/views/guide_catalog_view.py
       - app/ui/components.py
@@ -116,8 +121,9 @@ jobs:
           assert shell.sheet_title_label.text() == "Parcours"
           assert len(shell.service.cards) == 64
           assert shell.rendered_card_count == 1
-          assert shell._review_end_index > 1
-          page_count = len(shell._source_reading_pages())
+          initial_pages = shell._source_reading_pages()
+          assert max(row["source_index"] for row in initial_pages[0]) + 1 > 1
+          page_count = len(initial_pages)
           assert 1 < page_count < 64
           first_card = shell.cards_layout.itemAt(0).widget()
           assert first_card.isVisible() and first_card.height() > 0
@@ -197,20 +203,24 @@ jobs:
           # A taller viewport still mounts just one adaptive reading page.
           backdrop.resize(1280, 1050)
           app.processEvents()
-          shell._refit_review_cards()
+          shell._source_resize_reflow()
           app.processEvents()
           assert shell.rendered_card_count == 1
           tall = Path("artifacts/screenshots/ganymede-cawotte-single-step-large-qt.png")
           assert backdrop.grab().save(str(tall), "PNG")
           backdrop.resize(1280, 720)
           app.processEvents()
-          shell._refit_review_cards()
+          shell._source_resize_reflow()
           app.processEvents()
-          first_end = shell._review_end_index
+          pages = shell._source_reading_pages()
+          first_page = shell._source_current_page_number(pages)
+          first_end = max(row["source_index"] for row in pages[first_page])
+          assert first_page + 1 < len(pages)
           shell.next_button.click()
           app.processEvents()
-          assert shell.page_jump.value() == 3
-          assert shell._review_end_index > first_end
+          assert shell.page_jump.value() == first_page + 2
+          assert max(row["source_index"] for row in shell._source_reading_pages()[first_page + 1]) > first_end
+          page_count = len(shell._source_reading_pages())
           # X/X selects an adaptive reading page independently of the summary.
           chosen = min(10, page_count)
           shell.page_jump.setValue(chosen)
@@ -227,15 +237,28 @@ jobs:
           final = Path("artifacts/screenshots/ganymede-cawotte-last-reading-page-qt.png")
           assert backdrop.grab().save(str(final), "PNG")
           # At a narrower size all controls must stay reachable and page IDs stable.
+          anchor = shell._source_rendered_anchor
+          assert anchor is not None
           backdrop.resize(900, 600)
           app.processEvents()
-          shell._refit_review_cards()
+          shell._source_resize_reflow()
           app.processEvents()
-          assert shell.page_jump.text() == f"{page_count}/{page_count}"
+          narrow_pages = shell._source_reading_pages()
+          narrow_page = shell._source_current_page_number(narrow_pages)
+          assert anchor in narrow_pages[narrow_page]
+          assert shell.page_jump.text() == f"{narrow_page + 1}/{len(narrow_pages)}"
+          assert shell.rendered_card_count == 1
+          shell.page_jump.setValue(len(narrow_pages))
+          app.processEvents()
+          assert shell.page_jump.text() == f"{len(narrow_pages)}/{len(narrow_pages)}"
+          assert not shell.next_button.isEnabled()
           compact = Path("artifacts/screenshots/ganymede-cawotte-narrow-qt.png")
           assert backdrop.grab().save(str(compact), "PNG")
           shell.guide_button.click()
           assert catalog.pages.currentWidget() is catalog.home_scroll
+          assert shell.service.cards == ()
+          assert shell._source_pages_cache == ()
+          assert shell.preparation_rows_layout.count() == 0
           # Every other indexed guide must reuse the SAME Qt shell without
           # loading fictional cards or leaving Cawotte state behind.
           other = next(entry for entry in entries if entry.source_id != 2205)
