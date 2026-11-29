@@ -346,6 +346,66 @@ class TrustedSourcePackageTests(unittest.TestCase):
         service.set_page_checked("character:1", service.cards[0], 0, True)
         self.assertFalse((self.root / "progress.json").exists())
 
+    def test_streamed_canonical_hash_preserves_exact_json_identity(self):
+        from app.modules.encyclopedia.services.guide_trusted_source_package import (
+            _route_sha256,
+        )
+        fixture = {
+            "étape": ["é😀", True, False, None, 1, 1.0, -0.0],
+            "illustration": "A" * (1024 * 1024),
+            "nested": {"z": 3, "a": "ligne\n\\\""},
+        }
+        canonical = json.dumps(
+            fixture, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")
+        self.assertEqual(_route_sha256(fixture), hashlib.sha256(canonical).hexdigest())
+        modified = copy.deepcopy(fixture)
+        modified["étape"][1] = 1
+        self.assertNotEqual(_route_sha256(fixture), _route_sha256(modified))
+
+    def test_installed_integrity_recheck_streams_and_blocks_oversize(self):
+        from app.modules.encyclopedia.services.guide_trusted_source_package import (
+            _HASH_CHUNK_BYTES,
+        )
+        # Use a real pinned package plus whitespace beyond a single chunk.
+        raw = json.dumps(self.route).encode("utf-8") + b" " * (_HASH_CHUNK_BYTES + 17)
+        entry = self.write(raw=raw)
+        loader = self.loader(entry)
+        route = loader.load_route(self.key)
+        self.assertTrue(loader.authorize(self.key, route))
+        original_open = Path.open
+        sizes = []
+
+        class MeasuredReader:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                self.stream.close()
+
+            def read(self, size):
+                sizes.append(size)
+                return self.stream.read(size)
+
+        def tracked_open(path, *args, **kwargs):
+            return MeasuredReader(original_open(path, *args, **kwargs))
+
+        with patch.object(Path, "open", tracked_open):
+            self.assertTrue(loader.authorize(self.key, route))
+        self.assertGreater(len(sizes), 2)
+        self.assertLessEqual(max(sizes), _HASH_CHUNK_BYTES)
+        with patch(
+            "app.modules.encyclopedia.services.guide_trusted_source_package._MAX_ROUTE_BYTES",
+            len(raw) - 1,
+        ):
+            self.assertFalse(loader.authorize(self.key, route))
+        self.file.write_bytes(raw[:-1] + b"\n")
+        self.assertFalse(loader.authorize(self.key, route))
+
     def test_installed_file_changes_revoke_existing_progress_permission(self):
         entry = self.write()
         loader = self.loader(entry)

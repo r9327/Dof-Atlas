@@ -22,17 +22,28 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import (
 # guide ID, projected file SHA, authorized source SHA, exact app HEAD, receipt ID
 Witness = Callable[[str, str, str, str, str], bool]
 _MAX_ROUTE_BYTES = 16 * 1024 * 1024
+_HASH_CHUNK_BYTES = 256 * 1024
 
 
 class GuidePackageBlocked(ValueError):
     """A source bundle is not safe or independently approved for runtime."""
 
 
-def _json_bytes(route: dict[str, Any]) -> bytes:
-    return json.dumps(
-        route, ensure_ascii=False, sort_keys=True,
+def _route_sha256(route: dict[str, Any]) -> str:
+    """Hash canonical UTF-8 JSON without retaining a second serialized route.
+
+    Keep the existing strict, sorted-key encoding (including JSON scalar
+    types). Iteration bounds the temporary allocation to individual JSON
+    fragments rather than concatenating all embedded source images.
+    """
+    encoder = json.JSONEncoder(
+        ensure_ascii=False, sort_keys=True,
         separators=(",", ":"), allow_nan=False,
-    ).encode("utf-8")
+    )
+    digest = hashlib.sha256()
+    for fragment in encoder.iterencode(route):
+        digest.update(fragment.encode("utf-8"))
+    return digest.hexdigest()
 
 
 def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -156,7 +167,8 @@ class GuideTrustedSourcePackage:
         if entry is None:
             raise GuidePackageBlocked("Unknown packaged Guide")
         file = self.root / entry.filename
-        if _redirected(self.root) or _redirected(file) or not file.is_file():
+        if (any(_redirected(boundary) for boundary in
+                (self.root, *self.root.parents, file)) or not file.is_file()):
             raise GuidePackageBlocked("Missing or redirected packaged Guide")
         try:
             with file.open("rb") as stream:
@@ -173,6 +185,9 @@ class GuideTrustedSourcePackage:
                 object_pairs_hook=_no_duplicate_keys,
                 parse_constant=_reject_constant,
             )
+            # The parsed snapshot now owns the source; do not keep the
+            # installed byte buffer during reconstruction and verification.
+            del raw
         except GuidePackageBlocked:
             # Preserve explicit duplicate-key and strict-number rejection details.
             raise
@@ -209,11 +224,10 @@ class GuideTrustedSourcePackage:
             reconstructed = project_authorized_guide({
                 **metadata, "steps": source_steps,
             })
-            route_bytes = _json_bytes(route)
-            if _json_bytes(reconstructed) != route_bytes:
+            route_digest = _route_sha256(route)
+            if not hmac.compare_digest(_route_sha256(reconstructed), route_digest):
                 raise GuidePackageBlocked("Projected Guide differs from authored source")
-            route_digest = hashlib.sha256(route_bytes).hexdigest()
-        except (GuideRouteContractError, TypeError, ValueError) as exc:
+        except (GuideRouteContractError, TypeError, ValueError, OverflowError, RecursionError) as exc:
             if isinstance(exc, GuidePackageBlocked):
                 raise
             raise GuidePackageBlocked("Invalid canonical source projection") from exc
@@ -228,12 +242,18 @@ class GuideTrustedSourcePackage:
             if any(_redirected(boundary) for boundary in
                    (self.root, *self.root.parents, path)):
                 return False
+            digest = hashlib.sha256()
+            total = 0
             with path.open("rb") as stream:
-                payload = stream.read(_MAX_ROUTE_BYTES + 1)
-            return (
-                0 < len(payload) <= _MAX_ROUTE_BYTES
-                and hmac.compare_digest(hashlib.sha256(payload).hexdigest(), entry.sha256)
-            )
+                while True:
+                    payload = stream.read(min(_HASH_CHUNK_BYTES, _MAX_ROUTE_BYTES - total + 1))
+                    if not payload:
+                        break
+                    total += len(payload)
+                    if total > _MAX_ROUTE_BYTES:
+                        return False
+                    digest.update(payload)
+            return total > 0 and hmac.compare_digest(digest.hexdigest(), entry.sha256)
         except OSError:
             return False
 
@@ -248,8 +268,8 @@ class GuideTrustedSourcePackage:
         if route.get("id") != guide_id or route.get("source_compliance") != "NOT_CERTIFIED":
             return False
         try:
-            current = hashlib.sha256(_json_bytes(route)).hexdigest()
-        except (TypeError, ValueError):
+            current = _route_sha256(route)
+        except (TypeError, ValueError, OverflowError, RecursionError):
             return False
         return (
             hmac.compare_digest(receipt[1], current)
