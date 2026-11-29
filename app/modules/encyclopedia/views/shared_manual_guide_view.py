@@ -216,7 +216,11 @@ class _GuideContinuousSourcePage(QFrame):
                 label.setTextInteractionFlags(Qt.TextBrowserInteraction)
                 label.setOpenExternalLinks(False)
                 label.linkActivated.connect(self._open_source_link)
-                label.setText(SharedGuideManualCard._source_rich_markup(runs))
+                # A metadata-only review has no certified Atlas navigator.
+                # Keep authored HTTPS destinations rather than dead internal links.
+                label.setText(SharedGuideManualCard._source_rich_markup(
+                    runs, local_entity_links=False,
+                ))
                 label.setWordWrap(True)
                 layout.addWidget(label)
             elif kind == "image":
@@ -659,7 +663,9 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         super()._copy_link_target(href)
 
     @staticmethod
-    def _source_rich_markup(runs: list[dict[str, Any]]) -> str:
+    def _source_rich_markup(
+        runs: list[dict[str, Any]], *, local_entity_links: bool = True,
+    ) -> str:
         """Source-authored spans, styled only through indexed Unity roles."""
         result: list[str] = []
         for run in runs:
@@ -669,7 +675,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             # Internal navigation is based exclusively on an explicit typed
             # source ID. Unresolved links keep the author's HTTPS destination.
             if type(entity_id) is int and 0 < entity_id <= 2**31 - 1:
-                if role in {"monster", "boss", "quest"}:
+                if local_entity_links and role in {"monster", "boss", "quest"}:
                     result.append(entity_link_markup(
                         text, role, f"atlas-entity:{role}:{entity_id}", PALETTE,
                     ))
@@ -2289,10 +2295,12 @@ class SharedGuideManualView(GuideUltimeManualView):
         if not self._is_imported_source_guide():
             return False
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-            global_source_material_rows,
+            global_source_material_rows, source_preparation_notes,
         )
         rows = global_source_material_rows(self.service.cards)
-        if not rows:
+        selected_filter = getattr(self, "_active_preparation_filter", "Tout")
+        notes = source_preparation_notes(self.service.cards) if selected_filter == "Tout" else ()
+        if not rows and not notes:
             return False
         source_guard = getattr(self.service, "can_write_progress", None)
         authorized = callable(source_guard) and source_guard() is True
@@ -2305,7 +2313,6 @@ class SharedGuideManualView(GuideUltimeManualView):
         from app.modules.encyclopedia.services.guide_preparation_model import category_for
         selected = tuple(self.selected_participant_keys())
         team_size = max(1, len(selected))
-        selected_filter = getattr(self, "_active_preparation_filter", "Tout")
         matching = [
             item for item in rows
             if selected_filter in ("Tout", category_for(
@@ -2392,7 +2399,27 @@ class SharedGuideManualView(GuideUltimeManualView):
             # Use the indexed icon lookup, never a downloaded or invented image.
             layout.addWidget(button, 1, Qt.AlignVCenter)
             self.preparation_rows_layout.addWidget(frame)
-        self._append_preparation_more(len(matching) - self._preparation_visible_limit)
+        # An aggregated count cannot express a conditional or optional source
+        # instruction. Keep that prose in the same dedicated preparation panel,
+        # without adding a second item row or a fake checkbox.
+        note_limit = max(0, self._preparation_visible_limit - len(matching))
+        for source_index, runs in notes[:note_limit]:
+            label = QLabel()
+            label.setObjectName("GuidePreparationSourceContext")
+            label.setTextFormat(Qt.RichText)
+            label.setTextInteractionFlags(Qt.TextBrowserInteraction)
+            label.setOpenExternalLinks(False)
+            label.setWordWrap(True)
+            label.setText(SharedGuideManualCard._source_rich_markup(
+                runs, local_entity_links=callable(self.navigate_entity),
+            ))
+            label.linkActivated.connect(
+                lambda href, index=source_index: self._open_source_requirement_link(href, index)
+            )
+            self.preparation_rows_layout.addWidget(label)
+        self._append_preparation_more(
+            len(matching) + len(notes) - self._preparation_visible_limit
+        )
         self.preparation_rows_layout.addStretch(1)
         return True
 
@@ -2490,7 +2517,9 @@ class SharedGuideManualView(GuideUltimeManualView):
                 lambda href, index=item["source_index"]: self._open_source_requirement_link(href, index)
             )
             label.setWordWrap(True)
-            label.setText(SharedGuideManualCard._source_rich_markup(runs))
+            label.setText(SharedGuideManualCard._source_rich_markup(
+                runs, local_entity_links=callable(self.navigate_entity),
+            ))
             layout.addWidget(label)
             self.preparation_rows_layout.addWidget(frame)
         self._append_preparation_more(len(rows) - self._preparation_visible_limit)

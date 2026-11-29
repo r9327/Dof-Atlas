@@ -250,16 +250,48 @@ class GanymedeGuideShellTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_shared_route_contract import (
             project_authorized_guide,
         )
+        import base64
+        import hashlib
+        from PySide6.QtGui import QImage
+        from PySide6.QtCore import QByteArray, QBuffer, QIODevice
+        picture = QImage(180, 90, QImage.Format.Format_RGB32)
+        picture.fill(Qt.GlobalColor.darkGreen)
+        data = QByteArray()
+        buffer = QBuffer(data)
+        self.assertTrue(buffer.open(QIODevice.OpenModeFlag.WriteOnly))
+        self.assertTrue(picture.save(buffer, "PNG"))
+        png = bytes(data)
+        buffer.close()
+        first = [{"text": "Aller en [1,2] puis parler au "},
+                 {"text": "PNJ fictif", "role": "npc"}]
         route = project_authorized_guide({
-            "guide_id": "fictional-review", "title": "Fixture",
+            "guide_id": "fictional-review", "title": "Fixture riche synthétique",
             "steps": [{
                 "source_step_id": "step-one", "title": "Fixture",
+                "preparation_block_indexes": [3, 4],
                 "actions": [{
                     "action_id": "action-one", "kind": "quest",
-                    "text": "Original first paragraph",
+                    "text": "".join(run["text"] for run in first),
                     "rich_blocks": [
-                        {"type": "paragraph", "runs": [{"text": "Original first paragraph"}]},
-                        {"type": "paragraph", "runs": [{"text": "Original second paragraph"}]},
+                        {"type": "paragraph", "runs": first},
+                        {"type": "paragraph", "runs": [
+                            {"text": "Quête fictive", "role": "quest", "entity_id": 827,
+                             "href": "https://example.org/quest/827"},
+                        ]},
+                        {"type": "checklist", "items": [{
+                            "id": "check-one", "text": "Action fictive complète",
+                            "checked": False,
+                        }]},
+                        {"type": "paragraph", "runs": [
+                            {"text": "Prévoyez les ressources suivantes :"},
+                        ]},
+                        {"type": "paragraph", "runs": [
+                            {"text": "2 "}, {"text": "Objet fictif", "role": "item", "entity_id": 44},
+                            {"text": " (à récupérer plus tard)"},
+                        ]},
+                        {"type": "image", "alt": "Illustration fictive",
+                         "mime": "image/png", "sha256": hashlib.sha256(png).hexdigest(),
+                         "data_base64": base64.b64encode(png).decode("ascii")},
                     ],
                 }],
             }],
@@ -274,6 +306,11 @@ class GanymedeGuideShellTests(unittest.TestCase):
         shell.service.cards = tuple(
             dict(card, manual_review_only=True) for card in route["steps"]
         )
+        shell.service.guide_title = "Fixture riche synthétique"
+        shell.reading_header.set_guide_title(shell.service.guide_title)
+        shell.resize(1200, 820)
+        shell.show()
+        self.app.processEvents()
         shell._source_pages_cache_key = None
         shell._show_reading_page(0)
         self.app.processEvents()
@@ -286,6 +323,30 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertEqual(shell.validation_layout.count(), 0)
         self.assertTrue(shell.validation_host.isHidden())
         self.assertFalse(hasattr(shell.service, "guide_progress"))
+        labels = shell.findChildren(QLabel, "GuideManualLine")
+        self.assertTrue(any('href="travel-copy:1,2"' in label.text() for label in labels))
+        self.assertTrue(any('href="https://example.org/quest/827"' in label.text()
+                            for label in labels))
+        self.assertFalse(any("atlas-entity:quest:827" in label.text() for label in labels))
+        self.assertIsNotNone(shell.findChild(QLabel, "GuideManualSourceChecklistText"))
+        image = shell.findChild(QLabel, "GuideManualSourceImage")
+        self.assertIsNotNone(image)
+        self.assertFalse(image.pixmap().isNull())
+        capture_dir = os.environ.get("ATLAS_GUIDE_RICH_CAPTURE_DIR")
+        if capture_dir:
+            target = Path(capture_dir)
+            target.mkdir(parents=True, exist_ok=True)
+            self.assertTrue(shell.grab().save(str(target / "fictional-rich-reader-qt.png"), "PNG"))
+        shell._active_preparation_filter = "Tout"
+        shell._clear_preparation_rows()
+        self.assertTrue(shell._render_source_global_materials())
+        contexts = shell.findChildren(QLabel, "GuidePreparationSourceContext")
+        self.assertTrue(any("Prévoyez les ressources suivantes" in label.text()
+                            for label in contexts))
+        self.assertTrue(any("à récupérer plus tard" in label.text()
+                            for label in contexts))
+        self.assertEqual(len(shell.preparation_panel.findChildren(
+            QFrame, "GuidePreparationRow")), 1)
 
     def test_single_sheet_survives_resize_and_long_text(self) -> None:
         import copy

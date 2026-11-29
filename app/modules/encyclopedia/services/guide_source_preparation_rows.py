@@ -75,6 +75,28 @@ def authored_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
     return tuple(rows)
 
 
+def source_preparation_notes(cards: Any) -> tuple[tuple[int, list[dict[str, Any]]], ...]:
+    """Retain authored context and qualified rows beside the aggregated list.
+
+    An exact, unqualified typed quantity is already represented by the global
+    list. Everything else is shown verbatim, never promoted to a new item.
+    """
+    notes: list[tuple[int, list[dict[str, Any]]]] = []
+    for source_index, card in enumerate(cards):
+        for row in authored_material_rows((card,)):
+            runs = row["runs"]
+            typed = [run for run in runs if run.get("role") in _SOURCE_ITEM_ROLES]
+            if row["kind"] != "context" and len(typed) == 1:
+                index = runs.index(typed[0])
+                suffix = "".join(str(run["text"]) for run in runs[index + 1:])
+                if (row["quantity"] is not None
+                        and type(row.get("item_id")) is int
+                        and row["item_id"] > 0 and not suffix.strip()):
+                    continue
+            notes.append((source_index, runs))
+    return tuple(notes)
+
+
 _OPTIONAL_WORDS = re.compile(
     r"(?:\b(?:facultatif|facultative|optionnel|optionnelle|optional)\b"
     r"|\bsi vous (?:souhaitez|voulez)\b|\bif you (?:want|wish)\b)", re.I,

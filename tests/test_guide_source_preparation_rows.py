@@ -196,5 +196,31 @@ class SourceMaterialDisplayTests(unittest.TestCase):
         )
 
 
+    def test_source_notes_keep_context_and_qualified_quantities_verbatim(self):
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            source_preparation_notes,
+        )
+        blocks = [
+            {"type": "paragraph", "runs": [{"text": "Ressources à prévoir"}]},
+            {"type": "paragraph", "runs": [
+                {"text": "2 "}, {"text": "Objet", "role": "item", "entity_id": 44},
+            ]},
+            {"type": "paragraph", "runs": [
+                {"text": "3 "}, {"text": "Objet", "role": "item", "entity_id": 44},
+                {"text": " si vous voulez obtenir le bonus"},
+            ]},
+            {"type": "paragraph", "runs": [{"text": "Attention au choix du joueur."}]},
+        ]
+        card = {"manual_preparation_block_indexes": list(range(len(blocks))),
+                "manual_runtime_metadata": {
+                    "source_step": {"actions": [{"rich_blocks": blocks}]}
+                }}
+        before = copy.deepcopy(card)
+        self.assertEqual(source_preparation_notes([card]), tuple(
+            (0, blocks[i]["runs"]) for i in (0, 2, 3)
+        ))
+        self.assertEqual(card, before)
+
+
 if __name__ == "__main__":
     unittest.main()

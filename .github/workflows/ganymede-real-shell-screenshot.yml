@@ -50,7 +50,9 @@ jobs:
           python-version: '3.13'
       - name: Install pinned Qt runtime
         run: python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
-      - name: Verify 95 metadata containers and Cawotte candidate route
+      - name: Verify metadata containers, Cawotte candidate and synthetic rich reader
+        env:
+          ATLAS_GUIDE_RICH_CAPTURE_DIR: artifacts/screenshots
         run: python -X faulthandler -m unittest -v tests.test_atlas_guide_cawotte_pilot_preview tests.test_ganymede_guide_shell
       - name: Capture real indexed container at 1280 x 720
         if: always()
