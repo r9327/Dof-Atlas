@@ -192,7 +192,7 @@ def _native_visual_probe(route: dict, cover_png: bytes) -> None:
                     if not isinstance(modal, QDialog):
                         raise AssertionError("Image click did not open its zoom popup")
                     slider = modal.findChild(QSlider, "GuideSourceImageZoomSlider")
-                    image = modal.findChild(QLabel, "GuideSourceImageZoomed")
+                    image = modal.findChild(QLabel, "QuestSolutionImage")
                     if slider is None or image is None or image.pixmap() is None:
                         raise AssertionError("Missing zoom slider/original image")
                     first = image.pixmap().width()
@@ -238,12 +238,13 @@ def _native_visual_probe(route: dict, cover_png: bytes) -> None:
     if not zoom_checked:
         raise AssertionError("Source image zoom not tested")
 
-    # X/X alone navigates the source; redundant Route and Sommaire widgets are gone.
+    # Use the indexed shared header; only the redundant Route drawer is gone.
     shell._show_reading_page(0)
+    shell.global_details_button.setChecked(True)
     shell.preparation_button.setChecked(True)
     app.processEvents()
-    if hasattr(shell, "summary_button") or shell.findChild(QFrame, "GuideSummaryPanel"):
-        raise AssertionError("Sommaire must not be instantiated")
+    if not shell.summary_button.isEnabled():
+        raise AssertionError("Shared Sommaire is not available")
     if shell.findChild(QProgressBar, "GuideManualProgress"):
         raise AssertionError("Redundant Route panel remains")
     if not shell.preparation_panel.isVisibleTo(shell):
@@ -295,8 +296,12 @@ def _native_visual_probe(route: dict, cover_png: bytes) -> None:
         raise AssertionError("Item IDs were not deduplicated")
     if len(ready_boxes) != len(grouped):
         raise AssertionError("One validation checkbox required per global item")
-    if any(box.isEnabled() for box in ready_boxes):
-        raise AssertionError("Read-only source cannot write fake inventory progress")
+    if hasattr(shell.service, "guide_progress"):
+        raise AssertionError("Read-only source must never own persistent progress")
+    if ready_boxes and ready_boxes[0].isEnabled():
+        ready_boxes[0].click()
+        if not ready_boxes[0].isChecked() or not shell._preview_preparation_checked:
+            raise AssertionError("Preview checklist must remain temporary")
     if not material_spins or any(spin.isEnabled() for spin in material_spins):
         raise AssertionError("Source X/X controls must be read-only in QA preview")
     if not backdrop.grab().save(str(out / "onglet-a-preparer.png"), "PNG"):

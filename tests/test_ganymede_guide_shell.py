@@ -243,6 +243,49 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertTrue(catalog.select_guide("dofus_cawotte"))
         self.assertEqual(requested, ["dofus_cawotte"])
 
+    def test_rich_review_preserves_original_blocks_without_progress(self) -> None:
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            authored_reading_blocks,
+        )
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        route = project_authorized_guide({
+            "guide_id": "fictional-review", "title": "Fixture",
+            "steps": [{
+                "source_step_id": "step-one", "title": "Fixture",
+                "actions": [{
+                    "action_id": "action-one", "kind": "quest", "text": "Action",
+                    "rich_blocks": [
+                        {"type": "paragraph", "runs": [{"text": "Original first paragraph"}]},
+                        {"type": "paragraph", "runs": [{"text": "Original second paragraph"}]},
+                    ],
+                }],
+            }],
+        })
+        shell = GanymedeGuideShell(lambda: None)
+        self.addCleanup(shell.deleteLater)
+        self.addCleanup(shell.close)
+        shell.set_listing(next(
+            row for row in load_ganymede_listings() if row.source_id == 2205
+        ))
+        self.assertTrue(shell.show_cawotte_review())
+        shell.service.cards = tuple(
+            dict(card, manual_review_only=True) for card in route["steps"]
+        )
+        shell._source_pages_cache_key = None
+        shell._show_reading_page(0)
+        self.app.processEvents()
+        pages = shell._source_reading_pages()
+        self.assertEqual(tuple(row for page in pages for row in page),
+                         authored_reading_blocks(shell.service.cards))
+        self.assertTrue(shell._is_continuous_source_reading())
+        self.assertTrue(shell._is_imported_source_guide())
+        self.assertEqual(shell.rendered_card_count, 1)
+        self.assertEqual(shell.validation_layout.count(), 0)
+        self.assertTrue(shell.validation_host.isHidden())
+        self.assertFalse(hasattr(shell.service, "guide_progress"))
+
     def test_single_sheet_survives_resize_and_long_text(self) -> None:
         import copy
         from app.modules.encyclopedia.services.guide_source_reading_pages import (

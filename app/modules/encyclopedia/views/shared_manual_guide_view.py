@@ -1904,7 +1904,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             return
         if not self._preparation_loaded:
             self._load_preparation_needs()
-        if not (self._preparation_needs or self._preparation_preview):
+        if not (self._preparation_needs or self._preparation_preview or self._is_imported_source_guide()):
             self._clear_preparation_rows()
             self.reading_header.set_metric_available("preparation", False)
             return
@@ -3184,7 +3184,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             self._source_pages_cache_key = key
             blocks = (
                 review_candidate_reading_blocks(cards)
-                if all(card.get("manual_review_only") is True for card in cards)
+                if not self._is_imported_source_guide()
                 else authored_reading_blocks(cards)
             )
             self._source_pages_cache = paginate_authored_blocks(

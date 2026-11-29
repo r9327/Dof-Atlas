@@ -482,9 +482,13 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             self.quest_progress, self.achievement_progress, self.progress,
             route=route,
         )
+        service.set_authorization_guard(lambda *_: self.approved)
+        self.approved = True
+        participants = _FakeParticipantService()
+        participants.save_selected_keys(("character:1",))
         reader = SharedGuideManualView(
             service, character_key="character:1",
-            participant_service=_FakeParticipantService(),
+            participant_service=participants,
         )
         self.addCleanup(reader.deleteLater)
         reader.show()
@@ -496,10 +500,23 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(reader.cards_layout.itemAt(0).widget().card["source_step_id"], "step-1")
         self.assertEqual(reader.validation_layout.count(), 1)
         self.assertTrue(reader.validation_host.isVisibleTo(reader))
-        reader.navigate_relative(1)
+        button = reader.validation_layout.itemAt(0).widget()
+        self.assertTrue(button.isEnabled())
+        button.click()
+        self.app.processEvents()
+        self.assertTrue(service.page_checked("character:1", service.cards[0]))
+        self.assertFalse(service.page_checked("character:1", service.cards[1]))
+        self.assertFalse(service.page_checked("character:2", service.cards[0]))
+        reader._show_index(1)
         self.assertEqual(reader.cards_layout.itemAt(0).widget().card["source_step_id"], "step-2")
         self.assertEqual(reader.validation_layout.count(), 1)
         self.assertEqual(reader.page_jump.value(), 2)
+        second = reader.validation_layout.itemAt(0).widget()
+        self.assertTrue(second.isEnabled())
+        self.approved = False
+        second.click()
+        self.app.processEvents()
+        self.assertFalse(service.page_checked("character:1", service.cards[1]))
 
     def test_source_highlights_and_checklist_links_use_unity_tokens(self):
         """Author color spans + linked checks use ONE indexed shared renderer."""
