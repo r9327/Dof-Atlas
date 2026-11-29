@@ -17,8 +17,9 @@ runtime boundary for the eventual one-by-one certified import.
   `guide_ultime_manual` manifest. It copies that one route into its own
   memory; **do not construct this service for all 95 guides at startup**.
 - `ManualRouteGuidesView` accepts an optional map of explicitly supplied
-  source services and a trusted per-route approval callback. The default map
-  is empty, and without a callback, construction or selection fails closed.
+  source services or lazy factories, an optional trusted metadata catalogue
+  provider, and a trusted per-route approval callback. The default maps are
+  empty, and without a callback, construction or selection fails closed.
   Existing `guide_complet` and `dofus_sylvestre` routing is unchanged.
 - `SharedGuideManualView` remains the only renderer. It uses the same
   preparation, copy/travel, NPC, combat and navigation components as the two
@@ -30,18 +31,20 @@ runtime boundary for the eventual one-by-one certified import.
 `SharedGuideManualView._reading_step_range` mounts only the selected
 `source_step_id` for an authorized source guide. Adjacent optimized-guide
 details may be prefetched without mounting extra Qt sheets. A non-playable
-review can reflow whole authored candidate actions into reading pages, but
-never gains a validation control or a numerical progress identity.
+review can reflow whole authored rich blocks (or unverified local candidate
+actions when no rich source exists) into reading pages, but never gains a
+validation control or a numerical progress identity.
 The canonical reader owns that reflow and its single timer; leaving the
 review evicts its cached pages. Original-pixel image zoom uses the common
 `AtlasImagePopup` with its interactive variant. All source
 actions, rich paragraphs and linked entities stay inside that single sheet,
 in source order, separated by ordinary layout line breaks. No inner Atlas
 cards, invented action headings, combat sub-steps or duplicate page titles
-are allowed. The same indexed `SharedGuideManualCard` and generic sizing
-policy serve Cawotte's read-only candidate and future authorized imports;
-`GanymedeGuideShell` delegates Qt composition rather than implementing a
-second renderer. Source prerequisites and preparation remain inspectable in
+are allowed. The same indexed reader and generic sizing policy serve Cawotte's read-only
+candidate and future authorized imports: authorized sheets use
+`SharedGuideManualCard`, while the reader's read-only continuous page
+presents whole blocks without progression controls. `GanymedeGuideShell`
+delegates Qt composition rather than implementing a second renderer. Source prerequisites and preparation remain inspectable in
 their dedicated shared panel without pretending preview progress.
 
 **The authored guide is immutable input, never material for an Atlas rewrite.**
@@ -214,10 +217,14 @@ a production certificate. Until the verification/publishing owner exists,
 do not wire `imported_source_services` into the production `EncyclopediaPage`
 composition and do not expose unverified source routes on the Home catalogue.
 
-Opening an authorized route by ID is implemented. **Home listing of certified
-source entries, section ordering (Dofus, Alignment, Islands, Dimensions,
-Events) and the public certificate loader are NOT implemented.** Do not mark
-that scope complete based on synthetic navigation tests.
+Opening an authorized route by ID, the injected metadata catalogue, lazy
+route factories and the catalogue category order (Dofus, Alignements, Îles,
+Dimensions, Événements) are implemented and covered by synthetic contracts.
+`GuideTrustedSourcePackage` verifies pinned route bytes and a separately
+injected certificate witness; it does not create production trust.
+**The production certificate registry, independent authority, installation
+and composition wiring remain unqualified.** No synthetic navigation test
+is a real source certificate or authorization to enable the catalogue.
 
 ## Repeatable evidence
 
@@ -239,8 +246,9 @@ Qt proof is final Guide certification.
 
 ## Pilot and scaling gates
 
-1. Finish trusted certificate loader and Home catalogue mapping, with no
-   global startup hydration.
+1. Qualify the production certificate registry, independent witness and
+   composition wiring using the existing lazy package loader and Home
+   metadata catalogue; no global startup hydration.
 2. Validate the source reader with one **fictional** projected route, including
    team validation/undo, prerequisites, and disabled authorization.
 3. Only when the entire toolchain is ready, take one small real pilot guide

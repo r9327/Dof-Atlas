@@ -255,7 +255,8 @@ class GanymedeGuideShellTests(unittest.TestCase):
             "steps": [{
                 "source_step_id": "step-one", "title": "Fixture",
                 "actions": [{
-                    "action_id": "action-one", "kind": "quest", "text": "Action",
+                    "action_id": "action-one", "kind": "quest",
+                    "text": "Original first paragraph",
                     "rich_blocks": [
                         {"type": "paragraph", "runs": [{"text": "Original first paragraph"}]},
                         {"type": "paragraph", "runs": [{"text": "Original second paragraph"}]},
