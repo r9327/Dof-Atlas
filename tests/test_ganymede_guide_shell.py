@@ -12,7 +12,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QProgressBar, QPushButton, QSpinBox, QToolButton
 
@@ -28,6 +28,17 @@ class GanymedeGuideShellTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self) -> None:
+        # unittest runs cleanups in reverse order: flush after widget cleanup.
+        self.addCleanup(self._drain_deferred_deletes)
+
+    @staticmethod
+    def _drain_deferred_deletes() -> None:
+        # processEvents alone does not drain DeferredDelete without exec().
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        QCoreApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def test_index_has_95_distinct_metadata_only_guides(self) -> None:
         listings = load_ganymede_listings()
