@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from app.core.item_artwork import item_icon_path
 from app.core.numbers import clamped_percent
+from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
 from app.modules.encyclopedia.services.guide_quest_view_model import quest_solution_steps
 from app.modules.encyclopedia.services.guide_preparation_model import (
     PREPARATION_CATEGORIES, TeamPreparationNeed, aggregate_remaining,
@@ -69,7 +70,7 @@ from app.ui.unity_palette import (
 )
 from app.ui.entity_link_roles import (
     ENTITY_LINK_COLOR_ROLES, GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
-    entity_text_markup,
+    entity_text_markup, entity_link_markup,
 )
 from app.modules.encyclopedia.services.guide_source_rich_blocks import image_bytes
 
@@ -231,9 +232,9 @@ class _GuideContinuousSourcePage(QFrame):
 
     @staticmethod
     def _open_source_link(href: str) -> None:
-        match = re.fullmatch(r"travel-copy:(-?\d{1,5},-?\d{1,5})", href)
-        if match:
-            QApplication.clipboard().setText("/travel " + match.group(1))
+        copied = GuideUltimeManualCard._copy_text_for_link(href)
+        if copied:
+            QApplication.clipboard().setText(copied)
         elif href.startswith("https://"):
             QDesktopServices.openUrl(QUrl(href))
 
@@ -640,9 +641,15 @@ class SharedGuideManualCard(GuideUltimeManualCard):
 
     def _copy_link_target(self, href: str) -> None:
         # Keep item names and /travel copy behavior independent of Bestiary.
-        match = re.fullmatch(r"atlas-entity:(monster|boss):([1-9]\d*)", str(href or ""))
-        if match:
-            self.entityRequested.emit(match.group(1), int(match.group(2)))
+        match = re.fullmatch(r"atlas-entity:(monster|boss|quest):([1-9]\d{0,9})", str(href or ""))
+        if match and int(match.group(2)) <= 2**31 - 1:
+            kind, entity_id = match.group(1), int(match.group(2))
+            if kind == "quest":
+                self.questRequested.emit(
+                    entity_id, str(self.card.get("manual_stage_id") or ""), self.index,
+                )
+            else:
+                self.entityRequested.emit(kind, entity_id)
             return
         if str(href or "").startswith("https://"):
             # No automatic remote request. The explicit authored link is
@@ -658,20 +665,42 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         for run in runs:
             text = str(run["text"])
             role = str(run.get("role", "plain"))
+            entity_id = run.get("entity_id")
+            # Internal navigation is based exclusively on an explicit typed
+            # source ID. Unresolved links keep the author's HTTPS destination.
+            if type(entity_id) is int and 0 < entity_id <= 2**31 - 1:
+                if role in {"monster", "boss", "quest"}:
+                    result.append(entity_link_markup(
+                        text, role, f"atlas-entity:{role}:{entity_id}", PALETTE,
+                    ))
+                    continue
+                if role in {"item", "equipment"} and text.strip():
+                    result.append(entity_link_markup(
+                        text, role, f"item-copy:{quote(text.strip(), safe='')}", PALETTE,
+                    ))
+                    continue
+            if role == "position":
+                position = BRACKETED_POSITION_RE.fullmatch(text.strip())
+                target = normalize_coordinate_pair(*position.groups()) if position else None
+                if target is not None:
+                    result.append(entity_link_markup(
+                        text, "position", f"travel-copy:{target}", PALETTE,
+                    ))
+                    continue
             if role == "plain":
-                # Authored [zaap:x,y] is a copyable position, not raw markup.
+                # Both classic and explicit Zaap coordinates remain copy-only.
+                # Preserve the author's exact visible coordinate text.
                 pieces: list[str] = []
                 cursor = 0
                 for match in re.finditer(
-                    r"\[zaap:(-?\d{1,5}),(-?\d{1,5})\]", text, re.I
+                    r"\[(?:zaap:\s*)?\s*(-?\d+)\s*,\s*(-?\d+)\s*\]", text, re.I
                 ):
                     pieces.append(html.escape(text[cursor:match.start()]))
-                    x, y = int(match.group(1)), int(match.group(2))
-                    target = f"{x},{y}"
+                    target = normalize_coordinate_pair(*match.groups())
                     pieces.append(
-                        f'<a href="travel-copy:{target}" '
-                        f'style="color:{PALETTE["TEXT_SOFT"]};'
-                        f'text-decoration:underline;">Zaap [{target}]</a>'
+                        entity_link_markup(match.group(), "position",
+                                           f"travel-copy:{target}", PALETTE)
+                        if target is not None else html.escape(match.group())
                     )
                     cursor = match.end()
                 pieces.append(html.escape(text[cursor:]))
@@ -2379,7 +2408,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         if not prerequisites:
             return self._render_source_global_materials()
         else:
-            for card in self.service.cards:
+            for source_index, card in enumerate(self.service.cards):
                 source = card.get("manual_runtime_metadata") or {}
                 step = source.get("source_step") if isinstance(source, dict) else None
                 actions = step.get("actions") if isinstance(step, dict) else None
@@ -2397,11 +2426,12 @@ class SharedGuideManualView(GuideUltimeManualView):
                         raise ValueError("Invalid prerequisite block index")
                     block = blocks[index]
                     if block["type"] in {"paragraph", "heading"}:
-                        rows.append({"kind": "prerequisite", "runs": block["runs"]})
+                        rows.append({"kind": "prerequisite", "runs": block["runs"],
+                                     "source_index": source_index})
                     elif block["type"] == "checklist":
                         for item in block["items"]:
                             rows.append({
-                                "kind": "prerequisite",
+                                "kind": "prerequisite", "source_index": source_index,
                                 "runs": item.get("runs") or [
                                     {"text": item["text"], "role": "plain"},
                                 ],
@@ -2409,7 +2439,7 @@ class SharedGuideManualView(GuideUltimeManualView):
                     else:
                         raise ValueError("Unsupported prerequisite source block")
                 for lead in leads:
-                    rows.append({"kind": "prerequisite", "runs": [{
+                    rows.append({"kind": "prerequisite", "source_index": source_index, "runs": [{
                         "text": lead["prefix"].rstrip(" ,:"),
                         "role": "plain",
                     }]})
@@ -2434,7 +2464,10 @@ class SharedGuideManualView(GuideUltimeManualView):
                 heading.setObjectName("GuidePreparationSourceContext")
                 heading.setTextFormat(Qt.RichText)
                 heading.setTextInteractionFlags(Qt.TextBrowserInteraction)
-                heading.setOpenExternalLinks(True)
+                heading.setOpenExternalLinks(False)
+                heading.linkActivated.connect(
+                    lambda href, index=item["source_index"]: self._open_source_requirement_link(href, index)
+                )
                 heading.setWordWrap(True)
                 heading.setText(SharedGuideManualCard._source_rich_markup(runs))
                 self.preparation_rows_layout.addWidget(heading)
@@ -2452,7 +2485,10 @@ class SharedGuideManualView(GuideUltimeManualView):
             label.setObjectName("GuideManualLine")
             label.setTextFormat(Qt.RichText)
             label.setTextInteractionFlags(Qt.TextBrowserInteraction)
-            label.setOpenExternalLinks(True)
+            label.setOpenExternalLinks(False)
+            label.linkActivated.connect(
+                lambda href, index=item["source_index"]: self._open_source_requirement_link(href, index)
+            )
             label.setWordWrap(True)
             label.setText(SharedGuideManualCard._source_rich_markup(runs))
             layout.addWidget(label)
@@ -2460,6 +2496,22 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._append_preparation_more(len(rows) - self._preparation_visible_limit)
         self.preparation_rows_layout.addStretch(1)
         return True
+
+    def _open_source_requirement_link(self, href: str, source_index: int) -> None:
+        if not 0 <= source_index < len(self.service.cards):
+            return
+        match = re.fullmatch(r"atlas-entity:(quest|monster|boss):([1-9]\d{0,9})", href)
+        if match and int(match.group(2)) <= 2**31 - 1:
+            kind, entity_id = match.group(1), int(match.group(2))
+            if kind == "quest":
+                card = self.service.cards[source_index]
+                self._open_quest_from_card(
+                    entity_id, str(card.get("manual_stage_id") or ""), source_index,
+                )
+            else:
+                self._open_entity_from_card(kind, entity_id)
+            return
+        _GuideContinuousSourcePage._open_source_link(href)
 
     def _render_imported_source_prerequisites(self) -> bool:
         """Compatibility entrypoint for all existing shared Guide callers."""

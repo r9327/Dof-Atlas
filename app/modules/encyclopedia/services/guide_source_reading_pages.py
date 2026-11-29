@@ -94,7 +94,7 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
         rows = sections.get("now", ()) if isinstance(sections, dict) else ()
         if not isinstance(rows, (tuple, list)):
             raise ValueError("Invalid authored preview actions")
-        for row in rows:
+        for source_action_index, row in enumerate(rows):
             if not isinstance(row, dict):
                 raise ValueError("Invalid authored preview action")
             text = str(row.get("text") or "").strip()
@@ -114,6 +114,7 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
             result.append({
                 "source_index": source_index,
                 "source_step_id": str(card["source_step_id"]),
+                "source_action_index": source_action_index,
                 "block": {"type": "paragraph", "runs": runs},
             })
     return tuple(result)

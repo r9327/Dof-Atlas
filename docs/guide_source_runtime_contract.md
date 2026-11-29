@@ -148,6 +148,12 @@ source JSON after the producer has established rights and provenance.
   lowercase SHA-256). The image format and hash are checked before projection.
 - Inline colored runs use the one `app.ui.entity_link_roles` Dev UI palette
   (plain, npc, quest, position, item, equipment, monster, boss, warning).
+  Explicit positive source IDs route monster/boss/Quest links to the existing
+  Atlas navigator; item/equipment links copy the authored name. Both classic
+  and explicit Zaap coordinates copy only /travel. Unresolved links retain
+  their authored HTTPS destination; the source JSON is never rewritten.
+  Returning from a review to Home evicts its source cards, cached pages and
+  temporary preparation widgets.
   Explicit external source links must use HTTPS; no remote image download,
   arbitrary HTML, CSS, JavaScript, path traversal or unknown widget is accepted.
 - Every original action keeps its `action_id`, text, coordinates, exact JSON

@@ -421,6 +421,51 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             action,
         )
 
+    def test_rich_typed_links_use_local_entities_and_classic_copy(self):
+        runs = [
+            {"text": "Aller en [ -5, 2 ] puis "},
+            {"text": "Objet fictif", "role": "item", "entity_id": 44,
+             "href": "https://example.org/item/44"},
+            {"text": "Monstre fictif", "role": "monster", "entity_id": 44},
+            {"text": "Boss fictif", "role": "boss", "entity_id": 45},
+            {"text": "Quête fictive", "role": "quest", "entity_id": 44},
+            {"text": "Référence non identifiée", "role": "quest",
+             "href": "https://example.org/quest"},
+        ]
+        from copy import deepcopy
+        before = deepcopy(runs)
+        markup = SharedGuideManualCard._source_rich_markup(runs)
+        for href in ("travel-copy:-5,2", "item-copy:Objet%20fictif",
+                     "atlas-entity:monster:44", "atlas-entity:boss:45",
+                     "atlas-entity:quest:44", "https://example.org/quest"):
+            self.assertIn(f'href="{href}"', markup)
+        self.assertEqual(runs, before)
+
+        source = project_authorized_guide({
+            "guide_id": "typed-link-fixture", "title": "Fixture",
+            "steps": [{"source_step_id": "first", "title": "Fixture",
+                       "actions": [{"action_id": "a", "kind": "quest",
+                                    "text": "".join(run["text"] for run in runs),
+                                    "rich_blocks": [{"type": "paragraph", "runs": runs}]}]}],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=source,
+        )
+        card = SharedGuideManualCard(service, "character:1", service.cards[0], 0)
+        self.addCleanup(card.deleteLater)
+        entities, quests = [], []
+        card.entityRequested.connect(lambda *args: entities.append(args))
+        card.questRequested.connect(lambda *args: quests.append(args))
+        card._copy_link_target("atlas-entity:monster:44")
+        card._copy_link_target("atlas-entity:boss:45")
+        card._copy_link_target("atlas-entity:quest:44")
+        self.assertEqual(entities, [("monster", 44), ("boss", 45)])
+        self.assertEqual(quests, [(44, service.cards[0]["manual_stage_id"], 0)])
+        card._copy_link_target("travel-copy:-5,2")
+        self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")
+        card._copy_link_target("item-copy:Objet%20fictif")
+        self.assertEqual(QApplication.clipboard().text(), "Objet fictif")
+
     def test_authorized_rich_steps_use_one_source_identity_per_validation(self):
         route = project_authorized_guide({
             "guide_id": "fictional-rich-validation", "title": "Fixture",

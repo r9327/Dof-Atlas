@@ -118,6 +118,9 @@ class GanymedeGuideShell(SharedGuideManualView):
 
     def _guide_button_clicked(self) -> None:
         if self._inspection_active:
+            # Returning Home releases the candidate payload, not just its view.
+            if self._listing is not None:
+                self.set_listing(self._listing, artwork=self.guide_icon_label.pixmap())
             self.backToGuidesRequested.emit()
             return
         super()._guide_button_clicked()
@@ -198,12 +201,13 @@ class GanymedeGuideShell(SharedGuideManualView):
             self._preparation_loaded = False
             self._preparation_preview = ()
             self._preparation_needs = ()
+            self.service.cards = ()
+            self._clear_preparation_rows()
             for tab in self.preparation_tab_group.buttons():
                 if tab.property("tabKey") == "À préparer":
                     tab.setChecked(True)
                     break
             self._preparation_tab_changed("À préparer")
-            self.service.cards = ()
             # Clear previous source titles even when the summary drawer is closed.
             self.reading_header.set_summary_position(-1)
             self.reading_header._refresh_summary_rows()
