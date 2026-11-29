@@ -26,12 +26,12 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
         # Cannot prove a single item and quantity from one mixed source
         # paragraph: preserve the authored phrase, but do not count it.
         return {"kind": "context", "runs": runs}
-    full_text = "".join(str(r["text"]) for r in runs)
     item_name = str(typed[0]["text"]).strip()
     if not item_name:
         raise ValueError("Source typed object has empty display identity")
-    prefix = full_text.split(item_name, 1)[0]
-    quantity = _QUANTITY_PREFIX.match(prefix)
+    prefix = "".join(str(r["text"]) for r in runs[:runs.index(typed[0])])
+    # An alternative or qualified prefix is not a proven exact amount.
+    quantity = _QUANTITY_PREFIX.fullmatch(prefix)
     return {
         "kind": next(iter(kinds)),
         "name": item_name,
