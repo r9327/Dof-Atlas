@@ -12,8 +12,8 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.parse import unquote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 from app.constants import DATA_DIR
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
@@ -28,11 +28,40 @@ MAX_PAGE_BYTES = 4 * 1024 * 1024
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 
 
-def _download(url: str, limit: int) -> bytes:
+def _validate_live_media_url(url: str) -> str:
+    """Only exact authored image paths on the public source origin."""
     parts = urlsplit(url)
-    if parts.scheme != "https" or parts.hostname != "ganymede-app.com" or parts.username:
-        raise ValueError("Unapproved live diagnostic source host")
-    with urlopen(Request(url, headers={
+    decoded = unquote(parts.path)
+    segments = decoded.split("/")
+    if (parts.scheme != "https" or parts.hostname != "ganymede-app.com"
+            or parts.username is not None or parts.password is not None
+            or parts.port not in (None, 443)
+            or not decoded.startswith("/") or "//" in decoded
+            or any(part in {".", ".."} for part in segments)
+            or "\\" in decoded or "%" in decoded
+            or any(ord(char) < 32 or ord(char) == 127 for char in decoded)
+            or not decoded.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
+            or parts.query or parts.fragment):
+        raise ValueError(
+            "Unapproved authored image URL in source: "
+            f"host={parts.hostname!r}, "
+            f"extension={Path(parts.path).suffix.lower()[:12]!r}, "
+            f"query={bool(parts.query)}, fragment={bool(parts.fragment)}"
+        )
+    return url
+
+
+class _NoMediaRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Live authored media redirect is not allowed")
+
+
+def _download(url: str, limit: int) -> bytes:
+    # Validate again immediately before I/O. Do not follow a CDN or any
+    # redirected location; the browser-authored URL is the exact authority.
+    _validate_live_media_url(url)
+    opener = build_opener(_NoMediaRedirect())
+    with opener.open(Request(url, headers={
         "User-Agent": "DOFUS-ATLAS-Cawotte-read-only-probe/1.0",
         "Accept": "text/html,image/webp,image/png,image/jpeg",
         "Accept-Language": "en-US,en;q=0.8",
@@ -386,22 +415,7 @@ def _guide_image_urls(html: str) -> set[str]:
             if raw.startswith("data:"):
                 _media(node, {})  # Validate embedded bytes; no HTTP request.
                 continue
-            src = _source_media_url(raw)
-            parts = urlsplit(src)
-            if (parts.hostname != "ganymede-app.com"
-                    or parts.port not in (None, 443)
-                    or not parts.path.startswith("/storage/guides/")
-                    or not parts.path.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
-                    or parts.query or parts.fragment):
-                # Report only the URL classification, never author text,
-                # image bytes, query values or a complete source URL.
-                raise ValueError(
-                    "Unapproved authored image URL in source: "
-                    f"host={parts.hostname!r}, "
-                    f"approved_path={parts.path.startswith('/storage/guides/')}, "
-                    f"extension={Path(parts.path).suffix.lower()[:12]!r}, "
-                    f"query={bool(parts.query)}, fragment={bool(parts.fragment)}"
-                )
+            src = _validate_live_media_url(_source_media_url(raw))
             found.add(src)
     return found
 
@@ -423,6 +437,25 @@ class LiveMediaInventoryContractTests(unittest.TestCase):
         self.assertEqual(_guide_image_urls(html), {
             "https://ganymede-app.com/storage/guides/example.png",
         })
+
+    def test_other_same_origin_authored_image_paths_are_supported(self):
+        self.assertEqual(_guide_image_urls(self._html(
+            '<p><img src="/assets/fixture.png"></p>'
+        )), {"https://ganymede-app.com/assets/fixture.png"})
+
+    def test_image_path_traversal_queries_and_non_image_paths_are_blocked(self):
+        for url in (
+            "https://ganymede-app.com/assets/../secret.png",
+            "https://ganymede-app.com/assets/%2e%2e/secret.png",
+            "https://ganymede-app.com/assets/%252e%252e/secret.png",
+            "https://ganymede-app.com/assets/fixture.png?token=secret",
+            "https://ganymede-app.com:444/assets/fixture.png",
+            "https://ganymede-app.com/assets/not-an-image",
+        ):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                _validate_live_media_url(url)
+        with self.assertRaisesRegex(ValueError, "redirect"):
+            _NoMediaRedirect().redirect_request(None, None, 302, "", {}, "https://example.org/x.png")
 
     def test_unapproved_real_media_remains_blocked_with_safe_diagnostic(self):
         html = self._html('<p><img src="https://example.org/photo.png?token=secret"></p>')
