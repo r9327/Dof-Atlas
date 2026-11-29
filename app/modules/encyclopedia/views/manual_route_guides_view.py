@@ -312,8 +312,12 @@ class ManualRouteGuidesView(_BaseGuidesView):
         self._catalog_manual_views[guide_id] = view
         return view
 
-    def show_home(self) -> None:
+    def release_source_runtime(self) -> None:
+        """Retire source readers before their enclosing Encyclopedia is evicted."""
         self._release_imported_source_readers()
+
+    def show_home(self) -> None:
+        self.release_source_runtime()
         super().show_home()
 
     def select_guide(self, guide_id: str) -> bool:

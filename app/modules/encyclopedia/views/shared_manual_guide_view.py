@@ -3209,16 +3209,22 @@ class SharedGuideManualView(GuideUltimeManualView):
         chars = max(24, width // font_width)
         bucket = max(24, int(chars // 8) * 8)
         key = (id(cards), len(cards), bucket)
-        if getattr(self, "_source_pages_cache_key", None) != key:
+        previous = getattr(self, "_source_pages_cache_key", None)
+        if previous != key:
+            # A width-only reflow cannot change the authored blocks. Reuse
+            # the existing detached projection instead of cloning every rich
+            # block (including embedded media) on each resize bucket.
+            if previous is not None and previous[:2] == key[:2]:
+                blocks = tuple(entry for page in self._source_pages_cache for entry in page)
+            else:
+                blocks = (
+                    review_candidate_reading_blocks(cards)
+                    if not self._is_imported_source_guide()
+                    else authored_reading_blocks(cards)
+                )
+            pages = paginate_authored_blocks(blocks, chars_per_line=bucket)
+            self._source_pages_cache = pages
             self._source_pages_cache_key = key
-            blocks = (
-                review_candidate_reading_blocks(cards)
-                if not self._is_imported_source_guide()
-                else authored_reading_blocks(cards)
-            )
-            self._source_pages_cache = paginate_authored_blocks(
-                blocks, chars_per_line=bucket,
-            )
         return self._source_pages_cache
 
     def _source_current_page_number(self, pages=None) -> int:

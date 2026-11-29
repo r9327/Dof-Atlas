@@ -638,6 +638,9 @@ class EncyclopediaPage(QWidget):
             release = getattr(self.quest_page, "release_runtime", None)
             if callable(release):
                 release()
+        release_source = getattr(self.guides_view, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         # Workers hold only data and their captured cancellation event.
         # Any already queued result is discarded by the retired receiver.
         self._quest_load_queue = Queue(maxsize=1)
@@ -1422,6 +1425,9 @@ class EncyclopediaPage(QWidget):
             return current
 
         search_text = str(getattr(current, "search_text", "") or "")
+        release_source = getattr(current, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         view = guides_view_type(
             self.status_callback,
             provider=self.service.guide_provider,
@@ -1472,6 +1478,9 @@ class EncyclopediaPage(QWidget):
         if previous is None or isinstance(previous, _resolve_guide_catalog_view_type()):
             return
         search_text = str(getattr(previous, "search_text", "") or "")
+        release_source = getattr(previous, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         self.guides_view = None
         catalog = self.ensure_guides_view()
         # Returning from an already-hydrated rich Guide must not expose a

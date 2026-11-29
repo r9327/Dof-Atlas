@@ -270,13 +270,50 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             self.approved = True
             self.assertTrue(reader.select_guide(guide_id))
             self.assertEqual(factory_calls, ["selected"])
-            reader.show_home()
+            old_service = reader._loaded_imported_source_services[guide_id]
+            old_card = old_service.cards[0]
+            shell.release_runtime()
             self.assertNotIn(guide_id, reader._loaded_imported_source_services)
+            self.assertFalse(old_service.can_write_progress())
+            old_service.set_page_checked("character:1", old_card, 0, True)
             self.assertFalse(self.progress_path.exists())
+            shell.release_runtime()  # Idempotent when the Qt owner closes.
+            self.assertEqual(factory_calls, ["selected"])
         finally:
             shell.close()
             shell.deleteLater()
             QApplication.processEvents()
+
+    def test_hibernation_retires_source_service_before_deferred_widget_deletion(self):
+        from app.modules.encyclopedia.views.memory_bound_encyclopedia_page import (
+            MemoryBoundEncyclopediaPage,
+        )
+        from app.modules.encyclopedia.constants import GUIDES_TAB
+        key = "source_guide:fictional-hibernate"
+        self.view._imported_source_factories[key] = lambda: ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress,
+            route=_source_route("fictional-hibernate"),
+        )
+        self.approved = True
+        self.assertTrue(self.view.select_guide(key))
+        old_service = self.view._loaded_imported_source_services[key]
+        old_card = old_service.cards[0]
+        # Exercise the production hibernation method with the actual reader;
+        # isolate only the Qt tab replacement and unrelated provider I/O.
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        owner = SimpleNamespace(
+            _guide_runtime_ready=True, guides_view=self.view,
+            _replace_with_lazy_slot=Mock(), service=None,
+        )
+        MemoryBoundEncyclopediaPage._hibernate_guides(owner)
+        owner._replace_with_lazy_slot.assert_called_once_with(GUIDES_TAB, self.view)
+        self.assertEqual(owner._memory_restore_guide_id, key)
+        self.assertIsNone(owner.guides_view)
+        self.assertFalse(old_service.can_write_progress())
+        self.assertNotIn(key, self.view._loaded_imported_source_services)
+        old_service.set_page_checked("character:1", old_card, 0, True)
+        self.assertFalse(self.progress_path.exists())
 
     def test_missing_registry_and_untrusted_registration_never_select_source(self):
         with self.assertRaisesRegex(ValueError, "independent authorizer"):

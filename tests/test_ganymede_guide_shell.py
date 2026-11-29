@@ -319,6 +319,21 @@ class GanymedeGuideShellTests(unittest.TestCase):
                          authored_reading_blocks(shell.service.cards))
         self.assertTrue(shell._is_continuous_source_reading())
         self.assertTrue(shell._is_imported_source_guide())
+        # Force a different width bucket without rebuilding immutable source
+        # blocks. A replaced route still invalidates the projection normally.
+        from unittest.mock import patch
+        original_key = shell._source_pages_cache_key
+        self.assertIsNotNone(original_key)
+        shell._source_pages_cache_key = (
+            original_key[0], original_key[1], original_key[2] + 8,
+        )
+        with patch(
+            "app.modules.encyclopedia.services.guide_source_reading_pages.authored_reading_blocks",
+            side_effect=AssertionError("width-only reflow must reuse source blocks"),
+        ):
+            reflowed = shell._source_reading_pages()
+        self.assertEqual(tuple(row for pg in reflowed for row in pg),
+                         authored_reading_blocks(shell.service.cards))
         self.assertEqual(shell.rendered_card_count, 1)
         self.assertEqual(shell.validation_layout.count(), 0)
         self.assertTrue(shell.validation_host.isHidden())
@@ -429,6 +444,25 @@ class GanymedeGuideShellTests(unittest.TestCase):
             1,
         )
         self.assertEqual(shell.validation_layout.count(), 0)
+
+    def test_catalogue_release_discards_preview_payload_synchronously(self) -> None:
+        catalog = GuideCatalogView(
+            lambda _message: None, provider=object(),
+            quest_progress_path=Path("unused_release_preview.json"), defer_runtime=True,
+        )
+        self.addCleanup(catalog.deleteLater)
+        listings = load_ganymede_listings()
+        catalog.ganymede_listings = listings
+        catalog._ganymede_by_id = {row.source_id: row for row in listings}
+        self.assertTrue(catalog.open_ganymede_container(2205, review_steps=True))
+        shell = catalog._ganymede_shell
+        self.assertTrue(shell.service.cards)
+        catalog.release_source_runtime()
+        self.assertEqual(shell.service.cards, ())
+        self.assertEqual(shell._source_pages_cache, ())
+        self.assertEqual(shell.rendered_card_count, 0)
+        catalog.release_source_runtime()
+        self.assertFalse(shell.page_jump.isEnabled())
 
     def test_catalogue_reuses_one_preview_and_does_not_dispatch_guide(self) -> None:
         catalog = GuideCatalogView(

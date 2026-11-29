@@ -351,6 +351,14 @@ class GuideCatalogView(QWidget):
         self.layout().addWidget(panel, 1)
         back.setFocus()
 
+    def release_source_runtime(self) -> None:
+        """Evict the read-only source payload before the catalogue is disposed."""
+        shell = self._ganymede_shell
+        if shell is not None:
+            listing = shell._listing
+            if listing is not None:
+                shell.set_listing(listing, artwork=shell.guide_icon_label.pixmap())
+
     def _close_pending_guide(self) -> None:
         panel = self._pending_guide_container
         if panel is not None:
