@@ -105,10 +105,12 @@ jobs:
           assert catalog.pages.currentWidget() is shell
           assert shell._listing.source_id == 2205
           assert shell.guide_title_label.text() == "Dofus Cawotte"
-          # The shared reader owns only global + preparation progress.
-          assert len(shell.findChildren(QProgressBar)) == 2
+          # The shared reader owns global, preparation and summary progress.
+          assert len(shell.findChildren(QProgressBar)) == 3
           assert not hasattr(shell, "route_bar")
-          assert not hasattr(shell, "summary_button")
+          assert shell.summary_button is shell.reading_header.summary_button
+          assert shell.summary_button.isEnabled()
+          assert shell.reading_header.summary_panel.count() == 0
           assert shell.findChild(QFrame, "GuideSummaryPanel") is None
           assert all(not bar.isEnabled() for bar in shell.findChildren(QProgressBar))
           assert shell.sheet_title_label.text() == "Parcours"
@@ -162,6 +164,17 @@ jobs:
           shell.global_details_button.click()
           app.processEvents()
           assert shell.global_details_panel.isVisibleTo(shell)
+          shell.summary_button.click()
+          app.processEvents()
+          summary = shell.reading_header.summary_panel
+          assert summary.isVisibleTo(shell)
+          assert summary.count() == len(shell.service.cards)
+          assert summary.item(0).text().startswith("1. ")
+          summary_shot = Path("artifacts/screenshots/ganymede-cawotte-summary-qt.png")
+          assert backdrop.grab().save(str(summary_shot), "PNG")
+          shell.summary_button.click()
+          app.processEvents()
+          assert not summary.isVisibleTo(shell)
           shell.preparation_button.click()
           app.processEvents()
           assert shell._preparation_tab == "Prérequis"
@@ -198,7 +211,7 @@ jobs:
           app.processEvents()
           assert shell.page_jump.value() == 3
           assert shell._review_end_index > first_end
-          # X/X now replaces the deleted Sommaire for adaptive reading pages.
+          # X/X selects an adaptive reading page independently of the summary.
           chosen = min(10, page_count)
           shell.page_jump.setValue(chosen)
           app.processEvents()
@@ -231,7 +244,10 @@ jobs:
           assert catalog._ganymede_shell is shell
           assert shell.service.cards == ()
           assert not shell.page_jump.isEnabled()
-          assert len(shell.findChildren(QProgressBar)) == 2
+          assert len(shell.findChildren(QProgressBar)) == 3
+          assert not shell.summary_button.isEnabled()
+          assert not shell.reading_header.summary_bar.isEnabled()
+          assert shell.reading_header.summary_panel.count() == 0
           other_shot = Path("artifacts/screenshots/ganymede-shared-empty-container-qt.png")
           assert backdrop.grab().save(str(other_shot), "PNG")
           backdrop.close()
