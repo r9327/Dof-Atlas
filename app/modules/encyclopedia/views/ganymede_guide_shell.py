@@ -138,8 +138,7 @@ class GanymedeGuideShell(SharedGuideManualView):
         self.service.cards = cawotte_review_cards()
         self._inspection_active = True
         self.service.guide_title = "Dofus Cawotte"
-        self.guide_title_label.setText(self.service.guide_title)
-        self.guide_title_label.setToolTip(self.service.guide_title)
+        self.reading_header.set_guide_title(self.service.guide_title)
         self.view_index = 0
         self.active_index = 0
         self._review_end_index = 0
@@ -180,11 +179,6 @@ class GanymedeGuideShell(SharedGuideManualView):
             # A direct jump selects a source step, not a fabricated page ID.
             self._review_history.clear()
         super()._show_index(index)
-
-    def navigate_relative(self, delta: int) -> None:
-        # Précédent/Suivant always moves one active step, even when more
-        # steps are visible below in the same scrollable reading viewport.
-        super().navigate_relative(delta)
 
     def _render_window(self, *, reset_scroll: bool = False) -> None:
         # All 95 source containers use the shared reading/page composition.
@@ -286,8 +280,7 @@ class GanymedeGuideShell(SharedGuideManualView):
         self._source_prerequisites_defaulted = False
         self._listing = listing
         self.service.guide_title = listing.title
-        self.guide_title_label.setText(listing.title)
-        self.guide_title_label.setToolTip(listing.title)
+        self.reading_header.set_guide_title(listing.title)
         # Use the Home card's own artwork, never a mismatched Dofus icon.
         if artwork is not None and not artwork.isNull():
             pixmap = artwork.scaled(QSize(32, 32), Qt.KeepAspectRatio, Qt.SmoothTransformation)

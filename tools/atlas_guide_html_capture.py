@@ -444,7 +444,22 @@ def _prerequisite_block_indexes(
             if (has_quest and _PRIOR_QUESTS.search(content)
                     and index + 1 < len(blocks)
                     and blocks[index + 1]["type"] == "checklist"):
-                result.append(index + 1)
+                # Move a complete checklist only when every authored entry
+                # is an explicitly identified prerequisite quest. Mixed
+                # gameplay checklists must remain visible in the route.
+                quest_ids = {g.get("quest_id") for g in gates
+                             if g.get("source_kind") == "quest_prerequisite"}
+                entries = blocks[index + 1]["items"]
+                def is_prerequisite_entry(entry: dict[str, Any]) -> bool:
+                    runs = entry.get("runs", ())
+                    linked = [r for r in runs if r.get("role") == "quest"]
+                    return (len(linked) == 1
+                            and linked[0].get("entity_id") in quest_ids
+                            and not any(r.get("role") in {
+                                "monster", "boss", "npc", "item", "equipment", "position"
+                            } for r in runs))
+                if entries and all(is_prerequisite_entry(entry) for entry in entries):
+                    result.append(index + 1)
     return sorted(set(result))
 
 
@@ -498,7 +513,16 @@ def _source_explicit_material_indexes(
                 if following["type"] in {"paragraph", "heading"} else
                 " ".join(item["text"] for item in following["items"])
             )
-            if _SOURCE_MATERIALS_END.match(prose):
+            # A combat, NPC or travel instruction is route content, even
+            # when the author omitted an explicit "Ensuite" transition.
+            runs = (
+                following["runs"] if following["type"] in {"paragraph", "heading"}
+                else [run for item in following["items"] for run in item.get("runs", ())]
+            )
+            if (_SOURCE_MATERIALS_END.match(prose)
+                    or re.match(r"^\s*(?:parlez\b|combattez\b|affrontez\b|tuez\b|vainquez\b|talk\b|fight\b|defeat\b)", prose, re.I)
+                    or any(run.get("role") in {"monster", "boss", "npc", "position"}
+                           for run in runs)):
                 break
             end += 1
         # The author must actually reference an item/equipment. Otherwise a

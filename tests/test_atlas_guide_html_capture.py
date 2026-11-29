@@ -465,6 +465,34 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                  "steps": [step]}
         assert_source_fidelity(guide, project_authorized_guide(guide))
 
+    def test_combat_after_materials_without_transition_stays_in_route(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>Prévoyez les ressources suivantes :</p>
+        <p>2 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span></p>
+        <p>Affrontez <span data-type="custom-tag" type="monster" dofusdbid="44">Monstre</span>.</p>
+        <p>Parlez au PNJ.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1])
+        self.assertNotIn("prerequisites", step)
+        self.assertEqual(len(step["actions"][0]["rich_blocks"]), 4)
+
+    def test_mixed_prerequisite_checklist_keeps_combat_in_route(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devriez avoir fait le guide <a href="/guides/3">
+        <span data-type="guide-step" guideid="3">Guide</span></a>
+        et particulièrement les quêtes suivantes :</p>
+        <ul data-type="taskList">
+        <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+        dofusdbid="827">Quête préalable</span></p></li>
+        <li data-checked="false"><p>Affrontez <span data-type="custom-tag"
+        type="monster" dofusdbid="827">Monstre</span></p></li>
+        </ul><p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+        self.assertEqual([g.get("quest_id") for g in step["prerequisites"]], [None, 827])
+        self.assertEqual(len(step["actions"][0]["rich_blocks"][1]["items"]), 2)
+
     def test_source_materials_without_typed_link_stay_in_route(self):
         html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">

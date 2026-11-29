@@ -28,6 +28,15 @@ def _class_methods(path: Path, class_name: str) -> set[str]:
 
 
 class SharedGuideSingleRendererContractTests(unittest.TestCase):
+    def test_shared_reader_has_one_resize_handler_and_shell_inherits_navigation(self) -> None:
+        tree = ast.parse(SHARED.read_text(encoding="utf-8"))
+        reader = next(node for node in tree.body
+                      if isinstance(node, ast.ClassDef) and node.name == "SharedGuideManualView")
+        methods = [node.name for node in reader.body if isinstance(node, ast.FunctionDef)]
+        self.assertEqual(methods.count("resizeEvent"), 1)
+        shell_methods = _class_methods(VIEWS / "ganymede_guide_shell.py", "GanymedeGuideShell")
+        self.assertNotIn("navigate_relative", shell_methods)
+
     def test_only_shared_guide_classes_own_visual_composition(self) -> None:
         legacy_view = _class_methods(LEGACY, "GuideUltimeManualView")
         legacy_card = _class_methods(LEGACY, "GuideUltimeManualCard")

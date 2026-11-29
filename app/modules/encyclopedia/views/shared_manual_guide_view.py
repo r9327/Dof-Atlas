@@ -1775,11 +1775,6 @@ class SharedGuideManualView(GuideUltimeManualView):
             "Choisir les identités stables utilisées par la progression et les déplacements."
         )
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
-        super().resizeEvent(event)
-        if hasattr(self, "participants_button"):
-            self._sync_compact_action_labels()
-
     def _participant_source_signature(self) -> tuple[object, ...]:
         from app.pages.quest_character_cache import quest_character_source_signature
 
