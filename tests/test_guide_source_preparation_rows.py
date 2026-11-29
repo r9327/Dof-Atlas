@@ -164,5 +164,37 @@ class SourceMaterialDisplayTests(unittest.TestCase):
                 self.assertEqual(authored_material_rows([card])[0]["quantity"], expected)
 
 
+    def test_optional_materials_never_become_required_quantities(self):
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            global_source_material_rows,
+        )
+        def block(item_id, suffix, quantity=2):
+            entity = {"text": "Objet", "role": "item"}
+            if item_id is not None:
+                entity["entity_id"] = item_id
+            return {"type": "paragraph", "runs": [
+                {"text": f"{quantity} ", "role": "plain"},
+                entity, {"text": suffix, "role": "plain"},
+            ]}
+        blocks = [
+            block(44, " (facultatif)"),
+            block(55, " (if you want)"),
+            block(None, " (optional)"),
+            block(66, " (optionnel)", 8),
+            block(66, "", 3),
+        ]
+        card = {"manual_preparation_block_indexes": list(range(len(blocks))),
+                "manual_runtime_metadata": {
+                    "source_step": {"actions": [{"rich_blocks": blocks}]}
+                }}
+        rows = global_source_material_rows([card])
+        self.assertEqual(
+            [(row["item_id"], row["quantity"], row["verified_quantity"], row["optional"])
+             for row in rows],
+            [(44, None, False, True), (55, None, False, True),
+             (66, 3, True, False), (None, None, False, True)],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

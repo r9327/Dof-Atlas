@@ -724,7 +724,7 @@ def inspect_saved_capture(
         guide_id, count, pages = (
             guide.get("guide_id"), guide.get("expected_steps"), guide.get("pages"),
         )
-        media_files = guide.get("media_files") or {}
+        media_files = guide.get("media_files", {})
         if (not isinstance(guide_id, str) or not guide_id.strip()
                 or guide_id in seen_guides or type(count) is not int or count < 1
                 or not isinstance(pages, list) or not pages
@@ -802,6 +802,13 @@ def inspect_saved_capture(
                 "unresolved_entities": sum(row["status"] != "MATCHED" for row in entity_checks)}
                if entity_lookups is not None else {}),
         })
+    if manifest.get("complete_inventory") is True:
+        step_count = sum(guide["steps"] for guide in report)
+        if len(report) != 95 or step_count != 7705:
+            raise SourceCaptureError(
+                f"full inventory incomplete: {len(report)}/95 guides, "
+                f"{step_count}/7705 steps"
+            )
     return {
         "status": "INVENTORY_ONLY_NOT_CERTIFIED",
         "guides": report,
@@ -833,8 +840,11 @@ def convert_manifest(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
             raise SourceCaptureError(f"duplicate guide ID: {guide_id}")
         seen_guides.add(guide_id)
         assets: dict[str, Path] = {}
-        for url, filename in (guide.get("media_files") or {}).items():
-            if not url.startswith("https://"):
+        media_files = guide.get("media_files", {})
+        if not isinstance(media_files, dict):
+            raise SourceCaptureError("media_files must be a URL-to-file mapping")
+        for url, filename in media_files.items():
+            if not isinstance(url, str) or not url.startswith("https://"):
                 raise SourceCaptureError("media URL must be HTTPS")
             assets[url] = _within(root, filename)
         steps: list[dict[str, Any]] = []
@@ -883,7 +893,10 @@ def _within(root: Path, filename: Any) -> Path:
     if relative.is_absolute() or ".." in relative.parts:
         raise SourceCaptureError("capture path escapes manifest directory")
     target = root / relative
-    if any(path.is_symlink() for path in (target, *tuple(target.parents)[:len(relative.parts)])):
+    if any(
+        path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+        for path in (target, *tuple(target.parents)[:len(relative.parts)])
+    ):
         raise SourceCaptureError("linked capture path is not supported")
     return target
 

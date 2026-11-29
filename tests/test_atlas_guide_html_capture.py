@@ -302,6 +302,21 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(len(inventory["guides"][0]["required_media_urls"]), 1)
         self.assertEqual(len(convert_manifest(self.manifest, root=self.root)["guides"][0]["steps"]), 2)
 
+    def test_inventory_only_enforces_declared_complete_collection(self):
+        self.manifest["complete_inventory"] = True
+        for operation in (inspect_saved_capture, convert_manifest):
+            with self.subTest(operation=operation.__name__):
+                with self.assertRaisesRegex(SourceCaptureError, "full inventory incomplete"):
+                    operation(self.manifest, root=self.root)
+
+    def test_malformed_media_map_blocks_inventory_and_conversion(self):
+        for value in ([], "", 0, None):
+            self.manifest["guides"][0]["media_files"] = value
+            for operation in (inspect_saved_capture, convert_manifest):
+                with self.subTest(value=value, operation=operation.__name__):
+                    with self.assertRaises(SourceCaptureError):
+                        operation(self.manifest, root=self.root)
+
     def test_saved_source_inventory_rejects_missing_pages_and_unverified_rights(self):
         self.manifest["guides"][0]["pages"] = ["two.html", "one.html"]
         with self.assertRaisesRegex(SourceCaptureError, "missing/duplicate/reordered"):

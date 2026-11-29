@@ -77,7 +77,7 @@ def authored_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
 
 _OPTIONAL_WORDS = re.compile(
     r"(?:\b(?:facultatif|facultative|optionnel|optionnelle|optional)\b"
-    r"|\bsi vous (?:souhaitez|voulez)\b)", re.I,
+    r"|\bsi vous (?:souhaitez|voulez)\b|\bif you (?:want|wish)\b)", re.I,
 )
 
 
@@ -94,17 +94,17 @@ def global_source_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
     for row in original:
         if row["kind"] == "context":
             continue  # Source headings/Quest titles belong in the author text.
+        optional = bool(_OPTIONAL_WORDS.search(
+            "".join(str(run["text"]) for run in row["runs"])
+        ))
         item_id = row.get("item_id")
         if type(item_id) is not int or item_id <= 0:
             untyped.append({
                 "item_id": None, "kind": row["kind"], "name": row["name"],
                 "quantity": None, "verified_quantity": False,
-                "optional": False,
+                "optional": optional,
             })
             continue
-        optional = bool(_OPTIONAL_WORDS.search(
-            "".join(str(run["text"]) for run in row["runs"])
-        ))
         if item_id not in grouped:
             grouped[item_id] = {
                 "item_id": item_id, "kind": row["kind"],
@@ -123,9 +123,11 @@ def global_source_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
             elif current["verified_quantity"]:
                 current["quantity"] += row["quantity"]
     return tuple(
-        {**entry, "quantity": (
-            entry["quantity"] if entry["verified_quantity"] and not entry["optional"]
-            else None
-        )}
+        {**entry,
+         "verified_quantity": entry["verified_quantity"] and not entry["optional"],
+         "quantity": (
+             entry["quantity"] if entry["verified_quantity"] and not entry["optional"]
+             else None
+         )}
         for entry in grouped.values()
     ) + tuple(untyped)
