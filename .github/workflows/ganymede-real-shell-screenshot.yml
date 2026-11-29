@@ -122,7 +122,7 @@ jobs:
           first_card = shell.cards_layout.itemAt(0).widget()
           assert first_card.isVisible() and first_card.height() > 0
           assert shell.page_jump.maximum() == page_count
-          assert shell.page_jump.text() == f"1 / {page_count}"
+          assert shell.page_jump.text() == f"1/{page_count}"
           authored_lines = shell.findChildren(QLabel, "GuideManualLine")
           assert len(authored_lines) > 1
           assert any("travel-copy:" in line.text() for line in authored_lines)
@@ -217,7 +217,7 @@ jobs:
           app.processEvents()
           assert shell.view_index == shell._source_reading_pages()[chosen - 1][0]["source_index"]
           assert shell.rendered_card_count == 1
-          assert shell.page_jump.text() == f"{chosen} / {page_count}"
+          assert shell.page_jump.text() == f"{chosen}/{page_count}"
           jump = Path("artifacts/screenshots/ganymede-cawotte-direct-page-10-qt.png")
           assert backdrop.grab().save(str(jump), "PNG")
           shell.page_jump.setValue(page_count)
@@ -231,7 +231,7 @@ jobs:
           app.processEvents()
           shell._refit_review_cards()
           app.processEvents()
-          assert shell.page_jump.text() == f"{page_count} / {page_count}"
+          assert shell.page_jump.text() == f"{page_count}/{page_count}"
           compact = Path("artifacts/screenshots/ganymede-cawotte-narrow-qt.png")
           assert backdrop.grab().save(str(compact), "PNG")
           shell.guide_button.click()
