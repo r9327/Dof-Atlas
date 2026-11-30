@@ -320,6 +320,23 @@ class TestSequenceGateSynthetic(unittest.TestCase):
                     self.assertEqual(raised.exception.code, 2)
                     self.assertEqual([q.name for q in Path(temp).iterdir()], ["plan.json"])
 
+    def test_cli_rejects_oversized_and_deep_plan_before_witness_evaluation(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "plan.json"
+            path.write_text(json.dumps(plan()), encoding="utf-8")
+            with patch("tools.atlas_guide_sequence_gate._MAX_PLAN_BYTES", 32):
+                with self.assertRaises(SystemExit) as raised:
+                    main(["--plan", str(path), "--head-sha", HEAD])
+                self.assertEqual(raised.exception.code, 2)
+            path.write_text('{"extra":' + "[" * 2000 + "0" + "]" * 2000 + "}",
+                            encoding="utf-8")
+            with self.assertRaises(SystemExit) as raised:
+                main(["--plan", str(path), "--head-sha", HEAD])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertEqual([p.name for p in Path(temp).iterdir()], ["plan.json"])
+
     def test_cli_reports_blocked_and_cannot_process_any_guide(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "plan.json"

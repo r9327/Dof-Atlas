@@ -518,6 +518,9 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
                     if not isinstance(kind, str) or kind not in _KNOWN_ACTION_KINDS:
                         report("UNVERIFIABLE", f"{action_path}.kind",
                                "supported action kind", kind)
+                        # Malformed JSON arrays/objects are not hashable.
+                        # Keep the original value in the finding, not in lookups.
+                        kind = None
                     for field in sorted(action.keys() - _SUPPORTED_ACTION_FIELDS):
                         if action[field] not in (None, [], {}, ""):
                             report("UNVERIFIABLE", f"{action_path}.{field}",
@@ -654,13 +657,37 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
                             if type(quantity) is not int or quantity <= 0:
                                 report("UNVERIFIABLE", f"{item_path}.quantity",
                                        "positive integer", quantity)
-                            if field == "items" and item.get("item_id") is not None:
-                                item_id = item["item_id"]
-                                if type(item_id) is not int or item_id <= 0:
-                                    report(
-                                        "UNVERIFIABLE", f"{item_path}.item_id",
-                                        "positive integer item ID", item_id,
-                                    )
+                            # Check the same explicit semantic values as the
+                            # independent shared-route projector. Equality alone
+                            # is insufficient for a malformed typed resource.
+                            if "item_type" in item and item["item_type"] not in (
+                                "item", "resource", "equipment",
+                            ):
+                                report("UNVERIFIABLE", f"{item_path}.item_type",
+                                       "supported item category", item["item_type"])
+                            for detail_field, allowed in (
+                                ("quantity_scope", ("per_character", "party_shared")),
+                                ("consumption", ("consumable", "consumed", "reusable", "unknown")),
+                            ):
+                                value = item.get(detail_field)
+                                if value is not None and value not in allowed:
+                                    report("UNVERIFIABLE", f"{item_path}.{detail_field}",
+                                           "supported source value", value)
+                            typed_ids = ("item_id",)
+                            if field == "monsters":
+                                bestiary_ids = tuple(
+                                    key for key in ("monster_id", "boss_id")
+                                    if item.get(key) is not None
+                                )
+                                if len(bestiary_ids) > 1:
+                                    report("UNVERIFIABLE", item_path,
+                                           "one typed Bestiary ID", list(bestiary_ids))
+                                typed_ids += bestiary_ids
+                            for detail_field in typed_ids:
+                                value = item.get(detail_field)
+                                if value is not None and (type(value) is not int or value <= 0):
+                                    report("UNVERIFIABLE", f"{item_path}.{detail_field}",
+                                           "positive integer ID", value)
 
     inventory(reference, "reference")
     inventory(atlas, "atlas")

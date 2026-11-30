@@ -34,6 +34,7 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _GIT_SHA = re.compile(r"[0-9a-f]{40}\Z")
 _ZERO_SOURCE = "0" * 64
 _ZERO_HEAD = "0" * 40
+_MAX_PLAN_BYTES = 64 * 1024 * 1024
 _GUIDE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\Z")
 _PILOT = "dofus_cawotte"
 _FALLBACK = "dokoko"
@@ -62,7 +63,7 @@ def _plan_snapshot(plan: Mapping[str, Any]) -> str:
             plan, ensure_ascii=False, sort_keys=True,
             separators=(",", ":"), allow_nan=False,
         )
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError("invalid/non-JSON sequencing plan metadata") from exc
 
 
@@ -85,11 +86,18 @@ def _load_strict_plan(path: Path) -> dict[str, Any]:
     def reject_constant(value: str) -> Any:
         raise ValueError(f"non-finite JSON constant {value!r}")
 
-    result = json.loads(
-        path.read_text(encoding="utf-8"),
-        object_pairs_hook=unique_pairs, parse_float=finite_float,
-        parse_constant=reject_constant,
-    )
+    with path.open("rb") as stream:
+        raw = stream.read(_MAX_PLAN_BYTES + 1)
+    if not raw or len(raw) > _MAX_PLAN_BYTES:
+        raise ValueError("sequencing plan is empty or exceeds 64 MiB")
+    try:
+        result = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=unique_pairs, parse_float=finite_float,
+            parse_constant=reject_constant,
+        )
+    except (UnicodeError, RecursionError) as exc:
+        raise ValueError("sequencing plan has invalid encoding or nesting") from exc
     if not isinstance(result, dict):
         raise ValueError("sequencing plan root must be a JSON object")
     return result

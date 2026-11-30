@@ -439,6 +439,57 @@ class TestGuideConformity(unittest.TestCase):
             ] = 123
         self.assertEqual(compare(original, atlas)["status"], "PARITY_CHECK_PASS")
 
+    def test_malformed_resource_semantics_block_identical_exports(self):
+        for field, invalid in (
+            ("item_type", None), ("item_type", "weapon"),
+            ("quantity_scope", "ambiguous"), ("quantity_scope", []),
+            ("consumption", "unproven_reuse"), ("consumption", {}),
+        ):
+            with self.subTest(field=field, invalid=invalid):
+                source = reference()
+                source["guides"][0]["steps"][0]["actions"][1]["items"][0][field] = invalid
+                report = compare(source, imported(source))
+                self.assertEqual(report["status"], "PARITY_CHECK_BLOCKED")
+                self.assertTrue(any(
+                    issue["field_path"].endswith(f".items[0].{field}")
+                    and issue["issue_code"] == "UNVERIFIABLE"
+                    for issue in report["issues"]
+                ))
+        source = reference()
+        source["guides"][0]["steps"][0]["actions"][1]["items"][0].update(
+            {"item_type": "equipment", "quantity_scope": "party_shared",
+             "consumption": "reusable"}
+        )
+        self.assertEqual(compare(source, imported(source))["status"], "PARITY_CHECK_PASS")
+
+    def test_bestiary_ids_require_valid_exclusive_identity(self):
+        for fields, expected in (
+            ({"monster_id": 12}, "PARITY_CHECK_PASS"),
+            ({"boss_id": 12}, "PARITY_CHECK_PASS"),
+            ({"boss_id": "12"}, "PARITY_CHECK_BLOCKED"),
+            ({"monster_id": True}, "PARITY_CHECK_BLOCKED"),
+            ({"monster_id": 0}, "PARITY_CHECK_BLOCKED"),
+            ({"monster_id": 12, "boss_id": 13}, "PARITY_CHECK_BLOCKED"),
+        ):
+            with self.subTest(fields=fields):
+                source = reference()
+                source["guides"][1]["steps"][0]["actions"][0]["monsters"][0].update(fields)
+                report = compare(source, imported(source))
+                self.assertEqual(report["status"], expected)
+
+    def test_unhashable_action_kind_is_reported_instead_of_crashing(self):
+        for invalid in ([], {}, ["travel"], {"kind": "talk"}):
+            with self.subTest(invalid=invalid):
+                source = reference()
+                source["guides"][0]["steps"][0]["actions"][0]["kind"] = invalid
+                report = compare(source, imported(source))
+                self.assertEqual(report["status"], "PARITY_CHECK_BLOCKED")
+                self.assertTrue(any(
+                    issue["field_path"].endswith(".actions[0].kind")
+                    and issue["actual"] == invalid
+                    for issue in report["issues"]
+                ))
+
     def test_wrong_quantity_with_precise_expected_actual(self) -> None:
         self.atlas["guides"][0]["steps"][0]["actions"][1]["items"][0]["quantity"] = 8
         result = compare(self.reference, self.atlas)
