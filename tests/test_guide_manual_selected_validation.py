@@ -821,6 +821,41 @@ class ImportedSourceSharedManualUiTests(unittest.TestCase):
                 view.deleteLater()
                 QApplication.processEvents()
 
+    def test_zaap_rejects_missing_live_transport_and_ambiguous_recipient(self) -> None:
+        from unittest.mock import Mock
+
+        with tempfile.TemporaryDirectory() as temp:
+            service = self._service(
+                Path(temp) / "progress.json", project_authorized_guide(self._source()),
+            )
+            participants = _ThreeParticipants()
+            participants.save_selected_keys(("character:1",))
+            service.plan_verified_zaap_travel = Mock()
+            launch = Mock()
+            view = SharedGuideManualView(
+                service, character_key="character:1",
+                participant_service=participants, travel_callback=launch,
+            )
+            try:
+                self.assertTrue(participants.available_characters()[0].connected)
+                # The local window is still present, but live transport is not.
+                participants.available_travel_characters = lambda: (
+                    SimpleNamespace(key="character:1", connected=False),
+                )
+                self.assertFalse(view._launch_zaap_travel_plan("-5,2"))
+                # An ambiguous binding must not collapse into one set entry.
+                participants.available_travel_characters = lambda: (
+                    SimpleNamespace(key="character:1", connected=True),
+                    SimpleNamespace(key="character:1", connected=True),
+                )
+                self.assertFalse(view._launch_zaap_travel_plan("-5,2"))
+                service.plan_verified_zaap_travel.assert_not_called()
+                launch.assert_not_called()
+            finally:
+                view.close()
+                view.deleteLater()
+                drain_qt_deferred_deletes()
+
     def test_zaap_external_failures_and_ambiguous_callback_fail_closed(self) -> None:
         from PySide6.QtWidgets import QToolButton
         from app.modules.encyclopedia.services.adventure_route_engine import RouteLocation

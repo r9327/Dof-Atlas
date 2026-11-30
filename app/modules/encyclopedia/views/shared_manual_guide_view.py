@@ -3237,27 +3237,20 @@ class SharedGuideManualView(GuideUltimeManualView):
         match = re.fullmatch(r"(-?\d+),(-?\d+)", str(destination))
         provider = getattr(self.service, "plan_verified_zaap_travel", None)
         callback = getattr(self, "travel_callback", None)
-        available = getattr(self.participant_service, "available_characters", None)
+        available = getattr(self.participant_service, "available_travel_characters", None)
         if not (match and callable(provider) and callable(callback)
                 and callable(available)):
             return False
-        def connected_keys() -> set[str]:
-            return {
-                str(getattr(row, "key", "") or "")
-                for row in (available() or ())
-                if bool(getattr(row, "connected", False))
-                and str(getattr(row, "key", "") or "")
-            }
+        from app.services.guide_participant_service import connected_travel_recipients
 
+        # Same live transport and identity contract as direct Guide travel;
+        # a connected window alone is not proof of a connected game session.
         try:
             selected = self.selected_participant_keys()
-            connected = connected_keys()
+            if not selected or connected_travel_recipients(available(), selected) != selected:
+                return False
         except Exception:
             LOGGER.exception("Guide: impossible de vérifier les participants Zaap.")
-            return False
-        # The command acts on a whole group: never quietly drop offline
-        # participants or choose another character in their place.
-        if not selected or any(key not in connected for key in selected):
             return False
         from app.modules.encyclopedia.services.guide_route_planner import (
             GuideTravelPlan, TravelMode,
@@ -3280,7 +3273,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         # earlier eligibility snapshot for a possibly different live team.
         try:
             if (self.selected_participant_keys() != selected
-                    or any(key not in connected_keys() for key in selected)):
+                    or connected_travel_recipients(available(), selected) != selected):
                 return False
         except Exception:
             LOGGER.exception("Guide: participants Zaap indisponibles avant l'envoi.")
