@@ -757,9 +757,11 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
     used for Quest objectives. Only requested records are decoded; the
     disposable offset cache belongs to the existing Quest source service.
     Missing IDs can be proposed from exact, unique local names, never from
-    a fuzzy match or another entity type. Boss identity remains unverified.
+    a fuzzy match or another entity type. A boss match additionally requires
+    explicit membership in a locally exported dungeon's boss list.
     """
     from app.constants import RAW_QUEST_DATA_DIR
+    from app.core.doduda_rows import array_rows
     from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
     from app.modules.encyclopedia.providers.quest_provider import QuestProvider
     from app.quest_catalog import localized_name
@@ -779,14 +781,53 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
             return None
         return SimpleNamespace(name=localized_name(row, entries))
 
+    boss_ids: frozenset[int] | None = None
+    dungeon_path = directory / "dungeons.json"
+
+    def dungeon_bosses() -> frozenset[int] | None:
+        nonlocal boss_ids
+        if boss_ids is None:
+            if not dungeon_path.is_file():
+                return None  # No local boss evidence; never infer from monsters.
+            verified: set[int] = set()
+            for dungeon in sources.rows(dungeon_path).values():
+                raw = dungeon.get("bosses")
+                if not (isinstance(raw, list) or
+                        isinstance(raw, dict) and isinstance(raw.get("Array"), list)):
+                    raise ValueError("unrecognized local dungeon boss list")
+                for ident in array_rows(raw):
+                    if type(ident) is not int or not 0 < ident <= 2**31 - 1:
+                        raise ValueError("invalid local dungeon boss ID")
+                    verified.add(ident)
+            boss_ids = frozenset(verified)
+        return boss_ids
+
+    def lookup_boss(entity_id: int):
+        record = lookup("monsters.json", entity_id)
+        if record is None:
+            return None
+        ids = dungeon_bosses()
+        return SimpleNamespace(name=record.name,
+                               boss_verified=ids is not None and entity_id in ids)
+
     # Build a compact, capture-local name index only when an authored tag has
     # no ID. Keep up to two distinct matches: that is enough to prove ambiguity.
-    name_indexes: dict[str, dict[str, tuple[int, ...]]] = {}
+    name_indexes: dict[tuple[str, bool], dict[str, tuple[int, ...]]] = {}
 
-    def by_name(filename: str, name: str) -> tuple[int, ...]:
-        if filename not in name_indexes:
+    def by_name(filename: str, name: str, *, boss_only: bool = False) -> tuple[int, ...]:
+        cache_key = (filename, boss_only)
+        if cache_key not in name_indexes:
             index: dict[str, tuple[int, ...]] = {}
-            for entity_id, record in sources.rows(directory / filename).items():
+            records = sources.rows(directory / filename)
+            if boss_only:
+                ids = dungeon_bosses()
+                if ids is None:
+                    raise FileNotFoundError("local dungeon boss evidence unavailable")
+                keys = sorted(ids)
+            else:
+                keys = records
+            for entity_id in keys:
+                record = records[entity_id]
                 if type(entity_id) is not int or not 0 < entity_id <= 2**31 - 1:
                     continue
                 key = " ".join(localized_name(record, entries).split()).casefold()
@@ -794,8 +835,8 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
                     matches = index.get(key, ())
                     if len(matches) < 2:
                         index[key] = (*matches, entity_id)
-            name_indexes[filename] = index
-        return name_indexes[filename].get(" ".join(name.split()).casefold(), ())
+            name_indexes[cache_key] = index
+        return name_indexes[cache_key].get(" ".join(name.split()).casefold(), ())
 
     try:
         yield {
@@ -804,11 +845,13 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
             "quest": quests.get_quest,
             "npc": lambda entity_id: lookup("npcs.json", entity_id),
             "monster": lambda entity_id: lookup("monsters.json", entity_id),
+            "boss": lookup_boss,
             "item:name": lambda name: by_name("items.json", name),
             "equipment:name": lambda name: by_name("items.json", name),
             "quest:name": lambda name: by_name("quests.json", name),
             "npc:name": lambda name: by_name("npcs.json", name),
             "monster:name": lambda name: by_name("monsters.json", name),
+            "boss:name": lambda name: by_name("monsters.json", name, boss_only=True),
         }
     finally:
         sources.close()
@@ -860,6 +903,8 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
         return {**row, "status": "LOOKUP_FAILED"}
     if record is None:
         return {**row, "status": "UNKNOWN_ID"}
+    if role == "boss" and getattr(record, "boss_verified", False) is not True:
+        return {**row, "status": "UNVERIFIED_ROLE"}
     local_name = getattr(record, "name", None)
     if not isinstance(local_name, str) or not local_name.strip():
         return {**row, "status": "UNVERIFIED_NAME"}

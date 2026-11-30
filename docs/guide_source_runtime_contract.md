@@ -141,8 +141,15 @@ unknown names remain unresolved. An explicit but incorrect ID is never
 silently replaced by a name match. Unmapped typed entities are included as
 `UNSUPPORTED_ROLE` in the inventory, and conversion refuses to discard
 their semantics (the existing untyped dungeon glyph remains display-only).
-A monster match does not prove boss-specific identity. The offset cache
-is reconstructible and owned by the existing Quest data service.
+A monster match alone does not prove boss-specific identity. A boss ID is
+matched only when the local `dungeons.json` explicitly lists that monster
+ID in a dungeon's `bosses` array and the name matches `monsters.json`.
+Names without IDs are searched among those explicitly listed bosses only.
+Absent, unsupported or malformed dungeon evidence leaves the role unresolved;
+this intentionally does not infer world/quest bosses from ordinary monsters.
+The Unity DungeonData schema and Doduda dungeon export are the source format
+references; the actual installed catalogue still requires qualification.
+The offset cache is reconstructible and owned by the existing Quest data service.
 
 The converter checks every sequential step number and exact
 `expected_steps`. The media inventory and converter share the same typed-icon

@@ -957,7 +957,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         rows = result["guides"][0]["entity_checks"]
         self.assertEqual([row["status"] for row in rows], [
             "NAME_CANDIDATE", "NAME_CANDIDATE", "AMBIGUOUS_NAME",
-            "UNKNOWN_NAME", "UNKNOWN_ID", "MISSING_ID",
+            "UNKNOWN_NAME", "UNKNOWN_ID", "LOOKUP_FAILED",
         ])
         self.assertEqual([row["candidate_entity_id"] for row in rows[:2]], [44, 88])
         self.assertIsNone(rows[0]["entity_id"])
@@ -967,6 +967,61 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertFalse(result["safe_to_activate"])
         runs = extract_saved_html(page)[0]["step"]["actions"][0]["rich_blocks"][0]["runs"]
         self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "npc"))
+
+    def test_boss_identity_requires_explicit_local_dungeon_membership(self):
+        from tools.atlas_guide_html_capture import _local_entity_lookup
+        directory = self.root / "local_bosses"
+        (directory / "languages").mkdir(parents=True)
+        (directory / "languages" / "fr.json").write_text(json.dumps({
+            "entries": {"101": "Nom partagé", "102": "Nom partagé",
+                        "103": "Autre boss"},
+        }), encoding="utf-8")
+        def write_records(filename, records):
+            (directory / filename).write_text(json.dumps({
+                "references": {"RefIds": [
+                    {"rid": index, "data": row}
+                    for index, row in enumerate(records, 1)
+                ]},
+            }), encoding="utf-8")
+        write_records("monsters.json", [
+            {"id": 44, "nameId": 101}, {"id": 45, "nameId": 102},
+            {"id": 46, "nameId": 103},
+        ])
+        write_records("dungeons.json", [
+            {"id": 9, "bosses": {"Array": [44]}},
+            {"id": 10, "bosses": [46]},
+        ])
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>
+        <span data-type="custom-tag" type="boss" dofusdbid="44">Nom partagé</span>
+        <span data-type="custom-tag" type="boss" dofusdbid="45">Nom partagé</span>
+        <span data-type="custom-tag" type="monster" dofusdbid="45">Nom partagé</span>
+        <span data-type="custom-tag" type="boss" dofusdbid="46">Autre boss</span>
+        <span data-type="custom-tag" type="boss">Nom partagé</span>
+        <span data-type="custom-tag" type="boss" dofusdbid="999">Inconnu</span>
+        </p></div></article>"""
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.manifest["guides"][0]["pages"] = ["one.html"]
+        self.manifest["guides"][0]["expected_steps"] = 1
+        def inventory(cache_name):
+            with _local_entity_lookup(data_dir=directory,
+                                      cache_root=self.root / cache_name) as lookups:
+                return inspect_saved_capture(
+                    self.manifest, root=self.root, entity_lookups=lookups,
+                )["guides"][0]
+        guide = inventory("boss_offsets")
+        rows = guide["entity_checks"]
+        self.assertEqual([row["status"] for row in rows], [
+            "MATCHED", "UNVERIFIED_ROLE", "MATCHED", "MATCHED",
+            "NAME_CANDIDATE", "UNKNOWN_ID",
+        ])
+        self.assertEqual(rows[4]["candidate_entity_id"], 44)
+        self.assertEqual(guide["unresolved_entities"], 3)
+        # A malformed dungeon list cannot make an ordinary monster a boss.
+        write_records("dungeons.json", [{"id": 9, "bosses": [True]}])
+        bad = inventory("invalid_boss_offsets")["entity_checks"]
+        self.assertEqual(bad[0]["status"], "LOOKUP_FAILED")
+        self.assertEqual(bad[2]["status"], "MATCHED")
 
     def test_unmapped_typed_entities_cannot_disappear_from_inventory(self):
         for role, raw_id in (("achievement", "827"), ("dungeon", "44"),
