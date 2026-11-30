@@ -387,6 +387,14 @@ def _read_json(path: Path, *, verified_payload: bytes | None = None) -> dict[str
     return result
 
 
+def _check_root_marker(root: Path) -> None:
+    marker = _read_json(root / _ROOT_MARKER)
+    if (set(marker) != {"format", "runtime_activation"}
+            or marker.get("format") != _FORMAT
+            or marker.get("runtime_activation") is not False):
+        raise GuideRouteContractError("not a candidate store: wrong candidate directory marker")
+
+
 @contextmanager
 def _locked(root: Path) -> Iterator[Path]:
     root = _safe_root(root)
@@ -400,8 +408,7 @@ def _locked(root: Path) -> Iterator[Path]:
         if list(root.iterdir()):
             raise GuideRouteContractError("unmanaged nonempty candidate directory")
         _sync_file(marker, _json_bytes({"format": _FORMAT, "runtime_activation": False}))
-    if _read_json(marker) != {"format": _FORMAT, "runtime_activation": False}:
-        raise GuideRouteContractError("wrong candidate directory marker")
+    _check_root_marker(root)
     lock = root / ".writer.lock"
     try:
         lock.mkdir()
@@ -543,11 +550,12 @@ def publish_candidate(
 def selected_candidate(root: Path) -> str:
     """Read and verify a managed selection; reject any invalid/foreign directory."""
     root = _safe_root(root)
-    marker = _read_json(root / _ROOT_MARKER)
-    if marker != {"format": _FORMAT, "runtime_activation": False}:
-        raise GuideRouteContractError("not a candidate store")
+    _check_root_marker(root)
     value = _selection(root)
     _verify_generation(root, value)
+    _check_root_marker(root)
+    if _selection(root) != value:
+        raise GuideRouteContractError("candidate selection changed during lookup")
     return value
 
 
@@ -565,9 +573,7 @@ def read_selected_preview(
     if digest == _NO_SELECTION:
         raise GuideRouteContractError("no staged candidate selected for preview")
     root = _safe_root(root)
-    marker = _read_json(root / _ROOT_MARKER)
-    if marker != {"format": _FORMAT, "runtime_activation": False}:
-        raise GuideRouteContractError("not a candidate store")
+    _check_root_marker(root)
     if _selection(root) != digest:
         raise GuideRouteContractError("stale candidate preview selection")
     # This returns the exact parsed bytes whose SHA was verified. Never
@@ -577,6 +583,7 @@ def read_selected_preview(
         raise GuideRouteContractError("missing candidate for preview")
     # A publisher can atomically change selected.json while the generation
     # is being read. Reject the outdated snapshot instead of displaying it.
+    _check_root_marker(root)
     if _selection(root) != digest:
         raise GuideRouteContractError("candidate selection changed during preview")
     return preview

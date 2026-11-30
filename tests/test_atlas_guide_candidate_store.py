@@ -492,6 +492,37 @@ class CandidateStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(GuideRouteContractError, "changed during preview"):
                 read_selected_preview(root=self.root, expected_selected=old_digest)
         self.assertEqual(selected_candidate(self.root), new_digest)
+        rollback_candidate(root=self.root, expected_selected=new_digest,
+                           restore_sha256=old_digest)
+        with patch.object(store, "_verify_generation", side_effect=switch_during_read):
+            with self.assertRaisesRegex(GuideRouteContractError, "changed during lookup"):
+                selected_candidate(self.root)
+        self.assertEqual(selected_candidate(self.root), new_digest)
+
+    def test_candidate_reads_reject_root_marker_changed_during_verification(self) -> None:
+        from tools import atlas_guide_candidate_store as store
+
+        receipt = publish_candidate(self.preview, root=self.root)
+        digest = receipt["candidate_sha256"]
+        marker = self.root / store._ROOT_MARKER
+        original_marker = marker.read_bytes()
+        original_verify = store._verify_generation
+
+        def change_marker(root, digest):
+            parsed = original_verify(root, digest)
+            marker.write_text("{}", encoding="utf-8")
+            return parsed
+
+        for read in (
+            lambda: selected_candidate(self.root),
+            lambda: read_selected_preview(root=self.root, expected_selected=digest),
+        ):
+            marker.write_bytes(original_marker)
+            with patch.object(store, "_verify_generation", side_effect=change_marker):
+                with self.assertRaisesRegex(GuideRouteContractError, "candidate directory marker"):
+                    read()
+        marker.write_bytes(original_marker)
+        self.assertEqual(selected_candidate(self.root), digest)
 
     def test_rollback_previous_generation_with_cas(self) -> None:
         first = publish_candidate(self.preview, root=self.root)
@@ -900,6 +931,34 @@ class CandidateStoreTests(unittest.TestCase):
             ):
                 publish_candidate(bad, root=self.root)
             self.assertFalse(self.root.exists())
+
+    def test_candidate_root_marker_requires_literal_false_in_reads_and_writes(self) -> None:
+        from tools import atlas_guide_candidate_store as store
+
+        receipt = publish_candidate(self.preview, root=self.root)
+        digest = receipt["candidate_sha256"]
+        marker = self.root / store._ROOT_MARKER
+        original = marker.read_bytes()
+        pointer = (self.root / "selected.json").read_bytes()
+        for value in (0, 0.0):
+            with self.subTest(value=value):
+                payload = json.loads(original)
+                payload["runtime_activation"] = value
+                marker.write_text(json.dumps(payload), encoding="utf-8")
+                for operation in (
+                    lambda: selected_candidate(self.root),
+                    lambda: read_selected_preview(root=self.root, expected_selected=digest),
+                    lambda: publish_candidate(
+                        self.preview, root=self.root, expected_selected=digest,
+                    ),
+                    lambda: rollback_candidate(root=self.root, expected_selected=digest),
+                ):
+                    with self.assertRaisesRegex(GuideRouteContractError, "candidate directory marker"):
+                        operation()
+                self.assertEqual((self.root / "selected.json").read_bytes(), pointer)
+                self.assertFalse((self.root / ".writer.lock").exists())
+        marker.write_bytes(original)
+        self.assertEqual(selected_candidate(self.root), digest)
 
     def test_selected_metadata_cannot_claim_extra_status(self) -> None:
         record = publish_candidate(self.preview, root=self.root)
