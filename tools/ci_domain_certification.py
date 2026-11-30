@@ -55,6 +55,7 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/encyclopedia_shell.yaml",
     ".ai/scopes/network_capture.yaml",
     ".ai/scopes/shared_ui.yaml",
+    ".ai/scopes/startup_lifecycle.yaml",
     # Reviewed Organizer Mirror scope manifests, not a broad scope wildcard.
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",

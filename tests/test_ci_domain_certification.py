@@ -18,6 +18,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         paths = {
             ".ai/scopes/encyclopedia_shell.yaml": {"ci"},
             ".ai/scopes/network_capture.yaml": {"ci"},
+            ".ai/scopes/startup_lifecycle.yaml": {"ci"},
             "app/modules/encyclopedia/views/encyclopedia_bootstrap_views.py": {
                 "startup", "quests", "guides", "ui",
             },
