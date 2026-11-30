@@ -31,6 +31,68 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\Z")
 
 
+# Move only unambiguous reward declarations; mixed gameplay stays in the fiche.
+_REWARD_LEAD = re.compile(
+    r"^\s*(?:r[eé]compenses?\s*:|rewards?\s*:|"
+    r"vous\s+(?:recevrez|obtiendrez|gagnerez)\s+|"
+    r"you\s+will\s+(?:receive|obtain|earn)\s+)", re.I,
+)
+_REWARD_AMOUNT = re.compile(
+    r"^\s*[0-9][0-9 \u00a0\u202f]*\s*(?:kamas?|xp|points? d['’]exp[eé]rience|"
+    r"experience points?|achievement points?|points? de succ[eè]s)\s*\.?\s*$", re.I,
+)
+_REWARD_ITEM_AMOUNT = re.compile(r"^\s*(?:[0-9]{1,9}\s*[x×]?\s*)?$", re.I)
+
+
+def source_reward_block_indexes(blocks: list[dict[str, Any]]) -> list[int]:
+    """Index explicit source rewards, without inferring quantities or gameplay."""
+    def runs_for(block: dict[str, Any]) -> list[dict[str, Any]]:
+        return block["runs"] if block.get("type") in {"paragraph", "heading"} else []
+
+    def reward_value(runs: list[dict[str, Any]], lead_length: int = 0) -> bool:
+        text = "".join(run["text"] for run in runs)
+        if _REWARD_AMOUNT.fullmatch(text[lead_length:]):
+            return all(run.get("role", "plain") not in SOURCE_ENTITY_ID_ROLES
+                       for run in runs)
+        typed = [i for i, run in enumerate(runs)
+                 if run.get("role") in SOURCE_ENTITY_ID_ROLES]
+        if len(typed) != 1:
+            return False
+        index = typed[0]
+        if runs[index].get("role") not in {"item", "equipment"}:
+            return False
+        prefix = "".join(run["text"] for run in runs[:index])
+        suffix = "".join(run["text"] for run in runs[index + 1:])
+        return (len(prefix) >= lead_length
+                and _REWARD_ITEM_AMOUNT.fullmatch(prefix[lead_length:]) is not None
+                and suffix.strip() in {"", "."})
+
+    def reward_row(block: dict[str, Any]) -> bool:
+        if block.get("type") == "checklist":
+            return bool(block["items"]) and all(
+                reward_value(item.get("runs") or [{"text": item["text"]}])
+                for item in block["items"]
+            )
+        return reward_value(runs_for(block))
+
+    picked: list[int] = []
+    for index, block in enumerate(blocks):
+        runs = runs_for(block)
+        text = "".join(run["text"] for run in runs)
+        lead = _REWARD_LEAD.match(text)
+        if lead is None:
+            continue
+        if reward_value(runs, lead.end()):
+            picked.append(index)
+        elif not text[lead.end():].strip() and text.rstrip().endswith(":"):
+            end = index + 1
+            while end < len(blocks) and reward_row(blocks[end]):
+                end += 1
+            if end > index + 1:
+                picked.extend(range(index, end))
+    return sorted(set(picked))
+
+
 class GuideRichContentError(ValueError):
     """Rich source content cannot be represented without losing evidence."""
 

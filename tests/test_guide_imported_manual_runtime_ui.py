@@ -569,6 +569,43 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         card._copy_link_target("item-copy:Objet%20fictif")
         self.assertEqual(QApplication.clipboard().text(), "Objet fictif")
 
+    def test_source_rewards_use_existing_header_and_leave_route_in_place(self):
+        from tools.atlas_guide_html_capture import extract_saved_html
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Instruction de route.</p>
+        <p>Récompenses : 2 <span data-type="custom-tag" type="item"
+        dofusdbid="44">Objet récompense</span>.</p>
+        <p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        route = project_authorized_guide({
+            "guide_id": "reward-fixture", "title": "Fixture", "steps": [step],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        service.set_authorization_guard(lambda *_: True)
+        reader = SharedGuideManualView(
+            service, character_key="character:1",
+            participant_service=_FakeParticipantService(),
+        )
+        self.addCleanup(reader.deleteLater)
+        reader.show()
+        reader._show_index(0)
+        self.app.processEvents()
+        button = reader.reading_header.optional_section_buttons["Récompenses"]
+        self.assertFalse(button.isChecked())
+        button.click()
+        self.app.processEvents()
+        self.assertTrue(button.isChecked())
+        header_text = " ".join(label.text() for label in reader.reading_header.findChildren(QLabel))
+        self.assertIn("Objet récompense", header_text)
+        card = reader.cards_layout.itemAt(0).widget()
+        route_text = " ".join(label.text() for label in card.findChildren(QLabel))
+        self.assertIn("Instruction de route.", route_text)
+        self.assertNotIn("Objet récompense", route_text)
+        reader.close()
+
     def test_authorized_rich_steps_use_one_source_identity_per_validation(self):
         route = project_authorized_guide({
             "guide_id": "fictional-rich-validation", "title": "Fixture",

@@ -130,9 +130,14 @@ sidecar path and URL with the same rules. Capture fingerprints are computed
 once per saved HTML page. Explicit output is new-only under `artifacts/`,
 rejects redirected paths and traversal, and streams JSON into an exclusively
 created file. Reward/usage instructions terminate material-list classification;
+explicit reward-only statements and reward headings with typed item or numeric
+kamas/XP rows are indexed into the existing shared header Récompenses drawer.
+Original blocks remain immutable; mixed gameplay and ambiguous reward lines
+stay in the source sheet. Reward indexes cannot overlap prerequisites or
+preparation, and the route validator checks their source semantics.
 variable or party-shared amounts retain their source notes and are never
 treated as verified per-player quantities. Entity preflight reuses Atlas'
-item/Quest providers and the existing indexed Doduda NPC/monster records
+item/Quest providers and the existing indexed Doduda NPC/monster/achievement records
 with localized names. Equal numeric IDs in separate entity types never
 alias. When the authored ID is absent, the offline inventory lazily checks
 exact localized names in the corresponding catalogue only. A unique match
@@ -148,7 +153,7 @@ silently replaced by a name match. If a typed tag has no ID, a matching
 DofusDB HTTPS database URL can supply its authored identity; contradictory
 IDs or entity namespaces block conversion and appear as `CONFLICTING_LINK`
 in the inventory. Unrelated URLs cannot supply IDs. Standalone explicit
-quest prerequisites and bare typed quest-list entries are indexed; mixed
+quest/achievement prerequisites and bare typed entries in their respective lists are indexed; mixed
 gameplay instructions remain on the original route, as do gameplay verbs
 within a material declaration after a transition. Unmapped typed entities are included as
 `UNSUPPORTED_ROLE` in the inventory, and conversion refuses to discard
@@ -191,8 +196,8 @@ source JSON after the producer has established rights and provenance.
   (source `alt`, PNG/JPEG/WebP MIME, embedded Base64 bytes and their exact
   lowercase SHA-256). The image format and hash are checked before projection.
 - Inline colored runs use the one `app.ui.entity_link_roles` Dev UI palette
-  (plain, npc, quest, position, item, equipment, monster, boss, warning).
-  Explicit positive source IDs route monster/boss/Quest links to the existing
+  (plain, npc, quest, achievement, position, item, equipment, monster, boss, warning).
+  Explicit positive source IDs route monster/boss/Quest/achievement links to the existing
   Atlas navigator; item/equipment links copy the authored name. Both classic
   and explicit Zaap coordinates copy only /travel. Unresolved links retain
   their authored HTTPS destination; the source JSON is never rewritten.

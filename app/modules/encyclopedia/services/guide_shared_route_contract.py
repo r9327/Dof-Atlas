@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from app.modules.encyclopedia.services.guide_source_rich_blocks import (
-    GuideRichContentError, validate_source_rich_blocks,
+    GuideRichContentError, source_reward_block_indexes, validate_source_rich_blocks,
 )
 
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\Z")
@@ -60,7 +60,7 @@ _SUPPORTED_STEP_FIELDS = frozenset({
     "source_step_id", "title", "coordinates", "actions",
     "quest_ids", "quest_names", "prerequisites",
     "prerequisite_block_indexes", "preparation_block_indexes",
-    "prerequisite_inline_leads",
+    "prerequisite_inline_leads", "reward_block_indexes",
 }) | _EVIDENCE_ONLY_FIELDS | _UNRENDERED_STEP_FIELDS
 
 
@@ -236,6 +236,8 @@ def assert_source_fidelity(
             "prerequisite_block_indexes", []
         ):
             raise GuideRouteContractError(f"{prefix}: source prerequisite placement changed")
+        if card.get("manual_reward_block_indexes", []) != original.get("reward_block_indexes", []):
+            raise GuideRouteContractError(f"{prefix}: source reward placement changed")
         if card.get("manual_preparation_block_indexes") != original.get(
             "preparation_block_indexes", []
         ) or card.get("manual_prerequisite_inline_leads") != original.get(
@@ -295,6 +297,13 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
             raise GuideRouteContractError(
                 f"{prefix}.preparation_block_indexes: distinct non-overlapping indexes required"
             )
+        reward_indexes = step.get("reward_block_indexes", [])
+        if not isinstance(reward_indexes, list) or any(
+            type(i) is not int or i < 0 for i in reward_indexes
+        ) or reward_indexes != sorted(set(reward_indexes)) or (
+            set(reward_indexes) & (set(prereq_indexes) | set(prep_indexes))
+        ):
+            raise GuideRouteContractError(f"{prefix}.reward_block_indexes: distinct non-overlapping indexes required")
         inline_leads = step.get("prerequisite_inline_leads", [])
         if not isinstance(inline_leads, list) or any(
             not isinstance(lead, dict)
@@ -316,7 +325,7 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
         resource_names: list[str] = []
         seen_actions: set[str] = set()
         source_action_order: list[str] = []
-        if prep_indexes or inline_leads:
+        if prep_indexes or inline_leads or reward_indexes:
             if len(actions) != 1 or not isinstance(actions[0], dict):
                 raise GuideRouteContractError(
                     f"{prefix}: source visual indexes require one authored action"
@@ -325,7 +334,7 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(rich, list) or any(
                 i >= len(rich) or rich[i].get("type") not in {
                     "paragraph", "heading", "checklist"
-                } for i in prep_indexes
+                } for i in (*prep_indexes, *reward_indexes)
             ):
                 raise GuideRouteContractError(
                     f"{prefix}.preparation_block_indexes: invalid source blocks"
@@ -333,7 +342,7 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
             inline_indexes: set[int] = set()
             for lead in inline_leads:
                 i = lead["block_index"]
-                if (i in inline_indexes or i in prep_indexes or i in prereq_indexes
+                if (i in inline_indexes or i in prep_indexes or i in prereq_indexes or i in reward_indexes
                         or i >= len(rich) or rich[i].get("type") != "paragraph"):
                     raise GuideRouteContractError(
                         f"{prefix}.prerequisite_inline_leads: ambiguous source paragraph"
@@ -395,6 +404,8 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
                     )
                 except GuideRichContentError as exc:
                     raise GuideRouteContractError(str(exc)) from exc
+                if reward_indexes and not set(reward_indexes) <= set(source_reward_block_indexes(action["rich_blocks"])):
+                    raise GuideRouteContractError(f"{prefix}.reward_block_indexes: not an explicit authored reward")
             position = _position(action.get("coordinates"), f"{label}.coordinates") or step_position
             names = _items(action.get("items"), f"{label}.items")
             if kind == "travel" and not position:
@@ -589,6 +600,9 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
                 "source_step": copy.deepcopy(step),
             },
         }
+        # Keep older canonical route projections byte-compatible when absent.
+        if reward_indexes:
+            card["manual_reward_block_indexes"] = list(reward_indexes)
         cards.append(card)
     projected = {
         "schema_version": 5,

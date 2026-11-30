@@ -881,6 +881,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             if isinstance(rich_original, list):
                 skipped = set(self.card.get("manual_prerequisite_block_indexes", ()))
                 skipped.update(self.card.get("manual_preparation_block_indexes", ()))
+                skipped.update(self.card.get("manual_reward_block_indexes", ()))
                 inline = {
                     part["block_index"]: part["prefix"]
                     for part in self.card.get("manual_prerequisite_inline_leads", ())
@@ -1593,6 +1594,42 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.nav_page_label.setObjectName("GuideManualNavPage")
         self.nav_page_label.hide()
         root.addWidget(header)
+        if self._is_imported_source_guide():
+            rewards = self._source_reward_widgets()
+            if rewards:
+                header.set_optional_sections([("Récompenses", "", rewards)])
+
+    def _source_reward_widgets(self) -> list[QWidget]:
+        """Use the shared header drawer; never count rewards as preparation."""
+        rows: list[QWidget] = []
+        for card in self.service.cards:
+            indexes = card.get("manual_reward_block_indexes") or ()
+            if not indexes:
+                continue
+            original = card["manual_runtime_metadata"]["source_step"]
+            blocks = original["actions"][0]["rich_blocks"]
+            for index in indexes:
+                block = blocks[index]
+                entries = (
+                    [item.get("runs") or [{"text": item["text"]}]
+                     for item in block["items"]]
+                    if block["type"] == "checklist" else [block["runs"]]
+                )
+                for runs in entries:
+                    label = QLabel()
+                    label.setObjectName("GuideManualLine")
+                    label.setWordWrap(True)
+                    label.setMinimumWidth(0)
+                    label.setTextFormat(Qt.RichText)
+                    label.setTextInteractionFlags(Qt.TextBrowserInteraction)
+                    label.setOpenExternalLinks(False)
+                    label.setToolTip(html.escape(str(card.get("manual_title") or "")))
+                    label.setText(SharedGuideManualCard._source_rich_markup(
+                        runs, local_entity_links=False,
+                    ))
+                    label.linkActivated.connect(_GuideContinuousSourcePage._open_source_link)
+                    rows.append(label)
+        return rows
 
     def _global_details_toggled(self, opened: bool) -> None:
         if opened:

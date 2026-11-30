@@ -22,7 +22,7 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import (
     project_authorized_guide,
 )
 from app.modules.encyclopedia.services.guide_source_rich_blocks import (
-    SOURCE_ENTITY_ID_ROLES,
+    SOURCE_ENTITY_ID_ROLES, source_reward_block_indexes,
 )
 from tools.atlas_guide_importer import _load_strict_json
 
@@ -867,7 +867,13 @@ def extract_saved_html(
             stage["prerequisite_block_indexes"] = indexes
         if inline_leads:
             stage["prerequisite_inline_leads"] = inline_leads
-        materials = _source_explicit_material_indexes(blocks, indexes)
+        rewards = source_reward_block_indexes(blocks)
+        excluded = sorted(set(indexes) | set(rewards) | {
+            lead["block_index"] for lead in inline_leads
+        })
+        materials = _source_explicit_material_indexes(blocks, excluded)
+        if rewards:
+            stage["reward_block_indexes"] = rewards
         if materials:
             stage["preparation_block_indexes"] = materials
         result.append({"number": number, "step": stage})

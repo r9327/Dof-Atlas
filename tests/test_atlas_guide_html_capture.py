@@ -1237,6 +1237,56 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
         assert_source_fidelity(guide, project_authorized_guide(guide))
 
+    def test_source_rewards_go_to_header_without_hiding_actions_or_inventing_amounts(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            authored_reading_blocks,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Prévoyez les ressources suivantes :</p>
+        <p>2 <span data-type="custom-tag" type="item" dofusdbid="44">Objet A</span></p>
+        <h3>Récompenses :</h3>
+        <p>3 <span data-type="custom-tag" type="item" dofusdbid="44">Objet A</span></p>
+        <p>1 500 kamas</p>
+        <p>Vous recevrez 1 <span data-type="custom-tag" type="item" dofusdbid="45">Objet B</span>.</p>
+        <p>Vous recevrez 1 <span data-type="custom-tag" type="item" dofusdbid="46">Objet C</span>,
+        puis parlez au garde.</p>
+        <p>Continuez.</p>
+        </div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1])
+        self.assertEqual(step["reward_block_indexes"], [2, 3, 4, 5])
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        projected = project_authorized_guide(guide)
+        assert_source_fidelity(guide, projected)
+        self.assertEqual(projected["steps"][0]["manual_reward_block_indexes"], [2, 3, 4, 5])
+        self.assertEqual([entry["source_block_index"]
+                          for entry in authored_reading_blocks(projected["steps"])], [6, 7])
+        for bad in ([0], [6], [99], [True], [2, 2]):
+            invalid = copy.deepcopy(guide)
+            invalid["steps"][0]["reward_block_indexes"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                project_authorized_guide(invalid)
+
+    def test_group_prerequisite_inside_material_section_is_not_double_indexed(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Prévoyez les ressources suivantes :</p>
+        <p>2 <span data-type="custom-tag" type="item" dofusdbid="44">Objet A</span></p>
+        <p>Prévoyez l'aide de 3 personnages, placez-les sur les dalles.</p>
+        <p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1])
+        self.assertEqual(step["prerequisite_inline_leads"][0]["block_index"], 2)
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        assert_source_fidelity(guide, project_authorized_guide(guide))
+
     def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
         def broken(_entity_id):
             raise OSError("Local index unavailable")

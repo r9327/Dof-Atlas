@@ -47,6 +47,7 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
             raise ValueError("Missing original source rich blocks")
         excluded = set(card.get("manual_prerequisite_block_indexes", ()))
         excluded.update(card.get("manual_preparation_block_indexes", ()))
+        excluded.update(card.get("manual_reward_block_indexes", ()))
         inline = {
             entry["block_index"]: entry["prefix"]
             for entry in card.get("manual_prerequisite_inline_leads", ())
