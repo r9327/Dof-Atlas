@@ -209,7 +209,8 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                 if typed in SOURCE_ENTITY_ID_ROLES:
                     raw_id = current.attrs.get("dofusdbid", "")
                     if raw_id:
-                        if not raw_id.isascii() or not raw_id.isdigit() or not 0 < int(raw_id) <= 2**31 - 1:
+                        if (len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdigit()
+                            or not 0 < int(raw_id) <= 2**31 - 1):
                             raise SourceCaptureError("invalid typed entity ID")
                         entity_id = int(raw_id)
         if current.tag == "a":
@@ -453,7 +454,7 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                 continue
             guide_id = tag.attrs.get("guideid", "")
             title = " ".join(_plain(tag).split()).strip()
-            if (guide_id.isascii() and guide_id.isdigit()
+            if (len(guide_id) <= 10 and guide_id.isascii() and guide_id.isdigit()
                     and 0 < int(guide_id) <= 2**31 - 1 and title):
                 append(
                     {"name": f"Guide à terminer : {title}",
@@ -487,7 +488,7 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                 quest = quest_tags[0]
                 quest_id = quest.attrs.get("dofusdbid", "")
                 name = " ".join(_plain(quest).split()).strip()
-                if (quest_id.isascii() and quest_id.isdigit()
+                if (len(quest_id) <= 10 and quest_id.isascii() and quest_id.isdigit()
                         and 0 < int(quest_id) <= 2**31 - 1 and name):
                     append(
                         {"name": f"Quête à terminer : {name}",
@@ -791,7 +792,8 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
     row = {"role": role, "source_name": name, "entity_id": None}
     if not raw_id:
         return {**row, "status": "MISSING_ID"}
-    if not raw_id.isascii() or not raw_id.isdigit() or not 0 < int(raw_id) <= 2**31 - 1:
+    if (len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdigit()
+            or not 0 < int(raw_id) <= 2**31 - 1):
         return {**row, "status": "INVALID_ID"}
     entity_id = int(raw_id)
     row["entity_id"] = entity_id

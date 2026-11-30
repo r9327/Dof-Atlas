@@ -806,7 +806,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertEqual(typed["entity_id"], 44)
                 self.assertNotIn("prerequisites", step)
                 self.assertNotIn("preparation_block_indexes", step)
-                for invalid_id in ("0", "-1", "abc", "2147483648"):
+                for invalid_id in ("0", "-1", "abc", "2147483648", "9" * 5000):
                     with self.assertRaises(SourceCaptureError):
                         extract_saved_html(html.replace('dofusdbid="44"', f'dofusdbid="{invalid_id}"'))
 
@@ -854,6 +854,30 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertFalse(inventory["certified"])
         self.assertNotIn("entity_checks", inspect_saved_capture(
             self.manifest, root=self.root)["guides"][0])
+
+    def test_oversized_source_id_does_not_abort_inventory(self):
+        from types import SimpleNamespace
+
+        html = (
+            '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+            '<div class="guide-content"><p>'
+            '<span data-type="custom-tag" type="item" dofusdbid="'
+            + "9" * 5000
+            + '">Objet invalide</span>'
+            '<span data-type="custom-tag" type="item" dofusdbid="44">Objet valide</span>'
+            '</p></div></article>'
+        )
+        (self.root / "one.html").write_text(html, encoding="utf-8")
+        inventory = inspect_saved_capture(
+            self.manifest, root=self.root,
+            entity_lookups={"item": {44: SimpleNamespace(name="Objet valide")}.get},
+        )
+        rows = inventory["guides"][0]["entity_checks"]
+        self.assertEqual([row["status"] for row in rows[:2]], ["INVALID_ID", "MATCHED"])
+        self.assertIsNone(rows[0]["entity_id"])
+        self.assertFalse(inventory["safe_to_activate"])
+        with self.assertRaisesRegex(SourceCaptureError, "invalid typed entity ID"):
+            extract_saved_html(html)
 
     def test_production_entity_lookup_uses_typed_canonical_local_sources(self):
         from tools.atlas_guide_html_capture import _local_entity_lookup
