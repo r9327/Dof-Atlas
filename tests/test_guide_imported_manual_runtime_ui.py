@@ -38,6 +38,7 @@ from app.modules.encyclopedia.views.shared_manual_guide_view import (
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
     project_authorized_guide,
 )
+from tests.helpers import drain_qt_deferred_deletes
 from tests.test_guide_imported_manual_runtime_service import _source_route
 from tests.test_guide_trusted_source_package import TEST_HEAD, TEST_SOURCE
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
@@ -56,6 +57,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         )
 
     def setUp(self) -> None:
+        self.addCleanup(drain_qt_deferred_deletes)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)

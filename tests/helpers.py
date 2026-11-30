@@ -31,3 +31,12 @@ def make_config(root: Path) -> LocalDataConfig:
         legacy_cache_images_dir=data / "raw" / "legacy" / "images",
         legacy_cache_item_images_dir=data / "raw" / "legacy" / "images" / "items",
     )
+
+
+def drain_qt_deferred_deletes() -> None:
+    """Drain Qt-owned test widgets while QApplication is still alive."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    QCoreApplication.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

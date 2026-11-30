@@ -17,6 +17,7 @@ from app.modules.encyclopedia.services.guide_progress_service import GuideProgre
 from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualView
 from app.ui.components import fit_unity_number_spinbox
 from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX, UNITY_SIZES_PX
+from tests.helpers import drain_qt_deferred_deletes
 from tests.test_guide_manual_selected_validation import _SavedGuideService, _ThreeParticipants
 
 
@@ -54,7 +55,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
         if self.view is not None:
             self.view.close()
             self.view.deleteLater()
-            QApplication.processEvents()
+            drain_qt_deferred_deletes()
         self.temp.cleanup()
 
     def _view(self):

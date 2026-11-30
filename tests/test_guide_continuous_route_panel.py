@@ -24,6 +24,7 @@ from app.modules.encyclopedia.views.guide_continuous_route_panel import (
     ContinuousGuideRoutePanel,
 )
 from app.modules.encyclopedia.views.guides_view import GuidesView
+from tests.helpers import drain_qt_deferred_deletes
 from tests.test_guide_continuous_navigation import _source_route
 
 
@@ -33,6 +34,7 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
+        self.addCleanup(drain_qt_deferred_deletes)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.store = GuideProgressService(Path(temp.name) / "guide_progress.json")

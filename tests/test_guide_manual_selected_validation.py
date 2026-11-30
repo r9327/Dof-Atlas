@@ -16,6 +16,7 @@ from app.modules.encyclopedia.services.guide_progress_service import GuideProgre
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
 from PySide6.QtWidgets import QLabel, QFrame
 from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualView
+from tests.helpers import drain_qt_deferred_deletes
 from tests.test_guide_ultime_manual_ui_navigation import (
     _FakeManualUiService,
     _FakeParticipantService,
@@ -94,7 +95,8 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.view.close()
-        QApplication.processEvents()
+        self.view.deleteLater()
+        drain_qt_deferred_deletes()
         self.temp.cleanup()
 
     def _check(self, character_key: str, sheet_index: int = 0) -> bool:
@@ -420,6 +422,9 @@ class ImportedSourceSharedManualUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self) -> None:
+        self.addCleanup(drain_qt_deferred_deletes)
 
     @staticmethod
     def _source(guide_id: str = "fictional-cawotte") -> dict:
