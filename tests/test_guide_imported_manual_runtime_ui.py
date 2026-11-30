@@ -524,6 +524,24 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             action,
         )
 
+    def test_rich_text_retains_authored_line_breaks_and_link_labels(self):
+        from PySide6.QtGui import QTextDocument
+        from copy import deepcopy
+
+        runs = [
+            {"text": "Première ligne & <test>\nDeuxième ligne\n"},
+            {"text": "PNJ fictif\nSuite", "role": "npc"},
+            {"text": "\nQuête fictive", "role": "quest", "entity_id": 44},
+        ]
+        before = deepcopy(runs)
+        markup = SharedGuideManualCard._source_rich_markup(runs)
+        self.assertIn('href="atlas-entity:quest:44"', markup)
+        self.assertEqual(markup.count("<br/>"), 4)
+        document = QTextDocument()
+        document.setHtml(markup)
+        self.assertEqual(document.toPlainText(), "".join(run["text"] for run in runs))
+        self.assertEqual(runs, before)
+
     def test_rich_typed_links_use_local_entities_and_classic_copy(self):
         runs = [
             {"text": "Aller en [ -5, 2 ] puis "},

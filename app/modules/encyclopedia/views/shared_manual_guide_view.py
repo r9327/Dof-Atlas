@@ -734,7 +734,10 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     f'{html.escape(text)}</a>'
                 )
             result.append(mark)
-        return "".join(result)
+        # QLabel rich text collapses raw newlines into whitespace. The capture
+        # already distinguishes authored <br> from ordinary DOM whitespace;
+        # restore those breaks in HTML without altering source runs or links.
+        return "".join(result).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br/>")
 
     @staticmethod
     def _append_source_images(
