@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QEvent, QCoreApplication
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication, QComboBox, QStackedWidget, QWidget
 from main import AtlasWindow
 
@@ -119,13 +122,19 @@ class HomeCharacterComboCacheTests(unittest.TestCase):
 
         combo.setCurrentIndex(0)
         self.assertEqual(shell.current_character_key, "character:1")
-        combo.setCurrentIndex(1)
-        AtlasWindow.refresh_global_characters(shell, network_refresh=True)
-        self.assertEqual(combo.currentText(), "Enu")
-        key, label, icon = shell.home_page.set_character.call_args.args
-        self.assertEqual((key, label), ("", "Enu"))
-        self.assertTrue(icon.endswith("enutrof.png"))
-        self.assertFalse(combo.itemIcon(1).isNull())
+        # This suite also runs on the lean CI checkout without class image LFS.
+        with TemporaryDirectory() as directory:
+            portrait = Path(directory) / "enutrof.png"
+            pixels = QPixmap(8, 8)
+            pixels.fill()
+            self.assertTrue(pixels.save(str(portrait)))
+            with patch("app.pages.organizer_icon_cache.cached_class_icon_path_for_window_name",
+                       return_value=portrait):
+                combo.setCurrentIndex(1)
+                AtlasWindow.refresh_global_characters(shell, network_refresh=True)
+                self.assertEqual(combo.currentText(), "Enu")
+                shell.home_page.set_character.assert_called_with("", "Enu", str(portrait))
+                self.assertFalse(combo.itemIcon(1).isNull())
 
     def test_same_character_rows_reuse_combo_but_selection_and_runtime_stay_live(self):
         QApplication.instance() or QApplication([])
