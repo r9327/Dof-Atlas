@@ -120,7 +120,8 @@ jobs:
           assert shell.reading_header.summary_panel.count() == 0
           assert shell.findChild(QFrame, "GuideSummaryPanel") is None
           assert all(not bar.isEnabled() for bar in shell.findChildren(QProgressBar))
-          assert shell.sheet_title_label.text() == "Parcours"
+          assert shell.sheet_title_label.text() == ""
+          assert shell.sheet_title_label.isHidden()
           assert len(shell.service.cards) == 64
           assert shell.rendered_card_count == 1
           initial_pages = shell._source_reading_pages()
@@ -143,7 +144,8 @@ jobs:
           # rows from multiple stable source steps, never redundant headings.
           shell.page_jump.setValue(2)
           app.processEvents()
-          assert shell.sheet_title_label.text() == "Parcours"
+          assert shell.sheet_title_label.text() == ""
+          assert shell.sheet_title_label.isHidden()
           assert shell.page_jump.value() == 2
           assert shell.rendered_card_count == 1
           assert len(shell.findChildren(QFrame, "GuideManualSheet")) == 1
@@ -178,6 +180,7 @@ jobs:
           assert summary.isVisibleTo(shell)
           assert summary.count() == len(shell.service.cards)
           assert summary.item(0).text().startswith("1. ")
+          assert not summary.item(0).text().startswith("1. Étape 1")
           summary_shot = Path("artifacts/screenshots/ganymede-cawotte-summary-qt.png")
           assert backdrop.grab().save(str(summary_shot), "PNG")
           shell.summary_button.click()
@@ -234,7 +237,8 @@ jobs:
           assert backdrop.grab().save(str(jump), "PNG")
           shell.page_jump.setValue(page_count)
           app.processEvents()
-          assert shell.sheet_title_label.text() == "Parcours"
+          assert shell.sheet_title_label.text() == ""
+          assert shell.sheet_title_label.isHidden()
           assert shell.validation_layout.count() == 0
           final = Path("artifacts/screenshots/ganymede-cawotte-last-reading-page-qt.png")
           assert backdrop.grab().save(str(final), "PNG")
