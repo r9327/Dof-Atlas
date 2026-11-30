@@ -157,6 +157,64 @@ class PipelineSyntheticTests(unittest.TestCase):
                          step["prerequisite_inline_leads"])
         self.assertEqual(card["manual_runtime_metadata"]["source_step"], step)
 
+    def test_full_synthetic_candidate_to_installed_package_and_rollback(self):
+        from app.modules.encyclopedia.services.guide_trusted_source_package import (
+            GuidePackageEntry, GuideTrustedSourcePackage, _json_bytes,
+        )
+        from tools.atlas_guide_package_publisher import (
+            prepare_attested_guide_package, install_attested_guide_package,
+            selected_installed_guide_package, rollback_installed_guide_package,
+        )
+        staged = self._run()
+        route_id = f"source_guide:{PILOT}"
+        route = preview_staged_guide(
+            candidate_root=self.folder,
+            expected_selected=staged["candidate_sha256"], route_id=route_id,
+        )["route"]
+        # The independent test-only witness binds the actual projected bytes,
+        # exact source digest, app HEAD and distinct certificate identifier.
+        from tools.atlas_guide_candidate_store import read_selected_preview
+        source_digest = read_selected_preview(
+            root=self.folder, expected_selected=staged["candidate_sha256"],
+        )["source_sha256"]
+        package_digest = hashlib.sha256(_json_bytes(route)).hexdigest()
+        certificate = "synthetic-independent-final-certificate"
+        expected = (route_id, package_digest, source_digest, HEAD, certificate)
+
+        def witness(*args):
+            return args == expected
+
+        root = Path(self.temp.name)
+        prepared = prepare_attested_guide_package(
+            candidate_root=self.folder, expected_selected=staged["candidate_sha256"],
+            route_id=route_id, destination=root / "package", build_head_sha=HEAD,
+            certificate_ref=certificate, witness=witness,
+        )
+        install_root = root / "installed"
+        installed = install_attested_guide_package(
+            prepared=prepared, install_root=install_root,
+            build_head_sha=HEAD, witness=witness,
+        )
+        self.assertEqual(installed["selected_sha256"], package_digest)
+        self.assertFalse(installed["runtime_activation"])
+        entry = GuidePackageEntry(**installed["entry"])
+        loader = GuideTrustedSourcePackage(
+            install_root / "generations" / package_digest, {route_id: entry},
+            build_head_sha=HEAD, witness=witness,
+        )
+        self.assertEqual(loader.load_route(route_id), route)
+        restored = rollback_installed_guide_package(
+            install_root=install_root, expected_selected=package_digest,
+            build_head_sha=HEAD, witness=witness,
+        )
+        self.assertEqual(restored["selected_sha256"], "NONE")
+        self.assertFalse(restored["certified"])
+        self.assertEqual(selected_installed_guide_package(
+            install_root=install_root, build_head_sha=HEAD, witness=witness,
+        )["status"], "NO_PACKAGE_INSTALLED")
+        self.assertEqual(selected_candidate(self.folder), staged["candidate_sha256"])
+        self.assertFalse((root / "progress.json").exists())
+
     def test_pipeline_preview_requires_existing_exact_selection(self):
         from app.modules.encyclopedia.services.guide_shared_route_contract import (
             GuideRouteContractError,

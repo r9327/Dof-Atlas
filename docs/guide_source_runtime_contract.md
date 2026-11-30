@@ -596,6 +596,15 @@ révocables, les métadonnées de version du build et la procédure Windows
 avec rollback avant toute mise en service. Les tests utilisent un témoin
 synthétique explicitement fictif et ne certifient aucune source Ganymède.
 
+Une génération installée complète peut être resélectionnée après rollback
+ou interruption contrôlée uniquement si son identité, ses métadonnées,
+ses octets, le témoin indépendant et la sélection CAS actuelle concordent.
+Une génération existante corrompue est refusée et jamais écrasée ; un verrou
+abandonné après arrêt brutal exige toujours une revue manuelle. Les lectures
+de métadonnées sont bornées et les sélections revérifiées après les callbacks.
+Le test de pipeline synthétique traverse staging, préparation, installation,
+lecteur canonique et rollback, sans activation ni progression réelle.
+
 Régressions ciblées : `tests/test_atlas_guide_package_publisher.py`,
 `tests/test_atlas_guide_candidate_store.py` et
 `tests/test_guide_trusted_source_package.py`. Le workflow Guides Phase 0

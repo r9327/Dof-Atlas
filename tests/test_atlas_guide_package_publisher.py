@@ -293,6 +293,100 @@ class GuidePackagePublisherTests(unittest.TestCase):
                     )
         self.assertFalse(self.install.exists())
 
+    def test_install_overlap_is_rejected_before_creating_nested_store(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        nested = self.out / "nested-install"
+        with self.assertRaisesRegex(GuidePackagePublishBlocked, "must be separate"):
+            install_attested_guide_package(
+                prepared=prepared, install_root=nested,
+                build_head_sha=HEAD, witness=self.witness,
+            )
+        self.assertFalse(nested.exists())
+
+    def test_reinstall_verified_generation_after_rollback_without_overwrite(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        installed = install_attested_guide_package(
+            prepared=prepared, install_root=self.install,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        digest = installed["selected_sha256"]
+        generation = self.install / "generations" / digest
+        files = {f.name: f.read_bytes() for f in generation.iterdir()}
+        rollback_installed_guide_package(
+            install_root=self.install, expected_selected=digest,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        result = install_attested_guide_package(
+            prepared=prepared, install_root=self.install,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        self.assertEqual(result["selected_sha256"], digest)
+        self.assertEqual({f.name: f.read_bytes() for f in generation.iterdir()}, files)
+        # Exact CAS is still mandatory on a repeated installation.
+        with self.assertRaisesRegex(GuidePackagePublishBlocked, "Stale"):
+            install_attested_guide_package(
+                prepared=prepared, install_root=self.install,
+                build_head_sha=HEAD, witness=self.witness,
+            )
+        route = generation / prepared["entry"]["filename"]
+        rollback_installed_guide_package(
+            install_root=self.install, expected_selected=digest,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        route.write_bytes(route.read_bytes() + b" ")
+        with self.assertRaises(GuidePackagePublishBlocked):
+            install_attested_guide_package(
+                prepared=prepared, install_root=self.install,
+                build_head_sha=HEAD, witness=self.witness,
+            )
+        self.assertTrue(route.read_bytes().endswith(b" "))
+        self.assertEqual(selected_installed_guide_package(
+            install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+        )["selected_sha256"], "NONE")
+
+    def test_metadata_size_and_type_checks_are_strict(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        install_attested_guide_package(
+            prepared=prepared, install_root=self.install,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        path = self.install / "selected.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for payload in (dict(original, format=True), dict(original, format=1.0)):
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(GuidePackagePublishBlocked):
+                selected_installed_guide_package(
+                    install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+                )
+        path.write_bytes(b" " * (16 * 1024 + 1))
+        with self.assertRaisesRegex(GuidePackagePublishBlocked, "metadata size"):
+            selected_installed_guide_package(
+                install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+            )
+
+    def test_installed_read_rejects_metadata_changed_by_witness(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        installed = install_attested_guide_package(
+            prepared=prepared, install_root=self.install,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        digest = installed["selected_sha256"]
+        selection = self.install / "selected.json"
+        entry_file = self.install / "generations" / digest / "entry.json"
+        for target in (selection, entry_file):
+            with self.subTest(target=target.name):
+                original = target.read_bytes()
+
+                def witness(*args):
+                    target.write_bytes(b"{}")
+                    return self.witness(*args)
+
+                with self.assertRaises(GuidePackagePublishBlocked):
+                    selected_installed_guide_package(
+                        install_root=self.install, build_head_sha=HEAD, witness=witness,
+                    )
+                target.write_bytes(original)
+
     def test_installed_selection_rejects_unexpected_metadata(self):
         prepared = prepare_attested_guide_package(**self.args())
         install_attested_guide_package(

@@ -72,7 +72,10 @@ def _entry_payload(entry: GuidePackageEntry) -> dict[str, str]:
 
 def _strict_document(path: Path, *, limit: int = 16 * 1024) -> dict[str, Any]:
     try:
-        raw = path.read_bytes()
+        if any(_redirected(boundary) for boundary in (path, *path.parents)):
+            raise GuidePackagePublishBlocked("Redirected installed package metadata")
+        with path.open("rb") as stream:
+            raw = stream.read(limit + 1)
         if not raw or len(raw) > limit:
             raise GuidePackagePublishBlocked("Invalid installed package metadata size")
         value = json.loads(
@@ -131,6 +134,7 @@ def _read_selection(root: Path) -> tuple[str, GuidePackageEntry | None]:
     if (set(payload) != {
                 "format", "selected_sha256", "entry", "runtime_activation",
             }
+            or type(payload.get("format")) is not int
             or payload.get("format") != _INSTALL_FORMAT
             or payload.get("runtime_activation") is not False):
         raise GuidePackagePublishBlocked("Invalid installed selection contract")
@@ -171,7 +175,9 @@ def _managed_install_root(path: Path, *, initialize: bool) -> Path:
             _selection_payload(_NO_INSTALL, None),
         )
     marker = _strict_document(root / _INSTALL_MARKER)
-    if marker != {"format": _INSTALL_FORMAT, "runtime_activation": False}:
+    if (marker != {"format": _INSTALL_FORMAT, "runtime_activation": False}
+            or type(marker.get("format")) is not int
+            or marker.get("runtime_activation") is not False):
         raise GuidePackagePublishBlocked("Foreign installed package root")
     generations = root / _INSTALL_GENERATIONS
     if (any(_redirected(root / name) for name in (_INSTALL_MARKER, _INSTALL_SELECTED))
@@ -223,10 +229,13 @@ def _verify_installed_generation(
     if stored_entry != _entry_payload(entry):
         raise GuidePackagePublishBlocked("Installed generation metadata changed")
     try:
-        return GuideTrustedSourcePackage(
+        route = GuideTrustedSourcePackage(
             generation, {entry.guide_id: entry},
             build_head_sha=build_head_sha, witness=witness,
         ).load_route(entry.guide_id)
+        if _strict_document(entry_file) != _entry_payload(entry):
+            raise GuidePackagePublishBlocked("Installed generation metadata changed during attestation")
+        return route
     except (GuidePackageBlocked, OSError, ValueError) as exc:
         raise GuidePackagePublishBlocked("Installed generation verification failed") from exc
 
@@ -240,6 +249,8 @@ def selected_installed_guide_package(
     _verify_installed_generation(
         root, selected, entry, build_head_sha=build_head_sha, witness=witness,
     )
+    if _read_selection(root) != (selected, entry):
+        raise GuidePackagePublishBlocked("Installed selection changed during verification")
     return {
         "status": "NO_PACKAGE_INSTALLED" if selected == _NO_INSTALL else "PACKAGE_INSTALLED_NOT_ACTIVATED",
         "selected_sha256": selected,
@@ -462,12 +473,16 @@ def install_attested_guide_package(
     except (GuidePackageBlocked, OSError, ValueError) as exc:
         raise GuidePackagePublishBlocked("Prepared package verification failed") from exc
 
-    if expected_selected != _NO_INSTALL and not Path(install_root).exists():
-        raise GuidePackagePublishBlocked("Stale install selection on missing store")
-    root = _managed_install_root(install_root, initialize=True)
+    try:
+        root = _safe_root(install_root)
+    except (OSError, ValueError) as exc:
+        raise GuidePackagePublishBlocked("Unsafe installed package root") from exc
     if (root == prepared_root or root.is_relative_to(prepared_root)
             or prepared_root.is_relative_to(root)):
         raise GuidePackagePublishBlocked("Install root and prepared package must be separate")
+    if expected_selected != _NO_INSTALL and not root.exists():
+        raise GuidePackagePublishBlocked("Stale install selection on missing store")
+    root = _managed_install_root(root, initialize=True)
     generation = root / _INSTALL_GENERATIONS / entry.sha256
     created_generation = False
     with _install_locked(root):
@@ -476,34 +491,38 @@ def install_attested_guide_package(
             root, old_selected, old_entry,
             build_head_sha=build_head_sha, witness=witness,
         )
-        if old_selected != expected_selected:
+        if old_selected != expected_selected or _read_selection(root) != (old_selected, old_entry):
             raise GuidePackagePublishBlocked("Stale install selection")
-        if generation.exists():
-            raise GuidePackagePublishBlocked("Installed generation already exists")
         old_payload = _selection_payload(old_selected, old_entry)
         pointer_started = False
         try:
-            generation.mkdir(exist_ok=False)
-            created_generation = True
-            source = prepared_root / entry.filename
-            destination = generation / entry.filename
-            with source.open("rb") as input_stream, destination.open("xb") as output_stream:
-                payload = input_stream.read(_MAX_ROUTE_BYTES + 1)
-                if (not payload or len(payload) > _MAX_ROUTE_BYTES
-                        or not hmac.compare_digest(
-                            hashlib.sha256(payload).hexdigest(), entry.sha256,
-                        )):
-                    raise GuidePackagePublishBlocked("Prepared route changed during installation")
-                output_stream.write(payload)
-                output_stream.flush()
-                os.fsync(output_stream.fileno())
-            _atomic_document(generation / "entry.json", _entry_payload(entry))
+            # A complete immutable generation may remain after a rollback
+            # or interrupted publication. Reuse it only through the same
+            # exact metadata, content and witness checks; never overwrite it.
+            if not generation.exists():
+                generation.mkdir(exist_ok=False)
+                created_generation = True
+                source = prepared_root / entry.filename
+                destination = generation / entry.filename
+                with source.open("rb") as input_stream, destination.open("xb") as output_stream:
+                    payload = input_stream.read(_MAX_ROUTE_BYTES + 1)
+                    if (not payload or len(payload) > _MAX_ROUTE_BYTES
+                            or not hmac.compare_digest(
+                                hashlib.sha256(payload).hexdigest(), entry.sha256,
+                            )):
+                        raise GuidePackagePublishBlocked("Prepared route changed during installation")
+                    output_stream.write(payload)
+                    output_stream.flush()
+                    os.fsync(output_stream.fileno())
+                _atomic_document(generation / "entry.json", _entry_payload(entry))
             installed_route = _verify_installed_generation(
                 root, entry.sha256, entry,
                 build_head_sha=build_head_sha, witness=witness,
             )
-            if installed_route != route or not _approved(entry, witness):
+            if installed_route != route:
                 raise GuidePackagePublishBlocked("Installed route differs or witness was revoked")
+            if _read_selection(root) != (old_selected, old_entry):
+                raise GuidePackagePublishBlocked("Installed selection changed before publication")
             pointer_started = True
             _atomic_document(
                 root / _INSTALL_SELECTED,
@@ -514,7 +533,8 @@ def install_attested_guide_package(
                 root, selected, selected_entry,
                 build_head_sha=build_head_sha, witness=witness,
             )
-            if selected != entry.sha256 or verified != route or not _approved(entry, witness):
+            if (selected != entry.sha256 or selected_entry != entry or verified != route
+                    or _read_selection(root) != (selected, selected_entry)):
                 raise GuidePackagePublishBlocked("Post-installation verification failed")
         except (GuidePackagePublishBlocked, GuidePackageBlocked, OSError, ValueError) as exc:
             if pointer_started:
@@ -571,7 +591,7 @@ def rollback_installed_guide_package(
             root, selected, selected_entry,
             build_head_sha=build_head_sha, witness=witness,
         )
-        if selected != expected_selected:
+        if selected != expected_selected or _read_selection(root) != (selected, selected_entry):
             raise GuidePackagePublishBlocked("Stale installed rollback selection")
         restore_entry: GuidePackageEntry | None = None
         if restore_sha256 != _NO_INSTALL:
@@ -586,6 +606,8 @@ def rollback_installed_guide_package(
                 root, restore_sha256, restore_entry,
                 build_head_sha=build_head_sha, witness=witness,
             )
+        if _read_selection(root) != (selected, selected_entry):
+            raise GuidePackagePublishBlocked("Installed selection changed before rollback")
         old_payload = _selection_payload(selected, selected_entry)
         try:
             _atomic_document(
@@ -597,7 +619,8 @@ def rollback_installed_guide_package(
                 root, restored, restored_entry,
                 build_head_sha=build_head_sha, witness=witness,
             )
-            if restored != restore_sha256:
+            if (restored != restore_sha256 or restored_entry != restore_entry
+                    or _read_selection(root) != (restored, restored_entry)):
                 raise GuidePackagePublishBlocked("Installed rollback selection mismatch")
         except (GuidePackagePublishBlocked, OSError, ValueError) as exc:
             try:
