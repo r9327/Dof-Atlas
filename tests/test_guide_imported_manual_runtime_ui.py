@@ -296,15 +296,18 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         root = Path(self.tmp.name)
         calls = []
         key = "source_guide:fictional-home"
+        other_key = "source_guide:fictional-other-island"
         summary = Guide(id=key, title="Fictional island", category="iles",
                         category_label="Îles", total_steps=2)
+        other_summary = Guide(id=other_key, title="Second fictional island",
+                              category="iles", category_label="Îles", total_steps=2)
         legacy = Guide(id="legacy-fixture", title="Legacy", category="dofus")
 
-        def factory():
-            calls.append(key)
+        def factory(guide_key):
+            calls.append(guide_key)
             return ImportedSourceManualRuntimeService(
                 self.quest_progress, self.achievement_progress, self.progress,
-                route=_source_route("fictional-home"),
+                route=_source_route(guide_key.removeprefix("source_guide:")),
             )
 
         shell = EncyclopediaPage(
@@ -314,9 +317,14 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             achievement_progress_path=root / "achievements.json",
             guide_progress_path=self.progress_path,
             profile_path=root / "profiles.json", client_index_path=root / "clients.json",
-            imported_source_factories={key: factory},
+            imported_source_factories={
+                key: lambda: factory(key),
+                other_key: lambda: factory(other_key),
+            },
             imported_source_authorizer=lambda _id, _route: self.approved,
-            imported_source_catalog_provider=lambda: (summary,) if self.approved else (),
+            imported_source_catalog_provider=lambda: (
+                (summary, other_summary) if self.approved else ()
+            ),
             quest_graph=object(), initial_tab=DUNGEONS_TAB,
         )
         try:
@@ -331,7 +339,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 catalog.hydrate_runtime()
                 catalog.library_category = "islands"
                 catalog.refresh_home()
-                self.assertEqual([g.id for g in catalog.visible_guides], [key])
+                self.assertCountEqual([g.id for g in catalog.visible_guides], [key, other_key])
                 self.assertFalse(calls)
                 self.assertFalse(shell.navigate_to_guide("source_guide:unknown"))
                 self.assertTrue(catalog.select_guide(key))
@@ -339,6 +347,33 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 self.assertIsNot(reader, catalog)
                 self.assertEqual(calls, [key])
                 self.assertEqual(reader.current_guide_id, key)
+
+                old_service = reader._loaded_imported_source_services[key]
+                first_card = old_service.cards[0]
+                old_service.set_page_checked("character:1", first_card, 0, True)
+                self.assertTrue(old_service.page_checked("character:1", first_card))
+
+                # Return with authorization still valid. Keeping the route in
+                # Home would otherwise hide a leak behind revocation.
+                reader.show_home()
+                catalog = shell.guides_view
+                self.assertIsInstance(catalog, GuideCatalogView)
+                self.assertFalse(reader._loaded_imported_source_services)
+                self.assertFalse(old_service.can_write_progress())
+                old_service.set_page_checked("character:1", first_card, 0, False)
+                self.assertTrue(old_service.page_checked("character:1", first_card))
+                self.assertEqual(calls, [key])
+
+                catalog.library_category = "islands"
+                catalog.refresh_home()
+                self.assertTrue(catalog.select_guide(key))
+                reader = shell.guides_view
+                reopened_service = reader._loaded_imported_source_services[key]
+                self.assertIsNot(reopened_service, old_service)
+                self.assertTrue(reopened_service.page_checked("character:1", reopened_service.cards[0]))
+                self.assertFalse(reopened_service.page_checked("character:2", reopened_service.cards[0]))
+                self.assertEqual(calls, [key, key])
+
                 self.approved = False
                 reader.show_home()
                 catalog = shell.guides_view
@@ -346,7 +381,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 catalog.library_category = "islands"
                 catalog.refresh_home()
                 self.assertFalse(catalog.select_guide(key))
-                self.assertEqual(calls, [key])
+                self.assertEqual(calls, [key, key])
         finally:
             shell.close()
             shell.deleteLater()
