@@ -724,7 +724,7 @@ def owners_for(path: str) -> frozenset[str]:
         "tests/test_performance_guardrails.py",
     }:
         return frozenset({"quests", "guides", "ui", "startup"})
-    if path == "tests/test_distribution_export.py":
+    if path in {"scripts/windows/export_app_repository.py", "tests/test_distribution_export.py"}:
         # Runtime export policy is both CI packaging integrity and startup.
         return frozenset({"ci", "startup"})
     if path in {
