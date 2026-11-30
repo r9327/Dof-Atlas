@@ -555,6 +555,26 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertEqual(step["preparation_block_indexes"], [0, 1])
                 self.assertEqual(len(step["actions"][0]["rich_blocks"]), 3)
 
+    def test_mixed_material_checklist_keeps_later_gameplay_in_route(self):
+        for instruction in ("Donnez 2 ", "Utilisez 2 ", "Vous recevrez 2 ",
+                            "Give 2 ", "You will receive 2 "):
+            with self.subTest(instruction=instruction):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content"><p>Prévoyez les ressources suivantes :</p>'
+                    '<p>1 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span></p>'
+                    '<ul data-type="taskList"><li data-checked="false"><p>3 '
+                    '<span data-type="custom-tag" type="item" dofusdbid="55">Objet A</span></p></li>'
+                    f'<li data-checked="false"><p>{instruction}'
+                    '<span data-type="custom-tag" type="item" dofusdbid="66">Objet B</span>'
+                    '</p></li></ul><p>Continuez.</p></div></article>'
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["preparation_block_indexes"], [0, 1])
+                blocks = step["actions"][0]["rich_blocks"]
+                self.assertEqual(len(blocks[2]["items"]), 2)
+                self.assertIn(instruction.strip(), blocks[2]["items"][1]["text"])
+
     def test_quest_action_after_preparation_remains_in_route(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content"><p>Prévoyez les ressources suivantes :</p>

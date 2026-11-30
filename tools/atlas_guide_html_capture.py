@@ -598,23 +598,23 @@ def _source_explicit_material_indexes(
                 "paragraph", "heading", "checklist"
             }:
                 break
-            prose = (
-                "".join(run["text"] for run in following["runs"])
+            # Classify each checklist entry independently. A later gameplay
+            # instruction must not disappear into preparation just because
+            # the first checklist entry is a resource. Keep mixed blocks whole.
+            entries = (
+                [("".join(run["text"] for run in following["runs"]), following["runs"])]
                 if following["type"] in {"paragraph", "heading"} else
-                " ".join(item["text"] for item in following["items"])
+                [(item["text"], item.get("runs", ())) for item in following["items"]]
             )
-            # A combat, NPC or travel instruction is route content, even
-            # when the author omitted an explicit "Ensuite" transition.
-            runs = (
-                following["runs"] if following["type"] in {"paragraph", "heading"}
-                else [run for item in following["items"] for run in item.get("runs", ())]
-            )
-            if (_SOURCE_MATERIALS_END.match(prose)
-                    or re.match(r"^\s*(?:parlez\b|combattez\b|affrontez\b|tuez\b|vainquez\b|talk\b|fight\b|defeat\b)", prose, re.I)
-                    or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
-                        and any(run.get("role") == "quest" for run in runs))
-                    or any(run.get("role") in {"monster", "boss", "npc", "position"}
-                           for run in runs)):
+            if any(
+                _SOURCE_MATERIALS_END.match(prose)
+                or re.match(r"^\s*(?:parlez\b|combattez\b|affrontez\b|tuez\b|vainquez\b|talk\b|fight\b|defeat\b)", prose, re.I)
+                or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
+                    and any(run.get("role") == "quest" for run in runs))
+                or any(run.get("role") in {"monster", "boss", "npc", "position"}
+                       for run in runs)
+                for prose, runs in entries
+            ):
                 break
             end += 1
         # The author must actually reference an item/equipment. Otherwise a
