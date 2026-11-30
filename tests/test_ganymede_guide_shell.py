@@ -113,6 +113,32 @@ class GanymedeGuideShellTests(unittest.TestCase):
             self.assertEqual(shell.service.cards, ())
         self.assertFalse(shell.findChildren(QProgressBar)[0].isEnabled())
 
+    def test_cover_uses_shared_geometry_and_generic_fallback(self) -> None:
+        from PySide6.QtGui import QPixmap
+        from app.ui.components import AtlasGuideCover
+
+        shell = GanymedeGuideShell(lambda: None)
+        self.addCleanup(shell.deleteLater)
+        cover = shell.guide_icon_label
+        self.assertIsInstance(cover, AtlasGuideCover)
+        cover.setFixedSize(48, 48)
+        listing = load_ganymede_listings()[0]
+        artwork = QPixmap(96, 48)
+        artwork.fill(Qt.GlobalColor.red)
+        shell.set_listing(listing, artwork=artwork)
+        self.assertEqual(cover.pixmap().size().width(), 48)
+        self.assertEqual(cover.pixmap().size().height(), 24)
+        self.assertEqual(cover.toolTip(), listing.title)
+
+        reference = AtlasGuideCover()
+        self.addCleanup(reference.deleteLater)
+        reference.setFixedSize(48, 48)
+        visible = reference.set_artwork(category="guide")
+        shell.set_listing(listing)
+        self.assertEqual(cover.isHidden(), not visible)
+        self.assertEqual(cover.pixmap().toImage(), reference.pixmap().toImage())
+        self.assertEqual(cover.toolTip(), listing.title if visible else "")
+
     def test_first_cawotte_ui_pilot_opens_from_catalog_and_preserves_real_guide(self) -> None:
         from app.modules.encyclopedia.models.guide import Guide
         from app.modules.encyclopedia.views.guide_library_sources import INDEX_PATH

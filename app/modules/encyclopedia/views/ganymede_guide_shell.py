@@ -7,11 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QWidget
-
-from app.ui.unity_skin import sprite_icon_path
 
 from app.modules.encyclopedia.views.guide_library_sources import GanymedeListing
 from app.modules.encyclopedia.views.shared_manual_guide_view import (
@@ -240,16 +238,14 @@ class GanymedeGuideShell(SharedGuideManualView):
         self.reading_header.set_guide_title(listing.title)
         # Use the Home card's own artwork, never a mismatched Dofus icon.
         if artwork is not None and not artwork.isNull():
-            pixmap = artwork.scaled(QSize(32, 32), Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        else:
-            fallback = sprite_icon_path("guide")
-            pixmap = QIcon(str(fallback)).pixmap(QSize(32, 32)) if fallback else None
-        if pixmap is not None and not pixmap.isNull():
+            pixmap = artwork.scaled(
+                self.guide_icon_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation,
+            )
             self.guide_icon_label.setPixmap(pixmap)
-            self.guide_icon_label.setToolTip(listing.title)
-            self.guide_icon_label.show()
+            self.guide_icon_label.setVisible(not pixmap.isNull())
+            visible = not pixmap.isNull()
         else:
-            self.guide_icon_label.clear()
-            self.guide_icon_label.hide()
+            visible = self.guide_icon_label.set_artwork(category="guide")
+        self.guide_icon_label.setToolTip(listing.title if visible else "")
 
         self.sheet_title_label.setText("Aucune fiche chargée")
