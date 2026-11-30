@@ -75,6 +75,7 @@ class _Node:
         self.attrs = attrs or {}
         self.children: list[_Node | str] = []
         self.source_href = ""
+        self.resolved_entity_id: int | None = None
 
 
 class _DOM(HTMLParser):
@@ -204,11 +205,12 @@ def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
     return explicit if explicit is not None else linked
 
 
-def _runs(node: _Node) -> list[dict[str, str]]:
-    result: list[dict[str, str]] = []
+def _runs(node: _Node) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
 
     def append(value: str, role: str, href: str | None,
-               entity_id: int | None = None) -> None:
+               entity_id: int | None = None,
+               id_origin: str | None = None) -> None:
         if not value:
             return
         run = {"text": value, "role": role}
@@ -216,6 +218,8 @@ def _runs(node: _Node) -> list[dict[str, str]]:
             run["href"] = href
         if entity_id is not None and role in SOURCE_ENTITY_ID_ROLES:
             run["entity_id"] = entity_id
+            if id_origin is not None:
+                run["entity_id_origin"] = id_origin
         if result and {k: v for k, v in result[-1].items() if k != "text"} == {
             k: v for k, v in run.items() if k != "text"
         }:
@@ -224,7 +228,8 @@ def _runs(node: _Node) -> list[dict[str, str]]:
             result.append(run)
 
     def walk(current: _Node, role: str = "plain", href: str | None = None,
-             icon: bool = False, entity_id: int | None = None) -> None:
+             icon: bool = False, entity_id: int | None = None,
+             id_origin: str | None = None) -> None:
         if current.tag in {"script", "style", "iframe", "video", "canvas"}:
             raise SourceCaptureError(f"unsupported source element <{current.tag}>")
         raw_style = current.attrs.get("style", "")
@@ -243,6 +248,10 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                     raise SourceCaptureError(
                         f"unmapped source text color: {value.strip()}"
                     )
+                if entity_id is not None and role in SOURCE_ENTITY_ID_ROLES:
+                    # One semantic run cannot represent two competing roles.
+                    # Block rather than silently erase its verified identity.
+                    raise SourceCaptureError("nested source color conflicts with typed entity identity")
                 role = highlight_role
         marker = current.attrs.get("data-type", "")
         icon = icon or _source_icon_container(current)
@@ -258,11 +267,15 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                 role = typed
                 # A nested entity must not inherit the enclosing entity's ID.
                 entity_id = None
+                id_origin = None
                 if typed in SOURCE_ENTITY_ID_ROLES:
                     entity_id = _authored_entity_id(
                         typed, current.attrs.get("dofusdbid", ""),
                         _source_entity_href(current) or href or "",
                     )
+                    if entity_id is None and current.resolved_entity_id is not None:
+                        entity_id = current.resolved_entity_id
+                        id_origin = "local_exact_name"
         if current.tag == "a":
             link = current.attrs.get("href", "")
             if link:
@@ -285,19 +298,19 @@ def _runs(node: _Node) -> list[dict[str, str]]:
         if current.tag == "input":
             return
         if current.tag == "br":
-            append("\u2028", role, href, entity_id)
+            append("\u2028", role, href, entity_id, id_origin)
             return
         for child in current.children:
             if isinstance(child, str):
-                append(child, role, href, entity_id)
+                append(child, role, href, entity_id, id_origin)
             else:
-                walk(child, role, href, icon, entity_id)
+                walk(child, role, href, icon, entity_id, id_origin)
 
     walk(node)
     # HTML indentation is not authored prose: browsers collapse formatting
     # whitespace. Keep inline roles/links while matching visible text.
     # The explicit <br> sentinel remains a real Atlas line break.
-    normalized: list[dict[str, str]] = []
+    normalized: list[dict[str, Any]] = []
     for original in result:
         entry = dict(original)
         entry["text"] = re.sub(
@@ -373,6 +386,7 @@ def _split_inline_source_media(node: _Node, media_ids: set[int]):
         raise SourceCaptureError(f"unsupported source element <{node.tag}>")
     pending = _Node(node.tag, dict(node.attrs))
     pending.source_href = node.source_href
+    pending.resolved_entity_id = node.resolved_entity_id
     for child in node.children:
         if isinstance(child, str):
             pending.children.append(child)
@@ -384,6 +398,7 @@ def _split_inline_source_media(node: _Node, media_ids: set[int]):
                 yield part
                 pending = _Node(node.tag, dict(node.attrs))
                 pending.source_href = node.source_href
+                pending.resolved_entity_id = node.resolved_entity_id
             else:
                 pending.children.append(part)
     # Preserve empty inline elements such as explicit line breaks and glyphs.
@@ -763,8 +778,10 @@ def _source_inline_group_requirements(
         leads.append({"block_index": index, "prefix": match.group(0)})
     return gates, leads
 
-def extract_saved_html(html: str, *, assets: dict[str, Path] | None = None
-                       ) -> list[dict[str, Any]]:
+def extract_saved_html(
+    html: str, *, assets: dict[str, Path] | None = None,
+    entity_lookups: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     """Capture exactly the visible article boundaries from one saved HTML page."""
     dom = _DOM(html)
     articles = [node for node in _desc(dom.root)
@@ -785,6 +802,8 @@ def extract_saved_html(html: str, *, assets: dict[str, Path] | None = None
                     if node.tag == "div" and "guide-content" in node.attrs.get("class", "").split()]
         if len(contents) != 1:
             raise SourceCaptureError(f"step {number}: missing/ambiguous source content")
+        if entity_lookups is not None:
+            _verify_capture_entities(contents[0], entity_lookups, number)
         blocks = _blocks(contents[0], assets or {})
         # Independent text parity against the original article DOM.
         # Whitespace is presentation; removing even one authored character
@@ -990,26 +1009,63 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
     row["entity_id"] = entity_id
     if not raw_id:
         row["id_origin"] = "SOURCE_LINK"
+    return {**row, **_check_local_entity(role, entity_id, name, lookups)}
+
+
+def _check_local_entity(
+    role: str, entity_id: int, name: str, lookups: dict[str, Any],
+) -> dict[str, Any]:
+    """The same typed lookup validates authored IDs and exact-name candidates."""
     lookup = lookups.get(role)
     if lookup is None:
-        return {**row, "status": "UNVERIFIED_ROLE"}
+        return {"status": "UNVERIFIED_ROLE"}
     try:
         record = lookup(entity_id)
     except Exception:
-        # A broken local catalogue is not evidence of a missing entity.
-        # Preserve the unresolved occurrence and continue the preflight.
-        return {**row, "status": "LOOKUP_FAILED"}
+        return {"status": "LOOKUP_FAILED"}
     if record is None:
-        return {**row, "status": "UNKNOWN_ID"}
+        return {"status": "UNKNOWN_ID"}
     if role == "boss" and getattr(record, "boss_verified", False) is not True:
-        return {**row, "status": "UNVERIFIED_ROLE"}
+        return {"status": "UNVERIFIED_ROLE"}
     local_name = getattr(record, "name", None)
     if not isinstance(local_name, str) or not local_name.strip():
-        return {**row, "status": "UNVERIFIED_NAME"}
+        return {"status": "UNVERIFIED_NAME"}
     matches = " ".join(local_name.split()).casefold() == name.casefold()
-    return {**row, "local_name": local_name,
+    return {"local_name": local_name,
             "status": "MATCHED" if matches else "NAME_MISMATCH"}
 
+
+def _verify_capture_entities(
+    container: _Node, lookups: dict[str, Any], step_number: int,
+) -> None:
+    """Strict offline export: resolve unique typed names, block all ambiguity.
+
+    The HTML source is immutable. A derived ID is stored only on its parsed
+    node, with a distinct origin on the resulting rich run. It is never used
+    as an authored ID or as independent certification evidence.
+    """
+    for node in _desc(container):
+        if (node.attrs.get("data-type") != "custom-tag"
+                or node.attrs.get("type") == "position"):
+            continue
+        # Preserve the known non-entity dungeon decoration. A typed ID or
+        # any other unsupported role still blocks strict conversion.
+        if node.attrs.get("type") == "dungeon" and not node.attrs.get("dofusdbid"):
+            continue
+        row = _entity_inventory_row(node, lookups)
+        status = row["status"]
+        if status == "MATCHED":
+            continue
+        if status == "NAME_CANDIDATE":
+            candidate = row["candidate_entity_id"]
+            proof = _check_local_entity(row["role"], candidate, row["source_name"], lookups)
+            status = proof["status"]
+            if status == "MATCHED":
+                node.resolved_entity_id = candidate
+                continue
+        raise SourceCaptureError(
+            f"step {step_number}: unresolved {row['role']} identity: {status}"
+        )
 
 def inspect_saved_capture(
     manifest: dict[str, Any], *, root: Path,
@@ -1119,7 +1175,10 @@ def inspect_saved_capture(
         "safe_to_activate": False,
     }
 
-def convert_manifest(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
+def convert_manifest(
+    manifest: dict[str, Any], *, root: Path,
+    entity_lookups: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Convert local, authorized, paginated HTML. Never fetch or invent text."""
     if manifest.get("rights_verified") is not True or manifest.get("reference_verified") is not True:
         raise SourceCaptureError("explicit authorized rights/reference evidence required")
@@ -1151,7 +1210,9 @@ def convert_manifest(manifest: dict[str, Any], *, root: Path) -> dict[str, Any]:
             # One page fingerprint, not a full HTML encode/hash for every
             # article on that page (some saved pages contain many fiches).
             capture_id = hashlib.sha256(html.encode()).hexdigest()
-            for entry in extract_saved_html(html, assets=assets):
+            for entry in extract_saved_html(
+                html, assets=assets, entity_lookups=entity_lookups,
+            ):
                 expected_number = len(steps) + 1
                 if entry["number"] != expected_number:
                     raise SourceCaptureError(
@@ -1234,7 +1295,7 @@ def main(argv: list[str] | None = None) -> int:
     cli.add_argument("--inventory-only", action="store_true",
                      help="List all missing source images without importing guide text")
     cli.add_argument("--verify-entities", action="store_true",
-                     help="Check typed IDs against available local catalogues in inventory mode")
+                     help="Check local typed identities; strict export blocks unresolved entries")
     cli.add_argument("--manifest", type=Path, required=True)
     cli.add_argument("--output", type=Path, required=True,
                      help="New explicit .json under artifacts/, never installed data")
@@ -1242,12 +1303,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         manifest = _load_strict_json(args.manifest)
         output = _capture_output_path(args.output)
-        if args.verify_entities and not args.inventory_only:
-            raise SourceCaptureError("--verify-entities requires --inventory-only")
         root = args.manifest.parent.resolve()
         if args.verify_entities:
             with _local_entity_lookup() as lookups:
-                result = inspect_saved_capture(manifest, root=root, entity_lookups=lookups)
+                if args.inventory_only:
+                    result = inspect_saved_capture(manifest, root=root, entity_lookups=lookups)
+                else:
+                    result = convert_manifest(manifest, root=root, entity_lookups=lookups)
         elif args.inventory_only:
             result = inspect_saved_capture(manifest, root=root)
         else:

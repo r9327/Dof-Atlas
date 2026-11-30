@@ -137,7 +137,13 @@ with localized names. Equal numeric IDs in separate entity types never
 alias. When the authored ID is absent, the offline inventory lazily checks
 exact localized names in the corresponding catalogue only. A unique match
 is a `NAME_CANDIDATE`, not an authored ID or certification; homonyms and
-unknown names remain unresolved. An explicit but incorrect ID is never
+unknown names remain unresolved. In strict offline conversion
+(`--verify-entities` without `--inventory-only`), the same typed catalogue
+must independently return the candidate ID with the exact localized name
+before the derived rich run receives an `entity_id_origin: local_exact_name`.
+The HTML and its digest are unchanged. Any unresolved typed identity blocks
+that export; this mode is still a preview, not an independent certificate.
+The ordinary conversion without this flag is unverified. An explicit but incorrect ID is never
 silently replaced by a name match. If a typed tag has no ID, a matching
 DofusDB HTTPS database URL can supply its authored identity; contradictory
 IDs or entity namespaces block conversion and appear as `CONFLICTING_LINK`

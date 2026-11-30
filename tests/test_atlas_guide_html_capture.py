@@ -1137,6 +1137,72 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         runs = extract_saved_html(unrelated)[0]["step"]["actions"][0]["rich_blocks"][0]["runs"]
         self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "quest"))
 
+    def test_strict_export_resolves_exact_unique_local_name_with_provenance(self):
+        from types import SimpleNamespace
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            global_source_material_rows,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé la quête
+        <span data-type="custom-tag" type="quest">Nom partagé</span>.</p>
+        <p>Prévoyez les ressources suivantes :</p>
+        <p>3 <span data-type="custom-tag" type="item">Nom partagé</span></p>
+        </div></article>"""
+        lookups = {
+            "quest:name": lambda name: (827,),
+            "quest": lambda ident: SimpleNamespace(name="Nom partagé") if ident == 827 else None,
+            "item:name": lambda name: (44,),
+            "item": lambda ident: SimpleNamespace(name="Nom partagé") if ident == 44 else None,
+        }
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.manifest["guides"][0]["pages"] = ["one.html"]
+        self.manifest["guides"][0]["expected_steps"] = 1
+        plain = extract_saved_html(page)[0]["step"]
+        self.assertNotIn("prerequisites", plain)
+        exported = convert_manifest(self.manifest, root=self.root, entity_lookups=lookups)
+        guide = exported["guides"][0]
+        step = guide["steps"][0]
+        self.assertEqual(step["prerequisites"][0]["quest_id"], 827)
+        runs = [run for block in step["actions"][0]["rich_blocks"]
+                for run in block["runs"] if run.get("entity_id")]
+        self.assertEqual([(r["role"], r["entity_id"], r["entity_id_origin"])
+                          for r in runs],
+                         [("quest", 827, "local_exact_name"), ("item", 44, "local_exact_name")])
+        projected = project_authorized_guide(guide)
+        assert_source_fidelity(guide, projected)
+        rows = global_source_material_rows(projected["steps"])
+        self.assertEqual([(row["item_id"], row["quantity"]) for row in rows], [(44, 3)])
+        self.assertEqual((self.root / "one.html").read_text(encoding="utf-8"), page)
+        broken = copy.deepcopy(guide)
+        broken["steps"][0]["actions"][0]["rich_blocks"][0]["runs"][1]["entity_id_origin"] = "guessed"
+        with self.assertRaisesRegex(ValueError, "entity_id_origin"):
+            project_authorized_guide(broken)
+
+    def test_strict_export_never_resolves_ambiguous_or_conflicting_ids(self):
+        from types import SimpleNamespace
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p><span data-type="custom-tag" type="item">
+        Objet fictif</span></p></div></article>"""
+        for lookups, status in (
+            ({"item:name": lambda name: (44, 45)}, "AMBIGUOUS_NAME"),
+            ({"item:name": lambda name: ()}, "UNKNOWN_NAME"),
+            ({"item:name": lambda name: (44,), "item": lambda ident: None}, "UNKNOWN_ID"),
+            ({"item:name": lambda name: (44,),
+              "item": lambda ident: SimpleNamespace(name="Autre nom")}, "NAME_MISMATCH"),
+        ):
+            with self.subTest(status=status), self.assertRaisesRegex(SourceCaptureError, status):
+                extract_saved_html(page, entity_lookups=lookups)
+        explicit = page.replace('type="item"', 'type="item" dofusdbid="999"')
+        with self.assertRaisesRegex(SourceCaptureError, "UNKNOWN_ID"):
+            extract_saved_html(explicit, entity_lookups={
+                "item:name": lambda name: (44,),
+                "item": lambda ident: SimpleNamespace(name="Objet fictif") if ident == 44 else None,
+            })
+
     def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
         def broken(_entity_id):
             raise OSError("Local index unavailable")

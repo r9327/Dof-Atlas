@@ -63,7 +63,7 @@ def _runs(raw: Any, label: str) -> str:
     chunks: list[str] = []
     for i, run in enumerate(raw):
         field = f"{label}[{i}]"
-        if not isinstance(run, dict) or set(run) - {"text", "role", "href", "entity_id"}:
+        if not isinstance(run, dict) or set(run) - {"text", "role", "href", "entity_id", "entity_id_origin"}:
             raise GuideRichContentError(f"{field}: unknown inline source fields")
         text = run.get("text")
         # Separately styled spaces are significant in an exact source export.
@@ -80,6 +80,10 @@ def _runs(raw: Any, label: str) -> str:
             or not 0 < run["entity_id"] <= 2**31 - 1
         ):
             raise GuideRichContentError(f"{field}.entity_id: bounded typed source entity ID required")
+        if "entity_id_origin" in run and (
+            "entity_id" not in run or run["entity_id_origin"] != "local_exact_name"
+        ):
+            raise GuideRichContentError(f"{field}.entity_id_origin: invalid derived identity provenance")
         chunks.append(text)
     plain = "".join(chunks)
     if len(plain) > _MAX_TEXT_CHARS:
