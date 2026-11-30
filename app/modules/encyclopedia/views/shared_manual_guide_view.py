@@ -2372,7 +2372,10 @@ class SharedGuideManualView(GuideUltimeManualView):
             if source_rows is None else source_rows
         )
         selected_filter = getattr(self, "_active_preparation_filter", "Tout")
-        notes = source_preparation_notes(self.service.cards) if selected_filter == "Tout" else ()
+        notes = (
+            source_preparation_notes(self.service.cards, source_rows=rows)
+            if selected_filter == "Tout" else ()
+        )
         if not rows and not notes:
             return False
         source_guard = getattr(self.service, "can_write_progress", None)

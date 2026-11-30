@@ -13,13 +13,15 @@ from typing import Any
 _SOURCE_ITEM_ROLES = frozenset({"item", "equipment"})
 _QUANTITY_PREFIX = re.compile(r"^\s*(\d{1,4})(?:\s*[×x])?\s+", re.I)
 # The existing group editor assumes a per-player quantity. An author may
-# instead specify a shared amount, range, alternative, or contingent need.
+# instead specify a shared amount, range, alternative, reuse, or contingent need.
 # Keep those original notes, but do not certify a fabricated numeric total.
 _UNCERTAIN_QUANTITY_SUFFIX = re.compile(
     r"(?:\b(?:ou|or|[aà]|to)\s+\d|\b(?:minimum|maximum|au moins|au plus|"
     r"at least|at most|up to|environ|approximately)\b|"
-    r"\b(?:pour (?:le groupe|toute l['’][eé]quipe|l['’][eé]quipe)|"
-    r"par groupe|for (?:the|your) (?:party|group|team)|per (?:group|party|team))\b|"
+    r"\b(?:pour (?:(?:tout )?le groupe|toute l['’][eé]quipe|l['’][eé]quipe)|"
+    r"par groupe|for (?:the|your) (?:whole )?(?:party|group|team)|per (?:group|party|team))\b|"
+    r"\b(?:ou (?:une? autre|(?:une? )?[eé]quivalent)|or (?:another|(?:an )?equivalent))\b|"
+    r"\b(?:r[eé]utilis(?:ez|er) (?:le|la|les) m[eê]mes?|reuse the same)\b|"
     r"\b(?:selon|suivant le nombre|depending on|si n[eé]cessaire|if needed)\b)",
     re.I,
 )
@@ -89,12 +91,18 @@ def authored_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
     return tuple(rows)
 
 
-def source_preparation_notes(cards: Any) -> tuple[tuple[int, list[dict[str, Any]]], ...]:
+def source_preparation_notes(
+    cards: Any, *, source_rows: tuple[dict[str, Any], ...] | None = None,
+) -> tuple[tuple[int, list[dict[str, Any]]], ...]:
     """Retain authored context and qualified rows beside the aggregated list.
 
-    An exact, unqualified typed quantity is already represented by the global
-    list. Everything else is shown verbatim, never promoted to a new item.
+    Suppress unqualified lines only when the global list represents their
+    quantity. Keep all authored lines for an item with an unverified total.
     """
+    if source_rows is None:
+        cards = tuple(cards)
+        source_rows = global_source_material_rows(cards)
+    represented_ids = {row["item_id"] for row in source_rows if row["verified_quantity"]}
     notes: list[tuple[int, list[dict[str, Any]]]] = []
     for source_index, card in enumerate(cards):
         for row in authored_material_rows((card,)):
@@ -104,8 +112,7 @@ def source_preparation_notes(cards: Any) -> tuple[tuple[int, list[dict[str, Any]
                 index = runs.index(typed[0])
                 suffix = "".join(str(run["text"]) for run in runs[index + 1:])
                 if (row["quantity"] is not None
-                        and type(row.get("item_id")) is int
-                        and row["item_id"] > 0 and not suffix.strip()):
+                        and row["item_id"] in represented_ids and not suffix.strip()):
                     continue
             notes.append((source_index, runs))
     return tuple(notes)

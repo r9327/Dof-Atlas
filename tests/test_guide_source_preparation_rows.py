@@ -164,13 +164,17 @@ class SourceMaterialDisplayTests(unittest.TestCase):
                 self.assertEqual(authored_material_rows([card])[0]["quantity"], expected)
 
 
-    def test_variable_or_party_shared_amounts_remain_unverified(self):
+    def test_qualified_amounts_remain_unverified(self):
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
             global_source_material_rows, source_preparation_notes,
         )
         for suffix in (
             " ou 5", " (au minimum)", " pour le groupe", " par groupe",
             " for the party", " selon le nombre de personnages", " si nécessaire",
+            " ou un équivalent", " ou une autre ressource", " or an equivalent",
+            " or another item", " (réutilisez les mêmes à l'étape suivante)",
+            " (reuse the same items from the previous step)",
+            " pour tout le groupe", " for the whole party",
         ):
             with self.subTest(suffix=suffix):
                 runs = [{"text": "2 "}, {"text": "Objet", "role": "item", "entity_id": 44},
@@ -183,9 +187,11 @@ class SourceMaterialDisplayTests(unittest.TestCase):
                 self.assertIsNone(row["quantity"])
                 self.assertFalse(row["verified_quantity"])
                 self.assertEqual(source_preparation_notes([card]), ((0, runs),))
-        # A simple exact amount with an acquisition note still has its count.
-        runs[-1]["text"] = " (droppable plus tard)"
-        self.assertEqual(global_source_material_rows([card])[0]["quantity"], 2)
+        # Alternative ways to obtain the same item preserve the exact amount.
+        for suffix in (" (droppable plus tard)", " (HDV ou craft)", " (drop or craft)"):
+            with self.subTest(suffix=suffix):
+                runs[-1]["text"] = suffix
+                self.assertEqual(global_source_material_rows([card])[0]["quantity"], 2)
 
     def test_optional_materials_never_become_required_quantities(self):
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
@@ -243,6 +249,13 @@ class SourceMaterialDisplayTests(unittest.TestCase):
             (0, blocks[i]["runs"]) for i in (0, 2, 3)
         ))
         self.assertEqual(card, before)
+
+        # If the aggregate cannot supply a total, the exact authored line
+        # must remain visible alongside the alternative.
+        blocks[2]["runs"][-1]["text"] = " ou un équivalent"
+        self.assertEqual(source_preparation_notes([card]), tuple(
+            (0, block["runs"]) for block in blocks
+        ))
 
 
 if __name__ == "__main__":
