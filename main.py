@@ -47,6 +47,8 @@ from app.constants import (
     KEY_SELECTED_CHARACTER,
     KEY_TOPMOST,
     LEVELING_FILE,
+    KEY_RADIAL_ENABLED,
+    KEY_RADIAL_HOTKEY,
     LOGGER,
     log_uncaught_exception,
     LOGO_PATH,
@@ -67,7 +69,7 @@ from app.preload import PreloadTask, StartupPreloader
 from app.distribution.startup_trace import record_startup_event
 from app.services.character_data_service import CharacterDataService
 from app.services.character_order_service import CharacterOrderService
-from app.storage import default_profiles, item_id, normalize_key, read_json, write_json
+from app.storage import default_profiles, item_id, normalize_key, profile_bool, read_json, write_json
 from app.ui.components import (
     AtlasBreadcrumb, AtlasButton, AtlasComboBox, AtlasDialog, AtlasPageTitle,
     AtlasStatusBadge, AtlasUnavailablePage, apply_unity_calendar_weekdays, atlas_application_icon,
@@ -1203,13 +1205,17 @@ class AtlasWindow(QMainWindow):
                 selected_index = matches[0]
 
         local_sessions = getattr(self.home_page, "_local_dofus_sessions", ())
+        known_labels = {normalize_key(character.label) for character in known_characters}
         preview_titles = (
-            tuple(dict.fromkeys(title for title in local_sessions if title))
-            if not known_characters and isinstance(local_sessions, tuple) else ()
+            tuple(dict.fromkeys(
+                title for title in local_sessions
+                if title and normalize_key(title.partition(" - ")[0]) not in known_labels
+            ))
+            if isinstance(local_sessions, tuple) else ()
         )
         preview_title = self.character_combo.currentData() if preview_titles else None
         if preview_titles and preview_title not in preview_titles:
-            preview_title = preview_titles[0] if len(preview_titles) == 1 else None
+            preview_title = preview_titles[0] if len(preview_titles) == 1 and not known_characters else None
         # A Home return should not recreate combo items when the rows are unchanged.
         # Keep the profile/runtime refresh below; only skip redundant widgets.
         character_rows = [
@@ -1256,7 +1262,9 @@ class AtlasWindow(QMainWindow):
                     )
                 self._character_combo_signature = combo_signature
 
-            if selected_index >= 0:
+            if selected_preview is not None:
+                self.character_combo.setCurrentIndex(len(character_rows) + preview_titles.index(preview_title))
+            elif selected_index >= 0:
                 self.character_combo.setCurrentIndex(selected_index)
                 selected = known_characters[selected_index]
                 self.current_character_key = selected.key
@@ -1270,9 +1278,7 @@ class AtlasWindow(QMainWindow):
                 self.current_character_key = selected.key
                 self.current_character_label = selected.label
             else:
-                self.character_combo.setCurrentIndex(
-                    preview_titles.index(preview_title) if selected_preview is not None else -1
-                )
+                self.character_combo.setCurrentIndex(-1)
                 self.current_character_key = ""
                 self.current_character_label = (
                     "Aucun personnage sélectionné" if known_characters or preview_titles
@@ -1393,9 +1399,20 @@ class AtlasWindow(QMainWindow):
         )
         self.sync_selected_character_to_pages()
 
-    def on_local_dofus_sessions_changed(self, _sessions: object) -> None:
-        if not self._background_services_stopped:
-            self.refresh_global_characters(allow_default_selection=False, network_refresh=True)
+    def on_local_dofus_sessions_changed(self, sessions: object) -> None:
+        if self._background_services_stopped:
+            return
+        self.refresh_global_characters(allow_default_selection=False, network_refresh=True)
+        if sessions and "Organizer" in self.page_factories:
+            # Organizer owns the configured global shortcut. Once a client is
+            # discovered, initialize that owner even if the Home stays visible.
+            profiles = read_json(PROFILE_FILE, {})
+            if (
+                isinstance(profiles, dict)
+                and profiles.get(KEY_RADIAL_HOTKEY)
+                and profile_bool(profiles, KEY_RADIAL_ENABLED, True)
+            ):
+                self.ensure_page_loaded("Organizer")
 
     def on_network_progress_changed(self, character_key: str) -> None:
         from app.ui.network_bridge import refresh_visible_encyclopedia_widgets
@@ -2995,10 +3012,18 @@ class AtlasWindow(QMainWindow):
         self.tray_icon.showMessage(APP_NAME, "Dofus Atlas reste actif ici.", QSystemTrayIcon.Information, 1200)
         self.set_status("Dofus Atlas reduit dans la zone de notification.")
 
-    def restore_from_tray(self) -> None:
+    def restore_from_tray(self, *, native_foreground: bool = False) -> None:
         self.showNormal()
         self.raise_()
         self.activateWindow()
+        if native_foreground and QApplication.platformName() == "windows":
+            from app.core.logger import get_runtime_logger
+            from app.windows.focus import activate_window
+
+            activate_window(
+                int(self.winId()), 0, 1, 0, get_runtime_logger(),
+                "Restaurer Dofus Atlas", own_window=True,
+            )
         # Restoring a hidden window does not switch the current Atlas page:
         # replay its deferred network refresh once the Qt widget is visible.
         pending = getattr(self, "_pending_network_progress_character", "")
