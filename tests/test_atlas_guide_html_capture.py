@@ -917,6 +917,80 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(result["guides"][0]["unresolved_entities"], 3)
         self.assertFalse(result["safe_to_activate"])
 
+    def test_missing_ids_get_only_exact_unique_typed_name_candidates(self):
+        from tools.atlas_guide_html_capture import _local_entity_lookup
+        directory = self.root / "local_names"
+        (directory / "languages").mkdir(parents=True)
+        (directory / "languages" / "fr.json").write_text(json.dumps({
+            "entries": {"101": "Nom partagé", "102": "Homonyme",
+                        "103": "Homonyme", "104": "Nom partagé"},
+        }), encoding="utf-8")
+        for filename, pairs in (
+            ("npcs.json", [(44, 101), (45, 102), (46, 103)]),
+            ("monsters.json", [(88, 104)]),
+        ):
+            (directory / filename).write_text(json.dumps({
+                "references": {"RefIds": [
+                    {"rid": ident, "data": {"id": ident, "nameId": name_id}}
+                    for ident, name_id in pairs
+                ]},
+            }), encoding="utf-8")
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>
+        <span data-type="custom-tag" type="npc">NOM partagé</span>
+        <span data-type="custom-tag" type="monster">Nom partagé</span>
+        <span data-type="custom-tag" type="npc">Homonyme</span>
+        <span data-type="custom-tag" type="npc">Nom</span>
+        <span data-type="custom-tag" type="npc" dofusdbid="999">Nom partagé</span>
+        <span data-type="custom-tag" type="boss">Nom partagé</span>
+        </p></div></article>"""
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        # The second fixture uses quest/item tags; this test concerns NPCs and
+        # monsters only, so the synthetic manifest intentionally has one page.
+        self.manifest["guides"][0]["pages"] = ["one.html"]
+        self.manifest["guides"][0]["expected_steps"] = 1
+        with _local_entity_lookup(data_dir=directory,
+                                  cache_root=self.root / "offset_cache") as lookups:
+            result = inspect_saved_capture(
+                self.manifest, root=self.root, entity_lookups=lookups,
+            )
+        rows = result["guides"][0]["entity_checks"]
+        self.assertEqual([row["status"] for row in rows], [
+            "NAME_CANDIDATE", "NAME_CANDIDATE", "AMBIGUOUS_NAME",
+            "UNKNOWN_NAME", "UNKNOWN_ID", "MISSING_ID",
+        ])
+        self.assertEqual([row["candidate_entity_id"] for row in rows[:2]], [44, 88])
+        self.assertIsNone(rows[0]["entity_id"])
+        self.assertNotIn("candidate_entity_id", rows[2])
+        self.assertNotIn("candidate_entity_id", rows[4])
+        self.assertEqual(result["guides"][0]["unresolved_entities"], 6)
+        self.assertFalse(result["safe_to_activate"])
+        runs = extract_saved_html(page)[0]["step"]["actions"][0]["rich_blocks"][0]["runs"]
+        self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "npc"))
+
+    def test_unmapped_typed_entities_cannot_disappear_from_inventory(self):
+        for role, raw_id in (("achievement", "827"), ("dungeon", "44"),
+                             ("unknown", ""), ("", "12")):
+            with self.subTest(role=role, raw_id=raw_id):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content"><p>Action fictive : '
+                    f'<span data-type="custom-tag" type="{role}" dofusdbid="{raw_id}">'
+                    'Entité fictive</span></p></div></article>'
+                )
+                (self.root / "one.html").write_text(page, encoding="utf-8")
+                inventory = inspect_saved_capture(
+                    self.manifest, root=self.root, entity_lookups={},
+                )
+                row = inventory["guides"][0]["entity_checks"][0]
+                self.assertEqual(row["status"], "UNSUPPORTED_ROLE")
+                self.assertEqual(row["role"], role)
+                self.assertEqual(row["source_raw_id"], raw_id)
+                self.assertIsNone(row["entity_id"])
+                self.assertFalse(inventory["safe_to_activate"])
+                with self.assertRaisesRegex(SourceCaptureError, "unsupported typed entity role"):
+                    extract_saved_html(page)
+
     def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
         def broken(_entity_id):
             raise OSError("Local index unavailable")

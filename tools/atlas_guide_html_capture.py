@@ -202,6 +202,12 @@ def _runs(node: _Node) -> list[dict[str, str]]:
         icon = icon or _source_icon_container(current)
         if marker == "custom-tag":
             typed = current.attrs.get("type", "")
+            if typed not in _ALLOWED_ROLES:
+                # The known untyped dungeon glyph is display-only. Any
+                # unknown tag or authored dungeon ID needs a real role owner
+                # before conversion can preserve its identity.
+                if typed != "dungeon" or current.attrs.get("dofusdbid"):
+                    raise SourceCaptureError(f"unsupported typed entity role: {typed!r}")
             if typed in _ALLOWED_ROLES:
                 role = typed
                 # A nested entity must not inherit the enclosing entity's ID.
@@ -750,7 +756,8 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
     NPCs and monsters share the canonical Doduda byte-offset reader already
     used for Quest objectives. Only requested records are decoded; the
     disposable offset cache belongs to the existing Quest source service.
-    Boss-specific identity remains unresolved until its own evidence exists.
+    Missing IDs can be proposed from exact, unique local names, never from
+    a fuzzy match or another entity type. Boss identity remains unverified.
     """
     from app.constants import RAW_QUEST_DATA_DIR
     from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
@@ -772,6 +779,24 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
             return None
         return SimpleNamespace(name=localized_name(row, entries))
 
+    # Build a compact, capture-local name index only when an authored tag has
+    # no ID. Keep up to two distinct matches: that is enough to prove ambiguity.
+    name_indexes: dict[str, dict[str, tuple[int, ...]]] = {}
+
+    def by_name(filename: str, name: str) -> tuple[int, ...]:
+        if filename not in name_indexes:
+            index: dict[str, tuple[int, ...]] = {}
+            for entity_id, record in sources.rows(directory / filename).items():
+                if type(entity_id) is not int or not 0 < entity_id <= 2**31 - 1:
+                    continue
+                key = " ".join(localized_name(record, entries).split()).casefold()
+                if key:
+                    matches = index.get(key, ())
+                    if len(matches) < 2:
+                        index[key] = (*matches, entity_id)
+            name_indexes[filename] = index
+        return name_indexes[filename].get(" ".join(name.split()).casefold(), ())
+
     try:
         yield {
             "item": items.get_by_id,
@@ -779,6 +804,11 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
             "quest": quests.get_quest,
             "npc": lambda entity_id: lookup("npcs.json", entity_id),
             "monster": lambda entity_id: lookup("monsters.json", entity_id),
+            "item:name": lambda name: by_name("items.json", name),
+            "equipment:name": lambda name: by_name("items.json", name),
+            "quest:name": lambda name: by_name("quests.json", name),
+            "npc:name": lambda name: by_name("npcs.json", name),
+            "monster:name": lambda name: by_name("monsters.json", name),
         }
     finally:
         sources.close()
@@ -786,12 +816,34 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
 
 
 def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any]:
-    role = node.attrs["type"]
+    role = node.attrs.get("type", "")
     raw_id = node.attrs.get("dofusdbid", "")
     name = " ".join(_plain(node).split())
     row = {"role": role, "source_name": name, "entity_id": None}
+    if role not in SOURCE_ENTITY_ID_ROLES:
+        return {**row, "status": "UNSUPPORTED_ROLE",
+                "source_raw_id": raw_id}
     if not raw_id:
-        return {**row, "status": "MISSING_ID"}
+        name_lookup = lookups.get(f"{role}:name")
+        if not name or name_lookup is None:
+            return {**row, "status": "MISSING_ID"}
+        try:
+            matches = name_lookup(name)
+            if (not isinstance(matches, tuple) or len(matches) > 2
+                    or any(type(value) is not int or not 0 < value <= 2**31 - 1
+                           for value in matches)
+                    or len(set(matches)) != len(matches)):
+                raise ValueError("invalid exact-name lookup result")
+        except Exception:
+            return {**row, "status": "LOOKUP_FAILED"}
+        if not matches:
+            return {**row, "status": "UNKNOWN_NAME"}
+        if len(matches) > 1:
+            return {**row, "status": "AMBIGUOUS_NAME"}
+        # A local candidate is not an authored ID. Do not rewrite the original
+        # run, downgrade its unresolved status or authorize activation.
+        return {**row, "status": "NAME_CANDIDATE",
+                "candidate_entity_id": matches[0]}
     if (len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdigit()
             or not 0 < int(raw_id) <= 2**31 - 1):
         return {**row, "status": "INVALID_ID"}
@@ -883,7 +935,7 @@ def inspect_saved_capture(
                 for node in _desc(content[0]):
                     if (entity_lookups is not None
                             and node.attrs.get("data-type") == "custom-tag"
-                            and node.attrs.get("type") in SOURCE_ENTITY_ID_ROLES):
+                            and node.attrs.get("type") != "position"):
                         entity_checks.append({
                             "step": number, **_entity_inventory_row(node, entity_lookups),
                         })

@@ -134,8 +134,14 @@ variable or party-shared amounts retain their source notes and are never
 treated as verified per-player quantities. Entity preflight reuses Atlas'
 item/Quest providers and the existing indexed Doduda NPC/monster records
 with localized names. Equal numeric IDs in separate entity types never
-alias. A missing or unreadable reference remains explicitly unresolved;
-a monster match does not prove boss-specific identity. The offset cache
+alias. When the authored ID is absent, the offline inventory lazily checks
+exact localized names in the corresponding catalogue only. A unique match
+is a `NAME_CANDIDATE`, not an authored ID or certification; homonyms and
+unknown names remain unresolved. An explicit but incorrect ID is never
+silently replaced by a name match. Unmapped typed entities are included as
+`UNSUPPORTED_ROLE` in the inventory, and conversion refuses to discard
+their semantics (the existing untyped dungeon glyph remains display-only).
+A monster match does not prove boss-specific identity. The offset cache
 is reconstructible and owned by the existing Quest data service.
 
 The converter checks every sequential step number and exact
