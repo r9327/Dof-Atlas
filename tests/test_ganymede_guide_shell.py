@@ -313,9 +313,11 @@ class GanymedeGuideShellTests(unittest.TestCase):
             self.assertTrue(shell.show_cawotte_review())
         header = shell.reading_header
         self.assertIn("Récompenses", header.optional_section_buttons)
+        self.assertFalse(any("800 kamas" in label.text()
+                             for label in header.findChildren(QLabel, "GuideManualLine")))
+        header.optional_section_buttons["Récompenses"].click()
         self.assertTrue(any("800 kamas" in label.text()
                             for label in header.findChildren(QLabel, "GuideManualLine")))
-        header.optional_section_buttons["Récompenses"].click()
         shell.set_listing(other)
         self.assertFalse(header.optional_section_buttons)
         self.assertEqual(shell.service.cards, ())
