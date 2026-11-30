@@ -1730,7 +1730,9 @@ class SharedGuideManualView(GuideUltimeManualView):
     def _selected_preparation_filter(self) -> str:
         return self.preparation_filter.currentText() or "Tout"
 
-    def _ensure_preparation_filters(self) -> None:
+    def _ensure_preparation_filters(
+        self, *, source_rows: tuple[dict[str, Any], ...] | None = None,
+    ) -> None:
         from app.modules.encyclopedia.services.guide_preparation_model import category_for
         categories = {
             need.category for need in self._preparation_needs
@@ -1740,13 +1742,10 @@ class SharedGuideManualView(GuideUltimeManualView):
             category for category, _name, _qty, _id in self._preparation_preview
             if category != "Prérequis"
         )
-        if self._is_imported_source_guide():
-            from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-                global_source_material_rows,
-            )
+        if source_rows is not None:
             categories.update(
                 category_for(str(row["name"]), str(row.get("kind") or ""))
-                for row in global_source_material_rows(self.service.cards)
+                for row in source_rows
             )
         existing = {
             self.preparation_filter.itemText(index)
@@ -2353,14 +2352,19 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._render_preparation("Tout")
         self._update_preparation_progress()
 
-    def _render_source_global_materials(self) -> bool:
+    def _render_source_global_materials(
+        self, *, source_rows: tuple[dict[str, Any], ...] | None = None,
+    ) -> bool:
         """One row per typed item ID: validate | X/X | icon + copyable name."""
         if not self._is_imported_source_guide():
             return False
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
             global_source_material_rows, source_preparation_notes,
         )
-        rows = global_source_material_rows(self.service.cards)
+        rows = (
+            global_source_material_rows(self.service.cards)
+            if source_rows is None else source_rows
+        )
         selected_filter = getattr(self, "_active_preparation_filter", "Tout")
         notes = source_preparation_notes(self.service.cards) if selected_filter == "Tout" else ()
         if not rows and not notes:
@@ -2607,17 +2611,28 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _render_preparation(self, selected_filter: str) -> None:
         self._active_preparation_filter = selected_filter
-        self._ensure_preparation_filters()
-        self._clear_preparation_rows()
         imported = self._is_imported_source_guide()
         inspection = getattr(self, "_inspection_active", False)
         prerequisites_tab = (
             self._preparation_tab == "Prérequis" if imported or inspection else selected_filter == "Prérequis"
         )
-        if imported and self._render_imported_source_blocks(
-            prerequisites=prerequisites_tab
-        ):
-            return
+        source_rows = None
+        if imported and not prerequisites_tab:
+            from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+                global_source_material_rows,
+            )
+            # One ephemeral projection per visible material refresh. Reuse
+            # it for the filter and rows, never cache it across source changes.
+            source_rows = global_source_material_rows(self.service.cards)
+        self._ensure_preparation_filters(source_rows=source_rows)
+        self._clear_preparation_rows()
+        if imported:
+            rendered = (
+                self._render_imported_source_blocks(prerequisites=True)
+                if prerequisites_tab else self._render_source_global_materials(source_rows=source_rows)
+            )
+            if rendered:
+                return
         if not self._progress_participant_keys():
             label = QLabel(
                 "Prérequis déclarés · vérification en jeu non effectuée."
