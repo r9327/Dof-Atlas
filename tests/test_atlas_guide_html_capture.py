@@ -678,6 +678,25 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         )
         assert_source_fidelity(guide, project_authorized_guide(guide))
 
+    def test_material_intro_with_gameplay_remains_in_route(self):
+        for intro in (
+            "Prévoyez les ressources suivantes, puis parlez au garde.",
+            "Prepare the following items, then open the gate.",
+            "Prévoyez les ressources suivantes :<br>Parlez au garde.",
+            (
+                'Prévoyez les ressources suivantes pour le '
+                '<span data-type="custom-tag" type="npc" dofusdbid="44">Garde</span>.'
+            ),
+        ):
+            with self.subTest(intro=intro):
+                page = f"""<article id="step-1"><h2>Step 1 [1,1]</h2>
+                <div class="guide-content"><p>{intro}</p>
+                <p>2 <span data-type="custom-tag" type="item" dofusdbid="55">Objet</span></p>
+                <p>Continuez.</p></div></article>"""
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["preparation_block_indexes"], [1])
+                self.assertEqual(len(step["actions"][0]["rich_blocks"]), 3)
+
     def test_unrelated_checklist_is_not_mislabeled_prerequisite(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content"><p>Parlez au PNJ.</p>
@@ -875,6 +894,19 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertEqual(step["preparation_block_indexes"], [0, 1])
                 self.assertEqual(step["actions"][0]["rich_blocks"][2]["runs"][0]["text"],
                                  instruction)
+
+    def test_material_row_with_gameplay_after_line_break_stays_in_route(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Prévoyez les ressources suivantes :</p>
+        <p>1 <span data-type="custom-tag" type="item" dofusdbid="44">Objet A</span></p>
+        <p>2 <span data-type="custom-tag" type="item" dofusdbid="55">Objet B</span><br>Donnez-les au garde.</p>
+        </div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1])
+        self.assertIn("\nDonnez-les au garde.", "".join(
+            run["text"] for run in step["actions"][0]["rich_blocks"][2]["runs"]
+        ))
 
     def test_currency_preparation_preserves_notes_without_fake_item_ids(self):
         from app.modules.encyclopedia.services.guide_shared_route_contract import (

@@ -701,7 +701,7 @@ _SOURCE_MATERIALS_END = re.compile(
 # Explicit gameplay after a delimiter/transition must stay on the route,
 # including an item action embedded after an otherwise valid material row.
 _ROUTE_ACTION = re.compile(
-    r"(?:^|[.;:!?,]\s*|\b(?:puis|ensuite|then|afterwards)\s+)"
+    r"(?:^|[\n.;:!?,]\s*|\b(?:puis|ensuite|then|afterwards)\s+)"
     r"\s*(?:parlez|combattez|affrontez|tuez|vainquez|utilisez|donnez|remettez|"
     r"[eé]quipez|r[eé]cup[eé]rez|ramassez|obtenez|r[eé]coltez|cliquez|ouvrez|"
     r"activez|placez|[eé]changez|interagissez|traversez|entrez|sortez|"
@@ -735,6 +735,17 @@ def _source_explicit_material_indexes(
     untouched. Unrelated NPC/item references inside Route must not move.
     """
     excluded = set(prerequisite_indexes)
+
+    def has_route_content(prose: str, runs: list[dict[str, Any]]) -> bool:
+        return bool(
+            _SOURCE_MATERIALS_END.match(prose)
+            or _ROUTE_ACTION.search(prose)
+            or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
+                and any(run.get("role") in {"quest", "achievement"} for run in runs))
+            or any(run.get("role") in {"monster", "boss", "npc", "position"}
+                   for run in runs)
+        )
+
     def currency_row(runs: list[dict[str, Any]], *, direct: bool = False) -> bool:
         pattern = _SOURCE_KAMAS_DIRECT if direct else _SOURCE_KAMAS_ROW
         return (not any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES
@@ -760,12 +771,15 @@ def _source_explicit_material_indexes(
             picked.append(index)
             index += 1
             continue
-        if (index in excluded or block["type"] not in {"paragraph", "heading"}
-                or not _SOURCE_MATERIALS_START.search(
-                    "".join(run["text"] for run in block["runs"])
-                )):
+        if index in excluded or block["type"] not in {"paragraph", "heading"}:
             index += 1
             continue
+        intro = "".join(run["text"] for run in block["runs"])
+        if not _SOURCE_MATERIALS_START.search(intro):
+            index += 1
+            continue
+        # A mixed introduction can identify the list without leaving Route.
+        first_material = index + int(has_route_content(intro, block["runs"]))
         end = index + 1
         while end < len(blocks):
             following = blocks[end]
@@ -781,15 +795,7 @@ def _source_explicit_material_indexes(
                 if following["type"] in {"paragraph", "heading"} else
                 [(item["text"], item.get("runs", ())) for item in following["items"]]
             )
-            if any(
-                _SOURCE_MATERIALS_END.match(prose)
-                or _ROUTE_ACTION.search(prose)
-                or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
-                    and any(run.get("role") in {"quest", "achievement"} for run in runs))
-                or any(run.get("role") in {"monster", "boss", "npc", "position"}
-                       for run in runs)
-                for prose, runs in entries
-            ):
+            if any(has_route_content(prose, runs) for prose, runs in entries):
                 break
             end += 1
         # The author must actually reference an item/equipment. Otherwise a
@@ -801,7 +807,7 @@ def _source_explicit_material_indexes(
             )
             return any(run.get("role") in {"item", "equipment"} for run in runs)
         if any(has_item_link(blocks[i]) for i in range(index + 1, end)):
-            picked.extend(range(index, end))
+            picked.extend(range(first_material, end))
             index = end
         else:
             # A currency-only list is useful too, but cannot absorb arbitrary
@@ -810,7 +816,7 @@ def _source_explicit_material_indexes(
             while currency_end < end and currency_block(blocks[currency_end]):
                 currency_end += 1
             if currency_end > index + 1:
-                picked.extend(range(index, currency_end))
+                picked.extend(range(first_material, currency_end))
                 index = currency_end
             else:
                 index += 1
