@@ -102,6 +102,25 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
         left.set_page_checked("character:1", left.cards[0], 0, False)
         self.assertEqual(left.route_sheet_progress("character:1"), (0, 2))
 
+    def test_bulk_completion_flags_read_one_fresh_snapshot_per_character(self):
+        from unittest.mock import patch
+
+        service = self._runtime(_source_route())
+        service.set_page_checked("character:1", service.cards[0], 0, True)
+        service.set_page_checked("character:2", service.cards[1], 1, True)
+        with patch.object(self.guide_progress, "manual_steps",
+                          wraps=self.guide_progress.manual_steps) as snapshot:
+            first = service.route_completion_flags("character:1")
+            second = service.route_completion_flags("character:2")
+            self.assertEqual(snapshot.call_count, 2)
+            self.assertEqual(first, bytes((1, 0)))
+            self.assertEqual(second, bytes((0, 1)))
+            self.assertEqual(sum(all(pair) for pair in zip(first, second)), 0)
+        service.set_page_checked("character:1", service.cards[1], 1, True)
+        self.assertEqual(service.route_completion_flags("character:1"), bytes((1, 1)))
+        self.assertEqual(service.route_sheet_progress("character:1"), (2, 2))
+        self.assertEqual(service.route_sheet_progress("character:2"), (1, 2))
+
     def test_missing_revoked_or_failing_authorization_never_writes_progress(self):
         service = ImportedSourceManualRuntimeService(
             self.others, self.others, self.guide_progress,
