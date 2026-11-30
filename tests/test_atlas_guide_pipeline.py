@@ -107,6 +107,41 @@ class PipelineSyntheticTests(unittest.TestCase):
         self.assertEqual(selected_candidate(self.folder), staged["candidate_sha256"])
         self.assertFalse((self.folder / "data").exists())
 
+    def test_pipeline_stages_captured_fixture_with_dedicated_panels(self):
+        from tools.atlas_guide_html_capture import extract_saved_html
+
+        html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Prévoyez les ressources suivantes :</p>
+        <p>2 <span data-type="custom-tag" type="item" dofusdbid="44">Objet fictif</span></p>
+        <p>Prévoyez l'aide de 3 personnages, placez-les sur les dalles.</p>
+        <p>Vous recevrez 50 kamas.</p>
+        <p>Continuez.</p>
+        </div></article>"""
+        step = extract_saved_html(html)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1])
+        self.assertEqual(step["prerequisite_inline_leads"][0]["block_index"], 2)
+        self.assertEqual(step["reward_block_indexes"], [3])
+        self.source["guides"][0]["steps"] = [step]
+        self.ref = copy.deepcopy(self.source)
+        self.before = copy.deepcopy(self.source)
+        self.before["guides"][0]["steps"][0]["title"] = "Broken fixture"
+        self.after = copy.deepcopy(self.source)
+        receipt = self._run()
+        self.assertFalse(receipt["certified"])
+        self.assertFalse(receipt["runtime_activation"])
+        card = preview_staged_step(
+            candidate_root=self.folder,
+            expected_selected=receipt["candidate_sha256"],
+            route_id=f"source_guide:{PILOT}",
+            stage_id=f"source:{PILOT}:{step['source_step_id']}",
+        )["card"]
+        self.assertEqual(card["manual_preparation_block_indexes"], [0, 1])
+        self.assertEqual(card["manual_reward_block_indexes"], [3])
+        self.assertEqual(card["manual_prerequisite_inline_leads"],
+                         step["prerequisite_inline_leads"])
+        self.assertEqual(card["manual_runtime_metadata"]["source_step"], step)
+
     def test_pipeline_preview_requires_existing_exact_selection(self):
         from app.modules.encyclopedia.services.guide_shared_route_contract import (
             GuideRouteContractError,

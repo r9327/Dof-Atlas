@@ -222,6 +222,50 @@ class TestGuideConformity(unittest.TestCase):
         self.assertEqual(compare(source, imported(source))["status"],
                          "PARITY_CHECK_PASS")
 
+    def test_authored_panel_indexes_are_checked_without_losing_source(self):
+        source = reference()
+        step = source["guides"][0]["steps"][0]
+        texts = ["Prévoyez 2 000 kamas.", "Quête requise.",
+                 "Prévoyez trois personnages, placez-les sur les dalles.",
+                 "Vous recevrez 50 kamas.", "Continuez."]
+        step["actions"] = [{
+            "action_id": "page", "kind": "quest", "text": texts[0],
+            "rich_blocks": [{"type": "paragraph", "runs": [{"text": text}]}
+                            for text in texts],
+        }]
+        step.update({
+            "prerequisites": [{"quest_id": 44}, {"party_size": 3}],
+            "preparation_block_indexes": [0],
+            "prerequisite_block_indexes": [1],
+            "prerequisite_inline_leads": [
+                {"block_index": 2, "prefix": "Prévoyez trois personnages, "}
+            ],
+            "reward_block_indexes": [3],
+        })
+        self.assertEqual(compare(source, imported(source))["status"], "PARITY_CHECK_PASS")
+        for field, invalid in (
+            ("preparation_block_indexes", [0, 0]),
+            ("preparation_block_indexes", [True]),
+            ("preparation_block_indexes", [1]),
+            ("preparation_block_indexes", [99]),
+            ("reward_block_indexes", [4]),
+            ("reward_block_indexes", [0]),
+            ("prerequisite_block_indexes", [99]),
+            ("prerequisite_inline_leads", [{"block_index": 2, "prefix": "Inventé"}]),
+            ("prerequisite_inline_leads", [{"block_index": 0, "prefix": "Prévoyez "}]),
+            ("prerequisites", []),
+        ):
+            with self.subTest(field=field, invalid=invalid):
+                bad = copy.deepcopy(source)
+                bad["guides"][0]["steps"][0][field] = invalid
+                result = compare(bad, imported(bad))
+                self.assertEqual(result["status"], "PARITY_CHECK_BLOCKED")
+                self.assertTrue(any(
+                    issue["field_path"].endswith(f".steps[0].{field}")
+                    and issue["issue_code"] == "UNVERIFIABLE"
+                    for issue in result["issues"]
+                ))
+
     def test_identical_unrenderable_step_branches_or_media_never_pass_parity(self):
         for field, content in (
             ("branches", [{"target": "hidden"}]),

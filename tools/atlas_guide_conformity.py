@@ -18,7 +18,7 @@ _MAX_DOCUMENT_BYTES = 64 * 1024 * 1024
 from typing import Any
 
 from app.modules.encyclopedia.services.guide_source_rich_blocks import (
-    GuideRichContentError, validate_source_rich_blocks,
+    GuideRichContentError, source_reward_block_indexes, validate_source_rich_blocks,
 )
 
 # Static contract for Atlas Doctor's derived AI tool catalog; no import side effects.
@@ -102,6 +102,8 @@ _SUPPORTED_ACTION_FIELDS = frozenset({
 _SUPPORTED_STEP_FIELDS = frozenset({
     "source_step_id", "title", "coordinates", "actions",
     "quest_ids", "quest_names", "prerequisites",
+    "prerequisite_block_indexes", "preparation_block_indexes",
+    "prerequisite_inline_leads", "reward_block_indexes",
 }) | _EVIDENCE_ONLY_FIELDS | _UNRENDERED_STEP_FIELDS
 _TRAVEL_COORDINATE = re.compile(r"\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]")
 
@@ -482,6 +484,49 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
                            "nonempty ordered actions", actions)
                     continue
                 inspected[f"{side}_full_actions"] += len(actions)
+                # These indexes are authored placements in ONE immutable
+                # rich action, not extra actions or duplicated source text.
+                placement_indexes: dict[str, list[int]] = {}
+                occupied: set[int] = set()
+                for placement in ("prerequisite_block_indexes",
+                                  "preparation_block_indexes", "reward_block_indexes"):
+                    indexes = step.get(placement, [])
+                    if (not isinstance(indexes, list)
+                            or any(type(i) is not int or i < 0 for i in indexes)
+                            or indexes != sorted(set(indexes))
+                            or occupied.intersection(indexes)):
+                        report("UNVERIFIABLE", f"{prefix}.{placement}",
+                               "ordered distinct non-overlapping source indexes", indexes)
+                        continue
+                    placement_indexes[placement] = indexes
+                    occupied.update(indexes)
+                inline_leads = step.get("prerequisite_inline_leads", [])
+                valid_leads = []
+                if not isinstance(inline_leads, list):
+                    report("UNVERIFIABLE", f"{prefix}.prerequisite_inline_leads",
+                           "ordered list of source paragraph prefixes", inline_leads)
+                else:
+                    for lead in inline_leads:
+                        if (not isinstance(lead, dict)
+                                or set(lead) != {"block_index", "prefix"}
+                                or type(lead["block_index"]) is not int
+                                or lead["block_index"] < 0
+                                or lead["block_index"] in occupied
+                                or not isinstance(lead["prefix"], str)
+                                or not lead["prefix"]):
+                            report("UNVERIFIABLE", f"{prefix}.prerequisite_inline_leads",
+                                   "unique non-overlapping typed source prefix", lead)
+                            continue
+                        occupied.add(lead["block_index"])
+                        valid_leads.append(lead)
+                if (placement_indexes.get("prerequisite_block_indexes") or valid_leads
+                        ) and not step.get("prerequisites"):
+                    report("UNVERIFIABLE", f"{prefix}.prerequisites",
+                           "typed prerequisites for authored placements", step.get("prerequisites"))
+                if occupied and (len(actions) != 1 or not isinstance(actions[0], dict)
+                                 or "rich_blocks" not in actions[0]):
+                    report("UNVERIFIABLE", f"{prefix}.actions",
+                           "one authored rich action for placement indexes", len(actions))
                 # Source order wins over the UI section grouping.
                 for ai, action in enumerate(actions):
                     action_path = f"{prefix}.actions[{ai}]"
@@ -542,6 +587,33 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
                                 "UNVERIFIABLE", f"{action_path}.rich_blocks",
                                 "fully validated source-rich content", str(exc),
                             )
+                        else:
+                            if occupied and len(actions) == 1:
+                                blocks = action["rich_blocks"]
+                                reward_blocks = set(source_reward_block_indexes(blocks))
+                                for placement, indexes in placement_indexes.items():
+                                    types = ("paragraph", "checklist") if (
+                                        placement == "prerequisite_block_indexes"
+                                    ) else ("paragraph", "heading", "checklist")
+                                    for index in indexes:
+                                        if (index >= len(blocks)
+                                                or blocks[index]["type"] not in types
+                                                or (placement == "reward_block_indexes"
+                                                    and index not in reward_blocks)):
+                                            report("UNVERIFIABLE", f"{prefix}.{placement}",
+                                                   "valid authored source block", index)
+                                for lead in valid_leads:
+                                    index = lead["block_index"]
+                                    if (index >= len(blocks)
+                                            or blocks[index]["type"] != "paragraph"):
+                                        report("UNVERIFIABLE", f"{prefix}.prerequisite_inline_leads",
+                                               "original source paragraph", lead)
+                                        continue
+                                    text = "".join(run["text"] for run in blocks[index]["runs"])
+                                    if (not text.startswith(lead["prefix"])
+                                            or not text[len(lead["prefix"]):].strip()):
+                                        report("UNVERIFIABLE", f"{prefix}.prerequisite_inline_leads",
+                                               "exact source prefix with remaining instruction", lead)
                     section = action.get("section", _DEFAULT_SECTION.get(kind, "now"))
                     if not isinstance(section, str) or section not in _VALID_SECTIONS:
                         report("UNVERIFIABLE", f"{action_path}.section",
