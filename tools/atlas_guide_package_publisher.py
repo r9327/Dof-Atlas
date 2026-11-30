@@ -195,15 +195,16 @@ def _install_locked(root: Path):
     descriptor: int | None = None
     acquired = False
     try:
-        descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        try:
+            descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError as exc:
+            raise GuidePackagePublishBlocked("Installed package transaction already running") from exc
         acquired = True
         os.write(descriptor, b"atlas-guide-install-v1")
         os.fsync(descriptor)
         os.close(descriptor)
         descriptor = None
         yield
-    except FileExistsError as exc:
-        raise GuidePackagePublishBlocked("Installed package transaction already running") from exc
     finally:
         if descriptor is not None:
             os.close(descriptor)
@@ -233,6 +234,10 @@ def _verify_installed_generation(
             generation, {entry.guide_id: entry},
             build_head_sha=build_head_sha, witness=witness,
         ).load_route(entry.guide_id)
+        # The independent callback can change the root contract as well as
+        # the selected entry. A verified route is not sufficient if the
+        # installation root itself stopped being managed during attestation.
+        _managed_install_root(root, initialize=False)
         if _strict_document(entry_file) != _entry_payload(entry):
             raise GuidePackagePublishBlocked("Installed generation metadata changed during attestation")
         return route

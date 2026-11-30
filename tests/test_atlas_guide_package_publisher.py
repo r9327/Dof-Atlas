@@ -398,7 +398,8 @@ class GuidePackagePublisherTests(unittest.TestCase):
         digest = installed["selected_sha256"]
         selection = self.install / "selected.json"
         entry_file = self.install / "generations" / digest / "entry.json"
-        for target in (selection, entry_file):
+        marker = self.install / publisher._INSTALL_MARKER
+        for target in (selection, entry_file, marker):
             with self.subTest(target=target.name):
                 original = target.read_bytes()
 
@@ -411,6 +412,24 @@ class GuidePackagePublisherTests(unittest.TestCase):
                         install_root=self.install, build_head_sha=HEAD, witness=witness,
                     )
                 target.write_bytes(original)
+
+    def test_installed_read_rejects_foreign_root_file_created_by_witness(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        install_attested_guide_package(
+            prepared=prepared, install_root=self.install,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        foreign = self.install / "foreign.json"
+
+        def witness(*args):
+            foreign.write_text("{}", encoding="utf-8")
+            return self.witness(*args)
+
+        with self.assertRaises(GuidePackagePublishBlocked):
+            selected_installed_guide_package(
+                install_root=self.install, build_head_sha=HEAD, witness=witness,
+            )
+        self.assertTrue(foreign.is_file())
 
     def test_installed_selection_rejects_unexpected_metadata(self):
         prepared = prepare_attested_guide_package(**self.args())
@@ -493,6 +512,13 @@ class GuidePackagePublisherTests(unittest.TestCase):
                 build_head_sha=HEAD, witness=self.witness,
             )
         self.assertEqual(lock.read_text(encoding="utf-8"), "other transaction")
+
+    def test_install_lock_does_not_mislabel_body_file_collision(self):
+        publisher._managed_install_root(self.install, initialize=True)
+        with self.assertRaisesRegex(FileExistsError, "generation collision"):
+            with publisher._install_locked(self.install):
+                raise FileExistsError("generation collision")
+        self.assertFalse((self.install / publisher._INSTALL_LOCK).exists())
 
     def test_explicit_installed_rollback_is_cas_and_post_verified(self):
         prepared = prepare_attested_guide_package(**self.args())
