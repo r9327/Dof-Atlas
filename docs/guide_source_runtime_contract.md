@@ -120,6 +120,20 @@ python -m tools.atlas_guide_importer \
   --partial --output artifacts/authorized-preview.json
 ```
 
+For the sequential pilot and subsequent one-guide transactions, declare
+`"complete_single_guide": true` in the authorized manifest (exactly one
+guide, never together with `complete_inventory: true`). The converter
+requires `--verify-entities` for this scope, validates contiguous pages and
+the declared step count, then emits `complete: true` for that single guide.
+It does not claim that the 95-guide inventory is complete. A default capture
+without either completion declaration is still partial. The existing
+95/7705 full-inventory count remains unchanged. Do not send the single-guide
+complete export to the historical `--partial` CLI, which targets the full
+inventory; the trusted host passes it to `stage_checked_candidate` only after
+the existing Phase 0, sequence, rights and independent reference checks.
+The flag is an input scope declaration, never an attestation or permission
+to capture real data before Phase 0 qualification.
+
 The optional `--inventory-only` preflight checks all saved article numbers
 and reports every non-decorative source image requiring an explicitly supplied
 local `media_files` sidecar. It writes only image URLs and step counts, **no

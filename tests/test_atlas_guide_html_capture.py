@@ -138,6 +138,55 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceCaptureError, "incomplete paginated capture: 1/2"):
             convert_manifest(self.manifest, root=self.root)
 
+    def test_complete_single_guide_requires_explicit_scope_and_strict_entities(self):
+        from types import SimpleNamespace
+
+        self.assertFalse(convert_manifest(self.manifest, root=self.root)["complete"])
+        self.manifest["complete_single_guide"] = True
+        with self.assertRaisesRegex(SourceCaptureError, "strict local entity verification"):
+            convert_manifest(self.manifest, root=self.root)
+        lookups = {
+            "quest": lambda entity_id: SimpleNamespace(name="PNJ de test")
+            if entity_id == 827 else None,
+            "item": lambda entity_id: SimpleNamespace(name="Objet fictif")
+            if entity_id == 10 else None,
+        }
+        source = convert_manifest(self.manifest, root=self.root, entity_lookups=lookups)
+        self.assertTrue(source["complete"])
+        self.assertEqual(len(source["guides"]), 1)
+        self.assertEqual(len(source["guides"][0]["steps"]), 2)
+        preview = prepare_preview(source, expected_guides=1, expected_steps=2)
+        self.assertFalse(preview["certified"])
+        with self.assertRaises(ValueError):
+            prepare_preview(source)
+        with self.assertRaisesRegex(SourceCaptureError, "unresolved"):
+            convert_manifest(self.manifest, root=self.root, entity_lookups={})
+        self.manifest["guides"][0]["pages"] = ["one.html"]
+        with self.assertRaisesRegex(SourceCaptureError, "incomplete paginated capture"):
+            convert_manifest(self.manifest, root=self.root, entity_lookups=lookups)
+
+    def test_single_guide_scope_never_aliases_full_or_multiple_guides(self):
+        for invalid in ("true", 1, None):
+            with self.subTest(invalid=invalid):
+                manifest = copy.deepcopy(self.manifest)
+                manifest["complete_single_guide"] = invalid
+                for operation in (inspect_saved_capture, convert_manifest):
+                    with self.assertRaisesRegex(SourceCaptureError, "must be a boolean"):
+                        operation(manifest, root=self.root)
+        for conflict in ("full", "multiple"):
+            with self.subTest(conflict=conflict):
+                manifest = copy.deepcopy(self.manifest)
+                manifest["complete_single_guide"] = True
+                if conflict == "full":
+                    manifest["complete_inventory"] = True
+                else:
+                    second = copy.deepcopy(manifest["guides"][0])
+                    second["guide_id"] = "fictional-2"
+                    manifest["guides"].append(second)
+                for operation in (inspect_saved_capture, convert_manifest):
+                    with self.assertRaisesRegex(SourceCaptureError, "requires exactly one guide"):
+                        operation(manifest, root=self.root)
+
     def test_full_inventory_requires_95_guides_and_7705_real_pages(self):
         self.manifest["complete_inventory"] = True
         with self.assertRaisesRegex(SourceCaptureError, "full inventory incomplete"):

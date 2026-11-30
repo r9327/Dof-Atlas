@@ -108,7 +108,8 @@ class PipelineSyntheticTests(unittest.TestCase):
         self.assertFalse((self.folder / "data").exists())
 
     def test_pipeline_stages_captured_fixture_with_dedicated_panels(self):
-        from tools.atlas_guide_html_capture import extract_saved_html
+        from types import SimpleNamespace
+        from tools.atlas_guide_html_capture import convert_manifest
 
         html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">
@@ -118,11 +119,25 @@ class PipelineSyntheticTests(unittest.TestCase):
         <p>Vous recevrez 50 kamas.</p>
         <p>Continuez.</p>
         </div></article>"""
-        step = extract_saved_html(html)[0]["step"]
+        root = Path(self.temp.name)
+        (root / "fixture.html").write_text(html, encoding="utf-8")
+        manifest = {
+            "rights_verified": True, "reference_verified": True,
+            "complete_single_guide": True,
+            "guides": [{"guide_id": PILOT, "title": "FICTIONAL TEST ONLY",
+                        "expected_steps": 1, "pages": ["fixture.html"]}],
+        }
+        source = convert_manifest(
+            manifest, root=root,
+            entity_lookups={"item": lambda entity_id: SimpleNamespace(name="Objet fictif")
+                            if entity_id == 44 else None},
+        )
+        self.assertTrue(source["complete"])
+        step = source["guides"][0]["steps"][0]
         self.assertEqual(step["preparation_block_indexes"], [0, 1])
         self.assertEqual(step["prerequisite_inline_leads"][0]["block_index"], 2)
         self.assertEqual(step["reward_block_indexes"], [3])
-        self.source["guides"][0]["steps"] = [step]
+        self.source = source
         self.ref = copy.deepcopy(self.source)
         self.before = copy.deepcopy(self.source)
         self.before["guides"][0]["steps"][0]["title"] = "Broken fixture"

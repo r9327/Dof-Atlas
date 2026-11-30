@@ -1130,6 +1130,16 @@ def _verify_capture_entities(
             f"step {step_number}: unresolved {row['role']} identity: {status}"
         )
 
+def _complete_single_guide(manifest: dict[str, Any], guides: list[Any]) -> bool:
+    """Distinguish a declared full guide from the historical 95-guide inventory."""
+    single = manifest.get("complete_single_guide", False)
+    if type(single) is not bool:
+        raise SourceCaptureError("complete_single_guide must be a boolean")
+    if single and (len(guides) != 1 or manifest.get("complete_inventory") is True):
+        raise SourceCaptureError("complete_single_guide requires exactly one guide, not the full inventory")
+    return single
+
+
 def inspect_saved_capture(
     manifest: dict[str, Any], *, root: Path,
     entity_lookups: dict[str, Any] | None = None,
@@ -1144,6 +1154,7 @@ def inspect_saved_capture(
     guides = manifest.get("guides")
     if not isinstance(guides, list) or not guides:
         raise SourceCaptureError("nonempty guides manifest required")
+    _complete_single_guide(manifest, guides)
     report: list[dict[str, Any]] = []
     seen_guides: set[str] = set()
     for guide in guides:
@@ -1248,6 +1259,9 @@ def convert_manifest(
     guides = manifest.get("guides")
     if not isinstance(guides, list) or not guides:
         raise SourceCaptureError("nonempty guides manifest required")
+    single_complete = _complete_single_guide(manifest, guides)
+    if single_complete and entity_lookups is None:
+        raise SourceCaptureError("complete_single_guide requires strict local entity verification")
     source_guides: list[dict[str, Any]] = []
     seen_guides: set[str] = set()
     for guide in guides:
@@ -1303,7 +1317,9 @@ def convert_manifest(
         "schema_version": 1,
         "rights_verified": True,
         "reference_verified": True,
-        "complete": is_complete,
+        # Completeness is relative to the declared export scope. It is
+        # not proof of independent source rights or a gameplay certificate.
+        "complete": is_complete or single_complete,
         "guides": source_guides,
     }
 
