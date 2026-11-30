@@ -2298,6 +2298,7 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _set_source_global_material_total(
         self, row: dict[str, Any], target: int,
+        *, expected_keys: tuple[str, ...] | None = None,
     ) -> None:
         """CAS-save one global ID, never invent a character or bypass revocation."""
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
@@ -2316,7 +2317,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         if not callable(authorized) or authorized() is not True:
             return
         keys = tuple(sorted(self.selected_participant_keys()))
-        if not keys:
+        if not keys or (expected_keys is not None and keys != tuple(sorted(expected_keys))):
             return
         progress = getattr(self.service, "guide_progress", None)
         getter = getattr(progress, "preparation_quantity", None)
@@ -2341,6 +2342,11 @@ class SharedGuideManualView(GuideUltimeManualView):
             addition = min(remaining, required - amounts[key])
             amounts[key] += addition
             remaining -= addition
+        # Reads and authorization callbacks may invalidate the live selection.
+        # A queued editor for the old team must never write to the new team.
+        if (tuple(sorted(self.selected_participant_keys())) != keys
+                or authorized() is not True):
+            return
         try:
             writer(
                 guide, item_key, amounts,
@@ -2433,8 +2439,8 @@ class SharedGuideManualView(GuideUltimeManualView):
             valid.setEnabled((can_edit and verified) or not authorized)
             if can_edit and verified:
                 valid.toggled.connect(
-                    lambda checked, row=item, amount=required_total: self._set_source_global_material_total(
-                        row, amount if checked else 0
+                    lambda checked, row=item, amount=required_total, team=selected: self._set_source_global_material_total(
+                        row, amount if checked else 0, expected_keys=team,
                     )
                 )
             elif not authorized:
@@ -2453,8 +2459,8 @@ class SharedGuideManualView(GuideUltimeManualView):
                 )
                 if can_edit:
                     editor.editingFinished.connect(
-                        lambda row=item, spin=editor: self._set_source_global_material_total(
-                            row, spin.value()
+                        lambda row=item, spin=editor, team=selected: self._set_source_global_material_total(
+                            row, spin.value(), expected_keys=team,
                         )
                     )
             else:
@@ -3127,7 +3133,10 @@ class SharedGuideManualView(GuideUltimeManualView):
             button.setEnabled(enabled)
             button.setToolTip(hint)
 
-    def _page_toggled_for_participants(self, card: dict[str, Any], index: int, checked: bool) -> None:
+    def _page_toggled_for_participants(
+        self, card: dict[str, Any], index: int, checked: bool,
+        *, expected_keys: tuple[str, ...] | None = None,
+    ) -> None:
         # Ignore deferred signals from an old card after navigation.
         if index != self.view_index or index >= len(self.service.cards) or self.service.cards[index] is not card:
             return
@@ -3137,6 +3146,9 @@ class SharedGuideManualView(GuideUltimeManualView):
             return
         self.service.reload_progress()
         statuses = self._validation_status(card, index)
+        if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
+            self._render_window()
+            return
         all_done = bool(statuses) and all(auto or manual for _, auto, manual, _ in statuses)
         blocked = any(blocked and not (auto or manual) for _, auto, manual, blocked in statuses)
         if not statuses:
@@ -3161,6 +3173,16 @@ class SharedGuideManualView(GuideUltimeManualView):
             return
         from app.modules.encyclopedia.services.guide_ultime_generated_service import GUIDE_ULTIME_PROGRESS_ID
         progress_id = str(getattr(self.service, "progress_id", None) or GUIDE_ULTIME_PROGRESS_ID)
+        # The source gate evaluator can call external code. Recheck approval
+        # and the explicit team after evaluation and immediately before CAS.
+        if callable(source_authorized) and (
+            self._progress_participant_keys() != tuple(row[0] for row in statuses)
+            or source_authorized() is not True
+            or index != self.view_index or index >= len(self.service.cards)
+            or self.service.cards[index] is not card
+        ):
+            self._render_window()
+            return
         try:
             batcher(
                 targets, progress_id, page_key(card, index), checked,
@@ -3262,6 +3284,9 @@ class SharedGuideManualView(GuideUltimeManualView):
                 return False
         except Exception:
             LOGGER.exception("Guide: participants Zaap indisponibles avant l'envoi.")
+            return False
+        source_authorized = getattr(self.service, "can_write_progress", None)
+        if callable(source_authorized) and source_authorized() is not True:
             return False
         try:
             acknowledged = callback(plan.to_chat_command(), plan.participant_keys)
@@ -3494,9 +3519,12 @@ class SharedGuideManualView(GuideUltimeManualView):
                     card.get("manual_source") is True and "source_step_id" in card
                 ),
                 page_validation_callback=(
-                    (lambda checked, sheet=card, sheet_index=number: (
+                    (lambda checked, sheet=card, sheet_index=number,
+                     team=self._progress_participant_keys() if callable(
+                         getattr(self.service, "can_write_progress", None)
+                     ) else None: (
                         self._page_toggled_for_participants(
-                            sheet, sheet_index, bool(checked)
+                            sheet, sheet_index, bool(checked), expected_keys=team,
                         )
                     )) if active and not review_only else None
                 ),

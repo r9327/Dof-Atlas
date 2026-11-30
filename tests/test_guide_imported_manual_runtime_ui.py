@@ -1281,6 +1281,38 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.service.set_page_checked("character:1", self.service.cards[0], 0, True)
         self.assertFalse(self.progress_path.exists())
 
+    def test_source_validation_rechecks_approval_after_status_evaluation(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        self.view.guide_participant_service.save_selected_keys(("character:1",))
+        reader = self.view.stack.currentWidget()
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        real_status = reader._validation_status
+
+        def revoke_during_status(*args):
+            result = real_status(*args)
+            self.approved = False
+            return result
+
+        with patch.object(reader, "_validation_status", side_effect=revoke_during_status):
+            reader._page_toggled_for_participants(card, 0, True)
+        self.assertFalse(self.service.page_checked("character:1", card))
+        self.assertFalse(self.progress_path.exists())
+
+    def test_source_validation_ignores_a_queued_click_for_previous_team(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        reader = self.view.stack.currentWidget()
+        self.view.guide_participant_service.save_selected_keys(("character:2",))
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        reader._page_toggled_for_participants(card, 0, True, expected_keys=("character:1",))
+        for key in ("character:1", "character:2"):
+            self.assertFalse(self.service.page_checked(key, card))
+
     def test_source_preparation_ready_respects_revocation_and_atomic_team_progress(self):
         self.approved = True
         self.assertTrue(self.view.select_guide(self.service.guide_id))
@@ -1412,6 +1444,10 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         # Do not keep Python wrappers to those retired C++ children alive.
         del button, buttons, editors
 
+        reader._set_source_global_material_total(
+            rows[0], 3, expected_keys=("character:1",),
+        )
+        self.assertEqual(reader._source_global_material_total(rows[0]), 0)
         reader._set_source_global_material_total(rows[0], 3)
         saved = sum(self.progress.preparation_quantity(
             char, self.service.progress_id, "item:44",
