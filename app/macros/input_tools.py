@@ -226,7 +226,11 @@ def release_common_inputs() -> bool:
     return all_released
 
 
-class UnsupportedClipboardFormatsError(OSError):
+class ClipboardPreflightError(OSError):
+    """Clipboard preparation stopped before modifying any user data."""
+
+
+class UnsupportedClipboardFormatsError(ClipboardPreflightError):
     """The clipboard was preserved because it contains unsupported formats."""
 
 
@@ -292,11 +296,13 @@ def clipboard_text(text: str, logger: Logger):
                 try:
                     revision = win32clipboard.GetClipboardSequenceNumber()
                 except Exception as exc:
-                    revision_unavailable = True
-                    raise OSError("Clipboard revision Win32 illisible") from exc
+                    raise ClipboardPreflightError(
+                        "Clipboard revision Win32 indisponible: commande annulee"
+                    ) from exc
                 if type(revision) is not int or revision == 0:
-                    revision_unavailable = True
-                    raise OSError("Clipboard revision Win32 indisponible")
+                    raise ClipboardPreflightError(
+                        "Clipboard revision Win32 indisponible: commande annulee"
+                    )
                 win32clipboard.EmptyClipboard()
                 try:
                     win32clipboard.SetClipboardText(str(text), win32con.CF_UNICODETEXT)
@@ -344,6 +350,9 @@ def clipboard_text(text: str, logger: Logger):
                 win32clipboard.CloseClipboard()
             prepared = True
             break
+        except ClipboardPreflightError:
+            logger.warning("Clipboard conserve: revision Win32 non fiable.")
+            raise
         except Exception as exc:
             if unsupported_formats:
                 # Unsupported formats cannot be recovered by retrying.
@@ -491,7 +500,7 @@ def send_chat_command(
         direct_text = ""
         try:
             clipboard_revision = stack.enter_context(clipboard_text(text, logger))
-        except UnsupportedClipboardFormatsError:
+        except ClipboardPreflightError:
             if not allow_direct_text or not text or not all(" " <= char <= "~" for char in text):
                 raise
             clipboard_revision = None
