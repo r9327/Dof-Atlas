@@ -640,12 +640,12 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
                                 report("UNVERIFIABLE", item_path,
                                        "structured resource or monster", item)
                                 continue
-                            for field in sorted(_UNRENDERED_ENTRY_FIELDS & item.keys()):
-                                if item[field] not in (None, [], {}, ""):
+                            for detail_field in sorted(_UNRENDERED_ENTRY_FIELDS & item.keys()):
+                                if item[detail_field] not in (None, [], {}, ""):
                                     report(
-                                        "UNVERIFIABLE", f"{item_path}.{field}",
+                                        "UNVERIFIABLE", f"{item_path}.{detail_field}",
                                         "resource or monster detail not rendered by shared reader",
-                                        item[field],
+                                        item[detail_field],
                                     )
                             name, quantity = item.get("name"), item.get("quantity")
                             if not isinstance(name, str) or not name.strip():

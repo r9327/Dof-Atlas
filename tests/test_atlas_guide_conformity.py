@@ -197,6 +197,31 @@ class TestGuideConformity(unittest.TestCase):
         self.assertEqual(compare(source, imported(source))["status"],
                          "PARITY_CHECK_PASS")
 
+    def test_empty_nested_details_cannot_hide_invalid_item_ids_or_paths(self):
+        for invalid_id in (True, 0, -1, "44"):
+            with self.subTest(invalid_id=invalid_id):
+                source = reference()
+                items = source["guides"][0]["steps"][0]["actions"][1]["items"]
+                items[0].update({"item_id": invalid_id, "links": []})
+                items.append({"name": "Autre ressource", "quantity": 1,
+                              "item_id": invalid_id})
+                report = compare(source, imported(source))
+                self.assertEqual(report["status"], "PARITY_CHECK_BLOCKED")
+                for index in (0, 1):
+                    self.assertTrue(any(
+                        issue["issue_code"] == "UNVERIFIABLE"
+                        and issue["field_path"].endswith(
+                            f".actions[1].items[{index}].item_id"
+                        )
+                        for issue in report["issues"]
+                    ))
+        source = reference()
+        source["guides"][0]["steps"][0]["actions"][1]["items"][0].update(
+            {"item_id": 44, "links": []}
+        )
+        self.assertEqual(compare(source, imported(source))["status"],
+                         "PARITY_CHECK_PASS")
+
     def test_identical_unrenderable_step_branches_or_media_never_pass_parity(self):
         for field, content in (
             ("branches", [{"target": "hidden"}]),

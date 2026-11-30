@@ -183,7 +183,7 @@ def assess_next(
             failures.append(f"{label}.duplicate_or_invalid_id")
         else:
             seen.add(guide_id)
-        if index == 0 and guide_id not in {_PILOT, _FALLBACK}:
+        if index == 0 and guide_id not in (_PILOT, _FALLBACK):
             failures.append(f"{label}.pilot_must_be_first")
         if index == 0 and record.get("predecessor_id", "") not in ("", None):
             failures.append(f"{label}.unexpected_predecessor")

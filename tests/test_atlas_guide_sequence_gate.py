@@ -226,7 +226,7 @@ class TestSequenceGateSynthetic(unittest.TestCase):
                             verifier=trusted_fake_verifier)
 
     def test_invalid_completed_guide_identity_blocks_the_chain(self):
-        for bad in (" ", "..", "../fictitious", "x" * 121):
+        for bad in (" ", "..", "../fictitious", "x" * 121, [], {}, None, True):
             with self.subTest(guide_id=bad):
                 decision = assess_next(plan("synthetic-next", [record(bad)]),
                                        head_sha=HEAD, verifier=trusted_fake_verifier)
