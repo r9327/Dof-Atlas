@@ -122,6 +122,17 @@ class OriginalReadingPagesTests(unittest.TestCase):
         self.assertEqual([entry for page in pages for entry in page], list(blocks))
         self.assertGreater(len(pages[-1]), 1)
 
+    def test_adjacent_long_blocks_never_overfill_the_estimated_page_budget(self):
+        blocks = authored_reading_blocks([_card([
+            _p("a" * 288), _p("b" * 288), _p("c" * 288),
+            _p("d" * 720), _p("Dernière phrase."), _p("Encore une phrase."),
+        ])])
+        pages = paginate_authored_blocks(blocks, chars_per_line=24)
+        self.assertEqual([entry for page in pages for entry in page], list(blocks))
+        self.assertEqual(len(pages), 5)
+        self.assertEqual([len(page) for page in pages], [1, 1, 1, 1, 2])
+        self.assertEqual(pages[3][0]["block"]["runs"][0]["text"], "d" * 720)
+
     def test_prerequisite_only_source_card_maps_to_next_readable_page(self):
         blocks = authored_reading_blocks([
             _card([_p("Prérequis")], prereq=[0]),

@@ -142,7 +142,7 @@ def paginate_authored_blocks(
     chars_per_line: int,
     target_lines: int = SOURCE_PAGE_TARGET_LINES,
 ) -> tuple[tuple[dict[str, Any], ...], ...]:
-    """Balance whole authored blocks near 18 lines; never leave a 1-line tail.
+    """Balance whole authored blocks near 18 lines; avoid short tails when possible.
 
     Up to two extra visual lines per page let an otherwise orphaned final
     block fit earlier. One long authored paragraph may exceed this budget:
@@ -169,17 +169,22 @@ def paginate_authored_blocks(
     for index, (entry, cost) in enumerate(zip(blocks, costs)):
         # Recalculate the ideal average after EVERY finished page. A fixed
         # per-page budget would leave one lonely action on the final page.
-        if current and remaining_pages > 1:
+        if current:
             ideal = remaining_cost / remaining_pages
             entries_after = len(blocks) - index
-            may_close = entries_after >= remaining_pages - 1
-            if may_close and (
+            may_close = remaining_pages > 1 and entries_after >= remaining_pages - 1
+            # The average is a balancing hint, not permission to overflow a
+            # page. Whole blocks can require more pages than the sum-based
+            # estimate, especially when several long paragraphs are adjacent.
+            if current_cost + cost > max_lines or (may_close and (
                 current_cost >= ideal
                 or abs(current_cost - ideal) <= abs(current_cost + cost - ideal)
-            ):
+            )):
                 pages.append(tuple(current))
                 remaining_cost -= current_cost
-                remaining_pages -= 1
+                remaining_pages = max(
+                    1, remaining_pages - 1, math.ceil(remaining_cost / max_lines),
+                )
                 current = []
                 current_cost = 0
         current.append(entry)
