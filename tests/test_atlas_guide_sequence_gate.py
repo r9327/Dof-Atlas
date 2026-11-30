@@ -63,6 +63,41 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("phase0.windows_dofus", result["missing_proofs"])
 
+    def test_lazy_loading_remains_required_after_performance_transfer(self):
+        request = plan()
+        self.assertNotIn("memory_benchmark", request["phase0"])
+        decision = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)
+        self.assertTrue(decision["may_prepare_next"])
+        self.assertEqual(decision["performance_campaign"],
+                         "DEFERRED_TO_PR_367_NOT_CERTIFIED")
+        self.assertFalse(decision["certified"])
+        request["phase0"].pop("lazy_loading_regression")
+        # A previous benchmark, even with a trusted PASS receipt, cannot
+        # substitute for the new functional lazy-loading proof.
+        request["phase0"]["memory_benchmark"] = receipt()
+        decision = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)
+        self.assertFalse(decision["may_prepare_next"])
+        self.assertIn("phase0.lazy_loading_regression", decision["missing_proofs"])
+
+    def test_lazy_loading_receipt_must_be_current_and_independently_verified(self):
+        for proof in (None, receipt(head_sha=OTHER_HEAD),
+                      dict(receipt(), status="NOT_RUN")):
+            with self.subTest(proof=proof):
+                request = plan()
+                request["phase0"]["lazy_loading_regression"] = proof
+                result = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)
+                self.assertFalse(result["may_prepare_next"])
+                self.assertIn("phase0.lazy_loading_regression", result["missing_proofs"])
+        result = assess_next(
+            plan(), head_sha=HEAD,
+            verifier=lambda name, digest, head, source: (
+                name != "phase0.lazy_loading_regression"
+                and trusted_fake_verifier(name, digest, head, source)
+            ),
+        )
+        self.assertFalse(result["may_prepare_next"])
+        self.assertIn("phase0.lazy_loading_regression", result["missing_proofs"])
+
     def test_default_cli_never_trusts_user_supplied_pass_flags(self):
         result = assess_next(plan(), head_sha=HEAD)
         self.assertEqual(result["status"], "BLOCKED")

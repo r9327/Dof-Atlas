@@ -40,7 +40,9 @@ _PILOT = "dofus_cawotte"
 _FALLBACK = "dokoko"
 _PHASE0 = (
     "doctor", "graphify", "unit_tests", "ui_interactions", "windows_dofus",
-    "memory_benchmark", "importer", "comparator", "candidate_store",
+    # Global RAM/latency campaigns are owned by Opti V3 (#367).
+    # Functional lazy loading remains a mandatory exact-SHA witness here.
+    "lazy_loading_regression", "importer", "comparator", "candidate_store",
     "rollback", "character_progression", "optimized_guides_regression",
 )
 _PER_GUIDE = (
@@ -251,6 +253,7 @@ def assess_next(
         "may_prepare_next": allowed,
         "certified": False,
         "real_guide_processed": False,
+        "performance_campaign": "DEFERRED_TO_PR_367_NOT_CERTIFIED",
         "next_guide_id": next_id,
         "verified_completed_count": len(completed) if allowed else 0,
         "missing_proofs": sorted(set(failures)),

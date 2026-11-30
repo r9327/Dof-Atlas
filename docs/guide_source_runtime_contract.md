@@ -317,8 +317,15 @@ Qt proof is final Guide certification.
    verifies the actual in-app content at 100%.
 4. Import each remaining authorized route **one by one**. No next guide until
    extraction, projection, display and per-guide certification are all 100%.
-5. Preserve the two optimized existing routes and the Phase 8 RAM requirements;
-   measure RAM only after the Guide is functionally complete.
+5. Preserve the two optimized existing routes and prove lazy loading on the
+   exact #363 SHA: no route hydration at Home, one selected route loaded,
+   release on return Home, and no regression of existing routes. The trusted
+   sequence witness is now `phase0.lazy_loading_regression`, not a benchmark.
+   Decision 30 November 2026: global RAM/latency measurements and budgets
+   belong to #367 / #366, after integration of #363. They remain unmeasured
+   or historical until Opti V3 certifies them; #363 does not claim a budget
+   PASS. All independent source, Doctor, Graphify, Windows/DOFUS and
+   per-guide functional proofs remain mandatory.
 
 ## P0 GIMP-019 — coordinate copy versus opt-in Zaap
 

@@ -183,6 +183,20 @@ CI citées plus haut portent uniquement sur la qualification synthétique ;
 
 ## Ordre obligatoire de livraison — zéro guide réel avant qualification
 
+**Décision du 30/11/2026 — séparation fonctionnelle / performance.**
+Le gate de séquençage exige `phase0.lazy_loading_regression` attesté au SHA
+exact : catalogue sans hydratation des routes, chargement d'une seule route
+au clic, libération au retour Home. Les tests existants de
+`tests/test_guide_imported_manual_runtime_ui.py` et
+`tests/test_guide_trusted_source_package.py` couvrent ces invariants ;
+l'hôte indépendant vérifie leurs résultats, pas un simple drapeau JSON.
+Les mesures de RAM, latence, quantiles et budgets sont transférées à
+#367 / #366 et restent non certifiées par #363. Une ancienne preuve
+`memory_benchmark` ne remplace jamais le nouveau témoin.
+Doctor, Graphify, les autres tests, la recette Windows/DOFUS réelle,
+la provenance et la certification indépendante de chaque guide sont
+toujours obligatoires. Aucun guide réel n'est déverrouillé par ce transfert.
+
 **Phase 0 (en cours) : architecture et outils uniquement.** À ce stade,
 AUCUNE route réelle n'est extraite, prévisualisée, importée, publiée ni certifiée.
 Les fixtures entièrement synthétiques sont permises pour les tests. La mise en
