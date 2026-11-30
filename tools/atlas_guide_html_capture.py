@@ -702,19 +702,51 @@ _SOURCE_GROUP_GATE = re.compile(
 )
 
 
+# Currency is not an inventory item and has no Dofus item ID. Only a complete,
+# explicitly authored amount is movable; qualified or mixed instructions stay
+# in the route. In preparation, the original rich text is rendered as a note.
+_SOURCE_KAMAS = r"[1-9][0-9]*(?:[ \u00a0\u202f][0-9]{3})*\s+kamas?"
+_SOURCE_KAMAS_ROW = re.compile(r"^\s*" + _SOURCE_KAMAS + r"\s*\.?\s*$", re.I)
+_SOURCE_KAMAS_DIRECT = re.compile(
+    r"^\s*(?:pr[eé]voyez|pr[eé]parez|apportez|munissez-vous de|bring|prepare)"
+    r"\s+" + _SOURCE_KAMAS + r"\s*\.?\s*$", re.I,
+)
+
+
 def _source_explicit_material_indexes(
     blocks: list[dict[str, Any]], prerequisite_indexes: list[int],
 ) -> list[int]:
-    """Index only an authored preparation section with confirmed item links.
+    """Index authored preparation with typed items or explicit currency.
 
     Keep all narrative, quantities, optional/future notes and original blocks
     untouched. Unrelated NPC/item references inside Route must not move.
     """
     excluded = set(prerequisite_indexes)
+    def currency_row(runs: list[dict[str, Any]], *, direct: bool = False) -> bool:
+        pattern = _SOURCE_KAMAS_DIRECT if direct else _SOURCE_KAMAS_ROW
+        return (not any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES
+                        or run.get("role") in {"quest", "achievement"} for run in runs)
+                and pattern.fullmatch("".join(run["text"] for run in runs)) is not None)
+
+    def currency_block(block: dict[str, Any]) -> bool:
+        if block["type"] in {"paragraph", "heading"}:
+            return currency_row(block["runs"])
+        if block["type"] == "checklist":
+            return bool(block["items"]) and all(
+                currency_row(item.get("runs") or [{"text": item["text"]}])
+                for item in block["items"]
+            )
+        return False
+
     picked: list[int] = []
     index = 0
     while index < len(blocks):
         block = blocks[index]
+        if (index not in excluded and block["type"] == "paragraph"
+                and currency_row(block["runs"], direct=True)):
+            picked.append(index)
+            index += 1
+            continue
         if (index in excluded or block["type"] not in {"paragraph", "heading"}
                 or not _SOURCE_MATERIALS_START.search(
                     "".join(run["text"] for run in block["runs"])
@@ -759,7 +791,16 @@ def _source_explicit_material_indexes(
             picked.extend(range(index, end))
             index = end
         else:
-            index += 1
+            # A currency-only list is useful too, but cannot absorb arbitrary
+            # narrative just because the author has supplied a kamas amount.
+            currency_end = index + 1
+            while currency_end < end and currency_block(blocks[currency_end]):
+                currency_end += 1
+            if currency_end > index + 1:
+                picked.extend(range(index, currency_end))
+                index = currency_end
+            else:
+                index += 1
     return sorted(set(picked))
 
 

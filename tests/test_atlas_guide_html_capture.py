@@ -790,6 +790,42 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertEqual(step["actions"][0]["rich_blocks"][2]["runs"][0]["text"],
                                  instruction)
 
+    def test_currency_preparation_preserves_notes_without_fake_item_ids(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            global_source_material_rows, source_preparation_notes,
+        )
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            authored_reading_blocks,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Prévoyez 2 000 kamas.</p>
+        <p>Prévoyez les ressources suivantes :</p>
+        <p>1 500 kamas</p>
+        <p>Inspectez le coffre du village.</p>
+        <p>Apportez 300 kamas puis donnez-les au garde.</p>
+        <p>Apportez environ 500 kamas.</p>
+        <p>Vous recevrez 800 kamas.</p>
+        <p>Continuez.</p>
+        </div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1, 2])
+        self.assertEqual(step["reward_block_indexes"], [6])
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        projected = project_authorized_guide(guide)
+        assert_source_fidelity(guide, projected)
+        cards = projected["steps"]
+        self.assertEqual(global_source_material_rows(cards), ())
+        notes = source_preparation_notes(cards)
+        self.assertEqual(["".join(run["text"] for run in runs) for _, runs in notes],
+                         ["Prévoyez 2 000 kamas.", "Prévoyez les ressources suivantes :",
+                          "1 500 kamas"])
+        self.assertEqual([entry["source_block_index"]
+                          for entry in authored_reading_blocks(cards)], [3, 4, 5, 7])
+
     def test_source_materials_without_typed_link_stay_in_route(self):
         html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">
