@@ -243,6 +243,50 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertTrue(catalog.select_guide("dofus_cawotte"))
         self.assertEqual(requested, ["dofus_cawotte"])
 
+    def test_reused_shell_binds_and_releases_source_rewards(self) -> None:
+        from unittest.mock import patch
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        projected = project_authorized_guide({
+            "guide_id": "fictional-review", "title": "Fixture",
+            "steps": [{
+                "source_step_id": "step-one", "title": "Fixture",
+                "reward_block_indexes": [1],
+                "actions": [{
+                    "action_id": "action-one", "kind": "quest", "text": "Continuez.",
+                    "rich_blocks": [
+                        {"type": "paragraph", "runs": [{"text": "Continuez."}]},
+                        {"type": "paragraph", "runs": [{"text": "Vous recevrez 800 kamas."}]},
+                    ],
+                }],
+            }],
+        })
+        cards = tuple(dict(card, manual_review_only=True) for card in projected["steps"])
+        shell = GanymedeGuideShell(lambda: None)
+        self.addCleanup(shell.deleteLater)
+        self.addCleanup(shell.close)
+        listings = load_ganymede_listings()
+        pilot = next(row for row in listings if row.source_id == 2205)
+        other = next(row for row in listings if row.source_id != 2205)
+        shell.set_listing(pilot)
+        self.assertFalse(shell.reading_header.optional_section_buttons)
+        with patch(
+            "app.modules.encyclopedia.services.guide_cawotte_pilot_preview.cawotte_review_cards",
+            return_value=cards,
+        ):
+            self.assertTrue(shell.show_cawotte_review())
+        header = shell.reading_header
+        self.assertIn("Récompenses", header.optional_section_buttons)
+        self.assertTrue(any("800 kamas" in label.text()
+                            for label in header.findChildren(QLabel, "GuideManualLine")))
+        header.optional_section_buttons["Récompenses"].click()
+        shell.set_listing(other)
+        self.assertFalse(header.optional_section_buttons)
+        self.assertEqual(shell.service.cards, ())
+        self.assertFalse(any("800 kamas" in label.text()
+                             for label in header.findChildren(QLabel, "GuideManualLine")))
+
     def test_rich_review_preserves_original_blocks_without_progress(self) -> None:
         from app.modules.encyclopedia.services.guide_source_reading_pages import (
             authored_reading_blocks,

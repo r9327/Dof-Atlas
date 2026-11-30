@@ -1594,10 +1594,14 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.nav_page_label.setObjectName("GuideManualNavPage")
         self.nav_page_label.hide()
         root.addWidget(header)
-        if self._is_imported_source_guide():
-            rewards = self._source_reward_widgets()
-            if rewards:
-                header.set_optional_sections([("Récompenses", "", rewards)])
+        self._refresh_source_reward_sections()
+
+    def _refresh_source_reward_sections(self) -> None:
+        """Rebind the shared drawer whenever the source route is replaced."""
+        rewards = self._source_reward_widgets() if self._is_imported_source_guide() else []
+        self.reading_header.set_optional_sections(
+            [("Récompenses", "", rewards)] if rewards else [],
+        )
 
     def _source_reward_widgets(self) -> list[QWidget]:
         """Use the shared header drawer; never count rewards as preparation."""

@@ -133,6 +133,7 @@ class GanymedeGuideShell(SharedGuideManualView):
             cawotte_review_cards,
         )
         self.service.cards = cawotte_review_cards()
+        self._refresh_source_reward_sections()
         self._inspection_active = True
         self.service.guide_title = "Dofus Cawotte"
         self.reading_header.set_guide_title(self.service.guide_title)
@@ -202,6 +203,7 @@ class GanymedeGuideShell(SharedGuideManualView):
             self._preparation_preview = ()
             self._preparation_needs = ()
             self.service.cards = ()
+            self._refresh_source_reward_sections()
             self._clear_preparation_rows()
             for tab in self.preparation_tab_group.buttons():
                 if tab.property("tabKey") == "À préparer":
