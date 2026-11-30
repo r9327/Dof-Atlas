@@ -17,6 +17,7 @@ ENTITY_LINK_COLOR_ROLES = {
     "npc": "YELLOW",
     "position": "TEXT_SOFT",
     "quest": "TEXT_SOFT",
+    "achievement": "TEXT_SOFT",
 }
 # Ganymède's source HTML also highlights free-form prose by color, without
 # identifying an entity. Preserve that visual distinction using ONLY indexed

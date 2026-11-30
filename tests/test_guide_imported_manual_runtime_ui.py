@@ -529,6 +529,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             {"text": "Monstre fictif", "role": "monster", "entity_id": 44},
             {"text": "Boss fictif", "role": "boss", "entity_id": 45},
             {"text": "Quête fictive", "role": "quest", "entity_id": 44},
+            {"text": "Succès fictif", "role": "achievement", "entity_id": 44},
             {"text": "Référence non identifiée", "role": "quest",
              "href": "https://example.org/quest"},
         ]
@@ -537,7 +538,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         markup = SharedGuideManualCard._source_rich_markup(runs)
         for href in ("travel-copy:-5,2", "item-copy:Objet%20fictif",
                      "atlas-entity:monster:44", "atlas-entity:boss:45",
-                     "atlas-entity:quest:44", "https://example.org/quest"):
+                     "atlas-entity:quest:44", "atlas-entity:achievement:44",
+                     "https://example.org/quest"):
             self.assertIn(f'href="{href}"', markup)
         self.assertEqual(runs, before)
 
@@ -559,7 +561,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         card._copy_link_target("atlas-entity:monster:44")
         card._copy_link_target("atlas-entity:boss:45")
         card._copy_link_target("atlas-entity:quest:44")
-        self.assertEqual(entities, [("monster", 44), ("boss", 45)])
+        card._copy_link_target("atlas-entity:achievement:44")
+        self.assertEqual(entities, [("monster", 44), ("boss", 45), ("achievement", 44)])
         self.assertEqual(quests, [(44, service.cards[0]["manual_stage_id"], 0)])
         card._copy_link_target("travel-copy:-5,2")
         self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")

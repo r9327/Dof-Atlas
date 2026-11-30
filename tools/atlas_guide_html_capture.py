@@ -49,7 +49,7 @@ _SIG = {
     "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
     "image/webp": lambda b: b.startswith(b"RIFF") and b[8:12] == b"WEBP",
 }
-_ALLOWED_ROLES = {"quest", "npc", "item", "equipment", "monster", "boss", "position"}
+_ALLOWED_ROLES = SOURCE_ENTITY_ID_ROLES | {"position"}
 # Inline entity glyphs are not screenshots. Ganymède uses dungeon icons too.
 _DECORATIVE_TAG_IMAGE_ALTS = frozenset(
     {"item", "quest", "monster", "GuideStep", "boss", "dungeon"}
@@ -190,7 +190,7 @@ def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
     }):
         return explicit
     match = re.fullmatch(
-        r"/(?:fr|en)/database/(quest|item|object|npc|monster)/([0-9]+)/?",
+        r"/(?:fr|en)/database/(quest|achievement|item|object|npc|monster)/([0-9]+)/?",
         parts.path,
     )
     if match is None:
@@ -484,51 +484,65 @@ _PRIOR_GUIDE = re.compile(
     r"(?:vous\s+devriez\s+avoir\s+fait|vous\s+devez\s+avoir\s+(?:fait|termin[eé])"
     r"|should\s+have\s+completed|must\s+have\s+completed)", re.I
 )
-_PRIOR_QUESTS = re.compile(
-    r"(?:qu[eê]tes\s+suivantes|following\s+quests)", re.I
-)
+_PRIOR_LISTS = {
+    "quest": re.compile(r"(?:qu[eê]tes\s+suivantes|following\s+quests)", re.I),
+    "achievement": re.compile(r"(?:succ[eè]s\s+suivants|following\s+achievements)", re.I),
+}
 _REQUIRED_LEVEL = re.compile(
     r"(?:il\s+est\s+n[eé]cessaire\s+d['’][eê]tre\s+niveau"
     r"|it\s+is\s+necessary\s+to\s+be\s+level)", re.I
 )
 
 
-_DIRECT_QUEST_PREFIX = re.compile(
-    r"\s*(?:(?:vous\s+)?(?:devez|devriez)\s+avoir\s+(?:fait|termin[eé])"
-    r"\s+(?:la\s+quête\s+)?|(?:you\s+)?(?:must|should)\s+have\s+completed"
-    r"\s+(?:the\s+quest\s+)?)", re.I,
-)
+_DIRECT_ENTITY_PREFIX = {
+    "quest": re.compile(
+        r"\s*(?:(?:vous\s+)?(?:devez|devriez)\s+avoir\s+(?:fait|termin[eé])"
+        r"\s+(?:la\s+quête\s+)?|(?:you\s+)?(?:must|should)\s+have\s+completed"
+        r"\s+(?:the\s+quest\s+)?)", re.I,
+    ),
+    "achievement": re.compile(
+        r"\s*(?:(?:vous\s+)?(?:devez|devriez)\s+avoir\s+(?:fait|termin[eé])"
+        r"\s+(?:le\s+succ[eè]s\s+)?|(?:you\s+)?(?:must|should)\s+have\s+completed"
+        r"\s+(?:the\s+achievement\s+)?)", re.I,
+    ),
+}
 _PREREQUISITE_GAMEPLAY_ROLES = frozenset({
     "monster", "boss", "npc", "item", "equipment", "position",
 })
-_CHECKLIST_QUEST_PREFIX = re.compile(
-    r"\s*(?:(?:la\s+quête|the\s+quest)\s*)?", re.I,
-)
+_CHECKLIST_ENTITY_PREFIX = {
+    "quest": re.compile(r"\s*(?:(?:la\s+quête|the\s+quest)\s*)?", re.I),
+    "achievement": re.compile(r"\s*(?:(?:le\s+succ[eè]s|the\s+achievement)\s*)?", re.I),
+}
 
 
-def _prerequisite_quest(runs: list[dict[str, Any]], *, direct: bool
-                        ) -> tuple[int, str] | None:
-    """A bare typed Quest in a prerequisite list, or an explicit single quest.
-
-    A quest mention accompanied by a route instruction is not a hard gate.
-    Preserve the whole original mixed entry in the route instead.
-    """
-    linked = [index for index, run in enumerate(runs) if run.get("role") == "quest"]
+def _prerequisite_entity(
+    runs: list[dict[str, Any]], *, direct: bool,
+) -> tuple[str, int, str] | None:
+    """A single typed quest or achievement, without mixed route instructions."""
+    linked = [index for index, run in enumerate(runs)
+              if run.get("role") in _DIRECT_ENTITY_PREFIX]
     if len(linked) != 1 or any(
         run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in runs
     ):
         return None
     index = linked[0]
     run = runs[index]
+    role = run["role"]
     entity_id, name = run.get("entity_id"), run["text"].strip()
     if type(entity_id) is not int or not 0 < entity_id <= 2**31 - 1 or not name:
         return None
     prefix = "".join(value["text"] for value in runs[:index])
     suffix = "".join(value["text"] for value in runs[index + 1:])
-    pattern = _DIRECT_QUEST_PREFIX if direct else _CHECKLIST_QUEST_PREFIX
+    pattern = (_DIRECT_ENTITY_PREFIX if direct else _CHECKLIST_ENTITY_PREFIX)[role]
     if not pattern.fullmatch(prefix) or suffix.strip() not in {"", "."}:
         return None
-    return entity_id, name
+    return role, entity_id, name
+
+
+def _prerequisite_gate(role: str, entity_id: int, name: str) -> dict[str, Any]:
+    label = "Quête" if role == "quest" else "Succès"
+    return {"name": f"{label} à terminer : {name}",
+            f"{role}_id": entity_id, "source_kind": f"{role}_prerequisite"}
 
 
 def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
@@ -551,16 +565,14 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
         if _REQUIRED_LEVEL.match(sentence):
             append({"name": sentence, "source_kind": "explicit_level_requirement"},
                    ("level", sentence))
-        direct_quest = (
-            _prerequisite_quest(_runs(node), direct=True)
+        direct_entity = (
+            _prerequisite_entity(_runs(node), direct=True)
             if _PRIOR_GUIDE.match(sentence) and not any(_source_media_nodes(node))
             else None
         )
-        if direct_quest:
-            quest_id, name = direct_quest
-            append({"name": f"Quête à terminer : {name}",
-                    "quest_id": quest_id, "source_kind": "quest_prerequisite"},
-                   ("quest", quest_id))
+        if direct_entity:
+            role, entity_id, name = direct_entity
+            append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
         if not _PRIOR_GUIDE.match(sentence):
             continue
         # A guide prerequisite is explicit only with a typed guide-step link.
@@ -576,7 +588,9 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                      "guide_id": int(guide_id), "source_kind": "guide_dependency"},
                     ("guide", int(guide_id)),
                 )
-        if not _PRIOR_QUESTS.search(sentence):
+        list_roles = {role for role, pattern in _PRIOR_LISTS.items()
+                      if pattern.search(sentence)}
+        if not list_roles:
             continue
         # Empty <p> elements are visual spacing. Find the immediately
         # following *authored* checklist, not a later unrelated objective.
@@ -590,14 +604,10 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
             for li in later.children:
                 if not isinstance(li, _Node) or li.tag != "li":
                     continue
-                quest = _prerequisite_quest(_runs(li), direct=False)
-                if quest:
-                    quest_id, name = quest
-                    append(
-                        {"name": f"Quête à terminer : {name}",
-                         "quest_id": quest_id, "source_kind": "quest_prerequisite"},
-                        ("quest", quest_id),
-                    )
+                entity = _prerequisite_entity(_runs(li), direct=False)
+                if entity and entity[0] in list_roles:
+                    role, entity_id, name = entity
+                    append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
             break
     return gates
 
@@ -617,14 +627,15 @@ def _prerequisite_block_indexes(
     result: list[int] = []
     has_level = any(g.get("source_kind") == "explicit_level_requirement" for g in gates)
     has_guide = any(g.get("source_kind") == "guide_dependency" for g in gates)
-    quest_ids = {g.get("quest_id") for g in gates
-                 if g.get("source_kind") == "quest_prerequisite"}
+    entity_ids = {(role, g.get(f"{role}_id"))
+                  for role in _DIRECT_ENTITY_PREFIX for g in gates
+                  if g.get("source_kind") == f"{role}_prerequisite"}
     for index, block in enumerate(blocks):
         if block["type"] != "paragraph":
             continue
         content = "".join(run["text"] for run in block["runs"])
-        direct_quest = _prerequisite_quest(block["runs"], direct=True)
-        if direct_quest and direct_quest[0] in quest_ids:
+        direct_entity = _prerequisite_entity(block["runs"], direct=True)
+        if direct_entity and direct_entity[:2] in entity_ids:
             result.append(index)
         has_explicit_lead = (
             _REQUIRED_LEVEL.match(content) and has_level
@@ -634,8 +645,10 @@ def _prerequisite_block_indexes(
                 run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in block["runs"]
         ) and not _ROUTE_ACTION.search(content)):
             result.append(index)
-        if (quest_ids and _PRIOR_GUIDE.match(content)
-                and _PRIOR_QUESTS.search(content)
+        list_roles = {role for role, pattern in _PRIOR_LISTS.items()
+                      if pattern.search(content)}
+        if (entity_ids and _PRIOR_GUIDE.match(content)
+                and list_roles
                 and index + 1 < len(blocks)
                 and blocks[index + 1]["type"] == "checklist"):
             # Standalone prerequisite Quest lists do not need a separate
@@ -644,8 +657,9 @@ def _prerequisite_block_indexes(
             entries = blocks[index + 1]["items"]
 
             def is_prerequisite_entry(entry: dict[str, Any]) -> bool:
-                quest = _prerequisite_quest(entry.get("runs", ()), direct=False)
-                return quest is not None and quest[0] in quest_ids
+                entity = _prerequisite_entity(entry.get("runs", ()), direct=False)
+                return (entity is not None and entity[0] in list_roles
+                        and entity[:2] in entity_ids)
 
             if (entries and all(is_prerequisite_entry(entry) for entry in entries)
                     and not any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES
@@ -726,7 +740,7 @@ def _source_explicit_material_indexes(
                 _SOURCE_MATERIALS_END.match(prose)
                 or _ROUTE_ACTION.search(prose)
                 or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
-                    and any(run.get("role") == "quest" for run in runs))
+                    and any(run.get("role") in {"quest", "achievement"} for run in runs))
                 or any(run.get("role") in {"monster", "boss", "npc", "position"}
                        for run in runs)
                 for prose, runs in entries
@@ -956,12 +970,14 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
             "item": items.get_by_id,
             "equipment": items.get_by_id,
             "quest": quests.get_quest,
+            "achievement": lambda entity_id: lookup("achievements.json", entity_id),
             "npc": lambda entity_id: lookup("npcs.json", entity_id),
             "monster": lambda entity_id: lookup("monsters.json", entity_id),
             "boss": lookup_boss,
             "item:name": lambda name: by_name("items.json", name),
             "equipment:name": lambda name: by_name("items.json", name),
             "quest:name": lambda name: by_name("quests.json", name),
+            "achievement:name": lambda name: by_name("achievements.json", name),
             "npc:name": lambda name: by_name("npcs.json", name),
             "monster:name": lambda name: by_name("monsters.json", name),
             "boss:name": lambda name: by_name("monsters.json", name, boss_only=True),

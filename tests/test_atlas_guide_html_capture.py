@@ -829,7 +829,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_shared_route_contract import (
             project_authorized_guide,
         )
-        roles = ("quest", "npc", "monster", "boss", "item", "equipment")
+        roles = ("quest", "achievement", "npc", "monster", "boss", "item", "equipment")
         for role in roles:
             with self.subTest(role=role):
                 html = (
@@ -1065,7 +1065,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(bad[2]["status"], "MATCHED")
 
     def test_unmapped_typed_entities_cannot_disappear_from_inventory(self):
-        for role, raw_id in (("achievement", "827"), ("dungeon", "44"),
+        for role, raw_id in (("profession", "827"), ("dungeon", "44"),
                              ("unknown", ""), ("", "12")):
             with self.subTest(role=role, raw_id=raw_id):
                 page = (
@@ -1202,6 +1202,40 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 "item:name": lambda name: (44,),
                 "item": lambda ident: SimpleNamespace(name="Objet fictif") if ident == 44 else None,
             })
+
+    def test_achievement_prerequisites_keep_distinct_identity_and_route(self):
+        from types import SimpleNamespace
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé le succès
+        <span data-type="custom-tag" type="achievement">Nom partagé</span>.</p>
+        <p>Vous devez avoir terminé les succès suivants :</p>
+        <ul data-type="taskList"><li data-checked="false"><p>
+        <span data-type="custom-tag" type="achievement" dofusdbid="45">Autre succès</span>
+        </p></li></ul>
+        <p>Vous devez avoir terminé la quête
+        <span data-type="custom-tag" type="quest" dofusdbid="44">Nom partagé</span>.</p>
+        <p>Terminez le succès <span data-type="custom-tag" type="achievement"
+        dofusdbid="46">Objectif</span>.</p>
+        </div></article>"""
+        names = {44: "Nom partagé", 45: "Autre succès", 46: "Objectif"}
+        lookups = {
+            "achievement:name": lambda name: (44,),
+            "achievement": lambda ident: SimpleNamespace(name=names[ident]),
+            "quest": lambda ident: SimpleNamespace(name=names[ident]),
+        }
+        step = extract_saved_html(page, entity_lookups=lookups)[0]["step"]
+        self.assertEqual(step["prerequisite_block_indexes"], [0, 1, 2, 3])
+        self.assertEqual(
+            [(gate.get("quest_id"), gate.get("achievement_id"))
+             for gate in step["prerequisites"]],
+            [(None, 44), (None, 45), (44, None)],
+        )
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        assert_source_fidelity(guide, project_authorized_guide(guide))
 
     def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
         def broken(_entity_id):

@@ -24,7 +24,7 @@ class EntityLinkRolesTests(unittest.TestCase):
         self.assertIs(GUIDE_ENTITY_LINK_ROLES, ENTITY_LINK_COLOR_ROLES)
         self.assertEqual(
             set(ENTITY_LINK_COLOR_ROLES),
-            {"monster", "boss", "item", "equipment", "npc", "position", "quest"},
+            {"monster", "boss", "item", "equipment", "npc", "position", "quest", "achievement"},
         )
         self.assertEqual(
             set(entity_link_colors(self.palette)), set(ENTITY_LINK_COLOR_ROLES),

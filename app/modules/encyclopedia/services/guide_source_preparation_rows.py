@@ -34,7 +34,7 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
         return {"kind": "context", "runs": runs}
     kinds = {str(r["role"]) for r in typed}
     if len(typed) != 1 or len(kinds) != 1 or any(
-        run.get("role") in {"monster", "boss", "npc", "quest", "position"}
+        run.get("role") in {"monster", "boss", "npc", "quest", "achievement", "position"}
         for run in runs
     ):
         # Cannot prove a single item and quantity from one mixed source

@@ -645,7 +645,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
 
     def _copy_link_target(self, href: str) -> None:
         # Keep item names and /travel copy behavior independent of Bestiary.
-        match = re.fullmatch(r"atlas-entity:(monster|boss|quest):([1-9]\d{0,9})", str(href or ""))
+        match = re.fullmatch(r"atlas-entity:(monster|boss|quest|achievement):([1-9]\d{0,9})", str(href or ""))
         if match and int(match.group(2)) <= 2**31 - 1:
             kind, entity_id = match.group(1), int(match.group(2))
             if kind == "quest":
@@ -675,7 +675,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             # Internal navigation is based exclusively on an explicit typed
             # source ID. Unresolved links keep the author's HTTPS destination.
             if type(entity_id) is int and 0 < entity_id <= 2**31 - 1:
-                if local_entity_links and role in {"monster", "boss", "quest"}:
+                if local_entity_links and role in {"monster", "boss", "quest", "achievement"}:
                     result.append(entity_link_markup(
                         text, role, f"atlas-entity:{role}:{entity_id}", PALETTE,
                     ))
@@ -2529,7 +2529,7 @@ class SharedGuideManualView(GuideUltimeManualView):
     def _open_source_requirement_link(self, href: str, source_index: int) -> None:
         if not 0 <= source_index < len(self.service.cards):
             return
-        match = re.fullmatch(r"atlas-entity:(quest|monster|boss):([1-9]\d{0,9})", href)
+        match = re.fullmatch(r"atlas-entity:(quest|monster|boss|achievement):([1-9]\d{0,9})", href)
         if match and int(match.group(2)) <= 2**31 - 1:
             kind, entity_id = match.group(1), int(match.group(2))
             if kind == "quest":
@@ -3460,7 +3460,9 @@ class SharedGuideManualView(GuideUltimeManualView):
             entity_type, entity_id, source="guide",
         ):
             return
-        QToolTip.showText(QCursor.pos(), "Fiche Bestiaire indisponible", self)
+        label = ("Fiche Succès indisponible" if entity_type == "achievement"
+                 else "Fiche Bestiaire indisponible")
+        QToolTip.showText(QCursor.pos(), label, self)
         QTimer.singleShot(800, self, QToolTip.hideText)
 
     def _open_quest_from_card(self, quest_id: int, stage_id: str, index: int) -> None:

@@ -25,7 +25,7 @@ _ROLES = frozenset((
     *ENTITY_LINK_COLOR_ROLES, *GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
     "plain", "warning",
 ))
-SOURCE_ENTITY_ID_ROLES = frozenset({"item", "equipment", "quest", "npc", "monster", "boss"})
+SOURCE_ENTITY_ID_ROLES = frozenset({"item", "equipment", "quest", "achievement", "npc", "monster", "boss"})
 _MIMES = frozenset(("image/png", "image/jpeg", "image/webp"))
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\Z")
