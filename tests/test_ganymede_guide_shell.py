@@ -446,8 +446,12 @@ class GanymedeGuideShellTests(unittest.TestCase):
                             for label in contexts))
         self.assertTrue(any("à récupérer plus tard" in label.text()
                             for label in contexts))
-        self.assertEqual(len(shell.preparation_panel.findChildren(
-            QFrame, "GuidePreparationRow")), 1)
+        from app.ui.components import AtlasGuidePreparationRow
+        material_rows = shell.preparation_panel.findChildren(AtlasGuidePreparationRow)
+        self.assertEqual(len(material_rows), 1)
+        self.assertTrue(material_rows[0].status_label.isHidden())
+        self.assertFalse(material_rows[0].quantity_editor.isEnabled())
+        self.assertTrue(material_rows[0].ready_button.isEnabled())
         if capture_dir:
             shell._preparation_loaded = False
             shell._preparation_needs = ()

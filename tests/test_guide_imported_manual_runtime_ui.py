@@ -104,7 +104,10 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
     def _close_view(self) -> None:
         self.view.close()
         self.view.deleteLater()
+        from PySide6.QtCore import QCoreApplication, QEvent
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def test_metadata_only_source_catalog_reuses_both_home_columns(self):
         # No source factory runs merely to list a title or search by it.
@@ -1267,8 +1270,9 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertTrue(editors[0].isEnabled())
         self.assertEqual(editors[0].value(), 0)
         # Verified requirement 8 per character, 2 selected: group target 16.
-        self.assertEqual(editors[0].suffix(), " / 16")
-        from app.ui.components import fit_unity_number_spinbox
+        self.assertEqual(editors[0].suffix(), "/16")
+        from app.ui.components import AtlasGuidePreparationRow, fit_unity_number_spinbox
+        self.assertEqual(len(reader.preparation_panel.findChildren(AtlasGuidePreparationRow)), 1)
         self.assertEqual(editors[0].width(), fit_unity_number_spinbox(editors[0]))
         self.assertEqual(editors[0].maximum(), 16)
         # A render rebuild deletes the old Qt widgets via deleteLater.

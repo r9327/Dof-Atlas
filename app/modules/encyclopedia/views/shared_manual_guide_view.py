@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
-    QSpinBox,
     QStyle,
     QToolButton,
     QToolTip,
@@ -53,7 +52,6 @@ from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
     AtlasButton, AtlasImagePopup, exec_transient_dialog,
     atlas_guide_arrow_icon, configure_unity_scroll_area, clear_unity_widget_layout,
-    configure_unity_number_spinbox,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
     AtlasGuidePreparationPanel, AtlasGuidePreparationRow, AtlasGuidePreparationSummary,
@@ -2367,32 +2365,31 @@ class SharedGuideManualView(GuideUltimeManualView):
                 type(item_id) is int and type(quantity) is int and quantity > 0
                 and not item.get("optional")
             )
-            frame = QFrame()
-            frame.setObjectName("GuidePreparationRow")
-            frame.setMinimumHeight(UNITY_CONTROL_SIZES_PX["guide_preparation_min_height"])
-            layout = QHBoxLayout(frame)
-            layout.setContentsMargins(
-                GUIDE_READING_METRICS["section_horizontal"],
-                GUIDE_READING_METRICS["section_vertical"],
-                GUIDE_READING_METRICS["section_horizontal"],
-                GUIDE_READING_METRICS["section_vertical"],
-            )
-            layout.setSpacing(GUIDE_READING_METRICS["row_spacing"])
             acquired = self._source_global_material_total(item) if verified else 0
             required_total = quantity * team_size if verified else None
             preview_key = (
                 category_for(str(item["name"]), str(item.get("kind") or "")),
                 str(item["name"]), item_id if type(item_id) is int else None,
             )
-            valid = QCheckBox()
-            valid.setObjectName("GuidePreparationReady")
-            valid.setAccessibleName(f"Valider {item['name']}")
+            ready = bool(can_edit and verified and acquired == required_total)
+            button = self._copyable_preparation_item(
+                item["name"], item["name"], item_id
+                if type(item_id) is int else None,
+            )
+            frame = AtlasGuidePreparationRow(
+                item["name"], quantity=required_total, owned=acquired,
+                confirmed=len(selected) if ready else 0,
+                participants=len(selected) if can_edit else 0,
+                stock_formatter=preparation_stock_presentation, name_button=button,
+            )
+            # Source rows use the same visual component, but the checkbox and
+            # counter remain manual group inputs, not verified live inventory.
+            frame.status_label.hide()
+            valid = frame.ready_button
             valid.setToolTip("Valider l'objet pour le groupe sélectionné")
             valid.setChecked(
-                (verified and bool(selected) and acquired == required_total)
-                if can_edit else self._preview_preparation_checked.get(preview_key, False)
+                ready if can_edit else self._preview_preparation_checked.get(preview_key, False)
             )
-            valid.setFixedWidth(22)
             valid.setEnabled((can_edit and verified) or not authorized)
             if can_edit and verified:
                 valid.toggled.connect(
@@ -2407,38 +2404,23 @@ class SharedGuideManualView(GuideUltimeManualView):
                         key, checked
                     )
                 )
-            layout.addWidget(valid, 0, Qt.AlignVCenter)
-            if verified:
-                editor = configure_unity_number_spinbox(
-                    QSpinBox(frame), object_name="GuidePreparationQuantity",
-                    minimum=0, maximum=required_total, value=acquired,
-                    suffix=f" / {required_total}", centered=True, compact=True,
-                    tooltip=(
-                        "Quantité préparée pour le groupe sélectionné"
-                        if can_edit else "Compteur en lecture seule : source non autorisée ou aucun personnage"
-                    ),
-                )
+            editor = frame.quantity_editor
+            if editor is not None:
                 editor.setEnabled(can_edit)
+                editor.setToolTip(
+                    "Quantité préparée pour le groupe sélectionné"
+                    if can_edit else "Compteur en lecture seule : source non autorisée ou aucun personnage"
+                )
                 if can_edit:
                     editor.editingFinished.connect(
                         lambda row=item, spin=editor: self._set_source_global_material_total(
                             row, spin.value()
                         )
                     )
-                layout.addWidget(editor, 0, Qt.AlignVCenter)
             else:
-                missing = QLabel("? / ?")
-                missing.setObjectName("GuidePreparationQuantityPlaceholder")
-                missing.setFixedWidth(GUIDE_READING_METRICS["source_quantity_width"])
-                missing.setToolTip("Quantité ou identifiant non vérifié dans la source")
-                missing.setAlignment(Qt.AlignCenter)
-                layout.addWidget(missing, 0, Qt.AlignVCenter)
-            button = self._copyable_preparation_item(
-                item["name"], item["name"], item_id
-                if type(item_id) is int else None,
-            )
-            # Use the indexed icon lookup, never a downloaded or invented image.
-            layout.addWidget(button, 1, Qt.AlignVCenter)
+                placeholder = frame.findChild(QLabel, "GuidePreparationQuantityPlaceholder")
+                if placeholder is not None:
+                    placeholder.setToolTip("Quantité ou identifiant non vérifié dans la source")
             self.preparation_rows_layout.addWidget(frame)
         # An aggregated count cannot express a conditional or optional source
         # instruction. Keep that prose in the same dedicated preparation panel,
