@@ -132,7 +132,12 @@ complete export to the historical `--partial` CLI, which targets the full
 inventory; the trusted host passes it to `stage_checked_candidate` only after
 the existing Phase 0, sequence, rights and independent reference checks.
 The flag is an input scope declaration, never an attestation or permission
-to capture real data before Phase 0 qualification.
+to capture real data before Phase 0 qualification. The saved-page reader
+bounds physical reads to 16 MiB, rejects invalid UTF-8 and binds each
+`capture_id` to the actual original bytes (including line endings). Inventory
+and conversion share entity selection; the untyped decorative dungeon glyph
+does not create a false unresolved identity, but a typed unsupported ID
+remains blocking.
 
 The optional `--inventory-only` preflight checks all saved article numbers
 and reports every non-decorative source image requiring an explicitly supplied

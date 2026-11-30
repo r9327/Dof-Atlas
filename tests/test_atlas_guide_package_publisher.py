@@ -168,6 +168,31 @@ class GuidePackagePublisherTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
         self.assertEqual(selected_candidate(self.store), "NONE")
 
+    def test_witness_cannot_change_selection_at_publication_boundaries(self):
+        for mutation_call in (3, 4):
+            with self.subTest(mutation_call=mutation_call):
+                if selected_candidate(self.store) == "NONE":
+                    self.staged = publish_candidate(
+                        self.preview, root=self.store, expected_selected="NONE",
+                    )
+                calls = 0
+
+                def witness(*args):
+                    nonlocal calls
+                    calls += 1
+                    if calls == mutation_call:
+                        rollback_candidate(
+                            root=self.store,
+                            expected_selected=self.staged["candidate_sha256"],
+                            restore_sha256="NONE",
+                        )
+                    return self.witness(*args)
+
+                with self.assertRaises(GuidePackagePublishBlocked):
+                    prepare_attested_guide_package(**self.args(witness=witness))
+                self.assertEqual(selected_candidate(self.store), "NONE")
+                self.assertFalse(self.out.exists())
+
     def test_never_adopts_overwrites_or_deletes_existing_package(self):
         self.out.mkdir()
         previous = self.out / "keep.json"

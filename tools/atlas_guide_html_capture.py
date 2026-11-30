@@ -40,6 +40,7 @@ TOOL_SPEC = {
     "target_scopes": ["encyclopedia_guide"],
 }
 
+_MAX_HTML_PAGE_BYTES = 16 * 1024 * 1024
 _VOID = frozenset(("img", "input", "br", "hr", "meta", "link", "source", "wbr"))
 _STEP = re.compile(r"step-([1-9][0-9]*)\Z")
 _COORD = re.compile(r"\[\s*(-?[0-9]{1,5})\s*,\s*(-?[0-9]{1,5})\s*\]")
@@ -1121,6 +1122,19 @@ def _check_local_entity(
             "status": "MATCHED" if matches else "NAME_MISMATCH"}
 
 
+def _source_entity_nodes(container: _Node):
+    """The inventory and strict converter inspect exactly the same entities."""
+    for node in _desc(container):
+        if (node.attrs.get("data-type") != "custom-tag"
+                or node.attrs.get("type") == "position"):
+            continue
+        # The known untyped dungeon glyph is display-only, not an entity.
+        # A supplied dungeon ID or any unsupported role remains visible.
+        if node.attrs.get("type") == "dungeon" and not node.attrs.get("dofusdbid"):
+            continue
+        yield node
+
+
 def _verify_capture_entities(
     container: _Node, lookups: dict[str, Any], step_number: int,
 ) -> None:
@@ -1130,14 +1144,7 @@ def _verify_capture_entities(
     node, with a distinct origin on the resulting rich run. It is never used
     as an authored ID or as independent certification evidence.
     """
-    for node in _desc(container):
-        if (node.attrs.get("data-type") != "custom-tag"
-                or node.attrs.get("type") == "position"):
-            continue
-        # Preserve the known non-entity dungeon decoration. A typed ID or
-        # any other unsupported role still blocks strict conversion.
-        if node.attrs.get("type") == "dungeon" and not node.attrs.get("dofusdbid"):
-            continue
+    for node in _source_entity_nodes(container):
         row = _entity_inventory_row(node, lookups)
         status = row["status"]
         if status == "MATCHED":
@@ -1161,6 +1168,24 @@ def _complete_single_guide(manifest: dict[str, Any], guides: list[Any]) -> bool:
     if single and (len(guides) != 1 or manifest.get("complete_inventory") is True):
         raise SourceCaptureError("complete_single_guide requires exactly one guide, not the full inventory")
     return single
+
+
+def _read_saved_page(path: Path) -> tuple[str, bytes]:
+    """Bound the physical read and preserve original bytes for source identity."""
+    try:
+        if not path.is_file():
+            raise SourceCaptureError("missing or oversized saved HTML page")
+        with path.open("rb") as stream:
+            raw = stream.read(_MAX_HTML_PAGE_BYTES + 1)
+        if not raw or len(raw) > _MAX_HTML_PAGE_BYTES:
+            raise SourceCaptureError("missing or oversized saved HTML page")
+        # Preserve existing universal-newline parsing; hash the actual file,
+        # not this normalized text, so CRLF and LF captures remain distinct.
+        return raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"), raw
+    except SourceCaptureError:
+        raise
+    except (OSError, UnicodeError) as exc:
+        raise SourceCaptureError("unreadable or invalid UTF-8 saved HTML page") from exc
 
 
 def inspect_saved_capture(
@@ -1200,9 +1225,9 @@ def inspect_saved_capture(
         number = 0
         for filename in pages:
             path = _within(root, filename)
-            if not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
-                raise SourceCaptureError("missing or oversized saved HTML page")
-            dom = _DOM(path.read_text(encoding="utf-8"))
+            html, raw = _read_saved_page(path)
+            del raw
+            dom = _DOM(html)
             articles = [
                 node for node in _desc(dom.root)
                 if node.tag == "article" and _STEP.fullmatch(node.attrs.get("id", ""))
@@ -1229,10 +1254,8 @@ def inspect_saved_capture(
                     raise SourceCaptureError(
                         f"step {number}: missing/ambiguous source content"
                     )
-                for node in _desc(content[0]):
-                    if (entity_lookups is not None
-                            and node.attrs.get("data-type") == "custom-tag"
-                            and node.attrs.get("type") != "position"):
+                if entity_lookups is not None:
+                    for node in _source_entity_nodes(content[0]):
                         entity_checks.append({
                             "step": number, **_entity_inventory_row(node, entity_lookups),
                         })
@@ -1305,12 +1328,10 @@ def convert_manifest(
         steps: list[dict[str, Any]] = []
         for filename in pages:
             path = _within(root, filename)
-            if not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
-                raise SourceCaptureError("missing or oversized saved HTML page")
-            html = path.read_text(encoding="utf-8")
-            # One page fingerprint, not a full HTML encode/hash for every
-            # article on that page (some saved pages contain many fiches).
-            capture_id = hashlib.sha256(html.encode()).hexdigest()
+            html, raw = _read_saved_page(path)
+            # One fingerprint of the original bytes per page, not per article.
+            capture_id = hashlib.sha256(raw).hexdigest()
+            del raw
             for entry in extract_saved_html(
                 html, assets=assets, entity_lookups=entity_lookups,
             ):

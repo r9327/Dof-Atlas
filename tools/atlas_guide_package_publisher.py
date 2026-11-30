@@ -369,9 +369,9 @@ def prepare_attested_guide_package(
             raise GuidePackagePublishBlocked("Packaged route differs from the pinned source")
         # The witness may run arbitrary external code. Ensure selection remains
         # exactly pinned after callbacks, before the first public write.
-        if read_selected_preview(
+        if not _approved(entry, witness) or read_selected_preview(
             root=candidate_root, expected_selected=expected_selected,
-        ) != preview or not _approved(entry, witness):
+        ) != preview:
             raise GuidePackagePublishBlocked("Source selection or certificate changed")
         # mkdir(exist_ok=False) is an atomic, no-clobber claim on Windows and
         # POSIX. Renaming a directory could silently replace an EMPTY existing
@@ -385,9 +385,12 @@ def prepare_attested_guide_package(
             package_root, {route_id: entry},
             build_head_sha=build_head_sha, witness=witness,
         ).load_route(route_id)
+        # load_route has just rechecked the witness and installed bytes.
+        # Re-read the pinned selection afterwards, with no further callbacks
+        # that could invalidate either observation before returning success.
         if verified != route or read_selected_preview(
             root=candidate_root, expected_selected=expected_selected,
-        ) != preview or not _approved(entry, witness):
+        ) != preview:
             raise GuidePackagePublishBlocked("Post-publication package evidence changed")
         # A two-stage marker is deliberately not treated as a certificate.
         # The trusted host must independently supply entry + revocable witness
@@ -539,15 +542,16 @@ def install_attested_guide_package(
         except (GuidePackagePublishBlocked, GuidePackageBlocked, OSError, ValueError) as exc:
             if pointer_started:
                 try:
-                    current, _current_entry = _read_selection(root)
-                    if current != old_selected:
+                    current, current_entry = _read_selection(root)
+                    if (current, current_entry) != (old_selected, old_entry):
                         _atomic_document(root / _INSTALL_SELECTED, old_payload)
                     restored, restored_entry = _read_selection(root)
                     _verify_installed_generation(
                         root, restored, restored_entry,
                         build_head_sha=build_head_sha, witness=witness,
                     )
-                    if restored != old_selected:
+                    if ((restored, restored_entry) != (old_selected, old_entry)
+                            or _read_selection(root) != (restored, restored_entry)):
                         raise GuidePackagePublishBlocked("Install rollback selection mismatch")
                 except (GuidePackagePublishBlocked, OSError, ValueError) as rollback_exc:
                     raise GuidePackagePublishBlocked(
@@ -630,7 +634,8 @@ def rollback_installed_guide_package(
                     root, current, current_entry,
                     build_head_sha=build_head_sha, witness=witness,
                 )
-                if current != selected:
+                if ((current, current_entry) != (selected, selected_entry)
+                        or _read_selection(root) != (current, current_entry)):
                     raise GuidePackagePublishBlocked("Rollback recovery selection mismatch")
             except (GuidePackagePublishBlocked, OSError, ValueError) as recovery_exc:
                 raise GuidePackagePublishBlocked(

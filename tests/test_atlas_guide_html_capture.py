@@ -426,7 +426,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
     def test_page_capture_digest_is_computed_once_for_multiple_articles(self):
         from unittest.mock import patch
         html = STEP_ONE + STEP_TWO
-        (self.root / "both.html").write_text(html, encoding="utf-8")
+        (self.root / "both.html").write_bytes(html.encode("utf-8"))
         self.manifest["guides"][0]["pages"] = ["both.html"]
         digest = hashlib.sha256(html.encode()).hexdigest()
         with patch("tools.atlas_guide_html_capture.hashlib.sha256",
@@ -436,6 +436,27 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                          [digest, digest])
         self.assertEqual(sum(call.args == (html.encode(),)
                              for call in sha.call_args_list), 1)
+
+    def test_capture_digest_preserves_exact_source_bytes_across_line_endings(self):
+        page = self.root / "one.html"
+        for raw in (STEP_ONE.encode("utf-8"),
+                    STEP_ONE.replace("\n", "\r\n").encode("utf-8")):
+            page.write_bytes(raw)
+            step = convert_manifest(self.manifest, root=self.root)["guides"][0]["steps"][0]
+            self.assertEqual(step["capture_id"], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(step["actions"][0]["text"],
+                             "Ouvrir la première page du guide fictif.")
+
+    def test_saved_page_rejects_oversize_and_invalid_utf8_in_both_paths(self):
+        from unittest.mock import patch
+        page = self.root / "one.html"
+        for data, limit, message in ((b"x" * 17, 16, "oversized"),
+                                     (b"\xff", 16, "invalid UTF-8")):
+            page.write_bytes(data)
+            with patch("tools.atlas_guide_html_capture._MAX_HTML_PAGE_BYTES", limit):
+                for reader in (inspect_saved_capture, convert_manifest):
+                    with self.assertRaisesRegex(SourceCaptureError, message):
+                        reader(self.manifest, root=self.root)
 
     def test_cli_output_is_exclusive_and_cannot_escape_artifacts(self):
         from contextlib import redirect_stdout, redirect_stderr
@@ -1164,6 +1185,25 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         bad = inventory("invalid_boss_offsets")["entity_checks"]
         self.assertEqual(bad[0]["status"], "LOOKUP_FAILED")
         self.assertEqual(bad[2]["status"], "MATCHED")
+
+    def test_dungeon_decoration_is_not_a_false_unresolved_entity(self):
+        page = (
+            '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+            '<div class="guide-content"><p>Visiter '
+            '<span data-type="custom-tag" type="dungeon">'
+            '<img src="https://example.org/dungeon.png" alt="dungeon">'
+            'Donjon fictif</span>.</p></div></article>'
+        )
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        inventory = inspect_saved_capture(
+            self.manifest, root=self.root, entity_lookups={},
+        )["guides"][0]
+        self.assertEqual(inventory["unresolved_entities"], 0)
+        self.assertEqual(inventory["entity_checks"], [])
+        step = convert_manifest(
+            self.manifest, root=self.root, entity_lookups={},
+        )["guides"][0]["steps"][0]
+        self.assertIn("Donjon fictif", step["actions"][0]["text"])
 
     def test_unmapped_typed_entities_cannot_disappear_from_inventory(self):
         for role, raw_id in (("profession", "827"), ("dungeon", "44"),
