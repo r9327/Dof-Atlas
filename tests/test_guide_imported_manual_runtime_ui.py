@@ -627,6 +627,18 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertNotIn("Objet récompense", route_text)
         reader.close()
 
+    def test_source_summary_uses_one_number_and_authored_labels(self):
+        title = SharedGuideManualView._summary_card_title
+        source = {"manual_source": True, "source_step_id": "step-1"}
+        self.assertEqual(title(dict(source, manual_title="Step 1 : PNJ fictif")), "PNJ fictif")
+        self.assertEqual(title(dict(source, manual_title="Étape 2", manual_sections={
+            "now": [{"text": "Parler au PNJ fictif"}],
+        })), "Parler au PNJ fictif")
+        self.assertEqual(title(dict(source, manual_title="Étape 3",
+                                    manual_review_position="[1, 2]")), "[1, 2]")
+        self.assertEqual(title(dict(source, manual_title="Une étape 4")), "Une étape 4")
+        self.assertEqual(title({"manual_title": "Étape 5 : guide optimisé"}), "Étape 5 : guide optimisé")
+
     def test_authorized_rich_steps_use_one_source_identity_per_validation(self):
         route = project_authorized_guide({
             "guide_id": "fictional-rich-validation", "title": "Fixture",

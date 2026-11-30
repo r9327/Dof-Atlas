@@ -190,7 +190,16 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertTrue(shell.cards_layout.itemAt(0).widget().property(
             "sourceContinuousReading"
         ))
-        self.assertEqual(shell.sheet_title_label.text(), "Parcours")
+        self.assertEqual(shell.sheet_title_label.text(), "")
+        self.assertTrue(shell.sheet_title_label.isHidden())
+        shell.global_details_button.setChecked(True)
+        shell.summary_button.setChecked(True)
+        summary = shell.reading_header.summary_panel
+        self.assertEqual(summary.count(), 64)
+        self.assertTrue(summary.item(0).text().startswith("1. "))
+        self.assertNotIn("1. Étape 1", summary.item(0).text())
+        shell.summary_button.setChecked(False)
+        shell.global_details_button.setChecked(False)
         self.assertEqual(shell.sheet_meta_label.text(), "")
         self.assertTrue(shell.sheet_meta_label.isHidden())
         self.assertEqual(len(shell.findChildren(QProgressBar)), 3)

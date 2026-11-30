@@ -249,3 +249,4 @@ class GanymedeGuideShell(SharedGuideManualView):
         self.guide_icon_label.setToolTip(listing.title if visible else "")
 
         self.sheet_title_label.setText("Aucune fiche chargée")
+        self.sheet_title_label.show()

@@ -1564,9 +1564,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         )
         self.reading_header = header
         header.set_summary_provider(lambda: tuple(
-            re.sub(r"^Step (?=\d+\b)", "Étape ",
-                   str(card.get("manual_title") or card.get("destination") or "Fiche").strip())
-            for card in self.service.cards
+            self._summary_card_title(card) for card in self.service.cards
         ))
         header.summaryRequested.connect(self._show_index)
         self.global_progress_bar = header.global_progress_bar
@@ -1597,6 +1595,26 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.nav_page_label.hide()
         root.addWidget(header)
         self._refresh_source_reward_sections()
+
+    @staticmethod
+    def _summary_card_title(card: dict) -> str:
+        title = str(card.get("manual_title") or card.get("destination") or "Fiche").strip()
+        if card.get("manual_source") is not True or "source_step_id" not in card:
+            return title
+        # The shared Sommaire already supplies numbering. Strip only a
+        # source step-number prefix, never words inside an authored title.
+        stripped = re.sub(r"^(?:Step|Étape|Etape)\s+\d+\b\s*[:.\-–—]?\s*", "", title, flags=re.I)
+        if stripped:
+            return stripped
+        # A review may have only a generated step label. Use its existing
+        # first action or coordinate; do not manufacture a Quest title.
+        sections = card.get("manual_sections") or {}
+        for row in sections.get("now", ()) if isinstance(sections, dict) else ():
+            if isinstance(row, dict):
+                text = str(row.get("text") or "").strip()
+                if text:
+                    return text
+        return str(card.get("manual_review_position") or card.get("destination") or "Fiche").strip()
 
     def _refresh_source_reward_sections(self) -> None:
         """Rebind the shared drawer whenever the source route is replaced."""
@@ -3001,11 +3019,13 @@ class SharedGuideManualView(GuideUltimeManualView):
             pages = self._source_reading_pages()
             page_number = self._source_current_page_number(pages)
             count = max(1, len(pages))
-            self.sheet_title_label.setText("Parcours")
+            self.sheet_title_label.clear()
+            self.sheet_title_label.hide()
             self.nav_page_label.setText(f"{page_number + 1}/{count}")
             self.sheet_header.set_page(page_number + 1, count)
         else:
             self.sheet_title_label.setText(title)
+            self.sheet_title_label.show()
             self.nav_page_label.setText(f"{index + 1 if total_cards else 0}/{total_cards}")
             self.sheet_header.set_page(index + 1, total_cards)
         self.reading_header.set_summary_position(index if total_cards else -1)
