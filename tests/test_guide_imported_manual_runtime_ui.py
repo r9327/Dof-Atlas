@@ -691,6 +691,51 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.app.processEvents()
         self.assertFalse(service.page_checked("character:1", service.cards[1]))
 
+    def test_authorized_rich_later_paragraph_refits_without_replacing_validation(self):
+        long_text = "Instruction fictive détaillée. " * 120
+        route = project_authorized_guide({
+            "guide_id": "fictional-rich-resize", "title": "Fixture",
+            "steps": [{"source_step_id": "one", "title": "Fiche",
+                       "actions": [{"action_id": "a", "kind": "quest",
+                                    "text": "Introduction.",
+                                    "rich_blocks": [
+                                        {"type": "paragraph", "runs": [{"text": "Introduction."}]},
+                                        {"type": "paragraph", "runs": [{"text": long_text}]},
+                                    ]}]}],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        self.approved = True
+        service.set_authorization_guard(lambda *_: self.approved)
+        participants = _FakeParticipantService()
+        participants.save_selected_keys(("character:1",))
+        reader = SharedGuideManualView(
+            service, character_key="character:1", participant_service=participants,
+        )
+        self.addCleanup(reader.deleteLater)
+        self.addCleanup(reader.close)
+        reader.resize(1200, 800)
+        reader.show()
+        reader._show_index(0)
+        self.app.processEvents()
+        reader._source_resize_reflow()
+        sheet = reader.cards_layout.itemAt(0).widget()
+        validation = reader.validation_layout.itemAt(0).widget()
+        wide_height = sheet.minimumHeight()
+        self.assertGreater(wide_height, 0)
+        reader.resize(640, 500)
+        self.app.processEvents()
+        reader._source_resize_reflow()
+        self.assertIs(reader.cards_layout.itemAt(0).widget(), sheet)
+        self.assertIs(reader.validation_layout.itemAt(0).widget(), validation)
+        self.assertGreaterEqual(sheet.minimumHeight(), wide_height)
+        self.assertEqual(reader.view_index, 0)
+        self.assertEqual(reader.rendered_card_count, 1)
+        self.assertFalse(service.page_checked("character:1", service.cards[0]))
+        self.assertTrue(any(long_text.strip() in label.text()
+                            for label in sheet.findChildren(QLabel)))
+
     def test_source_highlights_and_checklist_links_use_unity_tokens(self):
         """Author color spans + linked checks use ONE indexed shared renderer."""
         from PySide6.QtWidgets import QCheckBox

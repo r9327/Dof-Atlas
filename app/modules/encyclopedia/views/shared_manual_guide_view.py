@@ -3312,6 +3312,15 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _source_resize_reflow(self) -> None:
         if not self._is_continuous_source_reading():
+            # A playable source has exactly one mounted sheet. Refit that
+            # widget in place; do not rebuild it or replace its validation.
+            for index in range(self.cards_layout.count()):
+                widget = self.cards_layout.itemAt(index).widget()
+                if (isinstance(widget, SharedGuideManualCard)
+                        and widget.card.get("manual_source") is True
+                        and "source_step_id" in widget.card):
+                    self._configure_imported_sheet_layout(widget, widget.card)
+                    break
             return
         pages = self._source_reading_pages()
         if self._source_rendered_pages_key == self._source_pages_cache_key:
@@ -3336,15 +3345,19 @@ class SharedGuideManualView(GuideUltimeManualView):
         super().resizeEvent(event)
         if hasattr(self, "participants_button"):
             self._sync_compact_action_labels()
-        if hasattr(self, "_source_reflow_timer") and self._is_continuous_source_reading():
-            self._source_reflow_timer.start(0)
+        if hasattr(self, "_source_reflow_timer") and self.service.cards:
+            card = self.service.cards[max(0, min(self.view_index, len(self.service.cards) - 1))]
+            if card.get("manual_source") is True and "source_step_id" in card:
+                self._source_reflow_timer.start(0)
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().showEvent(event)
         # The catalogue can build a reader before making it visible. Measure
         # the actual viewport after Qt lays it out, through the same timer.
-        if hasattr(self, "_source_reflow_timer") and self._is_continuous_source_reading():
-            self._source_reflow_timer.start(0)
+        if hasattr(self, "_source_reflow_timer") and self.service.cards:
+            card = self.service.cards[max(0, min(self.view_index, len(self.service.cards) - 1))]
+            if card.get("manual_source") is True and "source_step_id" in card:
+                self._source_reflow_timer.start(0)
 
     def _reading_step_range(self, start: int) -> range:
         # Match the shared Guide's one mounted sheet. Neighbor details are
@@ -3364,24 +3377,22 @@ class SharedGuideManualView(GuideUltimeManualView):
         """
         widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
         widget.layout().setAlignment(Qt.AlignTop)
-        entries = card.get("manual_sections", {})
-        if not isinstance(entries, dict):
-            entries = {}
-        authored = [
-            row for rows in entries.values() if isinstance(rows, list)
-            for row in rows if isinstance(row, dict)
+        # Later rich blocks may be much longer than the first flattened
+        # action text. Inspect the rendered labels, not just that first row.
+        labels = [
+            label for label in widget.findChildren(QLabel)
+            if not label.isHidden() and label.wordWrap() and label.hasHeightForWidth()
         ]
-        if any(len(str(row.get("text") or "")) > 160 for row in authored):
+        if any(len(label.text()) > 160 for label in labels):
             viewport = self.scroll.viewport()
             margins = self.cards_layout.contentsMargins()
             label_width = max(
                 120, viewport.width() - margins.left() - margins.right() - 88
             )
-            estimated = max(1, widget.sizeHint().height())
-            for label in widget.findChildren(QLabel):
-                if label.wordWrap() and label.hasHeightForWidth():
-                    wrapped = label.heightForWidth(label_width)
-                    estimated += max(0, wrapped - label.sizeHint().height())
+            estimated = max(1, widget.layout().sizeHint().height())
+            for label in labels:
+                wrapped = label.heightForWidth(label_width)
+                estimated += max(0, wrapped - label.sizeHint().height())
             widget.setMinimumHeight(estimated)
         else:
             widget.setMinimumHeight(0)
