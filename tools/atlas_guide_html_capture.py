@@ -74,7 +74,7 @@ class _Node:
         self.tag = tag
         self.attrs = attrs or {}
         self.children: list[_Node | str] = []
-        self.parent: _Node | None = None
+        self.source_href = ""
 
 
 class _DOM(HTMLParser):
@@ -87,7 +87,7 @@ class _DOM(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         node = _Node(tag, {k: v or "" for k, v in attrs})
-        node.parent = self.stack[-1]
+        node.source_href = (node.attrs.get("href", "") if tag == "a" else "") or self.stack[-1].source_href
         self.stack[-1].children.append(node)
         if tag not in _VOID:
             self.stack.append(node)
@@ -162,12 +162,7 @@ def _plain(node: _Node) -> str:
 
 def _source_entity_href(node: _Node) -> str:
     """Find the nearest authored anchor, not a sibling or a guessed link."""
-    current: _Node | None = node
-    while current is not None:
-        if current.tag == "a" and current.attrs.get("href"):
-            return current.attrs["href"]
-        current = current.parent
-    return ""
+    return node.source_href
 
 
 def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
@@ -183,7 +178,7 @@ def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
         return int(value)
 
     explicit = bounded(raw_id) if raw_id else None
-    if not href:
+    if not href or any(c.isspace() or ord(c) < 32 for c in href):
         return explicit
     try:
         parts = urlsplit(href)
@@ -266,7 +261,7 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                 if typed in SOURCE_ENTITY_ID_ROLES:
                     entity_id = _authored_entity_id(
                         typed, current.attrs.get("dofusdbid", ""),
-                        current.attrs.get("href", "") if current.tag == "a" else href or "",
+                        _source_entity_href(current) or href or "",
                     )
         if current.tag == "a":
             link = current.attrs.get("href", "")
@@ -377,6 +372,7 @@ def _split_inline_source_media(node: _Node, media_ids: set[int]):
     if node.tag in {"script", "style", "iframe", "video", "canvas"}:
         raise SourceCaptureError(f"unsupported source element <{node.tag}>")
     pending = _Node(node.tag, dict(node.attrs))
+    pending.source_href = node.source_href
     for child in node.children:
         if isinstance(child, str):
             pending.children.append(child)
@@ -387,6 +383,7 @@ def _split_inline_source_media(node: _Node, media_ids: set[int]):
                     yield pending
                 yield part
                 pending = _Node(node.tag, dict(node.attrs))
+                pending.source_href = node.source_href
             else:
                 pending.children.append(part)
     # Preserve empty inline elements such as explicit line breaks and glyphs.
@@ -481,6 +478,44 @@ _REQUIRED_LEVEL = re.compile(
 )
 
 
+_DIRECT_QUEST_PREFIX = re.compile(
+    r"\s*(?:(?:vous\s+)?(?:devez|devriez)\s+avoir\s+(?:fait|termin[eé])"
+    r"\s+(?:la\s+quête\s+)?|(?:you\s+)?(?:must|should)\s+have\s+completed"
+    r"\s+(?:the\s+quest\s+)?)", re.I,
+)
+_PREREQUISITE_GAMEPLAY_ROLES = frozenset({
+    "monster", "boss", "npc", "item", "equipment", "position",
+})
+_CHECKLIST_QUEST_PREFIX = re.compile(
+    r"\s*(?:(?:la\s+quête|the\s+quest)\s*)?", re.I,
+)
+
+
+def _prerequisite_quest(runs: list[dict[str, Any]], *, direct: bool
+                        ) -> tuple[int, str] | None:
+    """A bare typed Quest in a prerequisite list, or an explicit single quest.
+
+    A quest mention accompanied by a route instruction is not a hard gate.
+    Preserve the whole original mixed entry in the route instead.
+    """
+    linked = [index for index, run in enumerate(runs) if run.get("role") == "quest"]
+    if len(linked) != 1 or any(
+        run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in runs
+    ):
+        return None
+    index = linked[0]
+    run = runs[index]
+    entity_id, name = run.get("entity_id"), run["text"].strip()
+    if type(entity_id) is not int or not 0 < entity_id <= 2**31 - 1 or not name:
+        return None
+    prefix = "".join(value["text"] for value in runs[:index])
+    suffix = "".join(value["text"] for value in runs[index + 1:])
+    pattern = _DIRECT_QUEST_PREFIX if direct else _CHECKLIST_QUEST_PREFIX
+    if not pattern.fullmatch(prefix) or suffix.strip() not in {"", "."}:
+        return None
+    return entity_id, name
+
+
 def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
     """Index source-authored prerequisites, never invent or move source text."""
     items = [child for child in container.children if isinstance(child, _Node)]
@@ -498,10 +533,20 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
         sentence = " ".join(_plain(node).split()).strip()
         if not sentence:
             continue
-        if _REQUIRED_LEVEL.search(sentence):
+        if _REQUIRED_LEVEL.match(sentence):
             append({"name": sentence, "source_kind": "explicit_level_requirement"},
                    ("level", sentence))
-        if not _PRIOR_GUIDE.search(sentence):
+        direct_quest = (
+            _prerequisite_quest(_runs(node), direct=True)
+            if _PRIOR_GUIDE.match(sentence) and not any(_source_media_nodes(node))
+            else None
+        )
+        if direct_quest:
+            quest_id, name = direct_quest
+            append({"name": f"Quête à terminer : {name}",
+                    "quest_id": quest_id, "source_kind": "quest_prerequisite"},
+                   ("quest", quest_id))
+        if not _PRIOR_GUIDE.match(sentence):
             continue
         # A guide prerequisite is explicit only with a typed guide-step link.
         for tag in _desc(node):
@@ -530,27 +575,13 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
             for li in later.children:
                 if not isinstance(li, _Node) or li.tag != "li":
                     continue
-                quest_tags = [
-                    tag for tag in _desc(li)
-                    if tag.attrs.get("data-type") == "custom-tag"
-                    and tag.attrs.get("type") == "quest"
-                ]
-                if len(quest_tags) != 1 or any(
-                    run.get("role") in {"monster", "boss", "npc", "item", "equipment", "position"}
-                    for run in _runs(li)
-                ):
-                    continue  # Mixed gameplay entries are not prerequisite quests.
-                quest = quest_tags[0]
-                quest_id = _authored_entity_id(
-                    "quest", quest.attrs.get("dofusdbid", ""), _source_entity_href(quest),
-                )
-                name = " ".join(_plain(quest).split()).strip()
-                if quest_id is not None and name:
+                quest = _prerequisite_quest(_runs(li), direct=False)
+                if quest:
+                    quest_id, name = quest
                     append(
                         {"name": f"Quête à terminer : {name}",
-                         "quest_id": int(quest_id),
-                         "source_kind": "quest_prerequisite"},
-                        ("quest", int(quest_id)),
+                         "quest_id": quest_id, "source_kind": "quest_prerequisite"},
+                        ("quest", quest_id),
                     )
             break
     return gates
@@ -571,38 +602,40 @@ def _prerequisite_block_indexes(
     result: list[int] = []
     has_level = any(g.get("source_kind") == "explicit_level_requirement" for g in gates)
     has_guide = any(g.get("source_kind") == "guide_dependency" for g in gates)
-    has_quest = any(g.get("source_kind") == "quest_prerequisite" for g in gates)
+    quest_ids = {g.get("quest_id") for g in gates
+                 if g.get("source_kind") == "quest_prerequisite"}
     for index, block in enumerate(blocks):
         if block["type"] != "paragraph":
             continue
         content = "".join(run["text"] for run in block["runs"])
-        has_explicit_lead = (
-            _REQUIRED_LEVEL.search(content) and has_level
-            or _PRIOR_GUIDE.search(content) and has_guide
-        )
-        if has_explicit_lead:
+        direct_quest = _prerequisite_quest(block["runs"], direct=True)
+        if direct_quest and direct_quest[0] in quest_ids:
             result.append(index)
-        if (has_quest and _PRIOR_GUIDE.search(content)
+        has_explicit_lead = (
+            _REQUIRED_LEVEL.match(content) and has_level
+            or _PRIOR_GUIDE.match(content) and has_guide
+        )
+        if (has_explicit_lead and not any(
+                run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in block["runs"]
+        ) and not _ROUTE_ACTION.search(content)):
+            result.append(index)
+        if (quest_ids and _PRIOR_GUIDE.match(content)
                 and _PRIOR_QUESTS.search(content)
                 and index + 1 < len(blocks)
                 and blocks[index + 1]["type"] == "checklist"):
             # Standalone prerequisite Quest lists do not need a separate
             # guide dependency. Move only a completely identified checklist.
             # Mixed gameplay checklists stay in the authored route.
-            quest_ids = {g.get("quest_id") for g in gates
-                         if g.get("source_kind") == "quest_prerequisite"}
             entries = blocks[index + 1]["items"]
 
             def is_prerequisite_entry(entry: dict[str, Any]) -> bool:
-                runs = entry.get("runs", ())
-                linked = [r for r in runs if r.get("role") == "quest"]
-                return (len(linked) == 1
-                        and linked[0].get("entity_id") in quest_ids
-                        and not any(r.get("role") in {
-                            "monster", "boss", "npc", "item", "equipment", "position"
-                        } for r in runs))
+                quest = _prerequisite_quest(entry.get("runs", ()), direct=False)
+                return quest is not None and quest[0] in quest_ids
 
-            if entries and all(is_prerequisite_entry(entry) for entry in entries):
+            if (entries and all(is_prerequisite_entry(entry) for entry in entries)
+                    and not any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES
+                                for run in block["runs"])
+                    and not _ROUTE_ACTION.search(content)):
                 result.extend((index, index + 1))
     return sorted(set(result))
 
@@ -622,6 +655,17 @@ _SOURCE_MATERIALS_END = re.compile(
     r"r[eé]compenses?\s*:|rewards?\s*:|vous (?:recevrez|obtiendrez|gagnerez)\b|"
     r"you (?:will receive|will obtain|will earn)\b|"
     r"utilisez\b|donnez\b|remettez\b|[eé]quipez\b|use\b|give\b|equip\b)", re.I,
+)
+# Explicit gameplay after a delimiter/transition must stay on the route,
+# including an item action embedded after an otherwise valid material row.
+_ROUTE_ACTION = re.compile(
+    r"(?:^|[.;:!?,]\s*|\b(?:puis|ensuite|then|afterwards)\s+)"
+    r"\s*(?:parlez|combattez|affrontez|tuez|vainquez|utilisez|donnez|remettez|"
+    r"[eé]quipez|r[eé]cup[eé]rez|ramassez|obtenez|r[eé]coltez|cliquez|ouvrez|"
+    r"activez|placez|[eé]changez|interagissez|traversez|entrez|sortez|"
+    r"rendez[- ]vous|allez|lancez|acceptez|validez|commencez|"
+    r"talk|fight|defeat|use|give|equip|collect|pick up|open|activate|"
+    r"interact|go|start|accept)\b", re.I,
 )
 _SOURCE_GROUP_GATE = re.compile(
     r"^\s*(pr[eé]voyez l['’]aide de\s+([1-9]\d*)\s+personnages)"
@@ -665,7 +709,7 @@ def _source_explicit_material_indexes(
             )
             if any(
                 _SOURCE_MATERIALS_END.match(prose)
-                or re.match(r"^\s*(?:parlez\b|combattez\b|affrontez\b|tuez\b|vainquez\b|talk\b|fight\b|defeat\b)", prose, re.I)
+                or _ROUTE_ACTION.search(prose)
                 or (re.match(r"^\s*(?:lancez|acceptez|terminez|validez|commencez|start|accept|complete|finish)\b", prose, re.I)
                     and any(run.get("role") == "quest" for run in runs))
                 or any(run.get("role") in {"monster", "boss", "npc", "position"}

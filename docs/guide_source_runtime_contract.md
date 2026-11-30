@@ -138,7 +138,13 @@ alias. When the authored ID is absent, the offline inventory lazily checks
 exact localized names in the corresponding catalogue only. A unique match
 is a `NAME_CANDIDATE`, not an authored ID or certification; homonyms and
 unknown names remain unresolved. An explicit but incorrect ID is never
-silently replaced by a name match. Unmapped typed entities are included as
+silently replaced by a name match. If a typed tag has no ID, a matching
+DofusDB HTTPS database URL can supply its authored identity; contradictory
+IDs or entity namespaces block conversion and appear as `CONFLICTING_LINK`
+in the inventory. Unrelated URLs cannot supply IDs. Standalone explicit
+quest prerequisites and bare typed quest-list entries are indexed; mixed
+gameplay instructions remain on the original route, as do gameplay verbs
+within a material declaration after a transition. Unmapped typed entities are included as
 `UNSUPPORTED_ROLE` in the inventory, and conversion refuses to discard
 their semantics (the existing untyped dungeon glyph remains display-only).
 A monster match alone does not prove boss-specific identity. A boss ID is

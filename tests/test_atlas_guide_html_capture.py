@@ -749,6 +749,47 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                          ["guide_dependency"])
         self.assertEqual(step["prerequisite_block_indexes"], [0])
 
+    def test_direct_quest_prerequisite_and_mixed_quest_instructions(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé la quête
+        <span data-type="custom-tag" type="quest" dofusdbid="827">Quête A</span>.</p>
+        <p>Vous devez avoir terminé la quête
+        <span data-type="custom-tag" type="quest" dofusdbid="828">Quête B</span>,
+        puis parlez au garde.</p>
+        <p>Vous devez avoir terminé les quêtes suivantes :</p>
+        <ul data-type="taskList">
+        <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+        dofusdbid="829">Quête C</span></p></li>
+        <li data-checked="false"><p>Parlez au garde pour lancer
+        <span data-type="custom-tag" type="quest" dofusdbid="830">Quête D</span>.</p></li>
+        </ul></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual([g["quest_id"] for g in step["prerequisites"]], [827, 829])
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        assert_source_fidelity(guide, project_authorized_guide(guide))
+
+    def test_material_section_does_not_hide_mixed_route_or_untyped_combat(self):
+        for instruction in ("2 Objet puis donnez-le au garde.",
+                            "Récupérez la clé au sol.",
+                            "Cliquez sur le levier.",
+                            "Collect the object."):
+            with self.subTest(instruction=instruction):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content"><p>Prévoyez les ressources suivantes :</p>'
+                    '<p>1 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span></p>'
+                    f'<p>{instruction}</p><p>Continuez.</p></div></article>'
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["preparation_block_indexes"], [0, 1])
+                self.assertEqual(step["actions"][0]["rich_blocks"][2]["runs"][0]["text"],
+                                 instruction)
+
     def test_source_materials_without_typed_link_stay_in_route(self):
         html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">
