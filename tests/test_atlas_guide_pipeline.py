@@ -387,6 +387,29 @@ class PipelineSyntheticTests(unittest.TestCase):
         self.assertFalse((self.folder / "installed").exists())
         self.assertFalse((self.folder / "character_progress.json").exists())
 
+    def test_phase0_witness_cannot_replace_input_observations(self):
+        for target in ("source", "ref", "before", "after"):
+            with self.subTest(target=target):
+                with tempfile.TemporaryDirectory() as temp:
+                    exports = [synthetic_source() for _ in range(4)]
+                    chosen = exports[("source", "ref", "before", "after").index(target)]
+
+                    def mutating_host(name, digest, head, source):
+                        if name == "phase0.optimized_guides_regression":
+                            chosen["guides"][0]["steps"][0]["title"] = "Unreviewed replacement"
+                        return fake_trusted_host(name, digest, head, source)
+
+                    root = Path(temp) / "staged"
+                    with self.assertRaisesRegex(
+                        GuidePipelineBlocked, "snapshots changed during verification"
+                    ):
+                        self._run(
+                            authorized_source=exports[0], independent_reference=exports[1],
+                            atlas_before=exports[2], atlas_after=exports[3],
+                            verifier=mutating_host, candidate_root=root,
+                        )
+                    self.assertFalse(root.exists())
+
     def test_witness_cannot_change_attested_content_before_staging(self):
         def mutating_host(name, digest, head, source):
             allowed = fake_trusted_host(name, digest, head, source)

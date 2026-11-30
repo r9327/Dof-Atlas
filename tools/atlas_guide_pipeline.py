@@ -66,34 +66,10 @@ def stage_checked_candidate(
     the CLI and cannot issue a gameplay certificate. A trusted host must
     validate its witness receipts separately, including real Windows evidence.
     """
-    policy = assess_next(plan, head_sha=head_sha, verifier=verifier)
-    if "sequence.plan_mutated_during_attestation" in policy["missing_proofs"]:
-        raise GuidePipelineBlocked("sequencing plan changed during verification")
-    if not policy["may_prepare_next"]:
-        raise GuidePipelineBlocked("pilot/sequence gate: missing trusted evidence")
-    next_id = policy["next_guide_id"]
-    if plan.get("next_guide_id") != next_id:
-        raise GuidePipelineBlocked("sequencing plan changed during verification")
     if any(not isinstance(doc, dict) for doc in (
         authorized_source, independent_reference, atlas_before, atlas_after
     )):
         raise GuidePipelineBlocked("all source/reference/Atlas exports must be objects")
-    guides = authorized_source.get("guides")
-    if not isinstance(guides, list) or len(guides) != 1:
-        raise GuidePipelineBlocked("one and only one guide is permitted per transaction")
-    if not isinstance(guides[0], dict):
-        raise GuidePipelineBlocked("source guide must be an object")
-    if guides[0].get("guide_id") != next_id:
-        raise GuidePipelineBlocked("source guide ID differs from authorized next ID")
-    for name, doc in (("reference", independent_reference),
-                      ("before", atlas_before), ("after", atlas_after)):
-        rows = doc.get("guides")
-        if not isinstance(rows, list) or len(rows) != 1:
-            raise GuidePipelineBlocked(f"{name}: exactly one guide required")
-        if not isinstance(rows[0], dict):
-            raise GuidePipelineBlocked(f"{name}: guide must be an object")
-        if rows[0].get("guide_id") != next_id:
-            raise GuidePipelineBlocked(f"{name}: guide ID mismatch")
     # Semantic equality cannot establish independent provenance: a caller
     # might submit the same export as both 'source' and 'reference'. Demand
     # two independent, exact-SHA attestations before the first side effect.
@@ -103,7 +79,7 @@ def stage_checked_candidate(
                 document, ensure_ascii=False, sort_keys=True,
                 separators=(",", ":"), allow_nan=False,
             ).encode("utf-8")
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, RecursionError) as exc:
             raise GuidePipelineBlocked(
                 "guide export contains non-JSON-compatible values"
             ) from exc
@@ -128,6 +104,33 @@ def stage_checked_candidate(
                 "source/reference/Atlas snapshots changed during verification"
             )
 
+    # Pin all observations before the first external witness, including
+    # the initial Phase 0 / predecessor qualification.
+    policy = assess_next(plan, head_sha=head_sha, verifier=verifier)
+    if "sequence.plan_mutated_during_attestation" in policy["missing_proofs"]:
+        raise GuidePipelineBlocked("sequencing plan changed during verification")
+    if not policy["may_prepare_next"]:
+        raise GuidePipelineBlocked("pilot/sequence gate: missing trusted evidence")
+    next_id = policy["next_guide_id"]
+    if plan.get("next_guide_id") != next_id:
+        raise GuidePipelineBlocked("sequencing plan changed during verification")
+    _require_pinned_sources()
+    guides = authorized_source.get("guides")
+    if not isinstance(guides, list) or len(guides) != 1:
+        raise GuidePipelineBlocked("one and only one guide is permitted per transaction")
+    if not isinstance(guides[0], dict):
+        raise GuidePipelineBlocked("source guide must be an object")
+    if guides[0].get("guide_id") != next_id:
+        raise GuidePipelineBlocked("source guide ID differs from authorized next ID")
+    for name, doc in (("reference", independent_reference),
+                      ("before", atlas_before), ("after", atlas_after)):
+        rows = doc.get("guides")
+        if not isinstance(rows, list) or len(rows) != 1:
+            raise GuidePipelineBlocked(f"{name}: exactly one guide required")
+        if not isinstance(rows[0], dict):
+            raise GuidePipelineBlocked(f"{name}: guide must be an object")
+        if rows[0].get("guide_id") != next_id:
+            raise GuidePipelineBlocked(f"{name}: guide ID mismatch")
     for label, digest in (("current.source_rights", source_digest),
                           ("current.independent_reference", reference_digest)):
         try:

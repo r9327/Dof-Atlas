@@ -629,6 +629,31 @@ class TestGuideConformity(unittest.TestCase):
             ]
         self.assertEqual(compare(source, atlas)["status"], "PARITY_CHECK_PASS")
 
+    def test_invalid_typed_prerequisites_cannot_pass_identical_exports(self):
+        for gate in (
+            {"quest_id": True}, {"quest_id": "44"}, {"achievement_id": 0},
+            {"profession_id": 44},
+            {"profession_id": True, "profession_name": "Métier", "level": 20},
+            {"profession_id": 44, "profession_name": " ", "level": 20},
+            {"profession_id": 44, "profession_name": "Métier", "level": 201},
+        ):
+            with self.subTest(gate=gate):
+                source = reference()
+                source["guides"][0]["steps"][0]["prerequisites"] = [gate]
+                result = compare(source, imported(source))
+                self.assertEqual(result["status"], "PARITY_CHECK_BLOCKED")
+                self.assertTrue(any(
+                    ".prerequisites[0]" in issue["field_path"]
+                    and issue["issue_code"] == "UNVERIFIABLE"
+                    for issue in result["issues"]
+                ))
+        source = reference()
+        source["guides"][0]["steps"][0]["prerequisites"] = [
+            {"quest_id": 44}, {"achievement_id": 21},
+            {"profession_id": 12, "profession_name": "Métier", "level": 20},
+        ]
+        self.assertEqual(compare(source, imported(source))["status"], "PARITY_CHECK_PASS")
+
     def test_matching_preparation_without_structured_items_is_not_parity(self) -> None:
         # Other action kinds may carry an explicit prepare section; the
         # canonical adapter still requires items in that section.

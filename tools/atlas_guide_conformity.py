@@ -477,6 +477,23 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
                         if not isinstance(gate, dict) or not gate:
                             report("UNVERIFIABLE", f"{prefix}.prerequisites[{gate_idx}]",
                                    "nonempty structured gate object", gate)
+                            continue
+                        gate_path = f"{prefix}.prerequisites[{gate_idx}]"
+                        for identity_field in ("quest_id", "achievement_id"):
+                            if identity_field in gate and (
+                                type(gate[identity_field]) is not int or gate[identity_field] <= 0
+                            ):
+                                report("UNVERIFIABLE", f"{gate_path}.{identity_field}",
+                                       "positive integer source identity", gate[identity_field])
+                        if "profession_id" in gate:
+                            job_id = gate["profession_id"]
+                            job_name = gate.get("profession_name")
+                            level = gate.get("level")
+                            if (type(job_id) is not int or job_id <= 0
+                                    or not isinstance(job_name, str) or not job_name.strip()
+                                    or type(level) is not int or not 1 <= level <= 200):
+                                report("UNVERIFIABLE", gate_path,
+                                       "verified profession identity and level", gate)
                 actions = step.get("actions")
                 if not isinstance(actions, list) or not actions:
                     report("UNVERIFIABLE",

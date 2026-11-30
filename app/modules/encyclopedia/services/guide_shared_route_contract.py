@@ -325,6 +325,17 @@ def project_authorized_guide(guide: dict[str, Any]) -> dict[str, Any]:
         resource_names: list[str] = []
         seen_actions: set[str] = set()
         source_action_order: list[str] = []
+        # Validate rich content before inspecting indexed blocks or their
+        # runs. Direct importer calls do not necessarily use the comparator.
+        if prep_indexes or inline_leads or reward_indexes or prereq_indexes:
+            if len(actions) == 1 and isinstance(actions[0], dict):
+                try:
+                    validate_source_rich_blocks(
+                        actions[0].get("rich_blocks"), actions[0].get("text"),
+                        f"{prefix}.actions[0].rich_blocks",
+                    )
+                except GuideRichContentError as exc:
+                    raise GuideRouteContractError(str(exc)) from exc
         if prep_indexes or inline_leads or reward_indexes:
             if len(actions) != 1 or not isinstance(actions[0], dict):
                 raise GuideRouteContractError(

@@ -38,6 +38,24 @@ def sample() -> dict:
 
 
 class TestSharedRouteContract(unittest.TestCase):
+    def test_invalid_indexed_source_blocks_fail_with_contract_error(self):
+        for field in ("preparation_block_indexes", "prerequisite_block_indexes",
+                      "reward_block_indexes", "prerequisite_inline_leads"):
+            for malformed in (None, {}, {"type": "paragraph", "runs": [None]}):
+                with self.subTest(field=field, malformed=malformed):
+                    source = sample()
+                    step = source["steps"][0]
+                    step["actions"] = [{
+                        "action_id": "rich", "kind": "quest", "text": "Instruction fictive",
+                        "rich_blocks": [malformed],
+                    }]
+                    step[field] = (
+                        [{"block_index": 0, "prefix": "Instruction "}]
+                        if field == "prerequisite_inline_leads" else [0]
+                    )
+                    with self.assertRaisesRegex(GuideRouteContractError, "rich_blocks"):
+                        project_authorized_guide(source)
+
     def test_explicit_bestiary_ids_are_validated_and_preserved(self):
         for field in ("monster_id", "boss_id"):
             with self.subTest(field=field):
