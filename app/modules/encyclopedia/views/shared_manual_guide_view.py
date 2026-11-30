@@ -1618,9 +1618,11 @@ class SharedGuideManualView(GuideUltimeManualView):
 
     def _refresh_source_reward_sections(self) -> None:
         """Rebind the shared drawer whenever the source route is replaced."""
-        rewards = self._source_reward_widgets() if self._is_imported_source_guide() else []
+        has_rewards = self._is_imported_source_guide() and any(
+            card.get("manual_reward_block_indexes") for card in self.service.cards
+        )
         self.reading_header.set_optional_sections(
-            [("Récompenses", "", rewards)] if rewards else [],
+            [("Récompenses", "", self._source_reward_widgets)] if has_rewards else [],
         )
 
     def _source_reward_widgets(self) -> list[QWidget]:

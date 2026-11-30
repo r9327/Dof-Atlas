@@ -1329,9 +1329,10 @@ class AtlasGuideReadingHeader(QFrame):
         return True
 
     def set_optional_sections(
-        self, sections: list[tuple[str, str, list[QWidget]]], *, preserve_open: bool = False,
+        self, sections: list[tuple[str, str, list[QWidget] | Callable[[], list[QWidget]]]],
+        *, preserve_open: bool = False,
     ) -> None:
-        """Shared independent header drawers. Empty content owns no command."""
+        """Shared header drawers; known nonempty providers hydrate only on first open."""
         opened = {
             name for name, button in self.optional_section_buttons.items()
             if preserve_open and button.isChecked()
@@ -1364,8 +1365,10 @@ class AtlasGuideReadingHeader(QFrame):
             body = QVBoxLayout(content)
             body.setContentsMargins(0, 0, 0, 0)
             body.setSpacing(UNITY_LAYOUT_SIZES_PX["guide_metric_row_spacing"])
-            for row in rows:
-                body.addWidget(row)
+            pending = [rows] if callable(rows) else []
+            if not pending:
+                for row in rows:
+                    body.addWidget(row)
             panel.setWidget(content)
             panel.setFixedHeight(min(
                 UNITY_GUIDE_READING_METRICS_PX["normal_drawer_max_height"],
@@ -1373,7 +1376,18 @@ class AtlasGuideReadingHeader(QFrame):
             ))
             drawers.addWidget(panel, 1, Qt.AlignTop)
 
-            def sync(checked: bool, control=button, drawer=panel, label=name) -> None:
+            def sync(checked: bool, control=button, drawer=panel, label=name,
+                     providers=pending, layout=body) -> None:
+                if checked and providers:
+                    # Each drawer captures its own one-shot provider. Empty
+                    # collapsed panels do not allocate rows or render text.
+                    provider = providers.pop()
+                    for row in provider():
+                        layout.addWidget(row)
+                    drawer.setFixedHeight(min(
+                        UNITY_GUIDE_READING_METRICS_PX["normal_drawer_max_height"],
+                        max(UNITY_SIZES_PX["control_compact"], layout.sizeHint().height()),
+                    ))
                 control.setIcon(atlas_guide_arrow_icon("up" if checked else "down"))
                 control.setToolTip(("Masquer " if checked else "Afficher ") + label)
                 drawer.setVisible(checked)
