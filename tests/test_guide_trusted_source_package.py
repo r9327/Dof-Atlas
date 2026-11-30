@@ -406,6 +406,60 @@ class TrustedSourcePackageTests(unittest.TestCase):
         self.file.write_bytes(raw[:-1] + b"\n")
         self.assertFalse(loader.authorize(self.key, route))
 
+    def test_load_witness_cannot_change_installed_bytes(self):
+        entry = self.write()
+        original = self.file.read_bytes()
+
+        def mutating_witness(*args):
+            self.file.write_bytes(original + b" ")
+            return self.witness(*args)
+
+        loader = GuideTrustedSourcePackage(
+            self.root, {self.key: entry},
+            build_head_sha=TEST_HEAD, witness=mutating_witness,
+        )
+        with self.assertRaisesRegex(GuidePackageBlocked, "changed during attestation"):
+            loader.load_route(self.key)
+        self.assertEqual(loader._loaded, {})
+
+    def test_failed_reload_revokes_previous_snapshot_even_after_file_restoration(self):
+        entry = self.write()
+        loader = self.loader(entry)
+        route = loader.load_route(self.key)
+        original = self.file.read_bytes()
+        self.assertTrue(loader.authorize(self.key, route))
+        self.file.write_bytes(original + b" ")
+        with self.assertRaises(GuidePackageBlocked):
+            loader.load_route(self.key)
+        self.file.write_bytes(original)
+        self.assertFalse(loader.authorize(self.key, route))
+        self.assertTrue(loader.authorize(self.key, loader.load_route(self.key)))
+
+    def test_authorization_witness_cannot_change_route_or_file(self):
+        for target in ("route", "file"):
+            with self.subTest(target=target):
+                entry = self.write()
+                original = self.file.read_bytes()
+                route = None
+                mutate = False
+
+                def mutating_witness(*args):
+                    if mutate:
+                        if target == "route":
+                            route["steps"][0]["title"] = "Unattested replacement"
+                        else:
+                            self.file.write_bytes(original + b" ")
+                    return self.witness(*args)
+
+                loader = GuideTrustedSourcePackage(
+                    self.root, {self.key: entry},
+                    build_head_sha=TEST_HEAD, witness=mutating_witness,
+                )
+                route = loader.load_route(self.key)
+                self.assertTrue(loader.authorize(self.key, route))
+                mutate = True
+                self.assertFalse(loader.authorize(self.key, route))
+
     def test_installed_file_changes_revoke_existing_progress_permission(self):
         entry = self.write()
         loader = self.loader(entry)

@@ -133,6 +133,22 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
             ):
                 extract_saved_html(STEP_ONE)
 
+    def test_duplicate_authored_attributes_block_preflight_and_conversion(self):
+        for original, duplicate in (
+            ('id="step-1"', 'id="step-1" id="step-9"'),
+            ('dofusdbid="827"', 'dofusdbid="827" dofusdbid="44"'),
+            ('type="quest"', 'type="quest" type="item"'),
+            ('data-checked="false"', 'data-checked="false" data-checked="true"'),
+            ('href="https://example.org/quest/827"',
+             'href="https://example.org/quest/827" href="https://example.org/quest/44"'),
+        ):
+            with self.subTest(attribute=original):
+                page = STEP_ONE.replace(original, duplicate, 1)
+                (self.root / "one.html").write_text(page, encoding="utf-8")
+                for operation in (inspect_saved_capture, convert_manifest):
+                    with self.assertRaisesRegex(SourceCaptureError, "duplicate source attributes"):
+                        operation(self.manifest, root=self.root)
+
     def test_incomplete_paginated_capture_must_fail_not_summarize(self):
         self.manifest["guides"][0]["pages"] = ["one.html"]
         with self.assertRaisesRegex(SourceCaptureError, "incomplete paginated capture: 1/2"):

@@ -75,6 +75,7 @@ class _Node:
         self.attrs = attrs or {}
         self.children: list[_Node | str] = []
         self.source_href = ""
+        self.duplicate_attrs: set[str] = set()
         self.resolved_entity_id: int | None = None
 
 
@@ -88,6 +89,17 @@ class _DOM(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         node = _Node(tag, {k: v or "" for k, v in attrs})
+        seen_attrs: set[str] = set()
+        for key, _value in attrs:
+            if key in seen_attrs:
+                node.duplicate_attrs.add(key)
+            seen_attrs.add(key)
+        # Keep the first authored value, matching HTML parsing rules.
+        # A captured article with duplicate attributes is still rejected.
+        if node.duplicate_attrs:
+            node.attrs = {}
+            for key, value in attrs:
+                node.attrs.setdefault(key, value or "")
         node.source_href = (node.attrs.get("href", "") if tag == "a" else "") or self.stack[-1].source_href
         self.stack[-1].children.append(node)
         if tag not in _VOID:
@@ -833,6 +845,16 @@ def _source_inline_group_requirements(
         leads.append({"block_index": index, "prefix": match.group(0)})
     return gates, leads
 
+def _validate_article_attributes(article: _Node) -> None:
+    # HTMLParser retains duplicate attributes, but conversion to a dict
+    # would silently select the last ID, link, style or checkbox state.
+    # Refuse ambiguous source markup within the authored article.
+    for node in (article, *_desc(article)):
+        if node.duplicate_attrs:
+            names = ", ".join(sorted(node.duplicate_attrs))
+            raise SourceCaptureError(f"ambiguous duplicate source attributes: {names}")
+
+
 def extract_saved_html(
     html: str, *, assets: dict[str, Path] | None = None,
     entity_lookups: dict[str, Any] | None = None,
@@ -845,6 +867,7 @@ def extract_saved_html(
         raise SourceCaptureError("no Ganymede step articles in saved HTML")
     result: list[dict[str, Any]] = []
     for article in articles:
+        _validate_article_attributes(article)
         number = int(_STEP.fullmatch(article.attrs["id"]).group(1))
         headings = [node for node in _desc(article) if node.tag == "h2"]
         if len(headings) != 1:
@@ -1187,6 +1210,7 @@ def inspect_saved_capture(
             if not articles:
                 raise SourceCaptureError("no Ganymede step articles in saved HTML")
             for article in articles:
+                _validate_article_attributes(article)
                 found = int(_STEP.fullmatch(article.attrs["id"]).group(1))
                 number += 1
                 if found != number:

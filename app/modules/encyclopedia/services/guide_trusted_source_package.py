@@ -222,6 +222,9 @@ class GuideTrustedSourcePackage:
         entry = self._entries.get(guide_id)
         if entry is None:
             raise GuidePackageBlocked("Unknown packaged Guide")
+        # A failed reload must not leave the previous successful receipt
+        # usable after files or certificates are restored.
+        self._loaded.pop(guide_id, None)
         file = self.root / entry.filename
         if (any(_redirected(boundary) for boundary in
                 (self.root, *self.root.parents, file)) or not file.is_file()):
@@ -287,7 +290,10 @@ class GuideTrustedSourcePackage:
             if isinstance(exc, GuidePackageBlocked):
                 raise
             raise GuidePackageBlocked("Invalid canonical source projection") from exc
-        # A fresh load revokes the previous in-memory identity proof.
+        # External witnesses can modify the filesystem while attesting.
+        # Bind the successful load to the bytes still installed afterwards.
+        if not self._installed_bytes_match(entry):
+            raise GuidePackageBlocked("Packaged Guide changed during attestation")
         self._loaded[guide_id] = (entry.sha256, route_digest)
         return route
 
@@ -323,14 +329,19 @@ class GuideTrustedSourcePackage:
             return False
         if route.get("id") != guide_id or route.get("source_compliance") != "NOT_CERTIFIED":
             return False
+        # Run the external callback before the final route/byte checks.
+        # A callback that changes either snapshot or revokes the load receipt
+        # must not leave one last authorized write.
+        if not self._attested(entry):
+            return False
         try:
             current = _route_sha256(route)
         except (TypeError, ValueError, OverflowError, RecursionError):
             return False
         return (
-            hmac.compare_digest(receipt[1], current)
+            self._loaded.get(guide_id) == receipt
+            and hmac.compare_digest(receipt[1], current)
             and self._installed_bytes_match(entry)
-            and self._attested(entry)
         )
 
     def catalog_guides(self, summaries: Mapping[str, Mapping[str, Any]]) -> tuple[Any, ...]:
