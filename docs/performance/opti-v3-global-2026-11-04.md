@@ -1,5 +1,5 @@
 # DOFUS ATLAS — Opti V3 : plan de travail contractuel
-_Date : 2026-11-04 — source : issue #366 — état : cadrage uniquement, **aucune amélioration déclarée livrée**._
+_Source : issue #366 — état actif : décision du 30/11/2026, C04 partiel historique, **aucune amélioration certifiée**._
 
 ## Décision produit du 26 novembre 2026 — Opti V3 instantanée, 20/20 durable (approuvée)
 
@@ -64,7 +64,7 @@ C08 : zéro code mort confirmé, cycle problématique, implémentation concurren
 | --- | --- | --- |
 | C01 | P0 | Baseline, budgets instantanés, 25 critères et protocole machine/données |
 | C02 | P0 | Routage commun et garde-fous permanents ciblés |
-| C03 | P1 | Simplification CI/IA, handoff multi-agent et mesures de coût |
+| C03 | P0 | Simplification CI/IA, continuité et handoff multi-agent mesurés (décision du 30/11) |
 | C04 | P0 | Métrologie fiable, A/B, budgets par module et vrai EXE |
 | C05 | P0 | Lifecycle Qt de tous les modules, stress prolongé |
 | C06 | P1 | Données et SQL, volumes croissants, caches cohérents |
@@ -78,6 +78,57 @@ C08 : zéro code mort confirmé, cycle problématique, implémentation concurren
 Développer après dépendances intégrées, sans rebase destructif, sans doubler les implémentations propriétaires. Audit par commit puis global, CI finale au SHA exact. **PLAN_ONLY :** aucun score, test natif, gain ou certification revendiqué par cette décision.
 
 ---
+
+## Décision d'exécution du 30 novembre 2026 — développement autonome intensif (approuvée)
+
+**État courant unique :** #367 est une PR de réalisation, Draft, préparation documentaire et C04 partiel ; aucun gain runtime ni score certifié. Les budgets du 26/11 ci-dessus sont les seuls critères produit actifs. Les 43 IDs/types de #366, les 12 lots et les 25 critères restent inchangés. Cette décision approuve la méthode, pas la réalisation anticipée des dépendances ni un abaissement des preuves. Les incréments C04 existants sont conservés dans l'historique et requalifiés après synchronisation (D367-15) ; ils ne sont pas déclarés livrés.
+
+### Préflight P0 — avant toute optimisation applicative (C01)
+- Intégrer et vérifier les propriétaires #437 (dérive de branches, lecture seule) et #438 (continuité d'exécution dans AGENTS.md) avant de démarrer V3 ; ils restent dans leurs PR, ne pas les réimplémenter ici. Au snapshot du 30/11, #367 était à 25 commits devant et 2053 derrière main ; les deux valeurs sont historiques, à recalculer au démarrage.
+- Vérifier les PR ouvertes actuelles, en particulier #363, #306 (legacy à réconcilier avec #363, pas de fusion aveugle) et #431 ; respecter la décision du 10/11 de ne démarrer V3 qu'après intégration des autres travaux ou exclusion explicitement autorisée. #422 est une PR de suivi permanent non destinée à la fusion ; vérifier la décision d'exclusion avec le propriétaire. #365/#285/#358 déjà intégrées à requalifier au nouveau SHA. Ne pas modifier/fusionner une autre PR sur ce seul mandat.
+- Inventorier HEAD/base/merge-base, ahead/behind, changements et chevauchements ; intégrer main de manière non destructive au moment convenu, résoudre les conflits par owner, vérifier l'index IA et le diff final. Ne jamais écraser main, cherry-pick aveuglément ou force-push. Requalifier une seule fois les 31/36/50/20 pistes, avec statut/propriétaire/ID/preuve ; éviter de reprendre du legacy déjà traité. En cas de dérive ultérieure, reprendre le préflight des chemins impactés seulement.
+- Fixer protocole et budgets C01 (PC Windows modeste, données, versions, charge DOFUS, froid/chaud, budgets ci-dessus) avant toute comparaison. Sans preuve native, poursuivre seulement les tâches indépendantes autorisées et noter NOT_RUN/BLOCKED.
+
+### Ordre opérationnel canonique : cinq blocs, douze lots conservés
+| Bloc | Lots / priorité | Livrable de sortie et dépendances |
+| --- | --- | --- |
+| B1 — Développement fiable | C01 + C02 + C03 P0 | Base réconciliée ; inventaire unique ; owners/tests canonique commun ; setup reproductible ; reprise testée sur bug + petite feature ; CI ciblée. C01 → C02 → C03 ; préparer les profils et tâches de référence sans toucher aux autres owners. |
+| B2 — Métrologie | C04 P0 | Baseline fiable sur main intégré, écart d'instrumentation existante résolu, protocole A/B, résultats bruts et limites ; dépend C01/C02, achever B1 avant campagne. |
+| B3 — Runtime instantané | C05 P0 + C06 P1 + C07 P0 | Tous modules : cycle de vie, SQL/caches, startup/workers et budgets du 26/11. C05/C06 indépendants si chemins disjoints après C04 ; C07 intègre leurs résultats, son diagnostic peut avancer en parallèle mais pas son intégration sur hypothèses. |
+| B4 — Simplicité et intégration | C08 + C09 + C10 + C11 P1 | C08 après C05–C07 et Graphify ; C09 peut préparer les recettes des owners en parallèle sans les modifier ; C10 après C08/C09 ; C11 après preuve consommateurs/bundle. Nettoyage nécessaire s'il apporte un gain prouvé ou satisfait un critère, pas de quota LOC. |
+| B5 — Recette finale | C12 P0 | Audit commit par commit puis global, 43 exigences et 25 critères au SHA final, campagne Windows/DOFUS réelle, garde-fous négatifs/positifs, Ready puis certification finale. |
+
+Un bloc est une unité de livraison fonctionnelle, pas une promesse de durée ni un unique commit. Les micro-lots internes cohérents (DEVELOPMENT_GUARDRAILS) restent obligatoires ; enchaîner les micro-lots et blocs autorisés sans demander de GO. Chaque micro-lot conserve plan Doctor, validation ciblée, diff relu et commit cohérent ; aucun micro-commit cosmétique, ni gros diff aveugle. Le parallélisme exige scopes/fichiers/owners distincts et environnement réellement compatible ; un intégrateur contrôle le HEAD, la composition et les tests communs. Ne pas prétendre avoir lancé des sous-agents quand seuls les appels GitHub ont été regroupés.
+
+### C03 P0 — continuité mesurable, sans nouveau moteur (OPTV-037/039/040/043)
+Réutiliser AGENTS.md (#438), AI_ENTRYPOINT.md, ai_context handoff, scopes, agent_task_profiles, Doctor et CI existants. Auditer leurs consommateurs et la cohérence des règles avant/après ; compléter seulement les champs/contrôles manquants démontrés. Le handoff actuel rend branche/SHA/base/objective/changed_files/working_tree/verified/tests_run/blockers/next_action/suggested_tests ; il est rendu à la demande, pas une preuve de reprise persistante automatique.
+- Entrée : lire la carte de reprise et HEAD réel ; vérifier l'état de travail et les preuves affectées, lire seulement les scopes utiles ; plan Doctor par périmètre, Graphify exact-SHA si structurel, résoudre REVIEW/BLOCKED. Pas de réaudit global par nouvelle conversation.
+- Exécution : regrouper les lectures indépendantes ; travailler dans un checkout exécutable lorsqu'il est disponible ; sinon route Doctor/Graphify à la demande autorisée, artefacts frais exact-SHA. Implémenter, tester et corriger en boucle ; exploiter l'attente CI pour le travail indépendant sans modifier le candidat en certification. Pas d'attente active ni de CI FULL répétée. En Draft, checks locaux ciblés et routes à la demande autorisées ; Ready seulement après implémentation complète.
+- Checkpoint après chaque micro-lot validé et avant arrêt prévisible : produire le handoff canonique (JSON si utile), conserver dans le support de suivi PR existant une seule carte active courte et liée au SHA, sans secrets ni logs massifs ; inclure PR, HEAD/base, bloc/lot, IDs concernés, tâches restantes, owners/fichiers, décisions, commandes/tests PASS/FAIL/NOT_RUN et artefacts, run ID en attente, blocage et prochaine action exécutable. Ne pas commiter un index ou un checkpoint s'auto-référençant au SHA. En cas de reprise, vérifier HEAD/diff/run ; une preuve périmée est invalidée pour le scope affecté. État de travail non sauvegardé perdu à signaler, jamais inventé.
+- Continuer jusqu'à fin du périmètre, vraie limite hôte, blocage technique ou approbation indispensable. Visée 20–40 min de travail utile si l'hôte le permet, sans durée minimum garantie, sans promesse de tâche en arrière-plan ; utiliser une continuation réellement supportée seulement si disponible. Sinon, checkpoint et reprise directe du même lot au prochain tour, pas une nouvelle phase de planification. Ne pas rediriger automatiquement vers Codex si GPT a les capacités requises.
+- Environnement : profiler les tâches pur Python / Qt / Windows ; utiliser GPT pour l'exécution possible via GitHub, checkout local/Codex lorsque le test ou le refactor exige un environnement que GPT ne possède pas ; Windows/DOFUS réel reste une recette distincte. Préparer en amont commandes, outils et artefacts ; aucun nouveau framework, service payant ou orchestrateur LLM.
+
+### Preuves de réussite de C03 et suivi C12
+Deux tâches représentatives (bug + petite feature, scopes distincts, mêmes critères avant/après) : mesurer setup, contexte lu, appels outils, développement actif, tests/CI et attente séparés, erreurs/reprises, fichiers modifiés et preuve finale. Interrompre volontairement une tâche après checkpoint puis reprendre avec un autre agent (GPT/Codex si accessibles), vérifier absence de doublon et choix correct des tests ; tester également HEAD déplacé, CI en attente/échouée, dépendance indisponible et chevauchement de fichiers. Ne pas créer un faux résultat si les deux environnements ne sont pas disponibles.
+| Indicateur proposé | Cible de méthode |
+| --- | --- |
+| GO intermédiaires, réanalyses injustifiées, doublons, modifications hors scope, FULL inutiles | 0 chacun |
+| Micro-lots livrés avec checkpoint exploitable ; corrections avec preuves | 100 % chacun |
+| Reprise du contexte hors attente externe | <2 min |
+| Part du temps actif consacré au développement effectif (hors attente externe, définir et publier dénominateur) | >70 % |
+
+Ces objectifs de méthode sont mesurés sur les deux tâches et réévalués en C12, sans créer un nouveau gate ou baisser la note de certification produit par calcul arbitraire. Si une cible est manquée, documenter cause et correctif proportionné ; pas de chiffres inventés. Le taux de livraison est fondé sur exigences réellement vérifiées, pas nombre de commits/documents. 100 % développement, validation ciblée et certification native sont trois états distincts.
+
+### Checkpoint initial
+- B1/C01 : PENDING — synchronisation et dépendances non intégrées à ce snapshot ; C04 PARTIAL historique à requalifier.
+- Prochaine action autorisée : vérifier la fusion et la recette #437/#438 et la disposition des autres PR, puis préflight C01 au main intégré. Pas de runtime V3 avant ce jalon.
+- Cette révision est documentaire : Doctor/Graphify/tests Windows non exécutés ; aucune exigence OPTV déclarée DONE par le plan.
+
+---
+
+## Archives historiques — référence, non prescriptives
+
+Les sections suivantes conservent les audits, tableaux et preuves antérieurs à la décision du 30/11. Les seuils 18/20, 100/250 Mio, 10 s et anciens ordres/priorités ne sont pas des instructions actives. Les constats restent à requalifier en C01 ; consulter uniquement les lignes utiles au lot actif. Ne pas perdre les liens et identifiants historiques.
 
 ## Résultat attendu
 
