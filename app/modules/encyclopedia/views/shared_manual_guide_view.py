@@ -2368,13 +2368,13 @@ class SharedGuideManualView(GuideUltimeManualView):
         source_guard = getattr(self.service, "can_write_progress", None)
         authorized = callable(source_guard) and source_guard() is True
         progress = getattr(self.service, "guide_progress", None)
+        selected = tuple(self.selected_participant_keys())
         can_edit = (
-            authorized and bool(self.selected_participant_keys())
+            authorized and bool(selected)
             and callable(getattr(progress, "preparation_quantity", None))
             and callable(getattr(progress, "set_preparation_quantities_for_characters", None))
         )
         from app.modules.encyclopedia.services.guide_preparation_model import category_for
-        selected = tuple(self.selected_participant_keys())
         team_size = max(1, len(selected))
         matching = [
             item for item in rows
@@ -2382,13 +2382,26 @@ class SharedGuideManualView(GuideUltimeManualView):
                 str(item["name"]), str(item.get("kind") or "")
             ))
         ]
+        bulk_getter = getattr(progress, "preparation_quantities_for_characters", None)
+        snapshots = (
+            bulk_getter(selected, str(getattr(self.service, "progress_id", "") or ""))
+            if selected and matching and callable(bulk_getter) else None
+        )
         for item in matching[:self._preparation_visible_limit]:
             item_id, quantity = item.get("item_id"), item.get("quantity")
             verified = (
                 type(item_id) is int and type(quantity) is int and quantity > 0
                 and not item.get("optional")
             )
-            acquired = self._source_global_material_total(item) if verified else 0
+            acquired = 0
+            if verified:
+                if snapshots is not None:
+                    acquired = sum(
+                        min(quantity, snapshot.get(f"item:{item_id}", 0))
+                        for snapshot in snapshots.values()
+                    )
+                else:
+                    acquired = self._source_global_material_total(item)
             required_total = quantity * team_size if verified else None
             preview_key = (
                 category_for(str(item["name"]), str(item.get("kind") or "")),

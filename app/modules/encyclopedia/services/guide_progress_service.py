@@ -96,6 +96,21 @@ class GuideProgressService(CoordinatedProgressReader):
         self._ensure_fresh()
         return self._read_preparation_counts_map(key).get(guide, {}).get(resource, 0)
 
+    def preparation_quantities_for_characters(
+        self, character_keys, guide_id: str,
+    ) -> dict[str, dict[str, int]]:
+        """Detached manual preparation amounts from one current reader snapshot."""
+        keys = tuple(require_character_key(key) for key in character_keys)
+        guide = _preparation_guide_id(guide_id)
+        self._ensure_fresh()
+        payload = self.progress
+        return {
+            key: dict(read_progress_mapping(
+                read_progress_character(payload, key), "preparation_counts",
+            ).get(guide, {}))
+            for key in keys
+        }
+
     def set_preparation_quantity(
         self, character_key: str, guide_id: str, resource_key: str,
         quantity: int, *, required: int, expected_quantity: int | None = None,

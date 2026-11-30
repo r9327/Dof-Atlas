@@ -146,6 +146,24 @@ class GuideProgressPersistenceTests(unittest.TestCase):
             "character:1", "source_guide:other", "item:123"
         ), 0)
 
+    def test_bulk_preparation_snapshot_is_detached_and_reads_current_generation(self) -> None:
+        from unittest.mock import patch
+
+        first = GuideProgressService(self.path)
+        other = GuideProgressService(self.path)
+        guide = "source_guide:test"
+        keys = ("character:1", "character:2")
+        first.set_preparation_quantity(keys[0], guide, "item:123", 3, required=8)
+        other.set_preparation_quantity(keys[1], guide, "item:456", 5, required=8)
+        with patch.object(first, "_ensure_fresh", wraps=first._ensure_fresh) as refresh:
+            snapshot = first.preparation_quantities_for_characters(keys, guide)
+            self.assertEqual(refresh.call_count, 1)
+        self.assertEqual(snapshot, {keys[0]: {"item:123": 3}, keys[1]: {"item:456": 5}})
+        snapshot[keys[0]]["item:123"] = 99
+        self.assertEqual(first.preparation_quantity(keys[0], guide, "item:123"), 3)
+        self.assertEqual(first.preparation_quantities_for_characters(keys, "source_guide:other"),
+                         {key: {} for key in keys})
+
     def test_preparation_bounds_and_identity_reject_without_writes(self) -> None:
         service = GuideProgressService(self.path)
         for value in (-1, 9, True, 1.5):

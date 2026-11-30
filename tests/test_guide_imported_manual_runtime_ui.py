@@ -1370,7 +1370,13 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             ("character:1", "character:2")
         )
         reader.service.cards = tuple(source["steps"])
-        reader._render_preparation("Tout")
+        with patch.object(self.progress, "preparation_quantities_for_characters",
+                          wraps=self.progress.preparation_quantities_for_characters) as bulk, patch.object(
+            self.progress, "preparation_quantity",
+            side_effect=AssertionError("render must use the bulk snapshot"),
+        ):
+            reader._render_preparation("Tout")
+            self.assertEqual(bulk.call_count, 1)
         rows = global_source_material_rows(reader.service.cards)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["item_id"], 44)
