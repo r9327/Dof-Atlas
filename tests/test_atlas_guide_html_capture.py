@@ -1046,6 +1046,56 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 with self.assertRaisesRegex(SourceCaptureError, "unsupported typed entity role"):
                     extract_saved_html(page)
 
+    def test_typed_source_link_fallback_matches_prerequisite_and_inventory(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé les quêtes suivantes :</p>
+        <ul data-type="taskList"><li data-checked="false"><p>
+        <a href="https://dofusdb.fr/fr/database/quest/827">
+        <span data-type="custom-tag" type="quest">Quête A</span></a>
+        </p></li></ul><p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["prerequisites"][0]["quest_id"], 827)
+        self.assertEqual(step["prerequisite_block_indexes"], [0, 1])
+        runs = step["actions"][0]["rich_blocks"][1]["items"][0]["runs"]
+        self.assertEqual(next(run["entity_id"] for run in runs
+                              if run["role"] == "quest"), 827)
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.manifest["guides"][0]["pages"] = ["one.html"]
+        self.manifest["guides"][0]["expected_steps"] = 1
+        from types import SimpleNamespace
+        inventory = inspect_saved_capture(
+            self.manifest, root=self.root,
+            entity_lookups={"quest": lambda ident: SimpleNamespace(name="Quête A")},
+        )["guides"][0]
+        self.assertEqual(inventory["unresolved_entities"], 0)
+        self.assertEqual(inventory["entity_checks"][0]["id_origin"], "SOURCE_LINK")
+
+    def test_conflicting_source_link_is_blocked_and_unrelated_url_is_not_an_id(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>
+        <a href="https://dofusdb.fr/fr/database/quest/827">
+        <span data-type="custom-tag" type="quest" dofusdbid="828">Quête A</span></a>
+        </p></div></article>"""
+        for candidate in (
+            page, page.replace("database/quest/", "database/monster/"),
+        ):
+            with self.subTest(candidate=candidate):
+                with self.assertRaisesRegex(SourceCaptureError, "conflicting typed entity"):
+                    extract_saved_html(candidate)
+                (self.root / "one.html").write_text(candidate, encoding="utf-8")
+                self.manifest["guides"][0]["pages"] = ["one.html"]
+                self.manifest["guides"][0]["expected_steps"] = 1
+                result = inspect_saved_capture(self.manifest, root=self.root,
+                                               entity_lookups={})
+                self.assertEqual(result["guides"][0]["entity_checks"][0]["status"],
+                                 "CONFLICTING_LINK")
+        unrelated = page.replace(' dofusdbid="828"', "").replace(
+            "dofusdb.fr", "example.org",
+        )
+        runs = extract_saved_html(unrelated)[0]["step"]["actions"][0]["rich_blocks"][0]["runs"]
+        self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "quest"))
+
     def test_entity_inventory_reports_local_catalogue_failure_without_guessing(self):
         def broken(_entity_id):
             raise OSError("Local index unavailable")

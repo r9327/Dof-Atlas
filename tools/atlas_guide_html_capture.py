@@ -74,6 +74,7 @@ class _Node:
         self.tag = tag
         self.attrs = attrs or {}
         self.children: list[_Node | str] = []
+        self.parent: _Node | None = None
 
 
 class _DOM(HTMLParser):
@@ -86,6 +87,7 @@ class _DOM(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         node = _Node(tag, {k: v or "" for k, v in attrs})
+        node.parent = self.stack[-1]
         self.stack[-1].children.append(node)
         if tag not in _VOID:
             self.stack.append(node)
@@ -158,6 +160,55 @@ def _plain(node: _Node) -> str:
     )
 
 
+def _source_entity_href(node: _Node) -> str:
+    """Find the nearest authored anchor, not a sibling or a guessed link."""
+    current: _Node | None = node
+    while current is not None:
+        if current.tag == "a" and current.attrs.get("href"):
+            return current.attrs["href"]
+        current = current.parent
+    return ""
+
+
+def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
+    """Prefer the explicit ID, then a matching typed DofusDB link.
+
+    Never use a number from an unrelated URL, a different entity namespace,
+    or an invalid explicit ID. A contradictory authored link is blocking.
+    """
+    def bounded(value: str) -> int:
+        if (len(value) > 10 or not value.isascii() or not value.isdigit()
+                or not 0 < int(value) <= 2**31 - 1):
+            raise SourceCaptureError("invalid typed entity ID")
+        return int(value)
+
+    explicit = bounded(raw_id) if raw_id else None
+    if not href:
+        return explicit
+    try:
+        parts = urlsplit(href)
+    except ValueError:
+        return explicit  # General link validation belongs to _runs.
+    if (parts.scheme != "https" or parts.netloc.lower() not in {
+            "dofusdb.fr", "www.dofusdb.fr"
+    }):
+        return explicit
+    match = re.fullmatch(
+        r"/(?:fr|en)/database/(quest|item|object|npc|monster)/([0-9]+)/?",
+        parts.path,
+    )
+    if match is None:
+        return explicit
+    link_role = {"object": "item"}.get(match[1], match[1])
+    expected = {"equipment": "item", "boss": "monster"}.get(role, role)
+    if link_role != expected:
+        raise SourceCaptureError("conflicting typed entity link role")
+    linked = bounded(match[2])
+    if explicit is not None and explicit != linked:
+        raise SourceCaptureError("conflicting typed entity link ID")
+    return explicit if explicit is not None else linked
+
+
 def _runs(node: _Node) -> list[dict[str, str]]:
     result: list[dict[str, str]] = []
 
@@ -213,12 +264,10 @@ def _runs(node: _Node) -> list[dict[str, str]]:
                 # A nested entity must not inherit the enclosing entity's ID.
                 entity_id = None
                 if typed in SOURCE_ENTITY_ID_ROLES:
-                    raw_id = current.attrs.get("dofusdbid", "")
-                    if raw_id:
-                        if (len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdigit()
-                            or not 0 < int(raw_id) <= 2**31 - 1):
-                            raise SourceCaptureError("invalid typed entity ID")
-                        entity_id = int(raw_id)
+                    entity_id = _authored_entity_id(
+                        typed, current.attrs.get("dofusdbid", ""),
+                        current.attrs.get("href", "") if current.tag == "a" else href or "",
+                    )
         if current.tag == "a":
             link = current.attrs.get("href", "")
             if link:
@@ -492,10 +541,11 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                 ):
                     continue  # Mixed gameplay entries are not prerequisite quests.
                 quest = quest_tags[0]
-                quest_id = quest.attrs.get("dofusdbid", "")
+                quest_id = _authored_entity_id(
+                    "quest", quest.attrs.get("dofusdbid", ""), _source_entity_href(quest),
+                )
                 name = " ".join(_plain(quest).split()).strip()
-                if (len(quest_id) <= 10 and quest_id.isascii() and quest_id.isdigit()
-                        and 0 < int(quest_id) <= 2**31 - 1 and name):
+                if quest_id is not None and name:
                     append(
                         {"name": f"Quête à terminer : {name}",
                          "quest_id": int(quest_id),
@@ -866,7 +916,13 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
     if role not in SOURCE_ENTITY_ID_ROLES:
         return {**row, "status": "UNSUPPORTED_ROLE",
                 "source_raw_id": raw_id}
-    if not raw_id:
+    try:
+        entity_id = _authored_entity_id(role, raw_id, _source_entity_href(node))
+    except SourceCaptureError as exc:
+        return {**row, "status": (
+            "CONFLICTING_LINK" if "conflicting" in str(exc) else "INVALID_ID"
+        ), "source_raw_id": raw_id}
+    if entity_id is None:
         name_lookup = lookups.get(f"{role}:name")
         if not name or name_lookup is None:
             return {**row, "status": "MISSING_ID"}
@@ -887,11 +943,9 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
         # run, downgrade its unresolved status or authorize activation.
         return {**row, "status": "NAME_CANDIDATE",
                 "candidate_entity_id": matches[0]}
-    if (len(raw_id) > 10 or not raw_id.isascii() or not raw_id.isdigit()
-            or not 0 < int(raw_id) <= 2**31 - 1):
-        return {**row, "status": "INVALID_ID"}
-    entity_id = int(raw_id)
     row["entity_id"] = entity_id
+    if not raw_id:
+        row["id_origin"] = "SOURCE_LINK"
     lookup = lookups.get(role)
     if lookup is None:
         return {**row, "status": "UNVERIFIED_ROLE"}
