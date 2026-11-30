@@ -1268,6 +1268,9 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(editors[0].value(), 0)
         # Verified requirement 8 per character, 2 selected: group target 16.
         self.assertEqual(editors[0].suffix(), " / 16")
+        from app.ui.components import fit_unity_number_spinbox
+        self.assertEqual(editors[0].width(), fit_unity_number_spinbox(editors[0]))
+        self.assertEqual(editors[0].maximum(), 16)
         # A render rebuild deletes the old Qt widgets via deleteLater.
         # Do not keep Python wrappers to those retired C++ children alive.
         del button, buttons, editors

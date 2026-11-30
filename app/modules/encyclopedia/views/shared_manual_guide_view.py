@@ -53,6 +53,7 @@ from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
     AtlasButton, AtlasImagePopup, exec_transient_dialog,
     atlas_guide_arrow_icon, configure_unity_scroll_area, clear_unity_widget_layout,
+    configure_unity_number_spinbox,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
     AtlasGuidePreparationPanel, AtlasGuidePreparationRow, AtlasGuidePreparationSummary,
@@ -2408,17 +2409,16 @@ class SharedGuideManualView(GuideUltimeManualView):
                 )
             layout.addWidget(valid, 0, Qt.AlignVCenter)
             if verified:
-                editor = QSpinBox(frame)
-                editor.setObjectName("GuidePreparationQuantity")
-                editor.setFixedWidth(GUIDE_READING_METRICS["source_quantity_width"])
-                editor.setRange(0, required_total)
-                editor.setValue(acquired)
-                editor.setSuffix(f" / {required_total}")
-                editor.setEnabled(can_edit)
-                editor.setToolTip(
-                    "Quantité préparée pour le groupe sélectionné"
-                    if can_edit else "Compteur en lecture seule : source non autorisée ou aucun personnage"
+                editor = configure_unity_number_spinbox(
+                    QSpinBox(frame), object_name="GuidePreparationQuantity",
+                    minimum=0, maximum=required_total, value=acquired,
+                    suffix=f" / {required_total}", centered=True, compact=True,
+                    tooltip=(
+                        "Quantité préparée pour le groupe sélectionné"
+                        if can_edit else "Compteur en lecture seule : source non autorisée ou aucun personnage"
+                    ),
                 )
+                editor.setEnabled(can_edit)
                 if can_edit:
                     editor.editingFinished.connect(
                         lambda row=item, spin=editor: self._set_source_global_material_total(
