@@ -12,6 +12,10 @@ from typing import Any
 
 _SOURCE_ITEM_ROLES = frozenset({"item", "equipment"})
 _QUANTITY_PREFIX = re.compile(r"^\s*(\d{1,4})(?:\s*[×x])?\s+", re.I)
+_OPTIONAL_WORDS = re.compile(
+    r"(?:\b(?:facultatif|facultative|optionnel|optionnelle|optional)\b"
+    r"|\bsi vous (?:souhaitez|voulez)\b|\bif you (?:want|wish)\b)", re.I,
+)
 # The existing group editor assumes a per-player quantity. An author may
 # instead specify a shared amount, range, alternative, reuse, or contingent need.
 # Keep those original notes, but do not certify a fabricated numeric total.
@@ -45,10 +49,11 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
     item_name = str(typed[0]["text"]).strip()
     if not item_name:
         raise ValueError("Source typed object has empty display identity")
-    prefix = "".join(str(r["text"]) for r in runs[:runs.index(typed[0])])
+    item_index = runs.index(typed[0])
+    prefix = "".join(str(r["text"]) for r in runs[:item_index])
     # An alternative or qualified prefix is not a proven exact amount.
     quantity = _QUANTITY_PREFIX.fullmatch(prefix)
-    suffix = "".join(str(r["text"]) for r in runs[runs.index(typed[0]) + 1:])
+    suffix = "".join(str(r["text"]) for r in runs[item_index + 1:])
     if _UNCERTAIN_QUANTITY_SUFFIX.search(suffix):
         quantity = None
     return {
@@ -56,6 +61,7 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
         "name": item_name,
         "quantity": int(quantity.group(1)) if quantity and int(quantity.group(1)) > 0 else None,
         "item_id": typed[0].get("entity_id"),
+        "optional": bool(_OPTIONAL_WORDS.search(prefix) or _OPTIONAL_WORDS.search(suffix)),
         "runs": runs,
     }
 
@@ -118,12 +124,6 @@ def source_preparation_notes(
     return tuple(notes)
 
 
-_OPTIONAL_WORDS = re.compile(
-    r"(?:\b(?:facultatif|facultative|optionnel|optionnelle|optional)\b"
-    r"|\bsi vous (?:souhaitez|voulez)\b|\bif you (?:want|wish)\b)", re.I,
-)
-
-
 def global_source_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
     """One global row per verified Ganymède item ID, never per Quest or step.
 
@@ -137,9 +137,7 @@ def global_source_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
     for row in original:
         if row["kind"] == "context":
             continue  # Source headings/Quest titles belong in the author text.
-        optional = bool(_OPTIONAL_WORDS.search(
-            "".join(str(run["text"]) for run in row["runs"])
-        ))
+        optional = row["optional"]
         item_id = row.get("item_id")
         if type(item_id) is not int or item_id <= 0:
             untyped.append({

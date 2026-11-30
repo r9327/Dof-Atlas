@@ -211,7 +211,9 @@ class SourceMaterialDisplayTests(unittest.TestCase):
             block(None, " (optional)"),
             block(66, " (optionnel)", 8),
             block(66, "", 3),
+            block(77, "", 4),
         ]
+        blocks[-1]["runs"][1]["text"] = "Accessoire facultatif"
         card = {"manual_preparation_block_indexes": list(range(len(blocks))),
                 "manual_runtime_metadata": {
                     "source_step": {"actions": [{"rich_blocks": blocks}]}
@@ -221,7 +223,7 @@ class SourceMaterialDisplayTests(unittest.TestCase):
             [(row["item_id"], row["quantity"], row["verified_quantity"], row["optional"])
              for row in rows],
             [(44, None, False, True), (55, None, False, True),
-             (66, 3, True, False), (None, None, False, True)],
+             (66, 3, True, False), (77, 4, True, False), (None, None, False, True)],
         )
 
 
