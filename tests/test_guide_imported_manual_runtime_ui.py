@@ -637,6 +637,44 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertNotIn("Objet récompense", route_text)
         reader.close()
 
+    def test_source_header_uses_one_completion_snapshot_per_selected_character(self):
+        route = project_authorized_guide({
+            "guide_id": "fixture-progress-bulk", "title": "Fixture",
+            "steps": [
+                {"source_step_id": f"step-{i}", "title": f"Fiche {i}",
+                 "actions": [{"action_id": "a", "kind": "quest",
+                              "text": f"Instruction {i}",
+                              "rich_blocks": [{"type": "paragraph",
+                                               "runs": [{"text": f"Instruction {i}"}]}]}]}
+                for i in (1, 2)
+            ],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        service.set_authorization_guard(lambda *_: True)
+        service.set_page_checked("character:1", service.cards[0], 0, True)
+        service.set_page_checked("character:2", service.cards[1], 1, True)
+        participants = _FakeParticipantService()
+        participants.save_selected_keys(("character:1", "character:2"))
+        reader = SharedGuideManualView(
+            service, character_key="character:1", participant_service=participants,
+        )
+        self.addCleanup(reader.deleteLater)
+        self.addCleanup(reader.close)
+        self.assertTrue(reader._is_imported_source_guide())
+        reader.global_details_button.setChecked(False)
+        with patch.object(service, "route_completion_flags",
+                          wraps=service.route_completion_flags) as flags, patch.object(
+            service, "route_sheet_progress",
+            side_effect=AssertionError("bulk header must not reread progression"),
+        ):
+            reader._refresh_header()
+            self.assertEqual(flags.call_count, 2)
+        self.assertEqual(reader.global_progress_bar.value(), 0)
+        self.assertEqual(reader.global_progress_bar.maximum(), 2)
+        self.assertEqual(reader.preparation_progress_label.text(), "—")
+
     def test_source_summary_uses_one_number_and_authored_labels(self):
         title = SharedGuideManualView._summary_card_title
         source = {"manual_source": True, "source_step_id": "step-1"}

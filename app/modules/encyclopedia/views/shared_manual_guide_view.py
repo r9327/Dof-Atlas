@@ -2955,9 +2955,22 @@ class SharedGuideManualView(GuideUltimeManualView):
     def _refresh_header(self) -> None:
         keys = self._progress_participant_keys()
         progress_rows: list[tuple[int, int]] = []
+        # Imported sources have a canonical bulk snapshot. Use the same
+        # snapshot for individual totals and the intersection, not two
+        # rounds of progress-file freshness checks for every selected player.
+        source_flags: list[bytes] = []
+        bulk_source = (
+            len(keys) > 1 and self._is_imported_source_guide()
+            and callable(getattr(self.service, "route_completion_flags", None))
+        )
         for character_key in keys:
             try:
-                progress_rows.append(self.service.route_sheet_progress(character_key))
+                if bulk_source:
+                    flags = self._completion_flags(character_key)
+                    source_flags.append(flags)
+                    progress_rows.append((sum(flags), len(flags)))
+                else:
+                    progress_rows.append(self.service.route_sheet_progress(character_key))
             except (AttributeError, KeyError, TypeError, ValueError):
                 progress_rows = []
                 break
@@ -2966,7 +2979,9 @@ class SharedGuideManualView(GuideUltimeManualView):
             # Common progress is the intersection of completed sheet IDs.
             # The minimum of two counts is not evidence of shared completion.
             if len(keys) > 1:
-                if callable(getattr(self.service, "route_completion_flags", None)):
+                if bulk_source:
+                    completed = sum(all(flags) for flags in zip(*source_flags))
+                elif callable(getattr(self.service, "route_completion_flags", None)):
                     completed = sum(
                         all(flags) for flags in zip(*(self._completion_flags(key) for key in keys))
                     )
@@ -2989,19 +3004,8 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._sync_compact_action_labels()
         if self.global_details_panel.isVisible():
             self._refresh_global_details()
-        if self._is_imported_source_guide():
-            # A prerequisite is not automatically completed by importing a
-            # document. Show the number of source-declared gates, never a
-            # fabricated percent based on unrelated material readiness.
-            gate_count = sum(
-                len(card.get("hard_runtime_gates", ()) or ())
-                for card in self.service.cards
-            )
-            self.preparation_bar.setRange(0, 1)
-            self.preparation_bar.setValue(0)
-            self.preparation_progress_label.setText(
-                f"{gate_count} à vérifier" if gate_count else "—"
-            )
+        # _refresh_preparation_metric owns the declared gate count, including
+        # imported sources; do not scan the same cards a second time here.
 
         total_cards = len(self.service.cards)
         index = max(0, min(self.view_index, max(0, total_cards - 1)))

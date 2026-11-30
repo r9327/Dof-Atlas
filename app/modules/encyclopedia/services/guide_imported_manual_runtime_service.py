@@ -214,8 +214,8 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         return bytes(card["manual_stage_id"] in completed for card in self.cards)
 
     def route_sheet_progress(self, character_key: str) -> tuple[int, int]:
-        flags = self.route_completion_flags(character_key)
-        return sum(flags), len(flags)
+        completed = self.guide_progress.manual_steps(character_key, self.progress_id)
+        return sum(card["manual_stage_id"] in completed for card in self.cards), len(self.cards)
 
     def first_incomplete_index(self, character_key: str) -> int:
         completed = self.guide_progress.manual_steps(character_key, self.progress_id)
