@@ -175,8 +175,14 @@ def _plain(node: _Node) -> str:
 
 
 def _source_entity_href(node: _Node) -> str:
-    """Find the nearest authored anchor, not a sibling or a guessed link."""
-    return node.source_href
+    """Find an authored anchor that covers the typed entity's whole label."""
+    if node.source_href:
+        return node.source_href
+    anchors = [child for child in _desc(node)
+               if child.tag == "a" and child.attrs.get("href")]
+    if len(anchors) == 1 and _plain(anchors[0]).split() == _plain(node).split():
+        return anchors[0].attrs["href"]
+    return ""
 
 
 def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:

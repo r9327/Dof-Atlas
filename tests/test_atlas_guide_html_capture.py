@@ -1285,6 +1285,36 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(inventory["unresolved_entities"], 0)
         self.assertEqual(inventory["entity_checks"][0]["id_origin"], "SOURCE_LINK")
 
+    def test_typed_entity_accepts_a_link_wrapping_its_entire_label(self):
+        from types import SimpleNamespace
+
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé la quête
+        <span data-type="custom-tag" type="quest">
+        <a href="https://dofusdb.fr/fr/database/quest/827">Quête A</a></span>.</p>
+        </div></article>"""
+        lookups = {"quest": lambda ident: SimpleNamespace(name="Quête A") if ident == 827 else None}
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.manifest["guides"][0].update(pages=["one.html"], expected_steps=1)
+        inventory = inspect_saved_capture(self.manifest, root=self.root, entity_lookups=lookups)
+        row = inventory["guides"][0]["entity_checks"][0]
+        self.assertEqual((row["entity_id"], row["id_origin"], row["status"]),
+                         (827, "SOURCE_LINK", "MATCHED"))
+        exported = convert_manifest(self.manifest, root=self.root, entity_lookups=lookups)
+        step = exported["guides"][0]["steps"][0]
+        self.assertEqual(step["prerequisites"][0]["quest_id"], 827)
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+
+        partial = page.replace(">Quête A</a>", ">Quête</a> A")
+        blocks = extract_saved_html(partial)[0]["step"]["actions"][0]["rich_blocks"]
+        linked_runs = [run for run in blocks[0]["runs"] if run["role"] == "quest"]
+        self.assertTrue(linked_runs)
+        self.assertTrue(all("entity_id" not in run for run in linked_runs))
+        conflicting = page.replace('type="quest"', 'type="quest" dofusdbid="828"')
+        with self.assertRaisesRegex(SourceCaptureError, "conflicting typed entity link ID"):
+            extract_saved_html(conflicting)
+
     def test_conflicting_source_link_is_blocked_and_unrelated_url_is_not_an_id(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content"><p>
