@@ -609,7 +609,11 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
         if direct_entity:
             role, entity_id, name = direct_entity
             append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
-        if not _PRIOR_GUIDE.match(sentence):
+        if (not _PRIOR_GUIDE.match(sentence)
+                or _ROUTE_ACTION.search(sentence)
+                or any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES
+                       for run in _runs(node))
+                or any(_source_media_nodes(node))):
             continue
         # A guide prerequisite is explicit only with a typed guide-step link.
         for tag in _desc(node):
@@ -663,7 +667,10 @@ def _prerequisite_block_indexes(
     result: list[int] = []
     level_names = {g.get("name") for g in gates
                    if g.get("source_kind") == "explicit_level_requirement"}
-    has_guide = any(g.get("source_kind") == "guide_dependency" for g in gates)
+    guide_dependencies = {
+        (g.get("guide_id"), g.get("name")) for g in gates
+        if g.get("source_kind") == "guide_dependency"
+    }
     entity_ids = {(role, g.get(f"{role}_id"))
                   for role in _DIRECT_ENTITY_PREFIX for g in gates
                   if g.get("source_kind") == f"{role}_prerequisite"}
@@ -674,9 +681,28 @@ def _prerequisite_block_indexes(
         direct_entity = _prerequisite_entity(block["runs"], direct=True)
         if direct_entity and direct_entity[:2] in entity_ids:
             result.append(index)
+        # A dependency in another paragraph is not proof for this one.
+        # Match the authored link and title to the gate actually extracted.
+        has_matching_guide = False
+        if _PRIOR_GUIDE.match(content):
+            for run in block["runs"]:
+                href = run.get("href")
+                if not href:
+                    continue
+                link = urlsplit(href)
+                if link.hostname != "ganymede-app.com":
+                    continue
+                title = " ".join(run["text"].split())
+                if any(
+                    re.match(rf"/guides/{guide_id}(?:/|$)", link.path)
+                    and name == f"Guide à terminer : {title}"
+                    for guide_id, name in guide_dependencies
+                ):
+                    has_matching_guide = True
+                    break
         has_explicit_lead = (
             _explicit_level_requirement(block["runs"]) in level_names
-            or _PRIOR_GUIDE.match(content) and has_guide
+            or has_matching_guide
         )
         if (has_explicit_lead and not any(
                 run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in block["runs"]

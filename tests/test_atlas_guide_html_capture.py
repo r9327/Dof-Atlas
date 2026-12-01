@@ -881,6 +881,41 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                          ["guide_dependency"])
         self.assertEqual(step["prerequisite_block_indexes"], [0])
 
+    def test_guide_dependency_does_not_hide_unidentified_prior_rows(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devriez avoir fait le guide <a href="/guides/3">
+        <span data-type="guide-step" guideid="3">Guide A</span></a>.</p>
+        <p>Vous devez avoir terminé une quête non identifiée.</p>
+        <p>Vous devriez avoir fait le guide <a href="/guides/4">
+        <span data-type="guide-step" guideid="4">Guide B</span></a>,
+        puis parlez au garde.</p>
+        <p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["prerequisites"], [{
+            "name": "Guide à terminer : Guide A", "guide_id": 3,
+            "source_kind": "guide_dependency",
+        }])
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+        self.assertEqual(len(step["actions"][0]["rich_blocks"]), 4)
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        assert_source_fidelity(guide, project_authorized_guide(guide))
+
+    def test_mixed_prior_list_intro_does_not_create_quest_gates(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé les quêtes suivantes, puis parlez au garde :</p>
+        <ul data-type="taskList"><li data-checked="false"><p>
+        <span data-type="custom-tag" type="quest" dofusdbid="827">Quête A</span>
+        </p></li></ul></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertNotIn("prerequisites", step)
+        self.assertNotIn("prerequisite_block_indexes", step)
+        self.assertEqual(len(step["actions"][0]["rich_blocks"]), 2)
+
     def test_direct_quest_prerequisite_and_mixed_quest_instructions(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">
