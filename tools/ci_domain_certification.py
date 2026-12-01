@@ -55,6 +55,7 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/encyclopedia_shell.yaml",
     ".ai/scopes/network_capture.yaml",
     ".ai/scopes/shared_ui.yaml",
+    ".ai/scopes/startup_lifecycle.yaml",
     # Reviewed Organizer Mirror scope manifests, not a broad scope wildcard.
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",
@@ -724,7 +725,7 @@ def owners_for(path: str) -> frozenset[str]:
         "tests/test_performance_guardrails.py",
     }:
         return frozenset({"quests", "guides", "ui", "startup"})
-    if path == "tests/test_distribution_export.py":
+    if path in {"scripts/windows/export_app_repository.py", "tests/test_distribution_export.py"}:
         # Runtime export policy is both CI packaging integrity and startup.
         return frozenset({"ci", "startup"})
     if path in {

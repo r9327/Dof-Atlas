@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QEvent, QCoreApplication
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication, QComboBox, QStackedWidget, QWidget
 from main import AtlasWindow
 
@@ -24,13 +27,30 @@ class HomeCharacterComboCacheTests(unittest.TestCase):
             preview.assert_not_called()
 
     def test_local_window_updates_stop_with_background_services(self):
-        shell = SimpleNamespace(_background_services_stopped=False, refresh_global_characters=Mock())
+        shell = SimpleNamespace(
+            _background_services_stopped=False, page_factories={}, refresh_global_characters=Mock(),
+        )
         AtlasWindow.on_local_dofus_sessions_changed(shell, ("Panda - Pandawa",))
         shell._background_services_stopped = True
         AtlasWindow.on_local_dofus_sessions_changed(shell, ())
         shell.refresh_global_characters.assert_called_once_with(
             allow_default_selection=False, network_refresh=True,
         )
+
+    def test_discovered_clients_enable_configured_global_wheel_from_home(self):
+        from app.constants import KEY_RADIAL_ENABLED, KEY_RADIAL_HOTKEY
+
+        shell = SimpleNamespace(
+            _background_services_stopped=False, page_factories={"Organizer": Mock()},
+            refresh_global_characters=Mock(), ensure_page_loaded=Mock(),
+        )
+        with patch("main.read_json", return_value={KEY_RADIAL_HOTKEY: "F2", KEY_RADIAL_ENABLED: False}):
+            AtlasWindow.on_local_dofus_sessions_changed(shell, ("Panda - Pandawa",))
+        shell.ensure_page_loaded.assert_not_called()
+        with patch("main.read_json", return_value={KEY_RADIAL_HOTKEY: "F2"}):
+            AtlasWindow.on_local_dofus_sessions_changed(shell, ())
+            AtlasWindow.on_local_dofus_sessions_changed(shell, ("Panda - Pandawa",))
+        shell.ensure_page_loaded.assert_called_once_with("Organizer")
 
     def test_selecting_an_offline_profile_updates_home_and_survives_refresh(self):
         QApplication.instance() or QApplication([])
@@ -91,6 +111,30 @@ class HomeCharacterComboCacheTests(unittest.TestCase):
         self.assertEqual(combo.currentText(), "Enu")
         self.assertEqual(shell.current_character_key, "")
         shell.persist_selected_character.assert_not_called()
+
+        verified = SimpleNamespace(key="character:1", label="Panda", class_key="pandawa")
+        shell._known_characters = lambda: [verified]
+        shell._connected_characters = lambda rows: rows
+        AtlasWindow.refresh_global_characters(shell, network_refresh=True)
+        self.assertEqual(combo.count(), 2)
+        self.assertEqual(combo.currentText(), "Enu")
+        self.assertEqual(shell.current_character_key, "")
+
+        combo.setCurrentIndex(0)
+        self.assertEqual(shell.current_character_key, "character:1")
+        # This suite also runs on the lean CI checkout without class image LFS.
+        with TemporaryDirectory() as directory:
+            portrait = Path(directory) / "enutrof.png"
+            pixels = QPixmap(8, 8)
+            pixels.fill()
+            self.assertTrue(pixels.save(str(portrait)))
+            with patch("app.pages.organizer_icon_cache.cached_class_icon_path_for_window_name",
+                       return_value=portrait):
+                combo.setCurrentIndex(1)
+                AtlasWindow.refresh_global_characters(shell, network_refresh=True)
+                self.assertEqual(combo.currentText(), "Enu")
+                shell.home_page.set_character.assert_called_with("", "Enu", str(portrait))
+                self.assertFalse(combo.itemIcon(1).isNull())
 
     def test_same_character_rows_reuse_combo_but_selection_and_runtime_stay_live(self):
         QApplication.instance() or QApplication([])

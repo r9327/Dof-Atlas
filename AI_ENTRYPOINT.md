@@ -5,6 +5,13 @@ it plans evidence and validation, while the agent remains responsible for code.
 
 ## Required loop
 
+Before resuming a development lot on an open PR targeting `main`, inspect its
+exact HEAD, current base, merge-base, ahead/behind, mergeability and dependency
+changes using the [branch drift preflight](docs/doctor-on-demand-pr.md#préflight-de-divergence-des-pr--436).
+Reconcile a merged dependency, overlapping paths or conflicts before continuing
+a dependent lot. Unknown or stale evidence is not PASS. Never force-push or
+resolve the entire merge with a blanket ours/theirs strategy.
+
 ```powershell
 py -3.13 -X utf8 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json
 # implement only the planned change
