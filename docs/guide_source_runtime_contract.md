@@ -4,6 +4,10 @@ Status: **architecture and synthetic proof only**. No source guide is
 automatically installed, registered or certified. This document defines the
 runtime boundary for the eventual one-by-one certified import.
 
+## Priorité des décisions actuelles
+
+Voir le [plan de clôture canonique](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--1er-décembre-2026) et le contrat #361. Les sections historiques relatives au calculateur/mini-icône Zaap décrivent l'ancienne implémentation : **GIMP-019 du 30/11 les remplace** ; après confirmation du /travel natif sur la version cible, supprimer le code Guides redondant, conserver la copie classique et les consommateurs indépendants. Aucun nouveau développement du calculateur avant cette confirmation. Les benchmarks chiffrés appartiennent à #367 ; #363 garde les preuves fonctionnelles du chargement différé, de la libération Home, de la non-régression et la recette native. Le diagnostic live historique n'autorise ni nouvelle collecte réelle avant qualification Phase 0 ni activation.
+
 ## Ownership and memory
 
 - `tools.atlas_guide_pipeline` stages source documents **outside** the app.
