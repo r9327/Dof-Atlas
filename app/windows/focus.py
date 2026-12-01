@@ -17,7 +17,7 @@ def activate_window(
     logger: Logger,
     action_label: str,
     should_stop: Callable[[], bool] | None = None,
-    *, skip_settle_if_active: bool = False,
+    *, skip_settle_if_active: bool = False, own_window: bool = False,
 ) -> bool:
     if os.name != "nt" or not hwnd:
         return False
@@ -35,7 +35,13 @@ def activate_window(
         logger.error("%s activation impossible: pywin32 introuvable.", action_label)
         return False
 
-    if not is_unity_window(hwnd):
+    if own_window:
+        try:
+            if int(win32process.GetWindowThreadProcessId(int(hwnd))[1]) != os.getpid():
+                return False
+        except (OSError, ValueError, TypeError, win32api.error):
+            return False
+    elif not is_unity_window(hwnd):
         logger.info("%s activation impossible: cible non Unity hwnd=%s", action_label, hwnd)
         return False
 

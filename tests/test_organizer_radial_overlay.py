@@ -218,6 +218,25 @@ class OrganizerRadialOverlayTests(unittest.TestCase):
             overlay.hide()
             overlay.deleteLater()
 
+    def test_returning_to_the_initial_center_after_moving_opens_atlas(self):
+        from PySide6.QtCore import QPoint
+
+        overlay = OrganizerRadialOverlay()
+        rows = [{"nom": "Alice", "hwnd": 101}]
+        try:
+            self.assertTrue(overlay.open_for(rows))
+            center = overlay.geometry().center()
+            overlay._start_cursor = center
+            with patch("app.pages.organizer.radial_overlay.QCursor") as cursor:
+                cursor.pos.return_value = center + QPoint(100, 0)
+                overlay.track_cursor()
+                cursor.pos.return_value = center
+                overlay.track_cursor()
+            self.assertEqual(overlay.finish(rows), 0)
+        finally:
+            overlay.hide()
+            overlay.deleteLater()
+
     def test_escape_cancels_center_selection_even_if_center_hovered(self):
         overlay = OrganizerRadialOverlay()
         rows = [{"nom": "Panda", "hwnd": 101}]

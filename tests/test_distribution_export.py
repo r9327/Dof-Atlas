@@ -43,6 +43,8 @@ class ExportTests(unittest.TestCase):
                 "data/images/items/unrelated.png": "not part of class portrait bundle\n",
                 "data/local/zaaps.json": '{"zaaps":[]}',
                 "data/local/quest_progress.json": '{"progress":8}\n',
+                "data/network/protocol_mappings/dofus-3.7.14.18.json": "{}\n",
+                "data/network/protocol_mappings/discovery.json": "{}\n",
                 "tests/test_private.py": "secret\n",
                 "tools/doctor.py": "dev\n",
             }
@@ -61,11 +63,13 @@ class ExportTests(unittest.TestCase):
                         "data/images/classes/feca.png",
                         "data/images/breeds/pandawa.webp",
                         "data/images/misc/classes/zobal.ico",
-                        "data/local/zaaps.json"):
+                        "data/local/zaaps.json",
+                        "data/network/protocol_mappings/dofus-3.7.14.18.json"):
                 self.assertTrue((destination / rel).is_file(), rel)
             for rel in ("tools/doctor.py", "tests/test_private.py",
                         "app/modules/encyclopedia/tools/dev.py",
                         "data/local/quest_progress.json",
+                        "data/network/protocol_mappings/discovery.json",
                         "data/images/classes/README.txt",
                         "data/images/items/unrelated.png"):
                 self.assertFalse((destination / rel).exists(), rel)

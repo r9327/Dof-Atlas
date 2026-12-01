@@ -18,6 +18,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         paths = {
             ".ai/scopes/encyclopedia_shell.yaml": {"ci"},
             ".ai/scopes/network_capture.yaml": {"ci"},
+            ".ai/scopes/startup_lifecycle.yaml": {"ci"},
             "app/modules/encyclopedia/views/encyclopedia_bootstrap_views.py": {
                 "startup", "quests", "guides", "ui",
             },
@@ -1002,6 +1003,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         # Exact 10 paths independently identified by the Draft CI failure.
         expected = {
             "scripts/windows/package_release.py": {"ci", "ui", "startup", "data"},
+            "scripts/windows/export_app_repository.py": {"ci", "startup"},
             "tests/test_distribution_package.py": {"ci", "startup"},
             "tests/test_unity_assets_inventory.py": {"ui", "data"},
             "tests/test_unity_cycle_metrics.py": {"guides", "ui"},
