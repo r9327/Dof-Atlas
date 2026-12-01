@@ -36,7 +36,9 @@ from app.ui.guide_glyphs import atlas_icon
 from app.core.character_identity import is_character_key
 from app.core.file_stamp import mtime_ctime_size_stamp_or_zero
 from app.core.map_coordinates import BRACKETED_POSITION_RE as TRAVEL_COORD_RE
-from app.core.map_coordinates import DOCUMENTARY_POSITION_RE, travel_command_from_link
+from app.core.map_coordinates import (
+    DOCUMENTARY_POSITION_RE, normalize_direct_guide_travel, travel_command_from_link,
+)
 from app.modules.encyclopedia.models import Guide, GuideChapter, GuidePart, GuideSeries, GuideStep
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.services import (
@@ -1796,6 +1798,10 @@ class GuidesView(QWidget):
     ) -> None:
         # Qt signal slots discard return values. Route Guide travel through
         # the same refusal contract as the manual/universal Guide buttons.
+        command = normalize_direct_guide_travel(command)
+        if command is None:
+            self.status_callback("Commande de déplacement non vérifiée.")
+            return
         callback = self.launch_travel_callback
         if not callable(callback):
             QApplication.clipboard().setText(command)

@@ -22,11 +22,6 @@ from app.modules.encyclopedia.services.guide_trusted_source_package import (
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
     project_authorized_guide,
 )
-from app.modules.encyclopedia.services.adventure_route_engine import RouteLocation
-from app.modules.encyclopedia.services.guide_route_planner import (
-    GuideParticipantState, TravelMode, VerifiedZaapRoute,
-    VerifiedZaapTravelPlanner,
-)
 
 
 def _source_route(guide_id: str = "fictional-trusted") -> dict:
@@ -221,93 +216,6 @@ class TrustedSourcePackageTests(unittest.TestCase):
         approved.set_page_checked("character:1", approved.cards[1], 0, True)
         self.assertFalse(approved.page_checked("character:1", approved.cards[1]))
 
-    def test_attested_zaap_planner_is_injected_revocable_and_not_automatic(self):
-        entry = self.write()
-        loader = self.loader(entry)
-        calls = []
-        route = VerifiedZaapRoute(
-            destination=RouteLocation(x=5, y=-2),
-            zaap=RouteLocation(x=1, y=-1),
-            world="fictional-world",
-            eligible_character_keys=frozenset({"character:1"}),
-            beneficial=True,
-            evidence="fictional-verified-route",
-        )
-
-        def verified_routes(destination, participants):
-            calls.append((destination, participants))
-            return (route,)
-
-        verified_planner = VerifiedZaapTravelPlanner(
-            lambda keys: tuple(
-                GuideParticipantState(key, world="fictional-world")
-                for key in keys
-            ),
-            verified_routes,
-        )
-
-        factory = loader.factories(
-            SimpleNamespace(), SimpleNamespace(), self.progress,
-            zaap_planners={self.key: verified_planner},
-        )[self.key]
-        self.assertEqual(calls, [])
-        service = factory()
-        service.set_authorization_guard(loader.authorize)
-        self.assertEqual(calls, [])
-        plan = service.plan_verified_zaap_travel((5, -2), ("character:1",))
-        self.assertEqual(plan.mode, TravelMode.ZAAP_THEN_TRAVEL)
-        self.assertEqual(calls, [((5, -2), ("character:1",))] * 2)
-        self.approved = False
-        self.assertIsNone(
-            service.plan_verified_zaap_travel((5, -2), ("character:1",)),
-        )
-        self.assertEqual(len(calls), 2)
-        self.approved = True
-        service.retire()
-        self.assertIsNone(
-            service.plan_verified_zaap_travel((5, -2), ("character:1",)),
-        )
-        self.assertEqual(len(calls), 2)
-
-    def test_zaap_planner_revocation_during_call_refuses_result(self):
-        entry = self.write()
-        loader = self.loader(entry)
-        route = VerifiedZaapRoute(
-            destination=RouteLocation(x=5, y=-2),
-            zaap=RouteLocation(x=1, y=-1),
-            world="fictional-world",
-            eligible_character_keys=frozenset({"character:1"}),
-            beneficial=True,
-            evidence="fictional-verified-route",
-        )
-        def revoke_during_plan(*_):
-            self.approved = False
-            return (route,)
-        planner = VerifiedZaapTravelPlanner(
-            lambda keys: tuple(
-                GuideParticipantState(key, world="fictional-world")
-                for key in keys
-            ),
-            revoke_during_plan,
-        )
-        service = loader.factories(
-            SimpleNamespace(), SimpleNamespace(), self.progress,
-            zaap_planners={self.key: planner},
-        )[self.key]()
-        service.set_authorization_guard(loader.authorize)
-        self.assertIsNone(
-            service.plan_verified_zaap_travel((5, -2), ("character:1",)),
-        )
-        self.approved = True
-        # An absent planner remains safe without an implicit direct command.
-        empty = loader.factories(
-            SimpleNamespace(), SimpleNamespace(), self.progress,
-        )[self.key]()
-        empty.set_authorization_guard(loader.authorize)
-        self.assertIsNone(
-            empty.plan_verified_zaap_travel((5, -2), ("character:1",)),
-        )
-
     def test_external_gate_registry_must_be_explicit_and_known(self):
         entry = self.write()
         loader = self.loader(entry)
@@ -322,22 +230,6 @@ class TrustedSourcePackageTests(unittest.TestCase):
                     loader.factories(
                         SimpleNamespace(), SimpleNamespace(), self.progress,
                         gate_evaluators=invalid,
-                    )
-        self.assertEqual(self.witness_calls, [])
-
-    def test_zaap_planner_registry_rejects_unknown_or_noncallable(self):
-        loader = self.loader(self.write())
-        for invalid in (
-            {"source_guide:unknown": lambda *_: None},
-            {self.key: True},
-            {self.key: None},
-            [self.key],
-        ):
-            with self.subTest(invalid=str(invalid)):
-                with self.assertRaises(GuidePackageBlocked):
-                    loader.factories(
-                        SimpleNamespace(), SimpleNamespace(), self.progress,
-                        zaap_planners=invalid,
                     )
         self.assertEqual(self.witness_calls, [])
 

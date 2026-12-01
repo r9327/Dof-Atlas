@@ -555,6 +555,8 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"guides"})
     if path.startswith("app/modules/encyclopedia/services/guide_"):
         return frozenset({"guides"})
+    if path == "tools/build_guide_ultime_gps_route.py":
+        return frozenset({"guides", "data"})
     if path == "app/modules/encyclopedia/views/memory_bound_encyclopedia_page.py":
         # Shared Home/lazy tab lifetime: Quest, Success, Guide and Qt startup.
         # Keep a reviewed exact path, not a broad Encyclopedia view wildcard.

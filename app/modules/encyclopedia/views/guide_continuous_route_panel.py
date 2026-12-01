@@ -385,20 +385,7 @@ class ContinuousGuideRoutePanel(QWidget):
             return None, "Coordonnées de destination non vérifiées"
         command = f"/travel {destination[0]},{destination[1]}"
         explanation = f"Envoyer {command} aux personnages sélectionnés"
-        mode = plan.get("mode")
-        if mode == "direct":
-            if plan.get("zaap") is not None:
-                return None, "Trajet direct incohérent"
-        elif mode == "zaap_then_travel":
-            zaap = self._exact_coordinates(plan.get("zaap"))
-            if (zaap is None or not isinstance(plan.get("world"), str)
-                    or not plan["world"].strip()):
-                return None, "Zaap ou monde de destination non vérifié"
-            # The planner establishes the layout of a route. The current
-            # capture confirms identity only, so use the exact destination
-            # without assuming that the group can use this Zaap.
-            explanation = f"Zaap non confirmé en jeu. {explanation}."
-        else:
+        if plan.get("mode") != "direct" or plan.get("zaap") is not None:
             return None, "Mode de déplacement non vérifié"
         return (command, selected), explanation
 

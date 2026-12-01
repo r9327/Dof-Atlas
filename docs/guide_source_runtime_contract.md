@@ -6,7 +6,7 @@ runtime boundary for the eventual one-by-one certified import.
 
 ## Priorité des décisions actuelles
 
-Voir le [plan de clôture canonique](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--1er-décembre-2026) et le contrat #361. Les sections historiques relatives au calculateur/mini-icône Zaap décrivent l'ancienne implémentation : **GIMP-019 du 30/11 les remplace** ; après confirmation du /travel natif sur la version cible, supprimer le code Guides redondant, conserver la copie classique et les consommateurs indépendants. Aucun nouveau développement du calculateur avant cette confirmation. Les benchmarks chiffrés appartiennent à #367 ; #363 garde les preuves fonctionnelles du chargement différé, de la libération Home, de la non-régression et la recette native. Le diagnostic live historique n'autorise ni nouvelle collecte réelle avant qualification Phase 0 ni activation.
+Voir le [plan de clôture canonique](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--1er-décembre-2026) et le contrat #361. Les coordonnées des Guides copient uniquement `/travel x,y`. Les plans vérifiés du parcours continu utilisent uniquement le mode direct. La recette native reste suivie dans #362. Les benchmarks chiffrés appartiennent à #367 ; #363 garde les preuves fonctionnelles du chargement différé, de la libération Home, de la non-régression et la recette native. Le diagnostic live historique n'autorise ni nouvelle collecte réelle avant qualification Phase 0 ni activation.
 
 ## Ownership and memory
 
@@ -342,41 +342,6 @@ Qt proof is final Guide certification.
    PASS. All independent source, Doctor, Graphify, Windows/DOFUS and
    per-guide functional proofs remain mandatory.
 
-## P0 GIMP-019 — coordinate copy versus opt-in Zaap
-
-The shared Guide row has two independent actions. Clicking the bold `[x,y]`
-always copies `/travel x,y` to the clipboard, whether or not Organizer's
-travel callback is configured. It must never dispatch the character macro.
-
-A compact cached local Zaap pictogram sits beside the displayed coordinate.
-Only that icon tries an optimized route. On click, the shared UI asks the
-trusted current Guide service for an optional
-`plan_verified_zaap_travel((x, y), selected_character_keys)`. The result
-must be the existing `GuideTravelPlan` with `ZAAP_THEN_TRAVEL`, an exact
-matching destination, and exactly the connected selected characters. The
-existing two-command Travel macro callback is invoked **only** when those
-conditions hold. Missing route evidence, unavailable planner, unconnected
-participants, a non-Zaap/direct plan or mismatched destination always
-copies the classical `/travel x,y` instead; no fictitious Zaap is chosen.
-
-The plan provider is an **optional, explicitly trusted composition input**.
-It must be a `VerifiedZaapTravelPlanner`, backed by separate providers for
-verified participant snapshots and `VerifiedZaapRoute` snapshots. Both
-snapshots are bounded and read twice around the canonical planning decision;
-identity, world, position, destination, eligibility or evidence changes fail
-closed. No callable supplied directly by Guide content is accepted. This PR
-does not populate a live registry: do not treat the Qt icon or a synthetic
-provider as proof that an optimized route can be used in production.
-Route planning is on-demand at click time and is never run while rendering
-the Guide. The original optimized guides retain their shared renderer.
-
-Focused contract tests:
-`tests.test_guide_manual_selected_validation.ImportedSourceSharedManualUiTests`
-(clipboard-only classic click, independent icon/fallback, verified synthetic
-`GuideTravelPlan`, no planning during render). Run with Doctor
-`agent plan/check/validate` and include Windows/DOFUS interaction proof
-before marking GIMP-019 PASS. Status until then: **PENDING / NOT_RUN**.
-
 ## Shared UI / Dev UI styling and bounded reader lifetime
 
 The developer UI gallery in PR #365 (`app/pages/dev_ui_page.py`,
@@ -559,31 +524,6 @@ certifié et n'active aucun guide. Les politiques de prérequis spécifiques,
 leurs sources de vérité, et leur recette Windows/DOFUS restent à
 implémenter et qualifier guide par guide. Des fixtures fictives
 vérifient le raccordement et l'isolation par personnage.
-
-### Zaap — raccordement du service importé sans trajet inventé
-
-`GuideTrustedSourcePackage.factories(..., zaap_planners={guide_id: planner})`
-accepte désormais uniquement une instance `VerifiedZaapTravelPlanner`
-provenant de la composition de confiance, pas un callback arbitraire ni le
-contenu source. L'adaptateur réutilise la sélection Zaap du
-`GuideRoutePlanner`, borne les participants/routes et relit deux fois les
-snapshots vérifiés autour du calcul. Le service importé expose
-`plan_verified_zaap_travel(destination, participant_keys)`, appelé **au clic
-sur l'icône Zaap** par le lecteur partagé. Il demande le plan au fournisseur
-et revérifie l'attestation indépendante avant et après l'appel. Absence,
-exception, révocation ou fermeture du guide : retour `None` et repli
-existant sur la copie de `/travel`. Le lecteur partagé garde l'autorité
-de vérifier `GuideTravelPlan`, la destination, le mode Zaap et l'équipe
-connectée avant toute commande.
-
-Chaque `VerifiedZaapRoute` porte en plus une décision `beneficial` booléenne
-explicite. Une route absente, inéligible ou marquée non rentable est ignorée :
-le lecteur conserve alors son repli `/travel x,y` sans choisir de Zaap.
-
-La fabrique ne constitue **pas** la base de Zaaps vérifiés ; aucun trajet
-réel n'est inscrit, ni aucune macro déclenchée sans clic explicite. La base
-live et la recette Windows/DOFUS demeurent séparées du contrat de code ; les
-tests de Phase 0 ne fournissent que des routes fictives.
 
 ## Préparation transactionnelle d’un paquet par guide (GIMP-004, Phase 0)
 

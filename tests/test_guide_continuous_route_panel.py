@@ -100,7 +100,7 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         self.assertEqual(messages, [])
 
     def test_continuous_travel_exception_copies_instruction(self):
-        from unittest.mock import Mock, patch
+        from unittest.mock import patch
 
         def failed_launch(_command, _keys):
             raise RuntimeError("macro rejected")
@@ -112,12 +112,26 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         )
         with patch("app.modules.encyclopedia.views.guides_view.logging.getLogger"):
             GuidesView._dispatch_continuous_route_travel(
-                view, "/zaap 1,2 ; /travel 5,-18", ("character:1",),
+                view, "/travel 5,-18", ("character:1",),
             )
         self.assertEqual(
-            QApplication.clipboard().text(), "/zaap 1,2 ; /travel 5,-18",
+            QApplication.clipboard().text(), "/travel 5,-18",
         )
         self.assertIn("copiée", messages[-1])
+
+    def test_continuous_travel_rejects_compound_commands(self):
+        from unittest.mock import Mock
+
+        launch = Mock()
+        view = SimpleNamespace(launch_travel_callback=launch, status_callback=Mock())
+        clipboard = QApplication.clipboard()
+        clipboard.setText("unchanged")
+        GuidesView._dispatch_continuous_route_travel(
+            view, "/zaap 1,2 ; /travel 5,-18", ("character:1",),
+        )
+        launch.assert_not_called()
+        self.assertEqual(clipboard.text(), "unchanged")
+        view.status_callback.assert_called_once()
 
     def test_preparation_scroll_reuses_global_policy_and_retains_height_cap(self):
         from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX
@@ -720,7 +734,7 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         panel.refresh_connection_state()
         self.assertTrue(panel.travel_button.isEnabled())
 
-    def test_zaap_plan_falls_back_to_direct_travel_with_exact_online_members(self):
+    def test_legacy_zaap_plan_is_rejected_even_with_exact_online_members(self):
         from copy import deepcopy
 
         route = deepcopy(_source_route())
@@ -750,36 +764,11 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         self.assertFalse(panel.travel_button.isEnabled())
         panel.request_current_travel()
         self.assertEqual(events, [])
-        # Verified connections establish the team identity. Live Zaap
-        # availability and a teleport acknowledgement are separate facts.
         participants[1].connected = True
         panel.refresh()
-        self.assertTrue(panel.travel_button.isEnabled())
-        self.assertIn("Zaap non confirmé en jeu", panel.travel_button.toolTip())
-        panel.travel_button.click()
-        self.assertEqual(events, [
-            ("/travel 5,-18", ("character:1", "character:2")),
-        ])
-        # A mutation of the caller-owned payload is not a new authorization.
-        plan["destination"]["x"] = 99
+        self.assertFalse(panel.travel_button.isEnabled())
         panel.request_current_travel()
-        self.assertEqual(events, [events[0], events[0]])
-        events.pop()
-        for bad_coordinate in (-(2**31), -(2**31) - 1, 2**31):
-            with self.subTest(destination=bad_coordinate):
-                plan["destination"]["x"] = bad_coordinate
-                panel.set_verified_travel_plans({"ganymede_2205_step_0001": plan})
-                self.assertFalse(panel.travel_button.isEnabled())
-                panel.request_current_travel()
-                self.assertEqual(len(events), 1)
-        plan["destination"]["x"] = 5
-        for bad_coordinate in (-(2**31), -(2**31) - 1, 2**31):
-            with self.subTest(zaap=bad_coordinate):
-                plan["zaap"]["y"] = bad_coordinate
-                panel.set_verified_travel_plans({"ganymede_2205_step_0001": plan})
-                self.assertFalse(panel.travel_button.isEnabled())
-                panel.request_current_travel()
-                self.assertEqual(len(events), 1)
+        self.assertEqual(events, [])
 
     def test_travel_refuses_unregistered_keys_even_with_matching_plan(self):
         from copy import deepcopy

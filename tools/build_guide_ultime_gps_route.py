@@ -1100,9 +1100,8 @@ def main() -> None:
         "planner_contract": {
             "schema_version": 1,
             "participant_identity": "character:<id>",
-            "travel_modes": ["direct", "zaap_then_travel"],
+            "travel_modes": ["direct"],
             "static_route_requires_runtime_participant_binding": True,
-            "zaap_requires_verified_world_and_character_eligibility": True,
         },
         "resource_policy": master.get("inventory_and_bank_policy") or {},
         "monocompte_policy": master.get("monocompte_policy") or {},

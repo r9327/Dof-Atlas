@@ -1549,6 +1549,11 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(plan["phase_certified"])
         self.assertEqual(self.route(["tests/helpers_unknown.py"])["status"], "BLOCKED")
 
+    def test_gps_route_builder_has_exact_guide_data_ownership(self):
+        path = "tools/build_guide_ultime_gps_route.py"
+        self.assertEqual(owners_for(path), {"guides", "data"})
+        self.assertEqual(self.route([path])["status"], "READY_TO_EXECUTE")
+
     def test_pr363_guide_shell_panel_and_glyphs_have_exact_owners(self):
         guide_paths = (
             "app/modules/encyclopedia/views/ganymede_guide_shell.py",
