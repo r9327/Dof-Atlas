@@ -63,6 +63,7 @@ class AgentScopeTestMappingTests(unittest.TestCase):
             "tools/atlas_guide_package_publisher.py",
             "tests/test_atlas_guide_package_publisher.py",
             "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
+            "docs/guides/archive/pr-363-history-2026-12-01.md",
         ]
 
         payload = agent.impact_payload(ROOT, paths)
@@ -76,6 +77,11 @@ class AgentScopeTestMappingTests(unittest.TestCase):
                     payload["ownership"][path]["primary_scope"],
                     "encyclopedia_guide",
                 )
+
+    def test_shared_test_helpers_have_one_infrastructure_owner(self) -> None:
+        ownership = agent.impact_payload(ROOT, ["tests/helpers.py"])["ownership"]
+        self.assertEqual(ownership["tests/helpers.py"]["status"], "OWNED")
+        self.assertEqual(ownership["tests/helpers.py"]["primary_scope"], "quality_ci")
 
     def test_mapping_validation_rejects_missing_and_invalid_test_modules(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -74,6 +74,7 @@ working_set:
   - tests/test_guide_trusted_source_package.py
   - docs/guide_source_runtime_contract.md
   - docs/guides/ATLAS_GUIDE_CONFORMITY.md
+  - docs/guides/archive/pr-363-history-2026-12-01.md
   - app/core/entity_identity.py
   - app/modules/encyclopedia/views/ganymede_guide_shell.py
   - app/modules/encyclopedia/widgets/guide_card.py
