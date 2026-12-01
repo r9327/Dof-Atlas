@@ -24,6 +24,9 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import (
 from app.modules.encyclopedia.services.guide_source_rich_blocks import (
     SOURCE_ENTITY_ID_ROLES, source_reward_block_indexes,
 )
+from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+    is_explicit_source_material_row,
+)
 from tools.atlas_guide_importer import _load_strict_json
 
 TOOL_SPEC = {
@@ -756,8 +759,10 @@ _ROUTE_ACTION = re.compile(
     r"[eé]quipez|r[eé]cup[eé]rez|ramassez|obtenez|r[eé]coltez|cliquez|ouvrez|"
     r"activez|placez|[eé]changez|interagissez|traversez|entrez|sortez|"
     r"rendez[- ]vous|allez|lancez|acceptez|validez|commencez|"
+    r"inspectez|examinez|retournez|revenez|suivez|montez|descendez|terminez|"
     r"talk|fight|defeat|use|give|equip|collect|pick up|open|activate|"
-    r"interact|go|start|accept)\b", re.I,
+    r"interact|go|start|accept|inspect|examine|return|follow|complete|finish|"
+    r"enter|leave|exit|cross|click)\b", re.I,
 )
 _SOURCE_GROUP_GATE = re.compile(
     r"^\s*(pr[eé]voyez l['’]aide de\s+([1-9]\d*)\s+personnages)"
@@ -816,11 +821,15 @@ def _source_explicit_material_indexes(
     index = 0
     while index < len(blocks):
         block = blocks[index]
-        if (index not in excluded and block["type"] == "paragraph"
-                and currency_row(block["runs"], direct=True)):
-            picked.append(index)
-            index += 1
-            continue
+        if index not in excluded and block["type"] == "paragraph":
+            runs = block["runs"]
+            prose = "".join(run["text"] for run in runs)
+            if (currency_row(runs, direct=True)
+                    or (is_explicit_source_material_row(runs)
+                        and not has_route_content(prose, runs))):
+                picked.append(index)
+                index += 1
+                continue
         if index in excluded or block["type"] not in {"paragraph", "heading"}:
             index += 1
             continue

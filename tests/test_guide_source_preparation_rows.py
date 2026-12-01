@@ -148,6 +148,8 @@ class SourceMaterialDisplayTests(unittest.TestCase):
         for prefix, expected in (
             ("3 ou 5 ", None), ("2 à 4 ", None), ("1 pour chaque ", None),
             ("3 ", 3), ("3 × ", 3), ("0 ", None),
+            ("Prévoyez 3 ", 3), ("Prepare 3 × ", 3),
+            ("Prévoyez 3 ou 5 ", None),
         ):
             with self.subTest(prefix=prefix):
                 card = {

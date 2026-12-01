@@ -944,7 +944,12 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         for instruction in ("2 Objet puis donnez-le au garde.",
                             "Récupérez la clé au sol.",
                             "Cliquez sur le levier.",
-                            "Collect the object."):
+                            "Inspectez le coffre du village.",
+                            "Retournez au village.",
+                            "Terminez la quête.",
+                            "Collect the object.",
+                            "Return to the village.",
+                            "Complete the quest."):
             with self.subTest(instruction=instruction):
                 page = (
                     '<article id="step-1"><h2>Step 1 [1,1]</h2>'
@@ -956,6 +961,40 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertEqual(step["preparation_block_indexes"], [0, 1])
                 self.assertEqual(step["actions"][0]["rich_blocks"][2]["runs"][0]["text"],
                                  instruction)
+
+    def test_direct_typed_preparation_aggregates_without_moving_gameplay(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            global_source_material_rows,
+        )
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            authored_reading_blocks,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Prévoyez 2 <span data-type="custom-tag" type="item"
+        dofusdbid="44">Objet A</span>.</p>
+        <p>Prepare 3 <span data-type="custom-tag" type="item"
+        dofusdbid="44">Objet A</span></p>
+        <p>Prévoyez 4 <span data-type="custom-tag" type="item"
+        dofusdbid="44">Objet A</span>, puis inspectez le coffre.</p>
+        <p>Vous recevrez 1 <span data-type="custom-tag" type="item"
+        dofusdbid="44">Objet A</span>.</p>
+        <p>Donnez 5 <span data-type="custom-tag" type="item"
+        dofusdbid="44">Objet A</span>.</p>
+        </div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["preparation_block_indexes"], [0, 1])
+        self.assertEqual(step["reward_block_indexes"], [3])
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        projected = project_authorized_guide(guide)
+        assert_source_fidelity(guide, projected)
+        rows = global_source_material_rows(projected["steps"])
+        self.assertEqual([(r["item_id"], r["quantity"]) for r in rows], [(44, 5)])
+        self.assertEqual([b["source_block_index"] for b in
+                          authored_reading_blocks(projected["steps"])], [2, 4])
 
     def test_material_row_with_gameplay_after_line_break_stays_in_route(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>

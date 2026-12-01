@@ -12,6 +12,9 @@ from typing import Any
 
 _SOURCE_ITEM_ROLES = frozenset({"item", "equipment"})
 _QUANTITY_PREFIX = re.compile(r"^\s*(\d{1,4})(?:\s*[×x])?\s+", re.I)
+_DIRECT_QUANTITY_PREFIX = re.compile(
+    r"^\s*(?:pr[eé]voyez|pr[eé]parez|prepare)\s+(\d{1,4})(?:\s*[×x])?\s+", re.I,
+)
 _OPTIONAL_WORDS = re.compile(
     r"(?:\b(?:facultatif|facultative|optionnel|optionnelle|optional)\b"
     r"|\bsi vous (?:souhaitez|voulez)\b|\bif you (?:want|wish)\b)", re.I,
@@ -52,7 +55,8 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
     item_index = runs.index(typed[0])
     prefix = "".join(str(r["text"]) for r in runs[:item_index])
     # An alternative or qualified prefix is not a proven exact amount.
-    quantity = _QUANTITY_PREFIX.fullmatch(prefix)
+    quantity = (_QUANTITY_PREFIX.fullmatch(prefix)
+                or _DIRECT_QUANTITY_PREFIX.fullmatch(prefix))
     suffix = "".join(str(r["text"]) for r in runs[item_index + 1:])
     if _UNCERTAIN_QUANTITY_SUFFIX.search(suffix):
         quantity = None
@@ -64,6 +68,15 @@ def _typed_material_row(runs: list[dict[str, Any]]) -> dict[str, Any]:
         "optional": bool(_OPTIONAL_WORDS.search(prefix) or _OPTIONAL_WORDS.search(suffix)),
         "runs": runs,
     }
+
+
+def is_explicit_source_material_row(runs: list[dict[str, Any]]) -> bool:
+    """Recognize a direct authored preparation amount, outside a material list."""
+    if not runs or _typed_material_row(runs)["kind"] not in _SOURCE_ITEM_ROLES:
+        return False
+    index = next(i for i, run in enumerate(runs) if run.get("role") in _SOURCE_ITEM_ROLES)
+    prefix = "".join(str(run["text"]) for run in runs[:index])
+    return _DIRECT_QUANTITY_PREFIX.fullmatch(prefix) is not None
 
 
 def authored_material_rows(cards: Any) -> tuple[dict[str, Any], ...]:
