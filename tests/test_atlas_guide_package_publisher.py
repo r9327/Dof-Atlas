@@ -475,6 +475,28 @@ class GuidePackagePublisherTests(unittest.TestCase):
         self.assertEqual(selected["selected_sha256"], "NONE")
         self.assertEqual(list((self.install / "generations").iterdir()), [])
 
+    def test_unreadable_published_pointer_restores_previous_selection(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        original = publisher._atomic_document
+
+        def truncate_published_selection(path, payload):
+            original(path, payload)
+            if (path.name == "selected.json"
+                    and payload["selected_sha256"] == prepared["package_sha256"]):
+                path.write_bytes(b"{")
+
+        with patch.object(publisher, "_atomic_document", truncate_published_selection):
+            with self.assertRaisesRegex(GuidePackagePublishBlocked, "Invalid installed package metadata"):
+                install_attested_guide_package(
+                    prepared=prepared, install_root=self.install,
+                    build_head_sha=HEAD, witness=self.witness,
+                )
+        selected = selected_installed_guide_package(
+            install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+        )
+        self.assertEqual(selected["selected_sha256"], "NONE")
+        self.assertEqual(list((self.install / "generations").iterdir()), [])
+
     def test_ambiguous_pointer_replace_is_detected_and_rolled_back(self):
         prepared = prepare_attested_guide_package(**self.args())
         original = publisher._atomic_document
@@ -542,6 +564,35 @@ class GuidePackagePublisherTests(unittest.TestCase):
             install_root=self.install, build_head_sha=HEAD, witness=self.witness,
         )
         self.assertEqual(selected["status"], "NO_PACKAGE_INSTALLED")
+
+    def test_rollback_deselects_revoked_package_without_reauthorizing_it(self):
+        installed = install_attested_guide_package(
+            prepared=prepare_attested_guide_package(**self.args()),
+            install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+        )
+        installed_sha = installed["selected_sha256"]
+
+        def revoked(*_evidence):
+            return False
+
+        rollback_installed_guide_package(
+            install_root=self.install, expected_selected=installed_sha,
+            build_head_sha=HEAD, witness=revoked,
+        )
+        selected = selected_installed_guide_package(
+            install_root=self.install, build_head_sha=HEAD, witness=revoked,
+        )
+        self.assertEqual(selected["selected_sha256"], "NONE")
+        self.assertTrue((self.install / "generations" / installed_sha).is_dir())
+        with self.assertRaises(GuidePackagePublishBlocked):
+            rollback_installed_guide_package(
+                install_root=self.install, expected_selected="NONE",
+                restore_sha256=installed_sha, build_head_sha=HEAD, witness=revoked,
+            )
+        selected = selected_installed_guide_package(
+            install_root=self.install, build_head_sha=HEAD, witness=revoked,
+        )
+        self.assertEqual(selected["selected_sha256"], "NONE")
 
     def test_install_two_generations_then_restore_previous_verified_package(self):
         prepared_one = prepare_attested_guide_package(**self.args())

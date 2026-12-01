@@ -5,10 +5,10 @@ certified, or silently manufactured by a catalogue preview.
 """
 from __future__ import annotations
 
-import json
 import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -22,6 +22,12 @@ from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideM
 from app.modules.encyclopedia.views.guide_library_sources import load_ganymede_listings
 from app.ui.theme import atlas_stylesheet
 from app.ui.components import AtlasGuideCharacterButton
+from tests.test_atlas_guide_cawotte_pilot_preview import fictional_review_cards
+
+
+_REVIEW_LOADER = (
+    "app.modules.encyclopedia.services.guide_cawotte_pilot_preview.cawotte_review_cards"
+)
 
 
 class GanymedeGuideShellTests(unittest.TestCase):
@@ -141,17 +147,9 @@ class GanymedeGuideShellTests(unittest.TestCase):
 
     def test_first_cawotte_ui_pilot_opens_from_catalog_and_preserves_real_guide(self) -> None:
         from app.modules.encyclopedia.models.guide import Guide
-        from app.modules.encyclopedia.views.guide_library_sources import INDEX_PATH
         from app.modules.encyclopedia.services.guide_source_reading_pages import (
             review_candidate_reading_blocks,
         )
-        candidate = json.loads(
-            (INDEX_PATH.parent / "ganymede_2205_action_candidates.json")
-            .read_text(encoding="utf-8")
-        )
-        self.assertEqual(candidate["source_step_count"], 64)
-        self.assertFalse(candidate["ready_to_replace"])
-        self.assertEqual(candidate["certified_actions"], 0)
         catalog = GuideCatalogView(
             lambda _message: None, provider=object(),
             quest_progress_path=Path("unused_cawotte_pilot.json"),
@@ -177,11 +175,17 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.app.processEvents()
         rect = tree.visualItemRect(pilot)
         self.assertTrue(rect.isValid())
-        QTest.mouseClick(tree.viewport(), Qt.LeftButton, pos=rect.center())
-        self.app.processEvents()
-        shell = catalog._ganymede_shell
-        self.assertIsInstance(shell, GanymedeGuideShell)
-        self.assertIs(catalog.pages.currentWidget(), shell)
+        with patch(_REVIEW_LOADER, return_value=fictional_review_cards()) as load_review:
+            QTest.mouseClick(tree.viewport(), Qt.LeftButton, pos=rect.center())
+            self.app.processEvents()
+            shell = catalog._ganymede_shell
+            self.assertIsInstance(shell, GanymedeGuideShell)
+            self.assertIs(catalog.pages.currentWidget(), shell)
+            self.assertEqual(shell.service.cards, ())
+            self.assertFalse(shell.page_jump.isEnabled())
+            load_review.assert_not_called()
+            self.assertTrue(shell.show_cawotte_review())
+            load_review.assert_called_once_with()
         self.assertEqual(len(shell.service.cards), 64)
         self.assertEqual(len({card["source_step_id"] for card in shell.service.cards}), 64)
         self.assertGreater(len(review_candidate_reading_blocks(shell.service.cards)), 64)
@@ -279,7 +283,6 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertEqual(requested, ["dofus_cawotte"])
 
     def test_reused_shell_binds_and_releases_source_rewards(self) -> None:
-        from unittest.mock import patch
         from app.modules.encyclopedia.services.guide_shared_route_contract import (
             project_authorized_guide,
         )
@@ -306,10 +309,7 @@ class GanymedeGuideShellTests(unittest.TestCase):
         other = next(row for row in listings if row.source_id != 2205)
         shell.set_listing(pilot)
         self.assertFalse(shell.reading_header.optional_section_buttons)
-        with patch(
-            "app.modules.encyclopedia.services.guide_cawotte_pilot_preview.cawotte_review_cards",
-            return_value=cards,
-        ):
+        with patch(_REVIEW_LOADER, return_value=cards):
             self.assertTrue(shell.show_cawotte_review())
         header = shell.reading_header
         self.assertIn("Récompenses", header.optional_section_buttons)
@@ -383,10 +383,11 @@ class GanymedeGuideShellTests(unittest.TestCase):
         shell.set_listing(next(
             row for row in load_ganymede_listings() if row.source_id == 2205
         ))
-        self.assertTrue(shell.show_cawotte_review())
-        shell.service.cards = tuple(
+        cards = tuple(
             dict(card, manual_review_only=True) for card in route["steps"]
         )
+        with patch(_REVIEW_LOADER, return_value=cards):
+            self.assertTrue(shell.show_cawotte_review())
         shell.service.guide_title = "Fixture riche synthétique"
         shell.reading_header.set_guide_title(shell.service.guide_title)
         shell.resize(1200, 820)
@@ -402,7 +403,6 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertTrue(shell._is_imported_source_guide())
         # Force a different width bucket without rebuilding immutable source
         # blocks. A replaced route still invalidates the projection normally.
-        from unittest.mock import patch
         original_key = shell._source_pages_cache_key
         self.assertIsNotNone(original_key)
         shell._source_pages_cache_key = (
@@ -492,7 +492,8 @@ class GanymedeGuideShellTests(unittest.TestCase):
         shell.show()
         self.app.processEvents()
         shell.set_listing(source)
-        self.assertTrue(shell.show_cawotte_review())
+        with patch(_REVIEW_LOADER, return_value=fictional_review_cards()):
+            self.assertTrue(shell.show_cawotte_review())
         self.app.processEvents()
         self.assertEqual(shell.rendered_card_count, 1)
         wide_pages = shell._source_reading_pages()
@@ -539,8 +540,10 @@ class GanymedeGuideShellTests(unittest.TestCase):
         listings = load_ganymede_listings()
         catalog.ganymede_listings = listings
         catalog._ganymede_by_id = {row.source_id: row for row in listings}
-        self.assertTrue(catalog.open_ganymede_container(2205, review_steps=True))
+        self.assertTrue(catalog.open_ganymede_container(2205))
         shell = catalog._ganymede_shell
+        with patch(_REVIEW_LOADER, return_value=fictional_review_cards()):
+            self.assertTrue(shell.show_cawotte_review())
         self.assertTrue(shell.service.cards)
         catalog.release_source_runtime()
         self.assertEqual(shell.service.cards, ())

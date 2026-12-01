@@ -910,6 +910,56 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         )
         assert_source_fidelity(guide, project_authorized_guide(guide))
 
+    def test_alternative_guides_remain_in_route_and_block_complete_export(self):
+        first = '<a href="/guides/3"><span data-type="guide-step" guideid="3">Guide A</span></a>'
+        second = '<a href="/guides/4"><span data-type="guide-step" guideid="4">Guide B</span></a>'
+        for prefix, alternative, expected in (
+            ("Vous devez avoir terminé ", " ou ", "Vous devez avoir terminé Guide A ou Guide B."),
+            ("You must have completed ", " or ", "You must have completed Guide A or Guide B."),
+        ):
+            with self.subTest(prefix=prefix):
+                page = f"""<article id="step-1"><h2>Step 1 [1,1]</h2>
+                <div class="guide-content"><p>{prefix}{first}.</p>
+                <p>{prefix}{first}{alternative}{second}.</p><p>Continuez.</p>
+                </div></article>"""
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual([gate["guide_id"] for gate in step["prerequisites"]], [3])
+                self.assertEqual(step["prerequisite_block_indexes"], [0])
+                runs = step["actions"][0]["rich_blocks"][1]["runs"]
+                self.assertEqual("".join(run["text"] for run in runs), expected)
+                self.assertEqual(
+                    [run["href"] for run in runs if "href" in run],
+                    ["https://ganymede-app.com/guides/3", "https://ganymede-app.com/guides/4"],
+                )
+                (self.root / "one.html").write_text(page, encoding="utf-8")
+                manifest = copy.deepcopy(self.manifest)
+                manifest["complete_single_guide"] = True
+                manifest["guides"][0].update(expected_steps=1, pages=["one.html"])
+                with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
+                    convert_manifest(manifest, root=self.root, entity_lookups={})
+
+    def test_checklist_alternatives_do_not_become_individual_prerequisites(self):
+        checklist = """
+        <ul data-type="taskList">
+          <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+            dofusdbid="827">Quête A</span></p></li>
+          <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+            dofusdbid="828">Quête B</span></p></li>
+        </ul>
+        """
+        for lead in (
+            "Vous devez avoir terminé au moins une des quêtes suivantes :",
+            "You must have completed one of the following quests:",
+        ):
+            with self.subTest(lead=lead):
+                page = f"""<article id="step-1"><h2>Step 1 [1,1]</h2>
+                <div class="guide-content"><p>{lead}</p>{checklist}</div></article>"""
+                step = extract_saved_html(page)[0]["step"]
+                self.assertNotIn("prerequisites", step)
+                self.assertNotIn("prerequisite_block_indexes", step)
+                rows = step["actions"][0]["rich_blocks"][1]["items"]
+                self.assertEqual([row["text"] for row in rows], ["Quête A", "Quête B"])
+
     def test_guide_prerequisite_requires_consistent_typed_identity_and_link(self):
         for guide_id, href in (
             ("3", "/guides/4"), ("3", "/guides/30"),

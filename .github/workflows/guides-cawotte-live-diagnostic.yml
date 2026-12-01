@@ -1,12 +1,7 @@
 name: Guides 363 / Cawotte live parser diagnostic (not certification)
 
 on:
-  push:
-    branches:
-      - feat/atlas-guide-importer-pr337-20261102
-    paths:
-      - .github/workflows/guides-cawotte-live-diagnostic.yml
-      - tests/test_atlas_guide_live_cawotte_probe.py
+  # Reserve live access for the authorized pilot after Phase 0 (#361/#362).
   workflow_dispatch:
 
 permissions:

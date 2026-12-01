@@ -552,7 +552,11 @@ def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
 # a prerequisite. All prose/checklists remain on the original sheet unchanged.
 _PRIOR_GUIDE = re.compile(
     r"(?:vous\s+devriez\s+avoir\s+fait|vous\s+devez\s+avoir\s+(?:fait|termin[eé])"
-    r"|should\s+have\s+completed|must\s+have\s+completed)", re.I
+    r"|(?:you\s+)?(?:should|must)\s+have\s+completed)\b", re.I
+)
+_CONDITIONAL_PREREQUISITE = re.compile(
+    r"\b(?:ou|or|sauf\s+si|unless|à\s+moins\s+(?:que|de)|seulement\s+si|only\s+if"
+    r"|(?:au\s+moins\s+)?un(?:e)?\s+des|(?:at\s+least\s+)?one\s+of)\b", re.I,
 )
 _PRIOR_LISTS = {
     "quest": re.compile(r"(?:qu[eê]tes\s+suivantes|following\s+quests)", re.I),
@@ -632,7 +636,18 @@ def _prerequisite_gate(role: str, entity_id: int, name: str) -> dict[str, Any]:
             f"{role}_id": entity_id, "source_kind": f"{role}_prerequisite"}
 
 
-def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
+def _conditional_prerequisite(runs: list[dict[str, Any]]) -> bool:
+    # A conjunction inside an entity's title belongs to the title, not the rule.
+    prose = "".join(
+        " " if run.get("href") or run.get("role") in SOURCE_ENTITY_ID_ROLES else run["text"]
+        for run in runs
+    )
+    return bool(_CONDITIONAL_PREREQUISITE.search(prose))
+
+
+def _source_explicit_prerequisites(
+    container: _Node, *, require_structured: bool,
+) -> list[dict[str, Any]]:
     """Index source-authored prerequisites, never invent or move source text."""
     items = [child for child in container.children if isinstance(child, _Node)]
     gates: list[dict[str, Any]] = []
@@ -657,19 +672,19 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
         if level:
             append({"name": level, "source_kind": "explicit_level_requirement"},
                    ("level", level))
-        direct_entity = (
-            _prerequisite_entity(_runs(node), direct=True)
-            if _PRIOR_GUIDE.match(sentence) and not any(_source_media_nodes(node))
-            else None
-        )
+        if not _PRIOR_GUIDE.match(sentence) or any(_source_media_nodes(node)):
+            continue
+        runs = _runs(node)
+        if _conditional_prerequisite(runs):
+            if require_structured:
+                raise SourceCaptureError("conditional prerequisite cannot be represented as hard gates")
+            continue
+        direct_entity = _prerequisite_entity(runs, direct=True)
         if direct_entity:
             role, entity_id, name = direct_entity
             append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
-        if (not _PRIOR_GUIDE.match(sentence)
-                or _ROUTE_ACTION.search(sentence)
-                or any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES
-                       for run in _runs(node))
-                or any(_source_media_nodes(node))):
+        if (_ROUTE_ACTION.search(sentence)
+                or any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in runs)):
             continue
         # A guide prerequisite is explicit only with a typed guide-step link.
         for tag in _desc(node):
@@ -743,6 +758,8 @@ def _prerequisite_block_indexes(
         if block["type"] != "paragraph":
             continue
         content = "".join(run["text"] for run in block["runs"])
+        if _PRIOR_GUIDE.match(content) and _conditional_prerequisite(block["runs"]):
+            continue
         direct_entity = _prerequisite_entity(block["runs"], direct=True)
         if direct_entity and direct_entity[:2] in entity_ids:
             result.append(index)
@@ -993,6 +1010,7 @@ def _validate_article_attributes(article: _Node) -> None:
 def extract_saved_html(
     html: str, *, assets: dict[str, Path] | None = None,
     entity_lookups: dict[str, Any] | None = None,
+    require_structured_prerequisites: bool = False,
 ) -> list[dict[str, Any]]:
     """Capture exactly the visible article boundaries from one saved HTML page."""
     dom = _DOM(html)
@@ -1055,7 +1073,10 @@ def extract_saved_html(
             stage["coordinates"] = [int(positions[0][0]), int(positions[0][1])]
         # Exact source words + typed links supply the auxiliary Prérequis tab.
         # The original ordered rich blocks are retained verbatim on the sheet.
-        gates = _source_explicit_prerequisites(contents[0])
+        gates = _source_explicit_prerequisites(
+            contents[0],
+            require_structured=require_structured_prerequisites or entity_lookups is not None,
+        )
         indexes = _prerequisite_block_indexes(blocks, gates)
         inline_gates, inline_leads = _source_inline_group_requirements(blocks, indexes)
         if inline_gates:
@@ -1498,6 +1519,7 @@ def convert_manifest(
     if not isinstance(guides, list) or not guides:
         raise SourceCaptureError("nonempty guides manifest required")
     single_complete = _complete_single_guide(manifest, guides)
+    is_complete = manifest.get("complete_inventory") is True
     if single_complete and entity_lookups is None:
         raise SourceCaptureError("complete_single_guide requires strict local entity verification")
     source_guides: list[dict[str, Any]] = []
@@ -1525,6 +1547,7 @@ def convert_manifest(
             del raw
             for entry in extract_saved_html(
                 html, assets=assets, entity_lookups=entity_lookups,
+                require_structured_prerequisites=is_complete,
             ):
                 expected_number = len(steps) + 1
                 if entry["number"] != expected_number:
@@ -1542,7 +1565,6 @@ def convert_manifest(
         # Reuse the exact 95-guide projector; unrenderable source material blocks.
         project_authorized_guide(candidate)
         source_guides.append(candidate)
-    is_complete = manifest.get("complete_inventory") is True
     step_count = sum(len(guide["steps"]) for guide in source_guides)
     if is_complete and (len(source_guides) != 95 or step_count != 7705):
         raise SourceCaptureError(

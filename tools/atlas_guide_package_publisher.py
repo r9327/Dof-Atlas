@@ -547,8 +547,14 @@ def install_attested_guide_package(
         except (GuidePackagePublishBlocked, GuidePackageBlocked, OSError, ValueError) as exc:
             if pointer_started:
                 try:
-                    current, current_entry = _read_selection(root)
-                    if (current, current_entry) != (old_selected, old_entry):
+                    try:
+                        current = _read_selection(root)
+                    except GuidePackagePublishBlocked:
+                        current = None
+                    if current != (old_selected, old_entry):
+                        # The new pointer can be unreadable. Recheck the
+                        # store before restoring the last verified selection.
+                        _managed_install_root(root, initialize=False)
                         _atomic_document(root / _INSTALL_SELECTED, old_payload)
                     restored, restored_entry = _read_selection(root)
                     _verify_installed_generation(
@@ -593,15 +599,15 @@ def rollback_installed_guide_package(
     """CAS rollback to a verified installed generation, never Guide progress."""
     _checked_install_sha(expected_selected, "expected installed selection")
     _checked_install_sha(restore_sha256, "restore installed selection")
+    if not callable(witness):
+        raise GuidePackagePublishBlocked("Independent final certificate witness required")
     root = _managed_install_root(install_root, initialize=False)
     with _install_locked(root):
         selected, selected_entry = _read_selection(root)
-        _verify_installed_generation(
-            root, selected, selected_entry,
-            build_head_sha=build_head_sha, witness=witness,
-        )
         if selected != expected_selected or _read_selection(root) != (selected, selected_entry):
             raise GuidePackagePublishBlocked("Stale installed rollback selection")
+        # A revoked outgoing selection must still be removable. Only the
+        # generation being restored needs authorization before selection.
         restore_entry: GuidePackageEntry | None = None
         if restore_sha256 != _NO_INSTALL:
             raw = _strict_document(

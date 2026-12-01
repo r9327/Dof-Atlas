@@ -50,6 +50,9 @@ candidate and future authorized imports: authorized sheets use
 presents whole blocks without progression controls. `GanymedeGuideShell`
 delegates Qt composition rather than implementing a second renderer. Source prerequisites and preparation remain inspectable in
 their dedicated shared panel without pretending preview progress.
+During Phase 0 the catalogue opens only metadata for Cawotte, with zero
+loaded sheets. Automated Qt captures inject fictional review cards explicitly.
+The historical local candidate remains available for authorized diagnostic use.
 
 **The authored guide is immutable input, never material for an Atlas rewrite.**
 Keep each original step and every action in the original order and retain
@@ -677,6 +680,10 @@ certification et livraison.
 
 ### Live Cawotte source parser diagnostic (read-only; NOT a certificate)
 
+This optional diagnostic has a manual trigger only. Run it after Phase 0
+qualification and authorization of the source under #361/#362. It is
+independent of the synthetic Phase 0 checks and the Qt capture workflow.
+
 The targeted guides-cawotte-live-diagnostic.yml GitHub workflow makes
 one transient public request per source page (7) and fetches only authored
 guide images needed by the parser. It verifies all 64 article boundaries,
@@ -695,3 +702,12 @@ lowering source fidelity checks or certifying the 191 summaries.
 ### Déplacements explicites dans une liste de préparation
 
 Les variantes impératives de déplacement et de continuation (FR/EN), ainsi que les injonctions modales explicites avec « maintenant » / « now » et « il faudra », conservent les instructions dans la route, y compris après un objet typé ou une transition. Les notes de préparation sans action restent conservées. Aucun texte source ni quantité n'est réécrit.
+
+### Prérequis alternatifs et conditionnels
+
+L'aperçu partiel conserve le texte, les liens et l'ordre des conditions
+« ou », « au moins une des quêtes suivantes » et de leurs équivalents anglais.
+Une condition conservée dans la route reste visible même si le même guide
+est aussi cité dans un prérequis obligatoire. L'export complet ou vérifié
+refuse les conditions que les prérequis cumulatifs ne savent pas exprimer.
+Les prérequis explicites simples « You must have completed… » sont reconnus.

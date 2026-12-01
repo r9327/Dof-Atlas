@@ -497,7 +497,7 @@ class GuideCatalogView(QWidget):
         cawotte = self._ganymede_by_id.get(2205)
         if cawotte is not None and not cawotte.playable:
             if self._cawotte_pilot_item is None:
-                pilot = QTreeWidgetItem(("Cawotte · Test UI",))
+                pilot = QTreeWidgetItem(("Cawotte · Aperçu",))
                 pilot.setData(0, Qt.UserRole + 2, 2205)
                 pilot.setToolTip(0, "Aperçu du conteneur Cawotte, sans fiches chargées")
                 self.library_categories.addTopLevelItem(pilot)
@@ -567,16 +567,16 @@ class GuideCatalogView(QWidget):
             return
         source_id = item.data(0, Qt.UserRole + 2)
         if type(source_id) is int:
-            self.open_ganymede_container(source_id, review_steps=item is self._cawotte_pilot_item)
+            self.open_ganymede_container(source_id)
             return
         category = item.data(0, Qt.UserRole)
         if category:
             self.library_category = str(category)
             self.refresh_home()
 
-    def open_ganymede_container(self, source_id: int, *, review_steps: bool = False) -> bool:
-        """Open metadata or the explicit read-only Cawotte draft; no live route."""
-        if type(source_id) is not int or (review_steps and source_id != 2205):
+    def open_ganymede_container(self, source_id: int) -> bool:
+        """Open only metadata for an unapproved source."""
+        if type(source_id) is not int:
             return False
         listing = self._ganymede_by_id.get(source_id)
         if listing is None or listing.playable:
@@ -599,13 +599,6 @@ class GuideCatalogView(QWidget):
             if local_guide is not None else None
         )
         self._ganymede_shell.set_listing(listing, artwork=artwork)
-        if review_steps:
-            try:
-                if not self._ganymede_shell.show_cawotte_review():
-                    return False
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                self.status_callback(f"Étapes Cawotte indisponibles pour revue : {exc}")
-                return False
         self.current_guide_id = None
         self.pages.setCurrentWidget(self._ganymede_shell)
         return True
@@ -619,7 +612,7 @@ class GuideCatalogView(QWidget):
             # Clicking the same selected item after Back must reopen it;
             # currentItemChanged does not fire on repeated selection.
             if self.pages.currentWidget() is self.home_scroll:
-                self.open_ganymede_container(source_id, review_steps=item is self._cawotte_pilot_item)
+                self.open_ganymede_container(source_id)
             return
         if item.data(0, Qt.UserRole) and item.childCount():
             item.setExpanded(not item.isExpanded())
@@ -630,7 +623,7 @@ class GuideCatalogView(QWidget):
         source_id = item.data(0, Qt.UserRole + 2)
         if type(source_id) is int:
             if self.pages.currentWidget() is self.home_scroll:
-                self.open_ganymede_container(source_id, review_steps=item is self._cawotte_pilot_item)
+                self.open_ganymede_container(source_id)
             return
         if item.data(0, Qt.UserRole):
             self._toggle_library_category(item, column)

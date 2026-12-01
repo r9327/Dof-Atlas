@@ -36,8 +36,18 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
 - Checkpoint court dans la description active de #363 ou le handoff existant : bloc/sous-lot, HEAD/base, IDs, fait/restant, fichiers/owners, tests PASS/FAIL/NOT_RUN et liens, décisions, run ID, blocage et prochaine action exécutable. Pas d'empilement de longs bilans ; remplacer le checkpoint actif, historique des commits et journal conservés. Reprendre directement le même bloc au prochain tour si limite hôte, pas de promesse d'arrière-plan. Retour utilisateur seulement à fin du périmètre ou véritable blocage/limite/approbation nécessaire ; distinguer 100 % code, validation technique et certification.
 - Cibles de méthode : zéro GO intermédiaire, doublon, réanalyse injustifiée ou FULL inutile ; 100 % des micro-lots livrés avec checkpoint et preuve ; reprise <2 min et >70 % du temps actif consacré au dev si mesurables. Mesurer sur deux tâches réelles distinctes sans inventer des temps ; améliorer les outils généraux dans leurs propriétaires (#367/#438), pas de nouveau gate Ganymède.
 
-### Checkpoint initial
-B1 ACTIF — relecture ciblée des changements entités/préparation les plus récents et de leurs tests exact-SHA, compléter les lacunes prouvées uniquement ; B2/B3 PARTIELS à requalifier ; GIMP-019 BLOQUÉ sur confirmation native ; B4/B5 PENDING. La première action est de vérifier le HEAD et les preuves ciblées des derniers commits puis d'enchaîner le lot B1. Les 15 DONE techniques restent des déclarations historiques et les deux DEFERRED restent tracés dans #362. Ce réordonnancement est documentaire, aucune exécution Doctor/Graphify/Windows nouvelle ni gain de performance revendiqué.
+### Checkpoint de développement B1–B4
+
+- **B1.** Le convertisseur conserve les alternatives FR/EN en aperçu et refuse
+  les expressions conditionnelles non représentables dans un export qualifié.
+- **B2/B4.** Le catalogue Cawotte reste au niveau métadonnées en Phase 0. La preuve
+  visuelle Qt utilise des fiches fictives. Le diagnostic réseau Cawotte a un
+  déclenchement manuel, réservé au pilote autorisé après qualification.
+- **B3.** Le publieur restaure une sélection devenue illisible après écriture,
+  puis vérifie la restauration avant de retirer la génération de la tentative.
+- GIMP-016 et GIMP-019 restent PENDING. Le pilote reste en attente de qualification,
+  de droits et d'une référence indépendante. Les deux reports existants restent
+  suivis dans #362. Les essais synthétiques ne traitent aucun guide réel.
 
 ---
 
@@ -783,10 +793,15 @@ la source, le certificat révocable et la reconstruction canonique du lecteur
 sont relus. Une panne après `os.replace`, y compris le cas ambigu « écriture
 réussie puis exception », restaure et vérifie le pointeur précédent avant de
 supprimer uniquement la nouvelle génération créée par la transaction.
+Si le nouveau pointeur devient illisible pendant cette vérification, le
+publieur contrôle le magasin sous le verrou existant, réécrit la sélection
+précédente à partir du snapshot validé puis la vérifie de nouveau.
 
 `rollback_installed_guide_package` exige la sélection exacte observée et ne
 peut restaurer qu'une génération immuable dont l'entrée, le SHA et le témoin
-sont encore valides. Le perdant d'une course de verrou ne supprime jamais le
+sont encore valides. Même si la sélection sortante est révoquée, le rollback
+peut la retirer en choisissant `NONE` ou en vérifiant la génération cible.
+Le perdant d'une course de verrou ne supprime jamais le
 verrou du gagnant. L'installation et le rollback conservent
 `runtime_activation=false`, ne modifient ni `data/`, ni `saves/`, ni les deux
 guides optimisés, ni la progression des personnages. Le raccordement runtime
