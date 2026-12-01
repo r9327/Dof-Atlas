@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "game_version": "3.7.14.18",
+  "build_sha256": "2d8c6fd4e5516ca0efc15f34faa3139ad948ad3fcbc6febed6783c113baa52e9",
+  "messages": {
+    "type.ankama.com/ksb": {
+      "event_type": "character_identified",
+      "fields": [
+        {"output_name": "character_id", "kind": "positive_int", "path": [1, 1, 3]},
+        {"output_name": "character_name", "kind": "string", "path": [1, 1, 4, 6]}
+      ]
+    },
+    "type.ankama.com/ibc": {
+      "event_type": "quest_completed",
+      "fields": [
+        {"output_name": "quest_id", "kind": "positive_int", "path": [1]}
+      ]
+    },
+    "type.ankama.com/mdi": {
+      "event_type": "achievement_completed",
+      "fields": [
+        {"output_name": "achievement_id", "kind": "positive_int", "path": [3, 1]}
+      ]
+    },
+    "type.ankama.com/mdp": {
+      "event_type": "achievement_snapshot",
+      "fields": [
+        {"output_name": "completed_achievement_ids", "kind": "repeated_positive_int", "path": [1, 1]}
+      ]
+    }
+  },
+  "quest_journal_snapshot": {
+    "type_url": "type.ankama.com/ica",
+    "active_entry_field": 6,
+    "active_quest_id_field": 1,
+    "active_body_field": null,
+    "finished_entry_field": 5,
+    "finished_quest_id_field": 2,
+    "finished_marker_field": null,
+    "additional_finished_packed_field": 2,
+    "ignored_root_fields": [1, 3, 4]
+  }
+}

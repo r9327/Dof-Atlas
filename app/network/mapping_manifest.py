@@ -414,8 +414,8 @@ def _parse_quest_journal_snapshot(raw: Any) -> QuestJournalRule:
             active_quest_id_field=_positive_int(
                 raw.get("active_quest_id_field"), label="active_quest_id_field"
             ),
-            active_body_field=_positive_int(
-                raw.get("active_body_field"), label="active_body_field"
+            active_body_field=_nullable_journal_field(
+                raw, "active_body_field"
             ),
             finished_entry_field=_positive_int(
                 raw.get("finished_entry_field"), label="finished_entry_field"
@@ -423,16 +423,26 @@ def _parse_quest_journal_snapshot(raw: Any) -> QuestJournalRule:
             finished_quest_id_field=_positive_int(
                 raw.get("finished_quest_id_field"), label="finished_quest_id_field"
             ),
-            finished_marker_field=_positive_int(
-                raw.get("finished_marker_field"), label="finished_marker_field"
+            finished_marker_field=_nullable_journal_field(
+                raw, "finished_marker_field"
             ),
             additional_finished_packed_field=_positive_int(
                 raw.get("additional_finished_packed_field"),
                 label="additional_finished_packed_field",
             ),
+            ignored_root_fields=(
+                _parse_path(raw["ignored_root_fields"], label="ignored_root_fields")
+                if "ignored_root_fields" in raw else ()
+            ),
         )
     except ValueError as exc:
         raise ProtocolMappingError(str(exc)) from exc
+
+
+def _nullable_journal_field(raw: Mapping[str, Any], key: str) -> int | None:
+    if key in raw and raw[key] is None:
+        return None
+    return _positive_int(raw.get(key), label=key)
 
 
 def _parse_finished_quests_snapshot(raw: Any) -> FinishedQuestsSnapshotRule:

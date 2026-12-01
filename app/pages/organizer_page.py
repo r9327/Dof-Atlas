@@ -422,7 +422,7 @@ class OrganizerPage(
             if window is not None:
                 restore = getattr(type(window), "restore_from_tray", None)
                 if callable(restore):
-                    restore(window)
+                    restore(window, native_foreground=True)
                 else:
                     window.showNormal()
                     window.raise_()
