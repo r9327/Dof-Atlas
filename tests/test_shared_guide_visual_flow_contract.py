@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 
 
@@ -30,10 +31,17 @@ class SharedGuideVisualFlowContractTests(unittest.TestCase):
 
 
     def test_lanyel_position_deduplication_is_part_of_shared_renderer(self) -> None:
-        source = _source()
-        assert "def _display_position" in source
-        assert "self._last_route_position_key" in source
-        assert 'position = self._display_position(str(row.get("position") or ""))' in source
+        from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualCard
+
+        card = SimpleNamespace(
+            _position_key=SharedGuideManualCard._position_key,
+            _last_route_position_key=None,
+        )
+        display = SharedGuideManualCard._display_position
+        self.assertEqual(display(card, "[5,-6]"), "[5,-6]")
+        self.assertEqual(display(card, "[5, -6]"), "")
+        self.assertEqual(display(card, "[7,-6]"), "[7,-6]")
+        self.assertEqual(display(card, "[5,-6]"), "[5,-6]")
 
 
     def test_combat_rows_use_neutral_translucent_shared_style(self) -> None:

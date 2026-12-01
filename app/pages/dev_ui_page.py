@@ -1889,7 +1889,7 @@ class DevUiPage(QWidget):
             ("monster", "Monstre"), ("boss", "Boss"),
             ("item", "Objet"), ("equipment", "Équipement"),
             ("npc", "PNJ"), ("position", "Position"),
-            ("quest", "Quête"),
+            ("quest", "Quête"), ("achievement", "Succès"),
         )):
             # Real rich-text anchors use the same formatter as the Guides.
             # Preview destinations never leave Dev UI or impersonate gameplay.

@@ -48,6 +48,11 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
 - **B4.** Le routage CI reconnaît exactement `tests/helpers.py` pour ses
   consommateurs Guides, UI, Craft et données. Les fichiers inconnus
   continuent de bloquer la qualification modulaire.
+- **B2/B4.** La découverte locale globale a révélé une régression du mode
+  compact du Guide Ultime et une catégorie Succès absente de la galerie.
+  Le lecteur reprend la politique compacte de `main`, la galerie reprend
+  les rôles et portraits communs et les tests vérifient la copie sans
+  dispatch, le regroupement des positions et la libération synchrone.
 - GIMP-016 et GIMP-019 restent PENDING. Le pilote reste en attente de qualification,
   de droits et d'une référence indépendante. Les deux reports existants restent
   suivis dans #362. Les essais synthétiques ne traitent aucun guide réel.

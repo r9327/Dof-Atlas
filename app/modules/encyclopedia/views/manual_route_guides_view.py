@@ -28,6 +28,8 @@ CATALOG_MANUAL_GUIDE_IDS = frozenset({"dofus_sylvestre"})
 class ManualRouteGuidesView(_BaseGuidesView):
     """Guides catalogue with shared road-book rendering for optimized routes."""
 
+    _compact_guide_ultime_runtime = True
+
     def __init__(
         self,
         *args,

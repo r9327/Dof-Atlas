@@ -54,7 +54,7 @@ class EncyclopediaLazyTabVisibilityTests(unittest.TestCase):
         from unittest.mock import Mock
         page = SimpleNamespace(
             _runtime_released=Event(), _quest_load_timer=Mock(),
-            _quest_load_queue=Queue(), quest_page=Mock(),
+            _quest_load_queue=Queue(), quest_page=Mock(), guides_view=Mock(),
             _pending_lazy_tab="GUIDES", _pending_guide_id="test",
             _pending_achievement_id=1, _pending_achievement_context_id=2,
             status_callback=Mock(),
@@ -77,6 +77,7 @@ class EncyclopediaLazyTabVisibilityTests(unittest.TestCase):
             join.assert_not_called()
             page.status_callback.assert_not_called()
             page.quest_page.release_runtime.assert_called_once()
+            page.guides_view.release_source_runtime.assert_called_once()
 
     def test_connection_change_refreshes_guide_without_reselecting_character(self):
         from unittest.mock import Mock

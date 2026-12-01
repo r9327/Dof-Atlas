@@ -512,9 +512,7 @@ class DevUiPageTests(unittest.TestCase):
 
     def test_headers_gallery_shares_real_styles_and_controls(self) -> None:
         from app.pages.dev_ui_page import DevUiPage
-        from app.modules.encyclopedia.views.shared_manual_guide_view import (
-            _ParticipantPortraitButton,
-        )
+        from app.ui.components import AtlasGuideParticipantPortrait
         from app.ui.unity_palette import UNITY_LAYOUT_SIZES_PX, UNITY_SPACING_PX
         from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QCheckBox
@@ -645,7 +643,7 @@ class DevUiPageTests(unittest.TestCase):
             self.assertFalse(participants_button.icon().isNull())
             self.assertEqual(len(page.preview_header_portraits), 3)
             self.assertTrue(all(
-                isinstance(p, _ParticipantPortraitButton)
+                isinstance(p, AtlasGuideParticipantPortrait)
                 and p.width() == UNITY_CONTROL_SIZES_PX["guide_portrait_button"]
                 and p.iconSize().width() == UNITY_CONTROL_SIZES_PX["guide_portrait_icon"]
                 for p in page.preview_header_portraits
@@ -1083,10 +1081,10 @@ class DevUiPageTests(unittest.TestCase):
                 | {
                     f"Couleur de lien Guide : {name}"
                     for name in ("Monstre", "Boss", "Objet", "Équipement",
-                                 "PNJ", "Position", "Quête")
+                                 "PNJ", "Position", "Quête", "Succès")
                 },
             )
-            self.assertEqual(len(ENTITY_LINK_COLOR_ROLES), 7)
+            self.assertEqual(set(page.preview_guide_link_labels), set(ENTITY_LINK_COLOR_ROLES))
 
             self.assertEqual(set(page.preview_badges), {
                 "done", "active", "blocked", "danger", "warning", "info",

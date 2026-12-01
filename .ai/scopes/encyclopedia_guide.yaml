@@ -6,6 +6,7 @@ working_set:
   - tests/test_guide_catalog_view.py
   - tests/test_guides_lazy_ultime_runtime.py
   - tests/test_guide_ultime_manual_preview.py
+  - tests/test_guide_ultime_manual_clickable_entities.py
   - tests/test_shared_guide_single_renderer_contract.py
   - tests/test_guide_ultime_v5_ui.py
   - app/modules/encyclopedia/views/guide_continuous_route_panel.py
