@@ -181,6 +181,10 @@ class SourceMaterialDisplayTests(unittest.TestCase):
             " pour tous les personnages", " à partager entre les personnages",
             " for 4 players", " for all characters", " for two players",
             " (shared between the characters)", " (shared among players)",
+            " au total", " en tout", " in total", " altogether",
+            " pour l’ensemble des personnages", " pour l'ensemble des joueurs",
+            " for the entire party", " for your entire team",
+            " si besoin", " le cas échéant", " if necessary", " as needed",
         ):
             with self.subTest(suffix=suffix):
                 runs = [{"text": "2 "}, {"text": "Objet", "role": "item", "entity_id": 44},
@@ -195,7 +199,8 @@ class SourceMaterialDisplayTests(unittest.TestCase):
                 self.assertEqual(source_preparation_notes([card]), ((0, runs),))
         # Alternative ways to obtain the same item preserve the exact amount.
         for suffix in (" (droppable plus tard)", " (HDV ou craft)", " (drop or craft)",
-                       " par personnage", " per character"):
+                       " par personnage", " per character", " chacun",
+                       " en tout cas disponible en HDV"):
             with self.subTest(suffix=suffix):
                 runs[-1]["text"] = suffix
                 self.assertEqual(global_source_material_rows([card])[0]["quantity"], 2)
@@ -236,7 +241,7 @@ class SourceMaterialDisplayTests(unittest.TestCase):
 
     def test_source_notes_keep_context_and_qualified_quantities_verbatim(self):
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-            source_preparation_notes,
+            global_source_material_rows, source_preparation_notes,
         )
         blocks = [
             {"type": "paragraph", "runs": [{"text": "Ressources à prévoir"}]},
@@ -261,10 +266,15 @@ class SourceMaterialDisplayTests(unittest.TestCase):
 
         # If the aggregate cannot supply a total, the exact authored line
         # must remain visible alongside the alternative.
-        blocks[2]["runs"][-1]["text"] = " ou un équivalent"
-        self.assertEqual(source_preparation_notes([card]), tuple(
-            (0, block["runs"]) for block in blocks
-        ))
+        for suffix in (" ou un équivalent", " au total", " in total", " si besoin"):
+            with self.subTest(suffix=suffix):
+                blocks[2]["runs"][-1]["text"] = suffix
+                row = global_source_material_rows([card])[0]
+                self.assertIsNone(row["quantity"])
+                self.assertFalse(row["verified_quantity"])
+                self.assertEqual(source_preparation_notes([card]), tuple(
+                    (0, block["runs"]) for block in blocks
+                ))
 
 
 if __name__ == "__main__":

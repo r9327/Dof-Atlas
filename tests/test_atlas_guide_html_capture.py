@@ -597,6 +597,12 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
             '<span data-type="custom-tag" type="monster" dofusdbid="44">Monstre</span>.',
             "It is necessary to be level 60, then fight the monster.",
             "Il est nécessaire d'être niveau inconnu.",
+            "Il est nécessaire d'être niveau 60 avant de traverser la salle.",
+            "Il est nécessaire d'être niveau 60 pour combattre le monstre.",
+            "Il est nécessaire d'être niveau 60 ou 80.",
+            "Il est nécessaire d'être niveau 60. Vous devez ouvrir le coffre.",
+            "It is necessary to be level 60 before opening the chest.",
+            "It is necessary to be level 60. You must open the chest.",
         ):
             with self.subTest(mixed=mixed):
                 page = (
@@ -973,7 +979,17 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                             "Terminez la quête.",
                             "Collect the object.",
                             "Return to the village.",
-                            "Complete the quest."):
+                            "Complete the quest.",
+                            "Vous devez traverser la salle.",
+                            "Il faut ouvrir le coffre.",
+                            "Vous devrez inspecter le coffre.",
+                            "Vous devez d’abord activer le levier.",
+                            "You must open the chest.",
+                            "You need to return to the village.",
+                            "You have to cross the room.",
+                            "You will need to activate the lever.",
+                            "You must first talk to the guard.",
+                            "Continue through the door."):
             with self.subTest(instruction=instruction):
                 page = (
                     '<article id="step-1"><h2>Step 1 [1,1]</h2>'
@@ -985,6 +1001,51 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertEqual(step["preparation_block_indexes"], [0, 1])
                 self.assertEqual(step["actions"][0]["rich_blocks"][2]["runs"][0]["text"],
                                  instruction)
+
+    def test_material_modal_actions_and_context_preserve_section_placement(self):
+        for instruction in ("Vous devez ouvrir le coffre.",
+                            "You must first talk to the guard."):
+            with self.subTest(instruction=instruction):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content"><p>Prévoyez les ressources suivantes :</p>'
+                    '<p>1 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span></p>'
+                    '<p>Vous devez avoir ces ressources en inventaire.</p>'
+                    '<p>You must have these materials.</p>'
+                    f'<p>{instruction}</p>'
+                    '<p>Prévoyez 2 <span data-type="custom-tag" type="item" dofusdbid="44">Objet</span>'
+                    f', puis {instruction}</p></div></article>'
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["preparation_block_indexes"], [0, 1, 2, 3])
+                guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+                from app.modules.encyclopedia.services.guide_shared_route_contract import (
+                    project_authorized_guide,
+                )
+                from app.modules.encyclopedia.services.guide_source_reading_pages import (
+                    authored_reading_blocks,
+                )
+                projected = project_authorized_guide(guide)
+                assert_source_fidelity(guide, projected)
+                self.assertEqual([entry["source_block_index"] for entry in
+                                  authored_reading_blocks(projected["steps"])], [4, 5])
+
+    def test_standalone_level_gate_variants_stay_in_prerequisites(self):
+        for gate in ("Il est nécessaire d'être niveau 60.",
+                     "Il est nécessaire d'être niveau 60 pour terminer ce parcours.",
+                     "It is necessary to be level 60 to complete this guide.",
+                     "It is necessary to be level 60 or higher."):
+            with self.subTest(gate=gate):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    f'<div class="guide-content"><p>{gate}</p>'
+                    '<p>Continuez.</p></div></article>'
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["prerequisites"], [{
+                    "name": gate, "source_kind": "explicit_level_requirement",
+                }])
+                self.assertEqual(step["prerequisite_block_indexes"], [0])
 
     def test_direct_typed_preparation_aggregates_without_moving_gameplay(self):
         from app.modules.encyclopedia.services.guide_shared_route_contract import (

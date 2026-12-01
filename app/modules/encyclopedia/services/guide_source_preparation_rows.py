@@ -25,14 +25,16 @@ _OPTIONAL_WORDS = re.compile(
 _UNCERTAIN_QUANTITY_SUFFIX = re.compile(
     r"(?:\b(?:ou|or|[aà]|to)\s+\d|\b(?:minimum|maximum|au moins|au plus|"
     r"at least|at most|up to|environ|approximately)\b|"
-    r"\b(?:pour (?:(?:tout )?le groupe|toute l['’][eé]quipe|l['’][eé]quipe)|"
-    r"par groupe|for (?:the|your) (?:whole )?(?:party|group|team)|per (?:group|party|team))\b|"
+    r"\b(?:au total|en tout(?!\s+cas\b)|in total|altogether)\b|"
+    r"\b(?:pour (?:(?:tout )?le groupe|toute l['’][eé]quipe|l['’][eé]quipe|"
+    r"l['’]ensemble des (?:personnages|joueurs))|"
+    r"par groupe|for (?:the|your) (?:(?:whole|entire) )?(?:party|group|team)|per (?:group|party|team))\b|"
     r"\b(?:[aà] partager (?:entre|avec)|shared (?:between|among|with))\b|"
     r"\b(?:pour (?:les )?(?:\d+|deux|trois|quatre|cinq|six|sept|huit|tous les) (?:personnages|joueurs)|"
     r"for (?:(?:the )?\d+|two|three|four|five|six|seven|eight|all(?: the)?) (?:characters|players))\b|"
     r"\b(?:ou (?:une? autre|(?:une? )?[eé]quivalent)|or (?:another|(?:an )?equivalent))\b|"
     r"\b(?:r[eé]utilis(?:ez|er) (?:le|la|les) m[eê]mes?|reuse the same)\b|"
-    r"\b(?:selon|suivant le nombre|depending on|si n[eé]cessaire|if needed)\b)",
+    r"\b(?:selon|suivant le nombre|depending on|si n[eé]cessaire|si besoin|le cas [eé]ch[eé]ant|if needed|if necessary|as needed)\b)",
     re.I,
 )
 
