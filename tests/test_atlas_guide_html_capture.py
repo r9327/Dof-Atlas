@@ -1337,6 +1337,48 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
             self.assertEqual([run["entity_id"] for run in runs if run.get("role") == "npc"],
                              [44, 44])
 
+    def test_malformed_catalogue_values_never_prove_a_localized_name(self):
+        from tools.atlas_guide_html_capture import _local_entity_lookup
+        directory = self.root / "malformed_names"
+        (directory / "languages").mkdir(parents=True)
+        for language, entries in (
+            ("fr", {"101": 123, "102": "PNJ valide"}),
+            ("en", {"101": True, "102": "Valid NPC"}),
+        ):
+            (directory / "languages" / f"{language}.json").write_text(
+                json.dumps({"entries": entries}), encoding="utf-8",
+            )
+        (directory / "npcs.json").write_text(json.dumps({
+            "references": {"RefIds": [
+                {"rid": 44, "data": {"id": 44, "nameId": 101}},
+                {"rid": 45, "data": {"id": 45, "name": {"fr": 456, "en": "NPC B"}}},
+                {"rid": 46, "data": {"id": 46, "nameId": 102}},
+            ]},
+        }), encoding="utf-8")
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>
+        <span data-type="custom-tag" type="npc" dofusdbid="44">123</span>
+        <span data-type="custom-tag" type="npc">True</span>
+        <span data-type="custom-tag" type="npc">456</span>
+        <span data-type="custom-tag" type="npc" dofusdbid="45">NPC B</span>
+        <span data-type="custom-tag" type="npc">Valid NPC</span>
+        </p></div></article>"""
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.manifest["guides"][0].update(pages=["one.html"], expected_steps=1)
+        with _local_entity_lookup(data_dir=directory,
+                                  cache_root=self.root / "malformed_offsets") as lookups:
+            guide = inspect_saved_capture(
+                self.manifest, root=self.root, entity_lookups=lookups,
+            )["guides"][0]
+            rows = guide["entity_checks"]
+            self.assertEqual([row["status"] for row in rows], [
+                "UNVERIFIED_NAME", "UNKNOWN_NAME", "UNKNOWN_NAME",
+                "MATCHED", "NAME_CANDIDATE",
+            ])
+            self.assertEqual(rows[-1]["candidate_entity_id"], 46)
+            with self.assertRaisesRegex(SourceCaptureError, "UNVERIFIED_NAME"):
+                extract_saved_html(page, entity_lookups=lookups)
+
     def test_boss_identity_requires_explicit_local_dungeon_membership(self):
         from tools.atlas_guide_html_capture import _local_entity_lookup
         directory = self.root / "local_bosses"

@@ -1065,7 +1065,7 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
     from app.core.doduda_rows import array_rows
     from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
     from app.modules.encyclopedia.providers.quest_provider import QuestProvider
-    from app.quest_catalog import localized_name, text_for
+    from app.quest_catalog import text_for
     from app.quest_catalog_details import _CACHE_ROOT
     from app.quest_source_index import QuestSources
 
@@ -1082,11 +1082,21 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
     def source_names(row: dict[str, Any]) -> tuple[str, ...]:
         """Exact published labels from the same entity row, never translations."""
         raw_name = row.get("name")
-        candidates = [localized_name(row, entries)]
-        if isinstance(raw_name, dict):
+        candidates = []
+        if isinstance(raw_name, str):
+            candidates.append(raw_name)
+        elif isinstance(raw_name, dict):
             candidates.extend(raw_name.get(language) for language in ("fr", "en"))
-        candidates.extend(text_for(mapping, row.get("nameId"))
-                          for mapping in (entries, english))
+            if not any(isinstance(name, str) and name.strip() for name in candidates):
+                candidates.append(raw_name.get("name"))
+        # General catalogue display helpers coerce non-text values to strings.
+        # Such values are not published names and must not prove an identity.
+        name_id = row.get("nameId")
+        key = str(name_id)
+        for mapping in (entries, english):
+            value = mapping.get(key)
+            if isinstance(value, str):
+                candidates.append(text_for({key: value}, name_id))
         return tuple(dict.fromkeys(
             " ".join(name.split()) for name in candidates
             if isinstance(name, str) and name.strip()
