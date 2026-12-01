@@ -99,5 +99,21 @@ jobs:
           name: organizer-shell-${{ env.CANDIDATE_SHA }}
           path: artifacts/organizer-shell/*
           if-no-files-found: error
+
+      # Permanent diagnostic PR only: reuse the already installed Qt runtime
+      # and the canonical Dev UI snapshot tool, at this same exact HEAD.
+      - name: Capture current canonical Dev UI gallery
+        if: ${{ always() && github.event.pull_request.number == 422 }}
+        shell: pwsh
+        run: |
+          python -X faulthandler -m tools.dev_ui_snapshot --output artifacts/dev-ui --width 1440 --height 900
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload exact-SHA Dev UI diagnostic
+        if: ${{ always() && github.event.pull_request.number == 422 }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-ui-${{ env.CANDIDATE_SHA }}
+          path: artifacts/dev-ui/*
+          if-no-files-found: error
       # Native Windows offscreen fixtures do not prove delivery in DOFUS Unity,
       # focus race outcomes on real machines, or 1/2/4/6/8-account latency.
