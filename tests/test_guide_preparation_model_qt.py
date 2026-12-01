@@ -387,10 +387,14 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
         # A superset is especially important: checking the old row used to
         # write a valid but incomplete subset of the new team's requirement.
         self.participants.save_selected_keys(("character:1", "character:2"))
-        with patch.object(self.service.guide_progress, "set_manual_steps_for_characters") as write:
+        with patch.object(self.service.guide_progress, "set_manual_steps_for_characters") as write, patch.object(
+            self.service.guide_progress, "set_preparation_quantities_for_characters",
+        ) as quantity_write:
             view._set_preparation_draft(old_need, 2)
+            view._set_preparation_total(old_need, 2)
             view._set_need_ready(old_need, True)
             write.assert_not_called()
+            quantity_write.assert_not_called()
         QApplication.processEvents()
         self.assertEqual(view._preparation_quantity_drafts, {})
         self.assertEqual(view._preparation_needs[0].required_total, 4)

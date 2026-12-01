@@ -2119,6 +2119,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         return all(getter(character_key, key) for character_key, _qty in need.required_by_character)
 
     def _set_need_ready(self, need: _PreparationNeed, checked: bool) -> None:
+        service = self.service
         key = self._ready_progress_key(need)
         known = frozenset(self._progress_participant_keys())
         if (known != self._preparation_team
@@ -2147,6 +2148,14 @@ class SharedGuideManualView(GuideUltimeManualView):
         authorized = getattr(self.service, "can_write_progress", None)
         if callable(authorized) and not authorized():
             self._render_preparation(self._selected_preparation_filter())
+            return
+        # Authorization and progress reads may change the live selection.
+        if (self.service is not service
+                or frozenset(self._progress_participant_keys()) != known
+                or known != self._preparation_team
+                or not any(row is need for row in self._preparation_needs)):
+            self._preparation_loaded = False
+            self._refresh_header()
             return
         saved = False
         if callable(batcher):
@@ -2185,7 +2194,12 @@ class SharedGuideManualView(GuideUltimeManualView):
         self, need: _PreparationNeed, target: int,
     ) -> None:
         """Allocate a team total deterministically without losing individual stock."""
-        if (need.scope not in {"per_character", "party_shared"}
+        service = self.service
+        team = frozenset(self._progress_participant_keys())
+        if (team != self._preparation_team
+                or not any(row is need for row in self._preparation_needs)
+                or any(key not in team for key, _ in need.required_by_character)
+                or need.scope not in {"per_character", "party_shared"}
                 or need.required_total is None
                 or need.item_key != self._preparation_item_key(
                     need.item_id, need.name
@@ -2225,6 +2239,12 @@ class SharedGuideManualView(GuideUltimeManualView):
                 difference += decrease
                 if not difference:
                     break
+        if ((callable(authorized) and authorized() is not True)
+                or self.service is not service
+                or frozenset(self._progress_participant_keys()) != team
+                or team != self._preparation_team
+                or not any(row is need for row in self._preparation_needs)):
+            return
         try:
             batcher(
                 guide, need.item_key, quantities,
@@ -2299,11 +2319,15 @@ class SharedGuideManualView(GuideUltimeManualView):
     def _set_source_global_material_total(
         self, row: dict[str, Any], target: int,
         *, expected_keys: tuple[str, ...] | None = None,
+        expected_service: Any | None = None,
     ) -> None:
         """CAS-save one global ID, never invent a character or bypass revocation."""
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
             global_source_material_rows,
         )
+        service = self.service
+        if expected_service is not None and service is not expected_service:
+            return
         item_id, required = row.get("item_id"), row.get("quantity")
         if type(item_id) is not int or type(required) is not int or required <= 0:
             return
@@ -2316,7 +2340,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         authorized = getattr(self.service, "can_write_progress", None)
         if not callable(authorized) or authorized() is not True:
             return
-        keys = tuple(sorted(self.selected_participant_keys()))
+        keys = tuple(sorted(self._progress_participant_keys()))
         if not keys or (expected_keys is not None and keys != tuple(sorted(expected_keys))):
             return
         progress = getattr(self.service, "guide_progress", None)
@@ -2344,8 +2368,9 @@ class SharedGuideManualView(GuideUltimeManualView):
             remaining -= addition
         # Reads and authorization callbacks may invalidate the live selection.
         # A queued editor for the old team must never write to the new team.
-        if (tuple(sorted(self.selected_participant_keys())) != keys
-                or authorized() is not True):
+        if (authorized() is not True
+                or self.service is not service
+                or tuple(sorted(self._progress_participant_keys())) != keys):
             return
         try:
             writer(
@@ -2364,6 +2389,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         """One row per typed item ID: validate | X/X | icon + copyable name."""
         if not self._is_imported_source_guide():
             return False
+        source_service = self.service
         from app.modules.encyclopedia.services.guide_source_preparation_rows import (
             global_source_material_rows, source_preparation_notes,
         )
@@ -2442,8 +2468,8 @@ class SharedGuideManualView(GuideUltimeManualView):
             valid.setEnabled((can_edit and verified) or not authorized)
             if can_edit and verified:
                 valid.toggled.connect(
-                    lambda checked, row=item, amount=required_total, team=selected: self._set_source_global_material_total(
-                        row, amount if checked else 0, expected_keys=team,
+                    lambda checked, row=item, amount=required_total, team=selected, owner=source_service: self._set_source_global_material_total(
+                        row, amount if checked else 0, expected_keys=team, expected_service=owner,
                     )
                 )
             elif not authorized:
@@ -2462,8 +2488,8 @@ class SharedGuideManualView(GuideUltimeManualView):
                 )
                 if can_edit:
                     editor.editingFinished.connect(
-                        lambda row=item, spin=editor, team=selected: self._set_source_global_material_total(
-                            row, spin.value(), expected_keys=team,
+                        lambda row=item, spin=editor, team=selected, owner=source_service: self._set_source_global_material_total(
+                            row, spin.value(), expected_keys=team, expected_service=owner,
                         )
                     )
             else:
@@ -3140,11 +3166,16 @@ class SharedGuideManualView(GuideUltimeManualView):
         self, card: dict[str, Any], index: int, checked: bool,
         *, expected_keys: tuple[str, ...] | None = None,
     ) -> None:
+        service = self.service
         # Ignore deferred signals from an old card after navigation.
         if index != self.view_index or index >= len(self.service.cards) or self.service.cards[index] is not card:
             return
         source_authorized = getattr(self.service, "can_write_progress", None)
-        if callable(source_authorized) and not source_authorized():
+        if callable(source_authorized) and (
+            source_authorized() is not True or self.service is not service
+            or index != self.view_index or index >= len(self.service.cards)
+            or self.service.cards[index] is not card
+        ):
             self._render_window()
             return
         self.service.reload_progress()
@@ -3179,8 +3210,9 @@ class SharedGuideManualView(GuideUltimeManualView):
         # The source gate evaluator can call external code. Recheck approval
         # and the explicit team after evaluation and immediately before CAS.
         if callable(source_authorized) and (
-            self._progress_participant_keys() != tuple(row[0] for row in statuses)
-            or source_authorized() is not True
+            source_authorized() is not True
+            or self.service is not service
+            or self._progress_participant_keys() != tuple(row[0] for row in statuses)
             or index != self.view_index or index >= len(self.service.cards)
             or self.service.cards[index] is not card
         ):

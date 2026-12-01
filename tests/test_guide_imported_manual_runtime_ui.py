@@ -1348,6 +1348,44 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         for key in ("character:1", "character:2"):
             self.assertFalse(self.service.page_checked(key, card))
 
+    def test_source_validation_rejects_team_changed_inside_final_authorizer(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        self.view.guide_participant_service.save_selected_keys(("character:1",))
+        reader = self.view.stack.currentWidget()
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        real_status = reader._validation_status
+        selected = ["character:1"]
+        evaluated = False
+
+        def status(*args):
+            nonlocal evaluated
+            result = real_status(*args)
+            evaluated = True
+            return result
+
+        def authorize():
+            if evaluated:
+                selected[:] = ["character:2"]
+            return True
+
+        with patch.object(reader, "_progress_participant_keys",
+                          side_effect=lambda: tuple(selected)), patch.object(
+            reader, "_validation_status", side_effect=status,
+        ), patch.object(self.service, "can_write_progress",
+                        side_effect=authorize), patch.object(
+            self.progress, "set_manual_steps_for_characters",
+        ) as writer:
+            reader._page_toggled_for_participants(
+                card, 0, True, expected_keys=("character:1",),
+            )
+            writer.assert_not_called()
+        self.assertTrue(evaluated)
+        self.assertEqual(selected, ["character:2"])
+        self.assertFalse(self.progress_path.exists())
+
     def test_source_preparation_ready_respects_revocation_and_atomic_team_progress(self):
         self.approved = True
         self.assertTrue(self.view.select_guide(self.service.guide_id))
@@ -1419,7 +1457,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                     "rich_blocks": [
                         {"type": "paragraph", "runs": [{"text": intro}]},
                         {"type": "paragraph", "runs": [
-                            {"text": f"{quantity} ", "role": "plain"},
+                            {"text": (f"Prévoyez {quantity} " if suffix == "second"
+                                      else f"{quantity} "), "role": "plain"},
                             {"text": "Cawotte", "role": "item", "entity_id": 44},
                         ]},
                     ],
@@ -1482,6 +1521,31 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         reader._set_source_global_material_total(
             rows[0], 3, expected_keys=("character:1",),
         )
+        self.assertEqual(reader._source_global_material_total(rows[0]), 0)
+        selected = ["character:1", "character:2"]
+        checks = 0
+
+        def change_team_on_final_authorization():
+            nonlocal checks
+            checks += 1
+            if checks == 2:
+                selected[:] = ["character:2"]
+            return True
+
+        with patch.object(reader, "selected_participant_keys",
+                          side_effect=lambda: tuple(selected)), patch.object(
+            self.service, "can_write_progress", side_effect=change_team_on_final_authorization,
+        ), patch.object(self.progress, "set_preparation_quantities_for_characters") as writer:
+            reader._set_source_global_material_total(
+                rows[0], 3, expected_keys=("character:1", "character:2"),
+                expected_service=self.service,
+            )
+            self.assertEqual(checks, 2)
+            writer.assert_not_called()
+            reader._set_source_global_material_total(
+                rows[0], 3, expected_service=object(),
+            )
+            writer.assert_not_called()
         self.assertEqual(reader._source_global_material_total(rows[0]), 0)
         reader._set_source_global_material_total(rows[0], 3)
         saved = sum(self.progress.preparation_quantity(
