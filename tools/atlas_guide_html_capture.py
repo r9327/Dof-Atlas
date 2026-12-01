@@ -624,13 +624,22 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                 continue
             guide_id = tag.attrs.get("guideid", "")
             title = " ".join(_plain(tag).split()).strip()
-            if (len(guide_id) <= 10 and guide_id.isascii() and guide_id.isdigit()
-                    and 0 < int(guide_id) <= 2**31 - 1 and title):
-                append(
-                    {"name": f"Guide à terminer : {title}",
-                     "guide_id": int(guide_id), "source_kind": "guide_dependency"},
-                    ("guide", int(guide_id)),
-                )
+            if (not guide_id or len(guide_id) > 10 or not guide_id.isascii()
+                    or not guide_id.isdigit() or not 0 < int(guide_id) <= 2**31 - 1
+                    or not title):
+                raise SourceCaptureError("invalid typed guide prerequisite identity")
+            href = _source_entity_href(tag)
+            if href.startswith("/") and not href.startswith("//"):
+                href = urljoin("https://ganymede-app.com", href)
+            link = urlsplit(href)
+            if (link.scheme != "https" or link.netloc.lower() != "ganymede-app.com"
+                    or not re.match(rf"/guides/{int(guide_id)}(?:/|$)", link.path)):
+                raise SourceCaptureError("conflicting or missing typed guide prerequisite link")
+            append(
+                {"name": f"Guide à terminer : {title}",
+                 "guide_id": int(guide_id), "source_kind": "guide_dependency"},
+                ("guide", int(guide_id)),
+            )
         list_roles = {role for role, pattern in _PRIOR_LISTS.items()
                       if pattern.search(sentence)}
         if not list_roles:

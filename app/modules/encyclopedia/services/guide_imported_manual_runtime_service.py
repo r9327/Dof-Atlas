@@ -128,8 +128,16 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         guard = self._authorization_guard
         if guard is None:
             return False
+        guide_id, route = self.guide_id, self.route
         try:
-            return guard(self.guide_id, self.route) is True
+            return (
+                guard(guide_id, route) is True
+                and not self._retired
+                and self._authorization_guard is guard
+                and self.route is route
+                and self.guide_id == guide_id
+                and self.progress_id == guide_id
+            )
         except Exception:
             # Authorization can be revoked while a Guide is visible. Never
             # allow a stale page to write just because it was opened earlier.

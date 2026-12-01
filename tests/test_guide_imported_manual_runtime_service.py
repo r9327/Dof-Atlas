@@ -147,6 +147,27 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
         service.set_page_checked("character:2", card, 0, True)
         self.assertFalse(service.page_checked("character:2", card))
 
+    def test_authorizer_cannot_allow_one_final_write_after_runtime_changes(self):
+        for change in ("retire", "replace_guard", "replace_route", "change_progress_id"):
+            with self.subTest(change=change):
+                service = self._runtime(_source_route())
+                card = service.cards[0]
+
+                def authorize(_guide_id, _route):
+                    if change == "retire":
+                        service.retire()
+                    elif change == "replace_guard":
+                        service.set_authorization_guard(lambda *_: False)
+                    elif change == "replace_route":
+                        service.route = copy.deepcopy(service.route)
+                    else:
+                        service.progress_id = "source_guide:another-guide"
+                    return True
+
+                service.set_authorization_guard(authorize)
+                service.set_page_checked("character:1", card, 0, True)
+                self.assertFalse(self.progress_path.exists())
+
     def test_prerequisite_without_guide_policy_blocks_validation_not_display(self):
         route = _source_route()
         route["steps"][0]["hard_runtime_gates"] = [

@@ -904,6 +904,29 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         )
         assert_source_fidelity(guide, project_authorized_guide(guide))
 
+    def test_guide_prerequisite_requires_consistent_typed_identity_and_link(self):
+        for guide_id, href in (
+            ("3", "/guides/4"), ("3", "/guides/30"),
+            ("3", "https://example.org/guides/3"), ("3", ""),
+            ("3", "https://ganymede-app.com:8443/guides/3"),
+            ("bad", "/guides/3"), ("0", "/guides/0"),
+        ):
+            with self.subTest(guide_id=guide_id, href=href):
+                page = f"""<article id="step-1"><h2>Step 1 [1,1]</h2>
+                <div class="guide-content"><p>Vous devriez avoir fait le guide
+                <a href="{href}"><span data-type="guide-step"
+                guideid="{guide_id}">Guide A</span></a>.</p>
+                <p>Continuez.</p></div></article>"""
+                with self.assertRaisesRegex(SourceCaptureError, "typed guide prerequisite"):
+                    extract_saved_html(page)
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>Vous devriez avoir fait le guide
+        <a href="/guides/3?page=1&amp;stepsPerPage=1"><span data-type="guide-step"
+        guideid="3">Guide A</span></a>.</p><p>Continuez.</p></div></article>"""
+        step = extract_saved_html(page)[0]["step"]
+        self.assertEqual(step["prerequisites"][0]["guide_id"], 3)
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+
     def test_mixed_prior_list_intro_does_not_create_quest_gates(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">
