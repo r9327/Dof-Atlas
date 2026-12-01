@@ -9,7 +9,9 @@ not full/phase certification equivalence.
 from pathlib import Path
 from typing import Any
 
-MAX_TESTS = 700
+# Keep the report bounded while covering the current 724 test modules.
+# The unsafe-inventory and FULL-only detail omission rules remain strict.
+MAX_TESTS = 1000
 
 
 def explain_selection(root: Path, plan: dict[str, Any]) -> dict[str, Any]:
