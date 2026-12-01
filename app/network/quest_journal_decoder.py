@@ -16,22 +16,21 @@ from app.network.transport import CapturedProtocolMessage, ProtocolMessageDecode
 
 @dataclass(frozen=True, slots=True)
 class QuestJournalRule:
-    """Exact current-build contract for the full quest journal.
+    """Exact-build contract for the full quest journal.
 
-    The reviewed ``idr`` wire message contains active quests in repeated root
-    field 1, finished quests in repeated root field 3, and an additional packed
-    finished-quest list in root field 4. The rule is still inert until a mapping
-    binds it to the exact local IL2CPP fingerprint.
+    A null body or marker field means only the corresponding quest ID is
+    interpreted. Other row metadata has no effect on progression.
     """
 
     type_url: str
     active_entry_field: int = 1
     active_quest_id_field: int = 3
-    active_body_field: int = 2
+    active_body_field: int | None = 2
     finished_entry_field: int = 3
     finished_quest_id_field: int = 2
-    finished_marker_field: int = 1
+    finished_marker_field: int | None = 1
     additional_finished_packed_field: int = 4
+    ignored_root_fields: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not str(self.type_url or "").startswith("type.ankama.com/"):
@@ -43,22 +42,25 @@ class QuestJournalRule:
         }
         if any(field <= 0 for field in root_fields) or len(root_fields) != 3:
             raise ValueError("quest journal root fields must be distinct positive integers")
-        nested_fields = (
-            self.active_quest_id_field,
-            self.active_body_field,
-            self.finished_quest_id_field,
-            self.finished_marker_field,
-        )
-        if any(int(field) <= 0 for field in nested_fields):
-            raise ValueError("quest journal nested fields must be positive integers")
-        if int(self.active_quest_id_field) == int(self.active_body_field):
-            raise ValueError("active quest id/body fields must be distinct")
-        if int(self.finished_quest_id_field) == int(self.finished_marker_field):
-            raise ValueError("finished quest id/marker fields must be distinct")
+        ignored_fields = set(self.ignored_root_fields)
+        if (
+            len(ignored_fields) != len(self.ignored_root_fields)
+            or any(field <= 0 for field in ignored_fields)
+            or root_fields & ignored_fields
+        ):
+            raise ValueError("ignored quest journal root fields must be distinct and unused")
+        for id_field, metadata_field in (
+            (self.active_quest_id_field, self.active_body_field),
+            (self.finished_quest_id_field, self.finished_marker_field),
+        ):
+            if id_field <= 0 or (metadata_field is not None and metadata_field <= 0):
+                raise ValueError("quest journal nested fields must be positive integers")
+            if id_field == metadata_field:
+                raise ValueError("quest journal id and metadata fields must be distinct")
 
 
 class QuestJournalDecoder:
-    """Decode the reviewed ``idr`` journal without guessing by payload shape."""
+    """Decode an explicitly mapped journal without guessing by payload shape."""
 
     def __init__(
         self,
@@ -95,12 +97,14 @@ class QuestJournalDecoder:
         except ProtobufDecodeError:
             return None
 
-        allowed_root_fields = {
+        journal_root_fields = {
             int(self.rule.active_entry_field),
             int(self.rule.finished_entry_field),
             int(self.rule.additional_finished_packed_field),
         }
-        if not fields or not set(fields).issubset(allowed_root_fields):
+        if not journal_root_fields.intersection(fields):
+            return None
+        if not set(fields).issubset(journal_root_fields.union(self.rule.ignored_root_fields)):
             return None
 
         active_rows = fields.get(int(self.rule.active_entry_field), ())
@@ -160,16 +164,15 @@ class QuestJournalDecoder:
             fields = parse_protobuf_fields(row)
         except ProtobufDecodeError:
             return None
-        allowed = {int(self.rule.active_body_field), int(self.rule.active_quest_id_field)}
-        if not set(fields).issubset(allowed):
-            return None
-        body_rows = fields.get(int(self.rule.active_body_field), ())
-        quest_rows = fields.get(int(self.rule.active_quest_id_field), ())
-        if len(body_rows) != 1 or not isinstance(body_rows[0], bytes):
-            return None
-        if len(quest_rows) != 1 or not isinstance(quest_rows[0], int) or quest_rows[0] <= 0:
-            return None
-        return int(quest_rows[0])
+        id_field = self.rule.active_quest_id_field
+        body_field = self.rule.active_body_field
+        if body_field is not None:
+            if not set(fields).issubset({id_field, body_field}):
+                return None
+            body_rows = fields.get(body_field, ())
+            if len(body_rows) != 1 or not isinstance(body_rows[0], bytes):
+                return None
+        return self._quest_id(fields.get(id_field, ()))
 
     def _finished_quest_id(self, row: object) -> int | None:
         if not isinstance(row, bytes):
@@ -178,16 +181,20 @@ class QuestJournalDecoder:
             fields = parse_protobuf_fields(row)
         except ProtobufDecodeError:
             return None
-        allowed = {int(self.rule.finished_marker_field), int(self.rule.finished_quest_id_field)}
-        if not set(fields).issubset(allowed):
+        id_field = self.rule.finished_quest_id_field
+        marker_field = self.rule.finished_marker_field
+        if marker_field is not None:
+            if not set(fields).issubset({id_field, marker_field}):
+                return None
+            if fields.get(marker_field, ()) != (1,):
+                return None
+        return self._quest_id(fields.get(id_field, ()))
+
+    @staticmethod
+    def _quest_id(rows: tuple[object, ...]) -> int | None:
+        if len(rows) != 1 or not isinstance(rows[0], int) or rows[0] <= 0:
             return None
-        marker_rows = fields.get(int(self.rule.finished_marker_field), ())
-        quest_rows = fields.get(int(self.rule.finished_quest_id_field), ())
-        if len(marker_rows) != 1 or marker_rows[0] != 1:
-            return None
-        if len(quest_rows) != 1 or not isinstance(quest_rows[0], int) or quest_rows[0] <= 0:
-            return None
-        return int(quest_rows[0])
+        return rows[0]
 
     @staticmethod
     def _decode_packed_positive_varints(payload: bytes) -> tuple[int, ...] | None:
