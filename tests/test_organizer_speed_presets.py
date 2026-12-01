@@ -110,7 +110,7 @@ class OrganizerSpeedPresetsTests(unittest.TestCase):
                     ):
                         ZaapMacro(zaap)._run("/zaap 1,2")
                     send_zaap.assert_called_once()
-                    self.assertEqual(send_zaap.call_args.args[0], "/travel 1,2")
+                    self.assertEqual(send_zaap.call_args.args[0], "/zaap 1,2")
                     for key, value in (
                         ("chat_open_ms", timing.auto_group_chat_open_ms),
                         ("key_step_ms", timing.auto_group_key_step_ms),
