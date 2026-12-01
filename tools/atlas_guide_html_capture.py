@@ -509,7 +509,8 @@ _PRIOR_LISTS = {
 }
 _REQUIRED_LEVEL = re.compile(
     r"(?:il\s+est\s+n[eé]cessaire\s+d['’][eê]tre\s+niveau"
-    r"|it\s+is\s+necessary\s+to\s+be\s+level)", re.I
+    r"|it\s+is\s+necessary\s+to\s+be\s+level)"
+    r"\s+[1-9][0-9]{0,9}\b", re.I
 )
 
 
@@ -532,6 +533,17 @@ _CHECKLIST_ENTITY_PREFIX = {
     "quest": re.compile(r"\s*(?:(?:la\s+quête|the\s+quest)\s*)?", re.I),
     "achievement": re.compile(r"\s*(?:(?:le\s+succ[eè]s|the\s+achievement)\s*)?", re.I),
 }
+
+
+def _explicit_level_requirement(runs: list[dict[str, Any]]) -> str | None:
+    """Only index a standalone level condition, not a mixed gameplay row."""
+    content = " ".join("".join(run["text"] for run in runs).split())
+    if (not _REQUIRED_LEVEL.match(content)
+            or any(run.get("role") in (_PREREQUISITE_GAMEPLAY_ROLES | SOURCE_ENTITY_ID_ROLES)
+                   for run in runs)
+            or _ROUTE_ACTION.search(content)):
+        return None
+    return content
 
 
 def _prerequisite_entity(
@@ -581,9 +593,14 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
         sentence = " ".join(_plain(node).split()).strip()
         if not sentence:
             continue
-        if _REQUIRED_LEVEL.match(sentence):
-            append({"name": sentence, "source_kind": "explicit_level_requirement"},
-                   ("level", sentence))
+        level = (
+            _explicit_level_requirement(_runs(node))
+            if _REQUIRED_LEVEL.match(sentence) and not any(_source_media_nodes(node))
+            else None
+        )
+        if level:
+            append({"name": level, "source_kind": "explicit_level_requirement"},
+                   ("level", level))
         direct_entity = (
             _prerequisite_entity(_runs(node), direct=True)
             if _PRIOR_GUIDE.match(sentence) and not any(_source_media_nodes(node))
@@ -644,7 +661,8 @@ def _prerequisite_block_indexes(
     if not gates:
         return []
     result: list[int] = []
-    has_level = any(g.get("source_kind") == "explicit_level_requirement" for g in gates)
+    level_names = {g.get("name") for g in gates
+                   if g.get("source_kind") == "explicit_level_requirement"}
     has_guide = any(g.get("source_kind") == "guide_dependency" for g in gates)
     entity_ids = {(role, g.get(f"{role}_id"))
                   for role in _DIRECT_ENTITY_PREFIX for g in gates
@@ -657,7 +675,7 @@ def _prerequisite_block_indexes(
         if direct_entity and direct_entity[:2] in entity_ids:
             result.append(index)
         has_explicit_lead = (
-            _REQUIRED_LEVEL.match(content) and has_level
+            _explicit_level_requirement(block["runs"]) in level_names
             or _PRIOR_GUIDE.match(content) and has_guide
         )
         if (has_explicit_lead and not any(

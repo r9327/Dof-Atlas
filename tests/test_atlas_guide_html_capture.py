@@ -591,6 +591,33 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         self.assertEqual(stage["actions"][0]["rich_blocks"][-1]["runs"][0]["text"],
                          "Instructions suivantes.")
 
+    def test_mixed_or_malformed_level_rows_remain_in_route(self):
+        for mixed in (
+            "Il est nécessaire d'être niveau 60. Affrontez "
+            '<span data-type="custom-tag" type="monster" dofusdbid="44">Monstre</span>.',
+            "It is necessary to be level 60, then fight the monster.",
+            "Il est nécessaire d'être niveau inconnu.",
+        ):
+            with self.subTest(mixed=mixed):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+                    '<div class="guide-content">'
+                    "<p>Il est nécessaire d'être niveau 50 pour finir ce guide.</p>"
+                    f"<p>{mixed}</p><p>Continuez.</p></div></article>"
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertEqual(step["prerequisites"], [{
+                    "name": "Il est nécessaire d'être niveau 50 pour finir ce guide.",
+                    "source_kind": "explicit_level_requirement",
+                }])
+                self.assertEqual(step["prerequisite_block_indexes"], [0])
+                self.assertEqual(len(step["actions"][0]["rich_blocks"]), 3)
+                from app.modules.encyclopedia.services.guide_shared_route_contract import (
+                    project_authorized_guide,
+                )
+                guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+                assert_source_fidelity(guide, project_authorized_guide(guide))
+
     def test_standalone_explicit_quest_prerequisites_move_to_dedicated_panel(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content">
