@@ -1,6 +1,8 @@
 name: Scoped PR Feedback
 
 on:
+  push:
+    branches: [main]
   # Cheap stdlib smoke while PRs are Draft. Ready certification remains owned
   # exclusively by Phase Certification (no new Windows FULL/specialist run).
   pull_request:
@@ -17,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dof-atlas-scoped-pr-${{ github.event.pull_request.number || github.ref }}
+  group: dof-atlas-scoped-pr-${{ github.event_name == 'push' && 'drift-main' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -28,9 +30,49 @@ env:
   PR_NUMBER: ${{ github.event.pull_request.number || '0' }}
 
 jobs:
+  branch-drift:
+    name: PR / Branch Drift (advisory)
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout trusted base only (never PR code with token)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          lfs: false
+          persist-credentials: false
+      - name: Observe exact-SHA PR divergence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRIFT_PR: ${{ github.event.pull_request.number || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! grep -q 'def drift_report(' tools/ci_pr_audit.py; then
+            echo '::notice::Branch drift observer not yet deployed on trusted base; NOT_RUN'
+            echo 'Branch drift: NOT_RUN (trusted base predates deployment)' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          args=()
+          if [ -n "$DRIFT_PR" ]; then args=(--pr-number "$DRIFT_PR"); fi
+          python -I -B tools/ci_pr_audit.py --drift-repo "$GITHUB_REPOSITORY" \
+            "${args[@]}" --report artifacts/pr_drift/report.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Archive branch drift observation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlas-pr-drift-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/pr_drift/report.json
+          if-no-files-found: warn
+          retention-days: 7
+
   plan:
     name: PR / Stdlib Scope Plan
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == true
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.draft == true)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     outputs:

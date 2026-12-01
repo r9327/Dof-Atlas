@@ -125,3 +125,51 @@ Un `PASS` de tests de lot n'est **ni** une validation de l'interface en jeu,
 **ni** une preuve de fonctionnement des comptes DOFUS Unity, ni une
 certification complète. Pour valider les clients 1/2/4/6/8 sur un vrai PC,
 suivre l'issue #322. Le job `freshness` recontrôle le HEAD après les tests.
+
+
+## Préflight de divergence des PR — #436
+
+Avant chaque lot sur une PR ciblant main, utiliser le mini-audit existant,
+en lecture seule, depuis un checkout de confiance avec GitHub CLI authentifié :
+
+```powershell
+py -3.13 -m tools.ci_pr_audit --drift-repo r9327/Dof-Atlas --pr-number 363 --report artifacts/pr_drift/report.json --summary artifacts/pr_drift/summary.md
+```
+
+Ne jamais lancer le mode réseau avec un jeton depuis du code candidat non revu.
+Un numéro explicite inspecte cette PR; sans numéro, l'observateur parcourt
+toutes les PR ouvertes ciblant main, Draft incluses. Les push main et les
+événements PR du feedback existant exécutent le diagnostic depuis la base
+de confiance; ils ne déclenchent aucune FULL supplémentaire. Les autres
+jobs restent soumis à leur déclencheur habituel.
+
+- UP_TO_DATE : base intégrée, mergeabilité positive, SHA revérifiés.
+- SYNC_RECOMMENDED : main a avancé sans chevauchement observé et avec
+  inventaires complets; intégrer main régulièrement, avant une dérive massive.
+- REVIEW_REQUIRED : chemins partagés ou inventaire incomplet; réconcilier
+  le socle dépendant avant de continuer son lot.
+- CONFLICT, UNKNOWN, STALE : aucun PASS; résoudre le conflit ou renouveler
+  les preuves avant de reprendre. GitHub peut retourner mergeable=null.
+  La limite de 300 fichiers de compare est explicitement signalée.
+
+Les chemins partagés ne sont pas nécessairement des conflits. GitHub
+compare les deux côtés depuis leur ancêtre commun; ce n'est pas un graphe
+de dépendances métier. Examiner aussi les dépendances explicites des PR
+(par exemple #433). Pour la liste réelle des conflits, dans un checkout Git
+opérationnel sur la branche concernée, avec worktree propre :
+
+```powershell
+git fetch origin main
+git rev-list --left-right --count HEAD...origin/main
+git merge-tree --write-tree --name-only --no-messages HEAD origin/main
+```
+
+Un code 1 de merge-tree indique des conflits; toute autre erreur est
+indéterminée. Le résultat n'est pas une certification. Après revue du
+périmètre et des SHA, intégrer main dans la branche PR (jamais l'inverse)
+avec git merge --no-ff origin/main; préserver les changements uniques des
+deux côtés, ne jamais forcer le push ni utiliser ours/theirs globalement.
+Résoudre les conflits, vérifier la cohérence avec Doctor/Graphify selon le
+périmètre et les tests ciblés avant push. Si le connecteur ne peut pas
+effectuer le merge, utiliser le checkout Codex/Windows autorisé. L'observateur
+ne modifie aucune branche et ne fusionne aucune PR automatiquement.
