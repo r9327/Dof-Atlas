@@ -177,6 +177,10 @@ class SourceMaterialDisplayTests(unittest.TestCase):
             " or another item", " (réutilisez les mêmes à l'étape suivante)",
             " (reuse the same items from the previous step)",
             " pour tout le groupe", " for the whole party",
+            " pour 4 personnages", " pour les 4 joueurs", " pour deux personnages",
+            " pour tous les personnages", " à partager entre les personnages",
+            " for 4 players", " for all characters", " for two players",
+            " (shared between the characters)", " (shared among players)",
         ):
             with self.subTest(suffix=suffix):
                 runs = [{"text": "2 "}, {"text": "Objet", "role": "item", "entity_id": 44},
@@ -190,7 +194,8 @@ class SourceMaterialDisplayTests(unittest.TestCase):
                 self.assertFalse(row["verified_quantity"])
                 self.assertEqual(source_preparation_notes([card]), ((0, runs),))
         # Alternative ways to obtain the same item preserve the exact amount.
-        for suffix in (" (droppable plus tard)", " (HDV ou craft)", " (drop or craft)"):
+        for suffix in (" (droppable plus tard)", " (HDV ou craft)", " (drop or craft)",
+                       " par personnage", " per character"):
             with self.subTest(suffix=suffix):
                 runs[-1]["text"] = suffix
                 self.assertEqual(global_source_material_rows([card])[0]["quantity"], 2)
