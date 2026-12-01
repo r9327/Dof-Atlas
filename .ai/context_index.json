@@ -27,7 +27,7 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "6fd73bbdafeab6c45d15a31b3f5f327c6233180b",
+      "sha": "315e53447459015f7d7e7a8d2d2450418c08fc8f",
       "type": "tree"
     },
     ".gitignore": {
@@ -42,7 +42,7 @@
     },
     "AGENTS.md": {
       "mode": "100644",
-      "sha": "644213d944126be0bd9a96c1b1f8029cc4796248",
+      "sha": "b4a07959769bf241de47090090b483882c40c629",
       "type": "blob"
     },
     "AI_CONTEXT.md": {
