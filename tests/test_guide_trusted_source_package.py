@@ -142,7 +142,7 @@ class TrustedSourcePackageTests(unittest.TestCase):
         self.approved = False
         self.assertEqual(args["imported_source_catalog_provider"](), ())
         service.set_page_checked("character:1", service.cards[0], 0, True)
-        self.assertFalse(self.progress_path.exists())
+        self.assertFalse((self.root / "progress.json").exists())
 
     def test_pinned_registry_rejects_stale_unknown_or_inconsistent_metadata(self):
         document = self._registry_document(self.write())
@@ -175,7 +175,7 @@ class TrustedSourcePackageTests(unittest.TestCase):
             package.load_route(self.key)
         empty = self._read_registry(dict(document, guides=[]))
         self.assertEqual(empty.encyclopedia_arguments(None, None, None), {})
-        self.assertFalse(self.progress_path.exists())
+        self.assertFalse((self.root / "progress.json").exists())
 
     def test_trusted_per_guide_gate_registration_and_character_isolation(self):
         # The projected source carries a hard quest prerequisite. Only a

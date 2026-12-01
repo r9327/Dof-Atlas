@@ -1065,7 +1065,7 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
     from app.core.doduda_rows import array_rows
     from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
     from app.modules.encyclopedia.providers.quest_provider import QuestProvider
-    from app.quest_catalog import localized_name
+    from app.quest_catalog import localized_name, text_for
     from app.quest_catalog_details import _CACHE_ROOT
     from app.quest_source_index import QuestSources
 
@@ -1075,12 +1075,36 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
     quests = QuestProvider(data_dir=directory)
     sources = QuestSources(cache, disk_backed=True)
     entries = sources.mapping(directory / "languages" / "fr.json", "entries", required=True)
+    english_path = directory / "languages" / "en.json"
+    english = (sources.mapping(english_path, "entries", required=True)
+               if english_path.is_file() else {})
+
+    def source_names(row: dict[str, Any]) -> tuple[str, ...]:
+        """Exact published labels from the same entity row, never translations."""
+        raw_name = row.get("name")
+        candidates = [localized_name(row, entries)]
+        if isinstance(raw_name, dict):
+            candidates.extend(raw_name.get(language) for language in ("fr", "en"))
+        candidates.extend(text_for(mapping, row.get("nameId"))
+                          for mapping in (entries, english))
+        return tuple(dict.fromkeys(
+            " ".join(name.split()) for name in candidates
+            if isinstance(name, str) and name.strip()
+        ))
 
     def lookup(filename: str, entity_id: int):
         row = sources.rows(directory / filename).get(entity_id)
         if row is None:
             return None
-        return SimpleNamespace(name=localized_name(row, entries))
+        names = source_names(row)
+        return SimpleNamespace(name=names[0] if names else "", localized_names=names)
+
+    def lookup_provider(filename: str, getter, entity_id: int):
+        # The existing typed provider owns existence; the raw row owns the
+        # exact localized labels (providers normally expose only French).
+        if getter(entity_id) is None:
+            return None
+        return lookup(filename, entity_id)
 
     boss_ids: frozenset[int] | None = None
     dungeon_path = directory / "dungeons.json"
@@ -1108,7 +1132,7 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
         if record is None:
             return None
         ids = dungeon_bosses()
-        return SimpleNamespace(name=record.name,
+        return SimpleNamespace(name=record.name, localized_names=record.localized_names,
                                boss_verified=ids is not None and entity_id in ids)
 
     # Build a compact, capture-local name index only when an authored tag has
@@ -1131,19 +1155,19 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
                 record = records[entity_id]
                 if type(entity_id) is not int or not 0 < entity_id <= 2**31 - 1:
                     continue
-                key = " ".join(localized_name(record, entries).split()).casefold()
-                if key:
+                for name_variant in source_names(record):
+                    key = name_variant.casefold()
                     matches = index.get(key, ())
-                    if len(matches) < 2:
+                    if entity_id not in matches and len(matches) < 2:
                         index[key] = (*matches, entity_id)
             name_indexes[cache_key] = index
         return name_indexes[cache_key].get(" ".join(name.split()).casefold(), ())
 
     try:
         yield {
-            "item": items.get_by_id,
-            "equipment": items.get_by_id,
-            "quest": quests.get_quest,
+            "item": lambda entity_id: lookup_provider("items.json", items.get_by_id, entity_id),
+            "equipment": lambda entity_id: lookup_provider("items.json", items.get_by_id, entity_id),
+            "quest": lambda entity_id: lookup_provider("quests.json", quests.get_quest, entity_id),
             "achievement": lambda entity_id: lookup("achievements.json", entity_id),
             "npc": lambda entity_id: lookup("npcs.json", entity_id),
             "monster": lambda entity_id: lookup("monsters.json", entity_id),
@@ -1221,9 +1245,15 @@ def _check_local_entity(
     local_name = getattr(record, "name", None)
     if not isinstance(local_name, str) or not local_name.strip():
         return {"status": "UNVERIFIED_NAME"}
-    matches = " ".join(local_name.split()).casefold() == name.casefold()
-    return {"local_name": local_name,
-            "status": "MATCHED" if matches else "NAME_MISMATCH"}
+    aliases = getattr(record, "localized_names", ())
+    if not isinstance(aliases, tuple) or any(
+        not isinstance(alias, str) for alias in aliases
+    ):
+        return {"status": "UNVERIFIED_NAME"}
+    matched = next((candidate for candidate in (local_name, *aliases)
+                    if " ".join(candidate.split()).casefold() == name.casefold()), None)
+    return {"local_name": matched or local_name,
+            "status": "MATCHED" if matched else "NAME_MISMATCH"}
 
 
 def _source_entity_nodes(container: _Node):
