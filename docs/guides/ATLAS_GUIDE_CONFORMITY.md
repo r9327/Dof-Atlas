@@ -45,6 +45,9 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
   déclenchement manuel, réservé au pilote autorisé après qualification.
 - **B3.** Le publieur restaure une sélection devenue illisible après écriture,
   puis vérifie la restauration avant de retirer la génération de la tentative.
+- **B4.** Le routage CI reconnaît exactement `tests/helpers.py` pour ses
+  consommateurs Guides, UI, Craft et données. Les fichiers inconnus
+  continuent de bloquer la qualification modulaire.
 - GIMP-016 et GIMP-019 restent PENDING. Le pilote reste en attente de qualification,
   de droits et d'une référence indépendante. Les deux reports existants restent
   suivis dans #362. Les essais synthétiques ne traitent aucun guide réel.

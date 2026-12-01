@@ -1539,6 +1539,16 @@ class ModularDomainRoutingTests(unittest.TestCase):
         )
         self.assertFalse(owners_for("tests/test_entity_link_roles_unknown.py"))
 
+    def test_pr363_shared_test_helpers_have_exact_cross_domain_owners(self):
+        helper = "tests/helpers.py"
+        domains = {"craft", "data", "guides", "ui"}
+        self.assertEqual(owners_for(helper), domains)
+        plan = self.route([helper])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), domains)
+        self.assertFalse(plan["phase_certified"])
+        self.assertEqual(self.route(["tests/helpers_unknown.py"])["status"], "BLOCKED")
+
     def test_pr363_guide_shell_panel_and_glyphs_have_exact_owners(self):
         guide_paths = (
             "app/modules/encyclopedia/views/ganymede_guide_shell.py",

@@ -607,6 +607,10 @@ def owners_for(path: str) -> frozenset[str]:
         # Guide logic and Qt clients.
         # Unknown view modules remain BLOCKED; no wildcard or coverage reduction.
         return frozenset({"guides", "ui"})
+    if path == "tests/helpers.py":
+        # make_config feeds data import and Craft tests. The Qt teardown
+        # helper is shared by the Guide reader's native Qt tests.
+        return frozenset({"craft", "data", "guides", "ui"})
     if path == "app/modules/encyclopedia/views/guide_ultime_generated_view.py":
         # Concrete generated Guide Qt reader: the Guide runtime and shared
         # Unity widgets are both direct consumers. No sibling wildcard.
