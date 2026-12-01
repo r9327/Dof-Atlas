@@ -155,6 +155,12 @@ class GuidePackageEntry:
             raise GuidePackageBlocked("Unsafe packaged Guide filename") from exc
         if stem in {".", ".."} or "/" in self.filename or "\\" in self.filename:
             raise GuidePackageBlocked("Package path traversal is forbidden")
+        # Windows device aliases remain reserved even with a JSON extension.
+        device = stem.partition(".")[0].upper()
+        if (device in {"CON", "PRN", "AUX", "NUL"}
+                or (len(device) == 4 and device[:3] in {"COM", "LPT"}
+                    and device[3] in "0123456789")):
+            raise GuidePackageBlocked("Reserved Windows package filename")
         if (not isinstance(self.sha256, str) or len(self.sha256) != 64
                 or any(char not in "0123456789abcdef" for char in self.sha256)):
             raise GuidePackageBlocked("A lowercase pinned SHA-256 is required")
@@ -390,8 +396,8 @@ class GuideTrustedSourcePackage:
         """Fail closed if a packaged route was modified or replaced after opening."""
         try:
             path = self.root / entry.filename
-            if any(_redirected(boundary) for boundary in
-                   (self.root, *self.root.parents, path)):
+            if (any(_redirected(boundary) for boundary in
+                    (self.root, *self.root.parents, path)) or not path.is_file()):
                 return False
             digest = hashlib.sha256()
             total = 0

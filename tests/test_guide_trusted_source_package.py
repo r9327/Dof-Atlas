@@ -668,6 +668,29 @@ class TrustedSourcePackageTests(unittest.TestCase):
                 build_head_sha=TEST_HEAD, witness=self.witness,
             )
 
+    def test_windows_device_filenames_are_rejected_before_io(self):
+        entry = self.write()
+        for name in ("CON.json", "prn.json", "aux.data.json", "NUL.json",
+                     "COM0.json", "com9.archive.json", "LPT1.json", "lpt9.json"):
+            with self.subTest(name=name):
+                document = self._registry_document(entry)
+                document["guides"][0]["entry"]["filename"] = name
+                with self.assertRaises(GuidePackageBlocked):
+                    self._read_registry(document)
+        for name in ("console.json", "COM10.json", "lpt-guide.json"):
+            with self.subTest(name=name):
+                GuidePackageEntry(self.key, name, entry.sha256, TEST_SOURCE,
+                                  TEST_HEAD, "receipt")
+
+    def test_nonregular_replacement_is_rejected_before_open(self):
+        entry = self.write()
+        loader = self.loader(entry)
+        route = loader.load_route(self.key)
+        self.file.unlink()
+        self.file.mkdir()
+        with patch.object(Path, "open", side_effect=AssertionError("nonregular file opened")):
+            self.assertFalse(loader.authorize(self.key, route))
+
     def test_symlink_to_route_is_rejected(self):
         entry = self.write()
         original = self.root / "real.json"
