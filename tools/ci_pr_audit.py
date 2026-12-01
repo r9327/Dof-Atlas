@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 
@@ -150,12 +151,178 @@ def render(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+
+def github_api(endpoint: str, *, paginate: bool = False):
+    """Read only, no shell expansion and no credentials in the report."""
+    args = ["gh", "api", "--method", "GET", endpoint]
+    if paginate:
+        args.extend(["--paginate", "--slurp"])
+    result = subprocess.run(args, capture_output=True, text=True,
+                            encoding="utf-8", check=True, timeout=45)
+    return json.loads(result.stdout)
+
+
+def _snapshot(pr: dict) -> tuple[str, str]:
+    head, base = pr["head"]["sha"], pr["base"]["sha"]
+    if (not isinstance(head, str) or not SHA.fullmatch(head)
+            or not isinstance(base, str) or not SHA.fullmatch(base)
+            or pr["state"] != "open" or pr["base"]["ref"] != "main"):
+        raise ValueError("Expected an open main-targeting PR with exact SHAs")
+    return head, base
+
+
+def _changed_paths(comparison: dict) -> tuple[set[str], bool]:
+    files = comparison.get("files")
+    if not isinstance(files, list):
+        return set(), False
+    # GitHub compare returns at most 300 files, even with commit pagination.
+    complete = len(files) < 300
+    paths = set()
+    for row in files:
+        if not isinstance(row, dict) or not isinstance(row.get("filename"), str):
+            complete = False
+            continue
+        paths.add(row["filename"])
+        previous = row.get("previous_filename")
+        if isinstance(previous, str):
+            paths.add(previous)
+        elif row.get("status") == "renamed":
+            complete = False
+    return paths, complete
+
+
+def inspect_drift(repository: str, number: int, *, api=github_api) -> dict:
+    """Observe divergence; never merge, update a ref or certify a PR."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Expected owner/repository")
+    if type(number) is not int or number <= 0:
+        raise ValueError("Expected a positive PR number")
+    prefix = f"repos/{repository}"
+    endpoint = f"{prefix}/pulls/{number}"
+    report = {"pr": number, "status": "UNKNOWN", "head_sha": None,
+              "base_sha": None, "merge_base_sha": None, "ahead": None,
+              "behind": None, "mergeable": None, "shared_paths": [],
+              "path_inventory_complete": False, "reason": "No current proof"}
+    try:
+        before = api(endpoint)
+        head, base = _snapshot(before)
+        report.update(head_sha=head, base_sha=base)
+        main_side = api(f"{prefix}/compare/{head}...{base}")
+        pr_side = api(f"{prefix}/compare/{base}...{head}")
+        ahead, behind = pr_side["ahead_by"], main_side["ahead_by"]
+        ancestor = pr_side["merge_base_commit"]["sha"]
+        if (type(ahead) is not int or type(behind) is not int
+                or min(ahead, behind) < 0 or not SHA.fullmatch(ancestor)
+                or main_side["merge_base_commit"]["sha"] != ancestor
+                or main_side["behind_by"] != ahead
+                or pr_side["behind_by"] != behind):
+            raise ValueError("Inconsistent compare evidence")
+        main_paths, main_complete = _changed_paths(main_side)
+        pr_paths, pr_complete = _changed_paths(pr_side)
+        complete = main_complete and pr_complete
+        report.update(ahead=ahead, behind=behind, merge_base_sha=ancestor,
+                      shared_paths=sorted(main_paths & pr_paths),
+                      path_inventory_complete=complete)
+        after = api(endpoint)
+        if _snapshot(after) != (head, base):
+            report.update(status="STALE", reason="HEAD or base moved during inspection")
+            return report
+        mergeable = after.get("mergeable")
+        report["mergeable"] = mergeable if type(mergeable) is bool else None
+        if mergeable is False:
+            status, reason = "CONFLICT", "GitHub reports non-mergeable; reconcile before further dependent work"
+        elif mergeable is not True:
+            status, reason = "UNKNOWN", "GitHub has not established mergeability"
+        elif behind == 0:
+            status, reason = "UP_TO_DATE", "Base is already integrated"
+        elif report["shared_paths"] or not complete:
+            status, reason = "REVIEW_REQUIRED", "Overlapping or incomplete path inventory; inspect and reconcile"
+        else:
+            status, reason = "SYNC_RECOMMENDED", "Base advanced; synchronize before drift accumulates"
+        report.update(status=status, reason=reason)
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        report.update(status="UNKNOWN", reason=f"Evidence unavailable ({type(exc).__name__})")
+    return report
+
+
+def drift_report(repository: str, number: int | None = None, *, api=github_api) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("Expected owner/repository")
+    if number is None:
+        pages = api(f"repos/{repository}/pulls?state=open&base=main&per_page=100",
+                    paginate=True)
+        if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
+            raise ValueError("Incomplete PR listing")
+        numbers = sorted({row["number"] for page in pages for row in page})
+    else:
+        numbers = [number]
+    return {"schema_version": 1, "kind": "atlas_pr_branch_drift",
+            "repository": repository,
+            "pull_requests": [inspect_drift(repository, n, api=api) for n in numbers],
+            "merge_authorized": False, "phase_certified": False}
+
+
+def render_drift(report: dict) -> str:
+    lines = ["", "### PR branch drift — read-only observation", "",
+             "| PR | HEAD | Base | Behind | Ahead | Status | Shared paths |",
+             "|---|---|---|---:|---:|---|---:|"]
+    for row in report["pull_requests"]:
+        count = str(len(row["shared_paths"]))
+        if not row["path_inventory_complete"]:
+            count += " (incomplete)"
+        lines.append("| " + " | ".join(map(safe, [
+            "#" + str(row["pr"]), (row["head_sha"] or "unknown")[:8],
+            (row["base_sha"] or "unknown")[:8], row["behind"], row["ahead"],
+            row["status"], count])) + " |")
+    lines.append("")
+    for row in report["pull_requests"]:
+        lines.append(f"- #{row['pr']}: {safe(row['reason'])}")
+        for path in row["shared_paths"][:20]:
+            lines.append("  - " + safe(path))
+        if len(row["shared_paths"]) > 20:
+            lines.append("  - Further observed overlaps are in JSON.")
+        lines.append("")
+    lines.append("Shared paths are not a list of exact merge conflicts. "
+                 "Use git merge-tree locally; no merge, tests or FULL were run.")
+    return "\n".join(lines) + "\n"
+
+
+def run_drift(args) -> int:
+    try:
+        report = drift_report(args.drift_repo, args.pr_number)
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        # Failure to enumerate PRs is not equivalent to an empty clean list.
+        report = {"schema_version": 1, "kind": "atlas_pr_branch_drift",
+                  "repository": args.drift_repo, "pull_requests": [],
+                  "status": "UNKNOWN", "reason": type(exc).__name__,
+                  "merge_authorized": False, "phase_certified": False}
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with args.summary.open("a", encoding="utf-8") as stream:
+        stream.write(render_drift(report))
+        if report.get("status") == "UNKNOWN":
+            stream.write("\nPR inventory unavailable — UNKNOWN, not clean.\n")
+    blocked = report.get("status") == "UNKNOWN"
+    for row in report["pull_requests"]:
+        if row["status"] != "UP_TO_DATE":
+            print(f"::warning title=PR branch drift::PR #{row['pr']} {row['status']}")
+        blocked |= row["status"] in {"CONFLICT", "REVIEW_REQUIRED", "UNKNOWN", "STALE"}
+    return 1 if blocked else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--plan", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--plan", type=Path)
+    mode.add_argument("--drift-repo")
+    parser.add_argument("--pr-number", type=int)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--summary", type=Path, required=True)
     args = parser.parse_args()
+    if args.drift_repo is not None:
+        return run_drift(args)
+    if args.pr_number is not None:
+        parser.error('--pr-number requires --drift-repo')
     report = audit_plan(json.loads(args.plan.read_text(encoding="utf-8")))
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

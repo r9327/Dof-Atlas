@@ -256,10 +256,13 @@ class AlmanaxUiTests(unittest.TestCase):
             shell._request_almanax_day.assert_called_with(
                 selected.toString("yyyy-MM-dd")
             )
+            # Always exercise a real selection change, including on December 1.
+            future = selected.addDays(2)
+            future_key = future.toString("yyyy-MM-dd")
             shell._request_almanax_day.reset_mock()
-            shell.almanax_calendar.setSelectedDate(QDate(2026, 12, 1))
+            shell.almanax_calendar.setSelectedDate(future)
             self.app.processEvents()
-            shell._request_almanax_day.assert_called_with("2026-12-01")
+            shell._request_almanax_day.assert_called_with(future_key)
             from app.ui.components import AtlasButton
 
             previous = page.findChild(AtlasButton, "AlmanaxPreviousDayButton")
@@ -269,18 +272,18 @@ class AlmanaxUiTests(unittest.TestCase):
             self.assertIsNotNone(following)
             self.assertIsNotNone(today)
             previous.click()
-            self.assertEqual(shell.almanax_calendar.selectedDate(), QDate(2026, 11, 30))
+            self.assertEqual(shell.almanax_calendar.selectedDate(), future.addDays(-1))
             following.click()
-            self.assertEqual(shell.almanax_calendar.selectedDate(), QDate(2026, 12, 1))
+            self.assertEqual(shell.almanax_calendar.selectedDate(), future)
             today.click()
             self.assertEqual(shell.almanax_calendar.selectedDate(), QDate.currentDate())
-            shell.almanax_calendar.setSelectedDate(QDate(2026, 12, 1))
+            shell.almanax_calendar.setSelectedDate(future)
             shell._request_almanax_day.reset_mock()
             button = page.findChild(AtlasButton, "AlmanaxRefreshButton")
             self.assertIsNotNone(button)
             button.click()
             shell._request_almanax_day.assert_called_once_with(
-                "2026-12-01", refresh=True,
+                future_key, refresh=True,
             )
         finally:
             page.deleteLater()

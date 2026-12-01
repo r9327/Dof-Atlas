@@ -115,5 +115,76 @@ class MiniAuditTests(unittest.TestCase):
             self.assertIn("PR mini-audit", summary.read_text(encoding="utf-8"))
 
 
+
+class BranchDriftTests(unittest.TestCase):
+    def observe(self, *, behind=5, mergeable=True, shared=False,
+                incomplete=False, moved=False, unavailable=False):
+        from tools.ci_pr_audit import inspect_drift
+        ancestor = "c" * 40
+        pr = {"state": "open", "head": {"sha": HEAD},
+              "base": {"sha": BASE, "ref": "main"}, "mergeable": mergeable}
+        main_files = [{"filename": "common.py" if shared else "main.py"}]
+        if incomplete:
+            main_files = [{"filename": f"main-{i}.py"} for i in range(300)]
+        pr_files = [{"filename": "common.py" if shared else "pr.py"}]
+        main = {"ahead_by": behind, "behind_by": 2,
+                "merge_base_commit": {"sha": ancestor if behind else BASE},
+                "files": main_files}
+        candidate = {"ahead_by": 2, "behind_by": behind,
+                     "merge_base_commit": main["merge_base_commit"], "files": pr_files}
+        calls = []
+        def api(endpoint):
+            calls.append(endpoint)
+            if unavailable and len(calls) == 2:
+                raise OSError("test failure")
+            if len(calls) == 1:
+                return pr
+            if len(calls) == 2:
+                self.assertTrue(endpoint.endswith(f"{HEAD}...{BASE}"))
+                return main
+            if len(calls) == 3:
+                self.assertTrue(endpoint.endswith(f"{BASE}...{HEAD}"))
+                return candidate
+            return dict(pr, head={"sha": "d" * 40}) if moved else pr
+        return inspect_drift("r9327/Dof-Atlas", 363, api=api)
+
+    def test_current_and_divergent_without_overlap(self):
+        self.assertEqual(self.observe(behind=0)["status"], "UP_TO_DATE")
+        row = self.observe()
+        self.assertEqual(row["status"], "SYNC_RECOMMENDED")
+        self.assertEqual((row["behind"], row["ahead"]), (5, 2))
+        self.assertEqual(row["head_sha"], HEAD)
+        self.assertEqual(row["base_sha"], BASE)
+
+    def test_overlap_and_incomplete_are_never_clean(self):
+        row = self.observe(shared=True)
+        self.assertEqual(row["status"], "REVIEW_REQUIRED")
+        self.assertEqual(row["shared_paths"], ["common.py"])
+        row = self.observe(incomplete=True)
+        self.assertEqual(row["status"], "REVIEW_REQUIRED")
+        self.assertFalse(row["path_inventory_complete"])
+
+    def test_conflict_unknown_stale_and_unavailable(self):
+        self.assertEqual(self.observe(mergeable=False)["status"], "CONFLICT")
+        self.assertEqual(self.observe(mergeable=None)["status"], "UNKNOWN")
+        self.assertEqual(self.observe(moved=True)["status"], "STALE")
+        self.assertEqual(self.observe(unavailable=True)["status"], "UNKNOWN")
+
+    def test_paginated_listing_and_invalid_inventory(self):
+        from tools.ci_pr_audit import drift_report
+        from unittest.mock import patch
+        with patch("tools.ci_pr_audit.inspect_drift", side_effect=lambda r, n, **kw: {"pr": n}):
+            def api(endpoint, *, paginate=False):
+                self.assertTrue(paginate)
+                self.assertIn("base=main", endpoint)
+                return [[{"number": 3}], [{"number": 1}, {"number": 3}]]
+            report = drift_report("r9327/Dof-Atlas", api=api)
+            self.assertEqual(report["pull_requests"], [{"pr": 1}, {"pr": 3}])
+            self.assertFalse(report["merge_authorized"])
+            self.assertFalse(report["phase_certified"])
+        with self.assertRaises(ValueError):
+            drift_report("r9327/Dof-Atlas", api=lambda *a, **kw: {"bad": True})
+
+
 if __name__ == "__main__":
     unittest.main()

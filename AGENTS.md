@@ -31,6 +31,32 @@ Delivery Guard only verifies accounting and declared evidence. Doctor, required
 Phase checks, release proofs, independent review, and real-PC acceptance remain
 separate. A green Delivery Guard result is not a feature/phase certificate.
 
+## Permanent PR numbering and delivery order
+
+Every pull request in this repository, including closed, merged, Draft and
+permanent PRs, has an immutable PR-only serial in its title: `[PR NNN]`
+(minimum three digits, no reset or reuse). GitHub's native issue/PR number
+remains the canonical identifier for links, contracts, scripts and evidence.
+Issues do not consume a PR-only serial. The historical migration assigned
+001–330 in ascending native PR-number order through #431.
+
+Before opening a PR, check existing work and dependencies, and establish the
+logical delivery order. Create new PRs in dependency order where possible.
+Allocate the next serial from the complete PR history (including closed and
+merged PRs), not from the open list or issue counter. Recheck immediately
+after creation; if concurrent creation caused a collision, reconcile only
+the new conflicting allocations in native PR-number order. Never renumber
+historical PRs when priorities change. Retain the original descriptive title.
+
+For active delivery work, append a separate `[L01]`, `[L02]`, etc. after
+the serial, following the current agreed roadmap and actual dependencies.
+Update delivery ranks when the roadmap changes; use `[PERMANENT]` for
+standing diagnostic/sync PRs and `[LEGACY]` for superseded work pending
+review. Small independent housekeeping PRs may omit a delivery rank.
+Do not infer merge permission from a rank, close PRs automatically,
+change native references or bypass Delivery Guard/CI. Keep the existing
+roadmap canonical; no duplicate registry, bot or workflow is required.
+
 ## Universal PR CI cadence (all current and future PRs)
 
 **Finish the entire scoped PR before running its GitHub CI certification.**
@@ -207,6 +233,36 @@ Do not ask for confirmation for normal local development actions.
 Ask before destructive actions, external side effects or major expansion beyond the requested scope.
 
 Avoid unrelated rewrites or cleanup.
+
+
+### Execution continuity (all agents, including GitHub-only sessions)
+
+Treat the requested functional lot as the unit of delivery, not an individual
+tool call, commit or CI status check. Internal coherent micro-lots and focused
+checks remain required by the guardrails; complete them successively within
+the same work session whenever possible. Keep planning proportionate, batch
+independent reads and checks, implement concrete changes promptly, and fix
+in-scope failures before returning control. Do not ask for an intermediate
+"Go" or end a session merely to report progress when safe in-scope work remains.
+
+When CI is running, complete independent in-scope work without changing a
+candidate SHA under certification. If no independent work remains, use a
+supported bounded wait or an authorized continuation mechanism where available;
+do not busy-poll, rerun CI unnecessarily, or claim background execution that
+the environment cannot provide. Resume the same lot from the actual HEAD and
+run ID, not from a new planning cycle. A failed check requires diagnosis and
+an in-scope correction when permitted; a passing check requires the next
+applicable validation or authorized delivery step, not another status-only
+report.
+
+Return a final delivery report only when the requested scope is complete with
+the required evidence, or when a genuine blocker, required approval, or host
+execution limit prevents further useful action. In the latter case, record the
+exact PR, HEAD, run ID (if applicable), remaining checks, and next executable
+action. Distinguish incomplete work from certification. Never bypass Doctor,
+Graphify, Delivery Guard, review, permissions, or manual acceptance requirements
+to maintain continuity. Do not redirect work to another agent merely to avoid
+implementing it when the current agent has the required capabilities.
 
 ---
 
