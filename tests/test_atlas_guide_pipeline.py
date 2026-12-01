@@ -158,8 +158,13 @@ class PipelineSyntheticTests(unittest.TestCase):
         self.assertEqual(card["manual_runtime_metadata"]["source_step"], step)
 
     def test_full_synthetic_candidate_to_installed_package_and_rollback(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from app.modules.encyclopedia.services.guide_progress_service import (
+            GuideProgressService,
+        )
         from app.modules.encyclopedia.services.guide_trusted_source_package import (
-            GuidePackageEntry, GuideTrustedSourcePackage, _json_bytes,
+            GuidePackageBlocked, GuideTrustedSourcePackage, _json_bytes,
         )
         from tools.atlas_guide_package_publisher import (
             prepare_attested_guide_package, install_attested_guide_package,
@@ -181,8 +186,10 @@ class PipelineSyntheticTests(unittest.TestCase):
         certificate = "synthetic-independent-final-certificate"
         expected = (route_id, package_digest, source_digest, HEAD, certificate)
 
+        approved = True
+
         def witness(*args):
-            return args == expected
+            return approved and args == expected
 
         root = Path(self.temp.name)
         prepared = prepare_attested_guide_package(
@@ -197,12 +204,53 @@ class PipelineSyntheticTests(unittest.TestCase):
         )
         self.assertEqual(installed["selected_sha256"], package_digest)
         self.assertFalse(installed["runtime_activation"])
-        entry = GuidePackageEntry(**installed["entry"])
-        loader = GuideTrustedSourcePackage(
-            install_root / "generations" / package_digest, {route_id: entry},
+        # Exercise the actual installed generation through the same pinned
+        # registry and lazy composition used by the shared Guide reader.
+        registry = json.dumps({
+            "schema_version": 1, "head_sha": HEAD,
+            "guides": [{
+                "entry": installed["entry"],
+                "summary": {
+                    "title": self.source["guides"][0]["title"],
+                    "category": "dofus", "total_steps": len(route["steps"]),
+                },
+            }],
+        }, sort_keys=True).encode("utf-8")
+        loader = GuideTrustedSourcePackage.from_pinned_registry(
+            install_root / "generations" / package_digest, registry,
+            expected_registry_sha256=hashlib.sha256(registry).hexdigest(),
             build_head_sha=HEAD, witness=witness,
         )
-        self.assertEqual(loader.load_route(route_id), route)
+        progress = GuideProgressService(root / "progress.json")
+        with patch.object(loader, "load_route", side_effect=AssertionError("eager route load")):
+            arguments = loader.encyclopedia_arguments(
+                SimpleNamespace(), SimpleNamespace(), progress,
+            )
+            catalogue = arguments["imported_source_catalog_provider"]()
+        self.assertEqual([(g.id, g.total_steps) for g in catalogue],
+                         [(route_id, len(route["steps"]))])
+        self.assertFalse(loader._loaded)
+        factory = arguments["imported_source_factories"][route_id]
+        with patch.object(loader, "load_route", wraps=loader.load_route) as opened:
+            service = factory()
+        opened.assert_called_once_with(route_id)
+        self.assertEqual(service.route, route)
+        service.set_authorization_guard(arguments["imported_source_authorizer"])
+        self.assertTrue(service.can_write_progress())
+        # Revocation must hide the catalogue entry, block new opens and
+        # prevent writes through a service already holding the route.
+        approved = False
+        self.assertEqual(arguments["imported_source_catalog_provider"](), ())
+        self.assertFalse(service.can_write_progress())
+        service.set_page_checked("character:1", service.cards[0], 0, True)
+        self.assertFalse((root / "progress.json").exists())
+        with self.assertRaises(GuidePackageBlocked):
+            factory()
+        service.retire()
+        # The offline rollback transaction still requires an independent
+        # valid witness for the selected generation.
+        approved = True
+        self.assertFalse(service.can_write_progress())
         restored = rollback_installed_guide_package(
             install_root=install_root, expected_selected=package_digest,
             build_head_sha=HEAD, witness=witness,
@@ -213,6 +261,13 @@ class PipelineSyntheticTests(unittest.TestCase):
             install_root=install_root, build_head_sha=HEAD, witness=witness,
         )["status"], "NO_PACKAGE_INSTALLED")
         self.assertEqual(selected_candidate(self.folder), staged["candidate_sha256"])
+        # The composition owner withdraws approval after rollback. The
+        # immutable generation may remain on disk, but cannot authorize a
+        # reader without that separate live witness.
+        approved = False
+        self.assertEqual(arguments["imported_source_catalog_provider"](), ())
+        with self.assertRaises(GuidePackageBlocked):
+            factory()
         self.assertFalse((root / "progress.json").exists())
 
     def test_pipeline_preview_requires_existing_exact_selection(self):
