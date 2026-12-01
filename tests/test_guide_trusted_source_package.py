@@ -101,6 +101,82 @@ class TrustedSourcePackageTests(unittest.TestCase):
             build_head_sha=TEST_HEAD, witness=self.witness,
         )
 
+    def _registry_document(self, entry):
+        from dataclasses import asdict
+
+        return {
+            "schema_version": 1, "head_sha": TEST_HEAD,
+            "guides": [{
+                "entry": asdict(entry),
+                "summary": {"title": "Guide fictif", "category": "iles", "total_steps": 2},
+            }],
+        }
+
+    def _read_registry(self, document, *, expected=None, witness=None):
+        raw = json.dumps(document, sort_keys=True).encode("utf-8")
+        return GuideTrustedSourcePackage.from_pinned_registry(
+            self.root, raw,
+            expected_registry_sha256=(hashlib.sha256(raw).hexdigest() if expected is None else expected),
+            build_head_sha=TEST_HEAD, witness=self.witness if witness is None else witness,
+        )
+
+    def test_pinned_registry_composes_one_lazy_revocable_source(self):
+        document = self._registry_document(self.write())
+        package = self._read_registry(document)
+        args = package.encyclopedia_arguments(
+            SimpleNamespace(), SimpleNamespace(), self.progress,
+        )
+        self.assertEqual(self.witness_calls, [])
+        self.assertEqual(package._loaded, {})
+        self.assertEqual(tuple(args["imported_source_factories"]), (self.key,))
+        with patch.object(package, "load_route", side_effect=AssertionError("eager load")):
+            visible = args["imported_source_catalog_provider"]()
+        self.assertEqual([(g.id, g.title, g.total_steps) for g in visible],
+                         [(self.key, "Guide fictif", 2)])
+        document["guides"][0]["summary"]["title"] = "Injected title"
+        with self.assertRaisesRegex(GuidePackageBlocked, "pinned registry"):
+            package.catalog_guides({self.key: document["guides"][0]["summary"]})
+        service = args["imported_source_factories"][self.key]()
+        service.set_authorization_guard(args["imported_source_authorizer"])
+        self.assertTrue(service.can_write_progress())
+        self.approved = False
+        self.assertEqual(args["imported_source_catalog_provider"](), ())
+        service.set_page_checked("character:1", service.cards[0], 0, True)
+        self.assertFalse(self.progress_path.exists())
+
+    def test_pinned_registry_rejects_stale_unknown_or_inconsistent_metadata(self):
+        document = self._registry_document(self.write())
+        for invalid in (
+            dict(document, schema_version=True), dict(document, head_sha="b" * 40),
+            dict(document, unexpected=True),
+            dict(document, guides=document["guides"] * 2),
+            dict(document, guides=[dict(document["guides"][0], summary={
+                "title": "Guide", "category": "iles", "total_steps": 2, "raw": [],
+            })]),
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(GuidePackageBlocked):
+                    self._read_registry(invalid)
+        with self.assertRaisesRegex(GuidePackageBlocked, "digest"):
+            self._read_registry(document, expected="0" * 64)
+        with self.assertRaisesRegex(GuidePackageBlocked, "witness"):
+            self._read_registry(document, witness=False)
+        duplicate = b'{"schema_version":1,"schema_version":1}'
+        with self.assertRaises(GuidePackageBlocked):
+            GuideTrustedSourcePackage.from_pinned_registry(
+                self.root, duplicate,
+                expected_registry_sha256=hashlib.sha256(duplicate).hexdigest(),
+                build_head_sha=TEST_HEAD, witness=self.witness,
+            )
+        wrong_count = copy.deepcopy(document)
+        wrong_count["guides"][0]["summary"]["total_steps"] = 3
+        package = self._read_registry(wrong_count)
+        with self.assertRaisesRegex(GuidePackageBlocked, "count differs"):
+            package.load_route(self.key)
+        empty = self._read_registry(dict(document, guides=[]))
+        self.assertEqual(empty.encyclopedia_arguments(None, None, None), {})
+        self.assertFalse(self.progress_path.exists())
+
     def test_trusted_per_guide_gate_registration_and_character_isolation(self):
         # The projected source carries a hard quest prerequisite. Only a
         # separately trusted, guide-specific policy may qualify its character.
@@ -583,7 +659,7 @@ class TrustedSourcePackageTests(unittest.TestCase):
                 build_head_sha=TEST_HEAD, witness=self.witness,
             )
         other = GuidePackageEntry(
-            "source_guide:another-fictional", entry.filename, entry.sha256,
+            "source_guide:another-fictional", entry.filename.upper().removesuffix(".JSON") + ".json", entry.sha256,
             TEST_SOURCE, TEST_HEAD, "receipt",
         )
         with self.assertRaisesRegex(GuidePackageBlocked, "two Guide identities"):

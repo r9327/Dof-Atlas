@@ -188,6 +188,38 @@ def _source_entity_href(node: _Node) -> str:
     return ""
 
 
+def _dofusdb_entity_link(href: str) -> tuple[str, str] | None:
+    """Only the canonical HTTPS DofusDB entity paths carry typed identity."""
+    if not href or any(c.isspace() or ord(c) < 32 for c in href):
+        return None
+    try:
+        parts = urlsplit(href)
+    except ValueError:
+        return None  # General link validation belongs to _runs.
+    if (parts.scheme != "https" or parts.netloc.lower() not in {
+            "dofusdb.fr", "www.dofusdb.fr"
+    }):
+        return None
+    match = re.fullmatch(
+        r"/(?:fr|en)/database/(quest|achievement|item|object|npc|monster)/([0-9]+)/?",
+        parts.path,
+    )
+    if match is None:
+        return None
+    return {"object": "item"}.get(match[1], match[1]), match[2]
+
+
+def _bare_dofusdb_entity_role(node: _Node) -> str | None:
+    """A plain authored entity anchor, not a second copy of a typed tag."""
+    if node.tag != "a" or any(
+        child.attrs.get("data-type") in {"custom-tag", "guide-step"}
+        for child in _desc(node)
+    ):
+        return None
+    linked = _dofusdb_entity_link(node.attrs.get("href", ""))
+    return linked[0] if linked else None
+
+
 def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
     """Prefer the explicit ID, then a matching typed DofusDB link.
 
@@ -201,27 +233,14 @@ def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
         return int(value)
 
     explicit = bounded(raw_id) if raw_id else None
-    if not href or any(c.isspace() or ord(c) < 32 for c in href):
+    link_identity = _dofusdb_entity_link(href)
+    if link_identity is None:
         return explicit
-    try:
-        parts = urlsplit(href)
-    except ValueError:
-        return explicit  # General link validation belongs to _runs.
-    if (parts.scheme != "https" or parts.netloc.lower() not in {
-            "dofusdb.fr", "www.dofusdb.fr"
-    }):
-        return explicit
-    match = re.fullmatch(
-        r"/(?:fr|en)/database/(quest|achievement|item|object|npc|monster)/([0-9]+)/?",
-        parts.path,
-    )
-    if match is None:
-        return explicit
-    link_role = {"object": "item"}.get(match[1], match[1])
+    link_role, linked_id = link_identity
     expected = {"equipment": "item", "boss": "monster"}.get(role, role)
     if link_role != expected:
         raise SourceCaptureError("conflicting typed entity link role")
-    linked = bounded(match[2])
+    linked = bounded(linked_id)
     if explicit is not None and explicit != linked:
         raise SourceCaptureError("conflicting typed entity link ID")
     return explicit if explicit is not None else linked
@@ -251,7 +270,7 @@ def _runs(node: _Node) -> list[dict[str, Any]]:
 
     def walk(current: _Node, role: str = "plain", href: str | None = None,
              icon: bool = False, entity_id: int | None = None,
-             id_origin: str | None = None) -> None:
+             id_origin: str | None = None, typed_parent: bool = False) -> None:
         if current.tag in {"script", "style", "iframe", "video", "canvas"}:
             raise SourceCaptureError(f"unsupported source element <{current.tag}>")
         raw_style = current.attrs.get("style", "")
@@ -311,6 +330,15 @@ def _runs(node: _Node) -> list[dict[str, Any]]:
                         or parts.username or parts.password):
                     raise SourceCaptureError(f"unsupported source link {link!r}")
                 href = link
+                bare_role = _bare_dofusdb_entity_role(current)
+                if (bare_role is not None and not typed_parent
+                        and marker not in {"custom-tag", "guide-step"}
+                        and role not in _ALLOWED_ROLES):
+                    if role != "plain":
+                        raise SourceCaptureError("source color conflicts with typed entity link identity")
+                    role = bare_role
+                    entity_id = _authored_entity_id(role, "", href)
+                    id_origin = None
         if current.tag == "img":
             if not icon and current.attrs.get("alt") not in {
                 *_DECORATIVE_TAG_IMAGE_ALTS,
@@ -326,7 +354,8 @@ def _runs(node: _Node) -> list[dict[str, Any]]:
             if isinstance(child, str):
                 append(child, role, href, entity_id, id_origin)
             else:
-                walk(child, role, href, icon, entity_id, id_origin)
+                walk(child, role, href, icon, entity_id, id_origin,
+                     typed_parent or marker in {"custom-tag", "guide-step"})
 
     walk(node)
     # HTML indentation is not authored prose: browsers collapse formatting
@@ -633,7 +662,7 @@ def _source_explicit_prerequisites(container: _Node) -> list[dict[str, Any]]:
                 href = urljoin("https://ganymede-app.com", href)
             link = urlsplit(href)
             if (link.scheme != "https" or link.netloc.lower() != "ganymede-app.com"
-                    or not re.match(rf"/guides/{int(guide_id)}(?:/|$)", link.path)):
+                    or not re.fullmatch(rf"/guides/{int(guide_id)}/?", link.path)):
                 raise SourceCaptureError("conflicting or missing typed guide prerequisite link")
             append(
                 {"name": f"Guide à terminer : {title}",
@@ -706,7 +735,7 @@ def _prerequisite_block_indexes(
                     continue
                 title = " ".join(run["text"].split())
                 if any(
-                    re.match(rf"/guides/{guide_id}(?:/|$)", link.path)
+                    re.fullmatch(rf"/guides/{guide_id}/?", link.path)
                     and name == f"Guide à terminer : {title}"
                     for guide_id, name in guide_dependencies
                 ):
@@ -1133,8 +1162,9 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
 
 
 def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any]:
-    role = node.attrs.get("type", "")
-    raw_id = node.attrs.get("dofusdbid", "")
+    role = (node.attrs.get("type", "") if node.attrs.get("data-type") == "custom-tag"
+            else _bare_dofusdb_entity_role(node) or "")
+    raw_id = node.attrs.get("dofusdbid", "") if node.attrs.get("data-type") == "custom-tag" else ""
     name = " ".join(_plain(node).split())
     row = {"role": role, "source_name": name, "entity_id": None}
     if role not in SOURCE_ENTITY_ID_ROLES:
@@ -1198,15 +1228,24 @@ def _check_local_entity(
 
 def _source_entity_nodes(container: _Node):
     """The inventory and strict converter inspect exactly the same entities."""
-    for node in _desc(container):
-        if (node.attrs.get("data-type") != "custom-tag"
-                or node.attrs.get("type") == "position"):
-            continue
-        # The known untyped dungeon glyph is display-only, not an entity.
-        # A supplied dungeon ID or any unsupported role remains visible.
-        if node.attrs.get("type") == "dungeon" and not node.attrs.get("dofusdbid"):
-            continue
-        yield node
+    def visit(parent: _Node, typed_parent: bool = False):
+        for node in parent.children:
+            if not isinstance(node, _Node):
+                continue
+            marker = node.attrs.get("data-type")
+            typed = marker == "custom-tag"
+            if typed:
+                role = node.attrs.get("type")
+                # The known untyped dungeon glyph is display-only. Retain
+                # unsupported types and supplied dungeon IDs as blockers.
+                if (role != "position"
+                        and (role != "dungeon" or node.attrs.get("dofusdbid"))):
+                    yield node
+            elif not typed_parent and _bare_dofusdb_entity_role(node) is not None:
+                yield node
+            yield from visit(node, typed_parent or typed or marker == "guide-step")
+
+    yield from visit(container)
 
 
 def _verify_capture_entities(

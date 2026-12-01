@@ -642,10 +642,33 @@ l'isolation des identités sont couvertes par tests synthétiques.
 Aucune donnée réelle Ganymède n'est déclarée par défaut. Un fournisseur
 de métadonnées non raccordé ou défaillant produit une liste vide.
 
-**Limite :** cette interface de catalogue est prête pour un futur
-installateur certifié, mais son registre de production et son autorité
-indépendante ne sont pas encore disponibles. L'affichage d'une fiche
-fictive dans un test ne constitue pas une certification de guide.
+### Injection du registre épinglé par l'éditeur de confiance
+
+Le propriétaire de composition peut fournir le registre **sans lire de route**
+via `GuideTrustedSourcePackage.from_pinned_registry(root, raw,
+expected_registry_sha256=..., build_head_sha=..., witness=...)`.
+Les octets JSON (256 Kio max., 95 guides max.) contiennent uniquement
+`schema_version: 1`, `head_sha` et une liste `guides` ; chaque entrée associe
+le contrat existant `GuidePackageEntry` sous `entry` à un `summary` (titre,
+catégorie, nombre de fiches, description facultative). Les doublons, champs
+inconnus, versions périmées, empreintes divergentes et alias de fichiers
+Windows sont refusés. À l'ouverture le nombre de fiches doit correspondre
+au registre épinglé.
+
+`EncyclopediaPage(..., **package.encyclopedia_arguments(quest_progress,
+achievement_progress, guide_progress, gate_evaluators=...))` réutilise les
+trois points d'injection existants (catalogue, factories, autorisation).
+Le registre est détaché et immuable ; les routes restent chargées au clic,
+le témoin reste révocable, et un registre vide ne branche rien. Les tests
+synthétiques traversent cette composition jusqu'au lecteur Qt puis à la
+révocation, sans écrire de progression non autorisée.
+
+**Limite :** le digest du registre doit être fourni indépendamment de ses
+octets par l'éditeur de confiance ; il ne remplace jamais le témoin
+indépendant des certificats. Aucun registre réel, clé, reçu de droits,
+autorité de production ni activation dans `main.py` n'est créé par cette
+API. L'éditeur et les preuves natives restent nécessaires avant toute
+certification et livraison.
 
 
 ### Live Cawotte source parser diagnostic (read-only; NOT a certificate)

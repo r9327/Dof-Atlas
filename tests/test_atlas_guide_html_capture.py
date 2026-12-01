@@ -907,6 +907,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
     def test_guide_prerequisite_requires_consistent_typed_identity_and_link(self):
         for guide_id, href in (
             ("3", "/guides/4"), ("3", "/guides/30"),
+            ("3", "/guides/3/../4"),
             ("3", "https://example.org/guides/3"), ("3", ""),
             ("3", "https://ganymede-app.com:8443/guides/3"),
             ("bad", "/guides/3"), ("0", "/guides/0"),
@@ -1463,6 +1464,53 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         )
         runs = extract_saved_html(unrelated)[0]["step"]["actions"][0]["rich_blocks"][0]["runs"]
         self.assertNotIn("entity_id", next(run for run in runs if run["role"] == "quest"))
+
+    def test_plain_dofusdb_links_share_typed_inventory_and_preparation(self):
+        from types import SimpleNamespace
+        from app.modules.encyclopedia.services.guide_shared_route_contract import (
+            project_authorized_guide,
+        )
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
+            global_source_material_rows,
+        )
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé la quête
+        <a href="https://dofusdb.fr/fr/database/quest/44">Quête A</a>.</p>
+        <p>Prévoyez 3 <a href="https://dofusdb.fr/en/database/object/44">Objet A</a>.</p>
+        <p>Donnez <a href="https://dofusdb.fr/fr/database/item/44">
+        <span data-type="custom-tag" type="item" dofusdbid="44">Objet A</span></a>.</p>
+        <p><a href="https://example.org/fr/database/item/44">Lien externe</a></p>
+        </div></article>"""
+        lookups = {
+            "quest": lambda ident: SimpleNamespace(name="Quête A") if ident == 44 else None,
+            "item": lambda ident: SimpleNamespace(name="Objet A") if ident == 44 else None,
+        }
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.manifest["guides"][0].update(pages=["one.html"], expected_steps=1)
+        inventory = inspect_saved_capture(self.manifest, root=self.root, entity_lookups=lookups)
+        checks = inventory["guides"][0]["entity_checks"]
+        self.assertEqual([(row["role"], row["entity_id"], row["status"]) for row in checks],
+                         [("quest", 44, "MATCHED"), ("item", 44, "MATCHED"),
+                          ("item", 44, "MATCHED")])
+        self.assertEqual([row.get("id_origin") for row in checks[:2]],
+                         ["SOURCE_LINK", "SOURCE_LINK"])
+        guide = convert_manifest(self.manifest, root=self.root, entity_lookups=lookups)["guides"][0]
+        step = guide["steps"][0]
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+        self.assertEqual(step["preparation_block_indexes"], [1])
+        self.assertEqual(step["prerequisites"][0]["quest_id"], 44)
+        projected = project_authorized_guide(guide)
+        assert_source_fidelity(guide, projected)
+        rows = global_source_material_rows(projected["steps"])
+        self.assertEqual([(r["item_id"], r["quantity"]) for r in rows], [(44, 3)])
+        blocks = step["actions"][0]["rich_blocks"]
+        self.assertEqual(blocks[3]["runs"][0]["role"], "plain")
+        self.assertNotIn("entity_id", blocks[3]["runs"][0])
+        with self.assertRaisesRegex(SourceCaptureError, "NAME_MISMATCH"):
+            extract_saved_html(page, entity_lookups={
+                **lookups, "quest": lambda _: SimpleNamespace(name="Autre quête"),
+            })
 
     def test_strict_export_resolves_exact_unique_local_name_with_provenance(self):
         from types import SimpleNamespace

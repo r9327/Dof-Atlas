@@ -1180,20 +1180,35 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                     and file_sha == digest and source_sha == TEST_SOURCE
                     and head_sha == TEST_HEAD and receipt == "synthetic-only")
 
-        package = GuideTrustedSourcePackage(
-            root,
-            {key: GuidePackageEntry(
-                key, "fictional-packaged.json", digest,
-                TEST_SOURCE, TEST_HEAD, "synthetic-only",
-            )},
+        from dataclasses import asdict
+        registry = json.dumps({
+            "schema_version": 1, "head_sha": TEST_HEAD,
+            "guides": [{
+                "entry": asdict(GuidePackageEntry(
+                    key, "fictional-packaged.json", digest,
+                    TEST_SOURCE, TEST_HEAD, "synthetic-only",
+                )),
+                "summary": {"title": "Fictional package", "category": "iles", "total_steps": 2},
+            }],
+        }).encode("utf-8")
+        package = GuideTrustedSourcePackage.from_pinned_registry(
+            root, registry, expected_registry_sha256=hashlib.sha256(registry).hexdigest(),
             build_head_sha=TEST_HEAD, witness=witness,
         )
-        self.view._imported_source_factories.update(
-            package.factories(
-                self.quest_progress, self.achievement_progress, self.progress,
-            )
+        arguments = package.encyclopedia_arguments(
+            self.quest_progress, self.achievement_progress, self.progress,
         )
-        self.view._imported_source_authorizer = package.authorize
+        self._close_view()
+        with patch.object(package, "load_route", side_effect=AssertionError("eager route load")):
+            self.view = ManualRouteGuidesView(
+                self.messages.append, provider=self.provider, quest_provider=self.quests,
+                achievement_provider=self.achievements,
+                achievement_progress_service=self.achievement_progress,
+                guide_progress_service=self.progress, quest_progress_path=root / "quest_progress.json",
+                profile_path=root / "profiles.json", client_index_path=root / "clients.json",
+                character_key="character:1", defer_runtime=True, **arguments,
+            )
+        self.view.guide_participant_service = _FakeParticipantService()
         self.assertFalse(package._loaded)
         self.assertFalse(self.progress_path.exists())
 

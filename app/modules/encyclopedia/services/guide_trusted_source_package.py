@@ -11,6 +11,7 @@ import hmac
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
@@ -23,6 +24,13 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import (
 Witness = Callable[[str, str, str, str, str], bool]
 _MAX_ROUTE_BYTES = 16 * 1024 * 1024
 _HASH_CHUNK_BYTES = 256 * 1024
+_MAX_REGISTRY_BYTES = 256 * 1024
+_MAX_GUIDES = 95
+_CATALOG_CATEGORIES = {
+    "dofus": "Dofus", "alignements": "Alignements",
+    "iles": "Îles", "dimensions": "Dimensions",
+    "evenements": "Événements",
+}
 
 
 def trusted_catalog_entries(provider, known_ids):
@@ -33,18 +41,16 @@ def trusted_catalog_entries(provider, known_ids):
     if not callable(provider):
         return ()
     try:
-        listed = tuple(islice(provider(), 96))
-        if len(listed) > 95:
+        listed = tuple(islice(provider(), _MAX_GUIDES + 1))
+        if len(listed) > _MAX_GUIDES:
             return ()
         seen = set()
         for item in listed:
             if (not isinstance(item, Guide) or item.id not in known_ids
                     or item.id in seen or not item.id.startswith("source_guide:")
-                    or item.category not in {
-                        "dofus", "alignements", "iles", "dimensions", "evenements",
-                    }
+                    or item.category not in _CATALOG_CATEGORIES
                     or item.parts or item.sections or item.raw or item.context_entities
-                    or type(item.total_steps) is not int or item.total_steps < 1):
+                    or type(item.total_steps) is not int or not 0 < item.total_steps <= 10000):
                 return ()
             _canonical_source_identifier(item.id.removeprefix("source_guide:"), "source guide ID")
             seen.add(item.id)
@@ -195,6 +201,8 @@ class GuideTrustedSourcePackage:
                 raise GuidePackageBlocked("Redirected package directory")
         if not self.root.is_dir():
             raise GuidePackageBlocked("Trusted package directory missing")
+        if not isinstance(entries, Mapping) or len(entries) > _MAX_GUIDES:
+            raise GuidePackageBlocked("Invalid bounded Guide registry")
         self._entries = dict(entries)
         self._build_head_sha = build_head_sha
         for guide_id, entry in self._entries.items():
@@ -202,11 +210,89 @@ class GuideTrustedSourcePackage:
                 raise GuidePackageBlocked("Entry key and source identity differ")
             if not hmac.compare_digest(entry.head_sha, build_head_sha):
                 raise GuidePackageBlocked("Certificate belongs to a different app HEAD")
-        if len({entry.filename for entry in self._entries.values()}) != len(self._entries):
+        # Windows filenames are case-insensitive.
+        if len({entry.filename.casefold() for entry in self._entries.values()}) != len(self._entries):
             raise GuidePackageBlocked("One packaged file cannot own two Guide identities")
         self._witness = witness
         # Only tiny SHA strings are retained, never all projected guide routes.
         self._loaded: dict[str, tuple[str, str]] = {}
+        self._registry_catalog: Mapping[str, Mapping[str, Any]] | None = None
+
+    @classmethod
+    def from_pinned_registry(
+        cls, root: Path, raw: bytes, *,
+        expected_registry_sha256: str, build_head_sha: str,
+        witness: Witness | None,
+    ) -> GuideTrustedSourcePackage:
+        """Bind an externally pinned metadata registry to the existing loader.
+
+        The trusted composition owner supplies the digest independently of the
+        registry bytes and the revocable per-guide certificate witness. A hash
+        alone never certifies content, and this API never reads a guide route.
+        """
+        if (not isinstance(raw, bytes) or not 0 < len(raw) <= _MAX_REGISTRY_BYTES
+                or not isinstance(expected_registry_sha256, str)
+                or len(expected_registry_sha256) != 64
+                or any(c not in "0123456789abcdef" for c in expected_registry_sha256)
+                or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(),
+                                           expected_registry_sha256)):
+            raise GuidePackageBlocked("Guide registry digest or size mismatch")
+        try:
+            document = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys,
+                                  parse_constant=_reject_constant)
+        except (ValueError, RecursionError) as exc:
+            raise GuidePackageBlocked("Invalid strict Guide registry JSON") from exc
+        if (not isinstance(document, dict)
+                or set(document) != {"schema_version", "head_sha", "guides"}
+                or type(document["schema_version"]) is not int
+                or document["schema_version"] != 1
+                or document["head_sha"] != build_head_sha
+                or not isinstance(document["guides"], list)
+                or len(document["guides"]) > _MAX_GUIDES):
+            raise GuidePackageBlocked("Invalid or stale Guide registry contract")
+        entries: dict[str, GuidePackageEntry] = {}
+        summaries: dict[str, Mapping[str, Any]] = {}
+        for record in document["guides"]:
+            if (not isinstance(record, dict) or set(record) != {"entry", "summary"}
+                    or not isinstance(record["entry"], dict)
+                    or not isinstance(record["summary"], dict)
+                    or not {"title", "category", "total_steps"} <= set(record["summary"])
+                    or set(record["summary"]) - {"title", "category", "total_steps", "description"}):
+                raise GuidePackageBlocked("Invalid Guide registry row")
+            try:
+                entry = GuidePackageEntry(**record["entry"])
+            except (TypeError, GuidePackageBlocked) as exc:
+                raise GuidePackageBlocked("Invalid Guide registry entry") from exc
+            if entry.guide_id in entries:
+                raise GuidePackageBlocked("Duplicate Guide registry identity")
+            entries[entry.guide_id] = entry
+            summaries[entry.guide_id] = MappingProxyType(dict(record["summary"]))
+            cls._catalog_model(entry.guide_id, summaries[entry.guide_id])
+        package = cls(root, entries, build_head_sha=build_head_sha, witness=witness)
+        package._registry_catalog = MappingProxyType(summaries)
+        return package
+
+    def encyclopedia_arguments(
+        self, quest_progress: Any, achievement_progress: Any, guide_progress: Any,
+        *,
+        gate_evaluators: Mapping[str, Callable[[str, dict[str, Any]], bool]] | None = None,
+        zaap_planners: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """One consistent, lazy injection into the existing EncyclopediaPage."""
+        summaries = self._registry_catalog
+        if summaries is None:
+            raise GuidePackageBlocked("Independently pinned Guide registry required")
+        factories = self.factories(
+            quest_progress, achievement_progress, guide_progress,
+            gate_evaluators=gate_evaluators, zaap_planners=zaap_planners,
+        )
+        if not factories:
+            return {}  # No provider or activation for an empty registry.
+        return {
+            "imported_source_factories": factories,
+            "imported_source_authorizer": self.authorize,
+            "imported_source_catalog_provider": lambda: self.catalog_guides(summaries),
+        }
 
     def _attested(self, entry: GuidePackageEntry) -> bool:
         try:
@@ -260,6 +346,9 @@ class GuideTrustedSourcePackage:
                 or not isinstance(route.get("steps"), list)
                 or not route["steps"]):
             raise GuidePackageBlocked("Invalid or mismatched projected Guide route")
+        if (self._registry_catalog is not None
+                and len(route["steps"]) != self._registry_catalog[guide_id]["total_steps"]):
+            raise GuidePackageBlocked("Packaged Guide count differs from pinned registry")
         # Rebuild the canonical reader representation from the exact authored
         # steps embedded in this projected route. A matching file SHA alone
         # cannot prove that the renderer faithfully exposes the source actions:
@@ -344,49 +433,47 @@ class GuideTrustedSourcePackage:
             and self._installed_bytes_match(entry)
         )
 
-    def catalog_guides(self, summaries: Mapping[str, Mapping[str, Any]]) -> tuple[Any, ...]:
-        """Publish only trusted, revocable Home metadata without loading routes.
-
-        The independent application publisher supplies titles and category
-        labels separately from authored JSON. A witnessed package identity is
-        mandatory for every visible card; the route bytes are never read here.
-        """
-        if not isinstance(summaries, Mapping):
-            raise GuidePackageBlocked("Trusted Guide catalogue must be a mapping")
-        categories = {
-            "dofus": "Dofus", "alignements": "Alignements",
-            "iles": "Îles", "dimensions": "Dimensions",
-            "evenements": "Événements",
-        }
+    @staticmethod
+    def _catalog_model(guide_id: str, summary: Mapping[str, Any]) -> Any:
         from app.modules.encyclopedia.models.guide import Guide
         from app.core.text import normalize_key
+
+        if not isinstance(summary, Mapping):
+            raise GuidePackageBlocked("Invalid trusted Guide summary")
+        title = summary.get("title")
+        category = summary.get("category")
+        total = summary.get("total_steps")
+        description = summary.get("description", "")
+        if (not isinstance(title, str) or not title.strip()
+                or len(title) > 180 or not isinstance(category, str)
+                or category not in _CATALOG_CATEGORIES
+                or type(total) is not int or not 0 < total <= 10000
+                or not isinstance(description, str) or len(description) > 600):
+            raise GuidePackageBlocked("Invalid trusted Guide catalogue fields")
+        return Guide(
+            id=guide_id, title=title.strip(), category=category,
+            category_label=_CATALOG_CATEGORIES[category],
+            description=description, total_steps=total,
+            search_text=normalize_key(f"{title} {category} {description}"),
+        )
+
+    def catalog_guides(self, summaries: Mapping[str, Mapping[str, Any]]) -> tuple[Any, ...]:
+        """Publish only trusted, revocable Home metadata without loading routes."""
+        if not isinstance(summaries, Mapping):
+            raise GuidePackageBlocked("Trusted Guide catalogue must be a mapping")
+        if self._registry_catalog is not None and summaries != self._registry_catalog:
+            raise GuidePackageBlocked("Catalogue differs from independently pinned registry")
         guides = []
         for guide_id, summary in summaries.items():
             entry = self._entries.get(guide_id)
-            if entry is None or not isinstance(summary, Mapping):
-                raise GuidePackageBlocked("Unregistered or invalid trusted Guide summary")
-            title = summary.get("title")
-            category = summary.get("category")
-            total = summary.get("total_steps")
-            description = summary.get("description", "")
-            if (not isinstance(title, str) or not title.strip()
-                    or len(title) > 180 or not isinstance(category, str)
-                    or category not in categories
-                    or type(total) is not int or not 0 < total <= 10000
-                    or not isinstance(description, str) or len(description) > 600):
-                raise GuidePackageBlocked("Invalid trusted Guide catalogue fields")
-            if not self._attested(entry):
-                continue
-            guides.append(Guide(
-                id=guide_id, title=title.strip(), category=category,
-                category_label=categories[category],
-                description=description,
-                total_steps=total,
-                search_text=normalize_key(f"{title} {category} {description}"),
-            ))
+            if entry is None:
+                raise GuidePackageBlocked("Unregistered trusted Guide summary")
+            model = self._catalog_model(guide_id, summary)
+            if self._attested(entry):
+                guides.append(model)
         return tuple(sorted(
             guides,
-            key=lambda g: (list(categories).index(g.category), g.title.casefold(), g.id),
+            key=lambda g: (list(_CATALOG_CATEGORIES).index(g.category), g.title.casefold(), g.id),
         ))
 
     def factories(
