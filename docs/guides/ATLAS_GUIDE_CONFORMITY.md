@@ -801,3 +801,7 @@ corruption/révocation, sélection périmée, panne post-pointeur, remplacement
 ambigu et verrou concurrent. Ils qualifient le contrat de code GIMP-004 mais
 ne constituent ni une installation de Cawotte, ni une activation, ni une
 preuve Windows/DOFUS, ni un certificat de guide réel.
+
+### Protection contre la réutilisation d'une source certifiée
+
+Une empreinte SHA-256 de source canonique contient l'identité du guide et ne peut pas représenter deux guides distincts. Le verrou de séquence rejette toute empreinte répétée dans `completed`, même si les reçus sont acceptés par le témoin. Le pipeline rejette également la source courante si son empreinte figure déjà parmi les guides terminés, avant comparaison et toute écriture. Les tests utilisent uniquement des fixtures synthétiques, des empreintes distinctes pour la chaîne positive de 95 guides et un témoin de test. Aucune certification ni autorisation de source réelle n'est déduite.

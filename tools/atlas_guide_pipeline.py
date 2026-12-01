@@ -115,6 +115,8 @@ def stage_checked_candidate(
     if plan.get("next_guide_id") != next_id:
         raise GuidePipelineBlocked("sequencing plan changed during verification")
     _require_pinned_sources()
+    if any(record["source_sha"] == source_digest for record in plan.get("completed", [])):
+        raise GuidePipelineBlocked("source SHA already used by a completed guide")
     guides = authorized_source.get("guides")
     if not isinstance(guides, list) or len(guides) != 1:
         raise GuidePipelineBlocked("one and only one guide is permitted per transaction")

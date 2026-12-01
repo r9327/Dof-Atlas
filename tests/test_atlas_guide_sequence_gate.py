@@ -16,6 +16,7 @@ OTHER_HEAD = "f" * 40
 SOURCE = "b" * 64
 ZERO = "0" * 64
 ARTIFACT = "c" * 64
+SYNTHETIC_SOURCE_SHAS = tuple(f"{index + 1:064x}" for index in range(95))
 
 
 def receipt(source_sha: str = ZERO, head_sha: str = HEAD) -> dict:
@@ -52,7 +53,7 @@ def plan(next_id: str = "dofus_cawotte", completed: list | None = None) -> dict:
 
 def trusted_fake_verifier(_name: str, digest: str, head: str, source_sha: str) -> bool:
     # This fake is used ONLY in synthetic tests. The standalone CLI never has it.
-    return digest == ARTIFACT and head == HEAD and source_sha in (SOURCE, ZERO)
+    return digest == ARTIFACT and head == HEAD and source_sha in (SOURCE, ZERO, *SYNTHETIC_SOURCE_SHAS)
 
 
 class TestSequenceGateSynthetic(unittest.TestCase):
@@ -154,12 +155,22 @@ class TestSequenceGateSynthetic(unittest.TestCase):
 
     def test_complete_synthetic_chain_is_only_eligible_for_review(self):
         first = record("dofus_cawotte")
-        second = record("synthetic-2", predecessor="dofus_cawotte")
+        second = record("synthetic-2", predecessor="dofus_cawotte",
+                        source_sha=SYNTHETIC_SOURCE_SHAS[1])
         outcome = assess_next(plan("synthetic-3", [first, second]),
                               head_sha=HEAD, verifier=trusted_fake_verifier)
         self.assertTrue(outcome["may_prepare_next"])
         self.assertEqual(outcome["verified_completed_count"], 2)
         self.assertFalse(outcome["certified"])
+
+    def test_source_receipts_cannot_be_replayed_under_another_guide_id(self):
+        first = record("dofus_cawotte")
+        second = record("synthetic-2", predecessor="dofus_cawotte")
+        outcome = assess_next(plan("synthetic-3", [first, second]),
+                              head_sha=HEAD, verifier=trusted_fake_verifier)
+        self.assertFalse(outcome["may_prepare_next"])
+        self.assertIn("completed[1].duplicate_source_sha", outcome["missing_proofs"])
+        self.assertEqual(outcome["verified_completed_count"], 0)
 
     def test_certificate_and_exact_full_coverage_required_before_next(self):
         for mutation in (
@@ -297,7 +308,8 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         for index in range(95):
             guide_id = ("dofus_cawotte" if index == 0 else
                         "dokoko" if index == 1 else f"fictitious-{index:03d}")
-            completed.append(record(guide_id, predecessor=predecessor))
+            completed.append(record(guide_id, predecessor=predecessor,
+                                    source_sha=SYNTHETIC_SOURCE_SHAS[index]))
             predecessor = guide_id
         request = plan("fictitious-096", completed)
         outcome = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)

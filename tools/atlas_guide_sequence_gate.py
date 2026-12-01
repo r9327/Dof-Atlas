@@ -178,6 +178,7 @@ def assess_next(
         _PHASE0, plan.get("phase0"), head_sha, _ZERO_SOURCE, verifier, "phase0"
     ))
     seen: set[str] = set()
+    seen_source_shas: set[str] = set()
     prior = ""
     if len(completed) > 95:
         failures.append("sequence.exceeds_inventory")
@@ -208,6 +209,10 @@ def assess_next(
         if not _sha(source_sha):
             failures.append(f"{label}.missing_source_sha")
             source_sha = ""
+        elif source_sha in seen_source_shas:
+            failures.append(f"{label}.duplicate_source_sha")
+        else:
+            seen_source_shas.add(source_sha)
         if (
             type(record.get("total_steps")) is not int
             or record["total_steps"] <= 0

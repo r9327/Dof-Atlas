@@ -989,7 +989,17 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                             "You have to cross the room.",
                             "You will need to activate the lever.",
                             "You must first talk to the guard.",
-                            "Continue through the door."):
+                            "Continue through the door.",
+                            "Empruntez le passage.",
+                            "Franchissez la porte.",
+                            "Poursuivez vers la salle.",
+                            "Il faudra ouvrir le coffre.",
+                            "Vous devez maintenant ouvrir le coffre.",
+                            "You must now open the chest.",
+                            "Head to the next room.",
+                            "Walk to the next room.",
+                            "2 Objet, puis continuez vers la salle.",
+                            "2 Objet, puis empruntez le passage."):
             with self.subTest(instruction=instruction):
                 page = (
                     '<article id="step-1"><h2>Step 1 [1,1]</h2>'
@@ -1004,7 +1014,11 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
 
     def test_material_modal_actions_and_context_preserve_section_placement(self):
         for instruction in ("Vous devez ouvrir le coffre.",
-                            "You must first talk to the guard."):
+                            "You must first talk to the guard.",
+                            "Vous devez maintenant ouvrir le coffre.",
+                            "You must now open the chest.",
+                            "Empruntez le passage.",
+                            "Continuez vers la salle."):
             with self.subTest(instruction=instruction):
                 page = (
                     '<article id="step-1"><h2>Step 1 [1,1]</h2>'

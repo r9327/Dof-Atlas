@@ -864,6 +864,35 @@ class PipelineSyntheticTests(unittest.TestCase):
             self._run(authorized_source=source)
         self.assertFalse(self.folder.exists())
 
+    def test_current_source_digest_cannot_replay_completed_guide(self):
+        next_id = "synthetic-second"
+        for document in (self.source, self.ref, self.before, self.after):
+            document["guides"][0]["guide_id"] = next_id
+        digest = hashlib.sha256(json.dumps(
+            self.source, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest()
+        doc = synthetic_plan()
+        doc["next_guide_id"] = next_id
+        doc["completed"] = [{
+            "guide_id": PILOT, "predecessor_id": "", "head_sha": HEAD,
+            "source_sha": digest, "total_steps": 1, "certified_steps": 1,
+            "total_actions": 1, "certified_actions": 1,
+            "blocking_issues": 0, "unverified_issues": 0,
+            "certification_status": "CERTIFIED",
+            "receipts": {name: dict(receipt(), source_sha=digest)
+                         for name in _PER_GUIDE},
+        }]
+
+        def host(name, artifact, head, source):
+            return (fake_trusted_host(name, artifact, head, source)
+                    or (head == HEAD and artifact == ARTIFACT and source == digest))
+
+        self.assertTrue(assess_next(doc, head_sha=HEAD, verifier=host)["may_prepare_next"])
+        with self.assertRaisesRegex(GuidePipelineBlocked, "source SHA already used"):
+            self._run(plan=doc, verifier=host)
+        self.assertFalse(self.folder.exists())
+
     def test_bad_predecessor_evidence_cannot_unlock_another_guide(self):
         doc = synthetic_plan()
         doc["next_guide_id"] = "synthetic-second"

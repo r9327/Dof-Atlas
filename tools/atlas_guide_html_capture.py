@@ -817,21 +817,21 @@ _SOURCE_MATERIALS_END = re.compile(
 # including an item action embedded after an otherwise valid material row.
 _ROUTE_ACTION = re.compile(
     r"(?:^|[\n.;:!?,]\s*|\b(?:puis|ensuite|then|afterwards)\s+)"
-    r"\s*(?:(?:vous (?:devez|devrez)|il faut)\s+(?:d['’]abord\s+)?"
+    r"\s*(?:(?:vous (?:devez|devrez)|il (?:faut|faudra))\s+(?:(?:d['’]abord|maintenant)\s+)?"
     r"(?:parler|combattre|affronter|tuer|vaincre|utiliser|donner|remettre|"
     r"[eé]quiper|r[eé]cup[eé]rer|ramasser|obtenir|r[eé]colter|cliquer|ouvrir|"
     r"activer|placer|[eé]changer|interagir|traverser|entrer|sortir|"
     r"vous rendre|aller|lancer|accepter|valider|commencer|inspecter|examiner|"
-    r"retourner|revenir|suivre|monter|descendre|terminer|continuer)|"
+    r"retourner|revenir|suivre|monter|descendre|terminer|continuer|emprunter|franchir|poursuivre)|"
     r"parlez|combattez|affrontez|tuez|vainquez|utilisez|donnez|remettez|"
     r"[eé]quipez|r[eé]cup[eé]rez|ramassez|obtenez|r[eé]coltez|cliquez|ouvrez|"
     r"activez|placez|[eé]changez|interagissez|traversez|entrez|sortez|"
     r"rendez[- ]vous|allez|lancez|acceptez|validez|commencez|"
-    r"inspectez|examinez|retournez|revenez|suivez|montez|descendez|terminez|"
-    r"(?:(?:you (?:must|need to|have to|will need to)\s+)(?:first\s+)?)?"
+    r"inspectez|examinez|retournez|revenez|suivez|montez|descendez|terminez|continuez|empruntez|franchissez|poursuivez|"
+    r"(?:(?:you (?:must|need to|have to|will need to)\s+)(?:(?:first|now)\s+)?)?"
     r"(?:talk|fight|defeat|use|give|equip|collect|pick up|open|activate|"
     r"interact|go|start|accept|inspect|examine|return|follow|complete|finish|"
-    r"enter|leave|exit|cross|click|continue))\b", re.I,
+    r"enter|leave|exit|cross|click|continue|head to|walk to))\b", re.I,
 )
 _SOURCE_GROUP_GATE = re.compile(
     r"^\s*(pr[eé]voyez l['’]aide de\s+([1-9]\d*)\s+personnages)"

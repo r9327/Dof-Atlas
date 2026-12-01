@@ -691,3 +691,7 @@ public source shape. Rights/licensing, version selection (2205 English vs
 and Windows/DOFUS validation remain independent gates. A FAILED job
 identifies a real parser/source incompatibility; fix its cause rather than
 lowering source fidelity checks or certifying the 191 summaries.
+
+### Déplacements explicites dans une liste de préparation
+
+Les variantes impératives de déplacement et de continuation (FR/EN), ainsi que les injonctions modales explicites avec « maintenant » / « now » et « il faudra », conservent les instructions dans la route, y compris après un objet typé ou une transition. Les notes de préparation sans action restent conservées. Aucun texte source ni quantité n'est réécrit.
