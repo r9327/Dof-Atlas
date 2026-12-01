@@ -42,6 +42,26 @@ class ExplainCertificationScopeTests(unittest.TestCase):
         self.assertEqual(a["tests"][0]["action"], "DEFER_TO_FULL")
         self.assertIn("CRITICAL_POLICY_CHANGE", a["tests"][0]["reason"])
 
+    def test_current_repository_scale_preserves_detail(self):
+        for i in range(721):
+            (self.root / "tests" / f"test_extra_{i:04d}.py").touch()
+        a = explain_selection(self.root, {
+            "status": "READY_TO_RUN_SCOPED",
+            "profile": "FAST",
+            "test_modules": ["tests.test_one"],
+        })
+        self.assertEqual(a["status"], "ADVISORY_NO_FULL_WAIVER")
+        self.assertEqual(a["inventory_count"], 724)
+        self.assertEqual(a["selected_count"], 1)
+        self.assertEqual(a["deferred_count"], 723)
+        self.assertEqual(len(a["tests"]), 724)
+        self.assertEqual(
+            [row["test"] for row in a["tests"] if row["action"] == "RUN"],
+            ["tests.test_one"],
+        )
+        self.assertFalse(a["full_suite_waived"])
+        self.assertFalse(a["all_exclusions_proven_safe"])
+
     def test_injected_missing_selected_test_fails_closed(self):
         a = explain_selection(self.root, {
             "profile": "FAST", "test_modules": ["tests.test_nonexistent"]
