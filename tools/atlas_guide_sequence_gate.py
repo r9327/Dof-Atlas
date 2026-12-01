@@ -239,11 +239,10 @@ def assess_next(
             failures.append("pilot.cawotte_source_unavailability_not_proven")
     if not completed and next_id not in {_PILOT, _FALLBACK}:
         failures.append("pilot.cawotte_must_be_first")
-    if completed and not failures:
-        if len(completed) >= 95:
-            failures.append("sequence.inventory_already_complete")
-        if next_id in {_PILOT, _FALLBACK} and next_id not in seen:
-            failures.append("sequence.cannot_restart_pilot")
+    # The pilot restriction applies only to the first guide. Once certified,
+    # the unused pilot alternative is an ordinary, still unprocessed guide.
+    if completed and not failures and len(completed) >= 95:
+        failures.append("sequence.inventory_already_complete")
     if _plan_snapshot(plan) != original_plan:
         failures.append("sequence.plan_mutated_during_attestation")
     allowed = not failures

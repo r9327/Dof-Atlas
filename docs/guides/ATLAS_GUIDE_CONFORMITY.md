@@ -308,8 +308,10 @@ sans activation de route ni modification de la progression.
 `tools.atlas_guide_sequence_gate.assess_next` est le seul propriétaire
 de la règle chronologique : Doctor/Graphify/tests/UI/Windows/perf et
 outils d'abord ; **Cawotte seul** comme pilote (Dokoko uniquement si
-l'indisponibilité de Cawotte est elle-même attestée) ; pour chaque guide
-suivant, chaque preuve du précédent doit être **PASS et vérifiée
+l'indisponibilité de Cawotte est elle-même attestée). Après certification
+intégrale du premier guide, l'autre candidat pilote redevient un guide ordinaire
+non traité ; aucun doublon ni remplacement d'un pilote en échec n'est autorisé.
+Pour chaque guide suivant, chaque preuve du précédent doit être **PASS et vérifiée
 indépendamment** au SHA source+code exact, avec couverture positive
 des étapes et actions et aucune anomalie bloquante ou non vérifiée.
 Le verrou exige en plus `certification_status=CERTIFIED`, un reçu

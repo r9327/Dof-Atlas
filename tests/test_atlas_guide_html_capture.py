@@ -1592,6 +1592,44 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(SourceCaptureError, "conflicting typed entity link ID"):
             extract_saved_html(conflicting)
 
+    def test_partial_typed_links_validate_explicit_and_local_identity(self):
+        from types import SimpleNamespace
+
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content"><p>
+        <span data-type="custom-tag" type="quest" dofusdbid="828">
+        <a href="https://dofusdb.fr/fr/database/quest/827">Quête</a> A</span>.
+        </p></div></article>"""
+        self.manifest["guides"][0].update(pages=["one.html"], expected_steps=1)
+        lookups = {"quest": lambda _: SimpleNamespace(name="Quête A")}
+
+        def inventory(html, providers):
+            (self.root / "one.html").write_text(html, encoding="utf-8")
+            return inspect_saved_capture(self.manifest, root=self.root,
+                                         entity_lookups=providers)["guides"][0]["entity_checks"][0]
+
+        for conflicting in (page, page.replace("database/quest/", "database/monster/")):
+            with self.subTest(conflicting=conflicting):
+                self.assertEqual(inventory(conflicting, lookups)["status"], "CONFLICTING_LINK")
+                with self.assertRaisesRegex(SourceCaptureError, "conflicting typed entity"):
+                    extract_saved_html(conflicting)
+
+        matching = page.replace('dofusdbid="828"', 'dofusdbid="827"')
+        self.assertEqual(inventory(matching, lookups)["status"], "MATCHED")
+        convert_manifest(self.manifest, root=self.root, entity_lookups=lookups)
+        partial = page.replace(' dofusdbid="828"', "")
+        for candidate in (827, 828):
+            providers = {**lookups, "quest:name": lambda _: (candidate,)}
+            row = inventory(partial, providers)
+            if candidate == 827:
+                self.assertEqual(row["status"], "NAME_CANDIDATE")
+                self.assertIsNone(row["entity_id"])
+                convert_manifest(self.manifest, root=self.root, entity_lookups=providers)
+            else:
+                self.assertEqual(row["status"], "CONFLICTING_LINK")
+                with self.assertRaisesRegex(SourceCaptureError, "CONFLICTING_LINK"):
+                    convert_manifest(self.manifest, root=self.root, entity_lookups=providers)
+
     def test_conflicting_source_link_is_blocked_and_unrelated_url_is_not_an_id(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
         <div class="guide-content"><p>

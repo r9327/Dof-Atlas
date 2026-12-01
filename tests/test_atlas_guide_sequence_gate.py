@@ -128,6 +128,21 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         eligible = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)
         self.assertTrue(eligible["may_prepare_next"])
 
+    def test_unused_pilot_alternative_is_a_normal_subsequent_guide(self):
+        for first, following in (("dofus_cawotte", "dokoko"),
+                                 ("dokoko", "dofus_cawotte")):
+            with self.subTest(first=first):
+                request = plan(following, [record(first)])
+                if first == "dokoko":
+                    request["fallback_evidence"] = receipt()
+                outcome = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)
+                self.assertTrue(outcome["may_prepare_next"])
+                self.assertEqual(outcome["verified_completed_count"], 1)
+                self.assertFalse(outcome["certified"])
+                request["completed"][0]["receipts"].pop("independent_human_comparison")
+                blocked = assess_next(request, head_sha=HEAD, verifier=trusted_fake_verifier)
+                self.assertFalse(blocked["may_prepare_next"])
+
     def test_unverified_previous_guide_blocks_the_next(self):
         request = plan("synthetic-next", [record("dofus_cawotte")])
         request["completed"][0]["receipts"].pop("independent_human_comparison")
@@ -280,7 +295,8 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         completed = []
         predecessor = ""
         for index in range(95):
-            guide_id = "dofus_cawotte" if index == 0 else f"fictitious-{index:03d}"
+            guide_id = ("dofus_cawotte" if index == 0 else
+                        "dokoko" if index == 1 else f"fictitious-{index:03d}")
             completed.append(record(guide_id, predecessor=predecessor))
             predecessor = guide_id
         request = plan("fictitious-096", completed)

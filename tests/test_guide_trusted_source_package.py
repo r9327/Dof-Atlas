@@ -556,6 +556,11 @@ class TrustedSourcePackageTests(unittest.TestCase):
                 self.root, {self.key: entry},
                 build_head_sha="b" * 40, witness=self.witness,
             )
+        with self.assertRaisesRegex(GuidePackageBlocked, "pinned SHA-256"):
+            GuidePackageEntry(
+                self.key, self.file.name, "0" * 64,
+                TEST_SOURCE, TEST_HEAD, "receipt",
+            )
         with self.assertRaisesRegex(GuidePackageBlocked, "source SHA-256"):
             GuidePackageEntry(
                 self.key, self.file.name, entry.sha256,

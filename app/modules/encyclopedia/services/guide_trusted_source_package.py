@@ -162,7 +162,8 @@ class GuidePackageEntry:
                     and device[3] in "0123456789")):
             raise GuidePackageBlocked("Reserved Windows package filename")
         if (not isinstance(self.sha256, str) or len(self.sha256) != 64
-                or any(char not in "0123456789abcdef" for char in self.sha256)):
+                or any(char not in "0123456789abcdef" for char in self.sha256)
+                or self.sha256 == "0" * 64):
             raise GuidePackageBlocked("A lowercase pinned SHA-256 is required")
         if (not isinstance(self.source_sha256, str) or len(self.source_sha256) != 64
                 or any(char not in "0123456789abcdef" for char in self.source_sha256)

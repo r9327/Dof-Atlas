@@ -175,7 +175,10 @@ The ordinary conversion without this flag is unverified. An explicit but incorre
 silently replaced by a name match. If a typed tag has no ID, a matching
 DofusDB HTTPS database URL can supply its authored identity; contradictory
 IDs or entity namespaces block conversion and appear as `CONFLICTING_LINK`
-in the inventory. Unrelated URLs cannot supply IDs. Standalone explicit
+in the inventory. A partial anchor cannot establish an authored ID, but must
+agree with the explicit or independently resolved identity; contradictory partial
+anchors are blocking too. Nested typed entities own their respective links.
+Unrelated URLs cannot supply IDs. Standalone explicit
 quest/achievement prerequisites and bare typed entries in their respective lists are indexed; mixed
 gameplay instructions remain on the original route, as do gameplay verbs
 within a material declaration after a transition. Unmapped typed entities are included as
@@ -481,7 +484,8 @@ une différence bloque la construction du chargeur, avant la lecture du guide.
 Le témoin indépendant reçoit le quintuplet
 `(guide_id, file_sha256, source_sha256, build_head_sha, certificate_ref)`.
 La source, le code et le paquet doivent tous être vérifiés par l'autorité
-externe ; un SHA-256 en lui-même ne prouve aucune autorisation.
+externe ; un SHA-256 en lui-même ne prouve aucune autorisation. Les empreintes
+nulles du paquet, de la source et du code sont refusées dès le registre.
 
 Le lecteur réévalue désormais l'empreinte des octets installés à chaque
 autorisation. Un fichier modifié ou remplacé après son ouverture bloque

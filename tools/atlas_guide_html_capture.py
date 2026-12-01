@@ -246,6 +246,24 @@ def _authored_entity_id(role: str, raw_id: str, href: str = "") -> int | None:
     return explicit if explicit is not None else linked
 
 
+def _validate_typed_child_links(node: _Node, role: str, entity_id: int | None) -> None:
+    """Check partial anchors without using them to establish authored identity."""
+    def anchors(parent: _Node):
+        for child in parent.children:
+            if isinstance(child, str):
+                continue
+            if child.attrs.get("data-type") in {"custom-tag", "guide-step"}:
+                continue  # A separate typed entity owns its own links.
+            if child.tag == "a" and _bare_dofusdb_entity_role(child) is not None:
+                yield child.attrs["href"]
+            yield from anchors(child)
+
+    known = entity_id
+    for link in anchors(node):
+        known = _authored_entity_id(role, str(known) if known is not None else "", link)
+    # A partial link may detect a conflict, but cannot supply an ID to the caller.
+
+
 def _runs(node: _Node) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
 
@@ -317,6 +335,7 @@ def _runs(node: _Node) -> list[dict[str, Any]]:
                     if entity_id is None and current.resolved_entity_id is not None:
                         entity_id = current.resolved_entity_id
                         id_origin = "local_exact_name"
+                    _validate_typed_child_links(current, typed, entity_id)
         if current.tag == "a":
             link = current.attrs.get("href", "")
             if link:
@@ -1218,6 +1237,7 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
                 "source_raw_id": raw_id}
     try:
         entity_id = _authored_entity_id(role, raw_id, _source_entity_href(node))
+        _validate_typed_child_links(node, role, entity_id)
     except SourceCaptureError as exc:
         return {**row, "status": (
             "CONFLICTING_LINK" if "conflicting" in str(exc) else "INVALID_ID"
@@ -1239,6 +1259,12 @@ def _entity_inventory_row(node: _Node, lookups: dict[str, Any]) -> dict[str, Any
             return {**row, "status": "UNKNOWN_NAME"}
         if len(matches) > 1:
             return {**row, "status": "AMBIGUOUS_NAME"}
+        try:
+            _validate_typed_child_links(node, role, matches[0])
+        except SourceCaptureError as exc:
+            return {**row, "status": (
+                "CONFLICTING_LINK" if "conflicting" in str(exc) else "INVALID_ID"
+            ), "source_raw_id": raw_id}
         # A local candidate is not an authored ID. Do not rewrite the original
         # run, downgrade its unresolved status or authorize activation.
         return {**row, "status": "NAME_CANDIDATE",
