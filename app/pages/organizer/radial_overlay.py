@@ -121,6 +121,7 @@ class OrganizerRadialOverlay(QWidget):
         self._hovered: int | None = None
         self._center_hovered = False
         self._start_cursor = QPoint()
+        self._cursor_moved = False
         self._icons: list[QPixmap] = []
         self._atlas_logo: QPixmap | None = None
 
@@ -131,6 +132,7 @@ class OrganizerRadialOverlay(QWidget):
         self._hovered = None
         self._center_hovered = False
         self._start_cursor = QCursor.pos()
+        self._cursor_moved = False
         screen = QGuiApplication.screenAt(self._start_cursor) or QGuiApplication.primaryScreen()
         if screen is None:
             return False
@@ -167,15 +169,15 @@ class OrganizerRadialOverlay(QWidget):
         if not self.isVisible():
             return
         cursor = QCursor.pos()
-        moved = (cursor - self._start_cursor).manhattanLength() >= 9
+        self._cursor_moved |= (cursor - self._start_cursor).manhattanLength() >= 9
         x = cursor.x() - (self.x() + self.width() / 2)
         y = cursor.y() - (self.y() + self.height() / 2)
         distance = math.hypot(x, y)
         selected = (
             selected_slice(x, y, len(self._characters), INNER_RADIUS)
-            if moved and distance <= RADIUS else None
+            if self._cursor_moved and distance <= RADIUS else None
         )
-        center = bool(moved and distance <= INNER_RADIUS)
+        center = self._cursor_moved and distance <= INNER_RADIUS
         if selected != self._hovered or center != self._center_hovered:
             self._hovered = selected
             self._center_hovered = center
