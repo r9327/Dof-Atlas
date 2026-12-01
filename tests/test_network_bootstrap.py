@@ -4,13 +4,17 @@ import json
 import logging
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from shutil import copyfile
 
 from app.modules.encyclopedia.services.quest_progress_service import QuestProgressService
 from app.modules.encyclopedia.services.serialized_achievement_progress_service import (
     AchievementProgressService,
 )
 from app.network.bootstrap import build_windows_network_runtime
+from app.network.character_resolver import CharacterSlotResolver
+from app.network.contracts import DEFAULT_PROTOCOL_MAPPING_DIR
 from app.network.current_protocol_profile import (
     DOFUS_361010_PROFILE,
     dofus_361010_candidate_mapping_payload,
@@ -122,16 +126,17 @@ class NetworkBootstrapTests(unittest.TestCase):
         )
         return path
 
-    def build(self, fingerprint: str):
+    def build(self, fingerprint: str, *, character_resolver=None, achievement_provider=None):
         return build_windows_network_runtime(
             window_handles_provider=lambda: (123,),
             quest_catalog=self.catalog,
-            achievement_provider=EmptyAchievementProvider(),
+            achievement_provider=achievement_provider or EmptyAchievementProvider(),
             mapping_roots=(self.mapping_root,),
             quest_progress_service=self.quest_progress,
             achievement_progress_service=self.achievement_progress,
             build_sha256_provider=lambda: fingerprint,
             logger=self.logger,
+            character_resolver=character_resolver,
         )
 
     def test_network_bootstrap_leaves_success_catalogue_cold(self) -> None:
@@ -210,6 +215,61 @@ class NetworkBootstrapTests(unittest.TestCase):
         self.assertEqual(result.mapping_path, mapping_path)
         self.assertEqual(result.missing_required_events, ())
         self.assertFalse(result.catchup_ready)
+
+    def test_exact_371418_mapping_imports_history_and_routes_confirmed_completion(self) -> None:
+        class AchievementProvider(EmptyAchievementProvider):
+            def get_by_id(self, achievement_id):
+                return object() if achievement_id in {13, 14} else None
+
+        quest = self.catalog.by_id[10]
+        self.catalog = QuestCatalog([quest, replace(quest, id=11), replace(quest, id=12)])
+        mapping = DEFAULT_PROTOCOL_MAPPING_DIR / "dofus-3.7.14.18.json"
+        copyfile(mapping, self.mapping_root / mapping.name)
+        fingerprint = json.loads(mapping.read_text(encoding="utf-8"))["build_sha256"]
+        resolver = CharacterSlotResolver(
+            self.root / "profiles.json", self.root / "clients.json", progress_paths=(),
+        )
+        result = self.build(
+            fingerprint, character_resolver=resolver, achievement_provider=AchievementProvider(),
+        )
+        self.assertTrue(result.ready)
+        self.assertTrue(result.catchup_ready)
+        runtime = result.runtime
+        self.assertIsNotNone(runtime)
+
+        def decode(alias, payload, session="s1", direction="server_to_client"):
+            message = CapturedProtocolMessage(session, f"type.ankama.com/{alias}", payload, direction)
+            return runtime.source.decoder.decode(message)
+
+        def apply(alias, payload, session="s1"):
+            decoded = decode(alias, payload, session)
+            self.assertIsNotNone(decoded)
+            event = runtime.source.normalizer.normalize(decoded)
+            self.assertIsNotNone(event)
+            return runtime.bridge.handle(event)
+
+        alice = b"\x0a\x0d\x0a\x0b\x18\x37\x22\x07\x32\x05Alice"
+        bob = b"\x0a\x0b\x0a\x09\x18\x42\x22\x05\x32\x03Bob"
+        journal = b"\x2a\x04\x08\x03\x10\x0a\x32\x02\x08\x0b\x12\x01\x0c\x18\x37"
+        completion = b"\x08\x0a"
+        self.assertIsNone(decode("ksb", b"\x12\x00"))
+        self.assertIsNone(decode("ibc", completion, direction="client_to_server"))
+        self.assertIsNone(decode("ibc", completion * 2))
+        self.assertIsNone(decode("ica", b"\x2a\x02\x08\x01"))
+        self.assertIsNone(decode("ica", b"\x18\x37"))
+        self.assertIsNone(decode("ibe", completion))
+        self.assertFalse(apply("ibc", completion, "s2").accepted)
+        self.assertFalse(apply("ica", journal).changed)
+        self.assertTrue(apply("ksb", alice).changed)
+        self.assertEqual(self.quest_progress.completed_quest_ids("character:55"), {10, 12})
+        self.assertEqual(self.quest_progress.completed_quest_ids("character:66"), set())
+        self.assertTrue(apply("ksb", bob, "s2").accepted)
+        self.assertTrue(apply("ibc", completion, "s2").changed)
+        self.assertEqual(self.quest_progress.completed_quest_ids("character:66"), {10})
+        self.assertTrue(apply("mdp", b"\x0a\x02\x08\x0d").changed)
+        self.assertIsNone(decode("mdi", b"\x12\x02\x08\x0e"))
+        self.assertTrue(apply("mdi", b"\x1a\x02\x08\x0e", "s2").changed)
+        self.assertEqual(self.build("a" * 64).reason, "mapping_no_exact_match")
 
     def test_mapping_without_character_identity_is_not_production_ready(self) -> None:
         mapping_path = self.write_mapping("a" * 64, include_identity=False)

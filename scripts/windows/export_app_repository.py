@@ -17,6 +17,7 @@ _ESSENTIAL_ASSETS = frozenset({
     "data/images/misc/dofus_atlas.ico",
     "data/local/zaaps.json",
     "data/dofus_atlas_world.db",
+    "data/network/protocol_mappings/dofus-3.7.14.18.json",
 })
 _DATA_ROOTS = ("data/encyclopedia/", "data/cartography/", "data/routes/")
 _DATA_SUFFIXES = frozenset({".json", ".db", ".ini"})
