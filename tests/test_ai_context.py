@@ -148,7 +148,10 @@ class AiContextTests(unittest.TestCase):
         defaults, scopes = _context_map_lists(ROOT / ".ai/context-map.yaml")
         self.assertEqual(
             defaults,
-            ["AGENTS.md", "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md"],
+            [
+                "AGENTS.md", "docs/AI_AGENT_RULES.md",
+                "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md",
+            ],
         )
 
         expected_scopes = {
@@ -359,6 +362,10 @@ class AiContextTests(unittest.TestCase):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)
         self.assertIn("AI_CONTEXT.md", agents)
+        contract = "docs/AI_AGENT_RULES.md"
+        self.assertIn(contract, agents)
+        self.assertIn(contract, ai_context.recommended_context([]))
+        self.assertTrue((ROOT / contract).is_file())
         hook = (ROOT / "tools/git_hook.py").read_text(encoding="utf-8")
         self.assertIn("sync_index", hook)
 

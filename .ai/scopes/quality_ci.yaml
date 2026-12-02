@@ -2,6 +2,9 @@ schema_version: 1
 scope: quality_ci
 kind: shared_infrastructure
 working_set:
+  - AGENTS.md
+  - .ai/context-map.yaml
+  - docs/AI_AGENT_RULES.md
   - ROAD_IA.md
   - docs/AI_READING_P0.md
   - tests/test_ai_context.py

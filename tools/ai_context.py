@@ -184,7 +184,10 @@ def classify_path(path: str) -> str:
 
 def recommended_context(paths: Iterable[str]) -> list[str]:
     domains = {classify_path(path) for path in paths}
-    documents = ["AGENTS.md", "AI_CONTEXT.md", "DEVELOPMENT_GUARDRAILS.md"]
+    documents = [
+        "AGENTS.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+        "DEVELOPMENT_GUARDRAILS.md",
+    ]
     if domains & {"ui", "runtime", "encyclopedia", "guide"}:
         documents.append("PERFORMANCE_GUARDRAILS.md")
     if "guide" in domains:
