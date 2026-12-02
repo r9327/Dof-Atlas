@@ -280,8 +280,8 @@ def _changed_paths(root: Path) -> list[str]:
     return sorted(paths)
 
 
-def _committed_changed_paths(root: Path, base_ref: str) -> list[str]:
-    output = _git(root, "diff", "--name-only", f"{base_ref}...HEAD")
+def _committed_changed_paths(root: Path, base_sha: str, head_sha: str) -> list[str]:
+    output = _git(root, "diff", "--name-only", f"{base_sha}...{head_sha}")
     return [line for line in output.splitlines() if line.strip()]
 
 
@@ -306,19 +306,44 @@ def handoff_payload(
     blockers: Iterable[str] = (),
     next_action: str = "",
 ) -> dict[str, object]:
-    changed_files = _committed_changed_paths(root, base_ref)
+    head_sha = _git(root, "rev-parse", "HEAD")
+    base_sha = _git(root, "rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+    changed_files = _committed_changed_paths(root, base_sha, head_sha)
+    working_tree = _git(root, "status", "--short").splitlines()
     return {
         "branch": _git(root, "branch", "--show-current"),
-        "sha": _git(root, "rev-parse", "HEAD"),
+        "sha": head_sha,
         "base_ref": base_ref,
+        "base_sha": base_sha,
         "objective": objective.strip(),
         "changed_files": changed_files,
-        "working_tree": _git(root, "status", "--short").splitlines(),
+        "working_tree": working_tree,
+        "context_index_current": check_index(root, ref=head_sha),
         "verified": [item for item in verified if item.strip()],
         "tests_run": [item for item in tests_run if item.strip()],
         "blockers": [item for item in blockers if item.strip()],
         "next_action": next_action.strip(),
         "suggested_tests": recommended_tests(root, changed_files),
+    }
+
+
+def compare_handoff(current: dict[str, object], previous: object) -> dict[str, object]:
+    """Compare Git context, without importing evidence from a previous handoff."""
+    reasons = []
+    if not isinstance(previous, dict):
+        reasons.append("PREVIOUS_CONTEXT_UNAVAILABLE")
+    else:
+        for field in ("branch", "sha", "base_sha", "objective", "changed_files"):
+            if field not in previous or previous[field] != current[field]:
+                reasons.append(f"CHANGED_OR_UNKNOWN:{field}")
+        if previous.get("working_tree") != [] or current["working_tree"] != []:
+            reasons.append("CLEAN_WORKTREE_REQUIRED")
+        if previous.get("context_index_current") is not True or current["context_index_current"] is not True:
+            reasons.append("CURRENT_INDEX_REQUIRED")
+    return {
+        "status": "REPLAN_REQUIRED" if reasons else "SAME_CLEAN_GIT_CONTEXT",
+        "reasons": reasons,
+        "previous_evidence_reused": False,
     }
 
 
@@ -328,7 +353,7 @@ def render_handoff(payload: dict[str, object]) -> str:
         "",
         f"- Branch: `{payload['branch']}`",
         f"- SHA: `{payload['sha']}`",
-        f"- Base: `{payload['base_ref']}`",
+        f"- Base: `{payload['base_ref']}` (`{payload.get('base_sha', 'unavailable')}`)",
         f"- Objective: {payload['objective'] or 'not specified'}",
         "",
         "## Changed files",
@@ -360,6 +385,9 @@ def render_handoff(payload: dict[str, object]) -> str:
     suggested_tests = payload["suggested_tests"]
     if suggested_tests:
         lines.extend(["", "## Suggested targeted tests", *[f"- `{item}`" for item in suggested_tests]])
+    if comparison := payload.get("comparison"):
+        lines.extend(["", f"- Previous Git context: `{comparison['status']}`"])
+        lines.extend(f"  - `{reason}`" for reason in comparison["reasons"])
 
     return "\n".join(lines) + "\n"
 
@@ -446,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
     handoff_parser.add_argument("--test", dest="tests_run", action="append", default=[])
     handoff_parser.add_argument("--blocker", action="append", default=[])
     handoff_parser.add_argument("--next", dest="next_action", default="")
+    handoff_parser.add_argument("--against", type=Path, help="Compare Git context with a saved JSON handoff.")
     handoff_parser.add_argument("--json", action="store_true")
 
     args = parser.parse_args(argv)
@@ -516,11 +545,17 @@ def main(argv: list[str] | None = None) -> int:
             blockers=args.blocker,
             next_action=args.next_action,
         )
+        if args.against:
+            try:
+                previous = json.loads(args.against.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                previous = None
+            payload["comparison"] = compare_handoff(payload, previous)
         if args.json:
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             print(render_handoff(payload), end="")
-        return 0
+        return int(payload.get("comparison", {}).get("status") == "REPLAN_REQUIRED")
 
     parser.error(f"unsupported command: {command}")
     return 2

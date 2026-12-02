@@ -366,6 +366,24 @@ class AiContextTests(unittest.TestCase):
         self.assertIn("Run full validation.", rendered)
         self.assertNotIn("full logs", rendered.casefold())
 
+    def test_handoff_comparison_requires_same_clean_git_context(self) -> None:
+        current = {
+            "branch": "feature/example", "sha": "a" * 40, "base_sha": "b" * 40,
+            "objective": "Fix example", "changed_files": ["app/example.py"],
+            "working_tree": [], "context_index_current": True,
+        }
+        same = ai_context.compare_handoff(current, {**current, "verified": ["old proof"]})
+        self.assertEqual(same["status"], "SAME_CLEAN_GIT_CONTEXT")
+        self.assertFalse(same["previous_evidence_reused"])
+        for field, value in (
+            ("sha", "c" * 40), ("base_sha", "c" * 40), ("objective", "New scope"),
+            ("working_tree", [" M AGENTS.md"]), ("context_index_current", False),
+        ):
+            with self.subTest(field=field):
+                drift = ai_context.compare_handoff(current, {**current, field: value})
+                self.assertEqual(drift["status"], "REPLAN_REQUIRED")
+                self.assertFalse(drift["previous_evidence_reused"])
+
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)

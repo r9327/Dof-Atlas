@@ -109,3 +109,11 @@ autoriser l'édition.
 locaux. Le reçu s'interprète avec `exact_sha`, l'état du worktree et le contrat
 d'édition du même rapport. La réception par le fournisseur et la lecture ou
 l'application des règles par l'agent restent à vérifier.
+
+Pour reprendre un lot local, enregistrer le handoff JSON de
+`tools.ai_context handoff --base-ref origin/main --objective "<lot>" --json`.
+À la reprise, utiliser la même commande avec `--against <handoff.json>`.
+Une divergence de SHA, base, branche, objectif, changements de fichiers,
+index ou propreté du worktree exige de replanifier. Un Git identique autorise
+la comparaison des références du lot. Les résultats déclarés dans le fichier
+précédent gardent leur provenance et leur portée.
