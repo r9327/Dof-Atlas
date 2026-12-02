@@ -350,4 +350,3 @@ class CheckpointTreePeakTests(unittest.TestCase):
         self.assertIn('"peak_tree_rss_mb": round(sampler.peak_tree_rss_mb, 2)', source)
         self.assertIn('"checkpoint_tree_peak_rss_mb": checkpoint_peak_mb', source)
         self.assertIn('"checkpoint_exceeds_reported_tree_peak": (', source)
-
