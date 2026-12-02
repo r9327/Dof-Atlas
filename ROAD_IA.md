@@ -1,6 +1,6 @@
 # Dofus Atlas — ROAD IA active
 
-Dernière mise à jour : 2 octobre 2026 (Europe/Paris)
+Dernière mise à jour : 2 décembre 2026 (Europe/Paris)
 
 ## Rôle
 
@@ -64,7 +64,11 @@ jours ; un nouvel SHA invalide toute preuve précédente.
 
 ## Lots actifs
 
-### IA-1 — NEXT — Consolider les candidats d’outillage prouvés
+### IA-P0 — NEXT — Lecture IA compacte et fiable
+
+Priorité indépendante avant les gros lots : [contrat P0](docs/AI_READING_P0.md), issue #446. Cible bootstrap 3 000 caractères, alerte 5 000, obligations intactes, sélection et préflight vérifiés dès le premier ordre. Lots A→B→C/D→E, baseline puis tests A/B et certification finale. IA-1/IA-3 restent conservés et reprennent après ce socle; aucun doublon avec #367. État SPEC_ONLY.
+
+### IA-1 — QUEUED — Consolider les candidats d’outillage prouvés
 
 Objectif : réduire la surface des outils sans supprimer un contrat utile.
 
