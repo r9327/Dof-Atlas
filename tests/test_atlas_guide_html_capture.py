@@ -938,6 +938,36 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
                     convert_manifest(manifest, root=self.root, entity_lookups={})
 
+    def test_simple_conditions_preserve_prose_and_block_complete_export(self):
+        title = "Si et If"
+        link = f'<a href="/guides/3"><span data-type="guide-step" guideid="3">{title}</span></a>'
+        for prefix, condition in (
+            ("Vous devez avoir terminé ", " si vous choisissez cette option."),
+            ("You must have completed ", " if you choose this option."),
+        ):
+            with self.subTest(condition=condition):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2><div class="guide-content">'
+                    f"<p>{prefix}{link}{condition}</p><p>Continuez.</p></div></article>"
+                )
+                step = extract_saved_html(page)[0]["step"]
+                self.assertFalse(step.get("prerequisites"))
+                self.assertFalse(step.get("prerequisite_block_indexes"))
+                runs = step["actions"][0]["rich_blocks"][0]["runs"]
+                self.assertEqual("".join(run["text"] for run in runs), prefix + title + condition)
+                self.assertIn("https://ganymede-app.com/guides/3", [run.get("href") for run in runs])
+
+                direct = extract_saved_html(page.replace(condition, "."))[0]["step"]
+                self.assertEqual([gate["guide_id"] for gate in direct["prerequisites"]], [3])
+                self.assertEqual(direct["prerequisite_block_indexes"], [0])
+
+                (self.root / "one.html").write_text(page, encoding="utf-8")
+                manifest = copy.deepcopy(self.manifest)
+                manifest["complete_single_guide"] = True
+                manifest["guides"][0].update(expected_steps=1, pages=["one.html"])
+                with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
+                    convert_manifest(manifest, root=self.root, entity_lookups={})
+
     def test_checklist_alternatives_do_not_become_individual_prerequisites(self):
         checklist = """
         <ul data-type="taskList">

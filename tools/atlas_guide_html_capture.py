@@ -555,7 +555,7 @@ _PRIOR_GUIDE = re.compile(
     r"|(?:you\s+)?(?:should|must)\s+have\s+completed)\b", re.I
 )
 _CONDITIONAL_PREREQUISITE = re.compile(
-    r"\b(?:ou|or|sauf\s+si|unless|à\s+moins\s+(?:que|de)|seulement\s+si|only\s+if"
+    r"\b(?:ou|or|si|if|unless|à\s+moins\s+(?:que|de)"
     r"|(?:au\s+moins\s+)?un(?:e)?\s+des|(?:at\s+least\s+)?one\s+of)\b", re.I,
 )
 _PRIOR_LISTS = {
