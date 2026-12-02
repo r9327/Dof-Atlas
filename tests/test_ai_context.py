@@ -136,7 +136,7 @@ class AiContextTests(unittest.TestCase):
         roadmap = (ROOT / "ROAD_IA.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(roadmap.splitlines()), 160)
         self.assertEqual(roadmap.count(" — NEXT — "), 1)
-        self.assertIn("### IA-1 — NEXT —", roadmap)
+        self.assertRegex(roadmap, r"(?m)^### IA-[A-Z0-9]+ — NEXT — \S")
         self.assertIn("Maximum 160 lignes", roadmap)
         workflow = (ROOT / ".github/workflows/ai-context-ci.yml").read_text(encoding="utf-8")
         routes = json.loads((ROOT / "tools/atlas_doctor_lib/ci_routes.json").read_text(encoding="utf-8"))

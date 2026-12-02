@@ -46,3 +46,53 @@ Constat initial (volume documentaire, pas prompt mesuré) : AGENTS.md 21 631, AI
 - ROAD_IA.md : P0 NEXT; anciens IA-1/IA-3 conservés, réordonner selon dépendances. #363, #431, #367 restent propriétaires de leur périmètre; intégrer ce socle en priorité, notamment C03/OPTV-037/039/040/043 de #367, sans renuméroter historiques ni annuler leurs obligations. Doctor Atlas reste actif jusqu'à migration ultérieure certifiée vers Holding.
 
 État d'ouverture : plan documentaire uniquement; tests, Doctor, Graphify et certification NOT_RUN.
+
+## Lot A — baseline locale
+
+Mesure sur `ac8861a8883de793f404cbcc128efb660010e554`, un commit devant
+`b83eeb8144311d35d88c78122bd27c7e3b4b1462` et sans retard sur cette base.
+Les tailles proviennent des blobs UTF-8 de ce HEAD. Les caractères incluent les
+espaces et fins de ligne stockés dans Git. Une recommandation de document
+représente une lecture potentielle. L'injection par le fournisseur, les
+enveloppes d'outils, les tokens réels et le délai jusqu'au premier patch utile
+restent à mesurer sur des sessions comparables.
+
+| Entrée | Caractères | Octets UTF-8 |
+|---|---:|---:|
+| AGENTS.md | 21 631 | 21 638 |
+| AI_ENTRYPOINT.md | 6 831 | 6 834 |
+| AI_CONTEXT.md | 7 466 | 7 618 |
+| ZERO_TRUST_RULES.md | 2 430 | 2 434 |
+| DEVELOPMENT_GUARDRAILS.md | 25 655 | 26 369 |
+| GRAPHIFY.md | 6 627 | 6 641 |
+| CLAUDE.md | 936 | 940 |
+| .github/copilot-instructions.md | 1 287 | 1 291 |
+| .cursor/rules/atlas-doctor.mdc | 1 030 | 1 034 |
+| Règles imbriquées app / data / tests / tools | 5 470 | 5 470 |
+
+`tools.ai_context.recommended_context` recommande au minimum AGENTS.md,
+AI_CONTEXT.md et DEVELOPMENT_GUARDRAILS.md, soit 54 752 caractères et
+55 625 octets. L'échantillon initial sert à comparer les mêmes chemins avant
+et après évolution du routeur.
+
+| Scénario | Chemins | Caractères recommandés | Octets |
+|---|---|---:|---:|
+| Correctif ciblé | `app/services/character_order_service.py` | 54 752 | 55 625 |
+| Chantier multi-scope | un fichier Guide sous `app/modules/encyclopedia/views/` et `tests/test_ai_context.py` | 88 552 | 90 261 |
+| Outillage / reprise | `tools/ai_context.py` | 82 189 | 83 718 |
+| Certification | un workflow sous `.github/workflows/` | 82 189 | 83 718 |
+| Feuille de route | `ROAD_IA.md` | 82 189 | 83 718 |
+| Chemin inconnu | `unmapped/example.txt` | 54 752 | 55 625 |
+
+| Obligation | Propriétaire et déclencheur | Consommateur ou preuve à préserver |
+|---|---|---|
+| Autorité, préflight, cadence Draft, revue | AGENTS.md et AI_ENTRYPOINT.md pour le travail non trivial et la reprise de PR | Entrées Claude, Copilot et Cursor. Le protocole Doctor distingue le plan de l'exécution. |
+| Règles permanentes et spécialisées | ZERO_TRUST_RULES.md, DEVELOPMENT_GUARDRAILS.md, AGENTS imbriqués selon le périmètre | `.ai/context-map.yaml` et manifests de scope. `tests.test_ai_context` couvre les chemins de règles référencés. |
+| Structure et preuve exacte | GRAPHIFY.md et AI_ENTRYPOINT.md pour un changement structurel | `agent plan --structural`. `tests.test_atlas_doctor_agent_protocol` et `tests.test_atlas_doctor_graphify`. |
+| Livraison et certification | AGENTS.md, PHASE_CERTIFICATION.md et docs/delivery/DELIVERY_GUARD.md à la fermeture du candidat | `tests.test_ci_delivery_guard`, `tests.test_ci_domain_certification` et preuve CI exacte. |
+| Reprise et métadonnées | `tools.ai_context` pour le handoff et l'index Git | `tests.test_ai_context` et `tests.test_repository_git_hooks`. |
+
+Les trois entrées fournisseurs répètent la lecture de `ai_tool_workflow` et
+les étapes Doctor. Copilot répète en plus la cadence Draft. Ces répétitions
+figurent dans l'inventaire avant tout déplacement. Les preuves de session
+GitHub-only et les mesures A/B restent ouvertes.
