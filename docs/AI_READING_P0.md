@@ -122,3 +122,47 @@ Une divergence de SHA, base, branche, objectif, changements de fichiers,
 index ou propreté du worktree exige de replanifier. Un Git identique autorise
 la comparaison des références du lot. Les résultats déclarés dans le fichier
 précédent gardent leur provenance et leur portée.
+
+## Comparaison locale A/B
+
+Base commune `b83eeb8144311d35d88c78122bd27c7e3b4b1462`.
+Variante A `ac8861a8883de793f404cbcc128efb660010e554`.
+Variante B `a7d8eeb0332fec8b4d95eb770d93c630a4f54243`.
+Mesures Windows sous Python 3.13 à partir de deux worktrees propres, avec
+trois exécutions par variante dans l'ordre AB, BA, AB. La durée inclut le
+démarrage du processus et la production du JSON. Le checkout A contient
+tous les assets et le checkout B utilise le mode sparse. Le graphe d'A se
+construisait pendant les premières mesures. Ces durées sont descriptives.
+
+| Scénario | A | B | Durées A en ms | Durées B en ms | Octets JSON du premier échantillon A → B |
+|---|---|---|---|---|---:|
+| Correctif | REVIEW | READY | 30 799 / 2 313 / 2 363 | 26 450 / 3 397 / 3 421 | 17 371 → 37 503 |
+| Multi-scope | REVIEW | READY | 2 384 / 2 290 / 2 363 | 4 322 / 4 303 / 4 229 | 36 346 → 48 256 |
+| Structure | REVIEW | READY | 3 411 / 3 398 / 3 391 | 3 300 / 3 296 / 3 459 | 17 417 → 30 806 |
+| Politique | REVIEW | READY | 2 826 / 3 198 / 3 179 | 3 287 / 3 152 / 3 130 | 18 166 → 34 967 |
+| Chemin inconnu | REVIEW | REVIEW | 3 150 / 3 158 / 3 170 | 3 171 / 3 200 / 3 179 | 21 454 → 39 862 |
+| Reprise | Handoff seul | Même contexte Git propre | 457 / 456 / 451 | 793 / 783 / 797 | 476 → 1 233 |
+
+Utiliser `py -3.13 -X utf8 -m tools.atlas_doctor agent plan <chemins>
+--base-ref origin/main --json` sur les deux worktrees. Les chemins, dans
+l'ordre des cinq premières lignes, sont
+`app/services/character_order_service.py`,
+`app/services/maps/map_manifest.py` avec `app/ui/components.py`,
+`tools/ai_context.py` avec `--structural`,
+`tools/ci_domain_certification.py`, puis
+`app/services/maps/map_manifest.py` avec `unmapped/example.txt`.
+Pour la reprise, générer le handoff dans A et comparer le handoff enregistré
+dans B avec `--against`, en gardant `--objective AIR-006` et la même base.
+
+Les chemins initiaux `ROAD_IA.md` et `docs/AI_READING_P0.md` étaient sans
+propriétaire local dans A, d'où les REVIEW sur la base de la PR. B affecte
+ces fichiers au périmètre qualité et garde REVIEW pour le chemin inconnu.
+Les six plans structurels ont utilisé un Graphify exact au SHA testé.
+Les règles sélectionnées par les plans d'A figurent toujours dans B.
+
+Le blob Git `AGENTS.md` passe de 21 631 à 1 562 caractères. Son ancienne
+version est conservée à l'identique dans `docs/AI_AGENT_RULES.md` et reste
+obligatoire avant mutation. Les trois entrées fournisseurs passent de
+3 253 à 1 098 caractères au total. Le JSON des plans grandit sur cet
+échantillon. La mesure bout en bout du premier ordre, le cumul réel avant
+premier patch et les tokens des sessions fournisseur restent `NOT_RUN`.

@@ -66,7 +66,10 @@ jours ; un nouvel SHA invalide toute preuve précédente.
 
 ### IA-P0 — NEXT — Lecture IA compacte et fiable
 
-Priorité indépendante avant les gros lots : [contrat P0](docs/AI_READING_P0.md), issue #446. Cible bootstrap 3 000 caractères, alerte 5 000, obligations intactes, sélection et préflight vérifiés dès le premier ordre. Lots A→B→C/D→E, baseline puis tests A/B et certification finale. IA-1/IA-3 restent conservés et reprennent après ce socle; aucun doublon avec #367. État SPEC_ONLY.
+Le [lot P0](docs/AI_READING_P0.md) de l'issue #446 précède IA-1, IA-3
+et l'intégration à #367. Le dépôt dispose du point d'entrée compact, du
+reçu Doctor et de la comparaison des handoffs. La recette fournisseur, les
+mesures d'injection et la certification finale restent ouvertes.
 
 ### IA-1 — QUEUED — Consolider les candidats d’outillage prouvés
 
