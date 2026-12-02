@@ -251,7 +251,6 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         index: int,
         parent=None,
         *,
-        travel_command_callback=None,
         show_header_title: bool = True,
         page_validation_callback=None,
     ) -> None:
@@ -260,7 +259,6 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         self.character_key = character_key
         self.card = card
         self.index = index
-        self.travel_command_callback = travel_command_callback
 
         self._quest_rows = self._canonical_quest_rows()
         self._quest_row_names_by_id = dict(self._quest_rows)
@@ -3430,11 +3428,6 @@ class SharedGuideManualView(GuideUltimeManualView):
                 self.character_key,
                 card,
                 number,
-                travel_command_callback=(
-                    self._launch_travel_command
-                    if callable(self.travel_callback)
-                    else None
-                ),
                 show_header_title=not active and not (
                     card.get("manual_source") is True and "source_step_id" in card
                 ),

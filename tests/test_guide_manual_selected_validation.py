@@ -609,19 +609,21 @@ class ImportedSourceSharedManualUiTests(unittest.TestCase):
 
     def test_classic_coordinate_copies_even_with_macro_callback(self) -> None:
         from PySide6.QtWidgets import QToolButton
-        from app.modules.encyclopedia.views.shared_manual_guide_view import (
-            SharedGuideManualCard,
-        )
 
         with tempfile.TemporaryDirectory() as temp:
             route = project_authorized_guide(self._source())
             service = self._service(Path(temp) / "progress.json", route)
             launches = []
-            sheet = SharedGuideManualCard(
-                service, "character:1", service.cards[0], 0,
-                travel_command_callback=launches.append,
+            view = SharedGuideManualView(
+                service, character_key="character:1",
+                participant_service=_ThreeParticipants(),
+                travel_callback=lambda command, keys: launches.append((command, keys)),
             )
             try:
+                view._show_index(0)
+                QApplication.processEvents()
+                sheet = view.findChild(QFrame, "GuideManualSheet")
+                self.assertIsNotNone(sheet)
                 coordinate = sheet.findChild(QLabel, "GuideManualPositionCopy")
                 zaap = sheet.findChild(QToolButton, "GuideManualZaapShortcut")
                 self.assertIsNotNone(coordinate)
@@ -631,9 +633,13 @@ class ImportedSourceSharedManualUiTests(unittest.TestCase):
                 coordinate.linkActivated.emit("travel-copy:-5,2")
                 self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")
                 self.assertEqual(launches, [])
+                # Positive control: the actual reader has a working explicit
+                # travel callback, but the coordinate click never uses it.
+                self.assertTrue(view._launch_travel_command("/travel -5,2"))
+                self.assertEqual(launches, [("/travel -5,2", ("character:1",))])
             finally:
-                sheet.close()
-                sheet.deleteLater()
+                view.close()
+                view.deleteLater()
                 QApplication.processEvents()
 
     def test_preview_preserves_source_sections_and_clickable_roles(self) -> None:

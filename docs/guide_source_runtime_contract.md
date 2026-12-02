@@ -227,8 +227,9 @@ source JSON after the producer has established rights and provenance.
 - Inline colored runs use the one `app.ui.entity_link_roles` Dev UI palette
   (plain, npc, quest, achievement, position, item, equipment, monster, boss, warning).
   Explicit positive source IDs route monster/boss/Quest/achievement links to the existing
-  Atlas navigator; item/equipment links copy the authored name. Both classic
-  and explicit Zaap coordinates copy only /travel. Unresolved links retain
+  Atlas navigator; item/equipment links copy the authored name. Coordinate
+  links copy only /travel; the shared card has no dispatch callback. Explicit
+  travel controls keep their existing separate dispatch path. Unresolved links retain
   their authored HTTPS destination; the source JSON is never rewritten.
   Returning from a review to Home evicts its source cards, cached pages and
   temporary preparation widgets.
