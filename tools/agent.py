@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from collections import deque
 import json
 import subprocess
 import sys
@@ -414,6 +415,19 @@ def impact_payload(root: Path, paths: Iterable[str]) -> dict[str, Any]:
         dependencies.extend(manifest.get("shared_dependencies", []))
         working_set.extend(manifest.get("working_set", []))
         context_entries.extend(manifest.get("context_entries", []))
+
+    rule_scopes = set(scopes)
+    remaining = deque(dependencies)
+    while remaining:
+        dependency = remaining.popleft()
+        config = context_map["scopes"].get(dependency)
+        if not config or config.get("kind") != "shared_infrastructure":
+            raise AgentConfigError(f"invalid shared rule dependency: {dependency}")
+        if dependency in rule_scopes:
+            continue
+        rule_scopes.add(dependency)
+        rules.extend(config.get("rule_entries", []))
+        remaining.extend(manifests[dependency].get("shared_dependencies", []))
 
     ownership = {
         path: _ownership_detail(context_map, manifests, path)

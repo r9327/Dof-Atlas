@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import ai_context
+from tools import agent, ai_context
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +97,14 @@ def _context_map_lists(path: Path) -> tuple[list[str], dict[str, dict[str, list[
 
 
 class AiContextTests(unittest.TestCase):
+    def test_dependency_rules_do_not_expand_edit_ownership(self) -> None:
+        path = "app/services/maps/example.py"
+        result = agent.impact_payload(ROOT, [path])
+        self.assertIn("PERFORMANCE_GUARDRAILS.md", result["rules"])
+        self.assertEqual(result["scopes"], ["cartography"])
+        self.assertEqual(result["ownership"][path]["primary_scope"], "cartography")
+        self.assertNotIn("app/ui/components.py", result["working_set"])
+
     def test_route_classifies_major_project_areas(self) -> None:
         cases = {
             "app/core/character_identity.py": "core",
