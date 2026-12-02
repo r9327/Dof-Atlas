@@ -2,7 +2,8 @@ from __future__ import annotations
 
 """Compact, stable Atlas Doctor protocol for coding agents."""
 
-from pathlib import Path
+from hashlib import sha256
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Iterable
 
 from .core import git_state
@@ -56,6 +57,45 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
         "graph_status": architecture.get("status", "OPTIONAL"),
         "tests": _unique(plan.get("execution_tests", []), limit=40),
         "rules": _unique(plan.get("rules", []), limit=30),
+    }
+
+
+def _rule_receipt(root: Path, rules: Iterable[str]) -> dict[str, Any]:
+    """Measure the selected local contracts without embedding them in the plan."""
+    root = root.resolve()
+    documents = []
+    unavailable = []
+    for rule in dict.fromkeys(rules):
+        relative = PurePosixPath(rule)
+        if (PureWindowsPath(rule).anchor or "\\" in rule or ":" in rule or ".." in relative.parts
+                or relative.suffix.lower() != ".md"):
+            unavailable.append(rule)
+            continue
+        try:
+            path = (root / relative).resolve()
+            if not path.is_relative_to(root) or not path.is_file():
+                unavailable.append(rule)
+                continue
+            data = path.read_bytes()
+            text = data.decode("utf-8")
+        except (OSError, UnicodeError, RuntimeError):
+            unavailable.append(rule)
+            continue
+        if not text.strip():
+            unavailable.append(rule)
+            continue
+        documents.append({
+            "path": rule, "sha256": sha256(data).hexdigest(),
+            "characters": len(text), "utf8_bytes": len(data),
+        })
+    return {
+        "status": "UNAVAILABLE" if unavailable or not documents else "LOCATED",
+        "documents": documents,
+        "unavailable": unavailable,
+        "selected_characters": sum(item["characters"] for item in documents),
+        "selected_utf8_bytes": sum(item["utf8_bytes"] for item in documents),
+        "provider_injection": "NOT_MEASURED",
+        "agent_read_or_applied": "NOT_VERIFIED",
     }
 
 
@@ -184,6 +224,10 @@ def _envelope(root: Path, *, action: str, paths: list[str], base_ref: str,
     planned = _unique(plan.get("paths", requested))
     checks = _plan_summary(plan)
     next_actions = []
+    receipt = _rule_receipt(root, plan.get("rules", []))
+    if status == "READY" and receipt["status"] != "LOCATED":
+        status = "BLOCKED"
+        next_actions.append("Restore the selected rule files before editing.")
     if checks["graph_required"] and checks["graph_status"] != "PASS":
         next_actions.append("Rebuild and inspect exact-SHA Graphify evidence before structural edits.")
     if status in {"BLOCKED", "FAIL", "REVIEW"}:
@@ -216,6 +260,7 @@ def _envelope(root: Path, *, action: str, paths: list[str], base_ref: str,
             "protected_paths": list(PROTECTED_PATHS),
         },
         "selected_checks": checks,
+        "rule_receipt": receipt,
         "source_evidence": _source_provenance(plan, state, result, checks),
         "guardians": guardian_plan(plan),
         "budgets": {

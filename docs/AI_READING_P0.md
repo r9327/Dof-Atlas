@@ -96,3 +96,16 @@ Les trois entrées fournisseurs répètent la lecture de `ai_tool_workflow` et
 les étapes Doctor. Copilot répète en plus la cadence Draft. Ces répétitions
 figurent dans l'inventaire avant tout déplacement. Les preuves de session
 GitHub-only et les mesures A/B restent ouvertes.
+
+## Reçu local de préflight
+
+Le JSON de `atlas_doctor agent plan` expose `rule_receipt` sur le périmètre
+retenu par Doctor. Les chemins sont dédupliqués. Chaque fichier disponible
+fournit son empreinte SHA-256, sa taille en octets UTF-8 et son nombre de
+caractères. Les règles indisponibles bloquent un plan qui serait prêt à
+autoriser l'édition.
+
+`LOCATED` atteste seulement que Doctor a localisé et mesuré les fichiers
+locaux. Le reçu s'interprète avec `exact_sha`, l'état du worktree et le contrat
+d'édition du même rapport. La réception par le fournisseur et la lecture ou
+l'application des règles par l'agent restent à vérifier.

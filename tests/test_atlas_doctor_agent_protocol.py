@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from unittest import mock
 
@@ -35,6 +37,28 @@ class DoctorAgentProtocolTests(unittest.TestCase):
         self.assertIn("data/local/zaaps.json", result["edit_contract"]["protected_paths"])
         self.assertEqual(result["guardians"]["selected_ids"], ["core", "simplicity"])
         self.assertTrue(result["guardians"]["execution"]["deduplicated"])
+        self.assertEqual(result["rule_receipt"]["status"], "LOCATED")
+        self.assertEqual(result["rule_receipt"]["agent_read_or_applied"], "NOT_VERIFIED")
+
+    def test_rule_receipt_measures_content_and_blocks_unavailable_rules(self):
+        state = {"head": "a" * 40, "dirty": False, "dirty_digest": ""}
+        plan = {**self.plan(), "rules": ["AGENTS.md", "AGENTS.md", "missing.md", "../outside.md"]}
+        data = "Règle\n".encode("utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "AGENTS.md").write_bytes(data)
+            with mock.patch("tools.agent.plan_payload", return_value=plan), mock.patch(
+                "tools.atlas_doctor_lib.agent_protocol.git_state", return_value=state
+            ):
+                result = run_agent_action(root, action="plan", paths=["app/example.py"])
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["exit_code"], 2)
+        receipt = result["rule_receipt"]
+        self.assertEqual(receipt["unavailable"], ["missing.md", "../outside.md"])
+        self.assertEqual(receipt["selected_characters"], 6)
+        self.assertEqual(receipt["selected_utf8_bytes"], 7)
+        self.assertEqual(receipt["documents"][0]["sha256"], sha256(data).hexdigest())
+        self.assertEqual(receipt["provider_injection"], "NOT_MEASURED")
 
     def test_agent_json_preserves_source_lines_without_inventing_corroboration(self):
         state = {"head": "e" * 40, "dirty": False, "dirty_digest": ""}
