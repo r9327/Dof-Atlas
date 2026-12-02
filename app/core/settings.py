@@ -15,6 +15,8 @@ from app.constants import (
     KEY_STOP_SCRIPT_HOTKEY,
     KEY_SCRIPT_SPEED_SCHEMA,
     KEY_NEXT_CHARACTER_HOTKEY,
+    KEY_PREVIOUS_CHARACTER_HOTKEY,
+    KEY_MIRROR_TOGGLE_HOTKEY,
     KEY_RADIAL_ENABLED,
     KEY_RADIAL_HOTKEY,
     KEY_SWITCH_CHARACTER,
@@ -28,6 +30,7 @@ from app.constants import (
     ZAAP_CLICK_Y,
 )
 from app.core.json_store import read_json_resilient
+from app.core.numbers import optional_int
 from app.core.profile_settings import (
     default_profiles,
     parse_zaap_click_position,
@@ -108,6 +111,8 @@ class AtlasSettings:
     zaap_timings: ZaapTimings
     macro_mode: str = "macro"
     next_character_hotkey: str = ""
+    previous_character_hotkey: str = ""
+    mirror_toggle_hotkey: str = ""
     radial_hotkey: str = ""
     radial_enabled: bool = True
 
@@ -177,8 +182,8 @@ def timings_for_speed(speed: str) -> MacroTimings:
             travel_focus_settle_ms=6, activate_min_settle_ms=5,
             activate_retry_ms=8, activate_attempts=5,
             switch_background_pre_click_ms=10, switch_background_post_up_ms=2,
-            auto_group_chat_open_ms=25, auto_group_key_step_ms=8,
-            auto_group_paste_settle_ms=25, auto_group_invite_gap_ms=65,
+            # La cadence chat est fixe pour les quatre profils ; seules
+            # les actions de switch/clic suivent le sélecteur de vitesse.
             movement_key_hold_ms=16,
         )
     if mode == "rapide":
@@ -188,8 +193,7 @@ def timings_for_speed(speed: str) -> MacroTimings:
             travel_focus_settle_ms=10, activate_min_settle_ms=6,
             activate_retry_ms=10, activate_attempts=6,
             switch_background_pre_click_ms=14, switch_background_post_up_ms=3,
-            auto_group_chat_open_ms=35, auto_group_key_step_ms=10,
-            auto_group_paste_settle_ms=35, auto_group_invite_gap_ms=100,
+            # Les temporisations chat héritent du profil Normal fiable.
             movement_key_hold_ms=17,
         )
     if mode == "normal":
@@ -229,10 +233,10 @@ def timings_for_speed(speed: str) -> MacroTimings:
         switch_background_post_up_ms=25,
         switch_humanize_min_ms=4,
         switch_humanize_max_ms=9,
-        auto_group_chat_open_ms=80,
-        auto_group_key_step_ms=20,
-        auto_group_paste_settle_ms=80,
-        auto_group_invite_gap_ms=220,
+        auto_group_chat_open_ms=45,
+        auto_group_key_step_ms=12,
+        auto_group_paste_settle_ms=45,
+        auto_group_invite_gap_ms=140,
         movement_key_hold_ms=30,
     )
 
@@ -242,10 +246,8 @@ def read_json_file(path: Path, default: Any) -> Any:
 
 
 def int_value(value: Any, default: int = 0) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError, OverflowError):
-        return default
+    parsed = optional_int(value)
+    return default if parsed is None else parsed
 
 
 def bool_value(value: Any, default: bool = False) -> bool:
@@ -400,6 +402,12 @@ def load_settings() -> AtlasSettings:
         macro_mode="mirror" if profile.get(KEY_ORGANIZER_MACRO_MODE) == "mirror" else "macro",
         next_character_hotkey=str(
             global_hotkeys.get("next_character_hotkey") or profile.get(KEY_NEXT_CHARACTER_HOTKEY, "")
+        ).strip().upper(),
+        previous_character_hotkey=str(
+            global_hotkeys.get("previous_character_hotkey") or profile.get(KEY_PREVIOUS_CHARACTER_HOTKEY, "")
+        ).strip().upper(),
+        mirror_toggle_hotkey=str(
+            global_hotkeys.get("mirror_toggle_hotkey") or profile.get(KEY_MIRROR_TOGGLE_HOTKEY, "")
         ).strip().upper(),
         radial_hotkey=str(profile.get(KEY_RADIAL_HOTKEY) or "").strip().upper(),
         radial_enabled=profile_bool(profile, KEY_RADIAL_ENABLED, True),

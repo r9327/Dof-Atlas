@@ -34,7 +34,7 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.qt = QApplication.instance() or QApplication([])
 
-    def test_three_cards_and_compact_mode_with_persisted_classic_preferences(self):
+    def test_classic_controls_and_three_panels_preserve_macro_behavior(self):
         import app.pages.organizer_page as organizer
         import app.pages.organizer.character_sessions as sessions
 
@@ -69,10 +69,15 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
                     self.assertEqual(page.radial_select_button.objectName(), "primaryButton")
                     self.assertTrue(page.macro_panel.isAncestorOf(page.macro_mode_button))
                     self.assertTrue(page.macro_panel.isAncestorOf(page.mirror_mode_button))
+                    self.assertEqual(page.mode_switch._selected, 0)
                     self.assertTrue(page.macro_panel.isAncestorOf(page.switch_click))
                     self.assertTrue(page.quick_actions_panel.isAncestorOf(page.switch_fake))
                     self.assertTrue(page.quick_actions_panel.isAncestorOf(page.radial_select_button))
-                    self.assertTrue(page.quick_actions_panel.isAncestorOf(page.script_speed_fast))
+                    self.assertTrue(page.controls_panel.isAncestorOf(page.script_speed_fast))
+                    self.assertTrue(page.quick_actions_panel.isAncestorOf(page.previous_character))
+                    self.assertTrue(page.quick_actions_panel.isAncestorOf(page.next_character))
+                    self.assertFalse(page.macro_panel.isAncestorOf(page.previous_character))
+                    self.assertFalse(page.quick_actions_panel.isAncestorOf(page.stop_script_button))
                     self.assertTrue(page.controls_panel.isAncestorOf(page.reload_runtime_button))
                     self.assertTrue(page.controls_panel.isAncestorOf(page.debug_button))
                     self.assertTrue(page.controls_panel.isAncestorOf(page.stop_script_button))
@@ -80,7 +85,11 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
                     self.assertTrue(page.macro_grid_host.isEnabled())
                     page.mirror_mode_button.click()
                     self.assertEqual(page.profiles[KEY_ORGANIZER_MACRO_MODE], "mirror")
+                    # A selected/disarmed Miroir must still gray out Macro.
                     self.assertFalse(page.macro_grid_host.isEnabled())
+                    self.assertEqual(page.mode_switch._selected, 1)
+                    self.assertFalse(page.switch_click.isEnabled())
+                    self.assertTrue(page.next_character.isEnabled())
                     self.assertTrue(page.stop_script_button.isEnabled())
                     self.assertTrue(page.radial_select_button.isEnabled())
                     on_stop.assert_called_once()
@@ -96,13 +105,98 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
                     page.stop_session_event_watcher()
                     page.deleteLater()
 
+    def test_organizer_zaap_favorites_never_hide_legacy_entries(self):
+        from app.storage import ZaapWidget
+        rows = [
+            {"name": f"Zaap {index}", "label": f"Zaap {index}",
+             "x": index, "y": index}
+            for index in range(1, 10)
+        ]
+        with (
+            patch("app.storage.load_zaap_index", return_value=rows),
+            patch("app.storage.read_zaap_favorites", return_value=[
+                row["name"] for row in rows[:8]
+            ]),
+        ):
+            widget = ZaapWidget(Mock(), compact_favorites=True)
+            try:
+                widget.show()
+                for width in (280, 320, 400, 458, 480, 640, 850):
+                    with self.subTest(width=width):
+                        widget.resize(width, 100)
+                        self.qt.processEvents()
+                        spacing = widget.favorites_layout.horizontalSpacing()
+                        columns = max(
+                            1, (max(0, widget.width() - widget.favorites_label.width()))
+                            // (190 + spacing),
+                        )
+                        self.assertEqual(widget.favorite_capacity(), columns)
+                        self.assertEqual(widget._favorite_columns, columns)
+                        self.assertEqual(len(widget.favorite_buttons), 8)
+                        self.assertGreater(widget.maximumHeight(), 68)
+                        for index, button in enumerate(widget.favorite_buttons):
+                            chip = button.parentWidget()
+                            self.assertLessEqual(
+                                widget.favorites_label.width()
+                                + columns * (chip.maximumWidth() + spacing),
+                                widget.width(),
+                            )
+                            self.assertIs(
+                                widget.favorites_layout.itemAtPosition(
+                                    index // columns, 1 + index % columns
+                                ).widget(),
+                                chip,
+                            )
+                # Legacy favorites all remain visible, but cannot silently
+                # grow past the capacity for new entries.
+                with patch("app.storage.save_zaap_favorites") as save:
+                    widget.toggle_favorite(rows[8])
+                    save.assert_not_called()
+                self.assertEqual(len(widget.favorite_buttons), 8)
+            finally:
+                widget.close()
+                widget.deleteLater()
+
+    def test_organizer_zaap_new_favorites_stop_at_visible_capacity(self):
+        from app.storage import ZaapWidget
+
+        rows = [
+            {"name": f"Zaap {index}", "label": f"Zaap {index}",
+             "x": index, "y": index}
+            for index in range(1, 4)
+        ]
+        status = Mock()
+        with (
+            patch("app.storage.load_zaap_index", return_value=rows),
+            patch("app.storage.read_zaap_favorites", return_value=[]),
+            patch("app.storage.save_zaap_favorites",
+                  side_effect=lambda names, _zaaps: list(names)) as save,
+        ):
+            widget = ZaapWidget(status, compact_favorites=True)
+            try:
+                widget.show()
+                widget.resize(320, 100)
+                self.qt.processEvents()
+                self.assertEqual(widget.favorite_capacity(), 1)
+                widget.toggle_favorite(rows[0])
+                widget.toggle_favorite(rows[1])
+                self.assertEqual(widget.favorite_names, ["Zaap 1"])
+                self.assertEqual(len(widget.favorite_buttons), 1)
+                self.assertEqual(save.call_count, 1)
+                self.assertTrue(any(
+                    "pleine" in call.args[0] for call in status.call_args_list
+                ))
+            finally:
+                widget.close()
+                widget.deleteLater()
+
     def test_mirror_disables_classic_hotkeys_but_keeps_emergency_stop(self):
         actions = build_hotkey_actions(
-            SimpleNamespace(macro_mode="mirror", stop_hotkey="F12"),
+            SimpleNamespace(macro_mode="mirror", stop_hotkey="F12", switch_character_enabled=False),
         )
         self.assertEqual([action.action_id for action in actions], ["stop_script"])
         self.assertEqual(
-            build_hotkey_actions(SimpleNamespace(macro_mode="mirror", stop_hotkey="")),
+            build_hotkey_actions(SimpleNamespace(macro_mode="mirror", stop_hotkey="", switch_character_enabled=False)),
             [],
         )
 
@@ -123,6 +217,9 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
         )
         runtime = Mock()
         runtime.settings = settings
+        # These synthetic scenarios explicitly simulate an armed Miroir.
+        # The actual runtime remains disarmed until user consent.
+        runtime._mirror_armed = True
         runtime.macro_lock.wait.return_value = False
         # The legacy busy-lease scenarios use this Mock as an occupied
         # pointer unless they explicitly opt into the free-pointer path.
@@ -7413,7 +7510,7 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
                                 expected_profile=runtime.settings,
                             )
 
-    def test_mirror_snapshot_is_available_after_old_stop_lease_has_ended(self):
+    def test_mirror_snapshot_waits_for_explicit_resume_after_stop(self):
         from app.core.runtime_state import AtlasRuntime
 
         for count in (2, 4, 6, 8):
@@ -7430,6 +7527,10 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
                 patch("app.macros.mirror_plan.is_dofus_unity_process",
                       return_value=True),
             ):
+                # No automatic re-entry after Stop, even if the previous
+                # macro worker has released its lease.
+                self.assertIsNone(AtlasRuntime._mirror_gesture_targets(runtime))
+                runtime.macro_lock.should_stop.return_value = False
                 self.assertEqual(
                     AtlasRuntime._mirror_gesture_targets(runtime),
                     (source, (source, *slots[:-1])),
@@ -8654,6 +8755,9 @@ class DeferredMirrorPointerTests(unittest.TestCase):
             client_by_handle=lambda h: next((c for c in clients if c.handle == h), None),
         )
         runtime._running = True
+        # These native deferred-delivery fixtures represent a Miroir
+        # explicitly armed by the user, not the unarmed runtime default.
+        runtime._mirror_armed = True
         runtime._switch_click = Mock()
         runtime._switch_click.run_async.return_value = True
         runtime._mirror_input = Mock()

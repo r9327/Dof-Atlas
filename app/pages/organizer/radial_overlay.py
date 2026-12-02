@@ -10,23 +10,45 @@ import ctypes
 import logging
 import math
 import os
+from functools import lru_cache
+from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QPoint, QPointF, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 from shiboken6 import isValid
 
 from app.constants import LOGO_PATH
+from app.core.file_stamp import mtime_size_stamp
 from app.ui.unity_skin import UNITY_PALETTE
 
 from .common import class_icon_path_for_window_name
-from .radial_selection import confirmed_radial_target, selected_slice, sector_layout
+from .radial_selection import (
+    confirmed_radial_target, radial_display_label, selected_slice, sector_layout,
+)
 
 LOG = logging.getLogger(__name__)
 RADIUS = 145
 INNER_RADIUS = 48
 DIAMETER = 2 * (RADIUS + 14)
+RADIAL_ICON_SIZE = 34
+
+
+@lru_cache(maxsize=16)
+def _cached_radial_thumbnail(path: str, _stamp: tuple[int, int]) -> QPixmap:
+    """Cache only 34px thumbnails, never the full source artwork."""
+    source = QPixmap(path)
+    if source.isNull():
+        return source
+    return source.scaled(
+        RADIAL_ICON_SIZE, RADIAL_ICON_SIZE,
+        Qt.IgnoreAspectRatio, Qt.SmoothTransformation,
+    )
+
+
+def _radial_thumbnail(path: str) -> QPixmap:
+    return _cached_radial_thumbnail(path, mtime_size_stamp(Path(path)))
 
 
 def physical_key_held(keys: frozenset[int]) -> bool:
@@ -62,6 +84,28 @@ def escape_pressed() -> bool:
         return False
 
 
+def circular_sector_path(centre: QPointF, start: float, end: float, count: int) -> QPainterPath:
+    """True circular boundary for every wheel cardinality (no polygon chords).
+
+    sector_layout angles follow screen-clockwise radians; Qt uses
+    counterclockwise degrees, hence both angle signs are inverted.
+    """
+    shape = QPainterPath()
+    if count < 1:
+        return shape
+    if count == 1:
+        shape.addEllipse(centre, RADIUS, RADIUS)
+        return shape
+    circle = QRectF(
+        centre.x() - RADIUS, centre.y() - RADIUS, 2 * RADIUS, 2 * RADIUS,
+    )
+    shape.moveTo(centre)
+    shape.lineTo(centre + QPointF(RADIUS * math.cos(start), RADIUS * math.sin(start)))
+    shape.arcTo(circle, -math.degrees(start), -math.degrees(end - start))
+    shape.closeSubpath()
+    return shape
+
+
 class OrganizerRadialOverlay(QWidget):
     def __init__(self) -> None:
         super().__init__(
@@ -77,6 +121,7 @@ class OrganizerRadialOverlay(QWidget):
         self._hovered: int | None = None
         self._center_hovered = False
         self._start_cursor = QPoint()
+        self._cursor_moved = False
         self._icons: list[QPixmap] = []
         self._atlas_logo: QPixmap | None = None
 
@@ -87,6 +132,7 @@ class OrganizerRadialOverlay(QWidget):
         self._hovered = None
         self._center_hovered = False
         self._start_cursor = QCursor.pos()
+        self._cursor_moved = False
         screen = QGuiApplication.screenAt(self._start_cursor) or QGuiApplication.primaryScreen()
         if screen is None:
             return False
@@ -111,9 +157,9 @@ class OrganizerRadialOverlay(QWidget):
         for row in self._characters:
             portrait = str(row.get("portrait_path") or "").strip()
             icon = class_icon_path_for_window_name(str(row.get("nom", "")))
-            image = QPixmap(portrait) if portrait else QPixmap()
+            image = _radial_thumbnail(portrait) if portrait else QPixmap()
             if image.isNull() and icon is not None:
-                image = QPixmap(str(icon))
+                image = _radial_thumbnail(str(icon))
             self._icons.append(image)
         self.show()
         self.update()
@@ -123,15 +169,15 @@ class OrganizerRadialOverlay(QWidget):
         if not self.isVisible():
             return
         cursor = QCursor.pos()
-        moved = (cursor - self._start_cursor).manhattanLength() >= 9
+        self._cursor_moved |= (cursor - self._start_cursor).manhattanLength() >= 9
         x = cursor.x() - (self.x() + self.width() / 2)
         y = cursor.y() - (self.y() + self.height() / 2)
         distance = math.hypot(x, y)
         selected = (
             selected_slice(x, y, len(self._characters), INNER_RADIUS)
-            if moved and distance <= RADIUS else None
+            if self._cursor_moved and distance <= RADIUS else None
         )
-        center = bool(moved and distance <= INNER_RADIUS)
+        center = self._cursor_moved and distance <= INNER_RADIUS
         if selected != self._hovered or center != self._center_hovered:
             self._hovered = selected
             self._center_hovered = center
@@ -158,15 +204,7 @@ class OrganizerRadialOverlay(QWidget):
         centre = QPointF(self.width() / 2, self.height() / 2)
         count = len(self._characters)
         for index, (start, end, label_x, label_y) in enumerate(sector_layout(count, 93)):
-            points = [centre]
-            for step in range(19):
-                angle = start + (end - start) * step / 18
-                points.append(centre + QPointF(RADIUS * math.cos(angle), RADIUS * math.sin(angle)))
-            shape = QPainterPath()
-            shape.moveTo(points[0])
-            for pt in points[1:]:
-                shape.lineTo(pt)
-            shape.closeSubpath()
+            shape = circular_sector_path(centre, start, end, count)
             painter.setPen(QPen(QColor(UNITY_PALETTE["BORDER_STRONG"]), 1.4))
             painter.setBrush(QColor(
                 UNITY_PALETTE["PANEL_ACTIVE"] if index == self._hovered
@@ -183,7 +221,7 @@ class OrganizerRadialOverlay(QWidget):
             font.setPointSize(9)
             font.setBold(index == self._hovered)
             painter.setFont(font)
-            label = str(self._characters[index].get("nom") or "")[:17]
+            label = radial_display_label(self._characters[index])
             painter.drawText(int(x - 55), int(y + 6), 110, 35, Qt.AlignCenter | Qt.TextWordWrap, label)
         painter.setPen(QPen(QColor(
             UNITY_PALETTE["GREEN"] if self._center_hovered
@@ -284,12 +322,14 @@ class OrganizerRadialHoldController:
                 self._down = False
                 if self.overlay.isVisible():
                     self.overlay.track_cursor()
-                    # Close before any session resolution or Windows focus work.
+                    # Read the source focus *before* hiding the wheel:
+                    # Organizer's focus guard compares the live popup's
+                    # originating application with the current foreground.
+                    # Hiding first could mistakenly accept a changed focus.
+                    still_allowed = self.can_open()
                     self.overlay.hide()
-                    # A focus loss between key polls must never refocus a
-                    # Dofus window on release (e.g. Alt+Tab to another app).
                     handle = self.overlay.finish(
-                        self.participants(), cancel=cancelled or not self.can_open()
+                        self.participants(), cancel=cancelled or not still_allowed
                     )
                 else:
                     handle = None

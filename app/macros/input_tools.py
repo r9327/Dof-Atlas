@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes
+import logging
 import os
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from logging import Logger
 from typing import Callable
 
@@ -13,6 +14,7 @@ from app.input.input_state import ATLAS_SYNTHETIC_KEYBOARD_EXTRA_INFO
 
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
 MAPVK_VK_TO_VSC = 0
 EXTENDED_VKS = {
     0x21,  # PageUp
@@ -66,18 +68,20 @@ def _vk(key_name: str) -> int:
     return int(NAMED_KEYS.get(key, 0))
 
 
-def _send_keyboard(vk_code: int, *, up: bool) -> None:
-    if os.name != "nt" or not vk_code:
+def _send_keyboard(vk_code: int, *, up: bool, unicode_unit: int = 0) -> None:
+    if os.name != "nt" or not (vk_code or unicode_unit):
         return
     from app.windows.clicks import INPUT, INPUT_UNION, KEYBDINPUT
 
     _configure_keyboard_api()
     vk = int(vk_code)
     user32 = ctypes.windll.user32
-    scan = int(user32.MapVirtualKeyW(vk, MAPVK_VK_TO_VSC))
-    flags = (KEYEVENTF_KEYUP if up else 0) | (
-        KEYEVENTF_EXTENDEDKEY if vk in EXTENDED_VKS else 0
-    )
+    scan = unicode_unit or int(user32.MapVirtualKeyW(vk, MAPVK_VK_TO_VSC))
+    flags = KEYEVENTF_KEYUP if up else 0
+    if unicode_unit:
+        flags |= KEYEVENTF_UNICODE
+    elif vk in EXTENDED_VKS:
+        flags |= KEYEVENTF_EXTENDEDKEY
     event = INPUT(
         type=1,  # INPUT_KEYBOARD
         union=INPUT_UNION(ki=KEYBDINPUT(
@@ -222,6 +226,14 @@ def release_common_inputs() -> bool:
     return all_released
 
 
+class ClipboardPreflightError(OSError):
+    """Clipboard preparation stopped before modifying any user data."""
+
+
+class UnsupportedClipboardFormatsError(ClipboardPreflightError):
+    """The clipboard was preserved because it contains unsupported formats."""
+
+
 @contextmanager
 def clipboard_text(text: str, logger: Logger):
     if os.name != "nt":
@@ -284,11 +296,13 @@ def clipboard_text(text: str, logger: Logger):
                 try:
                     revision = win32clipboard.GetClipboardSequenceNumber()
                 except Exception as exc:
-                    revision_unavailable = True
-                    raise OSError("Clipboard revision Win32 illisible") from exc
+                    raise ClipboardPreflightError(
+                        "Clipboard revision Win32 indisponible: commande annulee"
+                    ) from exc
                 if type(revision) is not int or revision == 0:
-                    revision_unavailable = True
-                    raise OSError("Clipboard revision Win32 indisponible")
+                    raise ClipboardPreflightError(
+                        "Clipboard revision Win32 indisponible: commande annulee"
+                    )
                 win32clipboard.EmptyClipboard()
                 try:
                     win32clipboard.SetClipboardText(str(text), win32con.CF_UNICODETEXT)
@@ -336,11 +350,16 @@ def clipboard_text(text: str, logger: Logger):
                 win32clipboard.CloseClipboard()
             prepared = True
             break
+        except ClipboardPreflightError:
+            logger.warning("Clipboard conserve: revision Win32 non fiable.")
+            raise
         except Exception as exc:
             if unsupported_formats:
                 # Unsupported formats cannot be recovered by retrying.
                 logger.warning("Clipboard conservé: %s", exc)
-                raise OSError("Clipboard multi-format non restaure: commande annulee") from exc
+                raise UnsupportedClipboardFormatsError(
+                    "Clipboard multi-format non restaure: commande annulee"
+                ) from exc
             if recovery_failed:
                 # Never retry over an already damaged clipboard snapshot:
                 # it would be misread as empty and the backup would be lost.
@@ -404,22 +423,61 @@ def replace_chat_text_with_clipboard(
     key_step_ms: int = 0,
     paste_settle_ms: int = 0,
     should_stop: Callable[[], bool] | None = None,
+    *,
+    direct_text: str = "",
 ) -> bool:
+    """Submit chat keystrokes; report the first failed native stage.
+
+    A successful SendInput is not proof that Unity opened chat or accepted text.
+    """
     if should_stop is not None and should_stop():
         return False
-    press_key("SPACE")
-    if _sleep_ms(chat_open_ms, should_stop):
-        return False
-    press_hotkey("CTRL", "A")
-    if _sleep_ms(key_step_ms, should_stop):
-        return False
-    press_key("DELETE")
-    if _sleep_ms(key_step_ms, should_stop):
-        return False
-    press_hotkey("CTRL", "V")
-    if _sleep_ms(paste_settle_ms, should_stop):
-        return False
-    return True
+    logger = logging.getLogger(__name__)
+    stage = "SPACE"
+    try:
+        if press_key("SPACE") is False:
+            logger.warning("Chat non émis : SPACE refusé (raccourci/Stop/SendInput).")
+            return False
+        logger.debug("Chat SPACE DOWN/UP émis ; ouverture Unity non vérifiée.")
+        stage = "attente après SPACE"
+        if _sleep_ms(chat_open_ms, should_stop):
+            logger.info("Chat interrompu après SPACE : Stop ou contexte modifié.")
+            return False
+        if should_stop is not None and should_stop():
+            return False
+        stage = "CTRL+A"
+        press_hotkey("CTRL", "A")
+        stage = "attente après CTRL+A"
+        if _sleep_ms(key_step_ms, should_stop):
+            return False
+        if should_stop is not None and should_stop():
+            return False
+        stage = "DELETE"
+        if press_key("DELETE") is False:
+            logger.warning("Chat non émis : suppression DELETE refusée.")
+            return False
+        stage = "attente après DELETE"
+        if _sleep_ms(key_step_ms, should_stop):
+            return False
+        if should_stop is not None and should_stop():
+            return False
+        if direct_text:
+            stage = "saisie directe"
+            for character in direct_text:
+                if should_stop is not None and should_stop():
+                    return False
+                _send_keyboard(0, up=False, unicode_unit=ord(character))
+                _send_keyboard(0, up=True, unicode_unit=ord(character))
+        else:
+            stage = "CTRL+V"
+            press_hotkey("CTRL", "V")
+        stage = "attente après insertion"
+        if _sleep_ms(paste_settle_ms, should_stop):
+            return False
+        return True
+    except Exception:
+        logger.exception("Chat : échec d'émission à l'étape %s.", stage)
+        raise
 
 
 def send_chat_command(
@@ -430,13 +488,23 @@ def send_chat_command(
     key_step_ms: int = 0,
     paste_settle_ms: int = 0,
     should_stop: Callable[[], bool] | None = None,
+    *,
+    allow_direct_text: bool = False,
 ) -> bool:
     # Stop is authoritative before touching the system clipboard at all.
     # The later checks remain necessary for a Stop during the paste sequence.
     if should_stop is not None and should_stop():
         logger.info("Commande chat stoppee avant preparation du clipboard.")
         return False
-    with clipboard_text(text, logger) as clipboard_revision:
+    with ExitStack() as stack:
+        direct_text = ""
+        try:
+            clipboard_revision = stack.enter_context(clipboard_text(text, logger))
+        except ClipboardPreflightError:
+            if not allow_direct_text or not text or not all(" " <= char <= "~" for char in text):
+                raise
+            clipboard_revision = None
+            direct_text = text
         # A physical Ctrl+C during chat preparation would replace Atlas'
         # temporary command. Do not paste/submit that unrelated text.
         # Existing callers and injected test contexts without a native
@@ -468,6 +536,7 @@ def send_chat_command(
             key_step_ms=key_step_ms,
             paste_settle_ms=paste_settle_ms,
             should_stop=interrupted,
+            direct_text=direct_text,
         ):
             logger.info("Commande chat stoppee avant validation.")
             return False
@@ -475,11 +544,15 @@ def send_chat_command(
         if interrupted():
             logger.info("Commande chat stoppee avant validation.")
             return False
-        press_key("ENTER")
+        if press_key("ENTER") is False:
+            logger.warning("Commande chat non émise : première validation ENTER refusée.")
+            return False
         if submit_twice:
             if _sleep_ms(key_step_ms, interrupted):
                 return False
             if interrupted():
                 return False
-            press_key("ENTER")
+            if press_key("ENTER") is False:
+                logger.warning("Commande chat partielle : seconde validation ENTER refusée.")
+                return False
     return True

@@ -16,6 +16,8 @@ from app.constants import (
     KEY_SESSION_ORDER,
     KEY_STOP_SCRIPT_HOTKEY,
     KEY_NEXT_CHARACTER_HOTKEY,
+    KEY_PREVIOUS_CHARACTER_HOTKEY,
+    KEY_MIRROR_TOGGLE_HOTKEY,
     KEY_SWITCH_CHARACTER,
     KEY_SWITCH_CLICK,
     KEY_SWITCH_DOUBLE_CLICK,
@@ -24,6 +26,8 @@ from app.constants import (
     NETWORK_CHARACTER_BINDINGS_FILE,
     PROFILE_FILE,
 )
+from app.core.file_stamp import resolved_mtime_size_stamp
+from app.core.character_identity import iter_verified_character_bindings
 from app.quest_catalog import is_generic_dofus_client_name
 from app.services.profile_settings_service import ProfileSettingsService
 from app.storage import (
@@ -44,6 +48,7 @@ from app.validation_log import record_validation
 from .common import (
     RELEASE_RETRY_DELAYS_MS,
     SESSION_SLOT_COUNT,
+    KEY_SESSION_SLOT_ASSIGNMENTS,
     client_slot_hotkey_key,
     dofus_class_key_from_window_name,
     empty_session_slot,
@@ -74,29 +79,14 @@ class CharacterSessionsMixin:
 
     def _verified_character_rows(self) -> tuple[tuple[int, dict[str, Any]], ...]:
         path = self._network_character_bindings_file()
-        try:
-            stat = path.stat()
-            stamp = (str(path.resolve()), int(stat.st_mtime_ns), int(stat.st_size))
-        except OSError:
-            stamp = (str(path.resolve()), 0, 0)
+        stamp = resolved_mtime_size_stamp(path)
         if stamp == getattr(self, "_verified_character_rows_stamp", None):
             return getattr(self, "_verified_character_rows_cache", ())
         payload = read_json(path, {})
-        characters = payload.get("characters", {}) if isinstance(payload, dict) else {}
-        rows: list[tuple[int, dict[str, Any]]] = []
-        for raw_id, row in characters.items() if isinstance(characters, dict) else ():
-            if not str(raw_id).isdigit() or not isinstance(row, dict):
-                continue
-            try:
-                character_id = int(raw_id)
-            except (ValueError, OverflowError):
-                # Unicode digit-like keys and oversized integers must not
-                # interrupt the entire verified identity refresh.
-                continue
-            if character_id <= 0 or str(row.get("source") or "") != "verified_network_identity":
-                continue
-            rows.append((character_id, dict(row)))
-        result = tuple(rows)
+        result = tuple(
+            (ident, dict(row))
+            for ident, row in iter_verified_character_bindings(payload, strict_registry_keys=True)
+        )
         self._verified_character_rows_stamp = stamp
         self._verified_character_rows_cache = result
         return result
@@ -310,9 +300,29 @@ class CharacterSessionsMixin:
                 ),
             )
         )
-        slots = ordered[:SESSION_SLOT_COUNT]
-        while len(slots) < SESSION_SLOT_COUNT:
-            slots.append(empty_session_slot())
+        # Keep logical character order canonical, but restore explicit sparse
+        # Organizer slot choices independently. An ambiguous name cannot claim
+        # a slot; an unknown/offline name leaves the position available.
+        slots = [empty_session_slot() for _ in range(SESSION_SLOT_COUNT)]
+        saved = self.profiles.get(KEY_SESSION_SLOT_ASSIGNMENTS, ())
+        if isinstance(saved, (list, tuple)):
+            for index, token in enumerate(saved[:SESSION_SLOT_COUNT]):
+                key = normalize_key(token) if isinstance(token, str) else ""
+                if not key:
+                    continue
+                matches = [
+                    row for row in ordered
+                    if self.persisted_session_order_key(row) == key
+                ]
+                if len(matches) != 1:
+                    continue
+                slots[index] = matches[0]
+                ordered.remove(matches[0])
+        for row in ordered:
+            index = next((i for i, value in enumerate(slots) if session_is_empty(value)), None)
+            if index is None:
+                break
+            slots[index] = row
         return slots
 
     def session_order_keys(self, session: dict[str, Any]) -> list[str]:
@@ -359,6 +369,28 @@ class CharacterSessionsMixin:
             return
         self.character_order_service.save_labels(order)
         self.profiles[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
+        current_slots = [
+            self.persisted_session_order_key(session) if session_is_detected(session) else ""
+            for session in self.sessions[:SESSION_SLOT_COUNT]
+        ]
+        current_slots += [""] * (SESSION_SLOT_COUNT - len(current_slots))
+        prior = self.profiles.get(KEY_SESSION_SLOT_ASSIGNMENTS, ())
+        active = {key for key in current_slots if key}
+        if isinstance(prior, (list, tuple)):
+            for index, token in enumerate(prior[:SESSION_SLOT_COUNT]):
+                # Preserve positions of disconnected users, but never leave
+                # a ghost of a character that was intentionally moved.
+                key = normalize_key(token) if isinstance(token, str) else ""
+                if not current_slots[index] and key and key not in active:
+                    current_slots[index] = key
+        if not isinstance(prior, (list, tuple)) or list(prior) != current_slots:
+            ProfileSettingsService(self._profile_file()).update_values(
+                {KEY_SESSION_SLOT_ASSIGNMENTS: current_slots},
+                default=default_profiles(),
+            )
+        self.profiles[KEY_SESSION_SLOT_ASSIGNMENTS] = current_slots
+        if hasattr(self, "_profiles_baseline"):
+            self._profiles_baseline[KEY_SESSION_SLOT_ASSIGNMENTS] = current_slots
 
     def primary_session(self) -> dict[str, Any] | None:
         primary = str(self.profiles.get(KEY_PRIMARY_WINDOW, ""))
@@ -570,6 +602,18 @@ class CharacterSessionsMixin:
         else:
             self.status_callback("Raccourcis Python recharges: aucune session Unity detectee.")
 
+    def _has_unique_live_name_class(self, name_key: str, class_key: str) -> bool:
+        """Both identity paths reject ambiguous live windows before binding."""
+        found = False
+        for candidate in self.sessions:
+            if (session_is_detected(candidate)
+                    and normalize_key(clean_auto_group_name(session_name(candidate))) == name_key
+                    and (dofus_class_key_from_window_name(session_name(candidate)) or "") == class_key):
+                if found:
+                    return False
+                found = True
+        return found
+
     def verified_character_token_for_session(self, session: dict[str, Any]) -> str:
         pid = session_pid(session)
         pid_matches: list[str] = []
@@ -578,14 +622,7 @@ class CharacterSessionsMixin:
         class_key = dofus_class_key_from_window_name(session_name(session)) or ""
         # Two live windows with the same displayed name and class cannot both
         # own the same network identity, even if one PID matches an old binding.
-        live_matches = [
-            candidate
-            for candidate in self.sessions
-            if session_is_detected(candidate)
-            and normalize_key(clean_auto_group_name(session_name(candidate))) == name_key
-            and (dofus_class_key_from_window_name(session_name(candidate)) or "") == class_key
-        ]
-        if len(live_matches) != 1:
+        if not self._has_unique_live_name_class(name_key, class_key):
             return ""
         for character_id, row in self._verified_character_rows():
             token = f"character:{character_id}"
@@ -614,14 +651,7 @@ class CharacterSessionsMixin:
         class_key = dofus_class_key_from_window_name(session_name(session)) or ""
         if not name_key or not class_key or is_generic_dofus_client_name(name):
             return ""
-        matches = [
-            candidate
-            for candidate in self.sessions
-            if session_is_detected(candidate)
-            and normalize_key(clean_auto_group_name(session_name(candidate))) == name_key
-            and (dofus_class_key_from_window_name(session_name(candidate)) or "") == class_key
-        ]
-        if len(matches) != 1:
+        if not self._has_unique_live_name_class(name_key, class_key):
             return ""
         return f"name-class:{name_key}:{class_key}"
 
@@ -718,10 +748,30 @@ class CharacterSessionsMixin:
         self.reload_runtime_callback()
         self.status_callback(f"Fenêtre principale : {name}")
 
+    def sync_primary_to_first_slot(self) -> None:
+        """Use the first occupied slot as the master without guessing identities.
+
+        A missing or ambiguous first session disables the mirror primary rather
+        than silently leaving a previously selected favorite in another slot.
+        """
+        first = next(
+            (session for session in self.sessions if not session_is_empty(session)),
+            None,
+        )
+        token = (
+            self.primary_token_for_session(
+                session_name(first), session_hwnd(first), first,
+            )
+            if first is not None and session_is_detected(first) else ""
+        )
+        if str(self.profiles.get(KEY_PRIMARY_WINDOW, "")).strip() != token:
+            self.profiles[KEY_PRIMARY_WINDOW] = token
+            self.save_profiles(self.profiles)
+
     def export_client_index(self) -> None:
         timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
         self.save_session_order()
-        self.rebind_primary_preference()
+        self.sync_primary_to_first_slot()
         primary_token = str(self.profiles.get(KEY_PRIMARY_WINDOW, ""))
         primary_label = ""
         primary_handle = 0
@@ -735,6 +785,8 @@ class CharacterSessionsMixin:
         double_click_hotkey = str(self.profiles.get(KEY_DOUBLE_CLICK_HOTKEY, "")).strip() if double_click_enabled else ""
         stop_script_hotkey = str(self.profiles.get(KEY_STOP_SCRIPT_HOTKEY, "")).strip()
         next_character_hotkey = str(self.profiles.get(KEY_NEXT_CHARACTER_HOTKEY, "")).strip()
+        previous_character_hotkey = str(self.profiles.get(KEY_PREVIOUS_CHARACTER_HOTKEY, "")).strip()
+        mirror_toggle_hotkey = str(self.profiles.get(KEY_MIRROR_TOGGLE_HOTKEY, "")).strip()
         script_speed = self.script_speed()
         debug_enabled = profile_bool(self.profiles, KEY_DEBUG_MODE, False)
         if double_click_enabled and click_hotkey and double_click_hotkey and click_hotkey == double_click_hotkey:
@@ -760,7 +812,8 @@ class CharacterSessionsMixin:
             binding = self.resolve_client_binding(
                 slot_index,
                 used_client_bindings,
-                {click_hotkey, double_click_hotkey, stop_script_hotkey, next_character_hotkey},
+                {click_hotkey, double_click_hotkey, stop_script_hotkey, next_character_hotkey,
+                 previous_character_hotkey, mirror_toggle_hotkey},
             )
             clients.append(
                 {
@@ -795,6 +848,8 @@ class CharacterSessionsMixin:
                 "movement_enabled": profile_bool(self.profiles, KEY_SWITCH_MOVEMENT, False),
                 "stop_script_hotkey": stop_script_hotkey,
                 "next_character_hotkey": next_character_hotkey,
+                "previous_character_hotkey": previous_character_hotkey,
+                "mirror_toggle_hotkey": mirror_toggle_hotkey,
                 "script_speed": script_speed,
                 "script_speed_schema": 2,
                 "debug_enabled": debug_enabled,

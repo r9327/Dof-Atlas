@@ -53,6 +53,7 @@ _ALLOWED_EVENTS: dict[str, dict[str, str]] = {
         "objective_id": "positive_int",
     },
     "achievement_completed": {"achievement_id": "positive_int"},
+    "achievement_snapshot": {"completed_achievement_ids": "repeated_positive_int"},
 }
 _REQUIRED_OUTPUTS: dict[str, frozenset[str]] = {
     "character_identified": frozenset({"character_name"}),
@@ -61,6 +62,7 @@ _REQUIRED_OUTPUTS: dict[str, frozenset[str]] = {
     "quest_completed": frozenset({"quest_id"}),
     "achievement_objective_completed": frozenset({"achievement_id", "objective_id"}),
     "achievement_completed": frozenset({"achievement_id"}),
+    "achievement_snapshot": frozenset({"completed_achievement_ids"}),
 }
 _ANKAMA_TYPE_PREFIXES = ("type.ankama.com/", "ankama.com/")
 
@@ -253,6 +255,8 @@ def parse_protocol_mapping(raw: Any) -> ProtocolMappingManifest:
 
             raw_path = raw_field.get("path")
             path = _parse_path(raw_path, label=f"path for output {output_name!r}")
+            if kind == "repeated_positive_int" and len(path) < 2:
+                raise ProtocolMappingError("repeated_positive_int needs a row field and an ID path")
             required = raw_field.get("required", True)
             if not isinstance(required, bool):
                 raise ProtocolMappingError(f"required for output {output_name!r} must be boolean")
@@ -410,8 +414,8 @@ def _parse_quest_journal_snapshot(raw: Any) -> QuestJournalRule:
             active_quest_id_field=_positive_int(
                 raw.get("active_quest_id_field"), label="active_quest_id_field"
             ),
-            active_body_field=_positive_int(
-                raw.get("active_body_field"), label="active_body_field"
+            active_body_field=_nullable_journal_field(
+                raw, "active_body_field"
             ),
             finished_entry_field=_positive_int(
                 raw.get("finished_entry_field"), label="finished_entry_field"
@@ -419,16 +423,26 @@ def _parse_quest_journal_snapshot(raw: Any) -> QuestJournalRule:
             finished_quest_id_field=_positive_int(
                 raw.get("finished_quest_id_field"), label="finished_quest_id_field"
             ),
-            finished_marker_field=_positive_int(
-                raw.get("finished_marker_field"), label="finished_marker_field"
+            finished_marker_field=_nullable_journal_field(
+                raw, "finished_marker_field"
             ),
             additional_finished_packed_field=_positive_int(
                 raw.get("additional_finished_packed_field"),
                 label="additional_finished_packed_field",
             ),
+            ignored_root_fields=(
+                _parse_path(raw["ignored_root_fields"], label="ignored_root_fields")
+                if "ignored_root_fields" in raw else ()
+            ),
         )
     except ValueError as exc:
         raise ProtocolMappingError(str(exc)) from exc
+
+
+def _nullable_journal_field(raw: Mapping[str, Any], key: str) -> int | None:
+    if key in raw and raw[key] is None:
+        return None
+    return _positive_int(raw.get(key), label=key)
 
 
 def _parse_finished_quests_snapshot(raw: Any) -> FinishedQuestsSnapshotRule:

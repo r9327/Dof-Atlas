@@ -27,7 +27,7 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "f7bac3b05c24a04ccb09f5c97e3cda149880bc7b",
+      "sha": "315e53447459015f7d7e7a8d2d2450418c08fc8f",
       "type": "tree"
     },
     ".gitignore": {
@@ -42,7 +42,7 @@
     },
     "AGENTS.md": {
       "mode": "100644",
-      "sha": "644213d944126be0bd9a96c1b1f8029cc4796248",
+      "sha": "3526281b25ee15e556df9f186ad612795a2ccf17",
       "type": "blob"
     },
     "AI_CONTEXT.md": {
@@ -52,7 +52,7 @@
     },
     "AI_ENTRYPOINT.md": {
       "mode": "100644",
-      "sha": "5875ff39d487189de6f1766f5d4146cd36eee94d",
+      "sha": "b697fab431c7edc861c859fd4580cd72c2ab0268",
       "type": "blob"
     },
     "CLAUDE.md": {
@@ -117,32 +117,32 @@
     },
     "app": {
       "mode": "040000",
-      "sha": "3f36dea1f17025cd2f0b77bc81008991f23e4758",
+      "sha": "0a58ff9880e99a699b42044b44ba5c83ed928727",
       "type": "tree"
     },
     "data": {
       "mode": "040000",
-      "sha": "67917844b4e99c31421042db794d722901338d20",
+      "sha": "135698d8c8ec04cc09f151daadaa33351958cc79",
       "type": "tree"
     },
     "docs": {
       "mode": "040000",
-      "sha": "669c730b96a0c7336a2a25ae611c446cc93462a4",
+      "sha": "5af9021394afe6f26d8e67d642fdfc78e745992f",
       "type": "tree"
     },
     "launch.py": {
       "mode": "100644",
-      "sha": "8959b440f0453313ced73d362a3acaf6d45ef1f6",
+      "sha": "65b2a119ad7d7a715081270ccd2b8f0478915a49",
       "type": "blob"
     },
     "local_dofus_data": {
       "mode": "040000",
-      "sha": "1b60e20ed4f46bc567d369f16d5c2fa9a7474be7",
+      "sha": "1356199771c108c011079a4e6ea6079c74752332",
       "type": "tree"
     },
     "main.py": {
       "mode": "100644",
-      "sha": "651cfb1dc807328dc17d8ea6b27d6333e2070a20",
+      "sha": "0ee7e35cf3bd6576b8f4472a351b5494d0932b26",
       "type": "blob"
     },
     "requirements-pyside.txt": {
@@ -152,7 +152,7 @@
     },
     "scripts": {
       "mode": "040000",
-      "sha": "b26ce46e5dd19170f4e3681256c02a0bf4ca0df6",
+      "sha": "3e06c4c3705fde3fd41daf4b60a18e97e025b3cc",
       "type": "tree"
     },
     "sitecustomize.py": {
@@ -162,12 +162,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "8d806b60c88da6355dc46d9ef1844d54f1c76664",
+      "sha": "bcb5360baaa8274bb90e8140cd12947c7b2ada3a",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "f2a870990e252f2a2ae1771a941024c348a2f14c",
+      "sha": "35ce4a3f772baf5ea4ebc1ffae4b3882988f37eb",
       "type": "tree"
     }
   },

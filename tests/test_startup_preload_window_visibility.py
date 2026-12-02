@@ -41,10 +41,39 @@ class StartupPreloadVisibilityTests(unittest.TestCase):
             # Finishing the optional preload cannot steal focus or reveal twice.
             popup.update_states({"quests": "READY", "encyclopedia": "READY", "craft": "FAILED"})
             popup.handoff()
-            popup._hide_if_current(popup._hide_generation)
+            popup._hide_timer.timeout.emit()
             self.app.processEvents()
             self.assertEqual(revealed, [True])
             self.assertFalse(popup.isVisible())
+        finally:
+            main_window.close()
+            popup.deleteLater()
+            self.app.processEvents()
+
+    def test_launcher_owned_preload_has_no_second_visible_window(self) -> None:
+        from unittest.mock import patch
+
+        main_window = QWidget()
+        revealed: list[bool] = []
+        with patch.dict(os.environ, {"DOFUS_ATLAS_LAUNCHER_HANDOFF": "1"}):
+            popup = PreloadProgressPopup(main_window)
+        popup.readyForMainWindow.connect(lambda: (revealed.append(True), main_window.show()))
+        try:
+            popup.begin({"quests": "IDLE", "encyclopedia": "IDLE", "craft": "IDLE"})
+            self.app.processEvents()
+            self.assertFalse(popup.isVisible())
+            self.assertFalse(main_window.isVisible())
+
+            popup.update_states({"quests": "READY", "encyclopedia": "LOADING", "craft": "IDLE"})
+            self.app.processEvents()
+            self.assertFalse(revealed)
+            self.assertFalse(popup.isVisible())
+
+            popup.update_states({"quests": "READY", "encyclopedia": "READY", "craft": "READY"})
+            self.app.processEvents()
+            self.assertEqual(revealed, [True])
+            self.assertFalse(popup.isVisible())
+            self.assertTrue(main_window.isVisible())
         finally:
             main_window.close()
             popup.deleteLater()
@@ -59,12 +88,12 @@ class StartupPreloadVisibilityTests(unittest.TestCase):
         ctor_body = ast.get_source_segment(source, constructor) or ""
         secondary_body = ast.get_source_segment(source, secondary) or ""
         self.assertNotIn("self._schedule_owned_callback(POST_RENDER_RUNTIME_DELAY_MS, self.start_runtime)", ctor_body)
-        self.assertNotIn("self._schedule_owned_callback(POST_RENDER_NETWORK_DELAY_MS, self.prepare_network_capture)", ctor_body)
+        self.assertNotIn("self._schedule_owned_callback(POST_RENDER_NETWORK_DELAY_MS, self.start_network_tracking)", ctor_body)
         self.assertNotIn("self._schedule_owned_callback(EQUIPMENT_PRELOAD_DELAY_MS, self.preload_equipment_page)", ctor_body)
         self.assertIn("not self.preload_finished", secondary_body)
         self.assertIn("self._post_preload_services_started", secondary_body)
         self.assertIn("self._schedule_owned_callback(POST_RENDER_RUNTIME_DELAY_MS, self.start_runtime)", secondary_body)
-        self.assertIn("self._schedule_owned_callback(POST_RENDER_NETWORK_DELAY_MS, self.prepare_network_capture)", secondary_body)
+        self.assertIn("self._schedule_owned_callback(POST_RENDER_NETWORK_DELAY_MS, self.start_network_tracking)", secondary_body)
 
     def test_bootstrap_never_shows_main_before_quest_base_is_terminal(self) -> None:
         source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")

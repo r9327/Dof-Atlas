@@ -480,7 +480,7 @@ class AchievementLot7AlignmentTests(unittest.TestCase):
             view.deleteLater()
             self.app.processEvents()
 
-    def test_achievement_click_toggles_integrated_right_detail_column(self):
+    def test_achievement_click_keeps_integrated_right_detail_column_open(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             view = AchievementsView(
@@ -499,19 +499,23 @@ class AchievementLot7AlignmentTests(unittest.TestCase):
             self.assertEqual(view.splitter.indexOf(view.detail_stack), 2)
             self.assertFalse(view._detail_open)
 
-            view.on_achievement_clicked(item)
-            self.wait_for_detail_state(view, True)
-            self.assertTrue(view._detail_open)
-            self.assertTrue(view.findChildren(AchievementDetailWidget))
-
-            view.on_achievement_clicked(item)
-            self.wait_for_detail_state(view, False)
-            self.assertFalse(view._detail_open)
-            self.assertFalse(view.findChildren(AchievementDetailWidget))
+            # This test owns the open/close UI contract, not the independent
+            # cold subprocess lifecycle covered by the dedicated detail tests.
+            # Prime the actual rich detail so a cold worker timing race cannot
+            # turn a valid click into an unrelated 5-second timeout.
+            achievement_id = int(item.data(Qt.UserRole))
+            self.assertIsNotNone(self.provider.get_detail_by_id(achievement_id))
 
             view.on_achievement_clicked(item)
             self.wait_for_detail_state(view, True)
             self.assertTrue(view._detail_open)
+            detail_widgets = view.findChildren(AchievementDetailWidget)
+            self.assertTrue(detail_widgets)
+
+            view.on_achievement_clicked(item)
+            self.assertTrue(view._detail_open)
+            self.assertIsNone(view._detail_requested)
+            self.assertEqual(view.findChildren(AchievementDetailWidget), detail_widgets)
             self.assertEqual(view.splitter.count(), 3)
             view.deleteLater()
             self.app.processEvents()

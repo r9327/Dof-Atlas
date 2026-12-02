@@ -43,6 +43,14 @@ DIRECT_OWNERS = {
     "app/macros/mirror_input.py": (
         "tests.test_organizer_mirror_ui",
     ),
+    # Existing Qt and pure-geometry tests directly exercise both wheel
+    # owners. Do not require unrelated FULL smoke to approve a local lot.
+    "app/pages/organizer/radial_overlay.py": (
+        "tests.test_organizer_radial_overlay",
+    ),
+    "app/pages/organizer/radial_selection.py": (
+        "tests.test_organizer_radial_overlay",
+    ),
     "app/macros/switch_click.py": (
         "tests.test_organizer_macro_reliability",
         "tests.test_organizer_mirror_ui",
@@ -51,6 +59,22 @@ DIRECT_OWNERS = {
     # executable owner. The global PR FULL requirement is unaffected.
     "tools/organizer_mirror_log_report.py": (
         "tests.test_organizer_mirror_log_report",
+    ),
+    # Reviewed developer-only OSS owners: narrow exact paths, never a
+    # tools/ wildcard. Missing modules still block or require review.
+    "tools/atlas_doctor_lib/oss_router.py": (
+        "tests.test_doctor_oss_routing",
+        "tests.test_doctor_oss_live",
+        "tests.test_doctor_oss_intelligence",
+    ),
+    "tools/atlas_doctor_lib/oss_intelligence.py": (
+        "tests.test_doctor_oss_intelligence",
+    ),
+    "tools/atlas_json_benchmark.py": (
+        "tests.test_atlas_json_benchmark",
+    ),
+    "tools/doctor_oss_wheels.py": (
+        "tests.test_doctor_oss_wheels",
     ),
 }
 

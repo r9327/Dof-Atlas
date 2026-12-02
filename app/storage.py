@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 from copy import deepcopy
 import difflib
 import inspect
@@ -11,7 +12,7 @@ from threading import local
 from typing import Any, Callable
 
 from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QCloseEvent, QColor, QIcon, QImageReader, QKeySequence, QPainter, QPen, QPixmap
+from PySide6.QtGui import QCloseEvent, QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QAbstractItemView,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QLayout,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -27,7 +29,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPushButton,
     QScrollArea,
     QSizePolicy,
     QSplashScreen,
@@ -65,9 +66,12 @@ from app.constants import (
     ZAAP_SHORTCUTS_FILE,
 )
 from app.core.item_identity import item_id
+from app.core.item_artwork import item_artwork_path
+from app.core.file_stamp import mtime_ctime_size_stamp
 from app.core.profile_settings import default_profiles, profile_bool, parse_zaap_click_position
 from app.core.json_store import read_json_resilient, write_json_atomic
 from app.core.zaap_shortcuts import parse_unit_ratio, update_zaap_shortcuts_field, zaap_ratios_from_payload
+from app.core.map_coordinates import explicit_coordinate_query, declared_zaap_coordinates
 from app.core.text import clean_auto_group_name, normalize_key, strip_accents
 from app.services.profile_settings_service import ProfileSettingsService
 from app.ui.components import AtlasButton
@@ -279,20 +283,11 @@ def is_subsequence(needle: str, haystack: str) -> bool:
 
 
 def coordinate_pair(value: Any) -> tuple[int, int] | None:
-    numbers = re.findall(r"-?\d+", str(value or ""))
-    if len(numbers) < 2:
-        return None
-    try:
-        return (int(numbers[0]), int(numbers[1]))
-    except ValueError:
-        return None
+    return explicit_coordinate_query(value)
 
 
 def row_coordinate_pair(row: dict[str, Any]) -> tuple[int, int] | None:
-    try:
-        return (int(row["posX"]), int(row["posY"]))
-    except (KeyError, TypeError, ValueError):
-        return coordinate_pair(row.get("label", ""))
+    return declared_zaap_coordinates(row)
 
 
 def flattened_text_values(value: Any) -> list[str]:
@@ -842,13 +837,8 @@ def load_zaap_index(path: Path = ZAAPS_FILE) -> list[dict[str, Any]]:
 
 
 def local_image_path(item: dict[str, Any]) -> Path | None:
-    raw = item.get("image_path") or item.get("local_image_path") or ""
-    if not raw:
-        return None
-    path = Path(raw)
-    if not path.is_absolute():
-        path = ROOT_DIR / path
-    return path if path.exists() else None
+    """Shared Craft artwork lookup, also used by export and preview."""
+    return item_artwork_path(item)
 
 
 def display_path(path: Path | None) -> str:
@@ -880,51 +870,56 @@ class IconCache:
     def __init__(self, size: int = 32, max_items: int = 1200):
         self.size = size
         self.max_items = max_items
-        self.cache: dict[str, QIcon] = {}
-        self.order: list[str] = []
+        self.cache: OrderedDict[str, QIcon] = OrderedDict()
+        self._stamps: dict[str, tuple[int, int, int]] = {}
+
+    @property
+    def order(self) -> list[str]:
+        """Compatibility view of the cache's oldest-to-newest keys."""
+        return list(self.cache)
 
     def icon_for_item(self, item: dict[str, Any], fallback: QIcon | None = None) -> QIcon:
-        raw = item.get("image_path") or item.get("local_image_path") or ""
-        if not raw:
+        path = local_image_path(item)
+        if path is None:
             return fallback or QIcon()
-        path = Path(raw)
-        if not path.is_absolute():
-            path = ROOT_DIR / path
         key = str(path)
+        stamp = mtime_ctime_size_stamp(path)
+        if stamp is None:
+            self.cache.pop(key, None)
+            self._stamps.pop(key, None)
+            return fallback or QIcon()
         if key in self.cache:
-            return self.cache[key]
-        if not path.exists():
+            if self._stamps.get(key) == stamp:
+                self.cache.move_to_end(key)
+                return QIcon(self.cache[key])
+            self.cache.pop(key, None)
+            self._stamps.pop(key, None)
+
+        # One Qt-thread thumbnail decoder/cache serves Craft, Guides and the
+        # Encyclopedia. The small local QIcon cache keeps item list scrolling
+        # cheap without maintaining a second image decoding implementation.
+        from app.modules.encyclopedia.services.image_service import (
+            ENCYCLOPEDIA_IMAGE_SERVICE,
+        )
+
+        pixmap = ENCYCLOPEDIA_IMAGE_SERVICE.load_scaled(
+            path, QSize(self.size, self.size),
+        )
+        if pixmap.isNull():
             return fallback or QIcon()
-        reader = QImageReader(key)
-        source_size = reader.size()
-        if source_size.isValid():
-            reader.setScaledSize(
-                source_size.scaled(
-                    QSize(self.size, self.size),
-                    Qt.KeepAspectRatio,
-                )
-            )
-        image = reader.read()
-        if image.isNull():
-            return fallback or QIcon()
-        if image.width() > self.size or image.height() > self.size:
-            image = image.scaled(
-                self.size,
-                self.size,
-                Qt.KeepAspectRatio,
-                Qt.SmoothTransformation,
-            )
-        icon = QIcon(QPixmap.fromImage(image))
-        self.cache[key] = icon
-        self.order.append(key)
-        while len(self.order) > self.max_items:
-            old = self.order.pop(0)
-            self.cache.pop(old, None)
+        icon = QIcon(pixmap)
+        if mtime_ctime_size_stamp(path) != stamp:
+            return icon
+        self.cache[key] = QIcon(icon)
+        self._stamps[key] = stamp
+        while self.cache and len(self.cache) > max(0, self.max_items):
+            old, _ = self.cache.popitem(last=False)
+            self._stamps.pop(old, None)
         return icon
 
     def clear(self) -> None:
         self.cache.clear()
-        self.order.clear()
+        self._stamps.clear()
 
 
 def lock_icon(locked: bool) -> QIcon:
@@ -978,6 +973,8 @@ class ZaapWidget(QWidget):
         parent: QWidget | None = None,
         show_position_controls: bool = True,
         show_favorites: bool = True,
+        compact_favorites: bool = False,
+        compact_favorite_columns: int | None = None,
     ):
         super().__init__(parent)
         self.status_callback = status_callback
@@ -985,11 +982,19 @@ class ZaapWidget(QWidget):
         self.config_update_callback = config_update_callback
         self.show_position_controls = bool(show_position_controls)
         self.show_favorites = bool(show_favorites)
+        self.compact_favorites = bool(compact_favorites)
+        # Optional two-column Organizer grid; other Zaap instances retain their layout.
+        self.compact_favorite_columns = (
+            max(1, int(compact_favorite_columns))
+            if self.compact_favorites and compact_favorite_columns is not None else None
+        )
+        self._favorite_columns = 0
+        self._favorite_layout_width = -1
         self.position_locked = read_zaap_click_locked()
         self.zaaps = load_zaap_index()
         self.filtered_zaaps: list[dict[str, Any]] = []
         self.favorite_names = read_zaap_favorites(self.zaaps) if self.show_favorites else []
-        self.favorite_buttons: list[QPushButton] = []
+        self.favorite_buttons: list[AtlasButton] = []
         self.favorite_star_buttons: list[QToolButton] = []
         self.calibration_active = False
         self.launching_zaap = False
@@ -1055,6 +1060,10 @@ class ZaapWidget(QWidget):
         self.position_divider.setFixedSize(1, 32)
         self.position_divider.hide()
         layout = QVBoxLayout(self)
+        # A wide favorites grid must not lock the widget's minimum width:
+        # allow resizeEvent to reflow it into fewer columns on shrink.
+        if self.compact_favorites:
+            layout.setSizeConstraint(QLayout.SetNoConstraint)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         input_layout = QHBoxLayout()
@@ -1076,15 +1085,27 @@ class ZaapWidget(QWidget):
         layout.addLayout(input_layout)
         self.favorites_row = QWidget(self)
         self.favorites_row.setObjectName("ZaapFavoritesRow")
-        self.favorites_layout = QHBoxLayout(self.favorites_row)
+        self.favorites_layout = (
+            QGridLayout(self.favorites_row) if self.compact_favorites
+            else QHBoxLayout(self.favorites_row)
+        )
         self.favorites_layout.setContentsMargins(0, 0, 0, 0)
         self.favorites_layout.setSpacing(8)
         self.favorites_label = QLabel("Favoris :")
         self.favorites_label.setObjectName("CompactLabel")
         self.favorites_label.setFixedSize(62, 28)
         self.favorites_label.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        self.favorites_layout.addWidget(self.favorites_label)
-        self.favorites_layout.addStretch(1)
+        if self.compact_favorite_columns is not None:
+            # Organizer: "Favoris" owns its own full-width line above the
+            # chips, leaving both equal columns free underneath.
+            self.favorites_layout.addWidget(
+                self.favorites_label, 0, 0, 1, self.compact_favorite_columns
+            )
+        elif self.compact_favorites:
+            self.favorites_layout.addWidget(self.favorites_label, 0, 0)
+        else:
+            self.favorites_layout.addWidget(self.favorites_label)
+            self.favorites_layout.addStretch(1)
         layout.addWidget(self.favorites_row)
         self.favorites_row.setVisible(False)
         self.search_input.setMinimumWidth(220 if self.show_position_controls else 260)
@@ -1148,6 +1169,30 @@ class ZaapWidget(QWidget):
         key = normalize_key(zaap_favorite_name(row))
         return bool(key and key in {normalize_key(name) for name in self.favorite_names})
 
+    def favorite_capacity(self) -> int:
+        """Maximum *new* favorites fitting in one visible Organizer row."""
+        if not self.compact_favorites or self.compact_favorite_columns is not None:
+            # Organizer admits eight new favorites in its vertical grid;
+            # older saved extras remain visible in the scrolling panel.
+            return 8
+        # Count the real grid gaps: one between the label and each chip.
+        # Never use a fictional minimum width when the window shrinks.
+        spacing = self.favorites_layout.horizontalSpacing()
+        available = max(0, self.width() - self.favorites_label.width())
+        return max(1, available // (190 + spacing))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if (self.compact_favorites and self.show_favorites
+                and hasattr(self, "favorites_layout")
+                and (
+                    (self.compact_favorite_columns or self.favorite_capacity())
+                    != self._favorite_columns
+                    or (self.compact_favorite_columns is not None
+                        and self.width() != self._favorite_layout_width)
+                )):
+            self.refresh_favorite_chips()
+
     def toggle_favorite(self, row: dict[str, Any]) -> None:
         if not self.show_favorites:
             return
@@ -1160,12 +1205,55 @@ class ZaapWidget(QWidget):
             current = [favorite for favorite in current if normalize_key(favorite) != key]
             message = f"Favori Zaap retire: {name}"
         else:
+            if self.compact_favorites and len(current) >= self.favorite_capacity():
+                self.status_callback(
+                    "Barre Zaap pleine : retirez un favori avant d'en ajouter un autre."
+                )
+                return
             current.append(name)
             message = f"Favori Zaap ajoute: {name}"
         self.favorite_names = save_zaap_favorites(current, self.zaaps)
         self.populate_suggestions(self.filtered_zaaps)
         self.refresh_favorite_chips()
         self.status_callback(message)
+
+    def move_favorite(self, name: str, direction: int) -> None:
+        """Reorder the same stored favorites without adding UI controls."""
+        names = list(self.favorite_names)
+        key = normalize_key(name)
+        index = next(
+            (position for position, value in enumerate(names)
+             if normalize_key(value) == key),
+            -1,
+        )
+        target = index + direction
+        if index < 0 or not 0 <= target < len(names):
+            return
+        names[index], names[target] = names[target], names[index]
+        self.favorite_names = save_zaap_favorites(names, self.zaaps)
+        self.refresh_favorite_chips()
+        self.status_callback(f"Ordre des Zaaps mis à jour : {name}")
+
+    def show_favorite_order_menu(
+        self, name: str, button: QPushButton, point: QPoint,
+    ) -> None:
+        """Native context menu; 2-column Organizer grid stays unchanged."""
+        names = [normalize_key(value) for value in self.favorite_names]
+        key = normalize_key(name)
+        if key not in names:
+            return
+        index = names.index(key)
+        menu = QMenu(button)
+        menu.setObjectName("ZaapFavoriteOrderMenu")
+        up = menu.addAction("Monter le favori")
+        down = menu.addAction("Descendre le favori")
+        up.setEnabled(index > 0)
+        down.setEnabled(index < len(names) - 1)
+        chosen = menu.exec(button.mapToGlobal(point))
+        if chosen == up:
+            self.move_favorite(name, -1)
+        elif chosen == down:
+            self.move_favorite(name, 1)
 
     def refresh_favorite_chips(self) -> None:
         if not self.show_favorites:
@@ -1192,15 +1280,32 @@ class ZaapWidget(QWidget):
                 continue
             rows.append((name, row))
             seen.add(key)
-            if len(rows) >= 8:
+            if not self.compact_favorites and len(rows) >= 8:
                 break
-        for name, row in rows:
+        columns = self.compact_favorite_columns or self.favorite_capacity()
+        self._favorite_columns = columns
+        self._favorite_layout_width = self.width()
+        if self.compact_favorites:
+            spacing = self.favorites_layout.horizontalSpacing()
+            available = max(
+                0, self.width() - (
+                    (columns - 1) * spacing if self.compact_favorite_columns is not None
+                    else self.favorites_label.width() + columns * spacing
+                )
+            )
+            chip_width = min(190, max(40, available // columns))
+        for index, (name, row) in enumerate(rows):
             chip = QWidget(self.favorites_row)
             chip.setObjectName("favoriteChip")
             chip.setAttribute(Qt.WA_Hover, True)
             chip.setFixedHeight(28)
-            chip.setMaximumWidth(190)
-            chip.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+            if self.compact_favorite_columns is not None:
+                # Identical chip widths per row, even when the panel resizes.
+                chip.setFixedWidth(chip_width)
+                chip.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            else:
+                chip.setMaximumWidth(chip_width if self.compact_favorites else 190)
+                chip.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
             chip_layout = QHBoxLayout(chip)
             chip_layout.setContentsMargins(8, 0, 10, 0)
             chip_layout.setSpacing(4)
@@ -1210,21 +1315,50 @@ class ZaapWidget(QWidget):
             star_button.setFixedSize(16, 26)
             star_button.setCursor(Qt.PointingHandCursor)
             star_button.setToolTip(f"Retirer {name} des favoris")
-            button = QPushButton(short_label(name, 24), chip)
-            button.setObjectName("favoriteChipName")
+            button = AtlasButton(
+                short_label(name, 24), chip, variant="zaap_favorite"
+            )
             button.setFixedHeight(26)
-            button.setMaximumWidth(152)
+            button.setMaximumWidth(
+                min(152, max(1, chip_width - 38)) if self.compact_favorites else 152
+            )
             button.setCursor(Qt.PointingHandCursor)
-            button.setToolTip(name)
+            button.setToolTip(
+                f"{name}\nClic : lancer · clic droit : changer l’ordre des favoris"
+            )
+            button.setContextMenuPolicy(Qt.CustomContextMenu)
+            button.customContextMenuRequested.connect(
+                lambda point, value=name, control=button:
+                self.show_favorite_order_menu(value, control, point)
+            )
             star_button.clicked.connect(lambda _checked=False, value=row: self.toggle_favorite(value))
             button.clicked.connect(lambda _checked=False, value=row: self.launch_zaap(value))
             chip_layout.addWidget(star_button)
             chip_layout.addWidget(button)
             self.favorite_star_buttons.append(star_button)
             self.favorite_buttons.append(button)
-            self.favorites_layout.addWidget(chip)
-        self.favorites_layout.addStretch(1)
+            if self.compact_favorite_columns is not None:
+                self.favorites_layout.addWidget(
+                    chip, 1 + index // columns, index % columns
+                )
+            elif self.compact_favorites:
+                self.favorites_layout.addWidget(
+                    chip, index // columns, 1 + index % columns
+                )
+            else:
+                self.favorites_layout.addWidget(chip)
+        if not self.compact_favorites:
+            self.favorites_layout.addStretch(1)
         self.favorites_row.setVisible(bool(rows))
+        if self.compact_favorites:
+            # Existing legacy favorites remain directly visible, wrapping as
+            # needed rather than being silently discarded or hidden behind +N.
+            lines = (len(rows) + columns - 1) // columns
+            label_row = 28 + 8 if self.compact_favorite_columns is not None else 0
+            self.setMaximumHeight(
+                32 + (8 + label_row + lines * 28 + max(0, lines - 1) * 8 if lines else 0)
+            )
+            self.updateGeometry()
 
     def suggestion_tooltip(self, row: dict[str, Any]) -> str:
         details = []
@@ -1397,14 +1531,12 @@ class ZaapWidget(QWidget):
         if self.launching_zaap:
             return
         self.launching_zaap = True
-        label = self.suggestion_label(zaap)
-        coords = row_coordinate_pair(zaap)
-        # Close immediately, before callbacks can reload the runtime or
-        # activate another window. The popup must never stay over DOFUS.
-        # Suppress previously scheduled show_suggestions() QTimer callbacks.
-        self._suppress_autoshow_after_launch = True
-        self.hide_suggestions()
         try:
+            label = self.suggestion_label(zaap)
+            coords = row_coordinate_pair(zaap)
+            # Hide before callbacks can reload runtime or activate a window.
+            self._suppress_autoshow_after_launch = True
+            self.hide_suggestions()
             if coords is None:
                 LOGGER.warning("Auto zaap refuse: coordonnees absentes pour %s", label)
                 self.status_callback(f"Zaap invalide (coordonnees absentes) : {label}")
@@ -1412,17 +1544,25 @@ class ZaapWidget(QWidget):
             self.search_input.setText(label)
             if self.config_update_callback is not None:
                 self.config_update_callback()
-            if self.start_callback is None:
-                self.status_callback("Auto zaap indisponible : runtime non connecté.")
-                return
             command = f"/zaap {coords[0]},{coords[1]}"
+            if self.start_callback is None:
+                # The local Zaap index supplied valid explicit coordinates.
+                # Offer the same manual clipboard fallback as Guide travel.
+                QApplication.clipboard().setText(command)
+                self.status_callback(
+                    f"Auto zaap indisponible : commande copiée ({label})."
+                )
+                return
             try:
                 accepted = invoke_compatible_callback(
                     self.start_callback, command, None, None,
                 )
             except Exception:
                 LOGGER.exception("Auto zaap: lancement du runtime impossible.")
-                self.status_callback(f"Auto zaap non lancé : {label}")
+                QApplication.clipboard().setText(command)
+                self.status_callback(
+                    f"Auto zaap non lancé : commande copiée ({label})."
+                )
                 return
             LOGGER.info(
                 "Auto zaap sélection: label=%s coords=%s accepté=%s",
@@ -1431,14 +1571,19 @@ class ZaapWidget(QWidget):
             if accepted is True:
                 self.status_callback(f"Auto zaap en cours : {label}")
             elif accepted is False:
+                QApplication.clipboard().setText(command)
                 self.status_callback(
-                    f"Auto zaap non lancé : macro occupée ou runtime indisponible ({label})."
+                    f"Auto zaap refusé : commande copiée ({label})."
                 )
             else:
                 # Legacy callbacks returning None do not prove acceptance.
                 self.status_callback(f"Auto zaap transmis (démarrage non confirmé) : {label}")
         finally:
-            self._schedule_owned_callback(0, self.reset_launch_guard)
+            try:
+                self._schedule_owned_callback(0, self.reset_launch_guard)
+            except RuntimeError:
+                # Qt may destroy the owning widget during a callback.
+                self.reset_launch_guard()
 
     def reset_launch_guard(self) -> None:
         self.launching_zaap = False
