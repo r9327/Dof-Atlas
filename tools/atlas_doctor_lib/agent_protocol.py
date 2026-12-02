@@ -88,13 +88,24 @@ def _rule_receipt(root: Path, rules: Iterable[str]) -> dict[str, Any]:
             "path": rule, "sha256": sha256(data).hexdigest(),
             "characters": len(text), "utf8_bytes": len(data),
         })
+    entrypoint = next((item for item in documents if item["path"] == "AGENTS.md"), None)
+    characters = entrypoint["characters"] if entrypoint else None
     return {
         "status": "UNAVAILABLE" if unavailable or not documents else "LOCATED",
         "documents": documents,
         "unavailable": unavailable,
         "selected_characters": sum(item["characters"] for item in documents),
         "selected_utf8_bytes": sum(item["utf8_bytes"] for item in documents),
+        "rule_files_measured": len(documents),
+        "local_entrypoint_budget": {
+            "path": "AGENTS.md",
+            "characters": characters,
+            "target_characters": 3000,
+            "alert_characters": 5000,
+            "alert": characters > 5000 if characters is not None else None,
+        },
         "provider_injection": "NOT_MEASURED",
+        "provider_tokens": "NOT_MEASURED",
         "agent_read_or_applied": "NOT_VERIFIED",
     }
 

@@ -105,6 +105,11 @@ fournit son empreinte SHA-256, sa taille en octets UTF-8 et son nombre de
 caractères. Les règles indisponibles bloquent un plan qui serait prêt à
 autoriser l'édition.
 
+`local_entrypoint_budget` mesure uniquement `AGENTS.md`. Il conserve la
+cible de 3 000 caractères et signale un dépassement de 5 000. Doctor
+conserve la liste exhaustive des fichiers de règles dans les deux cas.
+Le total des contrats sélectionnés est mesuré séparément.
+
 `LOCATED` atteste seulement que Doctor a localisé et mesuré les fichiers
 locaux. Le reçu s'interprète avec `exact_sha`, l'état du worktree et le contrat
 d'édition du même rapport. La réception par le fournisseur et la lecture ou

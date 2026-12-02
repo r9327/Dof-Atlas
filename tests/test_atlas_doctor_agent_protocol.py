@@ -60,6 +60,20 @@ class DoctorAgentProtocolTests(unittest.TestCase):
         self.assertEqual(receipt["documents"][0]["sha256"], sha256(data).hexdigest())
         self.assertEqual(receipt["provider_injection"], "NOT_MEASURED")
 
+    def test_entrypoint_budget_alert_preserves_rules_and_does_not_block(self):
+        state = {"head": "a" * 40, "dirty": False, "dirty_digest": ""}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "AGENTS.md").write_bytes(b"a" * 5001)
+            with mock.patch("tools.agent.plan_payload", return_value=self.plan()), mock.patch(
+                "tools.atlas_doctor_lib.agent_protocol.git_state", return_value=state
+            ):
+                result = run_agent_action(root, action="plan", paths=["app/example.py"])
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["rule_receipt"]["selected_characters"], 5001)
+        self.assertTrue(result["rule_receipt"]["local_entrypoint_budget"]["alert"])
+        self.assertEqual(result["rule_receipt"]["rule_files_measured"], 1)
+
     def test_agent_json_preserves_source_lines_without_inventing_corroboration(self):
         state = {"head": "e" * 40, "dirty": False, "dirty_digest": ""}
         plan = {**self.plan(), "source_diagnostics": {
