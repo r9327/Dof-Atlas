@@ -5,6 +5,9 @@ working_set:
   - ROAD_IA.md
   - docs/AI_READING_P0.md
   - tests/test_ai_context.py
+  - CLAUDE.md
+  - .github/copilot-instructions.md
+  - .cursor/rules/atlas-doctor.mdc
   - tests/test_memory_policy_contract.py
   - tests/test_clean_foundation_guardrails.py
   - tests/test_project_guardrails.py

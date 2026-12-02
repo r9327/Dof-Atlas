@@ -12,7 +12,7 @@
     },
     ".cursor": {
       "mode": "040000",
-      "sha": "162101ed7fb7f31a0cf44aa07df7d9d36a4adb86",
+      "sha": "5676f291369b6eda6e562cc533823d498d04f623",
       "type": "tree"
     },
     ".gitattributes": {
@@ -27,7 +27,7 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "315e53447459015f7d7e7a8d2d2450418c08fc8f",
+      "sha": "16317e6e5d32a6ebc4dcc934edbed14c9d0fff8c",
       "type": "tree"
     },
     ".gitignore": {
@@ -57,7 +57,7 @@
     },
     "CLAUDE.md": {
       "mode": "100644",
-      "sha": "81c0b216ee5c04a818c6037ffcbf515d2da256d3",
+      "sha": "1c88928d8e3f241dd0ebd331e274dfc5ad7f14aa",
       "type": "blob"
     },
     "DEVELOPMENT_GUARDRAILS.md": {
