@@ -183,7 +183,7 @@ jobs:
           from tools.atlas_doctor_lib.agent_protocol import compact_agent_plan
           paths = json.loads(os.environ["PLAN_PATHS_JSON"])
           args = [sys.executable, "-m", "tools.atlas_doctor", "agent", "plan",
-                  *paths, "--base-ref", "HEAD", "--json"]
+                  *paths, "--base-ref", "HEAD", "--json", "--startup"]
           if os.environ["PLAN_STRUCTURAL"] == "true":
               args.append("--structural")
           root = Path("artifacts/doctor_on_demand")

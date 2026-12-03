@@ -1,12 +1,12 @@
 # AGENTS.md — Dofus Atlas
 
 Start with root `AGENTS.md`; `AI_ENTRYPOINT.md` owns the Doctor protocol.
-For non-trivial work, run `tools.ai_context status` and use `AI_CONTEXT.md`
+For non-trivial work, Doctor --startup groups `tools.ai_context status` and the work card; use `AI_CONTEXT.md`
 only for relevant navigation. Install local Git hooks once:
 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/install_git_hooks.ps1`.
 The pre-commit hook maintains `.ai/context_index.json`; never edit it manually.
 
-Use `py -3.13 -m tools.agent_task_profiles` before non-trivial work:
+Use the `tools.agent_task_profiles` work card (included in Doctor --startup) before non-trivial work:
 recommend economy/balanced/best from task topology, honor requested quality,
 select the lowest-consumption tier meeting that quality. Provider model IDs
 are environment-specific; `.ai/task_profiles.json` is the stable policy, not

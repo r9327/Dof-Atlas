@@ -12,13 +12,13 @@ Reconcile merged dependencies, overlap or conflicts before dependent edits.
 Unknown/stale ≠ PASS; never force-push or blanket ours/theirs.
 
 ```powershell
-py -3.13 -X utf8 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact
+py -3.13 -X utf8 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup
 # implement planned change only
 py -3.13 -X utf8 -m tools.atlas_doctor agent check <paths> --base-ref HEAD --run-tests --json
 py -3.13 -X utf8 -m tools.atlas_doctor agent validate <paths> --base-ref HEAD --json
 ```
 
-Omit --compact for the detailed plan. Use --structural for moves/deletion,
+--startup groups context index/drift and the independent work card; use --quality if requested. Omit --compact for the detailed plan. --received-rules accepts explicit retained ranges in the same active context only; absent/changed text is read again. It never certifies receipt or transfers validation. Remote PR drift remains separate. Use --structural for moves/deletion,
 dependency/cycle/architecture work; exact-SHA Graphify required before edits.
 Use agent explain for unclear routes; resolve REVIEW/BLOCKED, never guess.
 On GitHub-only without Python, follow docs/doctor-on-demand-pr.md and its

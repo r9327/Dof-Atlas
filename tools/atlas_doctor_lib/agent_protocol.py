@@ -196,7 +196,7 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
 # ownership, tests or authorization. Unknown/changed sections fall back to FULL.
 _READING_POLICIES = {
     "docs/AI_AGENT_RULES.md": [
-        "439100d11dd34ca2d219b9219b6effd389fe169b",
+        "4a94b8c33b31e6b988c540dbd0967ec01850a1d3",
         {
             "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
             "## Permanent PR numbering and delivery order": "BEFORE_EDIT",
@@ -261,7 +261,7 @@ _READING_POLICIES = {
         }
     ],
     "AI_ENTRYPOINT.md": [
-        "1e81496440b952576fdeeaa61b730f89fd8f9f62",
+        "1eaa3e8fd48c522bd495b2622339f20b50955319",
         {
             "## Required loop": "BEFORE_EDIT",
             "## Machine-readable tool execution contract": "BEFORE_EDIT",

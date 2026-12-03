@@ -100,7 +100,7 @@ sans tests et sans nouvelle permission :
 
 Pas de glob, de chemin absolu, de doublon, de traversée ni d'option CLI libre.
 Le mode manuel expose `plan_paths` et `plan_structural`. Le runner récupère
-le candidat exact et exécute une seule fois le plan canonique sur ce HEAD;
+le candidat exact et exécute une seule fois le plan canonique groupé (--startup) sur ce HEAD; index/dérive et work card inclus, sans choix de modèle imposé;
 l'artefact `atlas-on-demand-pr-<PR>-doctor-plan-<SHA>` contient
 `agent_plan.full.json`, `agent_plan.compact.json`, provenance et code retour.
 Lire d'abord le compact, puis les champs utiles du complet en cas de besoin,
