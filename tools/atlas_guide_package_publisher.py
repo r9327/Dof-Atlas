@@ -12,7 +12,7 @@ import json
 import os
 import shutil
 import tempfile
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -165,15 +165,23 @@ def _managed_install_root(path: Path, *, initialize: bool) -> Path:
     if not root.exists():
         if not initialize:
             raise GuidePackagePublishBlocked("Installed package root is missing")
-        root.mkdir(exist_ok=False)
-        (root / _INSTALL_GENERATIONS).mkdir()
-        _atomic_document(root / _INSTALL_MARKER, {
-            "format": _INSTALL_FORMAT, "runtime_activation": False,
-        })
-        _atomic_document(
-            root / _INSTALL_SELECTED,
-            _selection_payload(_NO_INSTALL, None),
-        )
+        try:
+            with ExitStack() as rollback:
+                root.mkdir(exist_ok=False)
+                rollback.callback(root.rmdir)
+                generations = root / _INSTALL_GENERATIONS
+                generations.mkdir()
+                rollback.callback(generations.rmdir)
+                selected = root / _INSTALL_SELECTED
+                _atomic_document(selected, _selection_payload(_NO_INSTALL, None))
+                rollback.callback(selected.unlink)
+                # The marker is the readiness boundary for concurrent readers.
+                _atomic_document(root / _INSTALL_MARKER, {
+                    "format": _INSTALL_FORMAT, "runtime_activation": False,
+                })
+                rollback.pop_all()
+        except OSError as exc:
+            raise GuidePackagePublishBlocked("Unable to initialize installed package root") from exc
     marker = _strict_document(root / _INSTALL_MARKER)
     if (marker != {"format": _INSTALL_FORMAT, "runtime_activation": False}
             or type(marker.get("format")) is not int

@@ -318,6 +318,58 @@ class GuidePackagePublisherTests(unittest.TestCase):
                     )
         self.assertFalse(self.install.exists())
 
+    def test_initialization_failure_can_retry_without_an_incomplete_store(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        original = publisher._atomic_document
+
+        for failed_file in (publisher._INSTALL_SELECTED, publisher._INSTALL_MARKER):
+            with self.subTest(failed_file=failed_file):
+                install_root = self.install.with_name(f"install-{failed_file}")
+
+                def fail_initial_document(path, payload):
+                    if path.name == failed_file:
+                        with self.assertRaises(GuidePackagePublishBlocked):
+                            selected_installed_guide_package(
+                                install_root=install_root,
+                                build_head_sha=HEAD, witness=self.witness,
+                            )
+                        raise OSError("synthetic initialization failure")
+                    original(path, payload)
+
+                with patch.object(publisher, "_atomic_document", fail_initial_document):
+                    with self.assertRaisesRegex(GuidePackagePublishBlocked, "initialize"):
+                        install_attested_guide_package(
+                            prepared=prepared, install_root=install_root,
+                            build_head_sha=HEAD, witness=self.witness,
+                        )
+                self.assertFalse(install_root.exists())
+                installed = install_attested_guide_package(
+                    prepared=prepared, install_root=install_root,
+                    build_head_sha=HEAD, witness=self.witness,
+                )
+                self.assertEqual(installed["selected_sha256"], prepared["package_sha256"])
+                self.assertFalse(installed["runtime_activation"])
+
+    def test_initialization_rollback_keeps_unrelated_files(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        foreign = self.install / "foreign.txt"
+        original = publisher._atomic_document
+
+        def fail_before_marker(path, payload):
+            if path.name == publisher._INSTALL_MARKER:
+                foreign.write_text("external content", encoding="utf-8")
+                raise OSError("synthetic marker failure")
+            original(path, payload)
+
+        with patch.object(publisher, "_atomic_document", fail_before_marker):
+            with self.assertRaisesRegex(GuidePackagePublishBlocked, "initialize"):
+                install_attested_guide_package(
+                    prepared=prepared, install_root=self.install,
+                    build_head_sha=HEAD, witness=self.witness,
+                )
+        self.assertEqual(foreign.read_text(encoding="utf-8"), "external content")
+        self.assertEqual(list(self.install.iterdir()), [foreign])
+
     def test_install_overlap_is_rejected_before_creating_nested_store(self):
         prepared = prepare_attested_guide_package(**self.args())
         nested = self.out / "nested-install"
