@@ -33,6 +33,24 @@ _CATALOG_CATEGORIES = {
 }
 
 
+def _catalog_step_ids(value: Any, total: int) -> tuple[str, ...]:
+    """Bound and freeze the exact authored identities, never entire cards."""
+    if (type(total) is not int or not 0 < total <= 10000
+            or not isinstance(value, (list, tuple)) or len(value) != total):
+        raise GuidePackageBlocked("Invalid source step identity inventory")
+    if any(not isinstance(item, str) for item in value):
+        raise GuidePackageBlocked("Source step identities must be canonical strings")
+    ids = tuple(value)
+    try:
+        for item in ids:
+            _canonical_source_identifier(item, "source step ID")
+    except GuideRouteContractError as exc:
+        raise GuidePackageBlocked("Invalid source step identity") from exc
+    if len(set(ids)) != total:
+        raise GuidePackageBlocked("Duplicate source step identity")
+    return ids
+
+
 def trusted_catalog_entries(provider, known_ids):
     """Validate bounded metadata only; never load a route or trust its self-claims."""
     from itertools import islice
@@ -53,6 +71,10 @@ def trusted_catalog_entries(provider, known_ids):
                     or type(item.total_steps) is not int or not 0 < item.total_steps <= 10000):
                 return ()
             _canonical_source_identifier(item.id.removeprefix("source_guide:"), "source guide ID")
+            if item.source_step_ids is not None:
+                if not isinstance(item.source_step_ids, tuple):
+                    return ()
+                _catalog_step_ids(item.source_step_ids, item.total_steps)
             seen.add(item.id)
         return listed
     except Exception:
@@ -60,22 +82,26 @@ def trusted_catalog_entries(provider, known_ids):
 
 
 def source_catalog_progress(guide, character_key, progress_service):
-    """Count source stage keys only, excluding UI/preparation markers."""
+    """Count only current pinned identities, without loading or rewriting a route."""
     from app.core.character_identity import is_character_key
 
-    total = guide.total_steps or 0
+    ids = guide.source_step_ids
+    if ids is None:
+        # Legacy summaries remain browsable, but a count alone cannot identify
+        # retired stages or prove completion. The existing card UI renders
+        # zero denominator as unknown, never as a false 100 percent.
+        return (0, 0, "Progression inconnue")
+    try:
+        ids = _catalog_step_ids(ids, guide.total_steps)
+    except GuidePackageBlocked:
+        return (0, 0, "Progression inconnue")
+    total = len(ids)
     prefix = "source:" + guide.id.removeprefix("source_guide:") + ":"
-    checked = 0
+    done = 0
     if progress_service is not None and is_character_key(character_key):
-        for key in progress_service.manual_steps(character_key, guide.id):
-            if isinstance(key, str) and key.startswith(prefix):
-                try:
-                    _canonical_source_identifier(key.removeprefix(prefix), "source step ID")
-                except ValueError:
-                    continue
-                checked += 1
-    done = min(checked, total)
-    return (done, total, "Terminé" if total and done == total
+        checked = progress_service.manual_steps(character_key, guide.id)
+        done = sum(prefix + item in checked for item in ids)
+    return (done, total, "Terminé" if done == total
             else "En cours" if done else "Non commencé")
 
 
@@ -264,7 +290,7 @@ class GuideTrustedSourcePackage:
                     or not isinstance(record["entry"], dict)
                     or not isinstance(record["summary"], dict)
                     or not {"title", "category", "total_steps"} <= set(record["summary"])
-                    or set(record["summary"]) - {"title", "category", "total_steps", "description"}):
+                    or set(record["summary"]) - {"title", "category", "total_steps", "description", "source_step_ids"}):
                 raise GuidePackageBlocked("Invalid Guide registry row")
             try:
                 entry = GuidePackageEntry(**record["entry"])
@@ -273,8 +299,11 @@ class GuideTrustedSourcePackage:
             if entry.guide_id in entries:
                 raise GuidePackageBlocked("Duplicate Guide registry identity")
             entries[entry.guide_id] = entry
-            summaries[entry.guide_id] = MappingProxyType(dict(record["summary"]))
-            cls._catalog_model(entry.guide_id, summaries[entry.guide_id])
+            summary = dict(record["summary"])
+            model = cls._catalog_model(entry.guide_id, summary)
+            if model.source_step_ids is not None:
+                summary["source_step_ids"] = model.source_step_ids
+            summaries[entry.guide_id] = MappingProxyType(summary)
         package = cls(root, entries, build_head_sha=build_head_sha, witness=witness)
         package._registry_catalog = MappingProxyType(summaries)
         return package
@@ -379,6 +408,12 @@ class GuideTrustedSourcePackage:
             reconstructed = project_authorized_guide({
                 **metadata, "steps": source_steps,
             })
+            if self._registry_catalog is not None:
+                pinned_ids = self._registry_catalog[guide_id].get("source_step_ids")
+                if (pinned_ids is not None and tuple(
+                        card["source_step_id"] for card in reconstructed["steps"]
+                ) != pinned_ids):
+                    raise GuidePackageBlocked("Packaged Guide identities differ from pinned registry")
             route_digest = _route_sha256(route)
             if not hmac.compare_digest(_route_sha256(reconstructed), route_digest):
                 raise GuidePackageBlocked("Projected Guide differs from authored source")
@@ -457,10 +492,12 @@ class GuideTrustedSourcePackage:
                 or type(total) is not int or not 0 < total <= 10000
                 or not isinstance(description, str) or len(description) > 600):
             raise GuidePackageBlocked("Invalid trusted Guide catalogue fields")
+        ids = (_catalog_step_ids(summary["source_step_ids"], total)
+               if "source_step_ids" in summary else None)
         return Guide(
             id=guide_id, title=title.strip(), category=category,
             category_label=_CATALOG_CATEGORIES[category],
-            description=description, total_steps=total,
+            description=description, total_steps=total, source_step_ids=ids,
             search_text=normalize_key(f"{title} {category} {description}"),
         )
 
@@ -468,8 +505,23 @@ class GuideTrustedSourcePackage:
         """Publish only trusted, revocable Home metadata without loading routes."""
         if not isinstance(summaries, Mapping):
             raise GuidePackageBlocked("Trusted Guide catalogue must be a mapping")
-        if self._registry_catalog is not None and summaries != self._registry_catalog:
-            raise GuidePackageBlocked("Catalogue differs from independently pinned registry")
+        if self._registry_catalog is not None:
+            # Accept the JSON list representation as well as our frozen tuple.
+            # Snapshot before callbacks; never let a mutable caller change the
+            # pinned identities while catalogue models are being published.
+            normalized = {}
+            for guide_id, summary in summaries.items():
+                if not isinstance(summary, Mapping):
+                    raise GuidePackageBlocked("Invalid trusted Guide summary")
+                snapshot = dict(summary)
+                if "source_step_ids" in snapshot:
+                    snapshot["source_step_ids"] = _catalog_step_ids(
+                        snapshot["source_step_ids"], snapshot.get("total_steps"),
+                    )
+                normalized[guide_id] = snapshot
+            if normalized != self._registry_catalog:
+                raise GuidePackageBlocked("Catalogue differs from independently pinned registry")
+            summaries = self._registry_catalog
         guides = []
         for guide_id, summary in summaries.items():
             entry = self._entries.get(guide_id)

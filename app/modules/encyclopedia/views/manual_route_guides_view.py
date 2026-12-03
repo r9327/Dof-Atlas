@@ -163,7 +163,8 @@ class ManualRouteGuidesView(_BaseGuidesView):
     def refresh_home(self) -> None:
         catalog = self._trusted_source_catalog()
         signature = tuple(
-            (item.id, item.title, item.category, item.description, item.total_steps)
+            (item.id, item.title, item.category, item.description, item.total_steps,
+             item.source_step_ids)
             for item in catalog
         )
         if signature != self._source_catalog_signature:

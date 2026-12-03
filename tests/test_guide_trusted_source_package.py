@@ -17,7 +17,7 @@ from app.modules.encyclopedia.services.guide_progress_service import GuideProgre
 from app.modules.encyclopedia.services.guide_trusted_source_package import (
     GuidePackageBlocked,
     GuidePackageEntry,
-    GuideTrustedSourcePackage,
+    GuideTrustedSourcePackage, source_catalog_progress, trusted_catalog_entries,
 )
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
     project_authorized_guide,
@@ -143,6 +143,65 @@ class TrustedSourcePackageTests(unittest.TestCase):
         self.assertEqual(args["imported_source_catalog_provider"](), ())
         service.set_page_checked("character:1", service.cards[0], 0, True)
         self.assertFalse((self.root / "progress.json").exists())
+
+    def test_catalog_progress_uses_only_exact_pinned_source_ids(self):
+        document = self._registry_document(self.write())
+        summary = document["guides"][0]["summary"]
+        summary["source_step_ids"] = ["first", "second"]
+        package = self._read_registry(document)
+        args = package.encyclopedia_arguments(None, None, self.progress)
+        prefix = "source:" + self.key.removeprefix("source_guide:") + ":"
+        for identity in ("first", "retired", "removed"):
+            self.progress.set_manual_step_completed("character:1", self.key, prefix + identity, True)
+        self.progress.set_manual_step_completed("character:2", self.key, prefix + "second", True)
+        saved = (self.root / "progress.json").read_bytes()
+        with patch.object(package, "load_route", side_effect=AssertionError("eager route load")):
+            guide, = args["imported_source_catalog_provider"]()
+            self.assertEqual(package.catalog_guides({self.key: summary}), (guide,))
+            self.assertEqual(guide.source_step_ids, ("first", "second"))
+            self.assertEqual(source_catalog_progress(guide, "character:1", self.progress), (1, 2, "En cours"))
+            self.assertEqual(source_catalog_progress(guide, "character:2", self.progress), (1, 2, "En cours"))
+            self.assertEqual(source_catalog_progress(guide, "character:3", self.progress), (0, 2, "Non commencé"))
+        self.assertEqual((self.root / "progress.json").read_bytes(), saved)
+        self.assertEqual(package._loaded, {})
+        self.assertEqual(package.load_route(self.key), self.route)
+        summary["source_step_ids"][0] = "retired"
+        with self.assertRaisesRegex(GuidePackageBlocked, "pinned registry"):
+            package.catalog_guides({self.key: summary})
+        self.assertEqual(args["imported_source_catalog_provider"]()[0].source_step_ids, ("first", "second"))
+        self.progress.set_manual_step_completed("character:1", self.key, prefix + "second", True)
+        self.assertEqual(source_catalog_progress(guide, "character:1", self.progress), (2, 2, "Terminé"))
+
+    def test_legacy_summary_never_guesses_progress_and_stays_browsable(self):
+        package = self._read_registry(self._registry_document(self.write()))
+        guide, = package.encyclopedia_arguments(None, None, self.progress)["imported_source_catalog_provider"]()
+        self.progress.set_manual_step_completed("character:1", self.key, "source:fictional-trusted:retired", True)
+        self.assertIsNone(guide.source_step_ids)
+        self.assertEqual(source_catalog_progress(guide, "character:1", self.progress), (0, 0, "Progression inconnue"))
+        self.assertEqual(package._loaded, {})
+        self.assertEqual(package.load_route(self.key), self.route)
+
+    def test_registry_rejects_invalid_or_mismatched_source_ids(self):
+        from dataclasses import replace
+        document = self._registry_document(self.write())
+        summary = document["guides"][0]["summary"]
+        for ids in (None, "first", ["first"], ["first", "first"], ["first", 2], ["first", "../second"]):
+            with self.subTest(ids=ids):
+                summary["source_step_ids"] = ids
+                with self.assertRaises(GuidePackageBlocked):
+                    self._read_registry(document)
+        for ids in (["second", "first"], ["first", "retired"]):
+            summary["source_step_ids"] = ids
+            package = self._read_registry(document)
+            with self.assertRaisesRegex(GuidePackageBlocked, "identities differ"):
+                package.load_route(self.key)
+            self.assertFalse(package.authorize(self.key, self.route))
+        summary["source_step_ids"] = ["first", "second"]
+        package = self._read_registry(document)
+        guide, = package.catalog_guides({self.key: summary})
+        for ids in (("first", "first"), ("first", "../second"), ["first", "second"]):
+            invalid = replace(guide, source_step_ids=ids)
+            self.assertEqual(trusted_catalog_entries(lambda: (invalid,), {self.key}), ())
 
     def test_pinned_registry_rejects_stale_unknown_or_inconsistent_metadata(self):
         document = self._registry_document(self.write())

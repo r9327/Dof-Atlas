@@ -144,6 +144,31 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             self.view.refresh_home()
             self.assertEqual(self.view.home_dofus_model.row_for_guide(source_id), -1)
 
+    def test_catalog_refresh_recounts_changed_source_ids_without_hydrating_route(self):
+        from dataclasses import replace
+        source_id = self.service.guide_id
+        summary = Guide(
+            id=source_id, title="Fictional island route", category="iles",
+            category_label="Îles", total_steps=2, source_step_ids=("first", "second"),
+        )
+        summaries = [summary]
+        self.view._imported_source_catalog_provider = lambda: tuple(summaries)
+        self.view._runtime_ready = True
+        self.approved = True
+        prefix = "source:" + source_id.removeprefix("source_guide:") + ":"
+        self.progress.set_manual_step_completed("character:1", source_id, prefix + "first", True)
+        self.progress.set_manual_step_completed("character:1", source_id, prefix + "retired", True)
+        before = self.progress_path.read_bytes()
+        with patch.object(self.provider, "search", return_value=[]):
+            self.view.refresh_home()
+            self.assertEqual(self.view.home_dofus_model.progress_by_guide[source_id], (1, 2, "En cours"))
+            summaries[0] = replace(summary, source_step_ids=("second", "new"))
+            self.view.refresh_home()
+            self.assertEqual(self.view.home_dofus_model.progress_by_guide[source_id], (0, 2, "Non commencé"))
+            self.assertNotIn(source_id, self.view._loaded_imported_source_services)
+            self.assertNotIn(source_id, self.view._catalog_manual_views)
+        self.assertEqual(self.progress_path.read_bytes(), before)
+
     def test_source_catalog_must_be_trusted_before_encyclopedia_initialization(self):
         from app.modules.encyclopedia.views.encyclopedia_page import EncyclopediaPage
         with self.assertRaisesRegex(ValueError, "Trusted source catalogue"):
