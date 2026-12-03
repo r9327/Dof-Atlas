@@ -865,12 +865,18 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         <li data-checked="false"><p><span data-type="custom-tag" type="quest"
         dofusdbid="827">Quête préalable</span></p></li>
         <li data-checked="false"><p>Affrontez <span data-type="custom-tag"
-        type="monster" dofusdbid="827">Monstre</span></p></li>
+        type="monster" dofusdbid="827">Monstre</span>{condition}</p></li>
         </ul><p>Continuez.</p></div></article>"""
-        step = extract_saved_html(page)[0]["step"]
-        self.assertEqual(step["prerequisite_block_indexes"], [0])
-        self.assertEqual([g.get("quest_id") for g in step["prerequisites"]], [None, 827])
-        self.assertEqual(len(step["actions"][0]["rich_blocks"][1]["items"]), 2)
+        for condition in ("", " si vous choisissez ce détour"):
+            with self.subTest(condition=condition):
+                step = extract_saved_html(
+                    page.format(condition=condition), require_structured_prerequisites=True,
+                )[0]["step"]
+                self.assertEqual(step["prerequisite_block_indexes"], [0])
+                self.assertEqual([g.get("quest_id") for g in step["prerequisites"]], [None, 827])
+                rows = step["actions"][0]["rich_blocks"][1]["items"]
+                self.assertEqual(len(rows), 2)
+                self.assertEqual(rows[1]["text"], "Affrontez Monstre" + condition)
 
     def test_mixed_quest_and_monster_entry_never_creates_a_hard_gate(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>

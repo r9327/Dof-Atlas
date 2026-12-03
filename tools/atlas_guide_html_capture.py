@@ -732,6 +732,11 @@ def _source_explicit_prerequisites(
                 if not isinstance(li, _Node) or li.tag != "li":
                     continue
                 runs = _runs(li)
+                roles = {run.get("role") for run in runs}
+                # A mixed checklist can contain conditional route actions
+                # that do not name a prerequisite of the declared type.
+                if roles & _PREREQUISITE_GAMEPLAY_ROLES and not roles & list_roles:
+                    continue
                 if _conditional_prerequisite(runs):
                     if require_structured:
                         raise SourceCaptureError("conditional prerequisite cannot be represented as hard gates")
