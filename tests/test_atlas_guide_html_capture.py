@@ -968,6 +968,23 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
                     convert_manifest(manifest, root=self.root, entity_lookups={})
 
+    def test_gameplay_after_line_break_does_not_create_guide_gate(self):
+        link = '<a href="/guides/3"><span data-type="guide-step" guideid="3">Guide A</span></a>'
+        for prefix, action in (
+            ("Vous devez avoir terminé ", "Parlez au garde."),
+            ("You must have completed ", "Talk to the guard."),
+        ):
+            with self.subTest(action=action):
+                page = (
+                    '<article id="step-1"><h2>Step 1 [1,1]</h2><div class="guide-content">'
+                    f"<p>{prefix}{link}<br>{action}</p></div></article>"
+                )
+                step = extract_saved_html(page, require_structured_prerequisites=True)[0]["step"]
+                self.assertNotIn("prerequisites", step)
+                self.assertNotIn("prerequisite_block_indexes", step)
+                runs = step["actions"][0]["rich_blocks"][0]["runs"]
+                self.assertEqual("".join(run["text"] for run in runs), prefix + "Guide A\n" + action)
+
     def test_checklist_alternatives_do_not_become_individual_prerequisites(self):
         checklist = """
         <ul data-type="taskList">

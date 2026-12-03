@@ -683,7 +683,7 @@ def _source_explicit_prerequisites(
         if direct_entity:
             role, entity_id, name = direct_entity
             append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
-        if (_ROUTE_ACTION.search(sentence)
+        if (_ROUTE_ACTION.search("".join(run["text"] for run in runs))
                 or any(run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in runs)):
             continue
         # A guide prerequisite is explicit only with a typed guide-step link.
