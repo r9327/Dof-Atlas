@@ -441,6 +441,40 @@ class AiContextTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 ai_context.measure_reading_trace({**base, "events": events, **changes})
 
+    def test_reading_budget_comparison(self) -> None:
+        def trace(variant, number, length, *, patch=True):
+            return {
+                "schema_version": 1, "candidate_sha": ("a" if variant == "A" else "b") * 40,
+                "scenario": "bug", "environment": "GPT High/GitHub", "task_key": "same-task",
+                "variant": variant, "capture_id": f"{variant}-{number}",
+                "events": [{"kind": "document", "text": "é" * length, "elapsed_ms": 0}]
+                          + ([{"kind": "first_patch", "elapsed_ms": length}] if patch else []),
+            }
+        traces = [trace("A", i, n) for i, n in enumerate((90, 100, 110))]
+        traces += [trace("B", i, n) for i, n in enumerate((30, 40, 50))]
+        result = ai_context.compare_reading_traces(traces)
+        row = result["comparisons"][0]
+        self.assertEqual(row["status"], "DESCRIPTIVE_COMPARISON")
+        self.assertEqual(row["A"]["metrics"]["characters"], {"median": 100, "min": 90, "max": 110})
+        self.assertEqual(row["median_difference_B_minus_A"]["characters"],
+                         {"absolute": -60, "percent": -60.0})
+        self.assertIsNone(row["median_difference_B_minus_A"]["tool_calls"]["percent"])
+        self.assertEqual(result["qualification"], "NOT_VERIFIED")
+        self.assertNotIn("ééé", json.dumps(result, ensure_ascii=False))
+        fewer = ai_context.compare_reading_traces(traces[:-1])["comparisons"][0]
+        self.assertEqual(fewer["status"], "INSUFFICIENT_COMPLETE_SAMPLES")
+        self.assertEqual(fewer["median_difference_B_minus_A"], {})
+        partial = ai_context.compare_reading_traces(
+            traces[:-1] + [trace("B", 2, 50, patch=False)])["comparisons"][0]
+        self.assertEqual(partial["status"], "INSUFFICIENT_COMPLETE_SAMPLES")
+        self.assertEqual(partial["B"]["partial_samples"], 1)
+        for extra in (traces[0], {**trace("B", 4, 50), "candidate_sha": "c" * 40}):
+            with self.assertRaises(ValueError):
+                ai_context.compare_reading_traces([*traces, extra])
+        split = ai_context.compare_reading_traces(
+            traces[:3] + [{**item, "task_key": "different-task"} for item in traces[3:]])
+        self.assertTrue(all(item["status"] == "UNMATCHED_VARIANTS" for item in split["comparisons"]))
+
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)

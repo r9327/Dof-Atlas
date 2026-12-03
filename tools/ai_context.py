@@ -4,6 +4,7 @@ import argparse
 from importlib import metadata
 import json
 import subprocess
+from statistics import median
 from pathlib import Path
 from typing import Iterable
 
@@ -530,6 +531,68 @@ def measure_reading_trace(trace: object) -> dict[str, object]:
     }
 
 
+def compare_reading_traces(traces: Iterable[object]) -> dict[str, object]:
+    """Describe matched, explicitly captured A/B repetitions; no qualification."""
+    groups = {}
+    seen = set()
+    for trace in traces:
+        row = measure_reading_trace(trace)
+        capture_id = trace.get("capture_id")
+        task_key = trace.get("task_key")
+        if (not isinstance(capture_id, str) or not capture_id.strip() or len(capture_id) > 160
+                or not isinstance(task_key, str) or not task_key.strip() or len(task_key) > 160
+                or capture_id in seen or row["variant"] not in {"A", "B"}):
+            raise ValueError("Distinct capture_id, matched task_key and A/B variant required")
+        seen.add(capture_id)
+        key = (row["scenario"], row["environment"], task_key)
+        groups.setdefault(key, {"A": [], "B": []})[row["variant"]].append(row)
+    if not groups:
+        raise ValueError("At least one trace required")
+    fields = ("characters", "utf8_bytes", "tool_calls", "first_patch_elapsed_ms")
+
+    def summarize(rows):
+        shas = {row["candidate_sha"] for row in rows}
+        if len(shas) > 1:
+            raise ValueError("One exact candidate SHA per variant required")
+        complete = [row for row in rows if row["status"] == "OBSERVED_TO_FIRST_PATCH"]
+        metrics = {}
+        for field in fields:
+            values = [row[field] for row in complete]
+            if values:
+                metrics[field] = {"median": median(values), "min": min(values), "max": max(values)}
+        return {"candidate_sha": next(iter(shas), None), "samples": len(rows),
+                "complete_samples": len(complete), "partial_samples": len(rows) - len(complete),
+                "metrics": metrics,
+                "observations": [{key: row[key] for key in ("status", *fields, "bootstrap_budget")}
+                                 for row in rows]}
+
+    comparisons = []
+    for (scenario, environment, task_key), variants in sorted(groups.items()):
+        a, b = summarize(variants["A"]), summarize(variants["B"])
+        matched = bool(a["candidate_sha"] and b["candidate_sha"]
+                       and a["candidate_sha"] != b["candidate_sha"])
+        enough = matched and all(v["complete_samples"] >= 3 and not v["partial_samples"]
+                                 for v in (a, b))
+        differences = {}
+        if enough:
+            for field in fields:
+                baseline = a["metrics"][field]["median"]
+                candidate = b["metrics"][field]["median"]
+                differences[field] = {"absolute": candidate - baseline,
+                                      "percent": round((candidate - baseline) * 100 / baseline, 2)
+                                      if baseline else None}
+        comparisons.append({"scenario": scenario, "environment": environment, "task_key": task_key,
+                            "status": "DESCRIPTIVE_COMPARISON" if enough else (
+                                "INSUFFICIENT_COMPLETE_SAMPLES" if matched else "UNMATCHED_VARIANTS"),
+                            "A": a, "B": b, "median_difference_B_minus_A": differences})
+    return {"schema_version": 1, "comparisons": comparisons,
+            "provider_tokens": "NOT_MEASURED", "coverage": "OBSERVED_PAYLOADS_ONLY",
+            "qualification": "NOT_VERIFIED",
+            "limits": ("Capture IDs and task keys are declarations, not proof of independence, "
+                       "coverage, equivalent task quality or first-patch validity. "
+                       "Three complete repetitions permit descriptive medians/ranges only.")}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compact live context router for Dofus Atlas agents.")
     subparsers = parser.add_subparsers(dest="command")
@@ -562,7 +625,8 @@ def main(argv: list[str] | None = None) -> int:
     handoff_parser.add_argument("--json", action="store_true")
 
     reading_parser = subparsers.add_parser("reading-budget", help="Measure observed payloads before the first patch; local trace only.")
-    reading_parser.add_argument("--trace", type=Path, required=True)
+    reading_parser.add_argument("--trace", type=Path, required=True, action="append",
+                                help="Repeat for matched A/B traces (capture_id and task_key required).")
 
     args = parser.parse_args(argv)
     root = ROOT.resolve()
@@ -625,8 +689,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if command == "reading-budget":
         try:
-            trace = json.loads(args.trace.read_text(encoding="utf-8-sig"))
-            report = measure_reading_trace(trace)
+            traces = [json.loads(path.read_text(encoding="utf-8-sig")) for path in args.trace]
+            report = measure_reading_trace(traces[0]) if len(traces) == 1 else compare_reading_traces(traces)
         except (OSError, ValueError, UnicodeError):
             parser.error("Invalid or unavailable reading trace; no measurement produced")
         print(json.dumps(report, indent=2, ensure_ascii=False))
