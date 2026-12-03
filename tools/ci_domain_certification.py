@@ -559,6 +559,10 @@ def owners_for(path: str) -> frozenset[str]:
         "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
     }:
         return frozenset({"guides"})
+    if path == "app/modules/encyclopedia/models/guide.py":
+        # Shared Guide metadata is consumed by providers, the lazy Home
+        # catalogue and the Qt reader. Retain their independent coverage.
+        return frozenset({"guides", "ui", "startup", "data"})
     if path.startswith("app/modules/encyclopedia/services/guide_"):
         return frozenset({"guides"})
     if path == "tools/build_guide_ultime_gps_route.py":

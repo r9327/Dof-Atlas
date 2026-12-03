@@ -58,6 +58,7 @@ class AgentScopeTestMappingTests(unittest.TestCase):
 
     def test_guide_import_pipeline_has_one_exact_scope_owner(self) -> None:
         paths = [
+            "app/modules/encyclopedia/models/guide.py",
             "app/modules/encyclopedia/services/guide_trusted_source_package.py",
             "app/modules/encyclopedia/views/shared_manual_guide_view.py",
             "tools/atlas_guide_package_publisher.py",

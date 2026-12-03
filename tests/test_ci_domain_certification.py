@@ -1517,6 +1517,15 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(owners_for("app/distribution/unreviewed_archive.py"))
 
 
+    def test_guide_metadata_model_has_exact_consumer_domains(self):
+        path = "app/modules/encyclopedia/models/guide.py"
+        self.assertEqual(owners_for(path), frozenset({"guides", "ui", "startup", "data"}))
+        plan = self.route([path])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), {"guides", "ui", "startup", "data"})
+        self.assertFalse(plan["phase_certified"])
+        self.assertEqual(self.route(["app/modules/encyclopedia/models/guide_unknown_new.py"])["status"], "BLOCKED")
+
     def test_html_source_capture_has_exact_guide_owner_only(self):
         tool = "tools/atlas_guide_html_capture.py"
         test = "tests/test_atlas_guide_html_capture.py"
