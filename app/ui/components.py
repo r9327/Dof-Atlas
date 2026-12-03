@@ -746,6 +746,14 @@ def _cached_atlas_guide_symbol_icon(symbol: str, size: int, color: str) -> QIcon
         painter.drawEllipse(QPointF(9, 6.5), 1.2, 1.2)
         painter.drawLine(QPointF(6.2, 9.7), QPointF(9, 16))
         painter.drawLine(QPointF(11.8, 9.7), QPointF(9, 16))
+    elif symbol == "zaap":
+        # Small cached portal/stone pictogram, drawn locally with the shared
+        # theme palette. No remote image, file scan or per-row paint job.
+        painter.drawEllipse(QRectF(3, 2, 12, 13))
+        painter.drawArc(QRectF(5.5, 4.5, 7, 8), 45 * 16, 270 * 16)
+        painter.drawLine(QPointF(5, 16), QPointF(13, 16))
+        painter.drawLine(QPointF(7, 12.5), QPointF(9, 7))
+        painter.drawLine(QPointF(9, 7), QPointF(11, 12.5))
     elif symbol == "clipboard":
         painter.drawRoundedRect(QRectF(3, 3, 12, 13), 1.5, 1.5)
         painter.drawRoundedRect(QRectF(6, 1.5, 6, 4), 1.2, 1.2)

@@ -602,10 +602,12 @@ def open_guide(page, owner, guide_id):
 def mounted_action_line_html(sheet) -> list[str]:
     """Reconstruct one *visible* logical action per canonical Guide row.
 
-    Coordinates and action labels can occupy separate widgets in a row.
-    Recombine exactly one coordinate and one action.
+    A shared Guide may split the position and the action text to put a
+    distinct Zaap button between them. Recombine only an intact, exactly
+    paired position + Zaap + action. Missing/duplicate controls stay split
+    and therefore fail the canonical-line oracle; this is not a PASS waiver.
     """
-    from PySide6.QtWidgets import QFrame, QLabel
+    from PySide6.QtWidgets import QFrame, QLabel, QToolButton
 
     actual = []
     row_names = {"GuideManualLineRow", "GuideManualCombatLineRow"}
@@ -627,10 +629,16 @@ def mounted_action_line_html(sheet) -> list[str]:
         if not positions:
             actual.extend(label.text() for label in normal)
             continue
-        if (len(positions) == len(normal) == 1
+        zaaps = [
+            button for button in row.findChildren(QToolButton, "GuideManualZaapShortcut")
+            if button.parentWidget() is row
+        ]
+        if (len(positions) == len(normal) == len(zaaps) == 1
                 and normal[0].text().startswith("— ")):
             actual.append(positions[0].text() + " " + normal[0].text())
         else:
+            # Never manufacture a logical PASS from a missing Zaap icon,
+            # duplicated coordinate or lost action text.
             actual.extend(label.text() for label in labels)
     return actual
 

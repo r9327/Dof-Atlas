@@ -734,7 +734,7 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         panel.refresh_connection_state()
         self.assertTrue(panel.travel_button.isEnabled())
 
-    def test_legacy_zaap_plan_is_rejected_even_with_exact_online_members(self):
+    def test_zaap_plan_falls_back_to_direct_travel_with_exact_online_members(self):
         from copy import deepcopy
 
         route = deepcopy(_source_route())
@@ -764,11 +764,36 @@ class ContinuousGuideRoutePanelTests(unittest.TestCase):
         self.assertFalse(panel.travel_button.isEnabled())
         panel.request_current_travel()
         self.assertEqual(events, [])
+        # Verified connections establish the team identity. Live Zaap
+        # availability and a teleport acknowledgement are separate facts.
         participants[1].connected = True
         panel.refresh()
-        self.assertFalse(panel.travel_button.isEnabled())
+        self.assertTrue(panel.travel_button.isEnabled())
+        self.assertIn("Zaap non confirmé en jeu", panel.travel_button.toolTip())
+        panel.travel_button.click()
+        self.assertEqual(events, [
+            ("/travel 5,-18", ("character:1", "character:2")),
+        ])
+        # A mutation of the caller-owned payload is not a new authorization.
+        plan["destination"]["x"] = 99
         panel.request_current_travel()
-        self.assertEqual(events, [])
+        self.assertEqual(events, [events[0], events[0]])
+        events.pop()
+        for bad_coordinate in (-(2**31), -(2**31) - 1, 2**31):
+            with self.subTest(destination=bad_coordinate):
+                plan["destination"]["x"] = bad_coordinate
+                panel.set_verified_travel_plans({"ganymede_2205_step_0001": plan})
+                self.assertFalse(panel.travel_button.isEnabled())
+                panel.request_current_travel()
+                self.assertEqual(len(events), 1)
+        plan["destination"]["x"] = 5
+        for bad_coordinate in (-(2**31), -(2**31) - 1, 2**31):
+            with self.subTest(zaap=bad_coordinate):
+                plan["zaap"]["y"] = bad_coordinate
+                panel.set_verified_travel_plans({"ganymede_2205_step_0001": plan})
+                self.assertFalse(panel.travel_button.isEnabled())
+                panel.request_current_travel()
+                self.assertEqual(len(events), 1)
 
     def test_travel_refuses_unregistered_keys_even_with_matching_plan(self):
         from copy import deepcopy
