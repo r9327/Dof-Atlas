@@ -199,7 +199,7 @@ _READING_POLICIES = {
         "4a94b8c33b31e6b988c540dbd0967ec01850a1d3",
         {
             "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
-            "## Permanent PR numbering and delivery order": "BEFORE_EDIT",
+            "## Permanent PR numbering and delivery order": "BEFORE_PR_METADATA",
             "## Universal PR CI cadence (all current and future PRs)": "BEFORE_EDIT",
             "## Mandatory PR logic audit (each commit, then whole PR)": "BEFORE_READY",
             "## Audit agent, AI and policy rules when they change": "POLICY",
@@ -224,7 +224,9 @@ _READING_POLICIES = {
         {
             "## 1. Workflow permanent par micro-lot": "BEFORE_EDIT",
             "## 1. Workflow permanent par micro-lot / ### Après le lot": "BEFORE_COMMIT",
-            "## 2. Source de vérité du Guide Ultime": "GUIDE",
+            "## 2. Source de vérité du Guide Ultime": "GUIDE_CONTENT",
+            "## 2. Source de vérité du Guide Ultime / ### Règles obligatoires": "GUIDE",
+            "## 2. Source de vérité du Guide Ultime / ### Données métier à préserver sous forme structurée": "GUIDE_CONTENT",
             "## 3. Règles de données Dofus": "PRODUCT",
             "## 4. Progression utilisateur et persistence partagée": "PRODUCT",
             "## 5. UI globale — règles obligatoires": "PRODUCT",
@@ -233,6 +235,7 @@ _READING_POLICIES = {
             "## 6. Architecture — sources de vérité et dépendances / ### Sources de vérité métier": "PRODUCT",
             "## 6. Architecture — sources de vérité et dépendances / ### Direction des dépendances": "BEFORE_EDIT",
             "## 7. Runtime Windows / hooks / macros": "WINDOWS",
+            "## 7. Runtime Windows / hooks / macros / ### Capture réseau privilégiée": "CAPTURE",
             "## 8. Threads et préchargement": "PRODUCT",
             "## 9. JSON / cache / SQLite": "PRODUCT",
             "## 10. Launcher / installation": "LAUNCHER",
@@ -249,14 +252,14 @@ _READING_POLICIES = {
             "## 15. Ordre de priorité quand plusieurs problèmes existent": "BEFORE_EDIT",
             "## 16. Definition of Done commune": "BEFORE_COMMIT",
             "## 17. Fichiers à lire en priorité selon la zone": "PRODUCT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Guide Ultime": "GUIDE",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Guide Ultime": "GUIDE_CONTENT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Progression": "PRODUCT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Personnages": "PRODUCT",
             "## 17. Fichiers à lire en priorité selon la zone / ### UI": "PRODUCT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Runtime": "WINDOWS",
             "## 17. Fichiers à lire en priorité selon la zone / ### Données locales": "PRODUCT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Démarrage": "LAUNCHER",
-            "## 18. Dette connue — baseline mise en pause": "BEFORE_EDIT",
+            "## 18. Dette connue — baseline mise en pause": "PRODUCT",
             "## 19. Simplicité de l'architecture": "BEFORE_EDIT"
         }
     ],
@@ -268,6 +271,17 @@ _READING_POLICIES = {
             "## Required PR review": "BEFORE_READY",
             "## Agent and AI rule changes": "POLICY",
             "## Machine contract": "BEFORE_EDIT"
+        }
+    ],
+    "PERFORMANCE_GUARDRAILS.md": [
+        "dc57372db669fa795a18a610d4f0e7e15876194f",
+        {
+            "## Quêtes": "QUEST_PERF",
+            "## Démarrage": "STARTUP_PERF",
+            "## QtWebEngine": "WEBENGINE",
+            "## Images": "PRODUCT",
+            "## Refresh UI": "PRODUCT",
+            "## Mesure": "BEFORE_EDIT"
         }
     ],
     "PHASE_CERTIFICATION.md": [
@@ -306,6 +320,15 @@ _WINDOWS_READING_SCOPES = frozenset({
     "home", "organizer", "zaap", "travel", "world_scan", "startup_lifecycle",
     "network_capture", "windows_qt_runtime", "input_hotkeys", "macro_runtime",
 })
+# Domain content/technical triggers are distinct from ownership or tests.
+# A persistence dependency retains Guide progress invariants without implying
+# that the lot changes Guide content. Direct persistence changes stay broad.
+_GUIDE_CONTENT_SCOPES = frozenset({
+    "home", "encyclopedia_shell", "encyclopedia_quests", "encyclopedia_achievements",
+    "encyclopedia_guide", "dofus_data",
+})
+_STARTUP_PERF_SCOPES = frozenset({"home", "equipment", "startup_lifecycle"})
+_OPTIONAL_READING_DOCS = frozenset({"PHASE_CERTIFICATION.md", "PERFORMANCE_GUARDRAILS.md"})
 _CONTEXT_ONLY_PATHS = frozenset({
     "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "ROAD_IA.md", "CLAUDE.md",
     "docs/AI_AGENT_RULES.md", "docs/AI_READING_P0.md", ".ai/context-map.yaml",
@@ -364,25 +387,36 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
     scope_set = set(rule_scopes)
     if not set(scopes) <= scope_set <= _KNOWN_READING_SCOPES:
         return full("Unknown or incomplete transitive scope.")
-    if not (set(policies) - {"PHASE_CERTIFICATION.md"}) <= texts.keys():
+    if not (set(policies) - _OPTIONAL_READING_DOCS) <= texts.keys():
         return full("Audited rule documents not all present.")
     pure_context = (not scope_set & _PRODUCT_SCOPES
                     and set(paths) <= _CONTEXT_ONLY_PATHS)
     broad_nonproduct = bool(scope_set & {"quality_ci", "project_docs"}) and not pure_context
+    direct = set(scopes)
     active = {
         "BEFORE_EDIT": True,
         "POLICY": bool(scope_set & {"quality_ci", "project_docs"}),
         "PRODUCT": not pure_context,
         "GUIDE": broad_nonproduct or bool(scope_set & _GUIDE_READING_SCOPES),
         "WINDOWS": broad_nonproduct or bool(scope_set & _WINDOWS_READING_SCOPES),
-        "LAUNCHER": broad_nonproduct or bool(scope_set & {"startup_lifecycle", "windows_qt_runtime"}),
+        "GUIDE_CONTENT": broad_nonproduct or bool(scope_set & _GUIDE_CONTENT_SCOPES)
+                         or "persistence_identity" in direct,
+        "CAPTURE": broad_nonproduct or bool(scope_set & {"network_capture", "startup_lifecycle"}),
+        "LAUNCHER": broad_nonproduct or "startup_lifecycle" in scope_set
+                    or "windows_qt_runtime" in direct,
+        "QUEST_PERF": broad_nonproduct or bool(scope_set & _GUIDE_CONTENT_SCOPES)
+                      or "persistence_identity" in direct,
+        "STARTUP_PERF": broad_nonproduct or bool(scope_set & _STARTUP_PERF_SCOPES)
+                        or "windows_qt_runtime" in direct,
+        "WEBENGINE": broad_nonproduct or bool(scope_set & {"equipment", "startup_lifecycle"})
+                     or "windows_qt_runtime" in direct,
     }
     partial: dict[str, Any] = {}
     before_chars = full_chars
     before_bytes = full_bytes
     for path, (expected_sha, sections) in policies.items():
-        # Phase certification is selected by the canonical scope/risk plan only.
-        if path == "PHASE_CERTIFICATION.md" and path not in texts:
+        # Specialist documents are selected by the canonical scope/risk plan.
+        if path in _OPTIONAL_READING_DOCS and path not in texts:
             continue
         text = texts[path]
         if _git_blob_sha(text) != expected_sha:
@@ -420,7 +454,7 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
                 trigger = "BEFORE_EDIT"
             if trigger in active:
                 phase = "BEFORE_EDIT" if active[trigger] else "IF_SCOPE_OR_BEHAVIOR_EXPANDS"
-            elif trigger in {"BEFORE_COMMIT", "BEFORE_READY"}:
+            elif trigger in {"BEFORE_COMMIT", "BEFORE_READY", "BEFORE_PR_METADATA"}:
                 phase = trigger
             else:
                 return full(f"Unknown rule trigger: {path}.")
@@ -433,7 +467,7 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
     return {**common, "status": "SCOPED_EXACT", "rule_scopes": sorted(scope_set),
             "before_edit_characters": before_chars, "before_edit_utf8_bytes": before_bytes,
             "partial_documents": partial,
-            "rule": "Read full unlisted documents; read every BEFORE_EDIT range. Read deferred rules BEFORE editing behavior they govern, before their action, or when scope expands. Changes to CI, validation selection or certification require full PHASE_CERTIFICATION.md before editing; replan on expansion."}
+            "rule": "Read full unlisted documents and all BEFORE_EDIT ranges. Read deferred rules BEFORE editing behavior they govern or taking their action (including PR creation/rank changes). Replan on expansion. CI/validation selection/certification changes require full PHASE_CERTIFICATION.md before editing."}
 
 
 def reading_delta(receipt: dict[str, Any], retained: object) -> dict[str, Any]:

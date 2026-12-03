@@ -478,6 +478,43 @@ class ReadingRouteTests(unittest.TestCase):
         self.assertEqual(_reading_route(self.plan(), texts, policy,
                                        receipt_status="LOCATED")["status"], "FULL")
 
+    def test_specialist_scope_triggers_keep_shared_invariants(self):
+        root = Path(__file__).resolve().parents[1]
+        texts = {path: (root / path).read_bytes().decode("utf-8")
+                 for path in _READING_POLICIES}
+        def before(plan, path):
+            route = _reading_route(plan, texts, _READING_POLICIES, receipt_status="LOCATED")
+            self.assertEqual(route["status"], "SCOPED_EXACT")
+            lines = texts[path].splitlines(keepends=True)
+            return "".join("".join(lines[a-1:b])
+                           for a, b in route["partial_documents"][path]["ranges"]["BEFORE_EDIT"])
+        char = self.plan("character", ["app/services/character_order_service.py"])
+        char["rule_scopes"] += ["persistence_identity", "shared_ui", "windows_qt_runtime"]
+        guards = "DEVELOPMENT_GUARDRAILS.md"
+        performance = "PERFORMANCE_GUARDRAILS.md"
+        selected = before(char, guards)
+        self.assertIn("### Règles obligatoires", selected)
+        self.assertIn("### Contrat de mutation", selected)
+        self.assertIn("### Identité personnage", selected)
+        self.assertNotIn("### Données métier à préserver sous forme structurée", selected)
+        self.assertNotIn("### Capture réseau privilégiée", selected)
+        self.assertNotIn("## 10. Launcher", selected)
+        self.assertNotIn("## Quêtes", before(char, performance))
+        self.assertIn("## Refresh UI", before(char, performance))
+        capture = self.plan("network_capture", ["app/network/example.py"])
+        capture["rule_scopes"] += ["persistence_identity", "windows_qt_runtime"]
+        self.assertIn("### Capture réseau privilégiée", before(capture, guards))
+        persistence = self.plan("persistence_identity", ["app/core/json_store.py"])
+        self.assertIn("### Données métier à préserver sous forme structurée", before(persistence, guards))
+        self.assertIn("## Quêtes", before(persistence, performance))
+        startup = self.plan("startup_lifecycle", ["main.py"])
+        startup["rule_scopes"] += ["network_capture", "shared_ui", "windows_qt_runtime"]
+        self.assertIn("## 10. Launcher", before(startup, guards))
+        self.assertIn("## Démarrage", before(startup, performance))
+        self.assertIn("## QtWebEngine", before(startup, performance))
+        broad = self.plan(paths=["tools/arbitrary_mutator.py"])
+        self.assertEqual(before(broad, performance), texts[performance])
+
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()
         texts = {key: value.replace("\n", "\r\n") for key, value in texts.items()}

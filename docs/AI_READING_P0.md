@@ -382,3 +382,18 @@ même contexte actif uniquement : {"schema_version":1,"same_active_context":true
 "documents":[{"path":"AGENTS.md","sha256":"<empreinte du reçu>","ranges":[[1,10]]}]}.
 Ne déclarer aucune plage que le modèle ne peut plus consulter intégralement.
 Aucun PASS/autorisation transféré. Tests de préflight réel et erreurs ajoutés.
+
+## Routage métier par responsabilité effective
+
+Les règles de progression/identité du Guide restent requises lorsque la
+persistence est une dépendance transitive; les détails de contenu et références
+Guide deviennent ciblés sur ses consommateurs directs/connus, ou une mutation
+directe de persistence. La capture réseau et le launcher ont leurs déclencheurs
+propres; Qt runtime transitif ne signifie pas changement de launcher.
+PERFORMANCE_GUARDRAILS est épinglé, partitionné sans suppression : Quêtes,
+démarrage, QtWebEngine, images, refresh et mesure; les scopes larges gardent
+leurs règles. Numérotation/rangs avant toute création/modification des
+métadonnées PR; tout comportement couvert par une section différée impose sa
+lecture avant l'édition. Les scopes transitifs, tests, ownership, risque et
+verdicts restent identiques. Les tests comparent Personnage, capture,
+persistence directe, startup et outillage large.
