@@ -37,6 +37,7 @@ jobs:
             .githooks
             .github
             data/routes/guide_ultime_manual
+            docs
             tests
             tools
           sparse-checkout-cone-mode: true

@@ -730,13 +730,43 @@ class ModularDomainRoutingTests(unittest.TestCase):
         # Domain ownership never relaxes the independent root-of-trust check.
         self.assertIn("PHASE_CERTIFICATION.md", critical_changed(paths))
 
+    def test_reviewed_p0_agent_reading_paths_have_exact_ci_ownership(self):
+        from tools.phase_adaptive_gate import critical_changed
+
+        paths = [
+            "DEVELOPMENT_GUARDRAILS.md", "tools/agent.py",
+            "tools/agent_planner.py", "tests/test_agent_planner_metadata.py",
+            "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
+            "tools/atlas_doctor_lib/agent_protocol.py",
+            ".github/workflows/atlas-doctor-on-demand.yml",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"ci"}))
+        plan = self.route(paths)
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["domains"], ["ci"])
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertFalse(plan["tests_executed"])
+        self.assertFalse(plan["full_suite_executed"])
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(plan["merge_authorized"])
+        self.assertIn("tools/atlas_doctor_lib/agent_protocol.py", critical_changed(paths))
+        self.assertIn(".github/workflows/atlas-doctor-on-demand.yml", critical_changed(paths))
+        for path in ("tools/agent_unreviewed.py", "tools/agent_planner_unreviewed.py",
+                     "tests/test_agent_planner_unreviewed.py", "UNREVIEWED_DEVELOPMENT_GUARDRAILS.md"):
+            with self.subTest(unknown=path):
+                self.assertFalse(owners_for(path))
+                self.assertEqual(self.route(paths + [path])["status"], "BLOCKED")
+        self.assertEqual(self.route(paths, deleted=["tools/agent.py"])["status"], "BLOCKED")
+
     def test_unreviewed_agent_policies_still_fail_closed(self):
         for path in (
             ".cursor/rules/unreviewed.mdc",
             "tools/skills/unreviewed/SKILL.md",
             "app/modules/encyclopedia/AGENTS.md",
             "NEW_AGENT_POLICY.md",
-            "DEVELOPMENT_GUARDRAILS.md",
+            "UNREVIEWED_DEVELOPMENT_GUARDRAILS.md",
         ):
             with self.subTest(path=path):
                 self.assertEqual(owners_for(path), frozenset())

@@ -87,6 +87,46 @@ sur une PR Draft et vérifier les SHA, artefacts, états `NOT_RUN` et refus
 de l'ancienne révision. Une recette qui n'a pas été effectivement exécutée
 reste `NOT_RUN`.
 
+## Plan compact d’un lot avant édition (doctor-plan)
+
+Une fois le workflow et le résolveur intégrés sur la branche par défaut, un
+collaborateur peut demander un plan pour 1 à 16 chemins relatifs explicites,
+sans tests et sans nouvelle permission :
+
+```text
+/atlas doctor-plan <SHA HEAD exact> tools/ai_context.py tests/test_ai_context.py
+/atlas doctor-plan <SHA HEAD exact> --structural tools/agent.py
+```
+
+Pas de glob, de chemin absolu, de doublon, de traversée ni d'option CLI libre.
+Le mode manuel expose `plan_paths` et `plan_structural`. Le runner récupère
+le candidat exact et exécute une seule fois le plan canonique groupé (--startup) sur ce HEAD; index/dérive et work card inclus, sans choix de modèle imposé;
+l'artefact `atlas-on-demand-pr-<PR>-doctor-plan-<SHA>` contient
+`agent_plan.full.json`, `agent_plan.compact.json`, provenance et code retour.
+Pour READY, `agent_rules.before_edit.json` contient le paquet vérifié de
+toutes les plages BEFORE_EDIT (texte exact, SHA256, lignes); il évite les
+lectures séparées. `agent_rules.before_edit.txt` est sa projection texte plus
+légère, avec les mêmes contenus et bornes. Vérifier aussi base_ref, planned_paths
+et receipt_sha256 (JSON du reçu, clés triées, UTF-8, séparateurs virgule/deux-points)
+contre le plan. Dans le compact groupé, reconstruire chaque table avec shared
+(si présent) puis zip(columns, row). Lire compact puis un seul des deux
+paquets, détaillé uniquement au besoin. Dans le même contexte actif, conserver
+les plages déjà disponibles verbatim et leurs SHA256; ne récupérer que les
+plages manquantes du reçu au SHA courant si le paquet complet serait redondant.
+En cas de perte du contexte ou d'empreinte différente, relire les plages requises.
+Le format compact de démarrage peut représenter les recommandations OSS
+homogènes par colonnes/lignes; aucune valeur supprimée. Les plages différées
+du reçu restent à lire avant leur action/comportement. Vérifier freshness avant
+de consommer le paquet; une ancienne preuve n'est pas réutilisable.
+
+Vérifier le HEAD et la base du candidat, la réussite de freshness, la portée
+des chemins, le plan READY et le worktree propre. REVIEW/BLOCKED/FAIL, un
+reçu manquant, une règle modifiée ou une portée étendue imposent le repli
+complet et le préflight pertinent; aucun diagnostic ne vaut autorisation
+de fusion. Pour le structurel, l'absence de graphe exact sur le runner peut
+donner REVIEW : ne pas traiter le flag ou un artefact d'un autre SHA comme
+une preuve Graphify. Ce mode ne lance ni tests, ni FULL, ni certification.
+
 ## Tests ciblés d'un lot récent, même si la PR entière demande FULL
 
 Sur une PR Draft longue, `/atlas doctor` conserve le diagnostic **global**

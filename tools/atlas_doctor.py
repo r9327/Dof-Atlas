@@ -230,6 +230,8 @@ def command_capabilities(root: Path, args) -> dict[str, Any]:
 
 def command_agent(root: Path, args) -> dict[str, Any]:
     from tools.atlas_doctor_lib.agent_protocol import run_agent_action
+    startup = getattr(args, "startup", False)
+    start_state = git_state(root) if startup else None
     report = run_agent_action(
         root, action=args.agent_action, paths=args.paths,
         base_ref=args.base_ref, structural=args.structural,
@@ -342,7 +344,74 @@ def command_agent(root: Path, args) -> dict[str, Any]:
         advisory=report.get("oss_advisory"),
         dispatch=report.get("oss_dispatch"),
     )
+    if startup:
+        _attach_startup_preflight(root, args, report, start_state)
     return report
+
+
+def _attach_startup_preflight(root: Path, args, report: dict[str, Any],
+                              start_state: dict[str, Any]) -> None:
+    from tools import ai_context, agent_task_profiles
+    from tools.atlas_doctor_lib.agent_protocol import reading_delta, rule_reading_bundle
+
+    errors = []
+    try:
+        context = ai_context.startup_context(root, head=start_state["head"])
+    except (OSError, ValueError, RuntimeError) as exc:
+        context = {"status": "BLOCKED", "index_current": False,
+                   "error_type": type(exc).__name__}
+    try:
+        card = agent_task_profiles.select_work_card(
+            task_type=agent_task_profiles.infer_task_type(
+                args.paths, structural=args.structural),
+            requested_quality=getattr(args, "quality", None),
+            config=agent_task_profiles.load_config(root / ".ai/task_profiles.json"))
+    except (agent_task_profiles.TaskProfileError, OSError, ValueError, TypeError, KeyError) as exc:
+        card = None
+        errors.append("WORK_CARD:" + type(exc).__name__)
+    if not context["index_current"]:
+        errors.append("CONTEXT_INDEX_STALE_OR_UNAVAILABLE")
+    state = git_state(root)
+    if (start_state != state or report.get("exact_sha") != state["head"]
+            or report.get("worktree") != {"dirty": state["dirty"], "dirty_digest": state["dirty_digest"]}):
+        errors.append("GIT_CONTEXT_CHANGED_OR_UNBOUND")
+    preflight = {
+        "status": "REVIEW" if errors else "PASS",
+        "doctor_status": report.get("status"), "branch": state["branch"],
+        "context": context, "work_card": card, "errors": errors,
+        "quality_routing_independent": True,
+        "remote_pr_drift": "VERIFY_SEPARATELY",
+    }
+    report["startup_preflight"] = preflight
+    receipt = report.get("rule_receipt")
+    retained = None
+    if receipt and report.get("status") == "READY" and not errors:
+        if getattr(args, "received_rules", None):
+            try:
+                retained = json.loads(args.received_rules.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError, UnicodeError):
+                retained = None
+            preflight["reading_delta"] = reading_delta(receipt, retained)
+        if getattr(args, "include_rules", False):
+            try:
+                report["reading_bundle"] = rule_reading_bundle(root, report, retained)
+            except (OSError, UnicodeError, RuntimeError, ValueError, KeyError) as exc:
+                errors.append("RULE_BUNDLE:" + type(exc).__name__)
+                preflight["status"] = "REVIEW"
+                preflight.pop("reading_delta", None)
+    if errors and report.get("status") == "READY":
+        if receipt and "reading_route" in receipt:
+            route = receipt["reading_route"]
+            receipt["reading_route"] = {**route, "status": "FULL",
+                "reason": "Grouped startup is invalid; replan before editing.",
+                "before_edit_characters": route["full_characters"],
+                "before_edit_utf8_bytes": route["full_utf8_bytes"],
+                "partial_documents": {}}
+        report["status"] = "REVIEW"
+        report["exit_code"] = 1
+        report["next_actions"] = ["Resolve startup_preflight errors before editing."]
+        report["ai_tool_workflow"]["doctor_status"] = "REVIEW"
+        report["ai_tool_workflow"]["doctor_exit_code"] = 1
 
 
 def command_file_audit(root: Path, args) -> dict[str, Any]:
@@ -1022,6 +1091,15 @@ def build_parser() -> argparse.ArgumentParser:
     agent = sub.add_parser('agent', help='Protocole JSON compact pour agents IA.')
     agent.add_argument('agent_action', choices=('plan', 'check', 'validate', 'explain'))
     agent.add_argument('paths', nargs='*', help='Chemins relatifs du changement.')
+    agent.add_argument('--compact', action='store_true',
+                       help='Vue de lecture compacte pour agent plan --json; rapport détaillé sans ce flag.')
+    agent.add_argument('--startup', action='store_true',
+                       help='Group context index, independent work card and Doctor plan.')
+    agent.add_argument('--quality', choices=('economy', 'balanced', 'best'))
+    agent.add_argument('--received-rules', type=Path,
+                       help='Explicit same-active-context retained exact ranges JSON; optional.')
+    agent.add_argument('--include-rules', action='store_true',
+                       help='Include exact missing BEFORE_EDIT rule text in grouped startup JSON.')
     agent.add_argument('--base-ref', default='HEAD')
     agent.add_argument('--structural', action='store_true')
     agent.add_argument('--level', choices=('SOFT', 'MEDIUM', 'HARD'))
@@ -1336,6 +1414,13 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = [item for item in raw_argv if item != '--json']
     args = parser.parse_args(raw_argv)
     args.json = json_requested
+    if args.command == 'agent' and args.compact and not (args.json and args.agent_action == 'plan'):
+        parser.error('--compact requires agent plan --json')
+    if args.command == 'agent':
+        if args.startup and not (args.json and args.agent_action == 'plan'):
+            parser.error('--startup requires agent plan --json')
+        if (args.quality or args.received_rules or args.include_rules) and not args.startup:
+            parser.error('--quality, --received-rules and --include-rules require --startup')
     if args.command == 'local-ai-ui-evidence':
         from tools.atlas_doctor_lib.local_ai_ui import main as ui_evidence_main
         args_for_ui = [str(args.session), '--candidate-sha', args.candidate_sha,
@@ -1402,7 +1487,11 @@ def main(argv: list[str] | None = None) -> int:
     }
     payload = handlers[args.command](root, args)
     if args.json:
-        _print_json(payload)
+        if args.command == 'agent' and args.compact:
+            from tools.atlas_doctor_lib.agent_protocol import compact_agent_plan
+            print(json.dumps(compact_agent_plan(payload), ensure_ascii=False, separators=(',', ':')))
+        else:
+            _print_json(payload)
     if args.command == 'certify':
         if payload.get('status') == 'BLOCKED' or payload.get('execution', {}).get('status') == 'BLOCKED':
             return 2

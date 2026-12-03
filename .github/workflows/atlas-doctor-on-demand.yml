@@ -12,21 +12,31 @@ on:
         required: true
         type: number
       mode:
-        description: "Doctor targeted tests or Graphify AST map"
+        description: "Doctor plan, targeted tests or Graphify AST map"
         required: true
         type: choice
         options:
           - doctor
           - doctor-lot
+          - doctor-plan
           - graphify
       expected_sha:
-        description: "Optional exact PR HEAD SHA; mandatory for doctor-lot"
+        description: "Optional exact PR HEAD SHA; mandatory for doctor-lot and doctor-plan"
         required: false
         type: string
       lot_base_sha:
         description: "Exact ancestor SHA for doctor-lot (required in this mode)"
         required: false
         type: string
+      plan_paths:
+        description: "1–16 distinct repository-relative paths for doctor-plan (space-separated)"
+        required: false
+        type: string
+      plan_structural:
+        description: "Structural change requested (doctor-plan only)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +55,8 @@ jobs:
       head_sha: ${{ steps.request.outputs.head_sha }}
       base_sha: ${{ steps.request.outputs.base_sha }}
       lot_base_sha: ${{ steps.request.outputs.lot_base_sha }}
+      plan_paths_json: ${{ steps.request.outputs.plan_paths_json }}
+      plan_structural: ${{ steps.request.outputs.plan_structural }}
     steps:
       # The resolver MUST come from the default branch, not from the PR under test.
       - name: Checkout trusted request resolver
@@ -89,6 +101,8 @@ jobs:
       HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
       BASE_SHA: ${{ needs.resolve.outputs.base_sha }}
       LOT_BASE_SHA: ${{ needs.resolve.outputs.lot_base_sha }}
+      PLAN_PATHS_JSON: ${{ needs.resolve.outputs.plan_paths_json }}
+      PLAN_STRUCTURAL: ${{ needs.resolve.outputs.plan_structural }}
       QT_QPA_PLATFORM: offscreen
       QTWEBENGINE_DISABLE_SANDBOX: "1"
     steps:
@@ -154,6 +168,53 @@ jobs:
           code=$?
           printf '%s\n' "$code" > artifacts/doctor_on_demand/exit_code.txt
           exit "$code"
+
+      - name: Produce exact-SHA Doctor reading receipt (plan only, never tests)
+        if: env.MODE == 'doctor-plan'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+          from tools.atlas_doctor_lib.agent_protocol import (
+              compact_agent_plan, rule_reading_bundle, render_rule_reading_bundle,
+          )
+          paths = json.loads(os.environ["PLAN_PATHS_JSON"])
+          args = [sys.executable, "-m", "tools.atlas_doctor", "agent", "plan",
+                  *paths, "--base-ref", "HEAD", "--json", "--startup"]
+          if os.environ["PLAN_STRUCTURAL"] == "true":
+              args.append("--structural")
+          root = Path("artifacts/doctor_on_demand")
+          full_path = root / "agent_plan.full.json"
+          with full_path.open("wb") as stream:
+              result = subprocess.run(args, stdout=stream, timeout=300, check=False)
+          report = json.loads(full_path.read_text(encoding="utf-8"))
+          if (report.get("exact_sha") != os.environ["HEAD_SHA"]
+                  or report.get("base_ref") != "HEAD"
+                  or report.get("worktree", {}).get("dirty") is not False
+                  or report.get("edit_contract", {}).get("requested_paths") != paths
+                  or report.get("action") != "plan"
+                  or report.get("exit_code") != result.returncode
+                  or report.get("certification", {}).get("full_certified") is not False):
+              raise SystemExit("Unbound or invalid Doctor plan: use full fallback")
+          compact = compact_agent_plan(report)
+          (root / "agent_plan.compact.json").write_text(
+              json.dumps(compact, ensure_ascii=False, separators=(",", ":")) + "\n",
+              encoding="utf-8")
+          if report["status"] == "READY":
+              bundle = rule_reading_bundle(Path.cwd(), report)
+              (root / "agent_rules.before_edit.json").write_text(
+                  json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + "\n",
+                  encoding="utf-8")
+              (root / "agent_rules.before_edit.txt").write_bytes(
+                  render_rule_reading_bundle(bundle).encode("utf-8"))
+          (root / "exit_code.txt").write_text(str(result.returncode) + "\n", encoding="utf-8")
+          raise SystemExit(result.returncode)
+          PY
 
       # Older Draft PRs (e.g. #325) do not contain the newly merged lot
       # selector. Execute the reviewed selector from main; only the tests
@@ -273,6 +334,8 @@ jobs:
           PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           EXPECTED_SHA: ${{ needs.resolve.outputs.head_sha }}
           DIAGNOSTIC_RESULT: ${{ needs.diagnostic.result }}
+          EXPECTED_BASE_SHA: ${{ needs.resolve.outputs.base_sha }}
+          MODE: ${{ needs.resolve.outputs.mode }}
         shell: bash
         run: |
           set -euo pipefail
@@ -280,6 +343,13 @@ jobs:
           if [ "$now" != "$EXPECTED_SHA" ]; then
             echo "::error::STALE: PR HEAD moved; current=$now analyzed=$EXPECTED_SHA"
             exit 1
+          fi
+          if [ "$MODE" = "doctor-plan" ]; then
+            base_now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.base.sha')"
+            if [ "$base_now" != "$EXPECTED_BASE_SHA" ]; then
+              echo "::error::STALE: PR base moved during plan"
+              exit 1
+            fi
           fi
           if [ "$DIAGNOSTIC_RESULT" != "success" ]; then
             echo "::error::Diagnostic was not successful: $DIAGNOSTIC_RESULT"
