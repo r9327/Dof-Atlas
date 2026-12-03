@@ -92,10 +92,7 @@ def _strict_document(path: Path, *, limit: int = 16 * 1024) -> dict[str, Any]:
 
 
 def _atomic_document(path: Path, payload: dict[str, Any]) -> None:
-    raw = json.dumps(
-        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-        allow_nan=False,
-    ).encode("utf-8")
+    raw = _json_bytes(payload)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".tmp", dir=path.parent,
     )
@@ -108,6 +105,43 @@ def _atomic_document(path: Path, payload: dict[str, Any]) -> None:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _same_owned_path(path: Path, expected: os.stat_result) -> bool:
+    return (not _redirected(path) and expected.st_ino != 0
+            and os.path.samestat(path.lstat(), expected))
+
+
+def _same_owned_file(path: Path, expected: tuple[os.stat_result, str]) -> bool:
+    identity, digest = expected
+    if not _same_owned_path(path, identity) or not path.is_file():
+        return False
+    with path.open("rb") as stream:
+        if not os.path.samestat(os.fstat(stream.fileno()), identity):
+            return False
+        raw = stream.read(_MAX_ROUTE_BYTES + 1)
+    return (len(raw) <= _MAX_ROUTE_BYTES
+            and hashlib.sha256(raw).hexdigest() == digest)
+
+
+def _remove_owned_directory(
+    root: Path, identity: os.stat_result, owned: dict[str, tuple[os.stat_result, str]],
+) -> None:
+    """Never recursively remove public directories after external callbacks."""
+    if (any(_redirected(path) for path in (root, *root.parents))
+            or not _same_owned_path(root, identity)):
+        raise OSError("Rollback directory ownership is ambiguous")
+    children = list(root.iterdir())
+    if any(path.name not in owned or not _same_owned_file(path, owned[path.name])
+           for path in children):
+        raise OSError("Rollback contains files not owned by the transaction")
+    for path in children:
+        if (any(_redirected(boundary) for boundary in (root, *root.parents))
+                or not _same_owned_path(root, identity)
+                or not _same_owned_file(path, owned[path.name])):
+            raise OSError("Rollback ownership changed")
+        path.unlink()
+    root.rmdir()
 
 
 def _selection_payload(selected: str, entry: GuidePackageEntry | None) -> dict[str, Any]:
@@ -367,7 +401,8 @@ def prepare_attested_guide_package(
     scratch = Path(tempfile.mkdtemp(
         prefix=".atlas-guide-package-", dir=package_root.parent,
     ))
-    created_destination = False
+    created_destination: os.stat_result | None = None
+    owned_destination: dict[str, tuple[os.stat_result, str]] = {}
     try:
         file = scratch / entry.filename
         with file.open("xb") as stream:
@@ -390,9 +425,10 @@ def prepare_attested_guide_package(
         # POSIX. Renaming a directory could silently replace an EMPTY existing
         # directory on POSIX, so never use os.replace for the destination.
         package_root.mkdir(exist_ok=False)
-        created_destination = True
+        created_destination = package_root.lstat()
         if _redirected(package_root) or _redirected(package_root.parent):
             raise GuidePackagePublishBlocked("Package destination was redirected")
+        owned_destination[entry.filename] = (file.lstat(), entry.sha256)
         os.replace(file, package_root / entry.filename)
         verified = GuideTrustedSourcePackage(
             package_root, {route_id: entry},
@@ -417,20 +453,12 @@ def prepare_attested_guide_package(
             "package_sha256": entry.sha256,
             "route_id": route_id,
             "destination": str(package_root),
-            "entry": {
-                "guide_id": entry.guide_id,
-                "filename": entry.filename,
-                "sha256": entry.sha256,
-                "source_sha256": entry.source_sha256,
-                "head_sha": entry.head_sha,
-                "certificate_ref": entry.certificate_ref,
-            },
+            "entry": _entry_payload(entry),
         }
     except (OSError, ValueError, TypeError) as exc:
-        if created_destination:
+        if created_destination is not None:
             try:
-                # The directory was exclusively created by this call.
-                shutil.rmtree(package_root)
+                _remove_owned_directory(package_root, created_destination, owned_destination)
             except OSError as cleanup_error:
                 raise GuidePackagePublishBlocked(
                     "Partial package cleanup failed; manual review required"
@@ -500,7 +528,8 @@ def install_attested_guide_package(
         raise GuidePackagePublishBlocked("Stale install selection on missing store")
     root = _managed_install_root(root, initialize=True)
     generation = root / _INSTALL_GENERATIONS / entry.sha256
-    created_generation = False
+    created_generation: os.stat_result | None = None
+    owned_generation: dict[str, tuple[os.stat_result, str]] = {}
     with _install_locked(root):
         old_selected, old_entry = _read_selection(root)
         _verify_installed_generation(
@@ -516,21 +545,30 @@ def install_attested_guide_package(
             # or interrupted publication. Reuse it only through the same
             # exact metadata, content and witness checks; never overwrite it.
             if not generation.exists():
-                generation.mkdir(exist_ok=False)
-                created_generation = True
                 source = prepared_root / entry.filename
-                destination = generation / entry.filename
-                with source.open("rb") as input_stream, destination.open("xb") as output_stream:
+                with source.open("rb") as input_stream:
                     payload = input_stream.read(_MAX_ROUTE_BYTES + 1)
-                    if (not payload or len(payload) > _MAX_ROUTE_BYTES
-                            or not hmac.compare_digest(
-                                hashlib.sha256(payload).hexdigest(), entry.sha256,
-                            )):
-                        raise GuidePackagePublishBlocked("Prepared route changed during installation")
+                if (not payload or len(payload) > _MAX_ROUTE_BYTES
+                        or not hmac.compare_digest(
+                            hashlib.sha256(payload).hexdigest(), entry.sha256,
+                        )):
+                    raise GuidePackagePublishBlocked("Prepared route changed during installation")
+                generation.mkdir(exist_ok=False)
+                created_generation = generation.lstat()
+                destination = generation / entry.filename
+                with destination.open("xb") as output_stream:
+                    owned_generation[entry.filename] = (
+                        os.fstat(output_stream.fileno()), entry.sha256,
+                    )
                     output_stream.write(payload)
                     output_stream.flush()
                     os.fsync(output_stream.fileno())
-                _atomic_document(generation / "entry.json", _entry_payload(entry))
+                entry_payload = _entry_payload(entry)
+                entry_file = generation / "entry.json"
+                _atomic_document(entry_file, entry_payload)
+                owned_generation[entry_file.name] = (
+                    entry_file.lstat(), hashlib.sha256(_json_bytes(entry_payload)).hexdigest(),
+                )
             installed_route = _verify_installed_generation(
                 root, entry.sha256, entry,
                 build_head_sha=build_head_sha, witness=witness,
@@ -576,9 +614,9 @@ def install_attested_guide_package(
                     raise GuidePackagePublishBlocked(
                         "Installation and rollback verification failed; manual review required"
                     ) from rollback_exc
-            if created_generation and entry.sha256 != old_selected:
+            if created_generation is not None and entry.sha256 != old_selected:
                 try:
-                    shutil.rmtree(generation)
+                    _remove_owned_directory(generation, created_generation, owned_generation)
                 except OSError as cleanup_exc:
                     raise GuidePackagePublishBlocked(
                         "Failed installed generation cleanup; manual review required"

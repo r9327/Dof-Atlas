@@ -154,6 +154,127 @@ class GuidePackagePublisherTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
         self.assertFalse(list(self.root.glob(".atlas-guide-package-*")))
 
+    def test_post_copy_rollback_preserves_foreign_file(self):
+        foreign = self.out / "foreign.txt"
+
+        def witness(*args):
+            if self.out.exists():
+                foreign.write_text("external content", encoding="utf-8")
+                return False
+            return self.witness(*args)
+
+        with self.assertRaises(GuidePackagePublishBlocked):
+            prepare_attested_guide_package(**self.args(witness=witness))
+        self.assertEqual(foreign.read_text(encoding="utf-8"), "external content")
+        self.assertEqual(selected_candidate(self.store), self.staged["candidate_sha256"])
+
+    def test_post_copy_rollback_preserves_replaced_route(self):
+        route = self.out / "fictional-pilot.json"
+
+        def witness(*args):
+            if route.exists():
+                route.rename(self.root / "original-route.json")
+                route.write_text("external replacement", encoding="utf-8")
+                return False
+            return self.witness(*args)
+
+        with self.assertRaises(GuidePackagePublishBlocked):
+            prepare_attested_guide_package(**self.args(witness=witness))
+        self.assertEqual(route.read_text(encoding="utf-8"), "external replacement")
+
+    def test_post_copy_rollback_preserves_in_place_route_changes(self):
+        route = self.out / "fictional-pilot.json"
+        modified = b""
+
+        def witness(*args):
+            nonlocal modified
+            if route.exists():
+                original = route.read_bytes()
+                before = route.stat()
+                modified = b"!" + original[1:]
+                route.write_bytes(modified)
+                os.utime(route, ns=(before.st_atime_ns, before.st_mtime_ns))
+                return False
+            return self.witness(*args)
+
+        with self.assertRaises(GuidePackagePublishBlocked):
+            prepare_attested_guide_package(**self.args(witness=witness))
+        self.assertTrue(modified)
+        self.assertEqual(route.read_bytes(), modified)
+
+    def test_generation_rollback_preserves_foreign_file(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        for after_pointer in (False, True):
+            with self.subTest(after_pointer=after_pointer):
+                install_root = self.install.with_name(f"install-{after_pointer}")
+                generation = install_root / "generations" / prepared["package_sha256"]
+                foreign = generation / "foreign.txt"
+
+                def witness(*args):
+                    if (generation / "entry.json").exists():
+                        selected = json.loads((install_root / "selected.json").read_bytes())
+                        published = selected["selected_sha256"] == prepared["package_sha256"]
+                        if published == after_pointer:
+                            foreign.write_text("external content", encoding="utf-8")
+                            return False
+                    return self.witness(*args)
+
+                with self.assertRaises(GuidePackagePublishBlocked):
+                    install_attested_guide_package(
+                        prepared=prepared, install_root=install_root,
+                        build_head_sha=HEAD, witness=witness,
+                    )
+                self.assertEqual(foreign.read_text(encoding="utf-8"), "external content")
+                self.assertEqual(selected_installed_guide_package(
+                    install_root=install_root, build_head_sha=HEAD, witness=self.witness,
+                )["selected_sha256"], "NONE")
+
+    def test_generation_rollback_preserves_modified_route(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        generation = self.install / "generations" / prepared["package_sha256"]
+        route = generation / prepared["entry"]["filename"]
+        modified = b"external content"
+
+        def witness(*args):
+            if (generation / "entry.json").exists():
+                route.write_bytes(modified)
+                return False
+            return self.witness(*args)
+
+        with self.assertRaises(GuidePackagePublishBlocked):
+            install_attested_guide_package(
+                prepared=prepared, install_root=self.install,
+                build_head_sha=HEAD, witness=witness,
+            )
+        self.assertEqual(route.read_bytes(), modified)
+        self.assertEqual(selected_installed_guide_package(
+            install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+        )["selected_sha256"], "NONE")
+
+    def test_changed_source_before_generation_leaves_no_partial_generation(self):
+        prepared = prepare_attested_guide_package(**self.args())
+        route = self.out / prepared["entry"]["filename"]
+        generation = self.install / "generations" / prepared["package_sha256"]
+        original = publisher._verify_installed_generation
+
+        def mutate_after_old_selection(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if args[1] == "NONE":
+                route.write_bytes(b"changed source")
+            return result
+
+        with patch.object(publisher, "_verify_installed_generation", mutate_after_old_selection):
+            with self.assertRaises(GuidePackagePublishBlocked):
+                install_attested_guide_package(
+                    prepared=prepared, install_root=self.install,
+                    build_head_sha=HEAD, witness=self.witness,
+                )
+        self.assertFalse(generation.exists())
+        self.assertEqual(route.read_bytes(), b"changed source")
+        self.assertEqual(selected_installed_guide_package(
+            install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+        )["selected_sha256"], "NONE")
+
     def test_stale_selection_after_attestation_refuses_without_destination(self):
         def change_selection(*args):
             rollback_candidate(
