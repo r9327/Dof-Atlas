@@ -365,3 +365,7 @@ scénario, mais la fixture de jointure OSS manquait le nom du second candidat
 (KeyError). La fixture est complétée; le calcul de la taille du transport
 compte exactement un LF terminal. Ne pas transférer le verdict de CI du
 candidat précédent au nouveau SHA.
+
+## Lecture différentielle
+
+Le reçu expose le nombre de lignes de chaque document, et reading_delta calcule les plages encore nécessaires à partir des déclarations explicites du contexte actif. SHA256 identique, plages entières valides et contexte toujours disponible sont obligatoires. Aucun PASS ni preuve de réception transféré. Repli conservateur en cas de doute. Test de couverture partielle, hash, contexte et doublons ajouté; raccord CLI au lot suivant.

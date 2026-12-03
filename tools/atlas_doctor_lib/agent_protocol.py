@@ -436,6 +436,56 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
             "rule": "Read full unlisted documents; read every BEFORE_EDIT range. Read deferred rules BEFORE editing behavior they govern, before their action, or when scope expands. Changes to CI, validation selection or certification require full PHASE_CERTIFICATION.md before editing; replan on expansion."}
 
 
+def reading_delta(receipt: dict[str, Any], retained: object) -> dict[str, Any]:
+    """A same-context reading queue, never a proof of receipt or application.
+
+    Retained ranges are explicit declarations of complete text still available
+    in the active context. Match the entire current raw-byte document hash.
+    Invalid or unknown ranges cause a conservative reread of that document.
+    """
+    route = receipt.get("reading_route") or {}
+    declared: dict[str, Any] = {}
+    if isinstance(retained, dict) and retained.get("schema_version") == 1 and retained.get("same_active_context") is True:
+        rows = retained.get("documents")
+        if isinstance(rows, list) and len(rows) <= 128:
+            for row in rows:
+                if not isinstance(row, dict) or not isinstance(row.get("path"), str) or row["path"] in declared:
+                    declared.clear()
+                    break
+                declared[row["path"]] = row
+    pending = []
+    reused_lines = required_lines = 0
+    for doc in receipt.get("documents", []):
+        path, count = doc["path"], doc["line_count"]
+        if route.get("status") == "SCOPED_EXACT" and path in route["partial_documents"]:
+            required = route["partial_documents"][path]["ranges"]["BEFORE_EDIT"]
+        else:
+            required = [[1, count]]
+        required_set = {n for a, b in required for n in range(a, b + 1)}
+        required_lines += len(required_set)
+        row = declared.get(path, {})
+        ranges = row.get("ranges")
+        covered: set[int] = set()
+        if (row.get("sha256") == doc["sha256"] and isinstance(ranges, list)
+                and len(ranges) <= 1024
+                and all(isinstance(pair, list) and len(pair) == 2
+                        and all(type(n) is int for n in pair)
+                        and 1 <= pair[0] <= pair[1] <= count for pair in ranges)):
+            for a, b in ranges:
+                covered.update(range(a, b + 1))
+        reused_lines += len(required_set & covered)
+        missing: list[list[int]] = []
+        for n in sorted(required_set - covered):
+            _append_read_range(missing, n, n)
+        if missing:
+            pending.append({"path": path, "sha256": doc["sha256"], "ranges": missing})
+    return {"status": "UNAVAILABLE" if receipt.get("status") != "LOCATED" else "QUEUE_ONLY",
+            "required_lines": required_lines, "declared_retained_lines": reused_lines,
+            "pending": pending, "unavailable": receipt.get("unavailable", []),
+            "provider_read": "NOT_VERIFIED", "previous_evidence_reused": False,
+            "rule": "Use only if exact complete text is still available in the active context; otherwise read all required ranges. Replan on scope or source change."}
+
+
 def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dict[str, Any]:
     """Measure the selected local contracts without embedding them in the plan."""
     root = root.resolve()
@@ -465,6 +515,7 @@ def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dic
         documents.append({
             "path": rule, "sha256": sha256(data).hexdigest(),
             "characters": len(text), "utf8_bytes": len(data),
+            "line_count": len(text.splitlines()),
         })
     entrypoint = next((item for item in documents if item["path"] == "AGENTS.md"), None)
     characters = entrypoint["characters"] if entrypoint else None

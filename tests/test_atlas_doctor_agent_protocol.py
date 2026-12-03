@@ -11,6 +11,7 @@ from unittest import mock
 from tools import atlas_doctor
 from tools.atlas_doctor_lib.agent_protocol import (
     PROTOCOL, _READING_POLICIES, _OSS_SHARED_FIELDS, _git_blob_sha, _reading_route,
+    reading_delta,
     compact_agent_plan, run_agent_action,
 )
 
@@ -536,6 +537,36 @@ class ReadingRouteTests(unittest.TestCase):
                          {"BEFORE_EDIT": [[1, len(texts[phase].splitlines())]]})
         self.assertLess(narrow["before_edit_characters"], broad["before_edit_characters"])
         self.assertIn("before editing", narrow["rule"])
+
+class RetainedReadingTests(unittest.TestCase):
+    def test_exact_hash_and_ranges_only(self):
+        receipt = {"status": "LOCATED", "documents": [
+            {"path": "rules.md", "sha256": "a" * 64, "line_count": 8},
+            {"path": "AGENTS.md", "sha256": "b" * 64, "line_count": 2}],
+            "reading_route": {"status": "SCOPED_EXACT", "partial_documents": {
+                "rules.md": {"ranges": {"BEFORE_EDIT": [[1, 3], [6, 8]]}}}}}
+        retained = {"schema_version": 1, "same_active_context": True, "documents": [
+            {"path": "rules.md", "sha256": "a" * 64, "ranges": [[2, 6]]},
+            {"path": "AGENTS.md", "sha256": "b" * 64, "ranges": [[1, 2]]}]}
+        result = reading_delta(receipt, retained)
+        self.assertEqual(result["required_lines"], 8)
+        self.assertEqual(result["declared_retained_lines"], 5)
+        self.assertEqual(result["pending"], [
+            {"path": "rules.md", "sha256": "a" * 64, "ranges": [[1, 1], [7, 8]]}])
+        self.assertFalse(result["previous_evidence_reused"])
+        self.assertEqual(result["provider_read"], "NOT_VERIFIED")
+        for changed in (None, {**retained, "same_active_context": False},
+                        {**retained, "documents": retained["documents"] * 2}):
+            self.assertEqual(reading_delta(receipt, changed)["declared_retained_lines"], 0)
+        broken = deepcopy(retained)
+        broken["documents"][0]["sha256"] = "c" * 64
+        self.assertEqual(reading_delta(receipt, broken)["declared_retained_lines"], 2)
+        broken = deepcopy(retained)
+        broken["documents"][0]["ranges"] = [[True, 8]]
+        self.assertEqual(reading_delta(receipt, broken)["declared_retained_lines"], 2)
+        receipt["reading_route"] = {"status": "FULL"}
+        self.assertEqual(reading_delta(receipt, retained)["required_lines"], 10)
+
 
 class RealReadingScenarioTests(unittest.TestCase):
     def test_real_plan_scenarios_preserve_verdict_and_measure_transport(self):
