@@ -313,3 +313,15 @@ Mesure des fichiers complets : AI_AGENT_RULES 22110 → 13328 caractères;
 AI_ENTRYPOINT 7238 → 4505 caractères. Ces gains
 sont permanents, y compris en repli intégral; pas une mesure de tokens ou de
 session réelle. Revue intégrée et tests exact-SHA restent requis.
+
+## Lot suivant — garde-fous techniques condensés
+
+DEVELOPMENT_GUARDRAILS : 25655 → 16118 caractères. Les 19 titres et
+leurs sous-sections restent disponibles, références/identifiants, exceptions,
+protocoles de mutation, contrôles runtime/UI/données, minima de tests, statuts,
+checklists, ordre de priorité, baseline et conditions de nettoyage préservés.
+La formulation retire les répétitions à l'intérieur du contrat, sans déplacer
+la vérité vers un résumé concurrent. Aucun changement de code applicatif, ni
+de test, de budget ou de politique machine. Le pin du reçu est recalculé;
+ce gain porte sur le fichier complet, y compris FULL. La revue et les tests
+intégrés restent nécessaires.

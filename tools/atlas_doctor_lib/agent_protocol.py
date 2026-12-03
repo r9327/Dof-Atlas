@@ -148,7 +148,7 @@ _READING_POLICIES = {
         }
     ],
     "DEVELOPMENT_GUARDRAILS.md": [
-        "39c4bdfaee0d29728e2abfc1069a0426a42ff73f",
+        "78d85efafc523266d695d95dba6f08bf65c05b3c",
         {
             "## 1. Workflow permanent par micro-lot": "BEFORE_EDIT",
             "## 2. Source de vérité du Guide Ultime": "GUIDE",
