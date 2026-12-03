@@ -46,9 +46,13 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
   raccordement vérifié. La configuration antérieure est restaurée et gelée.
   Les clics sur les coordonnées copient `/travel x,y`. Le chemin du panneau
   continu conserve son repli direct et refuse les commandes chaînées.
-- **Recette native.** Le lanceur Ankama signale une réparation nécessaire pour
-  le client stable. Aucun trajet natif n'a été exécuté lors de cette reprise.
-  Le test exige un opérateur en jeu et les quatre cas de [#362](https://github.com/r9327/Dof-Atlas/issues/362).
+- **Recette native — rectification.** La réparation concernait DOFUS
+  Expérimental, pas le client stable Unity 3.7.14.18. Codex a observé en
+  jeu des trajets à pied, dont un départ depuis un Zaap sans kamas, ainsi
+  qu'un trajet vers un Zaap non découvert. Le passage automatique par un
+  Zaap découvert avec solde suffisant reste non démontré. Les quatre cas
+  complets de [#362](https://github.com/r9327/Dof-Atlas/issues/362) restent
+  requis ; aucun dégel du calculateur ni GIMP-019 DONE.
 - **Pilote.** L'entrée Cawotte publique ouvre toujours le parcours historique
   partiel. Le parcours historique de 64 étapes n'atteste pas les objectifs.
   Pour passer à B5, obtenir la qualification Phase 0 et les preuves
@@ -71,6 +75,24 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
   Le lecteur reprend la politique compacte de `main`, la galerie reprend
   les rôles et portraits communs et les tests vérifient la copie sans
   dispatch, le regroupement des positions et la libération synchrone.
+- **B1/B2/B3 — reprise après intégration du socle IA #448.** Merge
+  `c14e00c7f` de main `ed937175f`, 89 chemins Guides conservés.
+  `69072a874` corrige les conditions FR/EN dans les liens ordinaires,
+  y compris les liens adjacents coalescés. `ef6a4fe90` rattache exactement
+  le modèle Guide au scope et à ses domaines de consommateurs, sans
+  assouplissement de gate. `44c8f7522` compte exclusivement les identités
+  actuelles du registre épinglé, refuse les inventaires incohérents, préserve
+  les anciennes sauvegardes et invalide le catalogue même à nombre de fiches
+  constant. Les résumés anciens affichent une progression inconnue.
+  Plans Doctor distants READY et fraîcheur vérifiée :
+  [B1](https://github.com/r9327/Dof-Atlas/actions/runs/47110480395),
+  [B2](https://github.com/r9327/Dof-Atlas/actions/runs/47113362572).
+  Au SHA code `44c8f7522`, [Phase 0 Linux/Qt](https://github.com/r9327/Dof-Atlas/actions/runs/47114002241)
+  PASS (426 cas Linux dont un skip, 355 tests Qt Windows), dont trois nouveaux
+  tests de registre/progression et le scénario Qt d'invalidation.
+  Le diagnostic doctor-lot [47111532264](https://github.com/r9327/Dof-Atlas/actions/runs/47111532264)
+  reste BLOCKED par le périmètre autorisé du résolveur de base ; ne pas le
+  transformer en PASS de check/validate. Aucun FULL ni certification finale.
 - GIMP-016 et GIMP-019 restent PENDING. Le pilote reste en attente de qualification,
   de droits et d'une référence indépendante. Les deux reports existants restent
   suivis dans #362. Les essais synthétiques ne traitent aucun guide réel.

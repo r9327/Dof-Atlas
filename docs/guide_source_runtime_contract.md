@@ -660,10 +660,23 @@ expected_registry_sha256=..., build_head_sha=..., witness=...)`.
 Les octets JSON (256 Kio max., 95 guides max.) contiennent uniquement
 `schema_version: 1`, `head_sha` et une liste `guides` ; chaque entrée associe
 le contrat existant `GuidePackageEntry` sous `entry` à un `summary` (titre,
-catégorie, nombre de fiches, description facultative). Les doublons, champs
-inconnus, versions périmées, empreintes divergentes et alias de fichiers
-Windows sont refusés. À l'ouverture le nombre de fiches doit correspondre
-au registre épinglé.
+catégorie, nombre de fiches, description facultative et liste facultative
+`source_step_ids`). Les doublons, champs inconnus, versions périmées,
+empreintes divergentes et alias de fichiers Windows sont refusés. À
+l'ouverture, le nombre de fiches et, si fournie, la liste ordonnée des
+identifiants doivent correspondre à la projection canonique du registre
+épinglé.
+
+La liste `source_step_ids` contient exactement `total_steps` identifiants
+sources canoniques, distincts et non vides (chaînes), dans l'ordre auteur.
+Elle est figée dans le registre et transportée comme métadonnée légère du
+modèle Guide, sans hydrater les fiches. Le catalogue calcule la progression
+par intersection avec les clés persistées du personnage et du guide ; les
+identifiants retirés et les autres états ne sont jamais comptés. Un ancien
+résumé sans inventaire exact reste navigable avec progression inconnue, et
+ne peut pas afficher un faux 100 %. Aucun effacement ni migration des
+sauvegardes. Une différence d'identités à nombre de fiches égal invalide
+également le rendu du catalogue.
 
 `EncyclopediaPage(..., **package.encyclopedia_arguments(quest_progress,
 achievement_progress, guide_progress, gate_evaluators=...))` réutilise les
@@ -711,6 +724,9 @@ Les variantes impératives de déplacement et de continuation (FR/EN), ainsi que
 L'aperçu partiel conserve le texte, les liens et l'ordre des conditions
 « ou », « au moins une des quêtes suivantes » et de leurs équivalents anglais.
 Une condition conservée dans la route reste visible même si le même guide
-est aussi cité dans un prérequis obligatoire. L'export complet ou vérifié
+est aussi cité dans un prérequis obligatoire. La détection FR/EN conserve
+le texte des liens ordinaires, y compris les conditions partageant un lien
+avec un titre de guide. Seuls les libellés d'entités typées sont masqués
+lors de l'analyse ; un titre n'est pas interprété comme une condition. L'export complet ou vérifié
 refuse les conditions que les prérequis cumulatifs ne savent pas exprimer.
 Les prérequis explicites simples « You must have completed… » sont reconnus.
