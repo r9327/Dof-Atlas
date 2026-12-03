@@ -375,7 +375,7 @@ def ai_tool_workflow(action: str, core_report: dict[str, Any],
         "may_claim_full_certification": False,
         "phase_certification_authority": "exact-SHA Phase Certification workflow",
         "agent_instructions": [
-            "Read AI_ENTRYPOINT.md, AGENTS.md and required nested rules first.",
+            "Start with AGENTS.md; read exact selected AI_ENTRYPOINT.md and nested rules (full fallback).",
             "Do not edit a non-trivial scope without an actual Doctor plan.",
             "Inspect the source and exact-SHA Graphify before structural edits.",
             "Invoke selected native owners separately when relevant; selection is not execution.",

@@ -7,7 +7,12 @@ from pathlib import Path
 
 from tools.agent_planner import build_plan
 from tools.tool_catalog import _validated_tool_spec, _json_cli_flag
-from tests import test_agent_planner as planner_fixtures
+# Discovery from tests/ is deliberately stdlib-only; package-mode full
+# validation still uses the shared fixtures without changing tests/__init__.
+if __package__:
+    from . import test_agent_planner as planner_fixtures
+else:
+    import test_agent_planner as planner_fixtures
 
 
 class MetadataPlannerTests(unittest.TestCase):
@@ -52,6 +57,20 @@ class MetadataPlannerTests(unittest.TestCase):
         plan = self.plan(["docs/guide-note.md"])
         self.assertEqual([row["path"] for row in plan["recommended_tools"]],
                          ["tools/atlas_integrity.py"])
+
+    def test_structural_plan_includes_graph_and_phase_contracts(self):
+        for existing in (["AGENTS.md"], ["AGENTS.md", "PHASE_CERTIFICATION.md"]):
+            with self.subTest(existing=existing):
+                self.impact["rules"] = existing
+                plan = build_plan(
+                    self.root, ["docs/local-note.md"], self.impact,
+                    policy=self.policy, catalog_report=self.report, structural=True,
+                )
+                self.assertEqual(
+                    set(plan["rules"]), {"AGENTS.md", "PHASE_CERTIFICATION.md", "GRAPHIFY.md"},
+                )
+                self.assertEqual(len(plan["rules"]), 3)
+                self.assertEqual(plan["level"], "HARD")
 
     def test_metadata_routes_guide_scope_without_a_guide_named_path(self):
         self.impact["scopes"] = ["encyclopedia_guide"]

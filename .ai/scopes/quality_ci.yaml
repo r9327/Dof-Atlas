@@ -2,7 +2,18 @@ schema_version: 1
 scope: quality_ci
 kind: shared_infrastructure
 working_set:
-  - tests/helpers.py
+  - AGENTS.md
+  - AI_ENTRYPOINT.md
+  - AI_CONTEXT.md
+  - tools/skills/dofus-atlas-tools/SKILL.md
+  - .ai/context-map.yaml
+  - docs/AI_AGENT_RULES.md
+  - ROAD_IA.md
+  - docs/AI_READING_P0.md
+  - tests/test_ai_context.py
+  - CLAUDE.md
+  - .github/copilot-instructions.md
+  - .cursor/rules/atlas-doctor.mdc
   - tests/test_memory_policy_contract.py
   - tests/test_clean_foundation_guardrails.py
   - tests/test_project_guardrails.py
@@ -34,16 +45,19 @@ working_set:
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
   - tools/ci_domain_certification.py
+  - tools/doctor_pr_on_demand.py
+  - tests/test_doctor_pr_on_demand.py
+  - docs/doctor-on-demand-pr.md
   - tests/test_ci_domain_certification.py
-  - tests/test_doctor_ui_qt.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1
+  - tests/helpers.py
+  - tests/test_doctor_ui_qt.py
   - tests/test_agent_scope_tests.py
   - tests/test_doctor_ui.py
   - tests/test_doctor_ui_ci.py
-  - tools/skills/dofus-atlas-tools/SKILL.md
 shared_dependencies: []
 context_entries:
   - .agents/skills/
