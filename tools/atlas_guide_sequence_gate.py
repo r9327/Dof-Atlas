@@ -1,8 +1,8 @@
 """Fail-closed Guide sequencing policy. No guide data and no runtime writes.
 
 Phase 0: only synthetic fixtures. Pilot: Cawotte after tool/UI qualification.
-Following guides: only after trusted, independently attested proof for EVERY
-preceding guide. This module cannot issue or independently verify certificates;
+Following guides: only after the verified PR #363 merge and independently
+attested proof for EVERY preceding guide. This module cannot issue or independently verify certificates;
 a trusted verifier must be supplied by the certification host.
 """
 from __future__ import annotations
@@ -184,6 +184,11 @@ def assess_next(
     failures.extend(_gate(
         _PHASE0, plan.get("phase0"), head_sha, _ZERO_SOURCE, verifier, "phase0"
     ))
+    if completed and not _verify(
+        "sequence.pr363_merged", plan.get("pr363_merged"),
+        head_sha, _ZERO_SOURCE, verifier,
+    ):
+        failures.append("sequence.pr363_merged")
     seen: set[str] = set()
     seen_source_shas: set[str] = set()
     prior = ""

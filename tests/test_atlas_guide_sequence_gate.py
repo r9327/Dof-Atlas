@@ -45,10 +45,13 @@ def record(guide_id: str, predecessor: str = "", source_sha: str = SOURCE) -> di
 
 
 def plan(next_id: str = "dofus_cawotte", completed: list | None = None) -> dict:
-    return {
+    request = {
         "schema_version": 1, "next_guide_id": next_id,
         "phase0": phase0(), "completed": [] if completed is None else completed,
     }
+    if completed:
+        request["pr363_merged"] = receipt()
+    return request
 
 
 def trusted_fake_verifier(_name: str, digest: str, head: str, source_sha: str) -> bool:
@@ -118,6 +121,30 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         )
         self.assertFalse(result["may_prepare_next"])
         self.assertIn("pilot.cawotte_must_be_first", result["missing_proofs"])
+
+    def test_post_pilot_requires_current_independently_verified_pr_merge(self):
+        merge_proof = "sequence.pr363_merged"
+
+        def verifier_without_merge(name, digest, head, source):
+            return name != merge_proof and trusted_fake_verifier(name, digest, head, source)
+
+        for evidence, verifier in (
+            (None, trusted_fake_verifier),
+            (receipt(head_sha=OTHER_HEAD), trusted_fake_verifier),
+            (receipt(), verifier_without_merge),
+        ):
+            with self.subTest(evidence=evidence, verifier=verifier.__name__):
+                request = plan("synthetic-second", [record("dofus_cawotte")])
+                request.pop("pr363_merged")
+                if evidence is not None:
+                    request["pr363_merged"] = evidence
+                result = assess_next(request, head_sha=HEAD, verifier=verifier)
+                self.assertFalse(result["may_prepare_next"])
+                self.assertEqual(result["missing_proofs"], [merge_proof])
+
+        self.assertTrue(assess_next(
+            plan(), head_sha=HEAD, verifier=verifier_without_merge,
+        )["may_prepare_next"])
 
     def test_dokoko_fallback_requires_independent_unavailability_evidence(self):
         request = plan("dokoko")

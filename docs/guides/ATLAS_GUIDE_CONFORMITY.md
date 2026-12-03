@@ -25,6 +25,19 @@ lecteur et le modèle communs. La progression utilise le service canonique
 par `character:<id_dofus>`. Les règles propres à chaque guide s'appuient sur
 les IDs Dofus et les services Atlas pour leur validation.
 
+### État du candidat
+
+- Le lecteur et le panneau continu copient les coordonnées avec le presse-papiers.
+  Le calculateur et les raccords d'envoi propres aux Guides ont été retirés.
+- La composition de confiance vérifie la génération sélectionnée avant et après
+  l'attestation. Un rollback retire l'accès à cette génération, y compris pour
+  la progression dans un lecteur déjà ouvert.
+- Le passage à un guide suivant exige la confirmation de la fusion de #363 par
+  le vérificateur de séquence existant. L'attestation du pilote reste distincte.
+- Cawotte attend la qualification du socle, une source autorisée, une référence
+  indépendante et la recette #362. Le checkpoint GitHub de #363 porte le SHA
+  candidat et les preuves exécutées.
+
 ### Preuves historiques
 - HEAD de développement `9069b7efc3c55a169d346f113e59981ee8d5d43f`, main `c14b0406e2243079768ed57c050a83b83869c5ff` : 473 commits devant, 0 derrière, 81 fichiers, mergeable mais Draft. Recalculer au démarrage/reprise ; si main bouge, vérifier les chevauchements et intégrer sans force-push ni réécriture, seulement quand nécessaire.
 - Rapport machine existant à `54eb217b398eecf70c536639506cdccecb135fb0` : 15 DONE techniques, GIMP-016/019 PENDING, GIMP-007/017 DEFERRED vers #362. **Rapport historique, non qualifié au nouveau HEAD.** Revalider la portée des preuves affectées, ne pas promouvoir les statuts ni déplacer le SHA sans preuve. 15/19 ne vaut pas avancement du développement à 79 % ni 15 guides certifiés.

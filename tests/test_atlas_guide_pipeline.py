@@ -423,6 +423,8 @@ class PipelineSyntheticTests(unittest.TestCase):
             request = synthetic_plan()
             request["next_guide_id"] = guide_id
             request["completed"] = copy.deepcopy(history)
+            if history:
+                request["pr363_merged"] = receipt()
 
             def host(name, digest, head, source_sha):
                 if name.startswith("current."):
@@ -513,6 +515,7 @@ class PipelineSyntheticTests(unittest.TestCase):
         request = synthetic_plan()
         request["completed"] = copy.deepcopy(history)
         request["next_guide_id"] = "synthetic-096"
+        request["pr363_merged"] = receipt()
         blocked = assess_next(request, head_sha=HEAD, verifier=host)
         self.assertFalse(blocked["may_prepare_next"])
         self.assertIn("sequence.inventory_already_complete", blocked["missing_proofs"])
@@ -879,6 +882,7 @@ class PipelineSyntheticTests(unittest.TestCase):
         ).encode("utf-8")).hexdigest()
         doc = synthetic_plan()
         doc["next_guide_id"] = next_id
+        doc["pr363_merged"] = receipt()
         doc["completed"] = [{
             "guide_id": PILOT, "predecessor_id": "", "head_sha": HEAD,
             "source_sha": digest, "total_steps": 1, "certified_steps": 1,
