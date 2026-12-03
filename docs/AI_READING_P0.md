@@ -516,3 +516,7 @@ Le test de contrat des skills empêche le retour des commandes redondantes.
 Le contrôle existant du skill exige aussi la commande d'inventaire intégral.
 Elle reste documentée pour une demande explicite, sans devenir un préflight
 systématique. Aucun test modifié pour accepter cette correction.
+
+### Rattachement de certification indépendant (03/12/2026)
+
+Le premier plan officiel Ready (run 47103423339, SHA `778fde4d42fcee0bf6a9a8f5223ec68cfd14af33`) a détecté quatre chemins inconnus du registre indépendant : `DEVELOPMENT_GUARDRAILS.md`, `tools/agent.py`, `tools/agent_planner.py` et `tests/test_agent_planner_metadata.py`. Leur propriété CI est désormais explicite, après revue des contrats documentaires et des imports/outils de développement. Le correctif conserve les obligations du registre de base, l'exécution obligatoire des tests modifiés, le blocage des chemins inconnus et suppressions, et la sélection FULL pour les changements de racine de confiance. Aucun résultat de certification ne découle de ce rattachement. Le nouveau candidat exige ses propres preuves exact-SHA.

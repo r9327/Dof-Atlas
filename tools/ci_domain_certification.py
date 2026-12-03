@@ -39,6 +39,7 @@ BASELINE_GROUPS = {
 REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
     "ROAD_IA.md", "docs/AI_READING_P0.md", "docs/AI_AGENT_RULES.md",
+    "DEVELOPMENT_GUARDRAILS.md",  # Reviewed canonical development instructions, not runtime.
     "GRAPHIFY.md",  # Canonical architecture/agent instruction (not runtime)
     ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
     "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md", "tools/AGENTS.md",
@@ -106,6 +107,9 @@ CI_FILES = frozenset({
 DOCTOR_OSS_CONTEXT_PATHS = frozenset({
     "tools/ai_context.py",
     "tests/test_ai_context.py",
+    # Exact developer-only agent planner and its touched regression suite.
+    "tools/agent.py", "tools/agent_planner.py",
+    "tests/test_agent_planner_metadata.py",
     "tools/atlas_json_benchmark.py",
     "tests/test_atlas_json_benchmark.py",
 })
