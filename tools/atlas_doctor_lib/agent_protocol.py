@@ -151,28 +151,45 @@ _READING_POLICIES = {
         "78d85efafc523266d695d95dba6f08bf65c05b3c",
         {
             "## 1. Workflow permanent par micro-lot": "BEFORE_EDIT",
+            "## 1. Workflow permanent par micro-lot / ### Après le lot": "BEFORE_COMMIT",
             "## 2. Source de vérité du Guide Ultime": "GUIDE",
             "## 3. Règles de données Dofus": "PRODUCT",
             "## 4. Progression utilisateur et persistence partagée": "PRODUCT",
             "## 5. UI globale — règles obligatoires": "PRODUCT",
             "## 6. Architecture — sources de vérité et dépendances": "BEFORE_EDIT",
+            "## 6. Architecture — sources de vérité et dépendances / ### Identité personnage — règle absolue": "PRODUCT",
+            "## 6. Architecture — sources de vérité et dépendances / ### Sources de vérité métier": "PRODUCT",
+            "## 6. Architecture — sources de vérité et dépendances / ### Direction des dépendances": "BEFORE_EDIT",
             "## 7. Runtime Windows / hooks / macros": "WINDOWS",
             "## 8. Threads et préchargement": "PRODUCT",
             "## 9. JSON / cache / SQLite": "PRODUCT",
             "## 10. Launcher / installation": "LAUNCHER",
             "## 11. Git et fichiers générés": "BEFORE_EDIT",
+            "## 11. Git et fichiers générés / ### Nettoyage Git de fin de phase": "BEFORE_READY",
             "## 12. Tests minimum par type de changement": "BEFORE_EDIT",
+            "## 12. Tests minimum par type de changement / ### Progression / persistence": "PRODUCT",
+            "## 12. Tests minimum par type de changement / ### Guide Ultime": "GUIDE",
+            "## 12. Tests minimum par type de changement / ### UI": "PRODUCT",
+            "## 12. Tests minimum par type de changement / ### Runtime Windows": "WINDOWS",
+            "## 12. Tests minimum par type de changement / ### Base de données": "PRODUCT",
             "## 13. Tests / CI — politique de statut": "BEFORE_EDIT",
             "## 14. FEATURE CHECK — checklist réutilisable": "BEFORE_COMMIT",
             "## 15. Ordre de priorité quand plusieurs problèmes existent": "BEFORE_EDIT",
             "## 16. Definition of Done commune": "BEFORE_COMMIT",
             "## 17. Fichiers à lire en priorité selon la zone": "PRODUCT",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Guide Ultime": "GUIDE",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Progression": "PRODUCT",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Personnages": "PRODUCT",
+            "## 17. Fichiers à lire en priorité selon la zone / ### UI": "PRODUCT",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Runtime": "WINDOWS",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Données locales": "PRODUCT",
+            "## 17. Fichiers à lire en priorité selon la zone / ### Démarrage": "LAUNCHER",
             "## 18. Dette connue — baseline mise en pause": "BEFORE_EDIT",
             "## 19. Simplicité de l'architecture": "BEFORE_EDIT"
         }
     ],
     "AI_ENTRYPOINT.md": [
-        "25ca5c89b877e37a40ac11aca5f7e234e676e0b5",
+        "1e81496440b952576fdeeaa61b730f89fd8f9f62",
         {
             "## Required loop": "BEFORE_EDIT",
             "## Machine-readable tool execution contract": "BEFORE_EDIT",
@@ -185,18 +202,18 @@ _READING_POLICIES = {
         "c8030523b660dbfae6104704a6f89965afc3f6e6",
         {
             "## Principe": "BEFORE_EDIT",
-            "## Doctor en premier : orchestration automatique": "BEFORE_EDIT",
-            "## Réutilisation contrôlée des tests dans la FULL": "POLICY",
-            "## Après fusion sur main : une FULL propriétaire unique": "POLICY",
+            "## Doctor en premier : orchestration automatique": "BEFORE_READY",
+            "## Réutilisation contrôlée des tests dans la FULL": "BEFORE_READY",
+            "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
             "## Source machine de vérité": "BEFORE_EDIT",
             "## Dette préexistante et non-régression": "GUIDE",
-            "## CI": "BEFORE_EDIT",
+            "## CI": "BEFORE_READY",
             "## Règles de travail": "BEFORE_EDIT",
             "## Verrou cumulatif Phase 7D après Phase 7E": "BEFORE_READY",
             "## Phase 8 — état initial": "PRODUCT",
             "## Rapport final": "BEFORE_COMMIT",
-            "## Doctor shadow on a completed FULL (Phase 8 certification)": "POLICY",
-            "## Certification Policy / Merge Gate (AT-026)": "BEFORE_EDIT"
+            "## Doctor shadow on a completed FULL (Phase 8 certification)": "BEFORE_READY",
+            "## Certification Policy / Merge Gate (AT-026)": "BEFORE_READY"
         }
     ]
 }
@@ -299,9 +316,26 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
         if _git_blob_sha(text) != expected_sha:
             return full(f"Audited rule changed: {path}.")
         lines = text.splitlines(keepends=True)
-        starts = [(i, line.rstrip("\r\n")) for i, line in enumerate(lines)
-                  if line.startswith("## ")]
-        if [heading for _, heading in starts] != list(sections):
+        # Subsections inherit the parent unless explicitly audited. Each line
+        # belongs to exactly one range, including parent introductions.
+        starts: list[tuple[int, str]] = []
+        seen: list[str] = []
+        parent = ""
+        for i, line in enumerate(lines):
+            heading = line.rstrip("\r\n")
+            if heading.startswith("## "):
+                parent = heading
+                if parent not in sections:
+                    return full(f"Unrecognized section boundaries: {path}.")
+                key = parent
+            elif heading.startswith("### ") and parent:
+                key = f"{parent} / {heading}"
+            else:
+                continue
+            if key in sections:
+                seen.append(key)
+            starts.append((i, key if key in sections else parent))
+        if not starts or seen != list(sections):
             return full(f"Unrecognized section boundaries: {path}.")
         ranges: dict[str, list[list[int]]] = {"BEFORE_EDIT": []}
         if starts[0][0]:
@@ -327,7 +361,7 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
     return {**common, "status": "SCOPED_EXACT", "rule_scopes": sorted(scope_set),
             "before_edit_characters": before_chars, "before_edit_utf8_bytes": before_bytes,
             "partial_documents": partial,
-            "rule": "Read full unlisted documents; read every BEFORE_EDIT range, later ranges before their action; replan/read expanded rules on any relevant behavior or scope change."}
+            "rule": "Read full unlisted documents; read every BEFORE_EDIT range. Read deferred rules BEFORE editing behavior they govern, before their action, or when scope expands. Changes to CI, validation selection or certification require full PHASE_CERTIFICATION.md before editing; replan on expansion."}
 
 
 def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dict[str, Any]:

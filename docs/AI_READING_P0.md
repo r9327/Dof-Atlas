@@ -325,3 +325,19 @@ la vérité vers un résumé concurrent. Aucun changement de code applicatif, ni
 de test, de budget ou de politique machine. Le pin du reçu est recalculé;
 ce gain porte sur le fichier complet, y compris FULL. La revue et les tests
 intégrés restent nécessaires.
+
+## Lot suivant — lecture par sous-section et phase d'action
+
+Les plages exactes acceptent des sous-titres de niveau 3 audités par chemin
+hiérarchique; sans surcharge, une sous-section hérite du parent. Chaque ligne
+reste dans une seule plage; pin, ordre, titre inconnu ou inventaire invalide
+entraînent FULL. Les introductions, tests généraux et garde-fous d'architecture
+restent requis avant édition. Les détails spécialisés du produit ne sont pas
+imposés aux tâches de contexte pur; les tests Guide/runtime et références de
+zone suivent les scopes transitifs. Les procédures détaillées de certification
+sont requises avant Ready pour les tâches étroites. Le document complet reste
+obligatoire avant toute modification de CI, sélection de validations ou
+certification, y compris dans un chemin de contexte; tout comportement couvert
+par une règle différée exige sa lecture AVANT modification. Le repli large,
+risque élevé, structurel ou inconnu reste conservateur. Tests de partition,
+héritage, pin, couverture et repli ajoutés sans changer les gates existants.

@@ -84,7 +84,9 @@ Apply the bounded before/after rule audit in `docs/AI_AGENT_RULES.md`
 
 Read every Doctor-selected rule: SCOPED_EXACT complete BEFORE_EDIT ranges,
 otherwise full documents; unlisted docs in full; deferred ranges before their
-action or relevant scope/behavior expansion (replan). Reading does not change
+action or before editing behavior they govern (replan on expansion). Changes
+to CI, validation selection or certification require full PHASE_CERTIFICATION.md
+before editing, even in a context-only path. Reading does not change
 edit authorization. AGENTS.md, docs/AI_AGENT_RULES.md,
 DEVELOPMENT_GUARDRAILS.md, ZERO_TRUST_RULES.md and PHASE_CERTIFICATION.md
 remain authoritative.

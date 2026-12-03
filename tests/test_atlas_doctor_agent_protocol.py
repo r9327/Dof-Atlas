@@ -411,6 +411,25 @@ class ReadingRouteTests(unittest.TestCase):
         self.assertEqual(broad["partial_documents"]["PHASE_CERTIFICATION.md"]["ranges"],
                          {"BEFORE_EDIT": [[1, 4]]})
 
+    def test_subsections_partition_and_inherit_without_dropping_lines(self):
+        text = ("# Rules\n\n## Global\nParent intro.\n### Deferred\nLater.\n"
+                "### Inherited\nNow.\n## Other\n### Deferred\nOther parent.\n")
+        texts = {"rules.md": text}
+        policy = {"rules.md": (_git_blob_sha(text), {
+            "## Global": "BEFORE_EDIT",
+            "## Global / ### Deferred": "BEFORE_COMMIT",
+            "## Other": "BEFORE_EDIT",
+        })}
+        report = _reading_route(self.plan(), texts, policy, receipt_status="LOCATED")
+        self.assertEqual(report["status"], "SCOPED_EXACT")
+        ranges = report["partial_documents"]["rules.md"]["ranges"]
+        self.assertEqual(ranges["BEFORE_EDIT"], [[1, 4], [7, 11]])
+        self.assertEqual(ranges["BEFORE_COMMIT"], [[5, 6]])
+        # Invalid routing inventory must not silently defer any text.
+        policy["rules.md"][1]["## Other / ### Missing"] = "BEFORE_READY"
+        self.assertEqual(_reading_route(self.plan(), texts, policy,
+                                       receipt_status="LOCATED")["status"], "FULL")
+
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()
         texts = {key: value.replace("\n", "\r\n") for key, value in texts.items()}
@@ -454,6 +473,22 @@ class ReadingRouteTests(unittest.TestCase):
                                        for a, b in ranges for n in range(a, b + 1))
                     self.assertEqual(partition, list(range(1, len(texts[path].splitlines()) + 1)))
                 self.assertLess(report["before_edit_characters"], report["full_characters"])
+
+    def test_repository_certification_procedures_deferred_only_for_narrow_work(self):
+        root = Path(__file__).resolve().parents[1]
+        texts = {path: (root / path).read_bytes().decode("utf-8")
+                 for path in _READING_POLICIES}
+        narrow = _reading_route(self.plan(), texts, _READING_POLICIES,
+                                receipt_status="LOCATED")
+        broad = _reading_route(self.plan(paths=["tools/ci_domain_certification.py"]),
+                               texts, _READING_POLICIES, receipt_status="LOCATED")
+        self.assertEqual(narrow["status"], "SCOPED_EXACT")
+        phase = "PHASE_CERTIFICATION.md"
+        self.assertIn("BEFORE_READY", narrow["partial_documents"][phase]["ranges"])
+        self.assertEqual(broad["partial_documents"][phase]["ranges"],
+                         {"BEFORE_EDIT": [[1, len(texts[phase].splitlines())]]})
+        self.assertLess(narrow["before_edit_characters"], broad["before_edit_characters"])
+        self.assertIn("before editing", narrow["rule"])
 
 if __name__ == "__main__":
     unittest.main()
