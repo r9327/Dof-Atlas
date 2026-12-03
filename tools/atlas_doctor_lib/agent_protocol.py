@@ -557,6 +557,59 @@ def reading_delta(receipt: dict[str, Any], retained: object) -> dict[str, Any]:
             "rule": "Use only if exact complete text is still available in the active context; otherwise read all required ranges. Replan on scope or source change."}
 
 
+def _read_rule_bytes(root: Path, rule: str) -> bytes:
+    relative = PurePosixPath(rule)
+    if (PureWindowsPath(rule).anchor or "\\" in rule or ":" in rule
+            or ".." in relative.parts or relative.suffix.lower() != ".md"):
+        raise ValueError("Invalid rule path")
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError("Unavailable rule")
+    return path.read_bytes()
+
+
+def rule_reading_bundle(root: Path, report: dict[str, Any], retained: object = None) -> dict[str, Any]:
+    """Collect exact missing BEFORE_EDIT text; never attest that the model read it."""
+    root = root.resolve()
+    receipt = report.get("rule_receipt") or {}
+    if (report.get("protocol") != PROTOCOL or report.get("action") != "plan"
+            or report.get("status") != "READY" or report.get("exit_code") != 0
+            or receipt.get("status") != "LOCATED"
+            or (report.get("startup_preflight") or {}).get("status") != "PASS"):
+        raise ValueError("A READY grouped plan with located rules is required")
+    state = git_state(root)
+    if (report.get("exact_sha") != state["head"]
+            or report.get("worktree") != {"dirty": state["dirty"], "dirty_digest": state["dirty_digest"]}):
+        raise ValueError("Stale rule bundle plan")
+    delta = reading_delta(receipt, retained)
+    missing = {row["path"]: row["ranges"] for row in delta["pending"]}
+    documents = []
+    text_characters = text_utf8_bytes = 0
+    for doc in receipt["documents"]:
+        path = doc["path"]
+        data = _read_rule_bytes(root, path)
+        lines = data.decode("utf-8").splitlines(keepends=True)
+        if sha256(data).hexdigest() != doc["sha256"] or len(lines) != doc["line_count"]:
+            raise ValueError("Rule changed after plan")
+        ranges = []
+        for first, last in missing.get(path, []):
+            text = "".join(lines[first - 1:last])
+            text_characters += len(text)
+            text_utf8_bytes += len(text.encode("utf-8"))
+            ranges.append({"lines": [first, last], "text": text})
+        if ranges:
+            documents.append({"path": path, "sha256": doc["sha256"], "ranges": ranges})
+    if git_state(root) != state:
+        raise ValueError("Git context changed while collecting rules")
+    return {"schema_version": 1, "status": "EXACT_TEXT_NOT_READ_PROOF",
+            "exact_sha": state["head"], "worktree": report["worktree"],
+            "documents": documents, "required_lines": delta["required_lines"],
+            "declared_retained_lines": delta["declared_retained_lines"],
+            "text_characters": text_characters, "text_utf8_bytes": text_utf8_bytes,
+            "provider_read": "NOT_VERIFIED", "previous_evidence_reused": False,
+            "rule": "Read every provided range in full; retained ranges must still be available verbatim. Deferred rules remain required before their action or behavior changes."}
+
+
 def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dict[str, Any]:
     """Measure the selected local contracts without embedding them in the plan."""
     root = root.resolve()
@@ -564,19 +617,10 @@ def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dic
     texts: dict[str, str] = {}
     unavailable = []
     for rule in dict.fromkeys(rules):
-        relative = PurePosixPath(rule)
-        if (PureWindowsPath(rule).anchor or "\\" in rule or ":" in rule or ".." in relative.parts
-                or relative.suffix.lower() != ".md"):
-            unavailable.append(rule)
-            continue
         try:
-            path = (root / relative).resolve()
-            if not path.is_relative_to(root) or not path.is_file():
-                unavailable.append(rule)
-                continue
-            data = path.read_bytes()
+            data = _read_rule_bytes(root, rule)
             text = data.decode("utf-8")
-        except (OSError, UnicodeError, RuntimeError):
+        except (OSError, UnicodeError, RuntimeError, ValueError):
             unavailable.append(rule)
             continue
         if not text.strip():

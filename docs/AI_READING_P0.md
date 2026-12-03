@@ -407,3 +407,14 @@ Les décisions, règles, tests et témoins d'exécution restent inchangés. Sch�
 hétérogène, absence de gain, REVIEW/BLOCKED/FAIL ou --compact classique :
 conserver les listes originales. Le rapport complet reste la référence.
 Tests de reconstruction exacte, non-mutation et coût du vrai plan groupé.
+
+## Paquet de lecture exact
+
+Un plan groupé READY peut assembler les plages BEFORE_EDIT encore manquantes
+avec le texte intégral, le chemin, SHA256 et limites de ligne, sans multiplier
+les retours de fichiers. Le paquet vérifie SHA/worktree, toutes les empreintes
+et les changements pendant l'assemblage; il refuse chemins hors dépôt, preuve
+périmée et verdict non READY. Aucun texte n'est résumé; CRLF et Unicode sont
+préservés. Un paquet ne prouve ni lecture ni application des règles et ne
+contient pas de PASS repris. Les plages différées restent dues. Tests ciblés
+ajoutés; raccord CLI et artefact distant au lot suivant.

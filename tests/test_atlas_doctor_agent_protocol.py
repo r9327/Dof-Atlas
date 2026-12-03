@@ -11,7 +11,7 @@ from unittest import mock
 from tools import atlas_doctor
 from tools.atlas_doctor_lib.agent_protocol import (
     PROTOCOL, _READING_POLICIES, _OSS_SHARED_FIELDS, _git_blob_sha, _reading_route,
-    reading_delta,
+    reading_delta, rule_reading_bundle,
     compact_agent_plan, run_agent_action,
 )
 
@@ -634,6 +634,47 @@ class RetainedReadingTests(unittest.TestCase):
         self.assertEqual(reading_delta(receipt, broken)["declared_retained_lines"], 2)
         receipt["reading_route"] = {"status": "FULL"}
         self.assertEqual(reading_delta(receipt, retained)["required_lines"], 10)
+
+
+class RuleBundleTests(unittest.TestCase):
+    def test_exact_unicode_crlf_bundle_delta_and_stale_rejection(self):
+        state = {"head": "a" * 40, "dirty": False, "dirty_digest": ""}
+        raw = "Règle 1\r\nRègle 2\r\nDifférée\r\nFin\r\n".encode("utf-8")
+        digest = sha256(raw).hexdigest()
+        report = {"protocol": PROTOCOL, "action": "plan", "status": "READY", "exit_code": 0,
+                  "exact_sha": state["head"], "worktree": {"dirty": False, "dirty_digest": ""},
+                  "startup_preflight": {"status": "PASS"},
+                  "rule_receipt": {"status": "LOCATED", "documents": [
+                      {"path": "rules.md", "sha256": digest, "line_count": 4}],
+                      "reading_route": {"status": "SCOPED_EXACT", "partial_documents": {
+                          "rules.md": {"ranges": {"BEFORE_EDIT": [[1, 2], [4, 4]]}}}}}}
+        retained = {"schema_version": 1, "same_active_context": True, "documents": [
+            {"path": "rules.md", "sha256": digest, "ranges": [[1, 1]]}]}
+        with tempfile.TemporaryDirectory() as folder, mock.patch(
+                "tools.atlas_doctor_lib.agent_protocol.git_state", return_value=state):
+            root = Path(folder)
+            path = root / "rules.md"
+            path.write_bytes(raw)
+            bundle = rule_reading_bundle(root, report, retained)
+            ranges = bundle["documents"][0]["ranges"]
+            self.assertEqual(ranges, [
+                {"lines": [2, 2], "text": "Règle 2\r\n"},
+                {"lines": [4, 4], "text": "Fin\r\n"}])
+            self.assertEqual(bundle["text_characters"], len("Règle 2\r\nFin\r\n"))
+            self.assertEqual(bundle["text_utf8_bytes"], len("Règle 2\r\nFin\r\n".encode("utf-8")))
+            self.assertEqual(bundle["provider_read"], "NOT_VERIFIED")
+            self.assertEqual(bundle["declared_retained_lines"], 1)
+            for changed in ({**report, "status": "REVIEW"},
+                            {**report, "exact_sha": "b" * 40}):
+                with self.assertRaises(ValueError):
+                    rule_reading_bundle(root, changed)
+            path.write_bytes(raw + b"changed")
+            with self.assertRaises(ValueError):
+                rule_reading_bundle(root, report)
+            traversal = deepcopy(report)
+            traversal["rule_receipt"]["documents"][0]["path"] = "../rules.md"
+            with self.assertRaises(ValueError):
+                rule_reading_bundle(root, traversal)
 
 
 class StartupPreflightTests(unittest.TestCase):
