@@ -8,6 +8,7 @@ a trusted verifier must be supplied by the certification host.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import re
@@ -166,6 +167,10 @@ def assess_next(
             or plan["schema_version"] != 1):
         raise ValueError("unsupported sequencing plan")
     original_plan = _plan_snapshot(plan)
+    # Evaluate a detached plan, not caller-owned dictionaries/lists that an
+    # external witness can temporarily change and restore between checks.
+    caller_plan = plan
+    plan = copy.deepcopy(plan)
     failures: list[str] = []
     next_id = plan.get("next_guide_id")
     completed = plan.get("completed", [])
@@ -248,7 +253,7 @@ def assess_next(
     # the unused pilot alternative is an ordinary, still unprocessed guide.
     if completed and not failures and len(completed) >= 95:
         failures.append("sequence.inventory_already_complete")
-    if _plan_snapshot(plan) != original_plan:
+    if _plan_snapshot(caller_plan) != original_plan:
         failures.append("sequence.plan_mutated_during_attestation")
     allowed = not failures
     return {

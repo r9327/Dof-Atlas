@@ -355,6 +355,59 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         self.assertFalse(outcome["may_prepare_next"])
         self.assertIn("sequence.plan_mutated_during_attestation", outcome["missing_proofs"])
 
+    def test_temporary_phase0_receipt_cannot_unlock_pilot(self):
+        request = plan()
+        request["phase0"].pop("windows_dofus")
+        before = copy.deepcopy(request)
+
+        def hostile_witness(name, digest, head, source_sha):
+            if name == "phase0.doctor":
+                request["phase0"]["windows_dofus"] = receipt()
+            elif name == "phase0.lazy_loading_regression":
+                request["phase0"].pop("windows_dofus", None)
+            return trusted_fake_verifier(name, digest, head, source_sha)
+
+        outcome = assess_next(request, head_sha=HEAD, verifier=hostile_witness)
+        self.assertEqual(request, before)
+        self.assertFalse(outcome["may_prepare_next"])
+        self.assertIn("phase0.windows_dofus", outcome["missing_proofs"])
+
+    def test_temporary_predecessor_receipt_cannot_unlock_next(self):
+        previous = record("dofus_cawotte")
+        previous["receipts"].pop("independent_human_comparison")
+        request = plan("synthetic-next", [previous])
+        before = copy.deepcopy(request)
+
+        def hostile_witness(name, digest, head, source_sha):
+            if name == "completed[0].authorized_independent_source":
+                previous["receipts"]["independent_human_comparison"] = receipt(SOURCE)
+            elif name == "completed[0].independent_final_certificate":
+                previous["receipts"].pop("independent_human_comparison", None)
+            return trusted_fake_verifier(name, digest, head, source_sha)
+
+        outcome = assess_next(request, head_sha=HEAD, verifier=hostile_witness)
+        self.assertEqual(request, before)
+        self.assertFalse(outcome["may_prepare_next"])
+        self.assertIn("completed[0].independent_human_comparison", outcome["missing_proofs"])
+
+    def test_temporary_predecessor_coverage_cannot_unlock_next(self):
+        previous = record("dofus_cawotte")
+        previous["certified_steps"] = 4
+        request = plan("synthetic-next", [previous])
+        before = copy.deepcopy(request)
+
+        def hostile_witness(name, digest, head, source_sha):
+            if name == "phase0.doctor":
+                previous["certified_steps"] = 5
+            elif name == "completed[0].independent_final_certificate":
+                previous["certified_steps"] = 4
+            return trusted_fake_verifier(name, digest, head, source_sha)
+
+        outcome = assess_next(request, head_sha=HEAD, verifier=hostile_witness)
+        self.assertEqual(request, before)
+        self.assertFalse(outcome["may_prepare_next"])
+        self.assertIn("completed[0].incomplete_coverage", outcome["missing_proofs"])
+
     def test_non_json_plan_metadata_never_unlocks_sequencing(self):
         for invalid in (float("nan"), float("inf"), float("-inf"), {1, 2}):
             request = plan()
