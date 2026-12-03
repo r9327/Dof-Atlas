@@ -385,6 +385,47 @@ class AiContextTests(unittest.TestCase):
                 self.assertEqual(drift["status"], "REPLAN_REQUIRED")
                 self.assertFalse(drift["previous_evidence_reused"])
 
+    def test_reading_budget_counts_repeats_and_only_before_patch(self) -> None:
+        trace = {
+            "schema_version": 1, "candidate_sha": "a" * 40,
+            "scenario": "bug", "variant": "B", "environment": "GPT High/GitHub",
+            "events": [
+                {"kind": "bootstrap", "text": "é" * 5001, "elapsed_ms": 0},
+                {"kind": "document", "text": "abc", "elapsed_ms": 2},
+                {"kind": "document", "text": "abc", "elapsed_ms": 3},
+                {"kind": "tool_call", "text": "{}", "elapsed_ms": 4},
+                {"kind": "tool_result", "text": "secret-ish", "elapsed_ms": 6},
+                {"kind": "first_patch", "elapsed_ms": 10},
+                {"kind": "document", "text": "ignored", "elapsed_ms": 11},
+            ],
+        }
+        report = ai_context.measure_reading_trace(trace)
+        self.assertEqual(report["status"], "OBSERVED_TO_FIRST_PATCH")
+        self.assertEqual(report["first_patch_elapsed_ms"], 10)
+        self.assertEqual(report["payloads"], 5)
+        self.assertEqual(report["characters"], 5019)
+        self.assertEqual(report["utf8_bytes"], 10020)
+        self.assertEqual(report["tool_calls"], 1)
+        self.assertEqual(report["by_kind"]["document"]["count"], 2)
+        self.assertTrue(report["bootstrap_budget"]["alert"])
+        self.assertEqual(report["provider_tokens"], "NOT_MEASURED")
+        self.assertNotIn("secret-ish", json.dumps(report))
+
+    def test_reading_budget_partial_and_invalid_trace(self) -> None:
+        base = {"schema_version": 1, "candidate_sha": "a" * 40,
+                "scenario": "feature", "variant": "A", "environment": "local"}
+        events = [{"kind": "document", "text": "texte", "elapsed_ms": 7}]
+        report = ai_context.measure_reading_trace({**base, "events": events})
+        self.assertEqual(report["status"], "PARTIAL_NO_PATCH")
+        self.assertIsNone(report["first_patch_elapsed_ms"])
+        self.assertIsNone(report["bootstrap_budget"]["alert"])
+        for changes in ({"candidate_sha": "HEAD"}, {"events": []},
+                        {"events": [{"kind": "document", "elapsed_ms": 1}]},
+                        {"events": [{"kind": "unknown", "text": "", "elapsed_ms": 1}]},
+                        {"events": events + [{"kind": "first_patch", "elapsed_ms": 6}]}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                ai_context.measure_reading_trace({**base, "events": events, **changes})
+
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)

@@ -235,3 +235,24 @@ worktree, verdict et freshness. Aucun test, FULL ou certification n'est lancé
 par ce mode. Les contrats et tests ciblés sont ajoutés; le workflow de la
 branche par défaut n'expose ce mode qu'après intégration. La recette distante
 et la mesure réelle fournisseur restent NOT_RUN, repli complet jusque-là.
+
+## Reprise corrective — mesure observable jusqu'au premier patch
+
+Le propriétaire existant `tools.ai_context` accepte désormais une trace locale
+explicitement capturée : `py -3.13 -m tools.ai_context reading-budget --trace <fichier.json>`.
+Ce n'est pas une nouvelle autorité, un intercepteur de prompt ni une télémétrie
+fournisseur. Conserver la trace brute localement (ne pas commiter de données
+privées); le rapport ne réémet aucun payload. Schéma de trace :
+
+```json
+{"schema_version":1,"candidate_sha":"<40 caractères hex>","scenario":"bug","variant":"B","environment":"GPT High/GitHub","events":[{"kind":"bootstrap","text":"<texte effectivement reçu>","elapsed_ms":0},{"kind":"document","text":"<plage réellement lue>","elapsed_ms":12},{"kind":"tool_call","text":"<arguments transmis>","elapsed_ms":15},{"kind":"tool_result","text":"<réponse réellement reçue>","elapsed_ms":20},{"kind":"first_patch","elapsed_ms":45}]}
+```
+
+Les catégories user et assistant permettent aussi de compter le texte observable
+hors documents/outils. Une capture partielle est explicitement partielle;
+chaque répétition compte, la mesure s'arrête au premier patch, et une capture
+sans patch n'invente pas de délai. Caractères Unicode, octets UTF-8 et appels
+observés sont séparés. Les tokens et injections cachées restent NOT_MEASURED.
+Pour une comparaison A/B, capturer les mêmes scénarios et environnements, sans
+précharger les documents artificiellement; vérifier les protections et preuves
+sur chaque candidat. Ce format ne prétend pas prouver l'application des règles.

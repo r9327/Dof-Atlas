@@ -1,6 +1,6 @@
 # Dofus Atlas — ROAD IA active
 
-Dernière mise à jour : 2 décembre 2026 (Europe/Paris)
+Dernière mise à jour : 3 décembre 2026 (Europe/Paris)
 
 ## Rôle
 
@@ -67,9 +67,10 @@ jours ; un nouvel SHA invalide toute preuve précédente.
 ### IA-P0 — NEXT — Lecture IA compacte et fiable
 
 Le [lot P0](docs/AI_READING_P0.md) de l'issue #446 précède IA-1, IA-3
-et l'intégration à #367. Le dépôt dispose du point d'entrée compact, du
-reçu Doctor et de la comparaison des handoffs. La recette fournisseur, les
-mesures d'injection et la certification finale restent ouvertes.
+et l'intégration à #367. Le candidat #448 dispose du point d'entrée compact, du reçu Doctor par plages
+exactes, d'un plan distant borné et d'une mesure des payloads observés. La
+recette fournisseur, la mesure A/B réelle et la certification finale restent
+ouvertes; le socle n'est pas encore intégré.
 
 ### IA-1 — QUEUED — Consolider les candidats d’outillage prouvés
 

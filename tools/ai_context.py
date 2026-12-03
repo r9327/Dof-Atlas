@@ -448,6 +448,79 @@ def _print_status(payload: dict[str, object]) -> None:
             print(f"  - no context route: {path}")
 
 
+READING_KINDS = frozenset({"bootstrap", "user", "document", "tool_call", "tool_result", "assistant"})
+
+
+def measure_reading_trace(trace: object) -> dict[str, object]:
+    """Count captured session payloads, including repetitions, before the first patch.
+
+    This is an observation aid, not proof of hidden provider context or an
+    authorization to edit. Never copy payload text into the summary.
+    """
+    if not isinstance(trace, dict) or trace.get("schema_version") != 1:
+        raise ValueError("Reading trace schema_version 1 required")
+    sha = trace.get("candidate_sha")
+    if (not isinstance(sha, str) or len(sha) != 40
+            or any(c not in "0123456789abcdef" for c in sha)):
+        raise ValueError("Exact candidate SHA required")
+    for field in ("scenario", "variant", "environment"):
+        value = trace.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value) > 160:
+            raise ValueError(f"Missing or invalid {field}")
+    events = trace.get("events")
+    if not isinstance(events, list) or not events:
+        raise ValueError("Ordered captured events required")
+    totals = {kind: {"count": 0, "characters": 0, "utf8_bytes": 0}
+              for kind in sorted(READING_KINDS)}
+    previous_ms = -1
+    first_patch_ms = None
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("Invalid trace event")
+        at = event.get("elapsed_ms")
+        if type(at) is not int or at < 0 or at < previous_ms:
+            raise ValueError("Trace elapsed_ms must be nonnegative and monotonic")
+        previous_ms = at
+        kind = event.get("kind")
+        if kind == "first_patch":
+            first_patch_ms = at
+            break
+        if not isinstance(kind, str) or kind not in READING_KINDS:
+            raise ValueError("Unknown trace event kind")
+        text = event.get("text")
+        if not isinstance(text, str):
+            raise ValueError("Exact observed payload text required")
+        row = totals[kind]
+        row["count"] += 1
+        row["characters"] += len(text)
+        row["utf8_bytes"] += len(text.encode("utf-8"))
+    bootstrap = totals["bootstrap"]["characters"]
+    observed = sum(row["count"] for row in totals.values())
+    if not observed:
+        raise ValueError("No payload observed before patch")
+    return {
+        "schema_version": 1,
+        "candidate_sha": sha,
+        "scenario": trace["scenario"],
+        "variant": trace["variant"],
+        "environment": trace["environment"],
+        "status": "OBSERVED_TO_FIRST_PATCH" if first_patch_ms is not None else "PARTIAL_NO_PATCH",
+        "first_patch_elapsed_ms": first_patch_ms,
+        "payloads": observed,
+        "characters": sum(row["characters"] for row in totals.values()),
+        "utf8_bytes": sum(row["utf8_bytes"] for row in totals.values()),
+        "tool_calls": totals["tool_call"]["count"],
+        "by_kind": totals,
+        "bootstrap_budget": {"target_characters": 3000, "alert_characters": 5000,
+                             "observed_characters": bootstrap,
+                             "observed": bool(totals["bootstrap"]["count"]),
+                             "alert": bootstrap > 5000 if totals["bootstrap"]["count"] else None},
+        "provider_tokens": "NOT_MEASURED",
+        "coverage": "OBSERVED_PAYLOADS_ONLY",
+        "limits": "Repeated payloads counted separately. Hidden injection, provider envelopes and unrecorded reads are not measured; no claim of rule application or certification.",
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compact live context router for Dofus Atlas agents.")
     subparsers = parser.add_subparsers(dest="command")
@@ -478,6 +551,9 @@ def main(argv: list[str] | None = None) -> int:
     handoff_parser.add_argument("--next", dest="next_action", default="")
     handoff_parser.add_argument("--against", type=Path, help="Compare Git context with a saved JSON handoff.")
     handoff_parser.add_argument("--json", action="store_true")
+
+    reading_parser = subparsers.add_parser("reading-budget", help="Measure observed payloads before the first patch; local trace only.")
+    reading_parser.add_argument("--trace", type=Path, required=True)
 
     args = parser.parse_args(argv)
     root = ROOT.resolve()
@@ -537,6 +613,15 @@ def main(argv: list[str] | None = None) -> int:
             for path in payload["unclassified_changes"]:
                 print(f"warning: no context route: {path}")
         return 1 if payload["status"] == "BLOCKED" else 0
+
+    if command == "reading-budget":
+        try:
+            trace = json.loads(args.trace.read_text(encoding="utf-8-sig"))
+            report = measure_reading_trace(trace)
+        except (OSError, ValueError, UnicodeError):
+            parser.error("Invalid or unavailable reading trace; no measurement produced")
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
 
     if command == "handoff":
         payload = handoff_payload(
