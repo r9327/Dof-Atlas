@@ -106,7 +106,7 @@ l'artefact `atlas-on-demand-pr-<PR>-doctor-plan-<SHA>` contient
 Pour READY, `agent_rules.before_edit.json` contient le paquet vérifié de
 toutes les plages BEFORE_EDIT (texte exact, SHA256, lignes); il évite les
 lectures séparées. `agent_rules.before_edit.txt` est sa projection texte plus
-légère, avec les mêmes contenus et bornes. Lire compact puis un seul des deux
+légère, avec les mêmes contenus et bornes. Dans le compact groupé, chaque table se reconstruit avec shared (si présent) puis zip(columns, row). Lire compact puis un seul des deux
 paquets, détaillé uniquement au besoin. Dans le même contexte actif, conserver
 les plages déjà disponibles verbatim et leurs SHA256; ne récupérer que les
 plages manquantes du reçu au SHA courant si le paquet complet serait redondant.

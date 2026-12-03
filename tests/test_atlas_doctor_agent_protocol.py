@@ -379,7 +379,10 @@ class CompactPlanTests(unittest.TestCase):
         self.assertEqual(report, original)
         self.assertEqual(view["reading_transport"]["view"], "COMPACT_STARTUP_PLAN")
         rows = view["ai_tool_workflow"]["oss_recommendations"]
-        restored = [dict(zip(rows["columns"], row, strict=True)) for row in rows["rows"]]
+        restored = [{**rows.get("shared", {}), **dict(zip(rows["columns"], row, strict=True))}
+                    for row in rows["rows"]]
+        self.assertIn("shared", rows)
+        self.assertIs(rows["shared"]["automatic_execution"], False)
         self.assertEqual(restored, original["ai_tool_workflow"]["oss_recommendations"])
         self.assertEqual(view["ai_tool_workflow"]["approved_oss_execution"],
                          original["ai_tool_workflow"]["approved_oss_execution"])
@@ -545,6 +548,35 @@ class ReadingRouteTests(unittest.TestCase):
         self.assertIn("## QtWebEngine", before(startup, performance))
         broad = self.plan(paths=["tools/arbitrary_mutator.py"])
         self.assertEqual(before(broad, performance), texts[performance])
+
+    def test_presentation_deferral_keeps_behavior_and_validation(self):
+        root = Path(__file__).resolve().parents[1]
+        texts = {path: (root / path).read_bytes().decode("utf-8")
+                 for path in _READING_POLICIES}
+        def before(plan, path):
+            route = _reading_route(plan, texts, _READING_POLICIES, receipt_status="LOCATED")
+            self.assertEqual(route["status"], "SCOPED_EXACT")
+            lines = texts[path].splitlines(keepends=True)
+            return "".join("".join(lines[a-1:b])
+                           for a, b in route["partial_documents"][path]["ranges"]["BEFORE_EDIT"])
+        narrow = self.plan("character", ["app/services/character_order_service.py"])
+        narrow["rule_scopes"] += ["shared_ui", "persistence_identity"]
+        rules = "docs/AI_AGENT_RULES.md"
+        guards = "DEVELOPMENT_GUARDRAILS.md"
+        self.assertNotIn("## Layout and scrolling", before(narrow, rules))
+        self.assertNotIn("## 5. UI globale", before(narrow, guards))
+        self.assertIn("### Contrat de mutation", before(narrow, guards))
+        self.assertIn("### UI", before(narrow, guards))
+        self.assertIn("## 8. Threads", before(narrow, guards))
+        for paths, scope in (
+            (["app/pages/character_page.py"], "character"),
+            (["app/services/maps/map_manifest.py", "app/ui/components.py"], "cartography"),
+            (["app/services/example.py"], "shared_ui"),
+            (["tools/arbitrary_mutator.py"], "quality_ci"),
+        ):
+            expanded = self.plan(scope, paths)
+            self.assertIn("## Layout and scrolling", before(expanded, rules))
+            self.assertIn("## 5. UI globale", before(expanded, guards))
 
     def test_procedure_ranges_remain_required_before_their_action(self):
         root = Path(__file__).resolve().parents[1]
@@ -782,7 +814,8 @@ class RealReadingScenarioTests(unittest.TestCase):
                 recommendations = workflow.get("oss_recommendations")
                 if isinstance(recommendations, dict):
                     workflow["oss_recommendations"] = [
-                        dict(zip(recommendations["columns"], row, strict=True))
+                        {**recommendations.get("shared", {}),
+                         **dict(zip(recommendations["columns"], row, strict=True))}
                         for row in recommendations["rows"]]
                 self.assertEqual(workflow, grouped_plan["ai_tool_workflow"])
                 if report["status"] == "READY":

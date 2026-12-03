@@ -84,7 +84,17 @@ def _pack_rows(rows: Any) -> Any:
                               for row in rows):
         return rows
     table = {"columns": columns, "rows": [[row[column] for column in columns] for row in rows]}
+    # Repeated values (including null/false) are often the majority of an
+    # advisory table. Store an exactly equal column once, never infer values.
+    shared = {key: rows[0][key] for key in columns
+              if all(_same_json(row[key], rows[0][key]) for row in rows[1:])}
+    varying = [key for key in columns if key not in shared]
     measure = lambda value: len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+    if shared:
+        factored = {"shared": shared, "columns": varying,
+                    "rows": [[row[key] for key in varying] for row in rows]}
+        if measure(factored) < measure(table):
+            table = factored
     return table if measure(table) < measure(rows) else rows
 
 
@@ -187,8 +197,8 @@ def compact_agent_plan(report: dict[str, Any], *, startup_tables: bool = True) -
     if tables:
         view["reading_transport"]["row_tables"] = tables
         view["reading_transport"]["row_table_rule"] = (
-            "Each row is an ordered list of values for columns; zip columns with "
-            "each row to restore exact dictionaries before resolving omitted_fields."
+            "Restore each row as shared (if present) plus zip(columns, row); "
+            "then resolve omitted_fields. Shared values apply to every row."
         )
     return view
 
@@ -248,8 +258,8 @@ _READING_POLICIES = {
             "## Autonomy": "BEFORE_EDIT",
             "## Tools, plugins and task-specific skills": "BEFORE_EDIT",
             "## Existing behavior": "BEFORE_EDIT",
-            "## UI": "PRODUCT",
-            "## Layout and scrolling": "PRODUCT",
+            "## UI": "PRESENTATION",
+            "## Layout and scrolling": "PRESENTATION",
             "## Architecture and data": "BEFORE_EDIT",
             "## Reliability": "BEFORE_EDIT",
             "## Validation": "BEFORE_EDIT",
@@ -267,7 +277,7 @@ _READING_POLICIES = {
             "## 2. Source de vérité du Guide Ultime / ### Données métier à préserver sous forme structurée": "GUIDE_CONTENT",
             "## 3. Règles de données Dofus": "PRODUCT",
             "## 4. Progression utilisateur et persistence partagée": "PRODUCT",
-            "## 5. UI globale — règles obligatoires": "PRODUCT",
+            "## 5. UI globale — règles obligatoires": "PRESENTATION",
             "## 6. Architecture — sources de vérité et dépendances": "BEFORE_EDIT",
             "## 6. Architecture — sources de vérité et dépendances / ### Identité personnage — règle absolue": "PRODUCT",
             "## 6. Architecture — sources de vérité et dépendances / ### Sources de vérité métier": "PRODUCT",
@@ -293,7 +303,7 @@ _READING_POLICIES = {
             "## 17. Fichiers à lire en priorité selon la zone / ### Guide Ultime": "GUIDE_CONTENT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Progression": "PRODUCT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Personnages": "PRODUCT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### UI": "PRODUCT",
+            "## 17. Fichiers à lire en priorité selon la zone / ### UI": "PRESENTATION",
             "## 17. Fichiers à lire en priorité selon la zone / ### Runtime": "WINDOWS",
             "## 17. Fichiers à lire en priorité selon la zone / ### Données locales": "PRODUCT",
             "## 17. Fichiers à lire en priorité selon la zone / ### Démarrage": "LAUNCHER",
@@ -437,10 +447,21 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
                     and set(paths) <= _CONTEXT_ONLY_PATHS)
     broad_nonproduct = bool(scope_set & {"quality_ci", "project_docs"}) and not pure_context
     direct = set(scopes)
+    # Only presentation-specific styling/layout is deferred for a narrow
+    # non-UI service/data lot. UI behavior, lifecycle, persistence and
+    # minimum UI validation remain governed by their existing triggers.
+    # Unknown paths, direct UI ownership or mixed/broad lots stay conservative.
+    non_presentation_paths = all(
+        path.startswith(("app/services/", "app/core/", "app/cartography/", "local_dofus_data/"))
+        for path in paths
+    )
+    presentation = (not pure_context and
+                    (broad_nonproduct or "shared_ui" in direct or not non_presentation_paths))
     active = {
         "BEFORE_EDIT": True,
         "POLICY": bool(scope_set & {"quality_ci", "project_docs"}),
         "PRODUCT": not pure_context,
+        "PRESENTATION": presentation,
         "GUIDE": broad_nonproduct or bool(scope_set & _GUIDE_READING_SCOPES),
         "WINDOWS": broad_nonproduct or bool(scope_set & _WINDOWS_READING_SCOPES),
         "GUIDE_CONTENT": broad_nonproduct or bool(scope_set & _GUIDE_CONTENT_SCOPES)

@@ -458,3 +458,16 @@ importées en mode découverte sans charger ce paquet, et en mode package via
 import relatif. Aucun test supprimé ni dépendance Qt ajoutée. Le scénario
 structurel READY (si Graphify exact disponible) peut produire un paquet FULL;
 seul un verdict non READY interdit le paquet. Le test respecte ce contrat.
+
+## Coût à froid — factorisation et présentation
+
+Le transport groupé READY factorise les colonnes OSS identiques dans shared;
+chaque ligne se reconstruit par fusion de shared et zip(columns, row), sans
+inférence ni changement du type. La forme historique et le complet restent
+inchangés; schéma mixte ou absence de gain = repli. La présentation (style,
+layout, références UI) est différée pour les lots service/core/cartographie/
+données sans ownership UI direct; les invariants de comportement, thread,
+identité, persistence et les tests UI restent requis. Toute modification du
+comportement couvert par ces règles différées impose leur lecture préalable;
+les plans mixtes, larges ou inconnus restent conservateurs. Les tests vérifient
+la reconstruction et l'expansion de portée. Aucun test ou gate supprimé.
