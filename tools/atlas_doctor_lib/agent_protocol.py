@@ -75,7 +75,20 @@ def _compact_oss_rows(selection: dict[str, Any], workflow: dict[str, Any],
     )
 
 
-def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
+def _pack_rows(rows: Any) -> Any:
+    """Lossless columnar encoding for homogeneous advisory dictionaries."""
+    if not isinstance(rows, list) or len(rows) < 2 or not isinstance(rows[0], dict):
+        return rows
+    columns = list(rows[0])
+    if not columns or not all(isinstance(row, dict) and set(row) == set(columns)
+                              for row in rows):
+        return rows
+    table = {"columns": columns, "rows": [[row[column] for column in columns] for row in rows]}
+    measure = lambda value: len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+    return table if measure(table) < measure(rows) else rows
+
+
+def compact_agent_plan(report: dict[str, Any], *, startup_tables: bool = True) -> dict[str, Any]:
     """Project a READY plan for reading, never change the canonical verdict.
 
     All decisions, rules, tests, errors and OSS execution witnesses stay in
@@ -85,6 +98,7 @@ def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
     """
     view = dict(report)
     omitted: dict[str, str] = {}
+    tables: list[str] = []
     if (report.get("schema_version") == 1 and report.get("protocol") == PROTOCOL
             and report.get("action") == "plan" and report.get("status") == "READY"
             and type(report.get("exit_code")) is int and report["exit_code"] == 0):
@@ -139,11 +153,28 @@ def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
                 view["guardians"]["execution"] = dict(execution)
                 del view["guardians"]["execution"]["test_modules"]
                 omitted["guardians.execution.test_modules"] = "selected_checks.tests"
+        # Only the new grouped startup reader uses the lossless table format.
+        # Legacy --compact and all detailed reports keep their existing shape.
+        if startup_tables and (report.get("startup_preflight") or {}).get("status") == "PASS":
+            for section, fields in (
+                ("ai_tool_workflow", ("oss_recommendations",)),
+                ("oss_selection", ("recommended", "omitted_candidates")),
+            ):
+                owner = view.get(section)
+                if not isinstance(owner, dict):
+                    continue
+                replacement = dict(owner)
+                for field in fields:
+                    packed = _pack_rows(owner.get(field))
+                    if packed is not owner.get(field):
+                        replacement[field] = packed
+                        tables.append(f"{section}.{field}")
+                view[section] = replacement
     full_text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     compact_text = json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"
     view["reading_transport"] = {
         "schema_version": 1,
-        "view": "COMPACT_PLAN",
+        "view": "COMPACT_STARTUP_PLAN" if tables else "COMPACT_PLAN",
         "omitted_fields": omitted,
         "full_pretty_characters": len(full_text),
         "full_pretty_utf8_bytes": len(full_text.encode("utf-8")),
@@ -153,6 +184,12 @@ def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
         "provider_tokens": "NOT_MEASURED",
         "detailed_view": "Repeat the same plan without --compact; verify SHA and worktree before using it.",
     }
+    if tables:
+        view["reading_transport"]["row_tables"] = tables
+        view["reading_transport"]["row_table_rule"] = (
+            "Each row is an ordered list of values for columns; zip columns with "
+            "each row to restore exact dictionaries before resolving omitted_fields."
+        )
     return view
 
 

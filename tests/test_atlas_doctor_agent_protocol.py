@@ -363,6 +363,37 @@ class CompactPlanTests(unittest.TestCase):
             self.assertEqual(projected["oss_selection"]["omitted_candidates"],
                              broken["oss_selection"]["omitted_candidates"])
 
+    def test_grouped_startup_packs_advisory_rows_losslessly(self):
+        report = self.fixture()
+        report["startup_preflight"] = {"status": "PASS"}
+        report["ai_tool_workflow"]["oss_recommendations"] = [
+            {"tool_id": str(i), "name": f"Tool {i}", "decision": "EVALUATION_REQUIRED",
+             "reason_scopes": ["python"], "shortlisted": i < 8,
+             "automatic_execution": False, "adoption_qualified": False,
+             "installed_version_claim": None, "locally_available": None}
+            for i in range(16)
+        ]
+        original = deepcopy(report)
+        legacy = compact_agent_plan(report, startup_tables=False)
+        view = compact_agent_plan(report)
+        self.assertEqual(report, original)
+        self.assertEqual(view["reading_transport"]["view"], "COMPACT_STARTUP_PLAN")
+        rows = view["ai_tool_workflow"]["oss_recommendations"]
+        restored = [dict(zip(rows["columns"], row, strict=True)) for row in rows["rows"]]
+        self.assertEqual(restored, original["ai_tool_workflow"]["oss_recommendations"])
+        self.assertEqual(view["ai_tool_workflow"]["approved_oss_execution"],
+                         original["ai_tool_workflow"]["approved_oss_execution"])
+        self.assertLess(len(json.dumps(view)), len(json.dumps(legacy)))
+        for key in ("status", "exit_code", "selected_checks", "rule_receipt", "certification"):
+            self.assertEqual(view[key], original[key])
+        # Mixed schemas preserve all fields instead of guessing columns.
+        report["ai_tool_workflow"]["oss_recommendations"][0]["unexpected"] = True
+        mixed = compact_agent_plan(report)
+        self.assertEqual(mixed["ai_tool_workflow"]["oss_recommendations"],
+                         report["ai_tool_workflow"]["oss_recommendations"])
+        report["status"], report["exit_code"] = "REVIEW", 1
+        self.assertNotIn("row_tables", compact_agent_plan(report)["reading_transport"])
+
     def test_cli_compact_is_explicit_and_plan_only(self):
         report = self.fixture()
         with mock.patch("tools.atlas_doctor.command_agent", return_value=report) as command:
@@ -658,6 +689,17 @@ class RealReadingScenarioTests(unittest.TestCase):
                     self.assertEqual(grouped["startup_preflight"]["work_card"]["selected_quality"], "best")
                     for key in ("status", "exit_code", "selected_checks", "rule_receipt"):
                         self.assertEqual(grouped[key], report[key])
+                    grouped_view = compact_agent_plan(grouped)
+                    grouped_legacy = compact_agent_plan(grouped, startup_tables=False)
+                    self.assertLess(len(json.dumps(grouped_view)), len(json.dumps(grouped_legacy)))
+                    print("GROUPED_READING_SCENARIO " + json.dumps({
+                        "exact_sha": grouped["exact_sha"], "scenario": name,
+                        "legacy_compact_chars": len(json.dumps(grouped_legacy, ensure_ascii=False,
+                                                              separators=(",", ":")) + "\n"),
+                        "startup_compact_chars": len(json.dumps(grouped_view, ensure_ascii=False,
+                                                               separators=(",", ":")) + "\n"),
+                        "provider_tokens": "NOT_MEASURED",
+                    }, ensure_ascii=False, separators=(",", ":")))
                 self.assertIn(report["status"], ("READY", "REVIEW", "BLOCKED"))
                 self.assertIn("rule_receipt", report, report.get("reason"))
                 receipt = report["rule_receipt"]

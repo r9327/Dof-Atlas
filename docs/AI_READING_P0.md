@@ -397,3 +397,13 @@ métadonnées PR; tout comportement couvert par une section différée impose sa
 lecture avant l'édition. Les scopes transitifs, tests, ownership, risque et
 verdicts restent identiques. Les tests comparent Personnage, capture,
 persistence directe, startup et outillage large.
+
+## Transport de démarrage à colonnes partagées
+
+Le lecteur groupé READY peut encoder les seules listes de recommandations
+OSS homogènes sous {columns, rows}, sans retirer de valeurs. Reconstituer les
+dictionnaires (zip des colonnes et valeurs) avant les jointures de doublons.
+Les décisions, règles, tests et témoins d'exécution restent inchangés. Schéma
+hétérogène, absence de gain, REVIEW/BLOCKED/FAIL ou --compact classique :
+conserver les listes originales. Le rapport complet reste la référence.
+Tests de reconstruction exacte, non-mutation et coût du vrai plan groupé.
