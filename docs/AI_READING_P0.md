@@ -166,3 +166,21 @@ obligatoire avant mutation. Les trois entrées fournisseurs passent de
 3 253 à 1 098 caractères au total. Le JSON des plans grandit sur cet
 échantillon. La mesure bout en bout du premier ordre, le cumul réel avant
 premier patch et les tokens des sessions fournisseur restent `NOT_RUN`.
+
+## Reprise corrective — transport du premier plan (03/12/2026)
+
+Le plan complet demeure le contrat machine compatible. La vue de lecture
+locale `agent plan <paths> --base-ref HEAD --json --compact` ne relance aucun
+moteur et ne change ni l'état, ni les permissions, ni les règles/tests, ni
+`ai_tool_workflow`. Sur READY seulement, elle omet l'inventaire de définitions
+AST sans diagnostic et déduplique deux champs OSS si leur égalité exacte
+est établie; la liste des omissions indique comment retrouver le détail.
+REVIEW/BLOCKED/FAIL et schémas inconnus conservent leur contenu. Le JSON
+complet reste accessible avec la même commande sans `--compact`, en
+revérifiant le SHA et le worktree si une nouvelle exécution est nécessaire.
+Les caractères/octets du payload avant métadonnées sont mesurés séparément;
+aucune télémétrie de lecture fournisseur n'est inventée. L'essai unitaire
+isolé (fixture de 80 ancres, pas un vrai plan) donne 14 201 → 1 655
+caractères de transport, métadonnées comprises. Ce n'est pas une réduction
+prouvée du cumul avant patch. Les tests intégrés et la recette fournisseur
+restent à exécuter. Ne pas clôturer AIR-004/005/007/008 sur ce seul lot.

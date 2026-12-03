@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """Compact, stable Atlas Doctor protocol for coding agents."""
 
+import json
 from hashlib import sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Iterable
@@ -24,6 +25,63 @@ FORBIDDEN_CLAIMS = (
     "Do not hide failures with skip, xfail, ignore, whitelist or weakened gates.",
     "Do not modify persistent user data without an explicit compatibility or migration proof.",
 )
+
+
+def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
+    """Project a READY plan for reading, never change the canonical verdict.
+
+    All decisions, rules, tests, errors and OSS execution witnesses stay in
+    the view. Non-READY or unrecognized reports retain their full contents.
+    Only redundant fields and successful AST definition inventories can be
+    omitted. The normal --json command remains the detailed view.
+    """
+    view = dict(report)
+    omitted: dict[str, str] = {}
+    if (report.get("schema_version") == 1 and report.get("protocol") == PROTOCOL
+            and report.get("action") == "plan" and report.get("status") == "READY"
+            and type(report.get("exit_code")) is int and report["exit_code"] == 0):
+        source = report.get("source_evidence")
+        if isinstance(source, dict):
+            anchors = source.get("source_anchors")
+            if (source.get("source_inventory_status") == "PASS"
+                    and source.get("diagnostics") == [] and isinstance(anchors, list)
+                    and anchors and all(isinstance(row, dict)
+                        and set(row) == {"path", "symbol", "line", "evidence_level"}
+                        and row["evidence_level"] == "SOURCE_DEFINITION_ONLY"
+                        for row in anchors)):
+                view["source_evidence"] = dict(source)
+                del view["source_evidence"]["source_anchors"]
+                view["source_evidence"]["source_anchors_omitted"] = len(anchors)
+                omitted["source_evidence.source_anchors"] = "Definition inventory only; use detailed --json."
+        selection = report.get("oss_selection")
+        if isinstance(selection, dict):
+            compact_selection = dict(selection)
+            recommended = selection.get("recommended")
+            remaining = selection.get("omitted_candidates")
+            if (isinstance(recommended, list) and isinstance(remaining, list)
+                    and selection.get("evaluated_candidates") == recommended + remaining):
+                del compact_selection["evaluated_candidates"]
+                omitted["oss_selection.evaluated_candidates"] = "oss_selection.recommended + oss_selection.omitted_candidates"
+            if ("local_preflight" in selection and "oss_local_preflight" in report
+                    and selection["local_preflight"] == report["oss_local_preflight"]):
+                del compact_selection["local_preflight"]
+                omitted["oss_selection.local_preflight"] = "oss_local_preflight"
+            view["oss_selection"] = compact_selection
+    full_text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    compact_text = json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"
+    view["reading_transport"] = {
+        "schema_version": 1,
+        "view": "COMPACT_PLAN",
+        "omitted_fields": omitted,
+        "full_pretty_characters": len(full_text),
+        "full_pretty_utf8_bytes": len(full_text.encode("utf-8")),
+        "compact_payload_characters": len(compact_text),
+        "compact_payload_utf8_bytes": len(compact_text.encode("utf-8")),
+        "measurement_excludes": "reading_transport metadata, provider/tool envelopes and other reads",
+        "provider_tokens": "NOT_MEASURED",
+        "detailed_view": "Repeat the same plan without --compact; verify SHA and worktree before using it.",
+    }
+    return view
 
 
 def _unique(values: Iterable[str], *, limit: int = 80) -> list[str]:

@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import json
 import tempfile
+from copy import deepcopy
 import unittest
 from hashlib import sha256
 from pathlib import Path
 from unittest import mock
 
 from tools import atlas_doctor
-from tools.atlas_doctor_lib.agent_protocol import PROTOCOL, run_agent_action
+from tools.atlas_doctor_lib.agent_protocol import PROTOCOL, compact_agent_plan, run_agent_action
 
 
 class DoctorAgentProtocolTests(unittest.TestCase):
@@ -228,6 +230,107 @@ class DoctorAgentProtocolTests(unittest.TestCase):
             with self.subTest(relative=relative):
                 self.assertIn("AI_ENTRYPOINT.md", (root / relative).read_text(encoding="utf-8"))
 
+
+
+class CompactPlanTests(unittest.TestCase):
+    def fixture(self):
+        candidates = [
+            {"id": "ATOSS-20", "name": "Ruff", "decision": "OPT_IN_APPROVED_ADAPTER"},
+            {"id": "ATOSS-19", "decision": "EVALUATION_REQUIRED"},
+        ]
+        preflight = {"status": "OBSERVED_NOT_QUALIFIED",
+                     "tools": [{"id": "ATOSS-20", "available": False}]}
+        return {
+            "schema_version": 1, "protocol": PROTOCOL, "action": "plan",
+            "status": "READY", "exit_code": 0, "exact_sha": "a" * 40,
+            "base_ref": "HEAD", "worktree": {"dirty": False},
+            "edit_contract": {"planned_paths": ["app/example.py"]},
+            "selected_checks": {"rules": ["AGENTS.md"], "tests": ["tests.test_example"]},
+            "rule_receipt": {"status": "LOCATED", "agent_read_or_applied": "NOT_VERIFIED"},
+            "source_evidence": {
+                "source_inventory_status": "PASS", "diagnostics": [],
+                "source_anchors": [
+                    {"path": "app/example.py", "symbol": f"function_{i}", "line": i + 1,
+                     "evidence_level": "SOURCE_DEFINITION_ONLY"} for i in range(80)
+                ],
+            },
+            "oss_selection": {
+                "recommended": candidates[:1], "omitted_candidates": candidates[1:],
+                "evaluated_candidates": candidates, "local_preflight": preflight,
+            },
+            "oss_local_preflight": preflight,
+            "ai_tool_workflow": {
+                "approved_oss_execution": {
+                    "tools": [{"name": "ruff", "status": "NOT_RUN", "executed": False}]},
+            },
+            "certification": {"full_certified": False},
+            "next_actions": ["Éditer seulement le périmètre"],
+        }
+
+    def test_compact_is_non_mutating_and_keeps_decision(self):
+        report = self.fixture()
+        original = deepcopy(report)
+        view = compact_agent_plan(report)
+        self.assertEqual(report, original)
+        for field in ("status", "exit_code", "exact_sha", "base_ref", "worktree",
+                      "edit_contract", "selected_checks", "rule_receipt",
+                      "ai_tool_workflow", "certification", "next_actions"):
+            self.assertEqual(view[field], original[field])
+        self.assertEqual(view["source_evidence"]["source_anchors_omitted"], 80)
+        self.assertEqual(view["oss_selection"]["recommended"] +
+                         view["oss_selection"]["omitted_candidates"],
+                         original["oss_selection"]["evaluated_candidates"])
+        self.assertEqual(view["oss_local_preflight"],
+                         original["oss_selection"]["local_preflight"])
+        self.assertEqual(len(view["reading_transport"]["omitted_fields"]), 3)
+        full = json.dumps(original, ensure_ascii=False, indent=2) + "\n"
+        compact = json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"
+        self.assertLess(len(compact), len(full) // 2)
+        metadata = view.pop("reading_transport")
+        projected = json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"
+        self.assertEqual(metadata["full_pretty_characters"], len(full))
+        self.assertEqual(metadata["compact_payload_characters"], len(projected))
+        self.assertEqual(metadata["compact_payload_utf8_bytes"], len(projected.encode("utf-8")))
+
+    def test_non_ready_and_unknown_schema_keep_all_fields(self):
+        for changes in ({"status": "REVIEW", "exit_code": 1},
+                        {"status": "BLOCKED", "exit_code": 2},
+                        {"status": "FAIL", "exit_code": 2}, {"schema_version": 2},
+                        {"action": "check"}, {"exit_code": False}):
+            with self.subTest(changes=changes):
+                report = {**self.fixture(), **changes}
+                view = compact_agent_plan(report)
+                self.assertEqual(view.pop("reading_transport")["omitted_fields"], {})
+                self.assertEqual(view, report)
+
+    def test_contradictory_evidence_and_unexpected_anchor_fields_remain(self):
+        report = self.fixture()
+        report["source_evidence"]["source_anchors"][0]["unexpected"] = "important"
+        report["oss_selection"]["evaluated_candidates"] = [{"id": "unexpected"}]
+        report["oss_selection"]["local_preflight"] = {"status": "ERROR"}
+        view = compact_agent_plan(report)
+        self.assertEqual(view.pop("reading_transport")["omitted_fields"], {})
+        self.assertEqual(view, report)
+
+    def test_cli_compact_is_explicit_and_plan_only(self):
+        report = self.fixture()
+        with mock.patch("tools.atlas_doctor.command_agent", return_value=report) as command:
+            with mock.patch("builtins.print") as printer:
+                self.assertEqual(atlas_doctor.main(
+                    ["agent", "plan", "app/example.py", "--json", "--compact"]), 0)
+                view = json.loads(printer.call_args.args[0])
+                self.assertIn("reading_transport", view)
+            with mock.patch("builtins.print") as printer:
+                self.assertEqual(atlas_doctor.main(
+                    ["agent", "plan", "app/example.py", "--json"]), 0)
+                self.assertEqual(json.loads(printer.call_args.args[0]), report)
+            self.assertEqual(command.call_count, 2)
+            for args in (["agent", "check", "app/example.py", "--json", "--compact"],
+                         ["agent", "plan", "app/example.py", "--compact"]):
+                with self.subTest(args=args), self.assertRaises(SystemExit) as exc:
+                    atlas_doctor.main(args)
+                self.assertEqual(exc.exception.code, 2)
+            self.assertEqual(command.call_count, 2)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1022,6 +1022,8 @@ def build_parser() -> argparse.ArgumentParser:
     agent = sub.add_parser('agent', help='Protocole JSON compact pour agents IA.')
     agent.add_argument('agent_action', choices=('plan', 'check', 'validate', 'explain'))
     agent.add_argument('paths', nargs='*', help='Chemins relatifs du changement.')
+    agent.add_argument('--compact', action='store_true',
+                       help='Vue de lecture compacte pour agent plan --json; rapport détaillé sans ce flag.')
     agent.add_argument('--base-ref', default='HEAD')
     agent.add_argument('--structural', action='store_true')
     agent.add_argument('--level', choices=('SOFT', 'MEDIUM', 'HARD'))
@@ -1336,6 +1338,8 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = [item for item in raw_argv if item != '--json']
     args = parser.parse_args(raw_argv)
     args.json = json_requested
+    if args.command == 'agent' and args.compact and not (args.json and args.agent_action == 'plan'):
+        parser.error('--compact requires agent plan --json')
     if args.command == 'local-ai-ui-evidence':
         from tools.atlas_doctor_lib.local_ai_ui import main as ui_evidence_main
         args_for_ui = [str(args.session), '--candidate-sha', args.candidate_sha,
@@ -1402,7 +1406,11 @@ def main(argv: list[str] | None = None) -> int:
     }
     payload = handlers[args.command](root, args)
     if args.json:
-        _print_json(payload)
+        if args.command == 'agent' and args.compact:
+            from tools.atlas_doctor_lib.agent_protocol import compact_agent_plan
+            print(json.dumps(compact_agent_plan(payload), ensure_ascii=False, separators=(',', ':')))
+        else:
+            _print_json(payload)
     if args.command == 'certify':
         if payload.get('status') == 'BLOCKED' or payload.get('execution', {}).get('status') == 'BLOCKED':
             return 2
