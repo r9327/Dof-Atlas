@@ -180,6 +180,24 @@ _READING_POLICIES = {
             "## Agent and AI rule changes": "POLICY",
             "## Machine contract": "BEFORE_EDIT"
         }
+    ],
+    "PHASE_CERTIFICATION.md": [
+        "c8030523b660dbfae6104704a6f89965afc3f6e6",
+        {
+            "## Principe": "BEFORE_EDIT",
+            "## Doctor en premier : orchestration automatique": "BEFORE_EDIT",
+            "## Réutilisation contrôlée des tests dans la FULL": "POLICY",
+            "## Après fusion sur main : une FULL propriétaire unique": "POLICY",
+            "## Source machine de vérité": "BEFORE_EDIT",
+            "## Dette préexistante et non-régression": "GUIDE",
+            "## CI": "BEFORE_EDIT",
+            "## Règles de travail": "BEFORE_EDIT",
+            "## Verrou cumulatif Phase 7D après Phase 7E": "BEFORE_READY",
+            "## Phase 8 — état initial": "PRODUCT",
+            "## Rapport final": "BEFORE_COMMIT",
+            "## Doctor shadow on a completed FULL (Phase 8 certification)": "POLICY",
+            "## Certification Policy / Merge Gate (AT-026)": "BEFORE_EDIT"
+        }
     ]
 }
 
@@ -257,7 +275,7 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
     scope_set = set(rule_scopes)
     if not set(scopes) <= scope_set <= _KNOWN_READING_SCOPES:
         return full("Unknown or incomplete transitive scope.")
-    if not set(policies) <= texts.keys():
+    if not (set(policies) - {"PHASE_CERTIFICATION.md"}) <= texts.keys():
         return full("Audited rule documents not all present.")
     pure_context = (not scope_set & _PRODUCT_SCOPES
                     and set(paths) <= _CONTEXT_ONLY_PATHS)
@@ -274,6 +292,9 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
     before_chars = full_chars
     before_bytes = full_bytes
     for path, (expected_sha, sections) in policies.items():
+        # Phase certification is selected by the canonical scope/risk plan only.
+        if path == "PHASE_CERTIFICATION.md" and path not in texts:
+            continue
         text = texts[path]
         if _git_blob_sha(text) != expected_sha:
             return full(f"Audited rule changed: {path}.")
@@ -288,6 +309,9 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
         for i, (start, heading) in enumerate(starts):
             end = starts[i + 1][0] if i + 1 < len(starts) else len(lines)
             trigger = sections[heading]
+            # CI and policy owners need the entire certification contract before edits.
+            if path == "PHASE_CERTIFICATION.md" and broad_nonproduct:
+                trigger = "BEFORE_EDIT"
             if trigger in active:
                 phase = "BEFORE_EDIT" if active[trigger] else "IF_SCOPE_OR_BEHAVIOR_EXPANDS"
             elif trigger in {"BEFORE_COMMIT", "BEFORE_READY"}:

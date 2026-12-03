@@ -285,3 +285,16 @@ Aucun workflow supplémentaire ni test obligatoire supprimé. Au SHA 790e24f,
 Atlas Tools — Targeted Contracts a passé les 17 tests du résolveur on-demand
 (positifs, négatifs et contrat du workflow), ainsi que les autres tests du job;
 ce résultat ne constitue pas un run end-to-end du nouveau mode.
+
+## Revue corrective — phase de lecture des contrats de certification
+
+PHASE_CERTIFICATION.md (20126 caractères) est un contrat
+conditionnel sélectionné par le plan canonique, jamais ajouté à un scope qui
+n'en a pas besoin. Ses 13 sections complètes sont épinglées au blob audité.
+Principe, orchestration, autorité machine, CI, travail et gate restent avant
+édition; les sections spécialisées sont lues avant l'action pertinente.
+Un périmètre qualité/CI large (hors contexte seul) conserve le contrat entier
+avant édition, comme les plans HIGH/HARD/structurels ou non qualifiés.
+Le test couvre l'absence légitime de ce document, sa partition et le repli
+large. Aucun changement de règle de certification, aucun test ou preuve
+supprimé. Les mesures de la projection restent distinctes de la recette réelle.
