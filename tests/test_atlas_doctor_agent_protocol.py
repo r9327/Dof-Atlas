@@ -239,7 +239,7 @@ class CompactPlanTests(unittest.TestCase):
     def fixture(self):
         candidates = [
             {"id": "ATOSS-20", "name": "Ruff", "decision": "OPT_IN_APPROVED_ADAPTER"},
-            {"id": "ATOSS-19", "decision": "EVALUATION_REQUIRED"},
+            {"id": "ATOSS-19", "name": "Optional candidate", "decision": "EVALUATION_REQUIRED"},
         ]
         preflight = {"status": "OBSERVED_NOT_QUALIFIED",
                      "tools": [{"id": "ATOSS-20", "available": False}]}
@@ -580,8 +580,8 @@ class RealReadingScenarioTests(unittest.TestCase):
                     "rule_paths": [row["path"] for row in receipt["documents"]],
                     "rule_chars_full": route["full_characters"],
                     "rule_chars_before_edit": route["before_edit_characters"],
-                    "json_chars_full": len(json.dumps(report, ensure_ascii=False, indent=2) + "\\n"),
-                    "json_chars_compact": len(json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\\n"),
+                    "json_chars_full": len(json.dumps(report, ensure_ascii=False, indent=2) + "\n"),
+                    "json_chars_compact": len(json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"),
                     "provider_tokens": "NOT_MEASURED",
                 }, ensure_ascii=False, separators=(",", ":")))
 

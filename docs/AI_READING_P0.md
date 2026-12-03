@@ -359,3 +359,9 @@ Aucune baisse de risque forcée ni reconstruction Graphify. Les lignes
 READING_SCENARIO distinguent verdict, risque, route, textes sélectionnés,
 transport complet et compact. Ce sont des mesures machine de textes et JSON,
 non une recette fournisseur ou une preuve de consommation réelle de tokens.
+
+La première exécution réelle sur 4b4bfc2 a produit les cinq mesures de
+scénario, mais la fixture de jointure OSS manquait le nom du second candidat
+(KeyError). La fixture est complétée; le calcul de la taille du transport
+compte exactement un LF terminal. Ne pas transférer le verdict de CI du
+candidat précédent au nouveau SHA.
