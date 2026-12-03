@@ -535,6 +535,56 @@ class GuideTrustedSourcePackage:
             key=lambda g: (list(_CATALOG_CATEGORIES).index(g.category), g.title.casefold(), g.id),
         ))
 
+    def progress_gate_evaluator(
+        self, guide_id: str, quest_progress: Any, achievement_progress: Any,
+    ) -> Callable[[str, dict[str, Any]], bool]:
+        """Explicit opt-in for a reviewed guide's conjunctive quest/success gates.
+
+        Use the existing progression services; no automatic registration, game
+        facts or authorization. Other conditions need a guide-specific policy.
+        """
+        from app.core.character_identity import is_character_key
+
+        if not isinstance(guide_id, str) or guide_id not in self._entries:
+            raise GuidePackageBlocked("Unregistered source Guide gate evaluator")
+        source_id = guide_id.removeprefix("source_guide:")
+
+        def evaluate(character_key: str, card: dict[str, Any]) -> bool:
+            if not is_character_key(character_key) or not isinstance(card, dict):
+                return False
+            step_id = card.get("source_step_id")
+            gates = card.get("hard_runtime_gates")
+            if (not isinstance(step_id, str) or not step_id
+                    or card.get("manual_chapter_id") != source_id
+                    or card.get("manual_stage_id") != f"source:{source_id}:{step_id}"
+                    or not isinstance(gates, list) or not gates):
+                return False
+            for gate in gates:
+                if not isinstance(gate, dict):
+                    return False
+                if "quest_id" in gate:
+                    role, progress = "quest", quest_progress
+                elif "achievement_id" in gate:
+                    role, progress = "achievement", achievement_progress
+                else:
+                    return False
+                id_key = f"{role}_id"
+                if set(gate) != {id_key} and (
+                    set(gate) != {id_key, "name", "source_kind"}
+                    or gate["source_kind"] != f"{role}_prerequisite"
+                    or not isinstance(gate["name"], str) or not gate["name"].strip()
+                ):
+                    return False
+                identity = gate[id_key]
+                if type(identity) is not int or identity <= 0:
+                    return False
+                checker = getattr(progress, f"is_{role}_completed", None)
+                if not callable(checker) or checker(character_key, identity) is not True:
+                    return False
+            return True
+
+        return evaluate
+
     def factories(
         self, quest_progress: Any, achievement_progress: Any, guide_progress: Any,
         *,

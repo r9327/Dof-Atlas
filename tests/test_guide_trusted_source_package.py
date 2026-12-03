@@ -280,6 +280,93 @@ class TrustedSourcePackageTests(unittest.TestCase):
         approved.set_page_checked("character:1", approved.cards[1], 0, True)
         self.assertFalse(approved.page_checked("character:1", approved.cards[1]))
 
+    def test_progress_gate_evaluator_uses_existing_character_services(self):
+        from app.modules.encyclopedia.services.quest_progress_service import QuestProgressService
+        from app.modules.encyclopedia.services.memory_bound_achievement_progress_service import (
+            AchievementProgressService,
+        )
+
+        metadata = copy.deepcopy(self.route["source_guide_metadata"])
+        steps = [
+            copy.deepcopy(card["manual_runtime_metadata"]["source_step"])
+            for card in self.route["steps"]
+        ]
+        steps[0]["prerequisites"] = [
+            {"quest_id": 123, "name": "Quête fictive à terminer",
+             "source_kind": "quest_prerequisite"},
+            {"achievement_id": 456, "name": "Succès fictif à terminer",
+             "source_kind": "achievement_prerequisite"},
+        ]
+        route = project_authorized_guide({**metadata, "steps": steps})
+        loader = self.loader(self.write(route=route))
+        quest_file = self.root / "quest-progress.json"
+        success_file = self.root / "success-progress.json"
+        quests = QuestProgressService(quest_file)
+        successes = AchievementProgressService(success_file)
+        quests.set_quest_completed("character:1", 123, True)
+        successes.set_achievement_completed("character:2", 456, True)
+        evaluator = loader.progress_gate_evaluator(self.key, quests, successes)
+        service = loader.factories(
+            quests, successes, self.progress,
+            gate_evaluators={self.key: evaluator},
+        )[self.key]()
+        service.set_authorization_guard(loader.authorize)
+        card = service.cards[0]
+        for character in ("character:1", "character:2"):
+            service.set_page_checked(character, card, 0, True)
+            self.assertFalse(service.page_checked(character, card))
+        self.assertFalse((self.root / "progress.json").exists())
+
+        successes.set_achievement_completed("character:1", 456, True)
+        source_progress = (quest_file.read_bytes(), success_file.read_bytes())
+        service.set_page_checked("character:1", card, 0, True)
+        self.assertTrue(service.page_checked("character:1", card))
+        self.assertFalse(service.page_checked("character:2", card))
+        self.assertEqual(source_progress, (quest_file.read_bytes(), success_file.read_bytes()))
+
+        service.set_page_checked("character:1", card, 0, False)
+        successes.set_achievement_completed("character:1", 456, False)
+        service.set_page_checked("character:1", card, 0, True)
+        self.assertFalse(service.page_checked("character:1", card))
+        quests.set_quest_completed("character:2", 123, True)
+        service.set_page_checked("character:2", card, 0, True)
+        self.assertTrue(service.page_checked("character:2", card))
+
+    def test_progress_gate_evaluator_rejects_unknown_conditions_and_identities(self):
+        loader = self.loader(self.write())
+        quests = SimpleNamespace(is_quest_completed=lambda *_: True)
+        successes = SimpleNamespace(is_achievement_completed=lambda *_: True)
+        evaluator = loader.progress_gate_evaluator(self.key, quests, successes)
+        card = copy.deepcopy(self.route["steps"][0])
+        card["hard_runtime_gates"] = [{"quest_id": 123}]
+        self.assertTrue(evaluator("character:1", card))
+        for gate in (
+            {}, {"quest_id": True}, {"quest_id": 0}, {"quest_id": "123"},
+            {"quest_id": 123, "achievement_id": 456},
+            {"quest_id": 123, "operator": "or"},
+            {"quest_id": 123, "name": "Fictif", "source_kind": "quest_active"},
+            {"guide_id": 42}, {"profession_id": 1, "level": 50},
+        ):
+            with self.subTest(gate=gate):
+                self.assertFalse(evaluator(
+                    "character:1", {**card, "hard_runtime_gates": [gate]},
+                ))
+        self.assertFalse(evaluator("slot:1", card))
+        self.assertFalse(evaluator(
+            "character:1", {**card, "manual_chapter_id": "foreign"},
+        ))
+        self.assertFalse(evaluator(
+            "character:1", {**card, "manual_stage_id": "source:foreign:first"},
+        ))
+        self.assertFalse(evaluator(
+            "character:1", {**card, "hard_runtime_gates": []},
+        ))
+        quests.is_quest_completed = lambda *_: 1
+        self.assertFalse(evaluator("character:1", card))
+        with self.assertRaises(GuidePackageBlocked):
+            loader.progress_gate_evaluator("source_guide:foreign", quests, successes)
+        self.assertFalse((self.root / "progress.json").exists())
+
     def test_attested_zaap_planner_is_injected_revocable_and_not_automatic(self):
         entry = self.write()
         loader = self.loader(entry)
