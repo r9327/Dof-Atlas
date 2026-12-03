@@ -596,6 +596,14 @@ class ReadingRouteTests(unittest.TestCase):
         self.assertIn("### Specialists", selected("BEFORE_SPECIALIST"))
         self.assertIn("native_routes_executed_by_selection=false", selected("BEFORE_SPECIALIST"))
         self.assertIn("before", report["rule"].lower())
+        policy = report["partial_documents"]["docs/AI_AGENT_RULES.md"]["ranges"]
+        agent_lines = texts["docs/AI_AGENT_RULES.md"].splitlines(keepends=True)
+        later = "".join("".join(agent_lines[a-1:b]) for a, b in policy["BEFORE_SPECIALIST"])
+        self.assertIn("## Library documentation (Context7)", later)
+        phase_lines = texts["PHASE_CERTIFICATION.md"].splitlines(keepends=True)
+        phase = report["partial_documents"]["PHASE_CERTIFICATION.md"]["ranges"]
+        final = "".join("".join(phase_lines[a-1:b]) for a, b in phase["BEFORE_READY"])
+        self.assertIn("## Source machine de vérité", final)
 
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()
@@ -692,13 +700,20 @@ class RuleBundleTests(unittest.TestCase):
         state = {"head": "a" * 40, "dirty": False, "dirty_digest": ""}
         raw = "Règle 1\r\nRègle 2\r\nDifférée\r\nFin\r\n".encode("utf-8")
         digest = sha256(raw).hexdigest()
-        report = {"protocol": PROTOCOL, "action": "plan", "status": "READY", "exit_code": 0,
+        required = "Règle 1\r\nRègle 2\r\nFin\r\n"
+        report = {"schema_version": 1, "protocol": PROTOCOL, "action": "plan",
+                  "status": "READY", "exit_code": 0, "base_ref": "HEAD",
+                  "edit_contract": {"planned_paths": ["tools/example.py"]},
                   "exact_sha": state["head"], "worktree": {"dirty": False, "dirty_digest": ""},
                   "startup_preflight": {"status": "PASS"},
-                  "rule_receipt": {"status": "LOCATED", "documents": [
-                      {"path": "rules.md", "sha256": digest, "line_count": 4}],
-                      "reading_route": {"status": "SCOPED_EXACT", "partial_documents": {
-                          "rules.md": {"ranges": {"BEFORE_EDIT": [[1, 2], [4, 4]]}}}}}}
+                  "rule_receipt": {"status": "LOCATED", "unavailable": [], "documents": [
+                      {"path": "rules.md", "sha256": digest, "line_count": 4,
+                       "characters": len(raw.decode("utf-8")), "utf8_bytes": len(raw)}],
+                      "reading_route": {"status": "SCOPED_EXACT",
+                          "before_edit_characters": len(required),
+                          "before_edit_utf8_bytes": len(required.encode("utf-8")),
+                          "partial_documents": {
+                              "rules.md": {"ranges": {"BEFORE_EDIT": [[1, 2], [4, 4]]}}}}}}
         retained = {"schema_version": 1, "same_active_context": True, "documents": [
             {"path": "rules.md", "sha256": digest, "ranges": [[1, 1]]}]}
         with tempfile.TemporaryDirectory() as folder, mock.patch(
@@ -715,15 +730,31 @@ class RuleBundleTests(unittest.TestCase):
             self.assertEqual(bundle["text_utf8_bytes"], len("Règle 2\r\nFin\r\n".encode("utf-8")))
             self.assertEqual(bundle["provider_read"], "NOT_VERIFIED")
             self.assertEqual(bundle["declared_retained_lines"], 1)
+            self.assertEqual(bundle["required_characters"], len(required))
+            self.assertEqual(bundle["declared_retained_characters"], len("Règle 1\r\n"))
+            self.assertEqual(bundle["declared_retained_utf8_bytes"], len("Règle 1\r\n".encode("utf-8")))
+            self.assertEqual(bundle["base_ref"], "HEAD")
+            self.assertEqual(bundle["planned_paths"], ["tools/example.py"])
+            self.assertEqual(bundle["receipt_sha256"], sha256(json.dumps(
+                report["rule_receipt"], sort_keys=True, ensure_ascii=False,
+                separators=(",", ":")).encode("utf-8")).hexdigest())
             rendered = render_rule_reading_bundle(bundle)
+            self.assertIn(bundle["receipt_sha256"], rendered)
+            self.assertIn("tools/example.py", rendered)
             self.assertIn("Règle 2\r\n", rendered)
             self.assertIn("Fin\r\n", rendered)
             self.assertNotIn("Différée", rendered)
             self.assertIn(digest, rendered)
             for changed in ({**report, "status": "REVIEW"},
-                            {**report, "exact_sha": "b" * 40}):
+                            {**report, "exact_sha": "b" * 40},
+                            {**report, "schema_version": 2},
+                            {**report, "edit_contract": {"planned_paths": []}}):
                 with self.assertRaises(ValueError):
                     rule_reading_bundle(root, changed)
+            inconsistent = deepcopy(report)
+            inconsistent["rule_receipt"]["reading_route"]["before_edit_characters"] += 1
+            with self.assertRaises(ValueError):
+                rule_reading_bundle(root, inconsistent)
             path.write_bytes(raw + b"changed")
             with self.assertRaises(ValueError):
                 rule_reading_bundle(root, report)
@@ -829,6 +860,9 @@ class RealReadingScenarioTests(unittest.TestCase):
                     repeat = rule_reading_bundle(root, grouped_plan, retained)
                     self.assertEqual(repeat["text_characters"], 0)
                     self.assertEqual(repeat["declared_retained_lines"], bundle["required_lines"])
+                    self.assertEqual(repeat["declared_retained_characters"], bundle["text_characters"])
+                    self.assertEqual(repeat["declared_retained_utf8_bytes"], bundle["text_utf8_bytes"])
+                    self.assertEqual(repeat["receipt_sha256"], bundle["receipt_sha256"])
                     rendered = render_rule_reading_bundle(bundle)
                     print("GROUPED_READING_SCENARIO " + json.dumps({
                         "exact_sha": grouped["exact_sha"], "scenario": name,

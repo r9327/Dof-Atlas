@@ -251,7 +251,7 @@ _READING_POLICIES = {
             "## Universal PR CI cadence (all current and future PRs) / ### Final certification": "BEFORE_READY",
             "## Mandatory PR logic audit (each commit, then whole PR)": "BEFORE_READY",
             "## Audit agent, AI and policy rules when they change": "POLICY",
-            "## Library documentation (Context7)": "BEFORE_EDIT",
+            "## Library documentation (Context7)": "BEFORE_SPECIALIST",
             "## Mandatory project contract": "BEFORE_EDIT",
             "## Project": "BEFORE_EDIT",
             "## Working method": "BEFORE_EDIT",
@@ -345,12 +345,12 @@ _READING_POLICIES = {
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
             "## Réutilisation contrôlée des tests dans la FULL": "BEFORE_READY",
             "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
-            "## Source machine de vérité": "BEFORE_EDIT",
+            "## Source machine de vérité": "BEFORE_READY",
             "## Dette préexistante et non-régression": "GUIDE",
             "## CI": "BEFORE_READY",
             "## Règles de travail": "BEFORE_EDIT",
             "## Verrou cumulatif Phase 7D après Phase 7E": "BEFORE_READY",
-            "## Phase 8 — état initial": "PRODUCT",
+            "## Phase 8 — état initial": "STARTUP_PERF",
             "## Rapport final": "BEFORE_COMMIT",
             "## Doctor shadow on a completed FULL (Phase 8 certification)": "BEFORE_READY",
             "## Certification Policy / Merge Gate (AT-026)": "BEFORE_READY"
@@ -601,25 +601,38 @@ def rule_reading_bundle(root: Path, report: dict[str, Any], retained: object = N
     """Collect exact missing BEFORE_EDIT text; never attest that the model read it."""
     root = root.resolve()
     receipt = report.get("rule_receipt") or {}
-    if (report.get("protocol") != PROTOCOL or report.get("action") != "plan"
-            or report.get("status") != "READY" or report.get("exit_code") != 0
-            or receipt.get("status") != "LOCATED"
-            or (report.get("startup_preflight") or {}).get("status") != "PASS"):
+    edit = report.get("edit_contract") or {}
+    paths = edit.get("planned_paths")
+    if (report.get("schema_version") != 1 or report.get("protocol") != PROTOCOL
+            or report.get("action") != "plan" or report.get("status") != "READY"
+            or type(report.get("exit_code")) is not int or report["exit_code"] != 0
+            or receipt.get("status") != "LOCATED" or receipt.get("unavailable") != []
+            or (report.get("startup_preflight") or {}).get("status") != "PASS"
+            or not isinstance(report.get("base_ref"), str) or not report["base_ref"]
+            or not isinstance(paths, list) or not paths
+            or not all(isinstance(path, str) and path for path in paths)):
         raise ValueError("A READY grouped plan with located rules is required")
     state = git_state(root)
     if (report.get("exact_sha") != state["head"]
             or report.get("worktree") != {"dirty": state["dirty"], "dirty_digest": state["dirty_digest"]}):
         raise ValueError("Stale rule bundle plan")
     delta = reading_delta(receipt, retained)
+    required = reading_delta(receipt, None)
+    all_ranges = {row["path"]: row["ranges"] for row in required["pending"]}
     missing = {row["path"]: row["ranges"] for row in delta["pending"]}
     documents = []
-    text_characters = text_utf8_bytes = 0
+    text_characters = text_utf8_bytes = required_characters = required_utf8_bytes = 0
     for doc in receipt["documents"]:
         path = doc["path"]
         data = _read_rule_bytes(root, path)
         lines = data.decode("utf-8").splitlines(keepends=True)
-        if sha256(data).hexdigest() != doc["sha256"] or len(lines) != doc["line_count"]:
+        if (sha256(data).hexdigest() != doc["sha256"] or len(lines) != doc["line_count"]
+                or len(data) != doc["utf8_bytes"] or sum(map(len, lines)) != doc["characters"]):
             raise ValueError("Rule changed after plan")
+        for first, last in all_ranges.get(path, []):
+            text = "".join(lines[first - 1:last])
+            required_characters += len(text)
+            required_utf8_bytes += len(text.encode("utf-8"))
         ranges = []
         for first, last in missing.get(path, []):
             text = "".join(lines[first - 1:last])
@@ -630,8 +643,19 @@ def rule_reading_bundle(root: Path, report: dict[str, Any], retained: object = N
             documents.append({"path": path, "sha256": doc["sha256"], "ranges": ranges})
     if git_state(root) != state:
         raise ValueError("Git context changed while collecting rules")
+    route = receipt["reading_route"]
+    if (required_characters != route["before_edit_characters"]
+            or required_utf8_bytes != route["before_edit_utf8_bytes"]):
+        raise ValueError("Rule reading route does not match exact text")
+    receipt_digest = sha256(json.dumps(receipt, sort_keys=True, ensure_ascii=False,
+                                        separators=(",", ":")).encode("utf-8")).hexdigest()
     return {"schema_version": 1, "status": "EXACT_TEXT_NOT_READ_PROOF",
             "exact_sha": state["head"], "worktree": report["worktree"],
+            "base_ref": report["base_ref"], "planned_paths": paths,
+            "receipt_sha256": receipt_digest,
+            "required_characters": required_characters, "required_utf8_bytes": required_utf8_bytes,
+            "declared_retained_characters": required_characters - text_characters,
+            "declared_retained_utf8_bytes": required_utf8_bytes - text_utf8_bytes,
             "documents": documents, "required_lines": delta["required_lines"],
             "declared_retained_lines": delta["declared_retained_lines"],
             "text_characters": text_characters, "text_utf8_bytes": text_utf8_bytes,
@@ -644,6 +668,8 @@ def render_rule_reading_bundle(bundle: dict[str, Any]) -> str:
     if bundle.get("status") != "EXACT_TEXT_NOT_READ_PROOF":
         raise ValueError("Verified text bundle required")
     parts = [f"Atlas exact rule bundle — {bundle['exact_sha']}\n",
+             f"Base {bundle['base_ref']}; receipt SHA256 {bundle['receipt_sha256']}\n",
+             "Planned paths: " + json.dumps(bundle["planned_paths"], ensure_ascii=False) + "\n",
              bundle["rule"] + "\n"]
     for document in bundle["documents"]:
         parts.append(f"\n--- {document['path']} SHA256 {document['sha256']} ---\n")

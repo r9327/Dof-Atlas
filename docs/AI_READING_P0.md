@@ -471,3 +471,18 @@ identité, persistence et les tests UI restent requis. Toute modification du
 comportement couvert par ces règles différées impose leur lecture préalable;
 les plans mixtes, larges ou inconnus restent conservateurs. Les tests vérifient
 la reconstruction et l'expansion de portée. Aucun test ou gate supprimé.
+
+## Paquet lié au plan et dernières lectures procédurales
+
+Le paquet exact inclut base_ref, planned_paths et SHA256 du reçu canonique
+(sérialisation JSON clés triées, UTF-8, sans espaces). Il valide les tailles et
+le total de texte requis, en plus des SHA et des lignes. Toute incohérence
+refuse le paquet; les caractères/octets retenus sont désormais mesurés
+exactement, jamais déduits d'un nombre de lignes. La projection texte expose
+la portée et le digest. La procédure Context7 est due avant usage externe;
+les règles générales de confidentialité restent immédiates. La liste machine
+complète de certification est due avant clôture et intégralement avant tout
+changement de CI/validation/certification. Le snapshot historique Phase 8
+reste immédiat pour les scopes startup concernés et les travaux larges.
+Aucun texte supprimé, aucun risque ni test reclassé. Les tests comparent les
+plages, métriques, scope et les refus sur données incohérentes.
