@@ -69,6 +69,8 @@ jobs:
           python -m unittest discover -s tests -p test_atlas_tools_on_demand.py -v
           python -m unittest discover -s tests -p test_doctor_pr_on_demand.py -v
           python -m unittest discover -s tests -p test_atlas_doctor_agent_protocol.py -v
+          python -m unittest discover -s tests -p test_ai_context.py -v
+          python -m unittest discover -s tests -p test_agent_planner_metadata.py -v
           python -m unittest discover -s tests -p test_doctor_dev_lot.py -v
           python -m unittest discover -s tests -p test_ci_domain_certification.py -v
       - name: Test opted-in Doctor OSS adapters without installing packages

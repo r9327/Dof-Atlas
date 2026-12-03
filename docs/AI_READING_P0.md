@@ -422,3 +422,19 @@ ajoutés; raccord CLI et artefact distant au lot suivant.
 ## Dernière condensation des procédures de travail
 
 Le bootstrap passe de 2903 à 2481 caractères; tools/AGENTS de 3278 à 2087. Les obligations et références sont maintenues. Les sous-sections de protocole Check, Validate, spécialistes et qualification sont lues avant leur action ou modification du comportement couvert; le plan et ses protections restent avant édition. La procédure de certification finale est différée, la cadence Draft reste immédiate. Blobs réépinglés et test de phase ajouté. Aucune modification du choix des tests, de la certification ou des permissions.
+
+## Comparaison des captures observables A/B
+
+Le même outil ai_context reading-budget accepte plusieurs --trace (pas de nouveau
+moteur). Les captures de comparaison ajoutent un capture_id unique et un
+ task_key non privé identifiant le même objectif/les mêmes entrées. Regroupement
+par scénario, environnement et tâche; variantes A/B épinglées chacune à un SHA.
+Trois captures complètes minimum par variante, aucune capture partielle dans
+le groupe : médiane, min/max, observations numériques brutes et différence
+B-A, sans réémettre les payloads. Captures non appariées, partielles ou répétées
+ne produisent pas de gain déclaré. Les identifiants sont déclaratifs; le
+résultat ne prouve ni indépendance, ni couverture, ni validité du patch,
+ni qualité équivalente, ni tokens fournisseur. Les traces restent locales.
+La recette réelle reste à exécuter. Les deux modules de contrat ai_context
+et agent_planner_metadata sont exécutés dans le job Atlas Tools existant
+qui valide le préflight groupé; aucun nouveau workflow, aucun test supprimé.
