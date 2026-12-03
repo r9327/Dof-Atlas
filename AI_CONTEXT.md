@@ -4,17 +4,13 @@ Ce fichier est une **carte de navigation** à consulter selon le besoin, pas une
 
 ## Préflight standard
 
-Pour toute tâche non triviale :
-
-```powershell
-git rev-parse HEAD
-git status --short
-git branch --show-current
-git remote get-url origin
-py -3.13 -m tools.ai_context status
-```
-
-Ensuite lire le code réellement concerné, rechercher ses appels/consommateurs et identifier la source de vérité avant de modifier quoi que ce soit.
+Pour toute tâche non triviale, déterminer les chemins puis utiliser le plan
+Doctor groupé ci-dessous (--startup). Il vérifie l'état Git et l'index, et
+sélectionne le work card indépendant; ne pas relancer systématiquement
+ai_context status ou task_profiles. Vérifier séparément la divergence de PR
+distante selon AI_ENTRYPOINT.md. Lire ensuite les sources, appels/consommateurs
+et vérité canonique avant modification. Si le périmètre est inconnu, utiliser
+les commandes de navigation plus bas avant de planifier.
 
 ## Analyse structurelle avec Graphify
 
@@ -37,7 +33,7 @@ Avant une tâche non triviale, appeler le protocole machine existant et lire
 ses champs de décision, pas seulement les noms des outils :
 
 ```powershell
-py -3.13 -X utf8 -m tools.atlas_doctor agent plan tools/atlas_doctor.py --json
+py -3.13 -X utf8 -m tools.atlas_doctor agent plan tools/atlas_doctor.py --base-ref HEAD --json --compact --startup
 # Modifier exclusivement le périmètre planifié
 py -3.13 -X utf8 -m tools.atlas_doctor agent check tools/atlas_doctor.py --run-tests --json
 py -3.13 -X utf8 -m tools.atlas_doctor agent validate tools/atlas_doctor.py --json

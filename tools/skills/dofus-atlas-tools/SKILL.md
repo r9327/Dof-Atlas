@@ -12,15 +12,14 @@ This file is a routing playbook, not a second registry. The canonical machine-re
 ## Start here
 
 1. Start with root `AGENTS.md`; read the applicable `AI_ENTRYPOINT.md` ranges (full fallback) and `tools/AGENTS.md` for tool changes.
-2. For non-trivial work, run `py -3.13 -m tools.ai_context status` and use the current ROAD IA scope.
-3. Discover the current tool surface from the repository itself:
+2. For non-trivial work, use the current ROAD IA scope and the canonical grouped
+   Doctor `agent plan` below with --startup (context status and work card included).
+   Do not repeat their standalone commands after a current successful preflight.
+3. Discover extra tools only when needed; use the relevant catalog filter and
+   TOOL_SPEC before selecting a specialist, not an unconditional full inventory.
 
-```powershell
-py -3.13 -m tools.tool_catalog --json
-```
-
-For non-trivial coding work, use the stable Doctor agent protocol before broad
-tool discovery: `agent plan`, then `agent check`, then `agent validate`.
+The stable protocol is `agent plan`, then `agent check`, then `agent validate`.
+Read the selected exact rule ranges, full fallback when required.
 
 For automatic agent execution, prefer canonical entry points that are both safe and automation-ready:
 
@@ -45,7 +44,7 @@ Use `--max-cost` and `--limit` when the task calls for a bounded/cheap discovery
 ## Mandatory Doctor/AI execution loop
 
 When coding, **consume** the `ai_tool_workflow` object returned by
-`py -3.13 -m tools.atlas_doctor agent plan <paths> --json` before edits.
+`py -3.13 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup` before edits.
 After edits, use the same paths with `agent check --run-tests --json`,
 inspect the individual `approved_oss_execution.tools` statuses, then
 `agent validate`. If scope expands, replan.

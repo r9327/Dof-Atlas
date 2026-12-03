@@ -15,16 +15,16 @@ ce fichier.
 
 ## Commande de reprise
 
-Quand l’utilisateur dit `go road ia`, reprendre le seul lot marqué `NEXT` :
+Quand l’utilisateur dit `go road ia`, reprendre le seul lot `NEXT`,
+identifier ses chemins, vérifier la divergence PR et utiliser le plan groupé :
 
 ```powershell
-py -3.13 -m tools.ai_context status
-py -3.13 -m tools.agent_task_profiles --task structural --quality best --structural --json
+py -3.13 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup
 ```
 
-Lire ensuite les contrats et sources réellement concernés, construire ou
-vérifier le graphe exact-SHA si le lot est structurel, puis travailler par
-micro-lot.
+Le work card respecte la qualité explicitement demandée; --structural et
+Graphify exact-SHA seulement pour structure réelle. Lire les règles sélectionnées
+et sources concernées avant édition, puis enchaîner les micro-lots.
 
 ## États autorisés
 

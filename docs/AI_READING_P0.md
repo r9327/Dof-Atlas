@@ -502,3 +502,13 @@ Décision du propriétaire 03/12 : recette réelle après intégration, suivie p
 #450. Les exigences AIR-004/005/007 restent intégrales, report résiduel explicite
 sur #446; mesures machine, garde-fous, tests automatisés, audits et CI restent
 obligatoires avant fusion. Pas de PASS fournisseur ni de certification P0.
+
+## Suppression des préflights documentaires en double
+
+AI_CONTEXT, ROAD_IA et les trois skills de navigation/validation/outillage
+pointaient encore vers un status, un work card structurel inconditionnel ou
+un catalogue intégral avant le plan. Le plan groupé est désormais leur premier
+préflight de développement, navigation/catalogue ciblés si besoin seulement.
+La divergence PR distante, lecture des règles et source, Graphify exact-SHA,
+profil qualité indépendant, sélection sûre et preuves restent obligatoires.
+Le test de contrat des skills empêche le retour des commandes redondantes.

@@ -2,7 +2,7 @@
   "entries": {
     ".agents": {
       "mode": "040000",
-      "sha": "e20c3281fb8199fc820a45b600831819ed7fa324",
+      "sha": "a613e6371a592c4692e4c9beeb865f12cd1f2552",
       "type": "tree"
     },
     ".codex": {
@@ -47,7 +47,7 @@
     },
     "AI_CONTEXT.md": {
       "mode": "100644",
-      "sha": "1e163cdc1df5623ea68771cf21cd640348b45edb",
+      "sha": "ca3a6e8d8cbeaa176ed75d2efcbed48876b4614b",
       "type": "blob"
     },
     "AI_ENTRYPOINT.md": {
@@ -107,7 +107,7 @@
     },
     "ROAD_IA.md": {
       "mode": "100644",
-      "sha": "8d3c5b4b07b7e374f6aff73074f13bf616dd669b",
+      "sha": "bb4c9c33be5883ee632ac7068c8f7b80525ce5ef",
       "type": "blob"
     },
     "ZERO_TRUST_RULES.md": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "a51ed1e584db3fc406ba472d9d334d2776d2cc3f",
+      "sha": "22cdd971ba28bbee8aee1cf05daf0e77411f33e1",
       "type": "tree"
     },
     "launch.py": {
@@ -162,12 +162,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "23073fd464895ba6a574d951f615836d311685e0",
+      "sha": "8a5e1c7bc612ef8d816e1f97f0153cef42d43164",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "84f33ac2ba2a0cca9c7bc2f1c7cb80065e33fa8f",
+      "sha": "45fc8f3edbc8938395bb5756d7553fd2192b1aa2",
       "type": "tree"
     }
   },
