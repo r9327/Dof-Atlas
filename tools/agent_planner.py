@@ -302,6 +302,7 @@ def build_plan(
         "integrity_mode": depth["integrity_mode"],
         "paths": normalized,
         "scopes": list(impact.get("scopes", [])),
+        "rule_scopes": list(impact.get("rule_scopes", [])),
         "ownership": {
             "review_required": ownership_review_required,
             "unowned_paths": unowned,

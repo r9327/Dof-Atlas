@@ -9,7 +9,10 @@ from pathlib import Path
 from unittest import mock
 
 from tools import atlas_doctor
-from tools.atlas_doctor_lib.agent_protocol import PROTOCOL, compact_agent_plan, run_agent_action
+from tools.atlas_doctor_lib.agent_protocol import (
+    PROTOCOL, _READING_POLICIES, _git_blob_sha, _reading_route,
+    compact_agent_plan, run_agent_action,
+)
 
 
 class DoctorAgentProtocolTests(unittest.TestCase):
@@ -331,6 +334,101 @@ class CompactPlanTests(unittest.TestCase):
                     atlas_doctor.main(args)
                 self.assertEqual(exc.exception.code, 2)
             self.assertEqual(command.call_count, 2)
+
+
+class ReadingRouteTests(unittest.TestCase):
+    def plan(self, scope="quality_ci", paths=None):
+        return {
+            "status": "READY", "automation_safe": True, "level": "SOFT",
+            "risk": {"risk": "LOW"}, "ownership": {"review_required": False},
+            "source_diagnostics": {"status": "PASS"},
+            "architecture_preflight": {"required": False},
+            "scopes": [scope], "rule_scopes": [scope],
+            "paths": paths or ["tools/ai_context.py"],
+        }
+
+    def fixture(self):
+        text = ("# Règles\n\n## Global\nLire la règle.\n## Produit\nProtéger les données.\n"
+                "## Guide\nVérifier la source.\n## Fin\nRelire le diff.\n")
+        texts = {"rules.md": text, "AGENTS.md": "Bootstrap\n"}
+        policy = {"rules.md": (_git_blob_sha(text), {
+            "## Global": "BEFORE_EDIT", "## Produit": "PRODUCT",
+            "## Guide": "GUIDE", "## Fin": "BEFORE_COMMIT",
+        })}
+        return texts, policy
+
+    def test_exact_partition_and_measurement(self):
+        texts, policies = self.fixture()
+        report = _reading_route(self.plan(), texts, policies, receipt_status="LOCATED")
+        self.assertEqual(report["status"], "SCOPED_EXACT")
+        detail = report["partial_documents"]["rules.md"]
+        lines = texts["rules.md"].splitlines(keepends=True)
+        partition = sorted(n for ranges in detail["ranges"].values()
+                           for a, b in ranges for n in range(a, b + 1))
+        self.assertEqual(partition, list(range(1, len(lines) + 1)))
+        selected = "".join("".join(lines[a-1:b])
+                           for a, b in detail["ranges"]["BEFORE_EDIT"]) + texts["AGENTS.md"]
+        self.assertEqual(report["before_edit_characters"], len(selected))
+        self.assertEqual(report["before_edit_utf8_bytes"], len(selected.encode("utf-8")))
+        self.assertLess(report["before_edit_characters"], report["full_characters"])
+        self.assertIn("BEFORE_COMMIT", detail["ranges"])
+        self.assertIn("IF_SCOPE_OR_BEHAVIOR_EXPANDS", detail["ranges"])
+
+    def test_transitive_product_trigger_and_broad_tool_fallback(self):
+        texts, policies = self.fixture()
+        plan = self.plan("character", ["app/services/character_order_service.py"])
+        plan["rule_scopes"].append("persistence_identity")
+        report = _reading_route(plan, texts, policies, receipt_status="LOCATED")
+        self.assertNotIn("IF_SCOPE_OR_BEHAVIOR_EXPANDS",
+                         report["partial_documents"]["rules.md"]["ranges"])
+        report = _reading_route(self.plan(paths=["tools/arbitrary_mutator.py"]),
+                                texts, policies, receipt_status="LOCATED")
+        self.assertNotIn("IF_SCOPE_OR_BEHAVIOR_EXPANDS",
+                         report["partial_documents"]["rules.md"]["ranges"])
+
+    def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
+        texts, policies = self.fixture()
+        texts = {key: value.replace("\n", "\r\n") for key, value in texts.items()}
+        report = _reading_route(self.plan(), texts, policies, receipt_status="LOCATED")
+        self.assertEqual(report["status"], "SCOPED_EXACT")
+        self.assertEqual(report["full_characters"], sum(map(len, texts.values())))
+
+    def test_unknown_stale_or_unsafe_full(self):
+        texts, policies = self.fixture()
+        for changes in ({"status": "REVIEW"}, {"level": "HARD"},
+                        {"risk": {"risk": "HIGH"}},
+                        {"architecture_preflight": {"required": True}},
+                        {"rule_scopes": ["new_scope"]},
+                        {"source_diagnostics": {"status": "FAIL"}},
+                        {"ownership": {"review_required": True}}):
+            with self.subTest(changes=changes):
+                report = _reading_route({**self.plan(), **changes}, texts, policies,
+                                        receipt_status="LOCATED")
+                self.assertEqual(report["status"], "FULL")
+                self.assertEqual(report["before_edit_characters"], report["full_characters"])
+        report = _reading_route(self.plan(), {**texts, "rules.md": texts["rules.md"] + "New rule\n"},
+                                policies, receipt_status="LOCATED")
+        self.assertEqual(report["status"], "FULL")
+        self.assertEqual(_reading_route(self.plan(), texts, policies,
+                                        receipt_status="UNAVAILABLE")["status"], "FULL")
+
+    def test_audited_repository_rules_are_partitioned_without_losing_lines(self):
+        root = Path(__file__).resolve().parents[1]
+        texts = {path: (root / path).read_bytes().decode("utf-8")
+                 for path in _READING_POLICIES}
+        texts["AGENTS.md"] = (root / "AGENTS.md").read_bytes().decode("utf-8")
+        self.assertLessEqual(len(texts["AGENTS.md"]), 3000)
+        for scope, paths in (("quality_ci", ["tools/ai_context.py"]),
+                             ("encyclopedia_guide", ["app/modules/encyclopedia/views/guides_view.py"])):
+            with self.subTest(scope=scope):
+                report = _reading_route(self.plan(scope, paths), texts, _READING_POLICIES,
+                                        receipt_status="LOCATED")
+                self.assertEqual(report["status"], "SCOPED_EXACT")
+                for path, detail in report["partial_documents"].items():
+                    partition = sorted(n for ranges in detail["ranges"].values()
+                                       for a, b in ranges for n in range(a, b + 1))
+                    self.assertEqual(partition, list(range(1, len(texts[path].splitlines()) + 1)))
+                self.assertLess(report["before_edit_characters"], report["full_characters"])
 
 if __name__ == "__main__":
     unittest.main()

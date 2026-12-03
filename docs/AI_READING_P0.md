@@ -184,3 +184,25 @@ isolé (fixture de 80 ancres, pas un vrai plan) donne 14 201 → 1 655
 caractères de transport, métadonnées comprises. Ce n'est pas une réduction
 prouvée du cumul avant patch. Les tests intégrés et la recette fournisseur
 restent à exécuter. Ne pas clôturer AIR-004/005/007/008 sur ce seul lot.
+
+## Reprise corrective — mécanisme de plages exactes
+
+Le routeur canonique propage ses scopes transitifs au reçu Doctor sans
+étendre les permissions d'édition. AI_ENTRYPOINT devient une règle
+explicitement sélectionnée. Les 43 titres de niveau 2 des trois sources
+volumineuses sont mappés dans le propriétaire du reçu à des déclencheurs
+(avant édition, avant commit, avant Ready ou extension du comportement).
+Les plages intégrales couvrent chaque ligne et sont regroupées par phase.
+Chaque version de document est épinglée à son blob Git audité, avec
+normalisation LF pour Windows et SHA-256 des octets dans le reçu existant.
+Une version différente, une règle indisponible, un périmètre inconnu,
+une analyse source incomplète ou un plan structurel/HIGH/HARD revient à
+FULL. Aucun changement de verdict ni d'autorisation d'écriture. Les règles
+produit restent intégrales pour un outil hors liste étroite de contexte.
+
+Ce commit prépare le mécanisme sans relâcher les règles de lecture des
+points d'entrée actuels. Le lot suivant raccorde les entrées et réépingle
+les deux documents dont les renvois changent. Les quatre tests isolés de
+partition/repli/transitivité/CRLF passent; les tests intégrés et la recette
+réelle restent NOT_RUN. Le reçu mesure le texte distinct requis, pas les
+lectures réellement injectées chez le fournisseur.

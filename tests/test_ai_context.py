@@ -102,6 +102,7 @@ class AiContextTests(unittest.TestCase):
         result = agent.impact_payload(ROOT, [path])
         self.assertIn("PERFORMANCE_GUARDRAILS.md", result["rules"])
         self.assertEqual(result["scopes"], ["cartography"])
+        self.assertIn("shared_ui", result["rule_scopes"])
         self.assertEqual(result["ownership"][path]["primary_scope"], "cartography")
         self.assertNotIn("app/ui/components.py", result["working_set"])
 
@@ -157,7 +158,7 @@ class AiContextTests(unittest.TestCase):
         self.assertEqual(
             defaults,
             [
-                "AGENTS.md", "docs/AI_AGENT_RULES.md",
+                "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
                 "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md",
             ],
         )

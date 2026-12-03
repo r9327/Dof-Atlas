@@ -3,7 +3,7 @@ from __future__ import annotations
 """Compact, stable Atlas Doctor protocol for coding agents."""
 
 import json
-from hashlib import sha256
+from hashlib import sha1, sha256
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Iterable
 
@@ -118,10 +118,199 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _rule_receipt(root: Path, rules: Iterable[str]) -> dict[str, Any]:
+
+# The canonical documents still own every clause. This is a conservative reading
+# schedule, pinned to audited Git blobs (LF normalized); it does not select edit
+# ownership, tests or authorization. Unknown/changed sections fall back to FULL.
+_READING_POLICIES = {
+    "docs/AI_AGENT_RULES.md": [
+        "3526281b25ee15e556df9f186ad612795a2ccf17",
+        {
+            "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
+            "## Permanent PR numbering and delivery order": "BEFORE_EDIT",
+            "## Universal PR CI cadence (all current and future PRs)": "BEFORE_EDIT",
+            "## Mandatory PR logic audit (each commit, then whole PR)": "BEFORE_READY",
+            "## Audit agent, AI and policy rules when they change": "POLICY",
+            "## Library documentation (Context7)": "BEFORE_EDIT",
+            "## Mandatory project contract": "BEFORE_EDIT",
+            "## Project": "BEFORE_EDIT",
+            "## Working method": "BEFORE_EDIT",
+            "## Autonomy": "BEFORE_EDIT",
+            "## Tools, plugins and task-specific skills": "BEFORE_EDIT",
+            "## Existing behavior": "BEFORE_EDIT",
+            "## UI": "PRODUCT",
+            "## Layout and scrolling": "PRODUCT",
+            "## Architecture and data": "BEFORE_EDIT",
+            "## Reliability": "BEFORE_EDIT",
+            "## Validation": "BEFORE_EDIT",
+            "## Scope": "BEFORE_EDIT",
+            "## Final review": "BEFORE_COMMIT"
+        }
+    ],
+    "DEVELOPMENT_GUARDRAILS.md": [
+        "39c4bdfaee0d29728e2abfc1069a0426a42ff73f",
+        {
+            "## 1. Workflow permanent par micro-lot": "BEFORE_EDIT",
+            "## 2. Source de vérité du Guide Ultime": "GUIDE",
+            "## 3. Règles de données Dofus": "PRODUCT",
+            "## 4. Progression utilisateur et persistence partagée": "PRODUCT",
+            "## 5. UI globale — règles obligatoires": "PRODUCT",
+            "## 6. Architecture — sources de vérité et dépendances": "BEFORE_EDIT",
+            "## 7. Runtime Windows / hooks / macros": "WINDOWS",
+            "## 8. Threads et préchargement": "PRODUCT",
+            "## 9. JSON / cache / SQLite": "PRODUCT",
+            "## 10. Launcher / installation": "LAUNCHER",
+            "## 11. Git et fichiers générés": "BEFORE_EDIT",
+            "## 12. Tests minimum par type de changement": "BEFORE_EDIT",
+            "## 13. Tests / CI — politique de statut": "BEFORE_EDIT",
+            "## 14. FEATURE CHECK — checklist réutilisable": "BEFORE_COMMIT",
+            "## 15. Ordre de priorité quand plusieurs problèmes existent": "BEFORE_EDIT",
+            "## 16. Definition of Done commune": "BEFORE_COMMIT",
+            "## 17. Fichiers à lire en priorité selon la zone": "PRODUCT",
+            "## 18. Dette connue — baseline mise en pause": "BEFORE_EDIT",
+            "## 19. Simplicité de l'architecture": "BEFORE_EDIT"
+        }
+    ],
+    "AI_ENTRYPOINT.md": [
+        "b697fab431c7edc861c859fd4580cd72c2ab0268",
+        {
+            "## Required loop": "BEFORE_EDIT",
+            "## Machine-readable tool execution contract": "BEFORE_EDIT",
+            "## Required PR review": "BEFORE_READY",
+            "## Agent and AI rule changes": "POLICY",
+            "## Machine contract": "BEFORE_EDIT"
+        }
+    ]
+}
+
+_PRODUCT_SCOPES = frozenset({
+    "home", "character", "organizer", "equipment", "craft", "zaap", "travel",
+    "world_scan", "encyclopedia_shell", "encyclopedia_quests", "encyclopedia_achievements",
+    "encyclopedia_guide", "encyclopedia_bestiary", "cartography", "persistence_identity",
+    "startup_lifecycle", "network_capture", "dofus_data", "shared_ui", "windows_qt_runtime",
+    "input_hotkeys", "macro_runtime",
+})
+_KNOWN_READING_SCOPES = _PRODUCT_SCOPES | {"quality_ci", "project_docs"}
+_GUIDE_READING_SCOPES = frozenset({
+    "home", "character", "organizer", "encyclopedia_shell", "encyclopedia_quests",
+    "encyclopedia_achievements", "encyclopedia_guide", "dofus_data", "persistence_identity",
+})
+_WINDOWS_READING_SCOPES = frozenset({
+    "home", "organizer", "zaap", "travel", "world_scan", "startup_lifecycle",
+    "network_capture", "windows_qt_runtime", "input_hotkeys", "macro_runtime",
+})
+_CONTEXT_ONLY_PATHS = frozenset({
+    "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "ROAD_IA.md", "CLAUDE.md",
+    "docs/AI_AGENT_RULES.md", "docs/AI_READING_P0.md", ".ai/context-map.yaml",
+    ".ai/context_index.json", ".ai/scopes/quality_ci.yaml", ".github/copilot-instructions.md",
+    ".cursor/rules/atlas-doctor.mdc", "tools/agent.py", "tools/agent_planner.py",
+    "tools/ai_context.py", "tools/atlas_doctor_lib/agent_protocol.py",
+    "tests/test_ai_context.py", "tests/test_agent_planner_metadata.py",
+    "tests/test_atlas_doctor_agent_protocol.py", "tests/test_ai_workflow_skills.py",
+})
+
+
+def _git_blob_sha(text: str) -> str:
+    data = text.replace("\r\n", "\n").encode("utf-8")
+    return sha1(f"blob {len(data)}\0".encode("ascii") + data, usedforsecurity=False).hexdigest()
+
+
+def _append_read_range(ranges: list[list[int]], first: int, last: int) -> None:
+    if ranges and ranges[-1][1] == first - 1:
+        ranges[-1][1] = last
+    else:
+        ranges.append([first, last])
+
+
+def _reading_route(plan: dict[str, Any], texts: dict[str, str],
+                   policies: dict[str, Any], *, receipt_status: str) -> dict[str, Any]:
+    """Partition exact, audited rule texts; never remove a rule or authorize a write."""
+    full_chars = sum(len(text) for text in texts.values())
+    full_bytes = sum(len(text.encode("utf-8")) for text in texts.values())
+    common = {
+        "full_characters": full_chars,
+        "full_utf8_bytes": full_bytes,
+        "measurement": "Distinct required text, not actual provider reads; duplicates and tool envelopes are separate.",
+        "provider_read": "NOT_VERIFIED",
+    }
+
+    def full(reason: str) -> dict[str, Any]:
+        return {**common, "status": "FULL", "reason": reason,
+                "before_edit_characters": full_chars, "before_edit_utf8_bytes": full_bytes,
+                "partial_documents": {}}
+
+    scopes = plan.get("scopes")
+    rule_scopes = plan.get("rule_scopes")
+    paths = plan.get("paths")
+    if (receipt_status != "LOCATED" or plan.get("status") != "READY"
+            or plan.get("automation_safe") is not True
+            or plan.get("level") not in {"SOFT", "MEDIUM"}
+            or (plan.get("risk") or {}).get("risk") not in {"LOW", "MEDIUM"}
+            or (plan.get("ownership") or {}).get("review_required") is not False
+            or (plan.get("source_diagnostics") or {}).get("status") != "PASS"
+            or (plan.get("architecture_preflight") or {}).get("required") is not False
+            or not isinstance(scopes, list) or not scopes
+            or not isinstance(rule_scopes, list) or not rule_scopes
+            or not isinstance(paths, list) or not paths
+            or not all(isinstance(item, str) for item in [*scopes, *rule_scopes, *paths])):
+        return full("Plan, exact source, ownership or risk not eligible for audited ranges.")
+    scope_set = set(rule_scopes)
+    if not set(scopes) <= scope_set <= _KNOWN_READING_SCOPES:
+        return full("Unknown or incomplete transitive scope.")
+    if not set(policies) <= texts.keys():
+        return full("Audited rule documents not all present.")
+    pure_context = (not scope_set & _PRODUCT_SCOPES
+                    and set(paths) <= _CONTEXT_ONLY_PATHS)
+    broad_nonproduct = not scope_set & _PRODUCT_SCOPES and not pure_context
+    active = {
+        "BEFORE_EDIT": True,
+        "POLICY": bool(scope_set & {"quality_ci", "project_docs"}),
+        "PRODUCT": not pure_context,
+        "GUIDE": broad_nonproduct or bool(scope_set & _GUIDE_READING_SCOPES),
+        "WINDOWS": broad_nonproduct or bool(scope_set & _WINDOWS_READING_SCOPES),
+        "LAUNCHER": broad_nonproduct or bool(scope_set & {"startup_lifecycle", "windows_qt_runtime"}),
+    }
+    partial: dict[str, Any] = {}
+    before_chars = full_chars
+    before_bytes = full_bytes
+    for path, (expected_sha, sections) in policies.items():
+        text = texts[path]
+        if _git_blob_sha(text) != expected_sha:
+            return full(f"Audited rule changed: {path}.")
+        lines = text.splitlines(keepends=True)
+        starts = [(i, line.rstrip("\r\n")) for i, line in enumerate(lines)
+                  if line.startswith("## ")]
+        if [heading for _, heading in starts] != list(sections):
+            return full(f"Unrecognized section boundaries: {path}.")
+        ranges: dict[str, list[list[int]]] = {"BEFORE_EDIT": []}
+        if starts[0][0]:
+            _append_read_range(ranges["BEFORE_EDIT"], 1, starts[0][0])
+        for i, (start, heading) in enumerate(starts):
+            end = starts[i + 1][0] if i + 1 < len(starts) else len(lines)
+            trigger = sections[heading]
+            if trigger in active:
+                phase = "BEFORE_EDIT" if active[trigger] else "IF_SCOPE_OR_BEHAVIOR_EXPANDS"
+            elif trigger in {"BEFORE_COMMIT", "BEFORE_READY"}:
+                phase = trigger
+            else:
+                return full(f"Unknown rule trigger: {path}.")
+            _append_read_range(ranges.setdefault(phase, []), start + 1, end)
+        required_text = "".join("".join(lines[first - 1:last])
+                                for first, last in ranges["BEFORE_EDIT"])
+        before_chars += len(required_text) - len(text)
+        before_bytes += len(required_text.encode("utf-8")) - len(text.encode("utf-8"))
+        partial[path] = {"line_count": len(lines), "ranges": ranges}
+    return {**common, "status": "SCOPED_EXACT", "rule_scopes": sorted(scope_set),
+            "before_edit_characters": before_chars, "before_edit_utf8_bytes": before_bytes,
+            "partial_documents": partial,
+            "rule": "Read full unlisted documents; read every BEFORE_EDIT range, later ranges before their action; replan/read expanded rules on any relevant behavior or scope change."}
+
+
+def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dict[str, Any]:
     """Measure the selected local contracts without embedding them in the plan."""
     root = root.resolve()
     documents = []
+    texts: dict[str, str] = {}
     unavailable = []
     for rule in dict.fromkeys(rules):
         relative = PurePosixPath(rule)
@@ -142,14 +331,17 @@ def _rule_receipt(root: Path, rules: Iterable[str]) -> dict[str, Any]:
         if not text.strip():
             unavailable.append(rule)
             continue
+        texts[rule] = text
         documents.append({
             "path": rule, "sha256": sha256(data).hexdigest(),
             "characters": len(text), "utf8_bytes": len(data),
         })
     entrypoint = next((item for item in documents if item["path"] == "AGENTS.md"), None)
     characters = entrypoint["characters"] if entrypoint else None
+    receipt_status = "UNAVAILABLE" if unavailable or not documents else "LOCATED"
     return {
-        "status": "UNAVAILABLE" if unavailable or not documents else "LOCATED",
+        "status": receipt_status,
+        "reading_route": _reading_route(plan, texts, _READING_POLICIES, receipt_status=receipt_status),
         "documents": documents,
         "unavailable": unavailable,
         "selected_characters": sum(item["characters"] for item in documents),
@@ -293,7 +485,7 @@ def _envelope(root: Path, *, action: str, paths: list[str], base_ref: str,
     planned = _unique(plan.get("paths", requested))
     checks = _plan_summary(plan)
     next_actions = []
-    receipt = _rule_receipt(root, plan.get("rules", []))
+    receipt = _rule_receipt(root, plan.get("rules", []), plan)
     if status == "READY" and receipt["status"] != "LOCATED":
         status = "BLOCKED"
         next_actions.append("Restore the selected rule files before editing.")

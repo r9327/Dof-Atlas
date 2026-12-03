@@ -448,6 +448,7 @@ def impact_payload(root: Path, paths: Iterable[str]) -> dict[str, Any]:
             path for path, detail in ownership.items() if detail["status"] == "AMBIGUOUS"
         ],
         "shared_dependencies": _unique(dependencies),
+        "rule_scopes": sorted(rule_scopes),
         "rules": _unique(rules),
         "canonical_entries": _unique(canonical),
         "working_set": _unique(working_set),
