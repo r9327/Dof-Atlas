@@ -352,7 +352,7 @@ def command_agent(root: Path, args) -> dict[str, Any]:
 def _attach_startup_preflight(root: Path, args, report: dict[str, Any],
                               start_state: dict[str, Any]) -> None:
     from tools import ai_context, agent_task_profiles
-    from tools.atlas_doctor_lib.agent_protocol import reading_delta
+    from tools.atlas_doctor_lib.agent_protocol import reading_delta, rule_reading_bundle
 
     errors = []
     try:
@@ -382,15 +382,31 @@ def _attach_startup_preflight(root: Path, args, report: dict[str, Any],
         "quality_routing_independent": True,
         "remote_pr_drift": "VERIFY_SEPARATELY",
     }
-    receipt = report.get("rule_receipt")
-    if receipt and getattr(args, "received_rules", None):
-        try:
-            retained = json.loads(args.received_rules.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError, UnicodeError):
-            retained = None
-        preflight["reading_delta"] = reading_delta(receipt, retained)
     report["startup_preflight"] = preflight
+    receipt = report.get("rule_receipt")
+    retained = None
+    if receipt and report.get("status") == "READY" and not errors:
+        if getattr(args, "received_rules", None):
+            try:
+                retained = json.loads(args.received_rules.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError, UnicodeError):
+                retained = None
+            preflight["reading_delta"] = reading_delta(receipt, retained)
+        if getattr(args, "include_rules", False):
+            try:
+                report["reading_bundle"] = rule_reading_bundle(root, report, retained)
+            except (OSError, UnicodeError, RuntimeError, ValueError, KeyError) as exc:
+                errors.append("RULE_BUNDLE:" + type(exc).__name__)
+                preflight["status"] = "REVIEW"
+                preflight.pop("reading_delta", None)
     if errors and report.get("status") == "READY":
+        if receipt and "reading_route" in receipt:
+            route = receipt["reading_route"]
+            receipt["reading_route"] = {**route, "status": "FULL",
+                "reason": "Grouped startup is invalid; replan before editing.",
+                "before_edit_characters": route["full_characters"],
+                "before_edit_utf8_bytes": route["full_utf8_bytes"],
+                "partial_documents": {}}
         report["status"] = "REVIEW"
         report["exit_code"] = 1
         report["next_actions"] = ["Resolve startup_preflight errors before editing."]
@@ -1082,6 +1098,8 @@ def build_parser() -> argparse.ArgumentParser:
     agent.add_argument('--quality', choices=('economy', 'balanced', 'best'))
     agent.add_argument('--received-rules', type=Path,
                        help='Explicit same-active-context retained exact ranges JSON; optional.')
+    agent.add_argument('--include-rules', action='store_true',
+                       help='Include exact missing BEFORE_EDIT rule text in grouped startup JSON.')
     agent.add_argument('--base-ref', default='HEAD')
     agent.add_argument('--structural', action='store_true')
     agent.add_argument('--level', choices=('SOFT', 'MEDIUM', 'HARD'))
@@ -1401,8 +1419,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'agent':
         if args.startup and not (args.json and args.agent_action == 'plan'):
             parser.error('--startup requires agent plan --json')
-        if (args.quality or args.received_rules) and not args.startup:
-            parser.error('--quality and --received-rules require --startup')
+        if (args.quality or args.received_rules or args.include_rules) and not args.startup:
+            parser.error('--quality, --received-rules and --include-rules require --startup')
     if args.command == 'local-ai-ui-evidence':
         from tools.atlas_doctor_lib.local_ai_ui import main as ui_evidence_main
         args_for_ui = [str(args.session), '--candidate-sha', args.candidate_sha,

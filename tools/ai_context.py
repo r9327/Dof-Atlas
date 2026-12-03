@@ -293,14 +293,7 @@ def _committed_changed_paths(root: Path, base_sha: str, head_sha: str) -> list[s
 
 
 def drift_report(root: Path, paths: Iterable[str] | None = None) -> dict[str, object]:
-    inspected = list(paths) if paths is not None else _changed_paths(root)
-    unclassified = [path for path in inspected if classify_path(path) == "repository"]
-    index_current = check_index(root)
-    return {
-        "status": "BLOCKED" if not index_current else ("WARN" if unclassified else "PASS"),
-        "index_current": index_current,
-        "unclassified_changes": unclassified,
-    }
+    return startup_context(root, head="HEAD", paths=paths)
 
 
 def handoff_payload(

@@ -730,6 +730,26 @@ class RealReadingScenarioTests(unittest.TestCase):
                     self.assertEqual(grouped["startup_preflight"]["work_card"]["selected_quality"], "best")
                     for key in ("status", "exit_code", "selected_checks", "rule_receipt"):
                         self.assertEqual(grouped[key], report[key])
+                    bundle = rule_reading_bundle(root, grouped)
+                    route = grouped["rule_receipt"]["reading_route"]
+                    self.assertEqual(bundle["text_characters"], route["before_edit_characters"])
+                    self.assertEqual(bundle["text_utf8_bytes"], route["before_edit_utf8_bytes"])
+                    retained = {"schema_version": 1, "same_active_context": True,
+                                "documents": [{"path": row["path"], "sha256": row["sha256"],
+                                               "ranges": [part["lines"] for part in row["ranges"]]}
+                                              for row in bundle["documents"]]}
+                    repeat = rule_reading_bundle(root, grouped, retained)
+                    self.assertEqual(repeat["text_characters"], 0)
+                    self.assertEqual(repeat["declared_retained_lines"], bundle["required_lines"])
+                    print("BUNDLE_READING_SCENARIO " + json.dumps({
+                        "exact_sha": grouped["exact_sha"], "scenario": name,
+                        "first_text_chars": bundle["text_characters"],
+                        "bundle_json_chars": len(json.dumps(bundle, ensure_ascii=False,
+                                                           separators=(",", ":")) + "\n"),
+                        "required_lines": bundle["required_lines"],
+                        "repeat_text_chars_if_all_retained": repeat["text_characters"],
+                        "provider_read": "NOT_VERIFIED",
+                    }, ensure_ascii=False, separators=(",", ":")))
                     grouped_view = compact_agent_plan(grouped)
                     grouped_legacy = compact_agent_plan(grouped, startup_tables=False)
                     self.assertLess(len(json.dumps(grouped_view)), len(json.dumps(grouped_legacy)))

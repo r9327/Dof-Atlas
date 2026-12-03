@@ -180,7 +180,7 @@ jobs:
           import subprocess
           import sys
           from pathlib import Path
-          from tools.atlas_doctor_lib.agent_protocol import compact_agent_plan
+          from tools.atlas_doctor_lib.agent_protocol import compact_agent_plan, rule_reading_bundle
           paths = json.loads(os.environ["PLAN_PATHS_JSON"])
           args = [sys.executable, "-m", "tools.atlas_doctor", "agent", "plan",
                   *paths, "--base-ref", "HEAD", "--json", "--startup"]
@@ -203,6 +203,11 @@ jobs:
           (root / "agent_plan.compact.json").write_text(
               json.dumps(compact, ensure_ascii=False, separators=(",", ":")) + "\n",
               encoding="utf-8")
+          if report["status"] == "READY":
+              bundle = rule_reading_bundle(Path.cwd(), report)
+              (root / "agent_rules.before_edit.json").write_text(
+                  json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + "\n",
+                  encoding="utf-8")
           (root / "exit_code.txt").write_text(str(result.returncode) + "\n", encoding="utf-8")
           raise SystemExit(result.returncode)
           PY

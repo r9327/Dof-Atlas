@@ -103,8 +103,13 @@ Le mode manuel expose `plan_paths` et `plan_structural`. Le runner récupère
 le candidat exact et exécute une seule fois le plan canonique groupé (--startup) sur ce HEAD; index/dérive et work card inclus, sans choix de modèle imposé;
 l'artefact `atlas-on-demand-pr-<PR>-doctor-plan-<SHA>` contient
 `agent_plan.full.json`, `agent_plan.compact.json`, provenance et code retour.
-Lire d'abord le compact, puis les champs utiles du complet en cas de besoin,
-et les plages entières indiquées par `rule_receipt.reading_route`.
+Pour READY, `agent_rules.before_edit.json` contient le paquet vérifié de
+toutes les plages BEFORE_EDIT (texte exact, SHA256, lignes); il évite les
+lectures séparées. Lire compact puis paquet; détaillé uniquement au besoin.
+Le format compact de démarrage peut représenter les recommandations OSS
+homogènes par colonnes/lignes; aucune valeur supprimée. Les plages différées
+du reçu restent à lire avant leur action/comportement. Vérifier freshness avant
+de consommer le paquet; une ancienne preuve n'est pas réutilisable.
 
 Vérifier le HEAD et la base du candidat, la réussite de freshness, la portée
 des chemins, le plan READY et le worktree propre. REVIEW/BLOCKED/FAIL, un
