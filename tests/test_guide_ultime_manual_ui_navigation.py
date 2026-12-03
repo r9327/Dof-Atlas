@@ -193,9 +193,6 @@ class _FakeParticipantService:
     def selected_keys(self):
         return tuple(self.selected)
 
-    def available_travel_characters(self):
-        return self.available_characters()
-
     def save_selected_keys(self, values):
         self.selected = list(values)
         return tuple(self.selected)
@@ -465,12 +462,10 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
     def test_participants_are_persistent_and_coordinate_only_copies(self) -> None:
         service = _FakeManualUiService()
         participants = _FakeParticipantService()
-        calls: list[tuple[str, tuple[str, ...]]] = []
         view = SharedGuideManualView(
             service,
             character_key="character:1",
             participant_service=participants,
-            travel_callback=lambda command, keys: calls.append((command, keys)),
         )
         try:
             self.assertEqual(view.participants_button.text(), "")
@@ -493,55 +488,16 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             current_sheet = view.cards_layout.itemAt(0).widget()
             QApplication.clipboard().setText("before")
             current_sheet._copy_link_target("travel-copy:1,-1")
-            # Beta is selected but offline. A partial dispatch to Alpha is
-            # forbidden: copy the requested destination without sending it.
-            self.assertEqual(calls, [])
             self.assertEqual(QApplication.clipboard().text(), "/travel 1,-1")
             portraits[1].click()
             self.assertEqual(participants.selected_keys(), ("character:1",))
             current_sheet = view.cards_layout.itemAt(0).widget()
             QApplication.clipboard().setText("before")
             current_sheet._copy_link_target("travel-copy:1,-1")
-            # Coordinates never dispatch, even when the selected team is
-            # fully online; only the separate explicit control may send.
-            self.assertEqual(calls, [])
             self.assertEqual(QApplication.clipboard().text(), "/travel 1,-1")
             legend = current_sheet.findChild(QFrame, "GuideManualLegendCard")
             texts = [label.text() for label in legend.findChildren(QLabel)]
-            self.assertTrue(any("cliquer copie /travel x,y" in text for text in texts))
-        finally:
-            self._dispose_view(view)
-
-    def test_travel_refuses_unverified_offline_or_empty_recipients(self) -> None:
-        service = _FakeManualUiService()
-        participants = _FakeParticipantService()
-        sends: list[tuple[str, tuple[str, ...]]] = []
-        view = SharedGuideManualView(
-            service,
-            character_key="character:1",
-            participant_service=participants,
-            travel_callback=lambda command, keys: sends.append((command, keys)),
-        )
-        try:
-            participants.selected = ["character:2", "character:999"]
-            self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(sends, [])
-            self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-
-            # A mixed online/offline selection must not silently send only
-            # to character:1: this is an all-or-nothing user command.
-            participants.selected = ["character:1", "character:2", "character:999"]
-            self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(sends, [])
-            self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-
-            participants.selected = ["character:1"]
-            self.assertTrue(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(sends, [("/travel 4,-8", ("character:1",))])
-
-            self.assertFalse(view._launch_travel_command("/zaap 4,-8"))
-            self.assertEqual(sends, [("/travel 4,-8", ("character:1",))])
-            self.assertEqual(QApplication.clipboard().text(), "/zaap 4,-8")
+            self.assertTrue(any("copie /travel x,y" in text for text in texts))
         finally:
             self._dispose_view(view)
 
@@ -1187,75 +1143,6 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             self._dispose_view(view)
 
-
-    def test_direct_travel_checks_team_again_before_dispatch(self) -> None:
-        service = _FakeManualUiService()
-        participants = _FakeParticipantService()
-        sends: list[tuple[str, tuple[str, ...]]] = []
-        view = SharedGuideManualView(
-            service, character_key="character:1",
-            participant_service=participants,
-            travel_callback=lambda command, keys: sends.append((command, keys)),
-        )
-        try:
-            calls = []
-            def disconnect_on_second_inventory():
-                calls.append(True)
-                return (SimpleNamespace(
-                    key="character:1", connected=len(calls) == 1,
-                ),)
-            participants.available_characters = disconnect_on_second_inventory
-            QApplication.clipboard().setText("before")
-            self.assertFalse(view._launch_travel_command("/travel -5,2"))
-            self.assertEqual(sends, [])
-            self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")
-            self.assertEqual(len(calls), 2)
-
-            participants.available_characters = lambda: (
-                SimpleNamespace(key="character:1", connected=True),
-            )
-            selected_calls = []
-            def changing_selection():
-                selected_calls.append(True)
-                return ("character:1",) if len(selected_calls) == 1 else (
-                    "character:1", "character:2",
-                )
-            participants.selected_keys = changing_selection
-            self.assertFalse(view._launch_travel_command("/travel -5,2"))
-            self.assertEqual(sends, [])
-            participants.selected_keys = lambda: ("character:1",)
-
-            def broken_inventory():
-                raise RuntimeError("synthetic identity scanner failure")
-            participants.available_characters = broken_inventory
-            self.assertFalse(view._launch_travel_command("/travel -5,2"))
-            self.assertEqual(sends, [])
-        finally:
-            self._dispose_view(view)
-
-    def test_direct_travel_callback_failure_does_not_claim_success(self) -> None:
-        service = _FakeManualUiService()
-        participants = _FakeParticipantService()
-        view = SharedGuideManualView(
-            service, character_key="character:1",
-            participant_service=participants,
-            travel_callback=lambda command, keys: False,
-        )
-        try:
-            for refused in (False, 0, "not-started"):
-                view.travel_callback = lambda _cmd, _keys, value=refused: value
-                QApplication.clipboard().setText("before")
-                self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-                self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-            def failed_callback(_cmd, _keys):
-                raise RuntimeError("synthetic macro error")
-            view.travel_callback = failed_callback
-            self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-            view.travel_callback = lambda _cmd, _keys: None
-            self.assertTrue(view._launch_travel_command("/travel 4,-8"))
-        finally:
-            self._dispose_view(view)
 
     def test_preparation_drawer_stays_open_during_page_selection(self) -> None:
         _service, view = self._view()

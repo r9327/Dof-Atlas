@@ -2,7 +2,7 @@
 
 All canonical map/source decisions come from guide_ganymede_travel_review.
 This module only preserves the historic report shape used by the audit CLI.
-Neither report enables executable GuideTravelPlan objects.
+The reports describe map correspondence and never emit game commands.
 """
 from __future__ import annotations
 

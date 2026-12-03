@@ -645,10 +645,21 @@ sauvegardes. Une différence d'identités à nombre de fiches égal invalide
 `EncyclopediaPage(..., **package.encyclopedia_arguments(quest_progress,
 achievement_progress, guide_progress, gate_evaluators=...))` réutilise les
 trois points d'injection existants (catalogue, factories, autorisation).
-Le registre est détaché et immuable ; les routes restent chargées au clic,
-le témoin reste révocable, et un registre vide ne branche rien. Les tests
+Le registre est détaché et immuable. Les routes restent chargées au clic,
+le témoin reste révocable et un registre vide ne branche rien. Les tests
 synthétiques traversent cette composition jusqu'au lecteur Qt puis à la
 révocation, sans écrire de progression non autorisée.
+
+Pour un déploiement transactionnel, l'hôte de confiance obtient le paquet
+par `tools.atlas_guide_package_publisher.open_selected_guide_package(
+install_root=..., registry=..., expected_registry_sha256=...,
+build_head_sha=..., witness=...)`. Cette ouverture relie le registre épinglé
+à la génération installée actuellement sélectionnée et charge uniquement
+ses métadonnées. L'hôte injecte ensuite `package.encyclopedia_arguments(...)`.
+Chaque autorisation requiert le témoin indépendant et la même génération
+intègre. Un remplacement, un rollback ou une installation incohérente
+révoque l'accès à la génération antérieure, y compris pour les nouvelles
+lectures et écritures de progression.
 
 **Limite :** le digest du registre doit être fourni indépendamment de ses
 octets par l'éditeur de confiance ; il ne remplace jamais le témoin

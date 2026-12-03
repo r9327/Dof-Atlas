@@ -184,7 +184,6 @@ class EncyclopediaPage(QWidget):
         quest_graph: QuestGraphService | None = None,
         guide_progress_by_guide: dict[str, tuple[int, int, str]] | None = None,
         guide_progress_character_key: str = "",
-        launch_travel_callback: Callable[[str, tuple[str, ...]], None] | None = None,
         imported_source_services: Mapping[str, ImportedSourceManualRuntimeService] | None = None,
         imported_source_factories: Mapping[str, Callable[[], ImportedSourceManualRuntimeService]] | None = None,
         imported_source_authorizer: Callable[[str, dict], bool] | None = None,
@@ -240,7 +239,6 @@ class EncyclopediaPage(QWidget):
             )
         self._guide_progress_by_guide = guide_progress_by_guide or {}
         self._guide_progress_character_key = guide_progress_character_key or ""
-        self._launch_travel_callback = launch_travel_callback
         # No automatic source discovery, network access or Guide preload.
         # A future certified installer must explicitly inject its services
         # together with a separate authorization witness.
@@ -462,12 +460,6 @@ class EncyclopediaPage(QWidget):
             if self.guides_view is not None:
                 if getattr(self.guides_view, "current_character_key", None) != self.current_character_key:
                     self.guides_view.set_character_key(self.current_character_key)
-                # A network membership change need not change the active
-                # character or write quest progress. Refresh visible Guide
-                # actions independently of those two triggers.
-                refresh_connections = getattr(self.guides_view, "refresh_connection_state", None)
-                if callable(refresh_connections):
-                    refresh_connections()
             if self.quest_page is not None:
                 self.sync_quest_page_character()
             achievements_view = self.get_achievements_view()
@@ -1440,7 +1432,6 @@ class EncyclopediaPage(QWidget):
             guide_progress_service=self.guide_progress_service,
             quest_progress_path=self.quest_progress_path,
             navigate_callback=self.navigate_to_entity,
-            launch_travel_callback=self._launch_travel_callback,
             imported_source_services=self._imported_source_services,
             imported_source_factories=self._imported_source_factories,
             imported_source_authorizer=self._imported_source_authorizer,

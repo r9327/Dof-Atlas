@@ -143,7 +143,7 @@ class GuideUltimeManualCard(QFrame):
         layout.addWidget(details)
 
         rows = (
-            "Coordonnée en gras : cliquer copie /travel x,y. Icône Zaap : trajet optimisé facultatif.",
+            "Cliquer sur une coordonnée en gras copie /travel x,y.",
             "Objet en vert : cliquer copie son nom. PNJ en jaune : interlocuteur à trouver.",
             "Case de combat : objectif partagé avec l’onglet Quêtes, avec monstre et quantité.",
             "Validation : automatique quand Atlas dispose de la preuve, manuelle seulement en secours.",
@@ -209,7 +209,9 @@ class GuideUltimeManualCard(QFrame):
         value = " ".join(str(position or "").split()).strip()
         match = _COORD_RE.search(value)
         if match:
-            return f"{int(match.group(1))},{int(match.group(2))}"
+            normalized = normalize_coordinate_pair(*match.groups())
+            if normalized is not None:
+                return normalized
         return value.casefold()
 
     @staticmethod
@@ -480,7 +482,7 @@ class GuideUltimeManualCard(QFrame):
     def _set_clickable_text(self, label: QLabel, rendered: str) -> None:
         label.setTextFormat(Qt.RichText)
         label.setText(rendered)
-        label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.LinksAccessibleByMouse)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
         label.setOpenExternalLinks(False)
         label.linkActivated.connect(self._copy_link_target)
 
@@ -498,8 +500,6 @@ class GuideUltimeManualCard(QFrame):
         value = self._copy_text_for_link(href)
         if not value:
             return
-        # A classic coordinate is ALWAYS a clipboard shortcut. Macro dispatch
-        # belongs to the separate explicit Zaap button, never to this link.
         QApplication.clipboard().setText(value)
         QToolTip.showText(QCursor.pos(), "Copié", self)
         QTimer.singleShot(800, QToolTip.hideText)

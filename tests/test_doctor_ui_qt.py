@@ -91,7 +91,7 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_position_and_zaap_preserve_one_logical_action(self):
+    def test_coordinate_link_preserves_one_logical_action(self):
         from PySide6.QtWidgets import QHBoxLayout, QLabel
         from tools.atlas_doctor_lib.doctor_ui_qt import mounted_action_line_html
 
@@ -99,26 +99,20 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
         row = QFrame(sheet)
         row.setObjectName("GuideManualLineRow")
         layout = QHBoxLayout(row)
-        coordinate = QLabel("• <a href='travel-copy:1,2'><b>[1,2]</b></a>", row)
+        coordinate = QLabel('• <a href="travel-copy:1,2"><b>[1,2]</b></a>', row)
         coordinate.setObjectName("GuideManualPositionCopy")
-        icon = QToolButton(row)
-        icon.setObjectName("GuideManualZaapShortcut")
         action = QLabel("— Parler au PNJ fictif", row)
         layout.addWidget(coordinate)
-        layout.addWidget(icon)
         layout.addWidget(action)
         self.assertEqual(
             mounted_action_line_html(sheet),
-            ["• <a href='travel-copy:1,2'><b>[1,2]</b></a> — Parler au PNJ fictif"],
+            ['• <a href="travel-copy:1,2"><b>[1,2]</b></a> — Parler au PNJ fictif'],
         )
-        # Without the required visible shortcut, two disconnected labels must
-        # not be laundered into one oracle PASS.
-        icon.setParent(None)
+        coordinate.setText("• [1,2]")
         self.assertEqual(
             mounted_action_line_html(sheet),
             [coordinate.text(), action.text()],
         )
-        icon.deleteLater()
         sheet.deleteLater()
 
     def test_plain_rows_and_duplicate_position_stay_fail_closed(self):
@@ -143,9 +137,6 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
             item = QLabel(text, paired)
             item.setObjectName(name)
             layout.addWidget(item)
-        shortcut = QToolButton(paired)
-        shortcut.setObjectName("GuideManualZaapShortcut")
-        layout.addWidget(shortcut)
         self.assertEqual(
             mounted_action_line_html(sheet),
             [

@@ -11,13 +11,62 @@ from pathlib import Path
 
 from app.core.character_identity import require_character_key
 from app.modules.encyclopedia.services.adventure_route_engine import RouteAction
-from app.modules.encyclopedia.services.guide_ganymede_continuous_plan import (
-    _reviewed_start_travel,
-)
 from app.modules.encyclopedia.services.guide_ganymede_cutover import (
     certified_payload_sha256,
     select_verified_replacement_path,
 )
+
+
+def _validate_start_correspondence(
+    step: Mapping[str, object],
+    action: RouteAction,
+    canonical_map_positions: Mapping[int, tuple[int, int]],
+) -> None:
+    """Require the signed step and independent Atlas quest-start map to agree."""
+    if not isinstance(action, RouteAction):
+        raise ValueError("Reviewed binding must provide a canonical RouteAction")
+    candidates = step.get("source_action_candidates")
+    if not isinstance(candidates, list) or not candidates:
+        raise ValueError("Reviewed source step has no structured actions")
+    starts = [
+        row for row in candidates
+        if isinstance(row, Mapping) and row.get("kind") == "quest_start"
+    ]
+    passive = {"prepare_object", "optional_preparation", "optional_drop"}
+    if (len(starts) != 1
+            or any(not isinstance(row, Mapping)
+                   or row.get("kind") not in passive | {"quest_start"}
+                   for row in candidates)):
+        raise ValueError("Source step has ambiguous destinations or actions")
+    quest_id = starts[0].get("quest_id")
+    if (type(quest_id) is not int or quest_id <= 0
+            or action.quest_id != quest_id
+            or action.action_id != f"quest:{quest_id}:start"
+            or action.kind != "start"
+            or action.activates_quest is not True
+            or action.requires_active_quest is not False):
+        raise ValueError("Canonical quest start does not match source action")
+    observed = step.get("source_coordinates_mentioned")
+    location = action.location
+    if (not isinstance(observed, list) or len(observed) != 1
+            or not isinstance(observed[0], list) or len(observed[0]) != 2
+            or any(type(v) is not int for v in observed[0])
+            or type(location.map_id) is not int or location.map_id <= 0
+            or type(location.x) is not int or type(location.y) is not int
+            or -(2**31) in (location.x, location.y)
+            or abs(location.x) > 10000 or abs(location.y) > 10000
+            or observed[0] != [location.x, location.y]):
+        raise ValueError("Canonical map coordinates do not corroborate source")
+    # The route adapter may supply an action with a map ID but without a
+    # resolved maps_information record. A positive map ID alone is not proof.
+    if not isinstance(canonical_map_positions, Mapping):
+        raise ValueError("Atlas map registry must be explicitly supplied")
+    atlas_position = canonical_map_positions.get(location.map_id)
+    if (not isinstance(atlas_position, tuple) or len(atlas_position) != 2
+            or any(type(coord) is not int for coord in atlas_position)
+            or -(2**31) in atlas_position
+            or atlas_position != (location.x, location.y)):
+        raise ValueError("Atlas map record does not corroborate quest start")
 
 
 def signed_source_start_ids(
@@ -58,7 +107,7 @@ def review_signed_ganymede_start_candidates(
     canonical_map_positions: Mapping[int, tuple[int, int]],
     character_keys: Iterable[str],
 ) -> dict[str, object]:
-    """Find exact candidates, always requiring a separate explicit approval."""
+    """Report exact map correspondences as candidates for manual review."""
     keys = tuple(require_character_key(key) for key in character_keys)
     if not keys or len(keys) != len(set(keys)):
         raise ValueError("Review requires unique explicit participants")
@@ -128,9 +177,7 @@ def review_signed_ganymede_start_candidates(
                 action_id = action.action_id
                 map_id = action.location.map_id
                 try:
-                    _reviewed_start_travel(
-                        step, action, list(keys), canonical_map_positions,
-                    )
+                    _validate_start_correspondence(step, action, canonical_map_positions)
                 except ValueError as exc:
                     status, reason = "BLOCKED_LOCATION_UNVERIFIED", str(exc)
                 else:
@@ -166,58 +213,7 @@ def review_signed_ganymede_start_candidates(
     }
 
 
-def bind_explicitly_approved_starts(
-    guides_dir: Path,
-    atlas_guide_id: str,
-    canonical_actions: Iterable[RouteAction],
-    canonical_map_positions: Mapping[int, tuple[int, int]],
-    character_keys: Iterable[str],
-    approvals: Mapping[str, Mapping[str, object]],
-) -> dict[str, RouteAction]:
-    """Bind only individually approved, freshly rechecked signed source starts.
-
-    An audit candidate is never an approval. Before returning any typed
-    bindings, rerun the signed guide + canonical map checks, then require an
-    explicit decision naming the source payload SHA, action and map ID.
-    The caller still must pass the result to the manual-only planner; no
-    macro is dispatched by this function.
-    """
-    if not isinstance(approvals, Mapping):
-        raise ValueError("Explicit approvals must be a step-ID mapping")
-    actions = tuple(canonical_actions)
-    review = review_signed_ganymede_start_candidates(
-        guides_dir, atlas_guide_id, actions,
-        canonical_map_positions, character_keys,
-    )
-    by_id: dict[str, RouteAction] = {}
-    for action in actions:
-        if action.action_id in by_id:
-            raise ValueError("Duplicate canonical action ID in approval lookup")
-        by_id[action.action_id] = action
-    candidates = {row["source_step_id"]: row for row in review["entries"]}
-    approved: dict[str, RouteAction] = {}
-    for step_id, decision in approvals.items():
-        if not isinstance(step_id, str) or step_id not in candidates:
-            raise ValueError("Approval references an unknown signed source step")
-        row = candidates[step_id]
-        if row["status"] != "CANDIDATE_REQUIRES_APPROVAL":
-            raise ValueError("Blocked review candidate cannot be approved")
-        if (not isinstance(decision, Mapping)
-                or decision.get("approval_status") != "USER_APPROVED_EXACT_QUEST_MAP"
-                or decision.get("source_payload_sha256") != review["source_payload_sha256"]
-                or decision.get("canonical_action_id") != row["canonical_action_id"]
-                or type(decision.get("canonical_map_id")) is not int
-                or decision["canonical_map_id"] != row["canonical_map_id"]):
-            raise ValueError("Approval must pin exact source, action and map")
-        action = by_id.get(row["canonical_action_id"])
-        if action is None or action.location.map_id != row["canonical_map_id"]:
-            raise ValueError("Approved canonical action was changed")
-        approved[step_id] = action
-    return approved
-
-
 __all__ = [
     "review_signed_ganymede_start_candidates",
     "signed_source_start_ids",
-    "bind_explicitly_approved_starts",
 ]
