@@ -105,7 +105,12 @@ l'artefact `atlas-on-demand-pr-<PR>-doctor-plan-<SHA>` contient
 `agent_plan.full.json`, `agent_plan.compact.json`, provenance et code retour.
 Pour READY, `agent_rules.before_edit.json` contient le paquet vérifié de
 toutes les plages BEFORE_EDIT (texte exact, SHA256, lignes); il évite les
-lectures séparées. Lire compact puis paquet; détaillé uniquement au besoin.
+lectures séparées. `agent_rules.before_edit.txt` est sa projection texte plus
+légère, avec les mêmes contenus et bornes. Lire compact puis un seul des deux
+paquets, détaillé uniquement au besoin. Dans le même contexte actif, conserver
+les plages déjà disponibles verbatim et leurs SHA256; ne récupérer que les
+plages manquantes du reçu au SHA courant si le paquet complet serait redondant.
+En cas de perte du contexte ou d'empreinte différente, relire les plages requises.
 Le format compact de démarrage peut représenter les recommandations OSS
 homogènes par colonnes/lignes; aucune valeur supprimée. Les plages différées
 du reçu restent à lire avant leur action/comportement. Vérifier freshness avant

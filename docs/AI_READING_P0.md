@@ -438,3 +438,13 @@ ni qualité équivalente, ni tokens fournisseur. Les traces restent locales.
 La recette réelle reste à exécuter. Les deux modules de contrat ai_context
 et agent_planner_metadata sont exécutés dans le job Atlas Tools existant
 qui valide le préflight groupé; aucun nouveau workflow, aucun test supprimé.
+
+## Mesure groupée sans double exécution
+
+La matrice exécute un vrai plan groupé avec --include-rules par scénario, puis
+projette les vues de ce même rapport. Les trois plans READY mesurent le
+transport complet/compact, le paquet JSON/texte et la reprise simulée des
+plages toutes disponibles. Le texte distant conserve chemin, SHA256, bornes
+et texte source exact, sans les échappements JSON. Ne pas lire les deux
+formats; aucune autorité parallèle. Les scénarios REVIEW ne livrent pas de
+paquet d'édition. La mesure transport n'est pas la consommation GPT.

@@ -11,7 +11,7 @@ from unittest import mock
 from tools import atlas_doctor
 from tools.atlas_doctor_lib.agent_protocol import (
     PROTOCOL, _READING_POLICIES, _OSS_SHARED_FIELDS, _git_blob_sha, _reading_route,
-    reading_delta, rule_reading_bundle,
+    reading_delta, rule_reading_bundle, render_rule_reading_bundle,
     compact_agent_plan, run_agent_action,
 )
 
@@ -683,6 +683,11 @@ class RuleBundleTests(unittest.TestCase):
             self.assertEqual(bundle["text_utf8_bytes"], len("Règle 2\r\nFin\r\n".encode("utf-8")))
             self.assertEqual(bundle["provider_read"], "NOT_VERIFIED")
             self.assertEqual(bundle["declared_retained_lines"], 1)
+            rendered = render_rule_reading_bundle(bundle)
+            self.assertIn("Règle 2\r\n", rendered)
+            self.assertIn("Fin\r\n", rendered)
+            self.assertNotIn("Différée", rendered)
+            self.assertIn(digest, rendered)
             for changed in ({**report, "status": "REVIEW"},
                             {**report, "exact_sha": "b" * 40}):
                 with self.assertRaises(ValueError):
@@ -735,53 +740,22 @@ class RealReadingScenarioTests(unittest.TestCase):
             ("structural", ["tools/ai_context.py"], True),
             ("unknown", ["unmapped/example.txt"], False),
         )
+        def size(value):
+            return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
         for name, paths, structural in cases:
             with self.subTest(scenario=name):
                 args = SimpleNamespace(agent_action="plan", paths=paths, base_ref="HEAD",
                                        structural=structural, level=None, run_tests=False,
-                                       max_tests=8, timeout_seconds=90)
-                report = atlas_doctor.command_agent(root, args)
-                if name == "context":
-                    grouped_args = SimpleNamespace(**vars(args), startup=True, quality="best",
-                                                   received_rules=None)
-                    grouped = atlas_doctor.command_agent(root, grouped_args)
-                    self.assertEqual(grouped["startup_preflight"]["status"], "PASS")
-                    self.assertEqual(grouped["startup_preflight"]["work_card"]["selected_quality"], "best")
-                    for key in ("status", "exit_code", "selected_checks", "rule_receipt"):
-                        self.assertEqual(grouped[key], report[key])
-                    bundle = rule_reading_bundle(root, grouped)
-                    route = grouped["rule_receipt"]["reading_route"]
-                    self.assertEqual(bundle["text_characters"], route["before_edit_characters"])
-                    self.assertEqual(bundle["text_utf8_bytes"], route["before_edit_utf8_bytes"])
-                    retained = {"schema_version": 1, "same_active_context": True,
-                                "documents": [{"path": row["path"], "sha256": row["sha256"],
-                                               "ranges": [part["lines"] for part in row["ranges"]]}
-                                              for row in bundle["documents"]]}
-                    repeat = rule_reading_bundle(root, grouped, retained)
-                    self.assertEqual(repeat["text_characters"], 0)
-                    self.assertEqual(repeat["declared_retained_lines"], bundle["required_lines"])
-                    print("BUNDLE_READING_SCENARIO " + json.dumps({
-                        "exact_sha": grouped["exact_sha"], "scenario": name,
-                        "first_text_chars": bundle["text_characters"],
-                        "bundle_json_chars": len(json.dumps(bundle, ensure_ascii=False,
-                                                           separators=(",", ":")) + "\n"),
-                        "required_lines": bundle["required_lines"],
-                        "repeat_text_chars_if_all_retained": repeat["text_characters"],
-                        "provider_read": "NOT_VERIFIED",
-                    }, ensure_ascii=False, separators=(",", ":")))
-                    grouped_view = compact_agent_plan(grouped)
-                    grouped_legacy = compact_agent_plan(grouped, startup_tables=False)
-                    self.assertLess(len(json.dumps(grouped_view)), len(json.dumps(grouped_legacy)))
-                    print("GROUPED_READING_SCENARIO " + json.dumps({
-                        "exact_sha": grouped["exact_sha"], "scenario": name,
-                        "legacy_compact_chars": len(json.dumps(grouped_legacy, ensure_ascii=False,
-                                                              separators=(",", ":")) + "\n"),
-                        "startup_compact_chars": len(json.dumps(grouped_view, ensure_ascii=False,
-                                                               separators=(",", ":")) + "\n"),
-                        "provider_tokens": "NOT_MEASURED",
-                    }, ensure_ascii=False, separators=(",", ":")))
-                self.assertIn(report["status"], ("READY", "REVIEW", "BLOCKED"))
-                self.assertIn("rule_receipt", report, report.get("reason"))
+                                       max_tests=8, timeout_seconds=90, startup=True,
+                                       quality="best", received_rules=None, include_rules=True)
+                # One actual plan per scenario. Project views of that same plan.
+                grouped = atlas_doctor.command_agent(root, args)
+                self.assertIn(grouped["status"], ("READY", "REVIEW", "BLOCKED"))
+                self.assertIn("rule_receipt", grouped, grouped.get("reason"))
+                self.assertEqual(grouped["startup_preflight"]["status"], "PASS")
+                self.assertEqual(grouped["startup_preflight"]["work_card"]["selected_quality"], "best")
+                report = {key: value for key, value in grouped.items()
+                          if key not in {"startup_preflight", "reading_bundle"}}
                 receipt = report["rule_receipt"]
                 self.assertEqual(receipt["status"], "LOCATED")
                 route = receipt["reading_route"]
@@ -792,11 +766,48 @@ class RealReadingScenarioTests(unittest.TestCase):
                 self.assertFalse(report["certification"]["full_certified"])
                 if report["status"] != "READY" or structural:
                     self.assertEqual(route["status"], "FULL")
+                    self.assertNotIn("reading_bundle", grouped)
                 if name == "unknown":
                     self.assertNotEqual(report["status"], "READY")
                 self.assertLessEqual(route["before_edit_utf8_bytes"], route["full_utf8_bytes"])
-                # Report only measured serialization + scheduled text, never
-                # provider injection, actual reads, model tokens or validation.
+                grouped_plan = {key: value for key, value in grouped.items()
+                                if key != "reading_bundle"}
+                startup_view = compact_agent_plan(grouped_plan)
+                startup_legacy = compact_agent_plan(grouped_plan, startup_tables=False)
+                for key in ("status", "exit_code", "edit_contract", "selected_checks",
+                            "rule_receipt", "certification", "startup_preflight"):
+                    self.assertEqual(startup_view[key], grouped_plan[key])
+                workflow = dict(startup_view["ai_tool_workflow"])
+                recommendations = workflow.get("oss_recommendations")
+                if isinstance(recommendations, dict):
+                    workflow["oss_recommendations"] = [
+                        dict(zip(recommendations["columns"], row, strict=True))
+                        for row in recommendations["rows"]]
+                self.assertEqual(workflow, grouped_plan["ai_tool_workflow"])
+                if report["status"] == "READY":
+                    bundle = grouped["reading_bundle"]
+                    self.assertEqual(bundle["text_characters"], route["before_edit_characters"])
+                    self.assertEqual(bundle["text_utf8_bytes"], route["before_edit_utf8_bytes"])
+                    retained = {"schema_version": 1, "same_active_context": True,
+                                "documents": [{"path": row["path"], "sha256": row["sha256"],
+                                               "ranges": [part["lines"] for part in row["ranges"]]}
+                                              for row in bundle["documents"]]}
+                    repeat = rule_reading_bundle(root, grouped_plan, retained)
+                    self.assertEqual(repeat["text_characters"], 0)
+                    self.assertEqual(repeat["declared_retained_lines"], bundle["required_lines"])
+                    rendered = render_rule_reading_bundle(bundle)
+                    print("GROUPED_READING_SCENARIO " + json.dumps({
+                        "exact_sha": grouped["exact_sha"], "scenario": name,
+                        "legacy_compact_chars": size(startup_legacy),
+                        "startup_compact_chars": size(startup_view),
+                        "first_text_chars": bundle["text_characters"],
+                        "bundle_json_chars": size(bundle),
+                        "bundle_text_transport_chars": len(rendered),
+                        "cold_plan_plus_text_transport_chars": size(startup_view) + len(rendered),
+                        "required_lines": bundle["required_lines"],
+                        "repeat_text_chars_if_all_retained": repeat["text_characters"],
+                        "provider_read": "NOT_VERIFIED",
+                    }, ensure_ascii=False, separators=(",", ":")))
                 print("READING_SCENARIO " + json.dumps({
                     "name": name, "exact_sha": report.get("exact_sha"),
                     "dirty": report.get("worktree", {}).get("dirty"),
@@ -807,7 +818,7 @@ class RealReadingScenarioTests(unittest.TestCase):
                     "rule_chars_full": route["full_characters"],
                     "rule_chars_before_edit": route["before_edit_characters"],
                     "json_chars_full": len(json.dumps(report, ensure_ascii=False, indent=2) + "\n"),
-                    "json_chars_compact": len(json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"),
+                    "json_chars_compact": size(view),
                     "provider_tokens": "NOT_MEASURED",
                 }, ensure_ascii=False, separators=(",", ":")))
 

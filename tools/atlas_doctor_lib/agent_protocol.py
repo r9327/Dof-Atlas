@@ -618,6 +618,22 @@ def rule_reading_bundle(root: Path, report: dict[str, Any], retained: object = N
             "rule": "Read every provided range in full; retained ranges must still be available verbatim. Deferred rules remain required before their action or behavior changes."}
 
 
+def render_rule_reading_bundle(bundle: dict[str, Any]) -> str:
+    """Human/agent text projection of the same verified bundle; no new authority."""
+    if bundle.get("status") != "EXACT_TEXT_NOT_READ_PROOF":
+        raise ValueError("Verified text bundle required")
+    parts = [f"Atlas exact rule bundle — {bundle['exact_sha']}\n",
+             bundle["rule"] + "\n"]
+    for document in bundle["documents"]:
+        parts.append(f"\n--- {document['path']} SHA256 {document['sha256']} ---\n")
+        for region in document["ranges"]:
+            first, last = region["lines"]
+            parts.append(f"\n[Source lines {first}-{last}]\n")
+            parts.append(region["text"])
+            parts.append("\n")
+    return "".join(parts)
+
+
 def _rule_receipt(root: Path, rules: Iterable[str], plan: dict[str, Any]) -> dict[str, Any]:
     """Measure the selected local contracts without embedding them in the plan."""
     root = root.resolve()
