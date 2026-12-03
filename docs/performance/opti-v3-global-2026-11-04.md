@@ -119,10 +119,21 @@ Deux tâches représentatives (bug + petite feature, scopes distincts, mêmes cr
 
 Ces objectifs de méthode sont mesurés sur les deux tâches et réévalués en C12, sans créer un nouveau gate ou baisser la note de certification produit par calcul arbitraire. Si une cible est manquée, documenter cause et correctif proportionné ; pas de chiffres inventés. Le taux de livraison est fondé sur exigences réellement vérifiées, pas nombre de commits/documents. 100 % développement, validation ciblée et certification native sont trois états distincts.
 
-### Checkpoint initial
-- B1/C01 : PENDING — synchronisation et dépendances non intégrées à ce snapshot ; C04 PARTIAL historique à requalifier.
-- Prochaine action autorisée : vérifier la fusion et la recette #437/#438 et la disposition des autres PR, puis préflight C01 au main intégré. Pas de runtime V3 avant ce jalon.
-- Cette révision est documentaire : Doctor/Graphify/tests Windows non exécutés ; aucune exigence OPTV déclarée DONE par le plan.
+### Préflight C01 du 3 décembre 2026
+
+- #437 et #438 sont fusionnées. Le candidat de réconciliation
+  `dd63fad48c2aec67538ac2b036c3dc39cc62b300` avait 29 commits d'avance et
+  aucun retard sur `b83eeb8144311d35d88c78122bd27c7e3b4b1462`.
+  L'index IA, Doctor ciblé et Atlas Integrity FAST passent au SHA du
+  candidat. Les contrats mémoire et préchargement totalisent 18 tests réussis.
+- #448, #363 et #431 sont encore ouvertes. Relever leur disposition au
+  démarrage de C01 sur le main intégré. Garder la continuité d'exécution de
+  #438 et le routage de #448 comme leurs propriétaires respectifs.
+- Le poste Windows local a permis la vérification des contrats Python.
+  La qualification du poste modeste, l'EXE installé, la charge de jeu native,
+  les jeux de données appariés et les répétitions froid/chaud restent à
+  établir selon le protocole C01 ci-dessus. La baseline de performance reste
+  `NOT_RUN`. C04 reste partiel et aucun budget n'est déclaré atteint.
 
 ---
 
