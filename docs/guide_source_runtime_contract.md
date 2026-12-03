@@ -6,7 +6,15 @@ runtime boundary for the eventual one-by-one certified import.
 
 ## Priorité des décisions actuelles
 
-Voir le [plan de clôture canonique](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--1er-décembre-2026) et le contrat #361. Les sections historiques relatives au calculateur/mini-icône Zaap décrivent l'ancienne implémentation : **GIMP-019 du 30/11 les remplace** ; après confirmation du /travel natif sur la version cible, supprimer le code Guides redondant, conserver la copie classique et les consommateurs indépendants. Aucun nouveau développement du calculateur avant cette confirmation. Les benchmarks chiffrés appartiennent à #367 ; #363 garde les preuves fonctionnelles du chargement différé, de la libération Home, de la non-régression et la recette native. Le diagnostic live historique n'autorise ni nouvelle collecte réelle avant qualification Phase 0 ni activation.
+Le [plan de clôture](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--3-décembre-2026)
+applique la décision du 3 décembre. La PR #363 couvre la qualification du
+socle puis le seul pilote Cawotte. Les preuves fonctionnelles de chargement
+différé, de libération au retour à l'accueil et de non-régression font partie
+de la qualification. Les mesures RAM/latence relèvent de #367/#366. Les 94
+autres guides seront traités un par un après fusion.
+[Contrat #361](https://github.com/r9327/Dof-Atlas/issues/361),
+[recette #362](https://github.com/r9327/Dof-Atlas/issues/362),
+[suivi #451](https://github.com/r9327/Dof-Atlas/issues/451).
 
 ## Ownership and memory
 
@@ -321,17 +329,22 @@ Qt proof is final Guide certification.
 
 ## Pilot and scaling gates
 
-1. Qualify the production certificate registry, independent witness and
-   composition wiring using the existing lazy package loader and Home
-   metadata catalogue; no global startup hydration.
+1. Qualify registry loading, independent witness checks and composition on
+   fixtures through the existing lazy package loader and Home metadata
+   catalogue. Test loading a single route on demand and releasing it at Home.
 2. Validate the source reader with one **fictional** projected route, including
-   team validation/undo, prerequisites, and disabled authorization.
-3. Only when the entire toolchain is ready, take one small real pilot guide
-   (Cawotte or Dokoko), compare authored actions and displayed Guide against
-   the source line-by-line, and refine the independent certificate until it
-   verifies the actual in-app content at 100%.
-4. Import each remaining authorized route **one by one**. No next guide until
-   extraction, projection, display and per-guide certification are all 100%.
+   team validation/undo, prerequisites, and disabled authorization. Record
+   the synthetic Windows Qt evidence as `phase0.windows_qt`.
+3. After Phase 0 and independent proof of rights and reference, qualify
+   Cawotte with complete Windows/DOFUS acceptance and an independent review
+   of every step and action. Dokoko is the fallback only if Cawotte is
+   genuinely unavailable. Keep inventory, before, after, delta and hashes
+   together in one report for the pilot.
+4. After the pilot is certified and #363 merges, qualify the remaining 94
+   guides one by one in #451. Compare each guide exhaustively and test its
+   own rules and interactions on Windows/DOFUS. Reuse shared qualification
+   with verified component identity, dependencies, environment and scope.
+   Requalify affected components and consumers when those inputs change.
 5. Preserve the two optimized existing routes and prove lazy loading on the
    exact #363 SHA: no route hydration at Home, one selected route loaded,
    release on return Home, and no regression of existing routes. The trusted
@@ -342,43 +355,19 @@ Qt proof is final Guide certification.
    PASS. All independent source, Doctor, Graphify, Windows/DOFUS and
    per-guide functional proofs remain mandatory.
 
-## P0 GIMP-019 — coordinate copy versus opt-in Zaap
+## P0 GIMP-019 — copy coordinates to the clipboard
 
-The existing calculator and explicit shortcut remain frozen while the native
-DOFUS recipe in [#362](https://github.com/r9327/Dof-Atlas/issues/362) is pending.
+Clicking a valid `[x,y]` coordinate in the shared Guide reader copies exactly
+`/travel x,y`. Invalid coordinates are refused. Copying produces no game
+dispatch or macro. Remove the Guide-only Zaap calculator, cost and eligibility
+checks, route planning, shortcut and provider wiring. Organizer, map, favorites
+and step ordering keep their own behavior.
 
-The shared Guide row has two independent actions. Clicking the bold `[x,y]`
-always copies `/travel x,y` to the clipboard, whether or not Organizer's
-travel callback is configured. It must never dispatch the character macro.
-
-A compact cached local Zaap pictogram sits beside the displayed coordinate.
-Only that icon tries an optimized route. On click, the shared UI asks the
-trusted current Guide service for an optional
-`plan_verified_zaap_travel((x, y), selected_character_keys)`. The result
-must be the existing `GuideTravelPlan` with `ZAAP_THEN_TRAVEL`, an exact
-matching destination, and exactly the connected selected characters. The
-existing two-command Travel macro callback is invoked **only** when those
-conditions hold. Missing route evidence, unavailable planner, unconnected
-participants, a non-Zaap/direct plan or mismatched destination always
-copies the classical `/travel x,y` instead; no fictitious Zaap is chosen.
-
-The plan provider is an **optional, explicitly trusted composition input**.
-It must be a `VerifiedZaapTravelPlanner`, backed by separate providers for
-verified participant snapshots and `VerifiedZaapRoute` snapshots. Both
-snapshots are bounded and read twice around the canonical planning decision;
-identity, world, position, destination, eligibility or evidence changes fail
-closed. No callable supplied directly by Guide content is accepted. This PR
-does not populate a live registry: do not treat the Qt icon or a synthetic
-provider as proof that an optimized route can be used in production.
-Route planning is on-demand at click time and is never run while rendering
-the Guide. The original optimized guides retain their shared renderer.
-
-Focused contract tests:
-`tests.test_guide_manual_selected_validation.ImportedSourceSharedManualUiTests`
-(clipboard-only classic click, independent icon/fallback, verified synthetic
-`GuideTravelPlan`, no planning during render). Run with Doctor
-`agent plan/check/validate` and include Windows/DOFUS interaction proof
-before marking GIMP-019 PASS. Status until then: **PENDING / NOT_RUN**.
+Exercise the shared reader on fixtures and in the final Windows/DOFUS recipe.
+Verify exact clipboard content, invalid input, absence of dispatch, keyboard
+focus, accessibility and parity across the two optimized guides. Travel
+choices belong to the player and DOFUS. GIMP-019 covers the Guide interaction
+and its regression checks. [Recette #362](https://github.com/r9327/Dof-Atlas/issues/362).
 
 ## Shared UI / Dev UI styling and bounded reader lifetime
 
@@ -562,31 +551,6 @@ certifié et n'active aucun guide. Les politiques de prérequis spécifiques,
 leurs sources de vérité, et leur recette Windows/DOFUS restent à
 implémenter et qualifier guide par guide. Des fixtures fictives
 vérifient le raccordement et l'isolation par personnage.
-
-### Zaap — raccordement du service importé sans trajet inventé
-
-`GuideTrustedSourcePackage.factories(..., zaap_planners={guide_id: planner})`
-accepte désormais uniquement une instance `VerifiedZaapTravelPlanner`
-provenant de la composition de confiance, pas un callback arbitraire ni le
-contenu source. L'adaptateur réutilise la sélection Zaap du
-`GuideRoutePlanner`, borne les participants/routes et relit deux fois les
-snapshots vérifiés autour du calcul. Le service importé expose
-`plan_verified_zaap_travel(destination, participant_keys)`, appelé **au clic
-sur l'icône Zaap** par le lecteur partagé. Il demande le plan au fournisseur
-et revérifie l'attestation indépendante avant et après l'appel. Absence,
-exception, révocation ou fermeture du guide : retour `None` et repli
-existant sur la copie de `/travel`. Le lecteur partagé garde l'autorité
-de vérifier `GuideTravelPlan`, la destination, le mode Zaap et l'équipe
-connectée avant toute commande.
-
-Chaque `VerifiedZaapRoute` porte en plus une décision `beneficial` booléenne
-explicite. Une route absente, inéligible ou marquée non rentable est ignorée :
-le lecteur conserve alors son repli `/travel x,y` sans choisir de Zaap.
-
-La fabrique ne constitue **pas** la base de Zaaps vérifiés ; aucun trajet
-réel n'est inscrit, ni aucune macro déclenchée sans clic explicite. La base
-live et la recette Windows/DOFUS demeurent séparées du contrat de code ; les
-tests de Phase 0 ne fournissent que des routes fictives.
 
 ## Préparation transactionnelle d’un paquet par guide (GIMP-004, Phase 0)
 

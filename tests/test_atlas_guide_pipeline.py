@@ -168,7 +168,8 @@ class PipelineSyntheticTests(unittest.TestCase):
         )
         from tools.atlas_guide_package_publisher import (
             prepare_attested_guide_package, install_attested_guide_package,
-            selected_installed_guide_package, rollback_installed_guide_package,
+            open_selected_guide_package, selected_installed_guide_package,
+            rollback_installed_guide_package,
         )
         staged = self._run()
         route_id = f"source_guide:{PILOT}"
@@ -216,13 +217,17 @@ class PipelineSyntheticTests(unittest.TestCase):
                 },
             }],
         }, sort_keys=True).encode("utf-8")
-        loader = GuideTrustedSourcePackage.from_pinned_registry(
-            install_root / "generations" / package_digest, registry,
-            expected_registry_sha256=hashlib.sha256(registry).hexdigest(),
-            build_head_sha=HEAD, witness=witness,
-        )
+        registry_sha = hashlib.sha256(registry).hexdigest()
         progress = GuideProgressService(root / "progress.json")
-        with patch.object(loader, "load_route", side_effect=AssertionError("eager route load")):
+        with patch.object(
+            GuideTrustedSourcePackage, "load_route",
+            side_effect=AssertionError("eager route load"),
+        ):
+            loader = open_selected_guide_package(
+                install_root=install_root, registry=registry,
+                expected_registry_sha256=registry_sha,
+                build_head_sha=HEAD, witness=witness,
+            )
             arguments = loader.encyclopedia_arguments(
                 SimpleNamespace(), SimpleNamespace(), progress,
             )
@@ -246,11 +251,10 @@ class PipelineSyntheticTests(unittest.TestCase):
         self.assertFalse((root / "progress.json").exists())
         with self.assertRaises(GuidePackageBlocked):
             factory()
-        service.retire()
-        # The offline rollback transaction still requires an independent
-        # valid witness for the selected generation.
         approved = True
-        self.assertFalse(service.can_write_progress())
+        service = factory()
+        service.set_authorization_guard(arguments["imported_source_authorizer"])
+        self.assertTrue(service.can_write_progress())
         restored = rollback_installed_guide_package(
             install_root=install_root, expected_selected=package_digest,
             build_head_sha=HEAD, witness=witness,
@@ -261,11 +265,12 @@ class PipelineSyntheticTests(unittest.TestCase):
             install_root=install_root, build_head_sha=HEAD, witness=witness,
         )["status"], "NO_PACKAGE_INSTALLED")
         self.assertEqual(selected_candidate(self.folder), staged["candidate_sha256"])
-        # The composition owner withdraws approval after rollback. The
-        # immutable generation may remain on disk, but cannot authorize a
-        # reader without that separate live witness.
-        approved = False
+        # Rollback removes the selection even when the certificate and
+        # copies of the previous generation remain valid.
+        self.assertTrue(witness(*expected))
         self.assertEqual(arguments["imported_source_catalog_provider"](), ())
+        self.assertFalse(service.can_write_progress())
+        service.set_page_checked("character:1", service.cards[0], 0, True)
         with self.assertRaises(GuidePackageBlocked):
             factory()
         self.assertFalse((root / "progress.json").exists())
@@ -590,7 +595,7 @@ class PipelineSyntheticTests(unittest.TestCase):
     def test_witness_cannot_revoke_prior_phase0_receipt(self):
         request = synthetic_plan()
         def mutating_host(name, digest, head, source):
-            if name == "phase0.windows_dofus":
+            if name == "phase0.windows_qt":
                 request["phase0"]["doctor"]["status"] = "BLOCKED"
             return fake_trusted_host(name, digest, head, source)
         with self.assertRaisesRegex(GuidePipelineBlocked, "sequencing plan changed"):

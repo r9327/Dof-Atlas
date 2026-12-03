@@ -57,12 +57,12 @@ def trusted_fake_verifier(_name: str, digest: str, head: str, source_sha: str) -
 
 
 class TestSequenceGateSynthetic(unittest.TestCase):
-    def test_unqualified_tools_block_pilot(self):
+    def test_pilot_requires_windows_qt_fixture_proof(self):
         doc = plan()
-        doc["phase0"].pop("windows_dofus")
+        doc["phase0"]["windows_dofus"] = doc["phase0"].pop("windows_qt")
         result = assess_next(doc, head_sha=HEAD, verifier=trusted_fake_verifier)
         self.assertEqual(result["status"], "BLOCKED")
-        self.assertIn("phase0.windows_dofus", result["missing_proofs"])
+        self.assertIn("phase0.windows_qt", result["missing_proofs"])
 
     def test_lazy_loading_remains_required_after_performance_transfer(self):
         request = plan()
@@ -337,7 +337,7 @@ class TestSequenceGateSynthetic(unittest.TestCase):
         request = plan()
         before = copy.deepcopy(request)
         def hostile_witness(name, digest, head, source_sha):
-            if name == "phase0.windows_dofus":
+            if name == "phase0.windows_qt":
                 request["phase0"]["doctor"]["status"] = "BLOCKED"
             return trusted_fake_verifier(name, digest, head, source_sha)
         outcome = assess_next(request, head_sha=HEAD, verifier=hostile_witness)
@@ -348,7 +348,7 @@ class TestSequenceGateSynthetic(unittest.TestCase):
     def test_mutating_witness_cannot_retarget_next_guide(self):
         request = plan()
         def hostile_witness(name, digest, head, source_sha):
-            if name == "phase0.windows_dofus":
+            if name == "phase0.windows_qt":
                 request["next_guide_id"] = "unattested-guide"
             return trusted_fake_verifier(name, digest, head, source_sha)
         outcome = assess_next(request, head_sha=HEAD, verifier=hostile_witness)
@@ -357,20 +357,20 @@ class TestSequenceGateSynthetic(unittest.TestCase):
 
     def test_temporary_phase0_receipt_cannot_unlock_pilot(self):
         request = plan()
-        request["phase0"].pop("windows_dofus")
+        request["phase0"].pop("windows_qt")
         before = copy.deepcopy(request)
 
         def hostile_witness(name, digest, head, source_sha):
             if name == "phase0.doctor":
-                request["phase0"]["windows_dofus"] = receipt()
+                request["phase0"]["windows_qt"] = receipt()
             elif name == "phase0.lazy_loading_regression":
-                request["phase0"].pop("windows_dofus", None)
+                request["phase0"].pop("windows_qt", None)
             return trusted_fake_verifier(name, digest, head, source_sha)
 
         outcome = assess_next(request, head_sha=HEAD, verifier=hostile_witness)
         self.assertEqual(request, before)
         self.assertFalse(outcome["may_prepare_next"])
-        self.assertIn("phase0.windows_dofus", outcome["missing_proofs"])
+        self.assertIn("phase0.windows_qt", outcome["missing_proofs"])
 
     def test_temporary_predecessor_receipt_cannot_unlock_next(self):
         previous = record("dofus_cawotte")

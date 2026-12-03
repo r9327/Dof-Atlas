@@ -19,7 +19,14 @@ working_set:
   - tests/test_guide_route_naming.py
   - tests/test_guide_team_route_order.py
   - tests/test_guide_ganymede_continuous_plan.py
+  - tests/test_guide_ganymede_travel_review.py
+  - app/modules/encyclopedia/services/guide_ganymede_travel_review.py
+  - app/modules/encyclopedia/services/guide_ganymede_start_review.py
+  - app/modules/encyclopedia/services/guide_ganymede_continuous_plan.py
   - tests/test_guide_ultime_route_sheet_ui.py
+  - tests/test_guide_ultime_walkthrough.py
+  - tests/test_guide_participant_service.py
+  - app/services/guide_participant_service.py
   - app/modules/encyclopedia/views/guides_view.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
   - app/modules/encyclopedia/views/guide_ultime_generated_view.py

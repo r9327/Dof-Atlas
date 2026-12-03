@@ -8,11 +8,24 @@ Its code and documentation diff was checked against the clean #363 candidate;
 shared CI ownership rules from Organizer and Guides were reconciled.
 PR #363 remains Draft. No real guide route is staged, activated, or certified.
 
-## Plan actif de clôture — 1er décembre 2026
+## Plan actif de clôture — 3 décembre 2026
 
-**Source contractuelle : [#361](https://github.com/r9327/Dof-Atlas/issues/361), recette [#362](https://github.com/r9327/Dof-Atlas/issues/362).** Ce plan organise le travail restant, sans ajouter de moteur, d'exigence, de report ou de certification. Les 19 IDs GIMP restent intacts. Les descriptions et décisions historiques ci-dessous et dans le [journal archivé](archive/pr-363-history-2026-12-01.md) sont des références, pas une file de tâches à rejouer. En cas de divergence, appliquer le contrat #361 et les décisions les plus récentes, notamment le transfert des benchmarks et GIMP-019 du 30/11. L'architecture #365 déjà intégrée reste propriétaire du socle partagé ; aucun code #337, renderer, importateur, registre ou cache concurrent.
+Le contrat du 3 décembre conserve les 19 IDs GIMP. #363 qualifie le socle
+partagé et livre le pilote Cawotte certifié. Les 94 autres guides relèvent
+de #451 après fusion. Le journal archivé conserve les décisions et résultats
+antérieurs à leurs SHA d'origine.
+[Contrat #361](https://github.com/r9327/Dof-Atlas/issues/361),
+[recette #362](https://github.com/r9327/Dof-Atlas/issues/362),
+[suivi #451](https://github.com/r9327/Dof-Atlas/issues/451),
+[journal archivé](archive/pr-363-history-2026-12-01.md).
 
-### Snapshot de départ et preuves
+Réutiliser le manifeste canonique, le registre révocable, le vérificateur
+indépendant, l'extracteur, le comparateur, le publieur transactionnel, le
+lecteur et le modèle communs. La progression utilise le service canonique
+par `character:<id_dofus>`. Les règles propres à chaque guide s'appuient sur
+les IDs Dofus et les services Atlas pour leur validation.
+
+### Preuves historiques
 - HEAD de développement `9069b7efc3c55a169d346f113e59981ee8d5d43f`, main `c14b0406e2243079768ed57c050a83b83869c5ff` : 473 commits devant, 0 derrière, 81 fichiers, mergeable mais Draft. Recalculer au démarrage/reprise ; si main bouge, vérifier les chevauchements et intégrer sans force-push ni réécriture, seulement quand nécessaire.
 - Rapport machine existant à `54eb217b398eecf70c536639506cdccecb135fb0` : 15 DONE techniques, GIMP-016/019 PENDING, GIMP-007/017 DEFERRED vers #362. **Rapport historique, non qualifié au nouveau HEAD.** Revalider la portée des preuves affectées, ne pas promouvoir les statuts ni déplacer le SHA sans preuve. 15/19 ne vaut pas avancement du développement à 79 % ni 15 guides certifiés.
 - Phase 0 [46486085629](https://github.com/r9327/Dof-Atlas/actions/runs/46486085629) SUCCESS (stdlib Linux, Qt Windows synthétique) ; [Focused Windows](https://github.com/r9327/Dof-Atlas/actions/runs/46486085861), [Qt shell screenshot](https://github.com/r9327/Dof-Atlas/actions/runs/46486085739), [Scoped feedback](https://github.com/r9327/Dof-Atlas/actions/runs/46486085712) et [Targeted contracts](https://github.com/r9327/Dof-Atlas/actions/runs/46486085662) SUCCESS au HEAD de développement ci-dessus. Delivery Guard [46486085796](https://github.com/r9327/Dof-Atlas/actions/runs/46486085796) régression SUCCESS, contrat SKIPPED ; [Phase Certification](https://github.com/r9327/Dof-Atlas/actions/runs/46486086186) SKIPPED. Aucune certification native ou finale.
@@ -22,12 +35,17 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
 | Bloc | Priorité / exigences existantes | Travail restant et condition de sortie |
 | --- | --- | --- |
 | B1 — Extraction, entités, fidélité | P0 ; 001/003/005/008/009/013/016 | Reprendre le lot entités et classement au HEAD réel, pas une réécriture : type+ID, liens/métadonnées puis nom exact unique, boss confirmé par référentiel, homonymes et IDs non résolus fail-closed. Préparation/items/kamas/quantités sans double comptage, prérequis réels, récompenses, actions/PNJ/combats/objets en cours de route. Conserver texte, ordre, choix et notes ; ne pas déplacer des actions vers des panneaux statiques ni inventer de quantité. Vérifier les cas FR/EN, checklist mixte, notes optionnelles et liens réels via fixtures ; compléter seulement les trous d'extraction/projection/comparaison prouvés. Sortie : tests ciblés positifs/négatifs, couverture de capacité 95/7705 synthétique, inventaire exhaustif et zéro anomalie bloquante connue dans le périmètre synthétique. |
-| B2 — Lecteur universel et déplacements | P0 ; 012/013/014/015/016/019 | Requalifier raccordement #365, header partagé, progression globale et personnage, préparation/sommaire, une fiche source visible à la fois, navigation, couleurs/copies/liens, récompenses et prérequis dans les panneaux dédiés, pas de barre Route obsolète, conservation des deux guides optimisés. Vérifier l'absence de doublons et de code mort (Graphify exact-SHA avant structure). GIMP-019 prévoit uniquement la copie de `/travel x,y` au clic sur les coordonnées. Le calculateur, son raccourci explicite et son mode de trajet sont gelés dans leur état antérieur au retrait. Leur suppression reste conditionnée à la confirmation native de #362. Sortie : tests Qt/contrats ciblés, capture sur fixtures si nécessaire, parité des deux guides optimisés, aucune référence orpheline. |
-| B3 — Chaîne de confiance et livraison | P0 ; 002/004/005/006/008/009/010/011/014/015/016/018 | Compléter uniquement les lacunes du pipeline existant : vérificateur indépendant de droits/référence, registre/autorité de production et injection réelle révocable, évaluateurs métier par guide, candidat → publication transactionnelle inactive → lecture autorisée, contrôle intégrité/rollback/reprise, refus des attestations fausses ou périmées, aucun contournement de séquence ni modification des sauvegardes. Démontrer chaîne complète et révocation sur fixtures, isolation par character:<id_dofus> et ID stable, catalogue métadonnées sans hydratation, une route au clic puis libération Home. Les tests existants de transaction et release ne sont pas à réécrire. Sortie : preuves indépendantes du chargement différé et des contrôles de confiance, aucune activation réelle en Phase 0 ; si l'autorité manque, signaler le bloqueur, ne pas fabriquer de droits. |
-| B4 — Clôture technique Phase 0 | P0 ; 001–019 selon preuves applicables, 016/019 bloquants | Une fois B1–B3 terminés : inventaire des classes/UI, tests réellement exécutés, preuve fonctionnelle phase0.lazy_loading_regression, Doctor plan/check/validate, Graphify exact-SHA, recette Phase 0 Windows/DOFUS sur fixtures selon #361/#362, non-régression des guides optimisés. Auditer chaque commit contre son parent (réutiliser les revues historiques uniquement si SHA/périmètre et preuve vérifiables ; compléter toutes les lacunes, y compris intégration des merges) puis audit global du diff. Requalifier rapport exact-SHA, conserver 19 IDs et preuves manuelles séparées ; Ready puis une seule certification finale requise, retour Draft et ciblage de l'échec si nécessaire. Aucune FULL répétée, aucun benchmark RAM/latence supplémentaire (#367). Ne pas déclarer GIMP-016 DONE si une preuve obligatoire manque. |
-| B5 — Pilote et déploiement séquentiel | Après qualification Phase 0 ; 007/017/018 et 002/004/010 | Respecter le suivi manuel existant #362, les décisions de livraison et les verrous #361 : source autorisée, référence indépendante, Cawotte seul (Dokoko uniquement si Cawotte réellement inaccessible), comparaison complète AVANT/APRÈS/delta et recette Windows/DOFUS indépendante. Si échec, corriger la cause et refaire le même pilote entièrement. Chaque guide suivant, un à la fois après certification intégrale du précédent et de ses classes UI ; jamais pré-import groupé ni 95/95 par extrapolation. Aucune nouvelle autorisation de report/activation/fusion par ce plan ; si les conditions de clôture de la PR et de la recette divergent, conserver le blocage et faire expliciter la disposition contractuelle, pas un faux DONE. |
+| B2 — Lecteur universel et coordonnées | P0 ; 012/013/014/015/016/019 | Supprimer le calculateur Zaap propre aux Guides et ses raccords. Un clic sur une coordonnée valide copie exactement `/travel x,y`, les coordonnées invalides sont refusées et le lecteur ne déclenche aucune commande ou macro. Vérifier avec Graphify et les consommateurs que l'ordre des étapes, Organizer, la carte et les favoris gardent leurs fonctionnalités. Qualifier les interactions affectées du lecteur partagé et la parité des deux guides optimisés selon #362. |
+| B3 — Chaîne de confiance et livraison | P0 ; 002/004/005/006/008/009/010/011/014/015/016/018 | Compléter les lacunes démontrées du pipeline de confiance, du registre révocable et des validations métier. Exercer sur fixtures la chaîne candidat → publication transactionnelle inactive → lecture autorisée, l'intégrité, le rollback, la reprise, le refus des attestations fausses ou périmées et la révocation. Vérifier les identités stables et l'isolation par `character:<id_dofus>`, le catalogue de métadonnées, le chargement d'une seule route au clic et sa libération au retour à l'accueil. Les droits, la référence et l'autorité de production du pilote doivent être établis indépendamment avant B5. |
+| B4 — Qualification du socle | P0 ; 001–019 selon preuves applicables, 016/019 bloquants | Qualifier le socle une fois par version sur fixtures, avec Qt Windows, parité des guides optimisés, témoin `phase0.lazy_loading_regression`, Doctor et Graphify selon les règles du dépôt. Relier au SHA livré les preuves réutilisées si identité, dépendances, règles, environnement et portée sont vérifiés. Requalifier les composants et consommateurs affectés. Réutiliser les audits de commits vérifiables et compléter les lacunes selon les règles du dépôt, puis auditer le diff intégré avec `main` et les zones à risque, merges compris. |
+| B5 — Pilote unique | Après B4 et preuves de droits et de référence ; 007/017 et 002/004/010 | Certifier Cawotte avec une source autorisée, une référence indépendante, un rapport complet AVANT/APRÈS/delta et une recette Windows/DOFUS exhaustive et indépendante. Dokoko est le seul repli si Cawotte est réellement inaccessible. Si un écart subsiste, corriger sa cause, requalifier les impacts et contrôler le rapport complet du même pilote. La certification du pilote est obligatoire avant fusion, y compris pour GIMP-007/017 dont les reports sont historiques. |
 
-**Dépendances :** B1 est le premier lot actif ; la confirmation native GIMP-019 et le diagnostic B3 peuvent avancer en parallèle si indépendants. B2 consomme les résultats B1 pour la projection UI ; B3 consomme le modèle qualifié, ne modifie pas en parallèle les mêmes fichiers. B4 attend les trois blocs, B5 attend la qualification intégrale Phase 0 et l'autorisation de source. Les blocs sont des unités de livraison, pas cinq commits ni cinq sessions garanties.
+Commencer par le retrait du calculateur, puis terminer les lacunes concrètes
+de B1–B3. B4 précède le pilote. Après B5, l'audit final et le rapport Delivery
+Guard au SHA exact, passer Ready et exécuter la certification FULL finale
+sur ce SHA. Corriger tout échec avant fusion selon le protocole du dépôt.
+Le suivi séquentiel GIMP-018 continue dans #451 après fusion. Les campagnes
+RAM/latence relèvent de #367/#366.
 
 ### Mode de développement autonome intensif
 - Réutiliser AGENTS.md, AI_ENTRYPOINT.md, DEVELOPMENT_GUARDRAILS, Doctor, Graphify, scopes et ai_context handoff ; #438 porte la continuité globale et #437 la détection de dérive, ne pas dupliquer ces règles/outils ni bloquer le travail indépendant de #363 sur leur fusion. À chaque reprise : HEAD/base/état de travail/run, carte active et fichiers/owners ; lire uniquement le contexte du bloc. Plan Doctor ciblé et Graphify exact-SHA si structurel, résoudre REVIEW/BLOCKED sans contourner les règles.
@@ -42,17 +60,10 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
   entrées des listes de tâches. Une alternative FR/EN non représentable bloque
   l'export et reste lisible dans l'aperçu. Le publieur récupère d'une première
   écriture interrompue avec erreur d'E/S, puis permet une nouvelle installation.
-- **GIMP-019.** Le retrait anticipé ciblait le calculateur des Guides et son
-  raccordement vérifié. La configuration antérieure est restaurée et gelée.
-  Les clics sur les coordonnées copient `/travel x,y`. Le chemin du panneau
-  continu conserve son repli direct et refuse les commandes chaînées.
-- **Recette native — rectification.** La réparation concernait DOFUS
-  Expérimental, pas le client stable Unity 3.7.14.18. Codex a observé en
-  jeu des trajets à pied, dont un départ depuis un Zaap sans kamas, ainsi
-  qu'un trajet vers un Zaap non découvert. Le passage automatique par un
-  Zaap découvert avec solde suffisant reste non démontré. Les quatre cas
-  complets de [#362](https://github.com/r9327/Dof-Atlas/issues/362) restent
-  requis ; aucun dégel du calculateur ni GIMP-019 DONE.
+- **GIMP-019.** Les essais historiques de déplacement ne font plus partie de
+  la qualification. La recette active porte sur la copie des coordonnées,
+  le retrait du calculateur Guides et la non-régression des consommateurs.
+  [Recette #362](https://github.com/r9327/Dof-Atlas/issues/362).
 - **Pilote.** L'entrée Cawotte publique ouvre toujours le parcours historique
   partiel. Le parcours historique de 64 étapes n'atteste pas les objectifs.
   Pour passer à B5, obtenir la qualification Phase 0 et les preuves
@@ -93,9 +104,10 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
   Le diagnostic doctor-lot [47111532264](https://github.com/r9327/Dof-Atlas/actions/runs/47111532264)
   reste BLOCKED par le périmètre autorisé du résolveur de base ; ne pas le
   transformer en PASS de check/validate. Aucun FULL ni certification finale.
-- GIMP-016 et GIMP-019 restent PENDING. Le pilote reste en attente de qualification,
-  de droits et d'une référence indépendante. Les deux reports existants restent
-  suivis dans #362. Les essais synthétiques ne traitent aucun guide réel.
+- GIMP-016 et GIMP-019 restent PENDING. Le pilote attend la qualification,
+  les droits et une référence indépendante. GIMP-007 et GIMP-017 exigent
+  la recette du pilote avant fusion. Les essais synthétiques portent sur des
+  données fictives.
 
 ---
 
@@ -131,7 +143,7 @@ the user is authorized to consult. Do not publish protected source text in logs.
     py -3.13 -m unittest tests.test_atlas_guide_conformity -v
     py -3.13 -m tools.atlas_guide_conformity --reference reference_authorized.json --before before_atlas.json --after after_atlas.json --output-dir artifacts/guide_conformity
 
-## Evidence available and checks still mandatory
+## Historical validation snapshot
 
 **Completed, synthetic-only evidence on previous exact HEAD
 `400c80152917e31be5ee11e0146e1ea36183cf0f`:**
@@ -142,7 +154,7 @@ the user is authorized to consult. Do not publish protected source text in logs.
 - Every subsequent source commit requires its own exact-SHA tests. A PASS
   on an earlier HEAD is **not** automatically a PASS on a later HEAD.
 
-**Still NOT_CERTIFIED / NOT_RUN as applicable:**
+**Recorded as NOT_CERTIFIED / NOT_RUN at that SHA:**
 
 - Rights-cleared real-source extraction, independent verification and complete
   95-guide inventory; no authorized real source has been processed.
@@ -171,9 +183,11 @@ doivent partir d'un checkout complet et propre du **même SHA exact** :
 
 `<base-sha>`, `<guide-id>` et `<head-sha>` doivent être remplacés par les
 valeurs réellement contrôlées. Un dossier de rapports neuf est obligatoire.
-Conserver `before.json`, `after.json`, `before_after.json`, le SHA-256 des trois
-entrées, le SHA Git, les sorties Doctor/Graphify et les liens des jobs CI du
-même SHA. Ne jamais recopier un PASS obtenu sur un HEAD précédent.
+Rassembler dans un rapport logique par guide l'inventaire exhaustif,
+`before.json`, `after.json`, `before_after.json` et les empreintes des entrées.
+Lier les preuves du socle au SHA livré, avec les sorties Doctor/Graphify et
+les liens CI pertinents. Toute preuve réutilisée indique son SHA d'origine
+et les éléments vérifiés qui établissent qu'elle couvre encore le composant.
 
 ### Matrice des preuves obligatoires
 
@@ -184,7 +198,7 @@ même SHA. Ne jamais recopier un PASS obtenu sur un HEAD précédent.
 | AVANT/APRÈS/delta | `tools.atlas_guide_conformity` | statut PASS et zéro anomalie | `BLOCKED` |
 | Projection lecteur commun | adaptateur canonique + tests ciblés | aucune action perdue, dupliquée ou réordonnée | `BLOCKED` |
 | Code et architecture | Doctor + Graphify au SHA exact | PASS sans blocker, graphe de provenance exact | `NOT_RUN` ou `BLOCKED` |
-| UI Qt synthétique | CI Windows au SHA exact | jobs requis PASS, aucun skip présenté comme PASS | `NOT_RUN` |
+| UI Qt synthétique | CI Windows et témoin `phase0.windows_qt` | preuve liée à la qualification du socle au SHA livré | `NOT_RUN` |
 | Windows/DOFUS réel | opérateur humain selon #362 | recette entière signée sur le pilote | `NOT_RUN` |
 | Certificat final | hôte de confiance indépendant | source, code, règles, runtime et guide liés aux SHA exacts | `NOT_CERTIFIED` |
 
@@ -288,9 +302,10 @@ l'hôte indépendant vérifie leurs résultats, pas un simple drapeau JSON.
 Les mesures de RAM, latence, quantiles et budgets sont transférées à
 #367 / #366 et restent non certifiées par #363. Une ancienne preuve
 `memory_benchmark` ne remplace jamais le nouveau témoin.
-Doctor, Graphify, les autres tests, la recette Windows/DOFUS réelle,
-la provenance et la certification indépendante de chaque guide sont
-toujours obligatoires. Aucun guide réel n'est déverrouillé par ce transfert.
+La qualification du socle couvre Doctor, Graphify et Qt sur Windows selon
+la portée affectée. `phase0.windows_qt` atteste les essais Qt sur fixtures.
+La provenance et la recette Windows/DOFUS indépendante restent propres au
+pilote, puis aux guides de #451.
 
 **Phase 0 (en cours) : architecture et outils uniquement.** À ce stade,
 AUCUNE route réelle n'est extraite, prévisualisée, importée, publiée ni certifiée.
@@ -298,12 +313,12 @@ Les fixtures entièrement synthétiques sont permises pour les tests. La mise en
 place de scripts capables de traiter les 95/7705 ne donne aucune permission
 de les exécuter sur des guides réels maintenant.
 
-Avant de toucher au premier vrai guide, certifier **chaque composant concerné** :
+Avant de traiter le premier guide réel, qualifier **le socle partagé** :
 lecteur et cartes `SharedGuideManualView/Card` existants, en-tête commun,
 navigation, couleurs et clics NPC/objets/positions, copie `/travel`,
 préparation/combats, progression et validation par personnage, adaptateur,
 outils de création/import, comparaison et certification, publi­eur atomique,
-régression des deux grands guides, RAM/lazy loading et tests Windows/DOFUS.
+non-régression des deux grands guides, chargement différé et Qt sur Windows.
 Doctor et Graphify doivent fournir des preuves **au SHA exact** ; un
 `NOT_RUN` ou une fonctionnalité uniquement documentée ne vaut pas `PASS`.
 Tous les critères GIMP-001…016 concernés restent bloquants.
@@ -318,22 +333,18 @@ une **contre-comparaison manuelle indépendante** Atlas vs référence,
 choix/dialogues, objets, prérequis, combats, liens, classes UI,
 copie `/travel`, progression, persistance et validation sous Windows/DOFUS.
 
-**Phase 2 : boucle de correction sans changer de guide.** Au moindre écart
-ou contrôle non exécuté, bloquer et améliorer les outils/l'architecture ;
-repasser **toute** la recette sur le même pilote. Le comparateur ne peut
-ni se certifier lui-même ni remplacer l'observation humaine. Seules des
-preuves indépendantes concordantes peuvent autoriser la certification
-à 100 % de ce pilote ; aucun marqueur JSON auto-déclaré n'est suffisant.
+**Phase 2 — Correction sur le même pilote.** Corriger la cause de chaque
+écart, exécuter les contrôles affectés ou encore en attente, puis vérifier
+le rapport complet du même pilote. La certification exige des preuves
+indépendantes concordantes et une recette Windows/DOFUS complète.
 
-**Phase 3 : extraction unitaire seulement.** Après pilote certifié,
-extraire **un** nouveau guide, le rendre dans l'UI commune, comparer toute
-son information à une référence indépendante, vérifier et certifier
-ses classes UI et services utilisés, puis **seulement** commencer le
-suivant. Aucun import en masse, aucune certification automatique des
-autres 94 guides par simple extrapolation. Chaque dossier comporte
-SHA du code, SHA des sources, rapports avant/après/delta, témoins
-Doctor/Graphify/tests, recette réelle Windows/DOFUS, résultat final
-par guide. Si une preuve manque : `NOT_CERTIFIED`.
+**Phase 3 — Les 94 autres guides dans #451 après fusion.** Traiter un guide
+à la fois. Chaque guide exige une comparaison exhaustive, une vérification
+métier indépendante, des contrôles Windows/DOFUS ciblés sur ses règles et
+interactions, et son rapport AVANT/APRÈS/delta lié aux SHA du code et des
+sources. Réutiliser les preuves du socle dont la portée et l'identité sont
+vérifiées. Attendre la certification du guide courant avant de commencer
+le suivant. [Suivi #451](https://github.com/r9327/Dof-Atlas/issues/451).
 
 Le protocole et les critères GIMP-016…018 sont conservés dans
 l'issue #361 ; la recette Windows et le pilote sont détaillés
@@ -364,8 +375,8 @@ indépendante, Atlas avant et après), exactement **un** guide et zéro
 sans activation de route ni modification de la progression.
 
 `tools.atlas_guide_sequence_gate.assess_next` est le seul propriétaire
-de la règle chronologique : Doctor/Graphify/tests/UI/Windows/perf et
-outils d'abord ; **Cawotte seul** comme pilote (Dokoko uniquement si
+de la règle chronologique : qualification du socle et des outils d'abord,
+puis **Cawotte seul** comme pilote (Dokoko uniquement si
 l'indisponibilité de Cawotte est elle-même attestée). Après certification
 intégrale du premier guide, l'autre candidat pilote redevient un guide ordinaire
 non traité ; aucun doublon ni remplacement d'un pilote en échec n'est autorisé.

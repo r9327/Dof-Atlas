@@ -3,6 +3,7 @@ scope: travel
 kind: feature
 working_set:
   - app/macros/travel.py
+  - tests/test_guide_travel_preflight.py
 shared_dependencies:
   - cartography
   - input_hotkeys

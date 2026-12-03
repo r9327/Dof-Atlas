@@ -40,7 +40,9 @@ _GUIDE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\Z")
 _PILOT = "dofus_cawotte"
 _FALLBACK = "dokoko"
 _PHASE0 = (
-    "doctor", "graphify", "unit_tests", "ui_interactions", "windows_dofus",
+    # Qualify the common Qt reader on Windows fixtures before the pilot.
+    # Native Windows/DOFUS gameplay is attested separately for each guide.
+    "doctor", "graphify", "unit_tests", "ui_interactions", "windows_qt",
     # Global RAM/latency campaigns are owned by Opti V3 (#367).
     # Functional lazy loading remains a mandatory exact-SHA witness here.
     "lazy_loading_regression", "importer", "comparator", "candidate_store",

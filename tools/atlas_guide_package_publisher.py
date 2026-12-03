@@ -307,6 +307,53 @@ def selected_installed_guide_package(
     }
 
 
+def open_selected_guide_package(
+    *,
+    install_root: Path,
+    registry: bytes,
+    expected_registry_sha256: str,
+    build_head_sha: str,
+    witness: Witness | None,
+) -> GuideTrustedSourcePackage:
+    """Bind the existing lazy reader to the trusted host's installed selection."""
+    if not callable(witness):
+        raise GuidePackagePublishBlocked("Independent final certificate witness required")
+    root = _managed_install_root(install_root, initialize=False)
+    selected, entry = _read_selection(root)
+    if entry is None or entry.head_sha != build_head_sha:
+        raise GuidePackagePublishBlocked("No installed package for this app HEAD")
+    generation = root / _INSTALL_GENERATIONS / selected
+    lock = root / _INSTALL_LOCK
+    expected_entry = _entry_payload(entry)
+    expected_evidence = (
+        entry.guide_id, entry.sha256, entry.source_sha256, entry.head_sha,
+        entry.certificate_ref,
+    )
+
+    def selection_current() -> bool:
+        return (
+            not (lock.exists() or _redirected(lock))
+            and _read_selection(root) == (selected, entry)
+            and _strict_document(generation / "entry.json") == expected_entry
+            and not lock.exists()
+        )
+
+    def selected_witness(*evidence: str) -> bool:
+        return (
+            evidence == expected_evidence
+            and selection_current()
+            and _approved(entry, witness)
+            and selection_current()
+        )
+
+    if not selection_current():
+        raise GuidePackagePublishBlocked("Installed selection is changing or inconsistent")
+    return GuideTrustedSourcePackage.from_pinned_registry(
+        generation, registry, expected_registry_sha256=expected_registry_sha256,
+        build_head_sha=build_head_sha, witness=selected_witness,
+    )
+
+
 def _approved(entry: GuidePackageEntry, witness: Witness | None) -> bool:
     if not callable(witness):
         return False
@@ -714,6 +761,7 @@ def rollback_installed_guide_package(
 __all__ = [
     "GuidePackagePublishBlocked",
     "install_attested_guide_package",
+    "open_selected_guide_package",
     "prepare_attested_guide_package",
     "rollback_installed_guide_package",
     "selected_installed_guide_package",
