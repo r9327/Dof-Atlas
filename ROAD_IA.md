@@ -66,11 +66,13 @@ jours ; un nouvel SHA invalide toute preuve précédente.
 
 ### IA-P0 — NEXT — Lecture IA compacte et fiable
 
-Le [lot P0](docs/AI_READING_P0.md) de l'issue #446 précède IA-1, IA-3
-et l'intégration à #367. Le candidat #448 dispose du point d'entrée compact, du reçu Doctor par plages
-exactes, d'un plan distant borné et d'une mesure des payloads observés. La
-recette fournisseur, la mesure A/B réelle et la certification finale restent
-ouvertes; le socle n'est pas encore intégré.
+Le [lot P0](docs/AI_READING_P0.md) (#446 / #448) livre le bootstrap compact,
+le préflight groupé, les plages exactes et différentielles, le plan distant
+borné et la mesure des payloads. Clôturer les contrôles du candidat avant
+fusion; ne pas déclarer DONE avant intégration. La décision du 03/12 autorise
+uniquement la recette réelle post-intégration (#450 : AIR-004/005/007).
+C03 de #367 consomme ce socle et ses preuves sans duplication; après intégration,
+reprendre #450 sur la version réellement utilisée, puis IA-1/IA-3 selon dépendances.
 
 ### IA-1 — QUEUED — Consolider les candidats d’outillage prouvés
 

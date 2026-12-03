@@ -486,3 +486,19 @@ changement de CI/validation/certification. Le snapshot historique Phase 8
 reste immédiat pour les scopes startup concernés et les travaux larges.
 Aucun texte supprimé, aucun risque ni test reclassé. Les tests comparent les
 plages, métriques, scope et les refus sur données incohérentes.
+
+## Dernière condensation des contrats communs et recette suivie
+
+Les mêmes titres et sous-sections de docs/AI_AGENT_RULES restent présents;
+les clauses communes renvoient à leur propriétaire déjà obligatoire. Preambule,
+livraison, cadence, audit des règles, méthode, autonomie, outils, architecture,
+validation et fiabilité reformulés sans retirer les conditions de preuve,
+limites d'autorisation, exceptions ni obligations. 13421 → 11819 caractères.
+Les commandes Check/Validate sont dans leurs sections avant action; le plan
+reste immédiat. Les deux blobs sont réépinglés et la partition exhaustive reste
+testée. Les modifications ne changent ni tests sélectionnés ni permissions.
+
+Décision du propriétaire 03/12 : recette réelle après intégration, suivie par
+#450. Les exigences AIR-004/005/007 restent intégrales, report résiduel explicite
+sur #446; mesures machine, garde-fous, tests automatisés, audits et CI restent
+obligatoires avant fusion. Pas de PASS fournisseur ni de certification P0.

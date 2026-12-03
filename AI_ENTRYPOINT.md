@@ -13,9 +13,6 @@ Unknown/stale ≠ PASS; never force-push or blanket ours/theirs.
 
 ```powershell
 py -3.13 -X utf8 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup
-# implement planned change only
-py -3.13 -X utf8 -m tools.atlas_doctor agent check <paths> --base-ref HEAD --run-tests --json
-py -3.13 -X utf8 -m tools.atlas_doctor agent validate <paths> --base-ref HEAD --json
 ```
 
 --startup groups context index/drift and the independent work card; --quality
@@ -47,6 +44,8 @@ Every non-trivial agent consumes `ai_tool_workflow` in
   Graphify before editing.
 ### Check
 
+`py -3.13 -X utf8 -m tools.atlas_doctor agent check <paths> --base-ref HEAD --run-tests --json`
+
 - `--run-tests` opts into required targeted tests and approved local
   scoped read-only Ruff (Python)/zizmor offline (workflows) when present.
   Read execution and ai_tool_workflow.approved_oss_execution.tools.
@@ -55,6 +54,8 @@ Every non-trivial agent consumes `ai_tool_workflow` in
   --run-oss is OSS-only; --no-oss skips third-party checks, not required tests.
   oss_selection is advice, not authorization for other executables.
 ### Validate
+
+`py -3.13 -X utf8 -m tools.atlas_doctor agent validate <paths> --base-ref HEAD --json`
 
 - Validate before proposing fusion, then apply both PR audits and exact-SHA
   certification contract.
