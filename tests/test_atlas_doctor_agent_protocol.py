@@ -386,6 +386,14 @@ class ReadingRouteTests(unittest.TestCase):
         self.assertNotIn("IF_SCOPE_OR_BEHAVIOR_EXPANDS",
                          report["partial_documents"]["rules.md"]["ranges"])
 
+    def test_mixed_quality_and_product_scope_keeps_specialist_rules(self):
+        texts, policies = self.fixture()
+        plan = self.plan("character", ["app/services/character_order_service.py", "tools/arbitrary_mutator.py"])
+        plan["rule_scopes"].append("quality_ci")
+        report = _reading_route(plan, texts, policies, receipt_status="LOCATED")
+        self.assertNotIn("IF_SCOPE_OR_BEHAVIOR_EXPANDS",
+                         report["partial_documents"]["rules.md"]["ranges"])
+
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()
         texts = {key: value.replace("\n", "\r\n") for key, value in texts.items()}

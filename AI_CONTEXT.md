@@ -1,6 +1,6 @@
 # Dofus Atlas — AI Context Router
 
-Ce fichier est une **carte de navigation courte** pour les agents. Il ne remplace jamais `AGENTS.md`, `ZERO_TRUST_RULES.md`, `DEVELOPMENT_GUARDRAILS.md`, `PERFORMANCE_GUARDRAILS.md` ni `PHASE_CERTIFICATION.md`.
+Ce fichier est une **carte de navigation** à consulter selon le besoin, pas une deuxième lecture intégrale obligatoire au démarrage. Il ne remplace jamais `AGENTS.md`, `ZERO_TRUST_RULES.md`, `DEVELOPMENT_GUARDRAILS.md`, `PERFORMANCE_GUARDRAILS.md` ni `PHASE_CERTIFICATION.md`.
 
 ## Préflight standard
 

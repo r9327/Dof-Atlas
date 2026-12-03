@@ -1,7 +1,8 @@
 # Dofus Atlas — AI entrypoint
 
-Every coding agent starts here. Atlas Doctor is the repository control plane;
-it plans evidence and validation, while the agent remains responsible for code.
+Start with root `AGENTS.md`. This is the detailed canonical protocol, not an
+additional unconditional startup read. Atlas Doctor is the repository control
+plane; it plans evidence and validation, while the agent remains responsible for code.
 
 ## Required loop
 
@@ -85,7 +86,7 @@ tool integrations and #346 for the user's real-PC Windows evidence.
 
 ## Required PR review
 
-For every PR, apply the commit-by-commit logic audit defined in `AGENTS.md`
+For every PR, apply the commit-by-commit logic audit defined in `docs/AI_AGENT_RULES.md`
 before its global final review. Give a precise judgment for each commit,
 including concrete missing changes or tests when justified; a commit can be a
 valid intermediate step without being independently shippable. Then audit the
@@ -100,7 +101,7 @@ certification from a review or partial/skip test results.
 
 When a PR adds, edits or removes agent instructions, skills, policy rules,
 CI requirements or provider entrypoints, also run the **bounded rule audit**
-in `AGENTS.md`. Verify scope, authority, conflicts/duplication,
+in `docs/AI_AGENT_RULES.md`. Verify scope, authority, conflicts/duplication,
 paths/commands, real CI triggers and safety before and after the change.
 Keep canonical contracts in their owning files and link to them rather
 than copying whole policies into each agent entrypoint. Document confirmed
@@ -120,6 +121,9 @@ findings and required corrections; do not invent an extra certification gate.
 - `certification.full_certified` remains false until the independent exact-SHA
   Phase Certification workflow proves FULL.
 
-Read the rule files returned by Doctor. `AGENTS.md`,
-`DEVELOPMENT_GUARDRAILS.md`, `ZERO_TRUST_RULES.md` and
-`PHASE_CERTIFICATION.md` remain authoritative.
+Read the rule files returned by Doctor: complete BEFORE_EDIT ranges when the
+exact-SHA rule receipt is SCOPED_EXACT, otherwise full documents. Unlisted
+documents are always full reads; deferred ranges become required before their
+action or scope/behavior expansion. This route never changes edit authorization.
+`AGENTS.md`, `docs/AI_AGENT_RULES.md`, `DEVELOPMENT_GUARDRAILS.md`,
+`ZERO_TRUST_RULES.md` and `PHASE_CERTIFICATION.md` remain authoritative.

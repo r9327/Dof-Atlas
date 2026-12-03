@@ -124,7 +124,7 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
 # ownership, tests or authorization. Unknown/changed sections fall back to FULL.
 _READING_POLICIES = {
     "docs/AI_AGENT_RULES.md": [
-        "3526281b25ee15e556df9f186ad612795a2ccf17",
+        "e65da24c525fb5af2e4ceec100664a1c42188838",
         {
             "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
             "## Permanent PR numbering and delivery order": "BEFORE_EDIT",
@@ -172,7 +172,7 @@ _READING_POLICIES = {
         }
     ],
     "AI_ENTRYPOINT.md": [
-        "b697fab431c7edc861c859fd4580cd72c2ab0268",
+        "65692cdcf13eb10e9679145753acfdd4aedc318b",
         {
             "## Required loop": "BEFORE_EDIT",
             "## Machine-readable tool execution contract": "BEFORE_EDIT",
@@ -261,7 +261,7 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
         return full("Audited rule documents not all present.")
     pure_context = (not scope_set & _PRODUCT_SCOPES
                     and set(paths) <= _CONTEXT_ONLY_PATHS)
-    broad_nonproduct = not scope_set & _PRODUCT_SCOPES and not pure_context
+    broad_nonproduct = bool(scope_set & {"quality_ci", "project_docs"}) and not pure_context
     active = {
         "BEFORE_EDIT": True,
         "POLICY": bool(scope_set & {"quality_ci", "project_docs"}),

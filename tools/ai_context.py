@@ -183,6 +183,7 @@ def classify_path(path: str) -> str:
 
 
 def recommended_context(paths: Iterable[str]) -> list[str]:
+    """Navigation inventory, not the mandatory reading queue; Doctor owns rule selection."""
     domains = {classify_path(path) for path in paths}
     documents = [
         "AGENTS.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
@@ -404,6 +405,7 @@ def _status_payload(root: Path) -> dict[str, object]:
         "changed_paths": paths,
         "domains": domains,
         "recommended_context": recommended_context(paths),
+        "reading_authority": "Doctor rule_receipt; this list is navigation only",
         "recommended_tests": recommended_tests(root, paths),
         "canonical_anchors": recommended_canonical_paths(root, paths),
         "drift": drift_report(root, paths),
@@ -428,7 +430,7 @@ def _print_status(payload: dict[str, object]) -> None:
                 print(f"    - {path}")
             if len(domain_paths) > 8:
                 print(f"    - ... +{len(domain_paths) - 8}")
-    print("read/review:")
+    print("Navigation only (use Doctor rule_receipt for required reading):")
     for document in payload["recommended_context"]:
         print(f"  - {document}")
     if payload["canonical_anchors"]:
@@ -493,6 +495,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "domains": {path: classify_path(path) for path in args.paths},
             "recommended_context": recommended_context(args.paths),
+            "reading_authority": "Doctor rule_receipt; this list is navigation only",
             "canonical_anchors": recommended_canonical_paths(root, args.paths),
             "recommended_tests": recommended_tests(root, args.paths),
         }
@@ -501,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for path, domain in payload["domains"].items():
                 print(f"{domain}: {path}")
-            print("read/review:")
+            print("Navigation only (use Doctor rule_receipt for required reading):")
             for document in payload["recommended_context"]:
                 print(f"  - {document}")
             if payload["canonical_anchors"]:

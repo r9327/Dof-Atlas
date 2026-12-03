@@ -1,11 +1,12 @@
 # AGENTS.md — Dofus Atlas
 
-Canonical AI entrypoint: read `AI_ENTRYPOINT.md` first and route non-trivial
-changes through `py -3.13 -X utf8 -m tools.atlas_doctor agent plan ... --json`.
+Canonical bootstrap: start with root `AGENTS.md`; `AI_ENTRYPOINT.md` is the
+detailed protocol. Route non-trivial changes through
+`py -3.13 -X utf8 -m tools.atlas_doctor agent plan ... --json`.
 
 Install the repository-local Git hooks once with `powershell -NoProfile -ExecutionPolicy Bypass -File tools/install_git_hooks.ps1`.
 
-For every non-trivial task, first run `py -3.13 -m tools.ai_context status` and use `AI_CONTEXT.md` as the compact navigation layer. This does not replace the permanent project contracts below. The generated `.ai/context_index.json` is maintained by the pre-commit hook and must not be edited manually.
+For every non-trivial task, first run `py -3.13 -m tools.ai_context status` and consult the relevant navigation in `AI_CONTEXT.md` as needed, not as a second mandatory full bootstrap. This does not replace the permanent project contracts below. The generated `.ai/context_index.json` is maintained by the pre-commit hook and must not be edited manually.
 
 Before executing non-trivial AI work, establish a quality/consumption work card with `py -3.13 -m tools.agent_task_profiles`. Use the task topology to propose a sensible `economy`, `balanced` or `best` quality, but honor an explicitly requested quality even when it differs from the recommendation. The router selects the lowest-consumption configured tier that satisfies the chosen quality. This routing is independent from Atlas Doctor SOFT/MEDIUM/HARD validation levels: never use one system to infer, lower or replace the other. Actual provider model IDs are environment-specific; `.ai/task_profiles.json` is the stable routing policy, not a provider price list.
 
@@ -163,10 +164,13 @@ When an external library or API detail matters, prefer Context7 MCP (if availabl
 
 ## Mandatory project contract
 
-Before any non-trivial modification, read and follow:
-
-- `DEVELOPMENT_GUARDRAILS.md`
-- `PHASE_CERTIFICATION.md` when closing a phase or major lot
+Before any non-trivial modification, read and follow `DEVELOPMENT_GUARDRAILS.md`
+and the other selected rules. A SCOPED_EXACT Doctor reading route allows complete
+BEFORE_EDIT line ranges for the exact audited documents; all unlisted documents
+are read in full. Read deferred ranges before the associated action; any relevant
+scope/behavior expansion, unknown version or missing receipt requires replan and
+conservative full reading. Read `PHASE_CERTIFICATION.md` when closing a phase or
+major lot. No rule is waived by the reading route.
 
 That file contains the project-specific anti-regression rules for the Guide Ultime, persistent progression, UI, runtime Windows, databases, launcher, CI and architecture. It takes precedence over generic cleanup instincts.
 

@@ -206,3 +206,20 @@ les deux documents dont les renvois changent. Les quatre tests isolés de
 partition/repli/transitivité/CRLF passent; les tests intégrés et la recette
 réelle restent NOT_RUN. Le reçu mesure le texte distinct requis, pas les
 lectures réellement injectées chez le fournisseur.
+
+## Reprise corrective — activation du bootstrap compact
+
+Les entrées fournisseur commencent sur AGENTS; AI_CONTEXT est une navigation,
+AI_ENTRYPOINT est explicitement sélectionné par Doctor et reste le protocole
+détaillé. Les renvois dans les deux textes normatifs ont été réconciliés puis
+réépinglés; les titres et les clauses normatives existantes sont conservés.
+La partition par phase ne reporte jamais une obligation au-delà de son action.
+Un périmètre mixte contenant un outil non qualifié contexte conserve aussi
+les clauses produit; une extension de comportement impose un replan.
+
+AGENTS + un adaptateur éventuel sont des mesures de fichiers, pas une
+télémétrie du prompt entier: lot, checkpoint, instructions fournisseur et
+enveloppes doivent être comptés séparément. GitHub-only sans reçu exact de
+sections: fallback complet, pas de fausse optimisation. La production de
+ce reçu sur la voie distante existante, les mesures cumulées au premier patch
+et la recette GPT High restent ouvertes. Tests intégrés NOT_RUN.

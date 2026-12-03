@@ -11,7 +11,7 @@ This file is a routing playbook, not a second registry. The canonical machine-re
 
 ## Start here
 
-1. Read `AI_ENTRYPOINT.md`, the root `AGENTS.md` and `tools/AGENTS.md`.
+1. Start with root `AGENTS.md`; read the applicable `AI_ENTRYPOINT.md` ranges (full fallback) and `tools/AGENTS.md` for tool changes.
 2. For non-trivial work, run `py -3.13 -m tools.ai_context status` and use the current ROAD IA scope.
 3. Discover the current tool surface from the repository itself:
 
