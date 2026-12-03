@@ -256,3 +256,20 @@ observés sont séparés. Les tokens et injections cachées restent NOT_MEASURED
 Pour une comparaison A/B, capturer les mêmes scénarios et environnements, sans
 précharger les documents artificiellement; vérifier les protections et preuves
 sur chaque candidat. Ce format ne prétend pas prouver l'application des règles.
+
+## Revue corrective et mesure statique du candidat
+
+Au SHA 790e24f845ab00f4febb2088241011b359f5ec7c, inventaire exact des cinq
+contrats communs (AGENTS, AI_AGENT_RULES, DEVELOPMENT, AI_ENTRYPOINT,
+ZERO_TRUST) : 59 888 caractères. Projection statique par déclencheurs, hors
+AGENTS imbriqués, contexte de tâche et sorties d'outils : 43 462 caractères
+pour les chemins contexte seuls (qualité), 50 406 pour caractère +
+persistance, 59 888 en repli intégral. Les trois empreintes de texte audité
+correspondent aux blobs. Ce calcul ne constitue pas un plan Doctor exécuté
+ni une mesure d'injection fournisseur. Le bootstrap seul était 2 455
+caractères; l'obligation explicite de ne jamais annoncer une phase terminée
+sans certification exacte est rétablie après l'échec réel de
+`test_agents_requires_certification_before_declaring_phase_finished` dans
+[Scoped PR Feedback](https://github.com/r9327/Dof-Atlas/actions/runs/47082164256).
+Aucun test ni contrôle n'est allégé. Le bootstrap après cette correction
+compte 2531 caractères (hors contexte et adaptateur fournisseur).

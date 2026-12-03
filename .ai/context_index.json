@@ -42,7 +42,7 @@
     },
     "AGENTS.md": {
       "mode": "100644",
-      "sha": "5da260b6b4f5ee88fb363afdbeaad456bc7b0937",
+      "sha": "1995dbe5fca0967c0768cdce46dfe10e62702a81",
       "type": "blob"
     },
     "AI_CONTEXT.md": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "3cbdc65d3d5c110aeaf8ef87408b6825fbd60289",
+      "sha": "32d27c5738e6ea7718d86ecd5a7fbf7cd2ee8cc9",
       "type": "tree"
     },
     "launch.py": {
