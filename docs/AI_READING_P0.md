@@ -448,3 +448,13 @@ plages toutes disponibles. Le texte distant conserve chemin, SHA256, bornes
 et texte source exact, sans les échappements JSON. Ne pas lire les deux
 formats; aucune autorité parallèle. Les scénarios REVIEW ne livrent pas de
 paquet d'édition. La mesure transport n'est pas la consommation GPT.
+
+## Correction du runner de contrats
+
+Sur c05cb71, les 32 tests du protocole et 20 tests ai_context passent; le
+module planner_metadata ajouté au runner stdlib échoue à l'import car le
+paquet tests initialise PySide6. Les fixtures existantes sont désormais
+importées en mode découverte sans charger ce paquet, et en mode package via
+import relatif. Aucun test supprimé ni dépendance Qt ajoutée. Le scénario
+structurel READY (si Graphify exact disponible) peut produire un paquet FULL;
+seul un verdict non READY interdit le paquet. Le test respecte ce contrat.

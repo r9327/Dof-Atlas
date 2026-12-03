@@ -766,6 +766,7 @@ class RealReadingScenarioTests(unittest.TestCase):
                 self.assertFalse(report["certification"]["full_certified"])
                 if report["status"] != "READY" or structural:
                     self.assertEqual(route["status"], "FULL")
+                if report["status"] != "READY":
                     self.assertNotIn("reading_bundle", grouped)
                 if name == "unknown":
                     self.assertNotEqual(report["status"], "READY")

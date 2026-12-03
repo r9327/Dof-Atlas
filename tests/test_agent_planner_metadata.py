@@ -7,7 +7,12 @@ from pathlib import Path
 
 from tools.agent_planner import build_plan
 from tools.tool_catalog import _validated_tool_spec, _json_cli_flag
-from tests import test_agent_planner as planner_fixtures
+# Discovery from tests/ is deliberately stdlib-only; package-mode full
+# validation still uses the shared fixtures without changing tests/__init__.
+if __package__:
+    from . import test_agent_planner as planner_fixtures
+else:
+    import test_agent_planner as planner_fixtures
 
 
 class MetadataPlannerTests(unittest.TestCase):
