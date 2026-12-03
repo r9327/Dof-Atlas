@@ -731,7 +731,12 @@ def _source_explicit_prerequisites(
             for li in later.children:
                 if not isinstance(li, _Node) or li.tag != "li":
                     continue
-                entity = _prerequisite_entity(_runs(li), direct=False)
+                runs = _runs(li)
+                if _conditional_prerequisite(runs):
+                    if require_structured:
+                        raise SourceCaptureError("conditional prerequisite cannot be represented as hard gates")
+                    continue
+                entity = _prerequisite_entity(runs, direct=False)
                 if entity and entity[0] in list_roles:
                     role, entity_id, name = entity
                     append(_prerequisite_gate(role, entity_id, name), (role, entity_id))

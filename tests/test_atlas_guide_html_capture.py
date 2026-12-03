@@ -1028,6 +1028,32 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 rows = step["actions"][0]["rich_blocks"][1]["items"]
                 self.assertEqual([row["text"] for row in rows], ["Quête A", "Quête B"])
 
+    def test_strict_prerequisite_checklist_rejects_an_alternative_entry(self):
+        for lead, alternative in (
+            ("Vous devez avoir terminé les quêtes suivantes :", "ou"),
+            ("You must have completed the following quests:", "or"),
+        ):
+            with self.subTest(alternative=alternative):
+                page = f"""<article id="step-1"><h2>Step 1 [1,1]</h2>
+                <div class="guide-content">
+                <p>{lead}</p><ul data-type="taskList">
+                <li data-checked="false"><p><span data-type="custom-tag"
+                type="quest" dofusdbid="827">Quête A</span> {alternative}
+                <span data-type="custom-tag" type="quest" dofusdbid="828">Quête B</span></p></li>
+                <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+                dofusdbid="829">Quête C</span></p></li>
+                </ul></div></article>"""
+                preview = extract_saved_html(page)[0]["step"]
+                self.assertEqual([gate["quest_id"] for gate in preview["prerequisites"]], [829])
+                self.assertNotIn("prerequisite_block_indexes", preview)
+                rows = preview["actions"][0]["rich_blocks"][1]["items"]
+                self.assertEqual(
+                    [" ".join(row["text"].split()) for row in rows],
+                    [f"Quête A {alternative} Quête B", "Quête C"],
+                )
+                with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
+                    extract_saved_html(page, require_structured_prerequisites=True)
+
     def test_guide_prerequisite_requires_consistent_typed_identity_and_link(self):
         for guide_id, href in (
             ("3", "/guides/4"), ("3", "/guides/30"),
