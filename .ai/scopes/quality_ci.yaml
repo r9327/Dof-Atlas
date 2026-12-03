@@ -3,6 +3,9 @@ scope: quality_ci
 kind: shared_infrastructure
 working_set:
   - AGENTS.md
+  - AI_ENTRYPOINT.md
+  - AI_CONTEXT.md
+  - tools/skills/dofus-atlas-tools/SKILL.md
   - .ai/context-map.yaml
   - docs/AI_AGENT_RULES.md
   - ROAD_IA.md

@@ -106,6 +106,21 @@ class AiContextTests(unittest.TestCase):
         self.assertEqual(result["ownership"][path]["primary_scope"], "cartography")
         self.assertNotIn("app/ui/components.py", result["working_set"])
 
+    def test_reading_contract_files_have_one_quality_owner(self) -> None:
+        paths = ["AI_ENTRYPOINT.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+                 "docs/AI_READING_P0.md", "docs/doctor-on-demand-pr.md",
+                 "tools/doctor_pr_on_demand.py", "tests/test_doctor_pr_on_demand.py",
+                 "tools/skills/dofus-atlas-tools/SKILL.md"]
+        ownership = agent.ownership_payload(ROOT, paths)
+        self.assertEqual(ownership["status"], "PASS")
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(ownership["paths"][path]["primary_scope"], "quality_ci")
+        for path in paths[:5]:
+            self.assertEqual(ai_context.classify_path(path), "quality")
+        impact = agent.impact_payload(ROOT, ["tools/doctor_pr_on_demand.py"])
+        self.assertIn("tests.test_doctor_pr_on_demand", impact["recommended_tests"])
+
     def test_route_classifies_major_project_areas(self) -> None:
         cases = {
             "app/core/character_identity.py": "core",

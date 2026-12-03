@@ -273,3 +273,15 @@ sans certification exacte est rétablie après l'échec réel de
 [Scoped PR Feedback](https://github.com/r9327/Dof-Atlas/actions/runs/47082164256).
 Aucun test ni contrôle n'est allégé. Le bootstrap après cette correction
 compte 2531 caractères (hors contexte et adaptateur fournisseur).
+
+## Revue corrective — propriété et tests
+
+Les entrées AI_ENTRYPOINT, AI_CONTEXT et le skill Doctor appartiennent au
+scope qualité existant, comme le résolveur distant, ses tests et sa documentation.
+Le routeur de navigation classe ces contrats comme qualité; la carte canonique
+inclut les tests du résolveur. Le checkout sparse de l'AI Context CI existante
+inclut docs afin que les contrats déplacés soient réellement disponibles.
+Aucun workflow supplémentaire ni test obligatoire supprimé. Au SHA 790e24f,
+Atlas Tools — Targeted Contracts a passé les 17 tests du résolveur on-demand
+(positifs, négatifs et contrat du workflow), ainsi que les autres tests du job;
+ce résultat ne constitue pas un run end-to-end du nouveau mode.

@@ -344,5 +344,6 @@ scopes:
       - tests.test_phase_certification_guardrails
       - tests.test_atlas_doctor
       - tests.test_atlas_doctor_agent_protocol
+      - tests.test_doctor_pr_on_demand
       - tests.test_atlas_doctor_graphify
       - tests.test_ai_workflow_skills
