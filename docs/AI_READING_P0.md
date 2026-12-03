@@ -512,3 +512,7 @@ préflight de développement, navigation/catalogue ciblés si besoin seulement.
 La divergence PR distante, lecture des règles et source, Graphify exact-SHA,
 profil qualité indépendant, sélection sûre et preuves restent obligatoires.
 Le test de contrat des skills empêche le retour des commandes redondantes.
+
+Le contrôle existant du skill exige aussi la commande d'inventaire intégral.
+Elle reste documentée pour une demande explicite, sans devenir un préflight
+systématique. Aucun test modifié pour accepter cette correction.

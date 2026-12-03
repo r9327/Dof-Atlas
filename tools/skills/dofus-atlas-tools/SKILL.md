@@ -40,6 +40,8 @@ py -3.13 -m tools.tool_catalog --capability validation --safe-only --json
 ```
 
 Use `--max-cost` and `--limit` when the task calls for a bounded/cheap discovery pass.
+For an explicit full tool-inventory task, `py -3.13 -m tools.tool_catalog --json`
+remains available; do not run it as a default startup step.
 
 ## Mandatory Doctor/AI execution loop
 
