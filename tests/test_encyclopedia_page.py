@@ -79,7 +79,7 @@ class EncyclopediaLazyTabVisibilityTests(unittest.TestCase):
             page.quest_page.release_runtime.assert_called_once()
             page.guides_view.release_source_runtime.assert_called_once()
 
-    def test_connection_change_refreshes_guide_without_reselecting_character(self):
+    def test_character_sync_skips_guide_when_current_character_is_unchanged(self):
         from unittest.mock import Mock
 
         guide = Mock(current_character_key="character:1")
@@ -91,8 +91,7 @@ class EncyclopediaLazyTabVisibilityTests(unittest.TestCase):
             get_achievements_view=lambda: None,
         )
         EncyclopediaPage.sync_character_to_children(page)
-        guide.set_character_key.assert_not_called()
-        guide.refresh_connection_state.assert_called_once_with()
+        self.assertEqual(guide.mock_calls, [])
         self.assertFalse(page._syncing_character)
 
     def test_guide_tab_accent_uses_the_shared_style_refresh(self):
