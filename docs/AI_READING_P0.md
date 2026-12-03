@@ -298,3 +298,18 @@ avant édition, comme les plans HIGH/HARD/structurels ou non qualifiés.
 Le test couvre l'absence légitime de ce document, sa partition et le repli
 large. Aucun changement de règle de certification, aucun test ou preuve
 supprimé. Les mesures de la projection restent distinctes de la recette réelle.
+
+## Lot suivant — supprimer les répétitions à la source
+
+Les textes canoniques AI_AGENT_RULES et AI_ENTRYPOINT sont condensés sans changer
+leurs titres de niveau 2, déclencheurs, droits, sorties ni obligations. Les
+renvois vers les propriétaires existants remplacent les doublons : micro-lot et
+architecture (DEVELOPMENT_GUARDRAILS §1/6), nettoyage Git (§11), audit par
+commit et audit de règles (AI_AGENT_RULES), exécution Doctor (AI_ENTRYPOINT).
+Les clauses uniques de numérotation, cadence Draft, autonomie, préflight,
+outils, preuves, sécurité, UI, comportement, validation et certification sont
+maintenues explicitement. Les deux blobs audités sont réépinglés dans le reçu.
+Mesure des fichiers complets : AI_AGENT_RULES 22110 → 13328 caractères;
+AI_ENTRYPOINT 7238 → 4505 caractères. Ces gains
+sont permanents, y compris en repli intégral; pas une mesure de tokens ou de
+session réelle. Revue intégrée et tests exact-SHA restent requis.
