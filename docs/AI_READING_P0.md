@@ -369,3 +369,16 @@ candidat précédent au nouveau SHA.
 ## Lecture différentielle
 
 Le reçu expose le nombre de lignes de chaque document, et reading_delta calcule les plages encore nécessaires à partir des déclarations explicites du contexte actif. SHA256 identique, plages entières valides et contexte toujours disponible sont obligatoires. Aucun PASS ni preuve de réception transféré. Repli conservateur en cas de doute. Test de couverture partielle, hash, contexte et doublons ajouté; raccord CLI au lot suivant.
+
+## Préflight groupé
+
+Doctor agent plan --json --compact --startup compose le contrôle d'index/dérive
+ai_context, le work card indépendant de task_profiles et le plan canonique.
+Le contexte Git est contrôlé avant/après; index périmé, contexte mouvant ou
+profil invalide transforme READY en REVIEW (verdict Doctor sous-jacent
+conservé). --quality explicite est honoré, sans effet sur la validation.
+Le préflight divergence PR reste séparé. --received-rules <JSON> est optionnel,
+même contexte actif uniquement : {"schema_version":1,"same_active_context":true,
+"documents":[{"path":"AGENTS.md","sha256":"<empreinte du reçu>","ranges":[[1,10]]}]}.
+Ne déclarer aucune plage que le modèle ne peut plus consulter intégralement.
+Aucun PASS/autorisation transféré. Tests de préflight réel et erreurs ajoutés.

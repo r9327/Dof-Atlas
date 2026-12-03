@@ -568,6 +568,34 @@ class RetainedReadingTests(unittest.TestCase):
         self.assertEqual(reading_delta(receipt, retained)["required_lines"], 10)
 
 
+class StartupPreflightTests(unittest.TestCase):
+    def test_grouped_preflight_quality_and_fail_closed_context(self):
+        from types import SimpleNamespace
+        state = {"head": "a" * 40, "branch": "work", "dirty": False,
+                 "dirty_digest": "", "status_lines": [], "remote": ""}
+        args = SimpleNamespace(paths=["tools/ai_context.py"], structural=False,
+                               quality="best", received_rules=None)
+        root = Path(__file__).resolve().parents[1]
+        fixture = {"status": "READY", "exit_code": 0, "exact_sha": state["head"],
+                   "worktree": {"dirty": False, "dirty_digest": ""},
+                   "ai_tool_workflow": {"doctor_status": "READY", "doctor_exit_code": 0}}
+        for stale, drift in ((False, False), (True, False), (False, True)):
+            with self.subTest(stale=stale, drift=drift):
+                report = deepcopy(fixture)
+                with mock.patch("tools.atlas_doctor.git_state",
+                                return_value={**state, "dirty": drift}), mock.patch(
+                    "tools.ai_context.startup_context",
+                    return_value={"status": "BLOCKED" if stale else "PASS",
+                                  "index_current": not stale}) as context:
+                    atlas_doctor._attach_startup_preflight(root, args, report, state)
+                context.assert_called_once_with(root, head=state["head"])
+                self.assertEqual(report["startup_preflight"]["doctor_status"], "READY")
+                self.assertEqual(report["startup_preflight"]["work_card"]["selected_quality"], "best")
+                self.assertEqual(report["startup_preflight"]["work_card"]["doctor_validation"], "independent")
+                self.assertEqual(report["status"], "REVIEW" if stale or drift else "READY")
+                self.assertEqual(report["ai_tool_workflow"]["doctor_status"], report["status"])
+
+
 class RealReadingScenarioTests(unittest.TestCase):
     def test_real_plan_scenarios_preserve_verdict_and_measure_transport(self):
         from types import SimpleNamespace
@@ -585,6 +613,14 @@ class RealReadingScenarioTests(unittest.TestCase):
                                        structural=structural, level=None, run_tests=False,
                                        max_tests=8, timeout_seconds=90)
                 report = atlas_doctor.command_agent(root, args)
+                if name == "context":
+                    grouped_args = SimpleNamespace(**vars(args), startup=True, quality="best",
+                                                   received_rules=None)
+                    grouped = atlas_doctor.command_agent(root, grouped_args)
+                    self.assertEqual(grouped["startup_preflight"]["status"], "PASS")
+                    self.assertEqual(grouped["startup_preflight"]["work_card"]["selected_quality"], "best")
+                    for key in ("status", "exit_code", "selected_checks", "rule_receipt"):
+                        self.assertEqual(grouped[key], report[key])
                 self.assertIn(report["status"], ("READY", "REVIEW", "BLOCKED"))
                 self.assertIn("rule_receipt", report, report.get("reason"))
                 receipt = report["rule_receipt"]

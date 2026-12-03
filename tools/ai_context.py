@@ -399,11 +399,21 @@ def render_handoff(payload: dict[str, object]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def startup_context(root: Path, *, head: str, paths: Iterable[str] | None = None) -> dict[str, object]:
+    """Context owner's lightweight preflight; Doctor owns navigation/tests."""
+    inspected = _changed_paths(root) if paths is None else list(paths)
+    current = check_index(root, ref=head)
+    unknown = sorted({path for path in inspected if classify_path(path) == "repository"})
+    return {"index_current": current, "unclassified_changes": unknown,
+            "status": "BLOCKED" if not current else "WARN" if unknown else "PASS"}
+
+
 def _status_payload(root: Path) -> dict[str, object]:
     paths = _changed_paths(root)
     domains: dict[str, list[str]] = {}
     for path in paths:
         domains.setdefault(classify_path(path), []).append(path)
+    context = drift_report(root, paths)
     return {
         "branch": _git(root, "branch", "--show-current"),
         "head": _git(root, "rev-parse", "HEAD"),
@@ -414,8 +424,8 @@ def _status_payload(root: Path) -> dict[str, object]:
         "reading_authority": "Doctor rule_receipt; this list is navigation only",
         "recommended_tests": recommended_tests(root, paths),
         "canonical_anchors": recommended_canonical_paths(root, paths),
-        "drift": drift_report(root, paths),
-        "committed_index_current": check_index(root),
+        "drift": context,
+        "committed_index_current": context["index_current"],
     }
 
 
