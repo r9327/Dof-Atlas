@@ -685,6 +685,7 @@ def rollback_installed_guide_package(
                 raise GuidePackagePublishBlocked("Installed rollback selection mismatch")
         except (GuidePackagePublishBlocked, OSError, ValueError) as exc:
             try:
+                _managed_install_root(root, initialize=False)
                 _atomic_document(root / _INSTALL_SELECTED, old_payload)
                 current, current_entry = _read_selection(root)
                 _verify_installed_generation(

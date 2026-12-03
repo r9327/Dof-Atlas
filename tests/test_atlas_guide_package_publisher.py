@@ -767,6 +767,36 @@ class GuidePackagePublisherTests(unittest.TestCase):
         )
         self.assertEqual(selected["selected_sha256"], "NONE")
 
+    def test_explicit_rollback_stops_recovery_if_store_is_no_longer_managed(self):
+        installed = install_attested_guide_package(
+            prepared=prepare_attested_guide_package(**self.args()), install_root=self.install,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        installed_sha = installed["selected_sha256"]
+        rollback_installed_guide_package(
+            install_root=self.install, expected_selected=installed_sha,
+            build_head_sha=HEAD, witness=self.witness,
+        )
+        pointer = self.install / publisher._INSTALL_SELECTED
+        foreign = self.install / "foreign.txt"
+
+        def witness(*evidence):
+            if json.loads(pointer.read_bytes())["selected_sha256"] == installed_sha:
+                foreign.write_text("external content", encoding="utf-8")
+            return self.witness(*evidence)
+
+        with self.assertRaisesRegex(GuidePackagePublishBlocked, "manual review required"):
+            rollback_installed_guide_package(
+                install_root=self.install, expected_selected="NONE", restore_sha256=installed_sha,
+                build_head_sha=HEAD, witness=witness,
+            )
+        self.assertEqual(foreign.read_text(encoding="utf-8"), "external content")
+        self.assertEqual(json.loads(pointer.read_bytes())["selected_sha256"], installed_sha)
+        with self.assertRaisesRegex(GuidePackagePublishBlocked, "Foreign file"):
+            selected_installed_guide_package(
+                install_root=self.install, build_head_sha=HEAD, witness=self.witness,
+            )
+
     def test_install_two_generations_then_restore_previous_verified_package(self):
         prepared_one = prepare_attested_guide_package(**self.args())
         installed_one = install_attested_guide_package(
