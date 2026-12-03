@@ -556,7 +556,7 @@ def _blocks(
 # and linked Ganymède entity IDs; never treat an arbitrary Quest checklist as
 # a prerequisite. All prose/checklists remain on the original sheet unchanged.
 _PRIOR_GUIDE = re.compile(
-    r"(?:vous\s+devriez\s+avoir\s+fait|vous\s+devez\s+avoir\s+(?:fait|termin[eé])"
+    r"(?:vous\s+(?:devez|devriez)\s+avoir\s+(?:fait|termin[eé])"
     r"|(?:you\s+)?(?:should|must)\s+have\s+completed)\b", re.I
 )
 _CONDITIONAL_PREREQUISITE = re.compile(

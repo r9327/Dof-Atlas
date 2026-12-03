@@ -950,9 +950,10 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         link = f'<a href="/guides/3"><span data-type="guide-step" guideid="3">{title}</span></a>'
         for prefix, condition in (
             ("Vous devez avoir terminé ", " si vous choisissez cette option."),
+            ("Vous devriez avoir terminé ", " si vous choisissez cette option."),
             ("You must have completed ", " if you choose this option."),
         ):
-            with self.subTest(condition=condition):
+            with self.subTest(prefix=prefix):
                 page = (
                     '<article id="step-1"><h2>Step 1 [1,1]</h2><div class="guide-content">'
                     f"<p>{prefix}{link}{condition}</p><p>Continuez.</p></div></article>"
