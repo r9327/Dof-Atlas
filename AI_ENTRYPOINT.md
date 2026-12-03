@@ -18,12 +18,20 @@ py -3.13 -X utf8 -m tools.atlas_doctor agent check <paths> --base-ref HEAD --run
 py -3.13 -X utf8 -m tools.atlas_doctor agent validate <paths> --base-ref HEAD --json
 ```
 
---startup groups context index/drift and the independent work card; use --quality if requested. Omit --compact for the detailed plan. --received-rules accepts explicit retained ranges in the same active context only; absent/changed text is read again. It never certifies receipt or transfers validation. Remote PR drift remains separate. Use --structural for moves/deletion,
+--startup groups context index/drift and the independent work card; --quality
+if requested. --include-rules includes exact missing BEFORE_EDIT text;
+--received-rules accepts explicit retained ranges only in the same active
+context; absent/changed text is read again. No proof transferred. Omit
+--compact for detail; remote PR drift remains separate. Use --structural for moves/deletion,
 dependency/cycle/architecture work; exact-SHA Graphify required before edits.
 Use agent explain for unclear routes; resolve REVIEW/BLOCKED, never guess.
 On GitHub-only without Python, follow docs/doctor-on-demand-pr.md and its
 exact-SHA/freshness artifact procedure; source or old artifacts are not tool
-execution. Other Draft tools/benchmarks use docs/atlas-tools-on-demand.md
+execution.
+
+### Specialist diagnostics
+
+Other Draft tools/benchmarks use docs/atlas-tools-on-demand.md
 (/atlas tools, audit, ponytail, oss, bounded bench); no Windows/real DOFUS
 or phase proof by implication.
 
@@ -32,19 +40,27 @@ or phase proof by implication.
 Every non-trivial agent consumes `ai_tool_workflow` in
 `tools.atlas_doctor agent plan/check/validate --json`:
 
-- Plan: read status, edit_contract, selected_checks, rule_receipt,
+### Plan
+
+- Read status, edit_contract, selected_checks, rule_receipt,
   ai_tool_workflow, oss_selection. Resolve REVIEW/BLOCKED and structural
   Graphify before editing.
-- Check: `--run-tests` opts into required targeted tests and approved local
+### Check
+
+- `--run-tests` opts into required targeted tests and approved local
   scoped read-only Ruff (Python)/zizmor offline (workflows) when present.
   Read execution and ai_tool_workflow.approved_oss_execution.tools.
   CLEAN/FINDINGS are actual scanner responses; NOT_RUN, NOT_AVAILABLE,
   TIMEOUT, ERROR are not PASS. Absent tools not installed.
   --run-oss is OSS-only; --no-oss skips third-party checks, not required tests.
   oss_selection is advice, not authorization for other executables.
+### Validate
+
 - Validate before proposing fusion, then apply both PR audits and exact-SHA
   certification contract.
-- Specialists: ai_tool_workflow.native_routes lists owners to consult;
+### Specialists
+
+- ai_tool_workflow.native_routes lists owners to consult;
   `native_routes_executed_by_selection=false` means recommendation ≠ execution.
   Inspect `tools.tool_catalog` and `tools/skills/dofus-atlas-tools/SKILL.md`:
 
@@ -54,7 +70,9 @@ Every non-trivial agent consumes `ai_tool_workflow` in
 
   Catalog/native-route selection proves no invocation; record actual
   owner/scanner execution and status separately.
-- Windows qualification: tools/setup_doctor_oss.ps1 checks Ruff/zizmor
+### Windows qualification
+
+- tools/setup_doctor_oss.ps1 checks Ruff/zizmor
   without installation by default; -Install is separate, explicit developer
   opt-in; neither is a runtime dependency. docs/doctor-oss-routing.md owns
   details. 34 catalog candidates ≠ 34 installed. Only approved adapters

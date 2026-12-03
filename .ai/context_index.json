@@ -42,7 +42,7 @@
     },
     "AGENTS.md": {
       "mode": "100644",
-      "sha": "af108529507a42cbcb45fdd60bb42d32f66292a5",
+      "sha": "0016143995bd3eb3fc8a15badf58e030d1c26a75",
       "type": "blob"
     },
     "AI_CONTEXT.md": {
@@ -52,7 +52,7 @@
     },
     "AI_ENTRYPOINT.md": {
       "mode": "100644",
-      "sha": "1eaa3e8fd48c522bd495b2622339f20b50955319",
+      "sha": "d26ba2460c6994e613ef1f2c1ce9ac60b14c4e38",
       "type": "blob"
     },
     "CLAUDE.md": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "204f45fcfed8b78e9c32a470b4993e804d9e51ac",
+      "sha": "c21f406fb2583b5d89dc33d33cf2476fd4dafc90",
       "type": "tree"
     },
     "launch.py": {
@@ -162,12 +162,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "a6d477ffb77f1afedaf281b7a4c7f6c9317f54df",
+      "sha": "d136941a73a01dba5b3ae756ffad12847851026f",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "b3ddea3f61476ad9110db89e51696dd04ea06f08",
+      "sha": "82b44e5659b20c487d9540ecf0c1af1b0dc50cff",
       "type": "tree"
     }
   },

@@ -418,3 +418,7 @@ périmée et verdict non READY. Aucun texte n'est résumé; CRLF et Unicode sont
 préservés. Un paquet ne prouve ni lecture ni application des règles et ne
 contient pas de PASS repris. Les plages différées restent dues. Tests ciblés
 ajoutés; raccord CLI et artefact distant au lot suivant.
+
+## Dernière condensation des procédures de travail
+
+Le bootstrap passe de 2903 à 2481 caractères; tools/AGENTS de 3278 à 2087. Les obligations et références sont maintenues. Les sous-sections de protocole Check, Validate, spécialistes et qualification sont lues avant leur action ou modification du comportement couvert; le plan et ses protections restent avant édition. La procédure de certification finale est différée, la cadence Draft reste immédiate. Blobs réépinglés et test de phase ajouté. Aucune modification du choix des tests, de la certification ou des permissions.

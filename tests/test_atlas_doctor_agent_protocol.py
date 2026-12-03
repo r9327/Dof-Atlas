@@ -546,6 +546,25 @@ class ReadingRouteTests(unittest.TestCase):
         broad = self.plan(paths=["tools/arbitrary_mutator.py"])
         self.assertEqual(before(broad, performance), texts[performance])
 
+    def test_procedure_ranges_remain_required_before_their_action(self):
+        root = Path(__file__).resolve().parents[1]
+        texts = {path: (root / path).read_bytes().decode("utf-8")
+                 for path in _READING_POLICIES}
+        report = _reading_route(self.plan("character", ["app/services/character_order_service.py"]),
+                                texts, _READING_POLICIES, receipt_status="LOCATED")
+        self.assertEqual(report["status"], "SCOPED_EXACT")
+        path = "AI_ENTRYPOINT.md"
+        lines = texts[path].splitlines(keepends=True)
+        ranges = report["partial_documents"][path]["ranges"]
+        def selected(phase):
+            return "".join("".join(lines[a-1:b]) for a, b in ranges[phase])
+        self.assertIn("### Plan", selected("BEFORE_EDIT"))
+        self.assertIn("### Check", selected("BEFORE_CHECK"))
+        self.assertIn("### Validate", selected("BEFORE_READY"))
+        self.assertIn("### Specialists", selected("BEFORE_SPECIALIST"))
+        self.assertIn("native_routes_executed_by_selection=false", selected("BEFORE_SPECIALIST"))
+        self.assertIn("before", report["rule"].lower())
+
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()
         texts = {key: value.replace("\n", "\r\n") for key, value in texts.items()}

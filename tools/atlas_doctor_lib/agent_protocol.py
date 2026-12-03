@@ -233,11 +233,12 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
 # ownership, tests or authorization. Unknown/changed sections fall back to FULL.
 _READING_POLICIES = {
     "docs/AI_AGENT_RULES.md": [
-        "4a94b8c33b31e6b988c540dbd0967ec01850a1d3",
+        "985ed39d4aeff496e6172d5e390383e318fd1c1f",
         {
             "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
             "## Permanent PR numbering and delivery order": "BEFORE_PR_METADATA",
             "## Universal PR CI cadence (all current and future PRs)": "BEFORE_EDIT",
+            "## Universal PR CI cadence (all current and future PRs) / ### Final certification": "BEFORE_READY",
             "## Mandatory PR logic audit (each commit, then whole PR)": "BEFORE_READY",
             "## Audit agent, AI and policy rules when they change": "POLICY",
             "## Library documentation (Context7)": "BEFORE_EDIT",
@@ -301,10 +302,16 @@ _READING_POLICIES = {
         }
     ],
     "AI_ENTRYPOINT.md": [
-        "1eaa3e8fd48c522bd495b2622339f20b50955319",
+        "d26ba2460c6994e613ef1f2c1ce9ac60b14c4e38",
         {
             "## Required loop": "BEFORE_EDIT",
+            "## Required loop / ### Specialist diagnostics": "BEFORE_SPECIALIST",
             "## Machine-readable tool execution contract": "BEFORE_EDIT",
+            "## Machine-readable tool execution contract / ### Plan": "BEFORE_EDIT",
+            "## Machine-readable tool execution contract / ### Check": "BEFORE_CHECK",
+            "## Machine-readable tool execution contract / ### Validate": "BEFORE_READY",
+            "## Machine-readable tool execution contract / ### Specialists": "BEFORE_SPECIALIST",
+            "## Machine-readable tool execution contract / ### Windows qualification": "BEFORE_SPECIALIST",
             "## Required PR review": "BEFORE_READY",
             "## Agent and AI rule changes": "POLICY",
             "## Machine contract": "BEFORE_EDIT"
@@ -491,7 +498,8 @@ def _reading_route(plan: dict[str, Any], texts: dict[str, str],
                 trigger = "BEFORE_EDIT"
             if trigger in active:
                 phase = "BEFORE_EDIT" if active[trigger] else "IF_SCOPE_OR_BEHAVIOR_EXPANDS"
-            elif trigger in {"BEFORE_COMMIT", "BEFORE_READY", "BEFORE_PR_METADATA"}:
+            elif trigger in {"BEFORE_COMMIT", "BEFORE_READY", "BEFORE_PR_METADATA",
+                             "BEFORE_CHECK", "BEFORE_SPECIALIST"}:
                 phase = trigger
             else:
                 return full(f"Unknown rule trigger: {path}.")

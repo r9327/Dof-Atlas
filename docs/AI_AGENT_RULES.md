@@ -61,6 +61,8 @@ isolated freshness. Missing artifact = NOT_RUN, never PASS. These diagnostics
 are not local Windows/DOFUS tests or Phase Certification; even eight Atlas
 processes do not prove real DOFUS accounts. Catalog visibility is not permission.
 
+### Final certification
+
 After complete implementation, dependencies, tests and self-review, mark the
 final candidate Ready for review once to trigger Phase Certification. On failure,
 return to Draft while fixing as appropriate, then Ready or manually certify the
