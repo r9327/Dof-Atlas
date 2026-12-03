@@ -190,3 +190,21 @@ Contrat exact : [#321](https://github.com/r9327/Dof-Atlas/issues/321), rapport #
 - **Interaction transversale :** les workers SwitchClick, Direction, Zaap et Auto-groupe vérifient le profil/contexte et le Stop avant plusieurs opérations natives ; le passage Macro/Miroir conserve le runtime de hooks. Il reste à observer le comportement durant un geste effectivement en cours sur le Windows utilisateur.
 - **Risques :** temporisations rapides = émission native rapide, **pas** preuve de réception DOFUS ; vrai chat Espace, focus, HUD, données/images de l'archive et performance NTFS restent hors des vérifications disponibles.
 - **Décision logique provisoire : IMPROVEMENTS ADVISED** (aucun nouveau défaut certain identifié après la correction des fixtures), **pas READY / pas CERTIFIED**. La clôture GQA-007 et un verdict final ne sont possibles qu'après contrôles de sortie sur le HEAD définitif, comptabilité du rapport exact-SHA et certification prévue par le dépôt. Les recettes humaines restent NOT_RUN et suivies dans leurs issues d'origine.
+
+### Requalification locale après synchronisation de main
+
+Code testé sur `e4d5fbddffd1953c26a4712d6750025e20d109c9`, avec
+`b83eeb8144311d35d88c78122bd27c7e3b4b1462` comme base. Le merge `fdae2ab9a`
+a régénéré l'index IA et préservé les douze fichiers propres à la branche.
+`e4d5fbdd` a affecté le journal d'audit et les tests de régression à leurs
+périmètres Doctor. Le contrôle FAST a exécuté 669 tests ciblés sur ce candidat
+et le contrôle ciblé Doctor a passé les suites de contexte, hooks et méta-intégrité.
+
+| Exigence | Contrôles locaux exécutés | Preuve restante |
+| --- | --- | --- |
+| GQA-003 | 43 tests Craft avec Qt offscreen. Clic métier, recherche, sélection et fallback offline. `tests.test_craft_fixes`, `tests.test_craft_leveling_offline`, `tests.test_craft_category_search`. | Présence du guide et des images dans l'archive installée, recette Craft sur le poste cible. |
+| GQA-004 | 69 tests de distribution et de lancement. Mise à jour sélective, reprise et scénarios offline. `tests.test_distribution_smart_update`, `tests.test_distribution_launcher_noop_offline`. | Temps réseau et comportement sur un volume NTFS du poste cible. |
+| GQA-005 | 72 tests des contrats de sélection, d'exécution et de provenance OSS. `tests.test_doctor_ai_usage`, `tests.test_doctor_oss_routing`, `tests.test_doctor_oss_intelligence`, `tests.test_doctor_oss_wheels`. | Requalification des preuves d'exécution des outils réels sur le candidat final. |
+
+Les trois suites locales ont réussi. Les preuves de recette ci-dessus restent
+`NOT_RUN`. Le verdict précédent reste provisoire.
