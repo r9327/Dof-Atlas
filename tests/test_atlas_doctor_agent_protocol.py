@@ -10,7 +10,7 @@ from unittest import mock
 
 from tools import atlas_doctor
 from tools.atlas_doctor_lib.agent_protocol import (
-    PROTOCOL, _READING_POLICIES, _git_blob_sha, _reading_route,
+    PROTOCOL, _READING_POLICIES, _OSS_SHARED_FIELDS, _git_blob_sha, _reading_route,
     compact_agent_plan, run_agent_action,
 )
 
@@ -315,6 +315,53 @@ class CompactPlanTests(unittest.TestCase):
         self.assertEqual(view.pop("reading_transport")["omitted_fields"], {})
         self.assertEqual(view, report)
 
+    def test_exact_oss_join_and_duplicate_checks_preserve_all_unique_fields(self):
+        report = self.fixture()
+        rows = report["oss_selection"]["evaluated_candidates"]
+        for row in rows:
+            row.update(final_policy_decision="EVALUATED", reason_scopes=["python"],
+                       local_distribution=None, local_binary=None,
+                       opt_in_trial_route=None, adoption_qualified=False,
+                       trial_executed=False, priority=5, licensed_for_automation=False)
+        workflow = report["ai_tool_workflow"]
+        workflow["oss_recommendations"] = [
+            {"tool_id": row["id"], "shortlisted": i == 0,
+             **{field: row[field] for field in _OSS_SHARED_FIELDS},
+             "locally_available": None, "automatic_execution": False}
+            for i, row in enumerate(rows)
+        ]
+        workflow["native_routes"] = ["canonical owner"]
+        report["oss_selection"]["native_routes"] = ["canonical owner"]
+        tests = report["selected_checks"]["tests"]
+        report["source_evidence"]["selected_tests"] = tests
+        report["guardians"] = {"execution": {"test_modules": tests, "deduplicated": True}}
+        original = deepcopy(report)
+        view = compact_agent_plan(report)
+        self.assertEqual(report, original)
+        self.assertEqual(view["ai_tool_workflow"], original["ai_tool_workflow"])
+        selection = view["oss_selection"]
+        reconstructed = []
+        for row, witness in zip(selection["recommended"] + selection["omitted_candidates"],
+                                workflow["oss_recommendations"], strict=True):
+            self.assertTrue(set(_OSS_SHARED_FIELDS).isdisjoint(row))
+            reconstructed.append({**row, **{key: witness[key] for key in _OSS_SHARED_FIELDS}})
+        self.assertEqual(reconstructed, rows)
+        self.assertNotIn("native_routes", selection)
+        self.assertNotIn("selected_tests", view["source_evidence"])
+        self.assertNotIn("test_modules", view["guardians"]["execution"])
+        self.assertTrue(view["guardians"]["execution"]["deduplicated"])
+        self.assertEqual(view["selected_checks"]["tests"], tests)
+        # Any contradictory type or value retains the original candidate rows.
+        for change in ({"adoption_qualified": 0}, {"decision": "REJECTED"},
+                       {"shortlisted": False}, {"tool_id": rows[1]["id"]}):
+            broken = deepcopy(original)
+            broken["ai_tool_workflow"]["oss_recommendations"][0].update(change)
+            projected = compact_agent_plan(broken)
+            self.assertEqual(projected["oss_selection"]["recommended"],
+                             broken["oss_selection"]["recommended"])
+            self.assertEqual(projected["oss_selection"]["omitted_candidates"],
+                             broken["oss_selection"]["omitted_candidates"])
+
     def test_cli_compact_is_explicit_and_plan_only(self):
         report = self.fixture()
         with mock.patch("tools.atlas_doctor.command_agent", return_value=report) as command:
@@ -489,6 +536,55 @@ class ReadingRouteTests(unittest.TestCase):
                          {"BEFORE_EDIT": [[1, len(texts[phase].splitlines())]]})
         self.assertLess(narrow["before_edit_characters"], broad["before_edit_characters"])
         self.assertIn("before editing", narrow["rule"])
+
+class RealReadingScenarioTests(unittest.TestCase):
+    def test_real_plan_scenarios_preserve_verdict_and_measure_transport(self):
+        from types import SimpleNamespace
+        root = Path(__file__).resolve().parents[1]
+        cases = (
+            ("character", ["app/services/character_order_service.py"], False),
+            ("multi_scope", ["app/services/maps/map_manifest.py", "app/ui/components.py"], False),
+            ("context", ["tools/ai_context.py"], False),
+            ("structural", ["tools/ai_context.py"], True),
+            ("unknown", ["unmapped/example.txt"], False),
+        )
+        for name, paths, structural in cases:
+            with self.subTest(scenario=name):
+                args = SimpleNamespace(agent_action="plan", paths=paths, base_ref="HEAD",
+                                       structural=structural, level=None, run_tests=False,
+                                       max_tests=8, timeout_seconds=90)
+                report = atlas_doctor.command_agent(root, args)
+                self.assertIn(report["status"], ("READY", "REVIEW", "BLOCKED"))
+                self.assertIn("rule_receipt", report, report.get("reason"))
+                receipt = report["rule_receipt"]
+                self.assertEqual(receipt["status"], "LOCATED")
+                route = receipt["reading_route"]
+                view = compact_agent_plan(report)
+                for key in ("status", "exit_code", "edit_contract", "selected_checks",
+                            "rule_receipt", "ai_tool_workflow", "certification"):
+                    self.assertEqual(view[key], report[key])
+                self.assertFalse(report["certification"]["full_certified"])
+                if report["status"] != "READY" or structural:
+                    self.assertEqual(route["status"], "FULL")
+                if name == "unknown":
+                    self.assertNotEqual(report["status"], "READY")
+                self.assertLessEqual(route["before_edit_utf8_bytes"], route["full_utf8_bytes"])
+                # Report only measured serialization + scheduled text, never
+                # provider injection, actual reads, model tokens or validation.
+                print("READING_SCENARIO " + json.dumps({
+                    "name": name, "exact_sha": report.get("exact_sha"),
+                    "dirty": report.get("worktree", {}).get("dirty"),
+                    "status": report["status"], "risk": report["selected_checks"]["risk"],
+                    "level": report["selected_checks"]["level"],
+                    "route": route["status"], "reason": route.get("reason"),
+                    "rule_paths": [row["path"] for row in receipt["documents"]],
+                    "rule_chars_full": route["full_characters"],
+                    "rule_chars_before_edit": route["before_edit_characters"],
+                    "json_chars_full": len(json.dumps(report, ensure_ascii=False, indent=2) + "\\n"),
+                    "json_chars_compact": len(json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\\n"),
+                    "provider_tokens": "NOT_MEASURED",
+                }, ensure_ascii=False, separators=(",", ":")))
+
 
 if __name__ == "__main__":
     unittest.main()

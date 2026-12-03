@@ -341,3 +341,21 @@ certification, y compris dans un chemin de contexte; tout comportement couvert
 par une règle différée exige sa lecture AVANT modification. Le repli large,
 risque élevé, structurel ou inconnu reste conservateur. Tests de partition,
 héritage, pin, couverture et repli ajoutés sans changer les gates existants.
+
+## Lot suivant — transport sans doublon et scénarios réels
+
+La vue compacte conserve ai_tool_workflow intact. Les champs OSS communs sont
+retirés de la seconde représentation seulement si toutes les lignes, IDs,
+shortlists et valeurs JSON concordent exactement; le reçu décrit la jointure.
+Toute contradiction conserve les données originales. Les listes natives et de
+tests dupliquées ne sont retirées qu'en cas d'égalité exacte; le rapport
+historique complet reste inchangé. Le test vérifie reconstruction, types,
+non-mutation et refus des projections ambiguës.
+
+La suite ciblée existante Atlas Tools exécute désormais les contrats du
+protocole qu'utilise doctor-plan, avec cinq vrais plans canoniques sur le
+checkout courant (personnage, multi-scope, contexte, structure, inconnu).
+Aucune baisse de risque forcée ni reconstruction Graphify. Les lignes
+READING_SCENARIO distinguent verdict, risque, route, textes sélectionnés,
+transport complet et compact. Ce sont des mesures machine de textes et JSON,
+non une recette fournisseur ou une preuve de consommation réelle de tokens.

@@ -27,6 +27,54 @@ FORBIDDEN_CLAIMS = (
 )
 
 
+_OSS_SHARED_FIELDS = (
+    "name", "decision", "final_policy_decision", "reason_scopes",
+    "local_distribution", "local_binary", "opt_in_trial_route",
+    "adoption_qualified", "trial_executed",
+)
+
+
+def _same_json(left: Any, right: Any) -> bool:
+    # Preserve type distinctions, including False vs 0, and nested values.
+    return json.dumps(left, sort_keys=True, ensure_ascii=False) == json.dumps(
+        right, sort_keys=True, ensure_ascii=False)
+
+
+def _compact_oss_rows(selection: dict[str, Any], workflow: dict[str, Any],
+                      omitted: dict[str, str]) -> None:
+    recommended = selection.get("recommended")
+    remaining = selection.get("omitted_candidates")
+    witnesses = workflow.get("oss_recommendations")
+    if (not isinstance(recommended, list) or not isinstance(remaining, list)
+            or not isinstance(witnesses, list)):
+        return
+    rows = recommended + remaining
+    if not rows or len(rows) != len(witnesses):
+        return
+    ids: set[str] = set()
+    for i, (row, witness) in enumerate(zip(rows, witnesses, strict=True)):
+        if not isinstance(row, dict) or not isinstance(witness, dict):
+            return
+        cid = row.get("id")
+        if (not isinstance(cid, str) or not cid or cid in ids
+                or witness.get("tool_id") != cid
+                or witness.get("shortlisted") is not (i < len(recommended))
+                or any(field not in row or field not in witness
+                       or not _same_json(row[field], witness[field])
+                       for field in _OSS_SHARED_FIELDS)):
+            return
+        ids.add(cid)
+    # The workflow remains complete; all unique inventory fields stay here.
+    projected = [{key: value for key, value in row.items()
+                  if key not in _OSS_SHARED_FIELDS} for row in rows]
+    selection["recommended"] = projected[:len(recommended)]
+    selection["omitted_candidates"] = projected[len(recommended):]
+    omitted["oss_selection.recommended/omitted_candidates.shared_fields"] = (
+        "Join each id to ai_tool_workflow.oss_recommendations.tool_id; restore "
+        + ", ".join(_OSS_SHARED_FIELDS)
+    )
+
+
 def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
     """Project a READY plan for reading, never change the canonical verdict.
 
@@ -59,14 +107,38 @@ def compact_agent_plan(report: dict[str, Any]) -> dict[str, Any]:
             recommended = selection.get("recommended")
             remaining = selection.get("omitted_candidates")
             if (isinstance(recommended, list) and isinstance(remaining, list)
-                    and selection.get("evaluated_candidates") == recommended + remaining):
+                    and _same_json(selection.get("evaluated_candidates"), recommended + remaining)):
                 del compact_selection["evaluated_candidates"]
                 omitted["oss_selection.evaluated_candidates"] = "oss_selection.recommended + oss_selection.omitted_candidates"
             if ("local_preflight" in selection and "oss_local_preflight" in report
-                    and selection["local_preflight"] == report["oss_local_preflight"]):
+                    and _same_json(selection["local_preflight"], report["oss_local_preflight"])):
                 del compact_selection["local_preflight"]
                 omitted["oss_selection.local_preflight"] = "oss_local_preflight"
+            workflow = report.get("ai_tool_workflow")
+            if isinstance(workflow, dict):
+                if ("native_routes" in selection and "native_routes" in workflow
+                        and _same_json(selection["native_routes"], workflow["native_routes"])):
+                    del compact_selection["native_routes"]
+                    omitted["oss_selection.native_routes"] = "ai_tool_workflow.native_routes"
+                if "oss_selection.evaluated_candidates" in omitted:
+                    _compact_oss_rows(compact_selection, workflow, omitted)
             view["oss_selection"] = compact_selection
+        checks = report.get("selected_checks")
+        if isinstance(checks, dict) and isinstance(checks.get("tests"), list):
+            source = view.get("source_evidence")
+            if (isinstance(source, dict) and "selected_tests" in source
+                    and _same_json(source["selected_tests"], checks["tests"])):
+                view["source_evidence"] = dict(source)
+                del view["source_evidence"]["selected_tests"]
+                omitted["source_evidence.selected_tests"] = "selected_checks.tests"
+            guardians = report.get("guardians")
+            execution = guardians.get("execution") if isinstance(guardians, dict) else None
+            if (isinstance(execution, dict) and "test_modules" in execution
+                    and _same_json(execution["test_modules"], checks["tests"])):
+                view["guardians"] = dict(guardians)
+                view["guardians"]["execution"] = dict(execution)
+                del view["guardians"]["execution"]["test_modules"]
+                omitted["guardians.execution.test_modules"] = "selected_checks.tests"
     full_text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     compact_text = json.dumps(view, ensure_ascii=False, separators=(",", ":")) + "\n"
     view["reading_transport"] = {

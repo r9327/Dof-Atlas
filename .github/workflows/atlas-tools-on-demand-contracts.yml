@@ -8,6 +8,8 @@ on:
     paths:
       - "tools/atlas_tools_on_demand.py"
       - "tools/doctor_pr_on_demand.py"
+      - "tools/atlas_doctor_lib/agent_protocol.py"
+      - "tests/test_atlas_doctor_agent_protocol.py"
       - "tools/doctor_dev_lot.py"
       - "tools/doctor_oss_wheels.py"
       - "tools/atlas_json_benchmark.py"
@@ -66,6 +68,7 @@ jobs:
           set -euo pipefail
           python -m unittest discover -s tests -p test_atlas_tools_on_demand.py -v
           python -m unittest discover -s tests -p test_doctor_pr_on_demand.py -v
+          python -m unittest discover -s tests -p test_atlas_doctor_agent_protocol.py -v
           python -m unittest discover -s tests -p test_doctor_dev_lot.py -v
           python -m unittest discover -s tests -p test_ci_domain_certification.py -v
       - name: Test opted-in Doctor OSS adapters without installing packages
