@@ -975,6 +975,49 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
                     convert_manifest(manifest, root=self.root, entity_lookups={})
 
+    def test_linked_condition_is_not_a_guide_title_even_with_same_href(self):
+        title = "Si et If"
+        for prefix, condition in (
+            ("Vous devez avoir terminé ", "si vous choisissez cette option"),
+            ("You must have completed ", "if you choose this option"),
+        ):
+            for href in ("/guides/3", "https://example.org/condition"):
+                with self.subTest(condition=condition, href=href):
+                    link = (f'<a href="/guides/3"><span data-type="guide-step" guideid="3">'
+                            f'{title}</span></a>')
+                    page = (
+                        '<article id="step-1"><h2>Step 1 [1,1]</h2><div class="guide-content">'
+                        f'<p>{prefix}{link}.</p>'
+                        f'<p>{prefix}{link} <a href="{href}">{condition}</a>.</p>'
+                        '</div></article>'
+                    )
+                    preview = extract_saved_html(page)[0]["step"]
+                    self.assertEqual([gate["guide_id"] for gate in preview["prerequisites"]], [3])
+                    self.assertEqual(preview["prerequisite_block_indexes"], [0])
+                    runs = preview["actions"][0]["rich_blocks"][1]["runs"]
+                    self.assertEqual("".join(run["text"] for run in runs),
+                                     prefix + title + " " + condition + ".")
+                    with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
+                        extract_saved_html(page, require_structured_prerequisites=True)
+
+    def test_linked_condition_in_quest_checklist_is_not_hidden_by_hyperlink(self):
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
+        <div class="guide-content">
+        <p>Vous devez avoir terminé les quêtes suivantes :</p>
+        <ul data-type="taskList">
+        <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+        dofusdbid="827">Si et If</span> <a href="https://example.org/condition">si nécessaire</a></p></li>
+        <li data-checked="false"><p><span data-type="custom-tag" type="quest"
+        dofusdbid="828">Quête B</span></p></li>
+        </ul></div></article>"""
+        preview = extract_saved_html(page)[0]["step"]
+        self.assertEqual([gate["quest_id"] for gate in preview["prerequisites"]], [828])
+        self.assertNotIn("prerequisite_block_indexes", preview)
+        self.assertEqual(" ".join(preview["actions"][0]["rich_blocks"][1]["items"][0]["text"].split()),
+                         "Si et If si nécessaire")
+        with self.assertRaisesRegex(SourceCaptureError, "conditional prerequisite"):
+            extract_saved_html(page, require_structured_prerequisites=True)
+
     def test_gameplay_after_line_break_does_not_create_guide_gate(self):
         link = '<a href="/guides/3"><span data-type="guide-step" guideid="3">Guide A</span></a>'
         for prefix, action in (

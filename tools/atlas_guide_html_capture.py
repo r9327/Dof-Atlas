@@ -641,22 +641,32 @@ def _prerequisite_gate(role: str, entity_id: int, name: str) -> dict[str, Any]:
             f"{role}_id": entity_id, "source_kind": f"{role}_prerequisite"}
 
 
-def _conditional_prerequisite(runs: list[dict[str, Any]]) -> bool:
-    # A conjunction inside an entity's title belongs to the title, not the rule.
-    prose = "".join(
-        " " if run.get("href") or run.get("role") in SOURCE_ENTITY_ID_ROLES else run["text"]
-        for run in runs
-    )
-    return bool(_CONDITIONAL_PREREQUISITE.search(prose))
+def _conditional_prerequisite(node: _Node) -> bool:
+    # Mask only typed entity labels, not arbitrary hyperlink text. The same
+    # URL may be used for a guide title and for a separate conditional clause.
+    # Inspect the authored DOM before rich runs coalesce adjacent equal links.
+    def prose(current: _Node) -> str:
+        marker = current.attrs.get("data-type")
+        if (marker == "guide-step"
+                or (marker == "custom-tag" and current.attrs.get("type") in SOURCE_ENTITY_ID_ROLES)
+                or _bare_dofusdb_entity_role(current) is not None):
+            return " "
+        if current.tag in {"br", "img"}:
+            return " "
+        return "".join(child if isinstance(child, str) else prose(child)
+                       for child in current.children)
+
+    return bool(_CONDITIONAL_PREREQUISITE.search(prose(node)))
 
 
 def _source_explicit_prerequisites(
     container: _Node, *, require_structured: bool,
-) -> tuple[list[dict[str, Any]], set[int]]:
+) -> tuple[list[dict[str, Any]], set[int], set[int]]:
     """Index source-authored prerequisites, never invent or move source text."""
     items = [child for child in container.children if isinstance(child, _Node)]
     gates: list[dict[str, Any]] = []
     guide_paragraphs: set[int] = set()
+    conditional_paragraphs: set[int] = set()
     known: set[tuple[str, int | str]] = set()
 
     def append(gate: dict[str, Any], identity: tuple[str, int | str]) -> None:
@@ -681,7 +691,8 @@ def _source_explicit_prerequisites(
         if not _PRIOR_GUIDE.match(sentence) or any(_source_media_nodes(node)):
             continue
         runs = _runs(node)
-        if _conditional_prerequisite(runs):
+        if _conditional_prerequisite(node):
+            conditional_paragraphs.add(id(node))
             if require_structured:
                 raise SourceCaptureError("conditional prerequisite cannot be represented as hard gates")
             continue
@@ -737,7 +748,7 @@ def _source_explicit_prerequisites(
                 # that do not name a prerequisite of the declared type.
                 if roles & _PREREQUISITE_GAMEPLAY_ROLES and not roles & list_roles:
                     continue
-                if _conditional_prerequisite(runs):
+                if _conditional_prerequisite(li):
                     if require_structured:
                         raise SourceCaptureError("conditional prerequisite cannot be represented as hard gates")
                     continue
@@ -746,13 +757,14 @@ def _source_explicit_prerequisites(
                     role, entity_id, name = entity
                     append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
             break
-    return gates, guide_paragraphs
+    return gates, guide_paragraphs, conditional_paragraphs
 
 
 
 def _prerequisite_block_indexes(
     blocks: list[dict[str, Any]], gates: list[dict[str, Any]],
     guide_dependency_indexes: set[int],
+    conditional_indexes: set[int],
 ) -> list[int]:
     """Display explicit prerequisite blocks in Prérequis, never twice.
 
@@ -772,7 +784,7 @@ def _prerequisite_block_indexes(
         if block["type"] != "paragraph":
             continue
         content = "".join(run["text"] for run in block["runs"])
-        if _PRIOR_GUIDE.match(content) and _conditional_prerequisite(block["runs"]):
+        if index in conditional_indexes:
             continue
         direct_entity = _prerequisite_entity(block["runs"], direct=True)
         if direct_entity and direct_entity[:2] in entity_ids:
@@ -1068,7 +1080,7 @@ def extract_saved_html(
             stage["coordinates"] = [int(positions[0][0]), int(positions[0][1])]
         # Exact source words + typed links supply the auxiliary Prérequis tab.
         # The original ordered rich blocks are retained verbatim on the sheet.
-        gates, guide_paragraphs = _source_explicit_prerequisites(
+        gates, guide_paragraphs, conditional_paragraphs = _source_explicit_prerequisites(
             contents[0],
             require_structured=require_structured_prerequisites or entity_lookups is not None,
         )
@@ -1076,7 +1088,12 @@ def extract_saved_html(
         guide_dependency_indexes = {
             paragraph_indexes[node] for node in guide_paragraphs if node in paragraph_indexes
         }
-        indexes = _prerequisite_block_indexes(blocks, gates, guide_dependency_indexes)
+        conditional_indexes = {
+            paragraph_indexes[node] for node in conditional_paragraphs if node in paragraph_indexes
+        }
+        indexes = _prerequisite_block_indexes(
+            blocks, gates, guide_dependency_indexes, conditional_indexes
+        )
         inline_gates, inline_leads = _source_inline_group_requirements(blocks, indexes)
         if inline_gates:
             gates.extend(inline_gates)
