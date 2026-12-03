@@ -125,7 +125,8 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         original = capture._blocks
 
         def faulty_projection(container, assets):
-            return original(container, assets)[:-1]
+            blocks, paragraph_indexes = original(container, assets)
+            return blocks[:-1], paragraph_indexes
 
         with patch.object(capture, "_blocks", side_effect=faulty_projection):
             with self.assertRaisesRegex(
@@ -984,6 +985,26 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 self.assertNotIn("prerequisite_block_indexes", step)
                 runs = step["actions"][0]["rich_blocks"][0]["runs"]
                 self.assertEqual("".join(run["text"] for run in runs), prefix + "Guide A\n" + action)
+
+    def test_plain_link_to_same_guide_stays_in_route(self):
+        from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
+        from app.modules.encyclopedia.services.guide_source_reading_pages import authored_reading_blocks
+
+        page = """<article id="step-1"><h2>Step 1 [1,1]</h2><div class="guide-content">
+        <p>You must have completed <a href="/guides/3">
+          <span data-type="guide-step" guideid="3">Guide A</span></a>.</p>
+        <p>You must have completed <a href="/guides/3">Guide A</a>.</p>
+        <p>Keep going.</p></div></article>"""
+        step = extract_saved_html(page, require_structured_prerequisites=True)[0]["step"]
+        self.assertEqual([gate["guide_id"] for gate in step["prerequisites"]], [3])
+        self.assertEqual(step["prerequisite_block_indexes"], [0])
+        guide = {"guide_id": "fictional", "title": "Fixture", "steps": [step]}
+        route = project_authorized_guide(guide)
+        assert_source_fidelity(guide, route)
+        self.assertEqual(
+            [row["source_block_index"] for row in authored_reading_blocks(route["steps"])],
+            [1, 2],
+        )
 
     def test_checklist_alternatives_do_not_become_individual_prerequisites(self):
         checklist = """

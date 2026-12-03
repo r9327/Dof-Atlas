@@ -476,8 +476,11 @@ def _split_inline_source_media(node: _Node, media_ids: set[int]):
         yield pending
 
 
-def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
+def _blocks(
+    container: _Node, assets: dict[str, Path],
+) -> tuple[list[dict[str, Any]], dict[int, int]]:
     result: list[dict[str, Any]] = []
+    paragraph_indexes: dict[int, int] = {}
     check_index = 0
 
     def add(node: _Node) -> None:
@@ -498,6 +501,8 @@ def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
                 if not "".join(run["text"] for run in runs).strip():
                     continue
                 if tag == "p":
+                    if not media_ids:
+                        paragraph_indexes[id(node)] = len(result)
                     result.append({"type": "paragraph", "runs": runs})
                 else:
                     result.append({"type": "heading", "level": min(int(tag[1]), 3), "runs": runs})
@@ -543,7 +548,7 @@ def _blocks(container: _Node, assets: dict[str, Path]) -> list[dict[str, Any]]:
                 raise SourceCaptureError("source text outside a structured guide block")
         else:
             add(node)
-    return result
+    return result, paragraph_indexes
 
 
 
@@ -647,10 +652,11 @@ def _conditional_prerequisite(runs: list[dict[str, Any]]) -> bool:
 
 def _source_explicit_prerequisites(
     container: _Node, *, require_structured: bool,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], set[int]]:
     """Index source-authored prerequisites, never invent or move source text."""
     items = [child for child in container.children if isinstance(child, _Node)]
     gates: list[dict[str, Any]] = []
+    guide_paragraphs: set[int] = set()
     known: set[tuple[str, int | str]] = set()
 
     def append(gate: dict[str, Any], identity: tuple[str, int | str]) -> None:
@@ -703,6 +709,7 @@ def _source_explicit_prerequisites(
             if (link.scheme != "https" or link.netloc.lower() != "ganymede-app.com"
                     or not re.fullmatch(rf"/guides/{int(guide_id)}/?", link.path)):
                 raise SourceCaptureError("conflicting or missing typed guide prerequisite link")
+            guide_paragraphs.add(id(node))
             append(
                 {"name": f"Guide à terminer : {title}",
                  "guide_id": int(guide_id), "source_kind": "guide_dependency"},
@@ -729,12 +736,13 @@ def _source_explicit_prerequisites(
                     role, entity_id, name = entity
                     append(_prerequisite_gate(role, entity_id, name), (role, entity_id))
             break
-    return gates
+    return gates, guide_paragraphs
 
 
 
 def _prerequisite_block_indexes(
     blocks: list[dict[str, Any]], gates: list[dict[str, Any]],
+    guide_dependency_indexes: set[int],
 ) -> list[int]:
     """Display explicit prerequisite blocks in Prérequis, never twice.
 
@@ -747,10 +755,6 @@ def _prerequisite_block_indexes(
     result: list[int] = []
     level_names = {g.get("name") for g in gates
                    if g.get("source_kind") == "explicit_level_requirement"}
-    guide_dependencies = {
-        (g.get("guide_id"), g.get("name")) for g in gates
-        if g.get("source_kind") == "guide_dependency"
-    }
     entity_ids = {(role, g.get(f"{role}_id"))
                   for role in _DIRECT_ENTITY_PREFIX for g in gates
                   if g.get("source_kind") == f"{role}_prerequisite"}
@@ -763,28 +767,9 @@ def _prerequisite_block_indexes(
         direct_entity = _prerequisite_entity(block["runs"], direct=True)
         if direct_entity and direct_entity[:2] in entity_ids:
             result.append(index)
-        # A dependency in another paragraph is not proof for this one.
-        # Match the authored link and title to the gate actually extracted.
-        has_matching_guide = False
-        if _PRIOR_GUIDE.match(content):
-            for run in block["runs"]:
-                href = run.get("href")
-                if not href:
-                    continue
-                link = urlsplit(href)
-                if link.hostname != "ganymede-app.com":
-                    continue
-                title = " ".join(run["text"].split())
-                if any(
-                    re.fullmatch(rf"/guides/{guide_id}/?", link.path)
-                    and name == f"Guide à terminer : {title}"
-                    for guide_id, name in guide_dependencies
-                ):
-                    has_matching_guide = True
-                    break
         has_explicit_lead = (
             _explicit_level_requirement(block["runs"]) in level_names
-            or has_matching_guide
+            or index in guide_dependency_indexes
         )
         if (has_explicit_lead and not any(
                 run.get("role") in _PREREQUISITE_GAMEPLAY_ROLES for run in block["runs"]
@@ -1035,7 +1020,7 @@ def extract_saved_html(
             raise SourceCaptureError(f"step {number}: missing/ambiguous source content")
         if entity_lookups is not None:
             _verify_capture_entities(contents[0], entity_lookups, number)
-        blocks = _blocks(contents[0], assets or {})
+        blocks, paragraph_indexes = _blocks(contents[0], assets or {})
         # Independent text parity against the original article DOM.
         # Whitespace is presentation; removing even one authored character
         # is not. Never accept a "successful" shortened source page.
@@ -1073,11 +1058,15 @@ def extract_saved_html(
             stage["coordinates"] = [int(positions[0][0]), int(positions[0][1])]
         # Exact source words + typed links supply the auxiliary Prérequis tab.
         # The original ordered rich blocks are retained verbatim on the sheet.
-        gates = _source_explicit_prerequisites(
+        gates, guide_paragraphs = _source_explicit_prerequisites(
             contents[0],
             require_structured=require_structured_prerequisites or entity_lookups is not None,
         )
-        indexes = _prerequisite_block_indexes(blocks, gates)
+        # A plain link elsewhere may share the same URL and title.
+        guide_dependency_indexes = {
+            paragraph_indexes[node] for node in guide_paragraphs if node in paragraph_indexes
+        }
+        indexes = _prerequisite_block_indexes(blocks, gates, guide_dependency_indexes)
         inline_gates, inline_leads = _source_inline_group_requirements(blocks, indexes)
         if inline_gates:
             gates.extend(inline_gates)
