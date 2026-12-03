@@ -140,6 +140,43 @@ class OnDemandRequestTests(unittest.TestCase):
             resolve(REPO, "issue_comment", event,
                     lambda _: pr(repository="outside/fork"))
 
+    def test_doctor_plan_bound_paths_and_structural_flag(self):
+        for event_name, event in (
+            ("issue_comment", comment("/atlas doctor-plan " + HEAD + " --structural tools/agent.py tests/test_ai_context.py")),
+            ("workflow_dispatch", {"inputs": {"pr_number": "325", "mode": "doctor-plan",
+             "expected_sha": HEAD, "plan_paths": "tools/agent.py tests/test_ai_context.py",
+             "plan_structural": "true"}}),
+        ):
+            with self.subTest(event=event_name):
+                report = resolve(REPO, event_name, event, lambda _: pr())
+                self.assertEqual(report["mode"], "doctor-plan")
+                self.assertEqual(report["plan_paths"], ["tools/agent.py", "tests/test_ai_context.py"])
+                self.assertTrue(report["plan_structural"])
+                self.assertFalse(report["certified"])
+                self.assertFalse(report["full_suite_executed"])
+
+    def test_doctor_plan_rejects_bad_paths_and_stale_or_unauthorized_requests(self):
+        for suffix in ("", " --structural", " ../private.py", " /tmp/x.py",
+                       " --run-tests", " a/../b.py", " a//b.py", " a.py a.py",
+                       " a.py && echo x", " a.py\n--run-tests",
+                       " " + " ".join(f"file{i}.py" for i in range(17))):
+            with self.subTest(suffix=suffix), self.assertRaises(RequestRejected):
+                parse_request("issue_comment", comment("/atlas doctor-plan " + HEAD + suffix))
+        event = comment("/atlas doctor-plan " + HEAD + " tools/agent.py")
+        with self.assertRaisesRegex(RequestRejected, "stale"):
+            resolve(REPO, "issue_comment", event, lambda _: pr(head="d" * 40))
+        with self.assertRaisesRegex(RequestRejected, "Fork"):
+            resolve(REPO, "issue_comment", event, lambda _: pr(repository="outside/fork"))
+        with self.assertRaises(RequestRejected):
+            parse_request("issue_comment", comment(event["comment"]["body"], role="CONTRIBUTOR"))
+        for inputs in (
+            {"pr_number": "325", "mode": "doctor-plan", "plan_paths": "a.py"},
+            {"pr_number": "325", "mode": "doctor-plan", "expected_sha": HEAD},
+            {"pr_number": "325", "mode": "doctor", "plan_paths": "a.py"},
+        ):
+            with self.subTest(inputs=inputs), self.assertRaises(RequestRejected):
+                parse_request("workflow_dispatch", {"inputs": inputs})
+
     def test_comments_accept_exact_sha_and_trusted_roles(self):
         for role in ("OWNER", "MEMBER", "COLLABORATOR"):
             with self.subTest(role=role):
@@ -184,6 +221,19 @@ class OnDemandWorkflowTests(unittest.TestCase):
         self.assertIn("actions/upload-artifact@", text)
         self.assertIn("Phase certified: **NO**", text)
         self.assertNotIn("phase-certification.yml", text)
+
+    def test_plan_reuses_doctor_without_tests_or_credentials(self):
+        workflow = (ROOT / ".github/workflows/atlas-doctor-on-demand.yml").read_text(encoding="utf-8")
+        step = workflow.split("Produce exact-SHA Doctor reading receipt", 1)[1].split("# Older Draft PRs", 1)[0]
+        self.assertIn("env.MODE == 'doctor-plan'", step)
+        self.assertIn('"agent", "plan"', step)
+        self.assertIn("compact_agent_plan(report)", step)
+        self.assertIn('report.get("exact_sha")', step)
+        self.assertIn('report.get("edit_contract", {}).get("requested_paths") != paths', step)
+        self.assertIn('report.get("worktree", {}).get("dirty") is not False', step)
+        self.assertNotIn("--run-tests", step)
+        self.assertNotIn("GH_TOKEN", step)
+        self.assertIn('base_now" != "$EXPECTED_BASE_SHA', workflow)
 
     def test_doctor_lot_ubuntu_egl_is_installed_before_pinned_pyside(self):
         workflow = (ROOT / ".github/workflows/atlas-doctor-on-demand.yml").read_text(

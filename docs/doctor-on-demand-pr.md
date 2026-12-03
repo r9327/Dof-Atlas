@@ -87,6 +87,33 @@ sur une PR Draft et vérifier les SHA, artefacts, états `NOT_RUN` et refus
 de l'ancienne révision. Une recette qui n'a pas été effectivement exécutée
 reste `NOT_RUN`.
 
+## Plan compact d’un lot avant édition (doctor-plan)
+
+Une fois le workflow et le résolveur intégrés sur la branche par défaut, un
+collaborateur peut demander un plan pour 1 à 16 chemins relatifs explicites,
+sans tests et sans nouvelle permission :
+
+```text
+/atlas doctor-plan <SHA HEAD exact> tools/ai_context.py tests/test_ai_context.py
+/atlas doctor-plan <SHA HEAD exact> --structural tools/agent.py
+```
+
+Pas de glob, de chemin absolu, de doublon, de traversée ni d'option CLI libre.
+Le mode manuel expose `plan_paths` et `plan_structural`. Le runner récupère
+le candidat exact et exécute une seule fois le plan canonique sur ce HEAD;
+l'artefact `atlas-on-demand-pr-<PR>-doctor-plan-<SHA>` contient
+`agent_plan.full.json`, `agent_plan.compact.json`, provenance et code retour.
+Lire d'abord le compact, puis les champs utiles du complet en cas de besoin,
+et les plages entières indiquées par `rule_receipt.reading_route`.
+
+Vérifier le HEAD et la base du candidat, la réussite de freshness, la portée
+des chemins, le plan READY et le worktree propre. REVIEW/BLOCKED/FAIL, un
+reçu manquant, une règle modifiée ou une portée étendue imposent le repli
+complet et le préflight pertinent; aucun diagnostic ne vaut autorisation
+de fusion. Pour le structurel, l'absence de graphe exact sur le runner peut
+donner REVIEW : ne pas traiter le flag ou un artefact d'un autre SHA comme
+une preuve Graphify. Ce mode ne lance ni tests, ni FULL, ni certification.
+
 ## Tests ciblés d'un lot récent, même si la PR entière demande FULL
 
 Sur une PR Draft longue, `/atlas doctor` conserve le diagnostic **global**

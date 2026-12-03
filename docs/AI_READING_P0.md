@@ -223,3 +223,15 @@ enveloppes doivent être comptés séparément. GitHub-only sans reçu exact de
 sections: fallback complet, pas de fausse optimisation. La production de
 ce reçu sur la voie distante existante, les mesures cumulées au premier patch
 et la recette GPT High restent ouvertes. Tests intégrés NOT_RUN.
+
+## Reprise corrective — reçu GitHub-only
+
+Le mode doctor-plan du workflow Doctor/Graphify existant accepte un SHA HEAD
+obligatoire et 1–16 chemins explicites; le résolveur de confiance refuse les
+options arbitraires, traversées, doublons, forks et acteurs non autorisés.
+Le runner sans jeton exécute le plan canonique une fois et publie le rapport
+complet et sa projection compacte, avec vérification HEAD, base, chemins,
+worktree, verdict et freshness. Aucun test, FULL ou certification n'est lancé
+par ce mode. Les contrats et tests ciblés sont ajoutés; le workflow de la
+branche par défaut n'expose ce mode qu'après intégration. La recette distante
+et la mesure réelle fournisseur restent NOT_RUN, repli complet jusque-là.

@@ -42,6 +42,9 @@ working_set:
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
   - tools/ci_domain_certification.py
+  - tools/doctor_pr_on_demand.py
+  - tests/test_doctor_pr_on_demand.py
+  - docs/doctor-on-demand-pr.md
   - tests/test_ci_domain_certification.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tools/atlas_doctor_io_runner.py
