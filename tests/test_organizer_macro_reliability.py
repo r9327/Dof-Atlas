@@ -34,7 +34,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
             patch.object(input_tools, "press_hotkey") as hotkey,
         ):
             self.assertFalse(input_tools.replace_chat_text_with_clipboard(45, 12, 45))
-        key.assert_called_once_with("SPACE")
+        key.assert_called_once_with("SPACE", hold_ms=40)
         hotkey.assert_not_called()
 
     def test_stop_after_space_prevents_ctrl_a_and_reports_no_success(self):
@@ -46,7 +46,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
             patch.object(input_tools, "press_hotkey") as hotkey,
         ):
             self.assertFalse(input_tools.replace_chat_text_with_clipboard(45, 12, 45))
-        key.assert_called_once_with("SPACE")
+        key.assert_called_once_with("SPACE", hold_ms=40)
         hotkey.assert_not_called()
 
     def test_chat_failure_names_first_native_keyboard_stage(self):

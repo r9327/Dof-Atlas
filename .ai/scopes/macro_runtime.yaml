@@ -4,6 +4,8 @@ kind: shared_infrastructure
 working_set:
   - app/macros/input_tools.py
   - tests/test_organizer_macro_reliability.py
+  - tests/test_organizer_sendinput.py
+  - tests/test_runtime_state.py
   - app/macros/switch_character.py
   - app/macros/switch_click.py
   - app/macros/direction.py

@@ -8,6 +8,8 @@ working_set:
   - tests/test_organizer_mirror_plan.py
   - tests/test_organizer_mirror_ui.py
   - tests/test_organizer_layout.py
+  - tests/test_organizer_speed_lease.py
+  - tests/test_organizer_speed_presets.py
   - tools/organizer_mirror_log_report.py
   - tests/test_organizer_mirror_log_report.py
   - docs/organizer/mirror-feasibility.md
