@@ -6,6 +6,7 @@ from app.modules.encyclopedia.services.guide_source_reading_pages import (
     authored_reading_blocks,
     paginate_authored_blocks,
     review_candidate_reading_blocks,
+    source_dungeon_target,
     source_page_for_index,
 )
 
@@ -62,36 +63,40 @@ class OriginalReadingPagesTests(unittest.TestCase):
         self.assertEqual(rows[2]["block"]["item"]["text"], "Quête B")
         self.assertEqual(len(original), 5)
 
-    def test_route_hides_redundant_map_moves_and_zaap_annotations(self):
+    def test_route_preserves_directions_and_zaap_prose(self):
         image = {"type": "image", "alt": "Zaap", "data_base64": "original"}
         illustration = {**image, "alt": "Passage des trous"}
         coordinate = _p("Allez en [24,-3]")
         compact = _p("[24,-3]", "position")
-        caption = {"text": "Zaap de l’île"}
-        entrance = {"text": "Entrez dans la maison."}
         directions = {"type": "checklist", "items": [
-            caption, {"text": "1 map à gauche"}, entrance,
-            {"text": "2 maps en bas à droite"},
+            {"text": "Entrez dans le passage souterrain."},
+            {"text": "Faites 1 carte à droite."},
+            {"text": "Actionnez le levier."},
         ]}
-        gameplay = _p("Si vous tombez, allez 2 maps à gauche.")
-        unlock = _p("Prenez la porte pour débloquer le Zaap des Laboratoires.")
-        standalone = _p("1 map en bas")
+        warning = _p("Zaap interdit dans cette zone : prenez le bateau.")
+        avoid = _p("Évitez [1,2].")
+        move = _p("Faites 1 carte à droite.")
         invalid = _p("Allez en [2147483648,0]")
         cards = [
-            _card([coordinate, image, directions, _p("Go one map up."),
-                   gameplay, illustration, unlock]),
-            _card([standalone, invalid, _p("1 map en haut")]),
-            _card([coordinate, image, _p("Zaap des Laboratoires"), _p("1 map à droite"), unlock]),
+            _card([coordinate, directions, illustration]),
+            _card([image, warning, avoid, move, invalid]),
         ]
         original = copy.deepcopy(cards)
 
         self.assertEqual(
             [entry["block"] for entry in authored_reading_blocks(cards)],
-            [compact, {"type": "checklist_item", "item": entrance},
-             gameplay, illustration, unlock, standalone, invalid, _p("1 map en haut"),
-             compact, unlock],
+            [compact, *({"type": "checklist_item", "item": item}
+                        for item in directions["items"]),
+             illustration, warning, avoid, move, invalid],
         )
         self.assertEqual(cards, original)
+
+    def test_dungeon_controls_require_an_affirmative_instruction(self):
+        dungeon = {"role": "dungeon", "text": "Donjon fictif", "entity_id": 42}
+        self.assertEqual(source_dungeon_target([{"text": "Effectuez le donjon "}, dungeon]), 42)
+        self.assertIsNone(source_dungeon_target([
+            {"text": "Il n’est pas nécessaire de faire le donjon "}, dungeon,
+        ]))
 
     def test_inline_requirement_only_moves_its_proven_prefix(self):
         cards = [_card([_p("Prévoyez l'aide de 3 personnages, placez-les ici.")],

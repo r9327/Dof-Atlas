@@ -31,6 +31,8 @@ les IDs Dofus et les services Atlas pour leur validation.
 
 - Le lecteur et le panneau continu copient les coordonnées avec le presse-papiers.
   Le calculateur et les raccords d'envoi propres aux Guides ont été retirés.
+  Le lecteur conserve les instructions de déplacement et le texte du guide
+  autour des coordonnées et des pictogrammes Zaap.
 - La composition de confiance vérifie la génération sélectionnée avant et après
   l'attestation. Un rollback retire l'accès à cette génération, y compris pour
   la progression dans un lecteur déjà ouvert.

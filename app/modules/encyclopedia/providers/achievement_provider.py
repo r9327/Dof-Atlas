@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import logging
 import re
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import Path
+from sqlite3 import Error as SQLiteError
 from threading import current_thread
 from time import perf_counter
 from typing import Any
@@ -27,7 +30,9 @@ from app.modules.encyclopedia.achievement_catalog_policy import (
     RETAINED_TOP_CATEGORY_IDS,
 )
 from app.quest_catalog import array_value, localized_name, normalize_text, text_for
-from app.quest_source_index import QuestSources
+from app.quest_source_index import QuestSourceError, QuestSources
+
+LOGGER = logging.getLogger(__name__)
 
 QUEST_CRITERION_RE = re.compile(r"\bQf\s*[=><!]+\s*(\d+)", re.IGNORECASE)
 MONSTER_CRITERION_RE = re.compile(r"\bEM\s*[=><!]+\s*(\d+)", re.IGNORECASE)
@@ -50,9 +55,26 @@ def dungeon_achievement_labels(
     """Resolve the dungeon's explicit achievement IDs from the local catalogue."""
     paths = (data_dir / "dungeons.json", data_dir / "achievements.json",
              data_dir / "languages" / "fr.json")
-    if not all(path.is_file() for path in paths):
+    try:
+        # Keep small label tuples only, scoped to the current source generation.
+        stamps = tuple((stat.st_mtime_ns, stat.st_size) for stat in (p.stat() for p in paths))
+        return _dungeon_achievement_labels(dungeon_id, paths, stamps)
+    except FileNotFoundError:
         return ()
-    sources = QuestSources(ROOT_DIR / ".cache" / "dofus_atlas" / "achievement_sources_v1")
+    except (OSError, QuestSourceError, SQLiteError) as exc:
+        LOGGER.warning("Succès du donjon %s indisponibles : %s", dungeon_id, exc)
+        return ()
+
+
+@lru_cache(maxsize=32)
+def _dungeon_achievement_labels(
+    dungeon_id: int, paths: tuple[Path, Path, Path], _stamps: tuple[tuple[int, int], ...],
+) -> tuple[tuple[int, str], ...]:
+    # Reuse the disk-backed language and achievement offsets prepared by Quest preload.
+    sources = QuestSources(
+        ROOT_DIR / ".cache" / "dofus_atlas" / "quest_details_v1" / "source_offsets",
+        disk_backed=True,
+    )
     try:
         dungeon = sources.rows(paths[0]).get(dungeon_id)
         if dungeon is None:

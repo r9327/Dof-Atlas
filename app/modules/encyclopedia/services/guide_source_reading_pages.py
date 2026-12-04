@@ -12,16 +12,8 @@ import re
 from typing import Any
 
 from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
-from app.ui.entity_link_roles import GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES
 
 SOURCE_PAGE_TARGET_LINES = 18
-
-_RELATIVE_MAP_MOVE = re.compile(
-    r"(?:(?:allez|avancez|faites|fais) +)?(?:[0-9]+|une?) +(?:maps?|cartes?) +"
-    r"(?:(?:en (?:haut|bas))(?: [àa] (?:gauche|droite))?|[àa] (?:gauche|droite))"
-    r"|(?:go |move )?(?:[0-9]+|one) +maps? +(?:up|down|left|right)(?:[- ](?:left|right))?",
-    re.IGNORECASE,
-)
 
 
 def _remaining_runs(runs: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
@@ -39,40 +31,6 @@ def _remaining_runs(runs: list[dict[str, Any]], prefix: str) -> list[dict[str, A
     if size or not remaining:
         raise ValueError("Invalid source prerequisite prefix")
     return remaining
-
-
-def _is_relative_map_move(text: str, runs: list[dict[str, Any]]) -> bool:
-    return (
-        _RELATIVE_MAP_MOVE.fullmatch(text.strip().rstrip(". ")) is not None
-        and not any(run.get("href") or run.get("entity_id") for run in runs)
-    )
-
-
-def _is_zaap_caption(text: str, runs: list[dict[str, Any]]) -> bool:
-    label = text.strip().casefold()
-    return (
-        (label.startswith("zaap ") or label.endswith(" zaap"))
-        and not BRACKETED_POSITION_RE.search(label)
-        and not any(run.get("href") or run.get("entity_id") for run in runs)
-    )
-
-
-def _has_travel_link(runs: list[dict[str, Any]]) -> bool:
-    for run in runs:
-        role = run.get("role", "plain")
-        text = run["text"]
-        if role == "position":
-            match = BRACKETED_POSITION_RE.fullmatch(text.strip())
-            if match and normalize_coordinate_pair(*match.groups()) is not None:
-                return True
-        elif (
-            not run.get("href")
-            and (role == "plain" or role in GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES)
-            and any(normalize_coordinate_pair(*match.groups()) is not None
-                    for match in BRACKETED_POSITION_RE.finditer(text))
-        ):
-            return True
-    return False
 
 
 _TRAVEL_LEAD = re.compile(
@@ -119,7 +77,7 @@ def source_monster_target(item: dict[str, Any]) -> tuple[int, int, str] | None:
 def source_dungeon_target(runs: list[dict[str, Any]]) -> int | None:
     ids = {run["entity_id"] for run in runs
            if run.get("role") == "dungeon" and type(run.get("entity_id")) is int}
-    if len(ids) == 1 and _DUNGEON_ACTION.search("".join(run["text"] for run in runs)):
+    if len(ids) == 1 and _DUNGEON_ACTION.match("".join(run["text"] for run in runs).lstrip()):
         return next(iter(ids))
     return None
 
@@ -128,13 +86,10 @@ def source_route_blocks(
     rich: list[dict[str, Any]], excluded: set[int], inline: dict[int, str],
 ):
     """Yield visible blocks with their original indexes for both reader modes."""
-    clickable_destination = False
-    zaap_caption_index = -1
     for block_index, block in enumerate(rich):
         if block_index in excluded:
             continue
         if block["type"] == "image" and block["alt"].strip().casefold() == "zaap":
-            zaap_caption_index = block_index + 1
             continue
         current = copy.deepcopy(block)
         if block_index in inline:
@@ -142,24 +97,10 @@ def source_route_blocks(
                 raise ValueError("Prerequisite prefix is not original prose")
             current["runs"] = _remaining_runs(current["runs"], inline[block_index])
         if current["type"] in {"paragraph", "heading"}:
-            runs = current["runs"]
-            text = "".join(run["text"] for run in runs)
-            if block_index == zaap_caption_index and _is_zaap_caption(text, runs):
-                continue
-            if (clickable_destination and current["type"] == "paragraph"
-                    and _is_relative_map_move(text, runs)):
-                continue
-            clickable_destination = _has_travel_link(runs)
-            current["runs"] = _compact_travel_runs(runs)
+            current["runs"] = _compact_travel_runs(current["runs"])
         if current["type"] == "checklist":
-            for item_index, item in enumerate(current["items"]):
+            for item in current["items"]:
                 runs = item.get("runs") or []
-                if (block_index == zaap_caption_index and item_index == 0
-                        and _is_zaap_caption(item["text"], runs)):
-                    continue
-                if clickable_destination and _is_relative_map_move(item["text"], runs):
-                    continue
-                clickable_destination = clickable_destination or _has_travel_link(runs)
                 if runs:
                     item["runs"] = _compact_travel_runs(runs)
                 yield block_index, {"type": "checklist_item", "item": item}
