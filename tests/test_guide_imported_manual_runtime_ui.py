@@ -543,7 +543,11 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         )
         self.approved = True
         service.set_authorization_guard(lambda *_: self.approved)
-        lookup = ((9, "Donjon fictif (Nomade)"), (10, "Donjon fictif (Duo)"))
+        lookup = (
+            (9, "Boss fictif (Nomade)"), (10, "Boss fictif (Duo)"),
+            (8, "Donjon fictif"), (11, "Boss fictif (Spécial)"),
+            (12, "Autre boss (Spécial)"),
+        )
         view_provider = "app.modules.encyclopedia.views.shared_manual_guide_view.dungeon_achievement_labels"
         runtime_provider = (
             "app.modules.encyclopedia.services.guide_imported_manual_runtime_service.dungeon_achievement_labels"
@@ -555,7 +559,10 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             counter = widget.findChild(QSpinBox, "GuideManualMonsterCount")
             check = widget.findChild(QCheckBox, "GuideManualCombatCheck")
             rewards = widget.findChildren(QCheckBox, "GuideManualDungeonAchievement")
-            self.assertEqual([box.text() for box in rewards], [label for _, label in lookup])
+            self.assertEqual([box.text() for box in rewards], [
+                "Donjon fictif", "Nomade", "Duo", "Boss fictif (Spécial)", "Autre boss (Spécial)",
+            ])
+            self.assertEqual(rewards[1].toolTip(), "Boss fictif (Nomade)")
             self.assertEqual(counter.text(), "0/5")
             counter.setValue(2)
             self.assertEqual(counter.text(), "2/5")
@@ -565,7 +572,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             check.click()
             self.assertEqual(counter.text(), "5/5")
             self.assertTrue(check.isChecked())
-            rewards[0].click()
+            rewards[1].click()
             self.assertTrue(self.achievement_progress.is_achievement_completed("character:1", 9))
             self.assertFalse(self.achievement_progress.is_achievement_completed("character:2", 9))
             self.assertEqual(service.source_monster_count("character:2", *key), 0)
@@ -578,9 +585,9 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 service.set_source_dungeon_achievement("character:1", *key[:2], 42, 99, True)
             self.approved = False
             counter.setValue(1)
-            rewards[0].click()
+            rewards[1].click()
             self.assertEqual(counter.text(), "5/5")
-            self.assertTrue(rewards[0].isChecked())
+            self.assertTrue(rewards[1].isChecked())
 
     def test_shared_qt_reader_displays_exact_rich_source_blocks(self):
         """No second renderer or source-text summary for original rich actions."""

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections import Counter
 from urllib.parse import quote
 from dataclasses import dataclass
 from functools import lru_cache
@@ -254,14 +255,31 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None) 
     return True
 
 
-def _source_dungeon_checks(layout, dungeon_id: int, *, completed=None, update=None) -> None:
+def _source_dungeon_checks(
+    layout, dungeon_id: int, runs: list[dict[str, Any]], *, completed=None, update=None,
+) -> None:
     achievements = dungeon_achievement_labels(dungeon_id)
     if not achievements:
         return
-    content = _source_objectives_layout(layout, dungeon=True)
+    dungeon_name = next(
+        run["text"] for run in runs
+        if run.get("role") == "dungeon" and run.get("entity_id") == dungeon_id
+    )
+    dungeon_key = normalize_text(dungeon_name)
+    labels = []
     for achievement_id, name in achievements:
-        check = QCheckBox(name)
+        is_dungeon = normalize_text(name) == dungeon_key
+        qualifier = re.fullmatch(r".+ \(([^()]+)\)", name) if not is_dungeon else None
+        labels.append((is_dungeon, achievement_id, name, qualifier[1] if qualifier else name))
+    repeated = Counter(normalize_text(short) for _, _, _, short in labels)
+    # A linked dungeon can contain several bosses with the same challenge.
+    # Keep their full labels when shortening would make two choices identical.
+    content = _source_objectives_layout(layout, dungeon=True)
+    for _, achievement_id, name, short in sorted(labels, key=lambda row: not row[0]):
+        check = QCheckBox(short if repeated[normalize_text(short)] == 1 else name)
         check.setObjectName("GuideManualDungeonAchievement")
+        if check.text() != name:
+            check.setToolTip(name)
         check.setChecked(completed(achievement_id) if completed is not None else False)
         check.setEnabled(update is not None)
         if update is not None:
@@ -323,7 +341,7 @@ class _GuideContinuousSourcePage(QFrame):
                 layout.addWidget(label)
                 dungeon_id = source_dungeon_target(runs)
                 if dungeon_id is not None:
-                    _source_dungeon_checks(layout, dungeon_id)
+                    _source_dungeon_checks(layout, dungeon_id, runs)
             elif kind == "image":
                 image = _GuideZoomableSourceImage(self)
                 pix = QPixmap()
@@ -877,7 +895,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             and self._can_edit_source_objectives()
         )
         _source_dungeon_checks(
-            layout, dungeon_id,
+            layout, dungeon_id, runs,
             completed=(lambda aid: progress.is_achievement_completed(character, aid)) if can_read else None,
             update=(
                 lambda did, aid, checked: service.set_source_dungeon_achievement(
