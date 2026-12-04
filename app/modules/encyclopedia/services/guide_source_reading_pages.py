@@ -108,6 +108,19 @@ def source_route_blocks(
             yield block_index, current
 
 
+def _shows_source_position(block: dict[str, Any], position: str) -> bool:
+    if block["type"] == "checklist_item":
+        item = block["item"]
+        runs = item.get("runs") or [{"text": item["text"]}]
+    else:
+        runs = block.get("runs", ())
+    return any(
+        normalize_coordinate_pair(*match.groups()) == position
+        for run in runs
+        for match in BRACKETED_POSITION_RE.finditer(run["text"])
+    )
+
+
 def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
     """Project source blocks in order for the coordinate-based reader."""
     result: list[dict[str, Any]] = []
@@ -128,11 +141,27 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
             entry["block_index"]: entry["prefix"]
             for entry in card.get("manual_prerequisite_inline_leads", ())
         }
+        visible = tuple(source_route_blocks(rich, excluded, inline))
+        # The continuous reader hides the source heading. Retain its exact
+        # coordinate when the authored route text has no equivalent position.
+        coordinates = original.get("coordinates")
+        if isinstance(coordinates, (tuple, list)) and len(coordinates) == 2:
+            position = normalize_coordinate_pair(*(str(value) for value in coordinates))
+            if position is not None and not any(
+                _shows_source_position(block, position) for _, block in visible
+            ):
+                result.append({
+                    "source_index": source_index,
+                    "source_block_index": None,
+                    "block": {"type": "paragraph", "runs": [
+                        {"role": "position", "text": f"[{position}]"},
+                    ]},
+                })
         result.extend({
             "source_index": source_index,
             "source_block_index": block_index,
             "block": block,
-        } for block_index, block in source_route_blocks(rich, excluded, inline))
+        } for block_index, block in visible)
     return tuple(result)
 
 

@@ -1082,7 +1082,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         assert_source_fidelity(guide, route)
         self.assertEqual(
             [row["source_block_index"] for row in authored_reading_blocks(route["steps"])],
-            [1, 2],
+            [None, 1, 2],
         )
 
     def test_checklist_alternatives_do_not_become_individual_prerequisites(self):
@@ -1265,7 +1265,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                 projected = project_authorized_guide(guide)
                 assert_source_fidelity(guide, projected)
                 self.assertEqual([entry["source_block_index"] for entry in
-                                  authored_reading_blocks(projected["steps"])], [4, 5])
+                                  authored_reading_blocks(projected["steps"])], [None, 4, 5])
 
     def test_standalone_level_gate_variants_stay_in_prerequisites(self):
         for gate in ("Il est nécessaire d'être niveau 60.",
@@ -1316,7 +1316,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         rows = global_source_material_rows(projected["steps"])
         self.assertEqual([(r["item_id"], r["quantity"]) for r in rows], [(44, 5)])
         self.assertEqual([b["source_block_index"] for b in
-                          authored_reading_blocks(projected["steps"])], [2, 4])
+                          authored_reading_blocks(projected["steps"])], [None, 2, 4])
 
     def test_material_row_with_gameplay_after_line_break_stays_in_route(self):
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>
@@ -1365,7 +1365,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
                          ["Prévoyez 2 000 kamas.", "Prévoyez les ressources suivantes :",
                           "1 500 kamas"])
         self.assertEqual([entry["source_block_index"]
-                          for entry in authored_reading_blocks(cards)], [3, 4, 5, 7])
+                          for entry in authored_reading_blocks(cards)], [None, 3, 4, 5, 7])
 
     def test_source_materials_without_typed_link_stay_in_route(self):
         html = """<article id="step-1"><h2>Step 1 [1,1]</h2>
@@ -2091,7 +2091,7 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         assert_source_fidelity(guide, projected)
         self.assertEqual(projected["steps"][0]["manual_reward_block_indexes"], [2, 3, 4, 5])
         self.assertEqual([entry["source_block_index"]
-                          for entry in authored_reading_blocks(projected["steps"])], [6, 7])
+                          for entry in authored_reading_blocks(projected["steps"])], [None, 6, 7])
         for bad in ([0], [6], [99], [True], [2, 2]):
             invalid = copy.deepcopy(guide)
             invalid["steps"][0]["reward_block_indexes"] = bad

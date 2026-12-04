@@ -91,6 +91,25 @@ class OriginalReadingPagesTests(unittest.TestCase):
         )
         self.assertEqual(cards, original)
 
+    def test_hidden_source_heading_keeps_its_position_without_duplicate(self):
+        no_position = _card([_p("Parlez au PNJ.")])
+        different_position = _card([_p("Revenez ensuite en [1,2].")])
+        existing_position = _card([{"type": "checklist", "items": [
+            {"text": "Parlez au PNJ en [24, -3]."},
+        ]}])
+        invalid_position = _card([_p("Poursuivez.")])
+        cards = [no_position, different_position, existing_position, invalid_position]
+        for card, coordinates in zip(cards, ([24, -3], [24, -3], [24, -3], [2147483648, 0])):
+            card["manual_runtime_metadata"]["source_step"]["coordinates"] = coordinates
+        original = copy.deepcopy(cards)
+
+        rows = authored_reading_blocks(cards)
+        self.assertEqual([row["source_index"] for row in rows], [0, 0, 1, 1, 2, 3])
+        self.assertEqual([row["source_block_index"] for row in rows], [None, 0, None, 0, 0, 0])
+        self.assertEqual(rows[0]["block"], _p("[24,-3]", "position"))
+        self.assertEqual(rows[2]["block"], _p("[24,-3]", "position"))
+        self.assertEqual(cards, original)
+
     def test_dungeon_controls_require_an_affirmative_instruction(self):
         dungeon = {"role": "dungeon", "text": "Donjon fictif", "entity_id": 42}
         self.assertEqual(source_dungeon_target([{"text": "Effectuez le donjon "}, dungeon]), 42)
