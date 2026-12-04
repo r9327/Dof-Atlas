@@ -521,6 +521,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             "guide_id": "combat-dungeon", "title": "Guide fictif",
             "steps": [{
                 "source_step_id": "step-1", "title": "Combat",
+                "preparation_block_indexes": [2],
                 "actions": [{
                     "action_id": "action-1", "kind": "dungeon", "text": title,
                     "rich_blocks": [
@@ -541,6 +542,19 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                                 {"text": "Autre donjon fictif", "role": "dungeon", "entity_id": 43},
                             ],
                         }]},
+                        {"type": "checklist", "items": [{
+                            "id": "prep-monster", "text": "2 Monstre à préparer", "checked": False,
+                            "runs": [{"text": "2 "}, {
+                                "text": "Monstre à préparer", "role": "monster", "entity_id": 732,
+                            }],
+                        }, {
+                            "id": "prep-dungeon", "checked": False,
+                            "text": "Effectuez le donjon Donjon à préparer",
+                            "runs": [
+                                {"text": "Effectuez le donjon "},
+                                {"text": "Donjon à préparer", "role": "dungeon", "entity_id": 44},
+                            ],
+                        }]},
                     ],
                 }],
             }],
@@ -559,7 +573,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         runtime_provider = (
             "app.modules.encyclopedia.services.guide_imported_manual_runtime_service.dungeon_achievement_labels"
         )
-        labels = {42: lookup, 43: ((13, "Autre donjon fictif"),)}
+        labels = {42: lookup, 43: ((13, "Autre donjon fictif"),), 44: ((14, "Donjon à préparer"),)}
         with patch(view_provider, side_effect=labels.__getitem__), patch(
             runtime_provider, side_effect=labels.__getitem__,
         ):
@@ -599,6 +613,14 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 service.set_source_dungeon_achievement("character:1", *key[:2], 42, 99, True)
             with self.assertRaisesRegex(ValueError, "does not belong"):
                 service.set_source_dungeon_achievement("character:1", *key[:2], 43, 9, True)
+            with self.subTest(objective="preparation monster"), self.assertRaisesRegex(
+                ValueError, "Unknown source monster objective",
+            ):
+                service.set_source_monster_count("character:1", *key[:2], "prep-monster", 2, expected=0)
+            with self.subTest(objective="preparation dungeon"), self.assertRaisesRegex(
+                ValueError, "Unknown source dungeon objective",
+            ):
+                service.set_source_dungeon_achievement("character:1", *key[:2], 44, 14, True)
             self.approved = False
             counter.setValue(1)
             rewards[1].click()

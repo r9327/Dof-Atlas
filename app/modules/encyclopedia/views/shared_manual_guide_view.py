@@ -1024,14 +1024,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             )
             source_rich = rich_original
             if isinstance(rich_original, list):
-                skipped = set(self.card.get("manual_prerequisite_block_indexes", ()))
-                skipped.update(self.card.get("manual_preparation_block_indexes", ()))
-                skipped.update(self.card.get("manual_reward_block_indexes", ()))
-                inline = {
-                    part["block_index"]: part["prefix"]
-                    for part in self.card.get("manual_prerequisite_inline_leads", ())
-                }
-                source_rich = [block for _, block in source_route_blocks(rich_original, skipped, inline)]
+                source_rich = [block for _, block in source_route_blocks(rich_original, self.card)]
                 if not source_rich:
                     # The sheet can consist exclusively of prerequisites.
                     # Keep them in Prérequis, not as an empty selectable row.

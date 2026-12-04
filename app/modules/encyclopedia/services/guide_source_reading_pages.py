@@ -85,9 +85,16 @@ def source_dungeon_target(runs: list[dict[str, Any]]) -> int | None:
 
 
 def source_route_blocks(
-    rich: list[dict[str, Any]], excluded: set[int], inline: dict[int, str],
+    rich: list[dict[str, Any]], card: dict[str, Any],
 ):
-    """Yield visible blocks with their original indexes for both reader modes."""
+    """Yield the authored route blocks used for display and objective validation."""
+    excluded = set(card.get("manual_prerequisite_block_indexes", ()))
+    excluded.update(card.get("manual_preparation_block_indexes", ()))
+    excluded.update(card.get("manual_reward_block_indexes", ()))
+    inline = {
+        entry["block_index"]: entry["prefix"]
+        for entry in card.get("manual_prerequisite_inline_leads", ())
+    }
     for block_index, block in enumerate(rich):
         if block_index in excluded:
             continue
@@ -136,14 +143,7 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
         rich = actions[0].get("rich_blocks")
         if not isinstance(rich, list):
             raise ValueError("Missing original source rich blocks")
-        excluded = set(card.get("manual_prerequisite_block_indexes", ()))
-        excluded.update(card.get("manual_preparation_block_indexes", ()))
-        excluded.update(card.get("manual_reward_block_indexes", ()))
-        inline = {
-            entry["block_index"]: entry["prefix"]
-            for entry in card.get("manual_prerequisite_inline_leads", ())
-        }
-        visible = tuple(source_route_blocks(rich, excluded, inline))
+        visible = tuple(source_route_blocks(rich, card))
         # The continuous reader hides the source heading. Retain its exact
         # coordinate when the authored route text has no equivalent position.
         coordinates = original.get("coordinates")
