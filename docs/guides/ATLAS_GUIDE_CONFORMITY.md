@@ -10,6 +10,8 @@ PR #363 remains Draft. No real guide route is staged, activated, or certified.
 
 ## Plan actif de clôture — 3 décembre 2026
 
+**Décision prioritaire du 4 décembre ([#363](https://github.com/r9327/Dof-Atlas/pull/363), [#361](https://github.com/r9327/Dof-Atlas/issues/361), [#362](https://github.com/r9327/Dof-Atlas/issues/362)) :** aucun justificatif de licence externe ne conditionne le diagnostic isolé ni la livraison du code. Les contrôles techniques, la provenance, la fidélité, la référence indépendante et la recette Windows/DOFUS sont conservés. Une publication de contenu tiers reste distincte et ne reçoit aucun faux reçu de droits. Les anciennes formulations contraires sont historiques.
+
 Le contrat du 3 décembre conserve les 19 IDs GIMP. #363 qualifie le socle
 partagé et livre le pilote Cawotte certifié. Les 94 autres guides relèvent
 de #451 après fusion. Le journal archivé conserve les décisions et résultats
@@ -34,23 +36,21 @@ les IDs Dofus et les services Atlas pour leur validation.
   la progression dans un lecteur déjà ouvert.
 - Le passage à un guide suivant exige la confirmation de la fusion de #363 par
   le vérificateur de séquence existant. L'attestation du pilote reste distincte.
-- Cawotte attend la qualification du socle, une source autorisée, une référence
-  indépendante et la recette #362. Le checkpoint GitHub de #363 porte le SHA
-  candidat et les preuves exécutées.
+- Le premier diagnostic isolé Cawotte est exécutable sans pièce de licence externe. La qualification de conformité, la référence indépendante et la recette #362 restent à établir. Le checkpoint GitHub de #363 porte le SHA candidat et les preuves exécutées.
 
 ### Préparation du pilote Cawotte — opérateur et vérificateur indépendant
 
-Le pilote reste `NOT_RUN`. Utiliser un seul export `dofus_cawotte`.
-Le diagnostic réseau existant cible la [fiche française /24](https://ganymede-app.com/guides/24).
-Les pièces de droits doivent couvrir cette version et sa pagination, les
-médias effectivement utilisés, la transformation dans Atlas et la diffusion
-prévue. Identifier le titulaire, le périmètre, la date et la révision ou
-l'empreinte de chaque pièce. La référence indépendante doit documenter
-l'ordre, l'identité et le contenu de chaque fiche et de chaque action de
-cette même version, à partir de la source autorisée. La recevoir séparément
-des exports Atlas et conserver les pièces dans l'espace approuvé par le
-titulaire. Les résumés historiques de Cawotte et la fiche anglaise /2205
-restent hors du dossier de référence de /24.
+Le pilote certifiant reste `NOT_RUN`. Le premier diagnostic développeur utilise la [fiche française /24](https://ganymede-app.com/guides/24), en lecture seule, sans publication, activation ou écriture de progression. Il ne demande ni reçu de licence, ni certificat, ni référence déjà constituée. Sur un checkout au SHA candidat, avec Playwright et Chromium installés :
+
+```powershell
+$env:ATLAS_LIVE_CAWOTTE = "1"
+try { py -3.13 -X utf8 -m unittest discover -v -s tests -p 'test_atlas_guide_live_cawotte_probe.py' }
+finally { Remove-Item Env:ATLAS_LIVE_CAWOTTE -ErrorAction SilentlyContinue }
+```
+
+Ne pas activer `ATLAS_CAWOTTE_VISUAL` dans un workflow qui diffuse des captures de contenu tiers ; le diagnostic de structure n'en a pas besoin. Conserver les comptages, le SHA et les anomalies techniques. Un PASS du diagnostic n'est pas une certification.
+
+Pour la conformité complète, utiliser un seul export `dofus_cawotte`. La référence indépendante documente l'ordre, l'identité et le contenu de chaque fiche et action de la même version, séparément des exports Atlas. Les résumés historiques et la fiche anglaise /2205 ne sont pas la référence de /24.
 
 1. L'autorité habilitée valide les preuves B4 du checkout candidat et remet
    les reçus de `tools.atlas_guide_sequence_gate`. Chaque reçu de `phase0`
@@ -72,13 +72,7 @@ restent hors du dossier de référence de /24.
    ```
 
    Conserver `before.json`, `after.json` et `before_after.json` dans le même
-   dossier de conformité avec les empreintes des entrées. Le diagnostic réseau
-   /24 est facultatif. Si son exécution est couverte par les droits, lancer
-   `Guides 363 / Cawotte live parser diagnostic` sur la branche au SHA exact
-   ou, localement avec Playwright et Chromium installés, exécuter
-   `$env:ATLAS_LIVE_CAWOTTE = "1"` puis
-   `py -3.13 -X utf8 -m unittest -v tests.test_atlas_guide_live_cawotte_probe`.
-   En local, retirer cette variable en fin d'essai.
+   dossier de conformité avec les empreintes des entrées. Le diagnostic de structure ci-dessus peut précéder cette étape ; ne pas le confondre avec le staging attesté.
 3. L'hôte indépendant utilise le même vérificateur pour
    `current.source_rights` et `current.independent_reference`. Le pipeline
    lie la décision au SHA Git et à l'empreinte JSON canonique de la source.
@@ -109,10 +103,7 @@ restent hors du dossier de référence de /24.
    partir du paquet attesté et vérifier sa sélection avant raccordement.
    Les données de progression restent hors de ce magasin.
 
-Les pièces externes encore nécessaires sont l'identité et le mécanisme de
-vérification de l'autorité habilitée, les reçus B4 qui en dépendent, les droits
-sur l'export exact et ses médias, et la référence exhaustive indépendante.
-Le certificat et la recette du pilote sont produits après son exécution.
+Pour le diagnostic isolé, aucune pièce administrative externe n'est attendue. Pour la conformité complète, les reçus B4 vérifiables et la référence exhaustive indépendante restent nécessaires ; le certificat et la recette du pilote sont produits après exécution. Le staging attesté et la publication de contenu conservent leurs contrôles de droits et de confiance, distincts de la livraison du code.
 
 Les fixtures pré-pilote couvrent la conservation des sous-titres internes,
 le refus des contrôles HTML et des numérotations que le lecteur ne sait pas
@@ -132,9 +123,9 @@ sa prise en charge fidèle dans le même lecteur.
 | --- | --- | --- |
 | B1 — Extraction, entités, fidélité | P0 ; 001/003/005/008/009/013/016 | Reprendre le lot entités et classement au HEAD réel, pas une réécriture : type+ID, liens/métadonnées puis nom exact unique, boss confirmé par référentiel, homonymes et IDs non résolus fail-closed. Préparation/items/kamas/quantités sans double comptage, prérequis réels, récompenses, actions/PNJ/combats/objets en cours de route. Conserver texte, ordre, choix et notes ; ne pas déplacer des actions vers des panneaux statiques ni inventer de quantité. Vérifier les cas FR/EN, checklist mixte, notes optionnelles et liens réels via fixtures ; compléter seulement les trous d'extraction/projection/comparaison prouvés. Sortie : tests ciblés positifs/négatifs, couverture de capacité 95/7705 synthétique, inventaire exhaustif et zéro anomalie bloquante connue dans le périmètre synthétique. |
 | B2 — Lecteur universel et coordonnées | P0 ; 012/013/014/015/016/019 | Supprimer le calculateur Zaap propre aux Guides et ses raccords. Un clic sur une coordonnée valide copie exactement `/travel x,y`, les coordonnées invalides sont refusées et le lecteur ne déclenche aucune commande ou macro. Vérifier avec Graphify et les consommateurs que l'ordre des étapes, Organizer, la carte et les favoris gardent leurs fonctionnalités. Qualifier les interactions affectées du lecteur partagé et la parité des deux guides optimisés selon #362. |
-| B3 — Chaîne de confiance et livraison | P0 ; 002/004/005/006/008/009/010/011/014/015/016/018 | Compléter les lacunes démontrées du pipeline de confiance, du registre révocable et des validations métier. Exercer sur fixtures la chaîne candidat → publication transactionnelle inactive → lecture autorisée, l'intégrité, le rollback, la reprise, le refus des attestations fausses ou périmées et la révocation. Vérifier les identités stables et l'isolation par `character:<id_dofus>`, le catalogue de métadonnées, le chargement d'une seule route au clic et sa libération au retour à l'accueil. Les droits, la référence et l'autorité de production du pilote doivent être établis indépendamment avant B5. |
+| B3 — Chaîne de confiance et livraison | P0 ; 002/004/005/006/008/009/010/011/014/015/016/018 | Compléter les lacunes démontrées du pipeline de confiance, du registre révocable et des validations métier. Exercer sur fixtures la chaîne candidat → publication transactionnelle inactive → lecture autorisée, l'intégrité, le rollback, la reprise, le refus des attestations fausses ou périmées et la révocation. Vérifier les identités stables et l'isolation par `character:<id_dofus>`, le catalogue de métadonnées, le chargement d'une seule route au clic et sa libération au retour à l'accueil. La référence et les preuves techniques indépendantes restent nécessaires à la conformité B5. Les contrôles de droits et l'autorité de production ne bloquent pas le diagnostic isolé ni la livraison du code sans publication de contenu. |
 | B4 — Qualification du socle | P0 ; 001–019 selon preuves applicables, 016/019 bloquants | Qualifier le socle une fois par version sur fixtures, avec Qt Windows, parité des guides optimisés, témoin `phase0.lazy_loading_regression`, Doctor et Graphify selon les règles du dépôt. Relier au SHA livré les preuves réutilisées si identité, dépendances, règles, environnement et portée sont vérifiés. Requalifier les composants et consommateurs affectés. Réutiliser les audits de commits vérifiables et compléter les lacunes selon les règles du dépôt, puis auditer le diff intégré avec `main` et les zones à risque, merges compris. |
-| B5 — Pilote unique | Après B4 et preuves de droits et de référence ; 007/017 et 002/004/010 | Certifier Cawotte avec une source autorisée, une référence indépendante, un rapport complet AVANT/APRÈS/delta et une recette Windows/DOFUS exhaustive et indépendante. Dokoko est le seul repli si Cawotte est réellement inaccessible. Si un écart subsiste, corriger sa cause, requalifier les impacts et contrôler le rapport complet du même pilote. La certification du pilote est obligatoire avant fusion, y compris pour GIMP-007/017 dont les reports sont historiques. |
+| B5 — Pilote unique | Diagnostic isolé immédiatement ; conformité après B4 et référence indépendante ; 007/017 et 002/004/010 | Certifier Cawotte avec une source autorisée, une référence indépendante, un rapport complet AVANT/APRÈS/delta et une recette Windows/DOFUS exhaustive et indépendante. Dokoko est le seul repli si Cawotte est réellement inaccessible. Si un écart subsiste, corriger sa cause, requalifier les impacts et contrôler le rapport complet du même pilote. La certification du pilote est obligatoire avant fusion, y compris pour GIMP-007/017 dont les reports sont historiques. |
 
 Commencer par le retrait du calculateur, puis terminer les lacunes concrètes
 de B1–B3. B4 précède le pilote. Après B5, l'audit final et le rapport Delivery

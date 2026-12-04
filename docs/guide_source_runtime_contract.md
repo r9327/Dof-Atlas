@@ -16,6 +16,8 @@ autres guides seront traités un par un après fusion.
 [recette #362](https://github.com/r9327/Dof-Atlas/issues/362),
 [suivi #451](https://github.com/r9327/Dof-Atlas/issues/451).
 
+**Décision du 4 décembre (#363/#361/#362).** Le diagnostic développeur isolé et la livraison du code ne nécessitent plus de justificatif externe de licence. Les contrôles de provenance, intégrité, conformité indépendante, progression et recette native restent applicables. Les API de staging attesté, d'installation et de publication de contenu ne sont pas contournées ; aucun contenu tiers non autorisé n'est intégré au dépôt. Les règles historiques relatives à la publication ne sont pas des préconditions du diagnostic en lecture seule.
+
 ## Ownership and memory
 
 - `tools.atlas_guide_pipeline` stages source documents **outside** the app.
@@ -672,22 +674,16 @@ certification et livraison.
 
 ### Live Cawotte source parser diagnostic (read-only; NOT a certificate)
 
-This optional diagnostic has a manual trigger only. Run it after Phase 0
-qualification and authorization of the source under #361/#362. It is
-independent of the synthetic Phase 0 checks and the Qt capture workflow.
+This diagnostic has a manual trigger only. The read-only parser can run before the independent B4 receipts or an external licensing document are available; it is not staging, installation, or certification. Use the local parser-only command in the active conformity plan. The optional Windows visual capture path is distinct and can upload screenshots; do not use that upload path for a content-free diagnostic.
 
 The targeted guides-cawotte-live-diagnostic.yml GitHub workflow makes
 one transient public request per source page (7) and fetches only authored
 guide images needed by the parser. It verifies all 64 article boundaries,
 candidate coordinates, rich content parsing and the canonical route
-projector. It never stores live source HTML/author images in git or workflow
-artifacts, never sets rights_verified/reference_verified, never writes
-progress or installs a route, and **cannot** authorize publication.
+projector. The parser-only job keeps source pages and media transient and does not upload content artifacts. Neither job sets rights_verified/reference_verified, writes progress or installs a route; neither **can** authorize publication.
 
 A PASS here demonstrates the technical parser can consume the currently
-public source shape. Rights/licensing, version selection (2205 English vs
-24 French), semantic prereq review, UI visual parity on the real route,
-and Windows/DOFUS validation remain independent gates. A FAILED job
+public source shape. Version selection (2205 English vs 24 French), semantic prerequisite review, independent source comparison, UI visual parity and Windows/DOFUS validation remain distinct technical checks. Rights/licensing concerns apply to content distribution, not this parser-only diagnostic. A FAILED job
 identifies a real parser/source incompatibility; fix its cause rather than
 lowering source fidelity checks or certifying the 191 summaries.
 

@@ -217,22 +217,36 @@ def _native_visual_probe(route: dict, cover_png: bytes) -> None:
                     or pix.height() > GUIDE_READING_METRICS["source_image_max_height"]):
                 raise AssertionError("Source illustration exceeds indexed thumbnail")
             if not zoom_checked:
+                zoom_result: list[Exception | None] = []
+
                 def exercise_zoom() -> None:
                     modal = app.activeModalWidget()
-                    if not isinstance(modal, QDialog):
-                        raise AssertionError("Image click did not open its zoom popup")
-                    slider = modal.findChild(QSlider, "GuideSourceImageZoomSlider")
-                    image = modal.findChild(QLabel, "QuestSolutionImage")
-                    if slider is None or image is None or image.pixmap() is None:
-                        raise AssertionError("Missing zoom slider/original image")
-                    first = image.pixmap().width()
-                    slider.setValue(200)
-                    if image.pixmap().width() <= first:
-                        raise AssertionError("Zoom does not enlarge original image")
-                    modal.accept()
+                    try:
+                        if not isinstance(modal, QDialog):
+                            raise AssertionError("Image click did not open its zoom popup")
+                        slider = modal.findChild(QSlider, "GuideSourceImageZoomSlider")
+                        image = modal.findChild(QLabel, "QuestSolutionImage")
+                        if slider is None or image is None or image.pixmap() is None:
+                            raise AssertionError("Missing zoom slider/original image")
+                        first = image.pixmap().width()
+                        slider.setValue(200)
+                        if image.pixmap().width() <= first:
+                            raise AssertionError("Zoom does not enlarge original image")
+                    except Exception as exc:
+                        zoom_result.append(exc)
+                    else:
+                        zoom_result.append(None)
+                    finally:
+                        if modal is not None:
+                            modal.close()
+
                 QTimer.singleShot(0, exercise_zoom)
                 # Test the actual visible click, not the dialog method.
                 QTest.mouseClick(label, Qt.LeftButton)
+                if not zoom_result:
+                    raise AssertionError("Image zoom callback did not run")
+                if zoom_result[0] is not None:
+                    raise zoom_result[0]
                 zoom_checked = True
         if page_index == 0:
             # Source prerequisites stay in their own drawer.
