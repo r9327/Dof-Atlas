@@ -635,6 +635,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         import hashlib
         import struct
         import zlib
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QCheckBox
 
         def chunk(tag, data):
@@ -657,7 +659,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                     {"text": "PNJ fictif", "role": "npc"},
                 ]},
                 {"type": "checklist", "items": [{
-                    "id": "source-check", "text": "Objectif de l'auteur",
+                    "id": "source-check",
+                    "text": "[ -5, 2 ] Objectif de l'auteur [-2147483648,0]",
                     "checked": False,
                 }]},
                 {"type": "image", "alt": "Image source",
@@ -687,6 +690,16 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(len(source_lines), 1)
         from html import unescape
         self.assertIn("Objectif de l'auteur", unescape(source_lines[0].text()))
+        line = source_lines[0]
+        self.assertIn('href="travel-copy:-5,2"', line.text())
+        self.assertNotIn('href="travel-copy:-2147483648,0"', line.text())
+        widget.resize(600, 400)
+        widget.show()
+        self.app.processEvents()
+        with patch.object(QApplication, "clipboard") as clipboard:
+            QTest.mouseClick(line, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                             QPoint(10, line.height() // 2))
+            clipboard.return_value.setText.assert_called_once_with("/travel -5,2")
         picture = widget.findChild(QLabel, "GuideManualSourceImage")
         self.assertIsNotNone(picture)
         self.assertIsNotNone(picture.pixmap())

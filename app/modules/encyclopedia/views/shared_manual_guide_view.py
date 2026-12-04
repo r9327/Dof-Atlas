@@ -927,16 +927,11 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     continue
                 label = QLabel()
                 label.setObjectName("GuideManualSourceChecklistText")
-                runs = item.get("runs")
-                self._set_clickable_text(
-                    label,
-                    self._source_rich_markup(runs)
-                    if isinstance(runs, list) else html.escape(str(item["text"])),
-                )
+                runs = item.get("runs") or [{"text": item["text"], "role": "plain"}]
+                self._set_clickable_text(label, self._source_rich_markup(runs))
                 label.setWordWrap(True)
                 target_layout.addWidget(label)
-                if runs:
-                    self._add_source_dungeon(target_layout, runs, action_id)
+                self._add_source_dungeon(target_layout, runs, action_id)
             elif kind == "image":
                 label = _GuideZoomableSourceImage()
                 pix = QPixmap()
