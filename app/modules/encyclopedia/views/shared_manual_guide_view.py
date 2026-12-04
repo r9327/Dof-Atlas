@@ -22,12 +22,14 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSpinBox,
     QStyle,
     QToolTip,
     QVBoxLayout,
     QWidget,
 )
 
+from app.core.character_identity import is_character_key
 from app.core.item_artwork import item_icon_path
 from app.core.numbers import clamped_percent
 from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
@@ -68,6 +70,10 @@ from app.ui.unity_palette import (
 from app.ui.entity_link_roles import (
     ENTITY_LINK_COLOR_ROLES, GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
     entity_text_markup, entity_link_markup,
+)
+from app.modules.encyclopedia.providers.achievement_provider import dungeon_achievement_labels
+from app.modules.encyclopedia.services.guide_source_reading_pages import (
+    source_dungeon_target, source_monster_target, source_route_blocks,
 )
 from app.modules.encyclopedia.services.guide_source_rich_blocks import image_bytes
 
@@ -173,6 +179,77 @@ class _GuideZoomableSourceImage(QLabel):
         exec_transient_dialog(dialog)
 
 
+def _source_monster_control(layout, item, *, read_count=None, write_count=None) -> bool:
+    target = source_monster_target(item)
+    if target is None:
+        return False
+    monster_id, required, monster = target
+    row = QFrame()
+    row.setObjectName("GuideManualCombatInlineRow")
+    controls = QHBoxLayout(row)
+    controls.setContentsMargins(0, 0, 0, 0)
+    check = QCheckBox()
+    check.setObjectName("GuideManualCombatCheck")
+    check.setAccessibleName(f"Valider {monster}")
+    count = QSpinBox()
+    count.setObjectName("GuideManualMonsterCount")
+    count.setRange(0, required)
+    count.setSuffix(f"/{required}")
+    count.setKeyboardTracking(False)
+    count.setAccessibleName(f"Nombre de {monster} vaincus")
+    name_run = next(run for run in item["runs"] if run.get("entity_id") == monster_id
+                    and run.get("role") in {"monster", "boss"})
+    label = QLabel(SharedGuideManualCard._source_rich_markup(
+        [name_run], local_entity_links=False,
+    ))
+    label.setObjectName("GuideManualLine")
+    label.setTextFormat(Qt.RichText)
+    label.setTextInteractionFlags(Qt.TextBrowserInteraction)
+    label.setOpenExternalLinks(False)
+    label.linkActivated.connect(_GuideContinuousSourcePage._open_source_link)
+    label.setWordWrap(True)
+    controls.addWidget(check)
+    controls.addWidget(count)
+    controls.addWidget(label, 1)
+    layout.addWidget(row)
+
+    saved = read_count() if read_count is not None else 0
+
+    def refresh() -> None:
+        with QSignalBlocker(check), QSignalBlocker(count):
+            check.setChecked(saved >= required)
+            count.setValue(min(saved, required))
+
+    def save(amount: int) -> None:
+        nonlocal saved
+        if write_count is not None:
+            write_count(amount, saved)
+            saved = read_count()
+        refresh()
+
+    check.setEnabled(write_count is not None)
+    count.setEnabled(write_count is not None)
+    check.toggled.connect(lambda checked: save(required if checked else 0))
+    count.valueChanged.connect(save)
+    refresh()
+    return True
+
+
+def _source_dungeon_checks(layout, dungeon_id: int, *, completed=None, update=None) -> None:
+    for achievement_id, name in dungeon_achievement_labels(dungeon_id):
+        check = QCheckBox(name)
+        check.setObjectName("GuideManualDungeonAchievement")
+        check.setChecked(completed(achievement_id) if completed is not None else False)
+        check.setEnabled(update is not None)
+        if update is not None:
+            def save(value, aid=achievement_id, box=check):
+                update(dungeon_id, aid, value)
+                with QSignalBlocker(box):
+                    box.setChecked(completed(aid))
+            check.toggled.connect(save)
+        layout.addWidget(check)
+
+
 class _GuideContinuousSourcePage(QFrame):
     """ONE indexed reader containing whole authored blocks, never step cards."""
 
@@ -196,6 +273,8 @@ class _GuideContinuousSourcePage(QFrame):
             block = entry["block"]
             kind = block["type"]
             if kind in {"paragraph", "heading", "checklist_item"}:
+                if kind == "checklist_item" and _source_monster_control(layout, block["item"]):
+                    continue
                 runs = (
                     block["item"].get("runs") or [{
                         "text": block["item"]["text"], "role": "plain",
@@ -219,6 +298,9 @@ class _GuideContinuousSourcePage(QFrame):
                 ))
                 label.setWordWrap(True)
                 layout.addWidget(label)
+                dungeon_id = source_dungeon_target(runs)
+                if dungeon_id is not None:
+                    _source_dungeon_checks(layout, dungeon_id)
             elif kind == "image":
                 image = _GuideZoomableSourceImage(self)
                 pix = QPixmap()
@@ -730,38 +812,88 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             )
 
 
-    def _add_source_rich_followups(
-        self, target_layout: QVBoxLayout, blocks: list[dict[str, Any]],
+    def _can_edit_source_objectives(self) -> bool:
+        cached = getattr(self, "_source_objectives_editable", None)
+        if cached is None:
+            can_write = getattr(self.service, "can_write_progress", None)
+            cached = is_character_key(self.character_key) and callable(can_write) and can_write()
+            self._source_objectives_editable = cached
+        return cached
+
+    def _add_source_monster(
+        self, layout: QVBoxLayout, item: dict[str, Any], action_id: str,
+    ) -> bool:
+        if source_monster_target(item) is None:
+            return False
+        stage = str(self.card["manual_stage_id"])
+        character = self.character_key
+        service = self.service
+        args = (character, stage, action_id, item["id"])
+        can_read = is_character_key(character) and callable(getattr(service, "source_monster_count", None))
+        can_write = can_read and self._can_edit_source_objectives()
+        return _source_monster_control(
+            layout, item,
+            read_count=(lambda: service.source_monster_count(*args)) if can_read else None,
+            write_count=(
+                lambda value, expected: service.set_source_monster_count(*args, value, expected=expected)
+            ) if can_write else None,
+        )
+
+    def _add_source_dungeon(
+        self, layout: QVBoxLayout, runs: list[dict[str, Any]], action_id: str,
     ) -> None:
-        """Display authored blocks in their exact order, never a generated recap."""
+        dungeon_id = source_dungeon_target(runs)
+        if dungeon_id is None:
+            return
+        character = self.character_key
+        service = self.service
+        progress = getattr(service, "achievement_progress", None)
+        can_read = is_character_key(character) and callable(getattr(progress, "is_achievement_completed", None))
+        can_write = (
+            can_read and callable(getattr(service, "set_source_dungeon_achievement", None))
+            and self._can_edit_source_objectives()
+        )
+        _source_dungeon_checks(
+            layout, dungeon_id,
+            completed=(lambda aid: progress.is_achievement_completed(character, aid)) if can_read else None,
+            update=(
+                lambda did, aid, checked: service.set_source_dungeon_achievement(
+                    character, self.card["manual_stage_id"], action_id, did, aid, checked,
+                )
+            ) if can_write else None,
+        )
+
+    def _add_source_rich_followups(
+        self, target_layout: QVBoxLayout, blocks: list[dict[str, Any]], action_id: str,
+    ) -> None:
+        """Display actionable source blocks in order."""
         for block in blocks:
             kind = block["type"]
             if kind in {"paragraph", "heading"}:
+                runs = block["runs"]
                 label = QLabel()
                 label.setObjectName(
                     "GuideManualSectionTitle" if kind == "heading"
                     else "GuideManualLine"
                 )
+                self._set_clickable_text(label, self._source_rich_markup(runs))
+                label.setWordWrap(True)
+                target_layout.addWidget(label)
+                self._add_source_dungeon(target_layout, runs, action_id)
+            elif kind == "checklist_item":
+                item = block["item"]
+                if self._add_source_monster(target_layout, item, action_id):
+                    continue
+                label = QLabel()
+                label.setObjectName("GuideManualSourceChecklistText")
+                runs = item.get("runs")
                 self._set_clickable_text(
-                    label, self._source_rich_markup(block["runs"]),
+                    label,
+                    self._source_rich_markup(runs)
+                    if isinstance(runs, list) else html.escape(str(item["text"])),
                 )
                 label.setWordWrap(True)
                 target_layout.addWidget(label)
-            elif kind == "checklist":
-                # Source checkboxes are editorial bullets, NOT Atlas validation.
-                # Preserve text and links in their original order, without
-                # drawing a second selectable control on the Guide sheet.
-                for item in block["items"]:
-                    label = QLabel()
-                    label.setObjectName("GuideManualSourceChecklistText")
-                    runs = item.get("runs")
-                    self._set_clickable_text(
-                        label,
-                        self._source_rich_markup(runs)
-                        if isinstance(runs, list) else html.escape(str(item["text"])),
-                    )
-                    label.setWordWrap(True)
-                    target_layout.addWidget(label)
             elif kind == "image":
                 label = _GuideZoomableSourceImage()
                 pix = QPixmap()
@@ -856,29 +988,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     part["block_index"]: part["prefix"]
                     for part in self.card.get("manual_prerequisite_inline_leads", ())
                 }
-                source_rich = []
-                for block_index, block in enumerate(rich_original):
-                    if block_index in skipped:
-                        continue
-                    if block_index in inline:
-                        # Only the requirement prefix leaves Route: preserve
-                        # the remaining exact styled runs as gameplay prose.
-                        prefix_length = len(inline[block_index])
-                        remaining_runs = []
-                        for run in block["runs"]:
-                            copied = dict(run)
-                            value = copied["text"]
-                            if prefix_length >= len(value):
-                                prefix_length -= len(value)
-                                continue
-                            copied["text"] = value[prefix_length:]
-                            prefix_length = 0
-                            remaining_runs.append(copied)
-                        if prefix_length or not remaining_runs:
-                            raise ValueError("Invalid source prerequisite inline split")
-                        source_rich.append({**block, "runs": remaining_runs})
-                    else:
-                        source_rich.append(block)
+                source_rich = [block for _, block in source_route_blocks(rich_original, skipped, inline)]
                 if not source_rich:
                     # The sheet can consist exclusively of prerequisites.
                     # Keep them in Prérequis, not as an empty selectable row.
@@ -1059,10 +1169,13 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 layout.addWidget(row_widget)
             target_layout = group_layout if adjacent else layout
             if isinstance(source_rich, list) and source_rich:
+                action_id = str(row.get("source_action_id") or "")
                 first_visible_is_text = source_rich[0]["type"] in {"paragraph", "heading"}
+                if first_visible_is_text:
+                    self._add_source_dungeon(target_layout, source_rich[0]["runs"], action_id)
                 followups = source_rich[1:] if first_visible_is_text else source_rich
                 if followups:
-                    self._add_source_rich_followups(target_layout, followups)
+                    self._add_source_rich_followups(target_layout, followups, action_id)
 
             # Typed data from the authorized source must remain visible even
             # when the author omitted a quantity, NPC or dialogue choice in

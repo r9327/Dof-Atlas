@@ -44,6 +44,34 @@ _DETAIL_SOURCE_FILES = (
 )
 
 
+def dungeon_achievement_labels(
+    dungeon_id: int, *, data_dir: Path = RAW_QUEST_DATA_DIR,
+) -> tuple[tuple[int, str], ...]:
+    """Resolve the dungeon's explicit achievement IDs from the local catalogue."""
+    paths = (data_dir / "dungeons.json", data_dir / "achievements.json",
+             data_dir / "languages" / "fr.json")
+    if not all(path.is_file() for path in paths):
+        return ()
+    sources = QuestSources(ROOT_DIR / ".cache" / "dofus_atlas" / "achievement_sources_v1")
+    try:
+        dungeon = sources.rows(paths[0]).get(dungeon_id)
+        if dungeon is None:
+            return ()
+        achievements = sources.rows(paths[1])
+        entries = sources.mapping(paths[2], "entries", required=True)
+        result = []
+        for raw_id in dict.fromkeys(array_value(dungeon.get("achievements"))):
+            ident = safe_int(raw_id)
+            row = achievements.get(ident) if ident is not None else None
+            if row:
+                label = text_for(entries, row.get("nameId"))
+                if label:
+                    result.append((ident, label))
+        return tuple(result)
+    finally:
+        sources.close()
+
+
 class AchievementProvider:
     def __init__(
         self,

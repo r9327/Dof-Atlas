@@ -3,6 +3,11 @@ from __future__ import annotations
 import copy
 from typing import Any, Callable
 
+from app.core.character_identity import require_character_key
+from app.modules.encyclopedia.providers.achievement_provider import dungeon_achievement_labels
+from app.modules.encyclopedia.services.guide_source_reading_pages import (
+    source_dungeon_target, source_monster_target,
+)
 from app.modules.encyclopedia.services.guide_ultime_generated_service import (
     GuideUltimeGeneratedService,
     GuideUltimeProgress,
@@ -165,6 +170,71 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             return
         self.guide_progress.set_manual_step_completed(
             character_key, self.progress_id, key, bool(checked),
+        )
+
+    def _source_action(self, stage: str, action_id: str) -> dict[str, Any]:
+        card = self._canonical_cards.get(stage)
+        if card is None:
+            raise ValueError("Unknown source stage for objective")
+        source = card["manual_runtime_metadata"]["source_step"]
+        for action in source["actions"]:
+            if action["action_id"] == action_id:
+                return action
+        raise ValueError("Unknown source action for objective")
+
+    def _source_monster_objective(self, stage: str, action_id: str, item_id: str) -> tuple[str, int]:
+        for block in self._source_action(stage, action_id).get("rich_blocks", ()):
+            if block["type"] != "checklist":
+                continue
+            for item in block["items"]:
+                if item["id"] == item_id:
+                    target = source_monster_target(item)
+                    if target is not None:
+                        monster_id, required, _ = target
+                        return f"{stage}:{action_id}:{item_id}:{monster_id}", required
+        raise ValueError("Unknown source monster objective")
+
+    def source_monster_count(self, character: str, stage: str, action_id: str, item_id: str) -> int:
+        objective, _ = self._source_monster_objective(stage, action_id, item_id)
+        return self.guide_progress.source_objective_count(
+            character, self.progress_id, objective,
+        )
+
+    def set_source_monster_count(
+        self, character: str, stage: str, action_id: str, item_id: str,
+        amount: int, *, expected: int,
+    ) -> bool:
+        if self._retired:
+            return False
+        objective, required = self._source_monster_objective(stage, action_id, item_id)
+        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
+                or not self.can_write_progress()):
+            return False
+        return self.guide_progress.set_source_objective_count(
+            character, self.progress_id, objective,
+            amount, required=required, expected=expected,
+        )
+
+    def set_source_dungeon_achievement(
+        self, character: str, stage: str, action_id: str, dungeon_id: int,
+        achievement_id: int, completed: bool,
+    ) -> bool:
+        if self._retired:
+            return False
+        character = require_character_key(character)
+        blocks = self._source_action(stage, action_id).get("rich_blocks", ())
+        if not any(
+            source_dungeon_target(block.get("runs") or []) == dungeon_id
+            for block in blocks
+        ):
+            raise ValueError("Unknown source dungeon objective")
+        if not any(ident == achievement_id for ident, _ in dungeon_achievement_labels(dungeon_id)):
+            raise ValueError("Achievement does not belong to this dungeon")
+        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
+                or not self.can_write_progress()):
+            return False
+        return self.achievement_progress.set_achievement_completed(
+            character, achievement_id, completed,
         )
 
     def page_checked(

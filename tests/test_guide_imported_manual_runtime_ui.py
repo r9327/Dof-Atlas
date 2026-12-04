@@ -10,7 +10,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QCheckBox, QGridLayout, QLabel, QProgressBar, QToolButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QGridLayout, QLabel, QProgressBar, QSpinBox, QToolButton
 
 from app.modules.encyclopedia.providers import (
     AchievementProvider, GuideProvider, QuestProvider,
@@ -514,6 +514,73 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertFalse(self.progress_path.exists())
         self.assertTrue(self.view.select_guide(self.service.guide_id))
         self.assertIs(self.view.stack.currentWidget(), reader)
+
+    def test_source_combat_and_dungeon_controls_use_character_progress(self):
+        title = "Effectuez le donjon Donjon fictif"
+        route = project_authorized_guide({
+            "guide_id": "combat-dungeon", "title": "Guide fictif",
+            "steps": [{
+                "source_step_id": "step-1", "title": "Combat",
+                "actions": [{
+                    "action_id": "action-1", "kind": "dungeon", "text": title,
+                    "rich_blocks": [
+                        {"type": "paragraph", "runs": [
+                            {"text": "Effectuez le donjon "},
+                            {"text": "Donjon fictif", "role": "dungeon", "entity_id": 42},
+                        ]},
+                        {"type": "checklist", "items": [{
+                            "id": "monster-1", "text": "5 Monstre fictif", "checked": False,
+                            "runs": [{"text": "5 "}, {
+                                "text": "Monstre fictif", "role": "monster", "entity_id": 731,
+                            }],
+                        }]},
+                    ],
+                }],
+            }],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        self.approved = True
+        service.set_authorization_guard(lambda *_: self.approved)
+        lookup = ((9, "Donjon fictif (Nomade)"), (10, "Donjon fictif (Duo)"))
+        view_provider = "app.modules.encyclopedia.views.shared_manual_guide_view.dungeon_achievement_labels"
+        runtime_provider = (
+            "app.modules.encyclopedia.services.guide_imported_manual_runtime_service.dungeon_achievement_labels"
+        )
+        with patch(view_provider, return_value=lookup), patch(runtime_provider, return_value=lookup):
+            card = service.cards[0]
+            widget = SharedGuideManualCard(service, "character:1", card, 0)
+            self.addCleanup(widget.deleteLater)
+            counter = widget.findChild(QSpinBox, "GuideManualMonsterCount")
+            check = widget.findChild(QCheckBox, "GuideManualCombatCheck")
+            rewards = widget.findChildren(QCheckBox, "GuideManualDungeonAchievement")
+            self.assertEqual([box.text() for box in rewards], [label for _, label in lookup])
+            self.assertEqual(counter.text(), "0/5")
+            counter.setValue(2)
+            self.assertEqual(counter.text(), "2/5")
+            self.assertFalse(check.isChecked())
+            key = card["manual_stage_id"], "action-1", "monster-1"
+            self.assertFalse(service.set_source_monster_count("character:1", *key, 3, expected=0))
+            check.click()
+            self.assertEqual(counter.text(), "5/5")
+            self.assertTrue(check.isChecked())
+            rewards[0].click()
+            self.assertTrue(self.achievement_progress.is_achievement_completed("character:1", 9))
+            self.assertFalse(self.achievement_progress.is_achievement_completed("character:2", 9))
+            self.assertEqual(service.source_monster_count("character:2", *key), 0)
+            reloaded = ImportedSourceManualRuntimeService(
+                self.quest_progress, self.achievement_progress,
+                GuideProgressService(self.progress_path), route=route,
+            )
+            self.assertEqual(reloaded.source_monster_count("character:1", *key), 5)
+            with self.assertRaisesRegex(ValueError, "does not belong"):
+                service.set_source_dungeon_achievement("character:1", *key[:2], 42, 99, True)
+            self.approved = False
+            counter.setValue(1)
+            rewards[0].click()
+            self.assertEqual(counter.text(), "5/5")
+            self.assertTrue(rewards[0].isChecked())
 
     def test_shared_qt_reader_displays_exact_rich_source_blocks(self):
         """No second renderer or source-text summary for original rich actions."""

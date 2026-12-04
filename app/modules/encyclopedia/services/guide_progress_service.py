@@ -44,6 +44,12 @@ def _preparation_guide_id(value: object) -> str:
     return value
 
 
+def _source_objective_key(value: object) -> str:
+    if not isinstance(value, str) or not value or len(value) > 512:
+        raise ValueError("Source objective requires a bounded stable key")
+    return value
+
+
 class GuideProgressService(CoordinatedProgressReader):
     def __init__(self, path: Path = GUIDE_PROGRESS_FILE) -> None:
         self.path = Path(path)
@@ -196,6 +202,48 @@ class GuideProgressService(CoordinatedProgressReader):
         character = read_progress_character(self.progress, character_key)
         return read_progress_mapping(character, "preparation_counts")
 
+    def source_objective_count(self, character_key: str, guide_id: str, objective_key: str) -> int:
+        character = require_character_key(character_key)
+        guide = _preparation_guide_id(guide_id)
+        objective = _source_objective_key(objective_key)
+        self._ensure_fresh()
+        return self._source_objective_counts(character, guide).get(objective, 0)
+
+    def set_source_objective_count(
+        self, character_key: str, guide_id: str, objective_key: str,
+        amount: int, *, required: int, expected: int,
+    ) -> bool:
+        character = require_character_key(character_key)
+        guide = _preparation_guide_id(guide_id)
+        objective = _source_objective_key(objective_key)
+        if (type(required) is not int or type(amount) is not int
+                or type(expected) is not int or expected < 0 or not 0 <= amount <= required):
+            raise ValueError("Source objective count outside required bounds")
+        with self._coordinator.lock:
+            self.progress = self._load()
+            current = self._source_objective_counts(character, guide).get(objective, 0)
+            if current != expected or current == amount:
+                self._accept_snapshot_locked(changed=False)
+                return False
+            owner = mutable_progress_character(self.progress, character)
+            guides = mutable_progress_mapping(owner, "source_objective_counts")
+            counts = mutable_progress_mapping(guides, guide)
+            if amount:
+                counts[objective] = amount
+            else:
+                counts.pop(objective, None)
+                if not counts:
+                    guides.pop(guide, None)
+                if not guides:
+                    owner.pop("source_objective_counts", None)
+            self._save_unlocked()
+            self._accept_snapshot_locked(changed=True)
+            return True
+
+    def _source_objective_counts(self, character: str, guide: str) -> dict[str, int]:
+        owner = read_progress_character(self.progress, character)
+        return read_progress_mapping(owner, "source_objective_counts").get(guide, {})
+
     def set_manual_steps_for_characters(
         self, character_keys, guide_id: str, step_id: str, completed: bool,
         *, expected_completed: dict[str, bool] | None = None,
@@ -312,4 +360,21 @@ def _guide_progress_schema_error(payload: Any) -> str | None:
                     return f"preparation_counts: ressource invalide {resource!r}"
                 if type(quantity) is not int or quantity < 0:
                     return f"preparation_counts[{guide_id!r}][{resource!r}] est invalide"
+        objective_guides = character.get("source_objective_counts", {})
+        if not isinstance(objective_guides, dict):
+            return "source_objective_counts doit être un objet"
+        for guide_id, objectives in objective_guides.items():
+            try:
+                _preparation_guide_id(guide_id)
+            except ValueError:
+                return f"source_objective_counts: guide ID invalide {guide_id!r}"
+            if not isinstance(objectives, dict):
+                return f"source_objective_counts[{guide_id!r}] doit être un objet"
+            for key, quantity in objectives.items():
+                try:
+                    _source_objective_key(key)
+                except ValueError:
+                    return f"source_objective_counts: objectif invalide {key!r}"
+                if type(quantity) is not int or quantity < 0:
+                    return f"source_objective_counts[{guide_id!r}][{key!r}] est invalide"
     return None

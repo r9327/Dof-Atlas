@@ -66,6 +66,7 @@ class OriginalReadingPagesTests(unittest.TestCase):
         image = {"type": "image", "alt": "Zaap", "data_base64": "original"}
         illustration = {**image, "alt": "Passage des trous"}
         coordinate = _p("Allez en [24,-3]")
+        compact = _p("[24,-3]", "position")
         caption = {"text": "Zaap de l’île"}
         entrance = {"text": "Entrez dans la maison."}
         directions = {"type": "checklist", "items": [
@@ -86,9 +87,9 @@ class OriginalReadingPagesTests(unittest.TestCase):
 
         self.assertEqual(
             [entry["block"] for entry in authored_reading_blocks(cards)],
-            [coordinate, {"type": "checklist_item", "item": entrance},
+            [compact, {"type": "checklist_item", "item": entrance},
              gameplay, illustration, unlock, standalone, invalid, _p("1 map en haut"),
-             coordinate, unlock],
+             compact, unlock],
         )
         self.assertEqual(cards, original)
 
