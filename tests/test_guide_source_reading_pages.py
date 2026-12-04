@@ -62,7 +62,7 @@ class OriginalReadingPagesTests(unittest.TestCase):
         self.assertEqual(rows[2]["block"]["item"]["text"], "Quête B")
         self.assertEqual(len(original), 5)
 
-    def test_route_hides_redundant_map_moves_and_zaap_pictograms(self):
+    def test_route_hides_redundant_map_moves_and_zaap_annotations(self):
         image = {"type": "image", "alt": "Zaap", "data_base64": "original"}
         illustration = {**image, "alt": "Passage des trous"}
         coordinate = _p("Allez en [24,-3]")
@@ -73,21 +73,22 @@ class OriginalReadingPagesTests(unittest.TestCase):
             {"text": "2 maps en bas à droite"},
         ]}
         gameplay = _p("Si vous tombez, allez 2 maps à gauche.")
-        unlock = _p("Prenez la porte pour débloquer le Zaap.")
+        unlock = _p("Prenez la porte pour débloquer le Zaap des Laboratoires.")
         standalone = _p("1 map en bas")
         invalid = _p("Allez en [2147483648,0]")
         cards = [
             _card([coordinate, image, directions, _p("Go one map up."),
                    gameplay, illustration, unlock]),
             _card([standalone, invalid, _p("1 map en haut")]),
+            _card([coordinate, image, _p("Zaap des Laboratoires"), _p("1 map à droite"), unlock]),
         ]
         original = copy.deepcopy(cards)
 
         self.assertEqual(
             [entry["block"] for entry in authored_reading_blocks(cards)],
-            [coordinate, {"type": "checklist_item", "item": caption},
-             {"type": "checklist_item", "item": entrance}, gameplay, illustration, unlock,
-             standalone, invalid, _p("1 map en haut")],
+            [coordinate, {"type": "checklist_item", "item": entrance},
+             gameplay, illustration, unlock, standalone, invalid, _p("1 map en haut"),
+             coordinate, unlock],
         )
         self.assertEqual(cards, original)
 

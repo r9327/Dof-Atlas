@@ -48,6 +48,15 @@ def _is_relative_map_move(text: str, runs: list[dict[str, Any]]) -> bool:
     )
 
 
+def _is_zaap_caption(text: str, runs: list[dict[str, Any]]) -> bool:
+    label = text.strip().casefold()
+    return (
+        (label.startswith("zaap ") or label.endswith(" zaap"))
+        and not BRACKETED_POSITION_RE.search(label)
+        and not any(run.get("href") or run.get("entity_id") for run in runs)
+    )
+
+
 def _has_travel_link(runs: list[dict[str, Any]]) -> bool:
     for run in runs:
         role = run.get("role", "plain")
@@ -87,11 +96,13 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
             for entry in card.get("manual_prerequisite_inline_leads", ())
         }
         clickable_destination = False
+        zaap_caption_index = -1
         for block_index, block in enumerate(rich):
             if block_index in excluded:
                 continue
             if block["type"] == "image" and block["alt"].strip().casefold() == "zaap":
-                # A source navigation pictogram is not a map illustration.
+                # Hide the navigation picture and its adjacent name in Route.
+                zaap_caption_index = block_index + 1
                 continue
             current = copy.deepcopy(block)
             if block_index in inline:
@@ -103,6 +114,8 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
             if current["type"] in {"paragraph", "heading"}:
                 runs = current["runs"]
                 text = "".join(run["text"] for run in runs).strip()
+                if block_index == zaap_caption_index and _is_zaap_caption(text, runs):
+                    continue
                 if (
                     clickable_destination and current["type"] == "paragraph"
                     and _is_relative_map_move(text, runs)
@@ -115,8 +128,13 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
                 # text/links/checked metadata, never draw selection squares.
                 # Once the destination is copyable, filter only map counts.
                 # An entrance, exit or other instruction in the same list stays.
-                for item in current["items"]:
+                for item_index, item in enumerate(current["items"]):
                     runs = item.get("runs") or []
+                    if (
+                        block_index == zaap_caption_index and item_index == 0
+                        and _is_zaap_caption(item["text"], runs)
+                    ):
+                        continue
                     if clickable_destination and _is_relative_map_move(item["text"], runs):
                         continue
                     clickable_destination = clickable_destination or _has_travel_link(runs)
