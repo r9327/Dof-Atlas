@@ -39,6 +39,13 @@ autres guides seront traités un par un après fusion.
   preparation, copy/travel, NPC, combat and navigation components as the two
   optimized guides; no second reader is allowed.
 
+Dans le sélecteur, l’anneau d’un portrait indique la progression globale du
+personnage sur le guide. La pastille indique que ce personnage a validé la
+fiche actuellement affichée, même si son portrait est désélectionné. Elle
+utilise l’état canonique de cette fiche pour l’identité `character:<id>` et
+reste masquée en aperçu de lecture ou si l’autorisation du guide est révoquée.
+Le composant de portrait est commun au lecteur et à Dev UI.
+
 ## Source-first fidelity: one contract for every guide
 
 **Universal rendering invariant: 1 original Ganymède sheet = 1 Atlas sheet.**

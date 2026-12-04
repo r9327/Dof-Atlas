@@ -845,7 +845,7 @@ class AtlasGuideProgressDonut(QWidget):
 
 
 class AtlasGuideParticipantPortrait(QToolButton):
-    """Real class portrait button with a compact individual progress ring."""
+    """Portrait de personnage, progression globale et état de la fiche affichée."""
 
     def __init__(
         self,
@@ -859,12 +859,34 @@ class AtlasGuideParticipantPortrait(QToolButton):
         self.progress = None if progress is None else max(0, min(100, int(progress)))
         self.progress_checked = 0
         self.progress_total = 0
+        self._step_completed = False
+        self._participant_tooltip = ""
         box = UNITY_CONTROL_SIZES_PX["guide_portrait_button"]
         configure_unity_tool_button(
             self, object_name="GuideParticipantPortrait", box=(box, box),
             icon_size=UNITY_CONTROL_SIZES_PX["guide_portrait_icon"], pointing=True,
         )
         self.setCheckable(True)
+
+    @property
+    def step_completed(self) -> bool:
+        return self._step_completed
+
+    def set_step_completed(self, completed: bool) -> None:
+        if completed != self._step_completed:
+            self._step_completed = completed
+            self._sync_step_description()
+            self.update()
+
+    def set_participant_tooltip(self, tooltip: str) -> None:
+        if tooltip != self._participant_tooltip:
+            self._participant_tooltip = tooltip
+            self._sync_step_description()
+
+    def _sync_step_description(self) -> None:
+        status = "Étape affichée validée" if self._step_completed else ""
+        self.setAccessibleDescription(status)
+        self.setToolTip(" · ".join(filter(None, (self._participant_tooltip, status))))
 
     def set_percent(self, progress: int | None) -> None:
         normalized = None if progress is None else max(0, min(100, int(progress)))
@@ -900,6 +922,17 @@ class AtlasGuideParticipantPortrait(QToolButton):
                 90 * 16,
                 -round(360 * 16 * self.progress / 100),
             )
+        if self._step_completed:
+            # Keep the badge inside the button, in the lower-right portrait corner.
+            painter.translate(self.width() - 13, self.height() - 13)
+            painter.setBrush(QColor(PALETTE["GUIDE_MANUAL_NAV_SURFACE"]))
+            painter.setPen(QPen(QColor(PALETTE["GUIDE_TOGGLE_BORDER"]), 1))
+            painter.drawEllipse(QRectF(0, 0, 11, 11))
+            pen = QPen(QColor(PALETTE["GREEN"]), 1.5)
+            pen.setCapStyle(Qt.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(2.7, 5.7), QPointF(4.7, 7.5))
+            painter.drawLine(QPointF(4.7, 7.5), QPointF(8.3, 3.6))
 
 
 def _paint_disabled_tool_icon(button: QToolButton, *, smooth: bool = False) -> None:

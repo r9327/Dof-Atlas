@@ -325,6 +325,7 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
         self.view.refresh()
         self.assertIs(self.view._participant_buttons["character:1"], portrait)
         self.assertEqual(portrait.progress, 50)
+        self.assertTrue(portrait.step_completed)
         self.assertIn("50 %", portrait.toolTip())
 
     def test_live_validation_and_external_selection_reuse_existing_portraits(self) -> None:
@@ -344,6 +345,39 @@ class GuideManualSelectedValidationTests(unittest.TestCase):
         self.assertTrue(other.isChecked())
         self.assertTrue(self._check("character:1"))
         self.assertFalse(self._check("character:2"))
+
+    def test_step_badges_follow_displayed_sheet_and_each_character(self) -> None:
+        first = self.service.cards[0]
+        self.participants.save_selected_keys(("character:1", "character:2"))
+        self.service.guide_progress.set_manual_step_completed(
+            "character:1", self.service.progress_id, self.service.page_key(first, 0), True,
+        )
+        self.service.automatic.add(("character:3", 1))
+        self.view.refresh()
+        self._show_sheet(0)
+        portraits = self.view._participant_buttons.copy()
+
+        def states():
+            return [(portrait.isChecked(), portrait.step_completed) for portrait in portraits.values()]
+
+        self.assertEqual(states(), [(True, True), (True, False), (False, False)])
+        self.view.next_button.click()
+        self.assertEqual(states(), [(True, False), (True, False), (False, True)])
+        self.view.prev_button.click()
+        self.assertEqual(states(), [(True, True), (True, False), (False, False)])
+        self.view.global_details_button.setChecked(True)
+        self.view.reading_header.summary_button.setChecked(True)
+        self.view.reading_header.summary_panel.setCurrentRow(1)
+        self.assertEqual(self.view.view_index, 1)
+        self.assertEqual(states(), [(True, False), (True, False), (False, True)])
+        self.view.reading_header.summary_panel.setCurrentRow(0)
+
+        portraits["character:2"].click()
+        self.assertEqual(states(), [(True, True), (False, False), (False, False)])
+        self.view._page_toggled_for_participants(first, 0, False)
+        self.assertEqual(states(), [(True, False), (False, False), (False, False)])
+        self.assertEqual(self.view._participant_buttons, portraits)
+        self.assertEqual([portrait.progress for portrait in portraits.values()], [0, 0, 50])
 
     def test_team_progress_reuses_same_sheet_flags_for_preparation(self):
         from unittest.mock import Mock

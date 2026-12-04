@@ -642,6 +642,10 @@ class DevUiPageTests(unittest.TestCase):
                              UNITY_CONTROL_SIZES_PX["guide_character_button"])
             self.assertFalse(participants_button.icon().isNull())
             self.assertEqual(len(page.preview_header_portraits), 3)
+            self.assertEqual(
+                [portrait.step_completed for portrait in page.preview_header_portraits],
+                [True, True, False],
+            )
             self.assertTrue(all(
                 isinstance(p, AtlasGuideParticipantPortrait)
                 and p.width() == UNITY_CONTROL_SIZES_PX["guide_portrait_button"]

@@ -1990,7 +1990,7 @@ class SharedGuideManualView(GuideUltimeManualView):
                     _guide_symbol_icon(button, "people", color=PALETTE["TEXT_SOFT"])
                 )
             button.setProperty("guideClassLabel", class_label)
-            button.setToolTip(self._participant_tooltip(character, class_label, progress))
+            button.set_participant_tooltip(self._participant_tooltip(character, class_label, progress))
             button.setAccessibleName(character.label)
             button.toggled.connect(
                 lambda checked, key=character.key: self._participant_toggled(key, checked)
@@ -2029,10 +2029,16 @@ class SharedGuideManualView(GuideUltimeManualView):
             progress = self._participant_progress(character.key)
             button.set_percent(progress)
             class_label = str(button.property("guideClassLabel") or "")
-            tooltip = self._participant_tooltip(character, class_label, progress)
-            if button.toolTip() != tooltip:
-                button.setToolTip(tooltip)
+            button.set_participant_tooltip(self._participant_tooltip(character, class_label, progress))
         self._sync_compact_action_labels()
+
+    def _sync_participant_step_completion(
+        self, card: dict[str, Any] | None = None, index: int = 0,
+    ) -> None:
+        for key, button in self._participant_buttons.items():
+            button.set_step_completed(
+                card is not None and is_character_key(key) and self._card_complete(key, card, index)
+            )
 
     def _participant_icon(self, character) -> tuple[str, str]:
         """Render portraits from the verified identity, never a window-name guess."""
@@ -3064,6 +3070,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         self.service.reload_progress()
         self._refresh_participant_controls()
         if not self.service.available:
+            self._sync_participant_step_completion()
             self.reading_header.set_metric_available("preparation", False)
             self.reading_header.set_metric_available("summary", False)
             self._render_missing_data()
@@ -3228,7 +3235,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             statuses.append((key, automatic, manual, blocked))
         return statuses
 
-    def _sync_validation_control(self, button: QPushButton, card: dict[str, Any], index: int) -> None:
+    def _sync_validation_control(self, button: QPushButton, card: dict[str, Any], index: int) -> bool:
         statuses = self._validation_status(card, index)
         all_done = bool(statuses) and all(auto or manual for _, auto, manual, _ in statuses)
         blocked = any(blocked and not (auto or manual) for _, auto, manual, blocked in statuses)
@@ -3254,7 +3261,8 @@ class SharedGuideManualView(GuideUltimeManualView):
         if statuses and (not callable(batcher) or not callable(page_key)):
             hint = "Sauvegarde multi-personnages indisponible : aucune écriture autorisée."
         source_authorized = getattr(self.service, "can_write_progress", None)
-        if callable(source_authorized) and not source_authorized():
+        authorized = not callable(source_authorized) or source_authorized() is True
+        if not authorized:
             # The shared renderer also serves staged source previews. A route
             # that was never certified or was revoked must not write through
             # the direct GuideProgressService multi-character batch method.
@@ -3265,6 +3273,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             button.setText(label)
             button.setEnabled(enabled)
             button.setToolTip(hint)
+        return authorized
 
     def _page_toggled_for_participants(
         self, card: dict[str, Any], index: int, checked: bool,
@@ -3530,6 +3539,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         self._catalog_prefetch_index = None
         self._clear_cards()
         if not self.service.cards:
+            self._sync_participant_step_completion()
             return
         # One actual source fiche is often short. Do not paint a huge empty
         # bordered scroll panel below it: the original authored sheet keeps
@@ -3545,6 +3555,7 @@ class SharedGuideManualView(GuideUltimeManualView):
             self.scroll.style().polish(self.scroll)
         index = max(0, min(self.view_index, len(self.service.cards) - 1))
         if self._is_continuous_source_reading():
+            self._sync_participant_step_completion()
             pages = self._source_reading_pages()
             page_idx = self._source_current_page_number(pages)
             entries = pages[page_idx] if pages else ()
@@ -3597,10 +3608,13 @@ class SharedGuideManualView(GuideUltimeManualView):
             widget.questRequested.connect(self._open_quest_from_card)
             widget.entityRequested.connect(self._open_entity_from_card)
             if active and not review_only:
-                self._sync_validation_control(widget.page_check, card, number)
+                authorized = self._sync_validation_control(widget.page_check, card, number)
+                self._sync_participant_step_completion(card if authorized else None, number)
                 self._set_validation_widget(widget.page_check)
                 self.validation_host.show()
             else:
+                if active:
+                    self._sync_participant_step_completion()
                 # Read-only source review and inactive read-ahead cards have
                 # no validation control or progress-write callback.
                 # Read-ahead cards are informational only; progress and

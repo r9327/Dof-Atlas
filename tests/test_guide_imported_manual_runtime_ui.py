@@ -1380,6 +1380,29 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         reader._show_index(0)
         self.assertEqual(reader.global_progress_label.text(), "0 %")
         self.assertFalse(self.service.page_checked("character:2", self.service.cards[0]))
+        self.assertTrue(reader._participant_buttons["character:1"].step_completed)
+        self.assertFalse(reader._participant_buttons["character:2"].step_completed)
+
+    def test_source_portrait_hides_saved_completion_on_preview_or_revocation(self):
+        self.approved = True
+        self.service.set_page_checked("character:1", self.service.cards[0], 0, True)
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        reader = self.view.stack.currentWidget()
+        reader._show_index(0)
+        portrait = reader._participant_buttons["character:1"]
+        self.assertTrue(portrait.step_completed)
+
+        self.approved = False
+        reader._show_index(0)
+        self.assertFalse(portrait.step_completed)
+        self.assertTrue(self.service.page_checked("character:1", self.service.cards[0]))
+
+        self.approved = True
+        reader._show_index(0)
+        self.assertTrue(portrait.step_completed)
+        self.service.cards[0]["manual_review_only"] = True
+        reader.refresh()
+        self.assertFalse(portrait.step_completed)
 
     def test_authorized_source_uses_atomic_shared_team_progress_and_undo(self):
         self.approved = True

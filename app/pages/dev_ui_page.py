@@ -669,11 +669,12 @@ class DevUiPage(QWidget):
             portrait = _ParticipantPortraitButton(
                 f"character:demo_{index}", progress=percent
             )
-            portrait.setToolTip(
+            portrait.set_participant_tooltip(
                 f"Personnage fictif {index} · progression {percent} %"
             )
             portrait.setAccessibleName(f"Personnage fictif {index}")
             portrait.setChecked(index == 1)
+            portrait.set_step_completed(index in (1, 2))
             if portrait_icon:
                 portrait.setIcon(QIcon(str(portrait_icon)))
             else:
