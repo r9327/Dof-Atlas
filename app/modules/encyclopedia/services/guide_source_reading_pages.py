@@ -8,11 +8,20 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 from typing import Any
 
 from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
+from app.ui.entity_link_roles import GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES
 
 SOURCE_PAGE_TARGET_LINES = 18
+
+_RELATIVE_MAP_MOVE = re.compile(
+    r"(?:(?:allez|avancez|faites|fais) +)?(?:[0-9]+|une?) +(?:maps?|cartes?) +"
+    r"(?:(?:en (?:haut|bas))(?: [àa] (?:gauche|droite))?|[àa] (?:gauche|droite))"
+    r"|(?:go |move )?(?:[0-9]+|one) +maps? +(?:up|down|left|right)(?:[- ](?:left|right))?",
+    re.IGNORECASE,
+)
 
 
 def _remaining_runs(runs: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
@@ -32,8 +41,33 @@ def _remaining_runs(runs: list[dict[str, Any]], prefix: str) -> list[dict[str, A
     return remaining
 
 
+def _is_relative_map_move(text: str, runs: list[dict[str, Any]]) -> bool:
+    return (
+        _RELATIVE_MAP_MOVE.fullmatch(text.strip().rstrip(". ")) is not None
+        and not any(run.get("href") or run.get("entity_id") for run in runs)
+    )
+
+
+def _has_travel_link(runs: list[dict[str, Any]]) -> bool:
+    for run in runs:
+        role = run.get("role", "plain")
+        text = run["text"]
+        if role == "position":
+            match = BRACKETED_POSITION_RE.fullmatch(text.strip())
+            if match and normalize_coordinate_pair(*match.groups()) is not None:
+                return True
+        elif (
+            not run.get("href")
+            and (role == "plain" or role in GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES)
+            and any(normalize_coordinate_pair(*match.groups()) is not None
+                    for match in BRACKETED_POSITION_RE.finditer(text))
+        ):
+            return True
+    return False
+
+
 def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
-    """All visible source blocks, once each, in original author order."""
+    """Project source blocks in order for the coordinate-based reader."""
     result: list[dict[str, Any]] = []
     for source_index, card in enumerate(cards):
         original = (card.get("manual_runtime_metadata") or {}).get("source_step")
@@ -52,8 +86,12 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
             entry["block_index"]: entry["prefix"]
             for entry in card.get("manual_prerequisite_inline_leads", ())
         }
+        clickable_destination = False
         for block_index, block in enumerate(rich):
             if block_index in excluded:
+                continue
+            if block["type"] == "image" and block["alt"].strip().casefold() == "zaap":
+                # A source navigation pictogram is not a map illustration.
                 continue
             current = copy.deepcopy(block)
             if block_index in inline:
@@ -62,11 +100,26 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
                 current["runs"] = _remaining_runs(
                     current["runs"], inline[block_index]
                 )
+            if current["type"] in {"paragraph", "heading"}:
+                runs = current["runs"]
+                text = "".join(run["text"] for run in runs).strip()
+                if (
+                    clickable_destination and current["type"] == "paragraph"
+                    and _is_relative_map_move(text, runs)
+                ):
+                    continue
+                clickable_destination = _has_travel_link(runs)
             if current["type"] == "checklist":
                 # Editorial checkboxes are NOT progress controls. One item is
                 # a paginatable full sentence; keep source order and original
                 # text/links/checked metadata, never draw selection squares.
+                # Once the destination is copyable, filter only map counts.
+                # An entrance, exit or other instruction in the same list stays.
                 for item in current["items"]:
+                    runs = item.get("runs") or []
+                    if clickable_destination and _is_relative_map_move(item["text"], runs):
+                        continue
+                    clickable_destination = clickable_destination or _has_travel_link(runs)
                     result.append({
                         "source_index": source_index,
                         "source_block_index": block_index,

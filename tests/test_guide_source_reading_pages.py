@@ -3,8 +3,10 @@ import copy
 import unittest
 
 from app.modules.encyclopedia.services.guide_source_reading_pages import (
-    authored_reading_blocks, paginate_authored_blocks, source_page_for_index,
+    authored_reading_blocks,
+    paginate_authored_blocks,
     review_candidate_reading_blocks,
+    source_page_for_index,
 )
 
 
@@ -59,6 +61,35 @@ class OriginalReadingPagesTests(unittest.TestCase):
         self.assertEqual(rows[1]["block"]["item"]["text"], "Quête A")
         self.assertEqual(rows[2]["block"]["item"]["text"], "Quête B")
         self.assertEqual(len(original), 5)
+
+    def test_route_hides_redundant_map_moves_and_zaap_pictograms(self):
+        image = {"type": "image", "alt": "Zaap", "data_base64": "original"}
+        illustration = {**image, "alt": "Passage des trous"}
+        coordinate = _p("Allez en [24,-3]")
+        caption = {"text": "Zaap de l’île"}
+        entrance = {"text": "Entrez dans la maison."}
+        directions = {"type": "checklist", "items": [
+            caption, {"text": "1 map à gauche"}, entrance,
+            {"text": "2 maps en bas à droite"},
+        ]}
+        gameplay = _p("Si vous tombez, allez 2 maps à gauche.")
+        unlock = _p("Prenez la porte pour débloquer le Zaap.")
+        standalone = _p("1 map en bas")
+        invalid = _p("Allez en [2147483648,0]")
+        cards = [
+            _card([coordinate, image, directions, _p("Go one map up."),
+                   gameplay, illustration, unlock]),
+            _card([standalone, invalid, _p("1 map en haut")]),
+        ]
+        original = copy.deepcopy(cards)
+
+        self.assertEqual(
+            [entry["block"] for entry in authored_reading_blocks(cards)],
+            [coordinate, {"type": "checklist_item", "item": caption},
+             {"type": "checklist_item", "item": entrance}, gameplay, illustration, unlock,
+             standalone, invalid, _p("1 map en haut")],
+        )
+        self.assertEqual(cards, original)
 
     def test_inline_requirement_only_moves_its_proven_prefix(self):
         cards = [_card([_p("Prévoyez l'aide de 3 personnages, placez-les ici.")],
