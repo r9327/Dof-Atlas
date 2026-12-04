@@ -18,7 +18,7 @@ from tools.atlas_guide_candidate_store import (
     publish_candidate, read_selected_route, read_selected_step,
     list_selected_preview_routes,
 )
-from tools.atlas_guide_conformity import before_after, compare
+from tools.atlas_guide_conformity import compare
 from tools.atlas_guide_importer import prepare_preview
 from tools.atlas_guide_sequence_gate import (
     WitnessVerifier, _load_strict_plan, _plan_snapshot, assess_next,
@@ -149,9 +149,8 @@ def stage_checked_candidate(
     atlas_parity = compare(independent_reference, atlas_after)
     if atlas_parity["issue_count"] or atlas_parity["status"] != "PARITY_CHECK_PASS":
         raise GuidePipelineBlocked("Atlas route differs from independently reviewed reference")
-    delta = before_after(independent_reference, atlas_before, atlas_after)
-    if delta["persistent"] or delta["introduced"]:
-        raise GuidePipelineBlocked("before/after includes persistent or new discrepancies")
+    # With no findings in the after report, all before findings are resolved.
+    before_parity = compare(independent_reference, atlas_before)
     if authorized_source.get("complete") is not True:
         raise GuidePipelineBlocked("single-guide input must declare complete=true")
     steps = guides[0].get("steps")
@@ -177,7 +176,7 @@ def stage_checked_candidate(
         "source_sha256": preview["source_sha256"],
         "reference_sha256": source_parity["reference_sha256"],
         "atlas_after_sha256": atlas_parity["atlas_sha256"],
-        "resolved_issue_count": len(delta["resolved"]),
+        "resolved_issue_count": before_parity["issue_count"],
         "candidate_sha256": receipt["candidate_sha256"],
         "next_selected_sha256": receipt["candidate_sha256"],
     }

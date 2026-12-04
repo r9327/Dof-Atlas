@@ -803,7 +803,11 @@ def compare(reference: dict[str, Any], atlas: dict[str, Any]) -> dict[str, Any]:
 def before_after(reference: dict[str, Any], before: dict[str, Any],
                  after: dict[str, Any]) -> dict[str, Any]:
     """Compare two snapshots against ONE pinned reference; expose all regressions."""
-    a, b = compare(reference, before), compare(reference, after)
+    return _delta_from_reports(compare(reference, before), compare(reference, after))
+
+
+def _delta_from_reports(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    """Build the delta from two reports against the same reference."""
     def grouped(report: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
         result: dict[str, list[dict[str, Any]]] = {}
         for issue in report["issues"]:
@@ -821,7 +825,7 @@ def before_after(reference: dict[str, Any], before: dict[str, Any],
             result.setdefault(identity, []).append(issue)
         return result
 
-    old, new = grouped(a), grouped(b)
+    old, new = grouped(before), grouped(after)
     resolved: list[dict[str, Any]] = []
     introduced: list[dict[str, Any]] = []
     persistent: list[dict[str, Any]] = []
@@ -835,13 +839,13 @@ def before_after(reference: dict[str, Any], before: dict[str, Any],
         resolved.extend(previous[shared:])
         introduced.extend(current[shared:])
     return {
-        "schema_version": 1, "reference_sha256": a["reference_sha256"],
-        "before_sha256": a["atlas_sha256"], "after_sha256": b["atlas_sha256"],
-        "before_status": a["status"], "after_status": b["status"],
+        "schema_version": 1, "reference_sha256": before["reference_sha256"],
+        "before_sha256": before["atlas_sha256"], "after_sha256": after["atlas_sha256"],
+        "before_status": before["status"], "after_status": after["status"],
         "resolved": resolved,
         "persistent": persistent,
         "introduced": introduced,
-        "certified": False, "status": b["status"],
+        "certified": False, "status": after["status"],
     }
 
 
@@ -899,7 +903,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         parser.error(f"invalid or ambiguous source JSON: {exc}")
     prior, current = compare(ref, old), compare(ref, new)
-    delta = before_after(ref, old, new)
+    delta = _delta_from_reports(prior, current)
     # Reports must never overwrite any Atlas data, guide, user state or
     # prior audit evidence. A fresh output directory is mandatory.
     if ".." in args.output_dir.parts:

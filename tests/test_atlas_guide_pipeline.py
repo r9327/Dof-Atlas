@@ -88,6 +88,7 @@ class PipelineSyntheticTests(unittest.TestCase):
 
     def test_pipeline_pinned_preview_exposes_shared_card_contract_only(self):
         staged = self._run()
+        self.assertEqual(staged["resolved_issue_count"], 1)
         receipt = preview_staged_guide(
             candidate_root=self.folder,
             expected_selected=staged["candidate_sha256"],

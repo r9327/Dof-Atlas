@@ -1470,7 +1470,9 @@ class TestGuideConformity(unittest.TestCase):
                     "--before", str(root / "before.json"),
                     "--after", str(root / "after.json"),
                     "--output-dir", str(root / "results")]
-            self.assertEqual(main(args), 0)
+            with patch("tools.atlas_guide_conformity.compare", wraps=compare) as compared:
+                self.assertEqual(main(args), 0)
+            self.assertEqual(compared.call_count, 2)
             self.assertEqual(set(path.name for path in (root / "results").glob("*.json")),
                              {"before.json", "after.json", "before_after.json"})
             after_report = json.loads((root / "results" / "after.json").read_text())
