@@ -12,6 +12,7 @@ from html import escape
 ENTITY_LINK_COLOR_ROLES = {
     "monster": "DANGER_TEXT",
     "boss": "RED_HOVER",
+    "dungeon": "TEXT_SOFT",
     "item": "GREEN",
     "equipment": "BORDER_STRONG",
     "npc": "YELLOW",

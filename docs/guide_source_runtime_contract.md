@@ -196,7 +196,9 @@ quest/achievement prerequisites and bare typed entries in their respective lists
 gameplay instructions remain on the original route, as do gameplay verbs
 within a material declaration after a transition. Unmapped typed entities are included as
 `UNSUPPORTED_ROLE` in the inventory, and conversion refuses to discard
-their semantics (the existing untyped dungeon glyph remains display-only).
+their semantics. Dungeon tags with an authored ID retain their typed identity
+in the shared reader and strict capture checks the ID and label against
+`dungeons.json`. A dungeon tag without an ID remains display-only.
 A monster match alone does not prove boss-specific identity. A boss ID is
 matched only when the local `dungeons.json` explicitly lists that monster
 ID in a dungeon's `bosses` array and the name matches `monsters.json`.

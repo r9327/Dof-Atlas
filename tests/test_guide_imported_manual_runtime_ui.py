@@ -616,6 +616,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
              "href": "https://example.org/item/44"},
             {"text": "Monstre fictif", "role": "monster", "entity_id": 44},
             {"text": "Boss fictif", "role": "boss", "entity_id": 45},
+            {"text": "Donjon fictif", "role": "dungeon", "entity_id": 44},
             {"text": "Quête fictive", "role": "quest", "entity_id": 44},
             {"text": "Succès fictif", "role": "achievement", "entity_id": 44},
             {"text": "Référence non identifiée", "role": "quest",
@@ -635,6 +636,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertIn(f'href="https://example.org/map" style="color:{color};', markup)
         self.assertNotIn("travel-copy:2,3", markup)
         self.assertNotIn("travel-copy:-2147483648,0", markup)
+        self.assertIn("<b>Donjon fictif</b>", markup)
+        self.assertNotIn("atlas-entity:dungeon:", markup)
         self.assertEqual(runs, before)
 
         source = project_authorized_guide({

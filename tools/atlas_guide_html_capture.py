@@ -134,7 +134,7 @@ def _desc(node: _Node):
 def _source_icon_container(node: _Node) -> bool:
     marker = node.attrs.get("data-type")
     return (
-        marker == "custom-tag" and node.attrs.get("type") in _ALLOWED_ROLES | {"dungeon"}
+        marker == "custom-tag" and node.attrs.get("type") in _ALLOWED_ROLES
         or marker == "guide-step"
     )
 
@@ -317,25 +317,20 @@ def _runs(node: _Node) -> list[dict[str, Any]]:
         if marker == "custom-tag":
             typed = current.attrs.get("type", "")
             if typed not in _ALLOWED_ROLES:
-                # The known untyped dungeon glyph is display-only. Any
-                # unknown tag or authored dungeon ID needs a real role owner
-                # before conversion can preserve its identity.
-                if typed != "dungeon" or current.attrs.get("dofusdbid"):
-                    raise SourceCaptureError(f"unsupported typed entity role: {typed!r}")
-            if typed in _ALLOWED_ROLES:
-                role = typed
-                # A nested entity must not inherit the enclosing entity's ID.
-                entity_id = None
-                id_origin = None
-                if typed in SOURCE_ENTITY_ID_ROLES:
-                    entity_id = _authored_entity_id(
-                        typed, current.attrs.get("dofusdbid", ""),
-                        _source_entity_href(current) or href or "",
-                    )
-                    if entity_id is None and current.resolved_entity_id is not None:
-                        entity_id = current.resolved_entity_id
-                        id_origin = "local_exact_name"
-                    _validate_typed_child_links(current, typed, entity_id)
+                raise SourceCaptureError(f"unsupported typed entity role: {typed!r}")
+            role = typed
+            # A nested entity must not inherit the enclosing entity's ID.
+            entity_id = None
+            id_origin = None
+            if typed in SOURCE_ENTITY_ID_ROLES:
+                entity_id = _authored_entity_id(
+                    typed, current.attrs.get("dofusdbid", ""),
+                    _source_entity_href(current) or href or "",
+                )
+                if entity_id is None and current.resolved_entity_id is not None:
+                    entity_id = current.resolved_entity_id
+                    id_origin = "local_exact_name"
+                _validate_typed_child_links(current, typed, entity_id)
         if current.tag == "a":
             link = current.attrs.get("href", "")
             if link:
@@ -592,7 +587,7 @@ _DIRECT_ENTITY_PREFIX = {
     ),
 }
 _PREREQUISITE_GAMEPLAY_ROLES = frozenset({
-    "monster", "boss", "npc", "item", "equipment", "position",
+    "monster", "boss", "dungeon", "npc", "item", "equipment", "position",
 })
 _CHECKLIST_ENTITY_PREFIX = {
     "quest": re.compile(r"\s*(?:(?:la\s+quête|the\s+quest)\s*)?", re.I),
@@ -1277,6 +1272,7 @@ def _local_entity_lookup(*, data_dir: Path | None = None, cache_root: Path | Non
             "npc": lambda entity_id: lookup("npcs.json", entity_id),
             "monster": lambda entity_id: lookup("monsters.json", entity_id),
             "boss": lookup_boss,
+            "dungeon": lambda entity_id: lookup("dungeons.json", entity_id),
             "item:name": lambda name: by_name("items.json", name),
             "equipment:name": lambda name: by_name("items.json", name),
             "quest:name": lambda name: by_name("quests.json", name),
@@ -1378,8 +1374,8 @@ def _source_entity_nodes(container: _Node):
             typed = marker == "custom-tag"
             if typed:
                 role = node.attrs.get("type")
-                # The known untyped dungeon glyph is display-only. Retain
-                # unsupported types and supplied dungeon IDs as blockers.
+                # Some source dungeon tags are decorative and carry no ID.
+                # An authored dungeon ID must match the local dungeon catalogue.
                 if (role != "position"
                         and (role != "dungeon" or node.attrs.get("dofusdbid"))):
                     yield node

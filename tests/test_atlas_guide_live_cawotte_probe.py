@@ -182,7 +182,7 @@ def _native_visual_probe(route: dict, cover_png: bytes) -> None:
             raise AssertionError("Original authored blocks inside wrong container")
         if frame.property("sourceContinuousReading") is not True:
             raise AssertionError("Still using nested artificial Atlas step cards")
-        if shell.sheet_title_label.text() != "Parcours":
+        if not shell.sheet_title_label.isHidden() or shell.sheet_title_label.text():
             raise AssertionError("Duplicated Step/Quest heading in reading header")
         if shell.page_jump.value() != page_index + 1:
             raise AssertionError(f"Broken page navigation at {page_index + 1}")
@@ -299,8 +299,11 @@ def _native_visual_probe(route: dict, cover_png: bytes) -> None:
         raise AssertionError("Cannot capture source header with only prerequisite drawer")
     if shell._preparation_tab != "Prérequis":
         raise AssertionError("Wrong default Prérequis subtab")
-    if shell.preparation_progress_label.text() != "5 à vérifier":
-        raise AssertionError("Source prerequisite counter lost")
+    declared = sum(len(card.get("hard_runtime_gates", ())) for card in cards)
+    expected_counter = f"{declared} à vérifier" if declared else "—"
+    actual_counter = shell.preparation_progress_label.text()
+    if actual_counter != expected_counter:
+        raise AssertionError(f"Source prerequisite counter: {actual_counter!r} != {expected_counter!r}")
     prerequisite_lines = shell.preparation_panel.findChildren(QLabel, "GuideManualLine")
     if len(prerequisite_lines) < 4 or not any(
         'href="' in line.text() for line in prerequisite_lines

@@ -1751,9 +1751,34 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         )["guides"][0]["steps"][0]
         self.assertIn("Donjon fictif", step["actions"][0]["text"])
 
+    def test_authored_dungeon_id_is_preserved_and_checked_in_its_own_catalogue(self):
+        from tools.atlas_guide_html_capture import _local_entity_lookup
+
+        page = (
+            '<article id="step-1"><h2>Step 1 [1,1]</h2>'
+            '<div class="guide-content"><p>Visiter '
+            '<span data-type="custom-tag" type="dungeon" dofusdbid="44">'
+            '<img src="https://example.org/dungeon.png" alt="dungeon">'
+            'Donjon fictif</span>.</p></div></article>'
+        )
+        directory = self.root / "dungeon_catalogue"
+        (directory / "languages").mkdir(parents=True)
+        (directory / "languages" / "fr.json").write_text(json.dumps({
+            "entries": {"101": "Donjon fictif"},
+        }), encoding="utf-8")
+        (directory / "dungeons.json").write_text(json.dumps({
+            "references": {"RefIds": [{"rid": 1, "data": {"id": 44, "nameId": 101}}]},
+        }), encoding="utf-8")
+        with _local_entity_lookup(data_dir=directory, cache_root=self.root / "offsets") as lookups:
+            step = extract_saved_html(page, entity_lookups=lookups)[0]["step"]
+            runs = step["actions"][0]["rich_blocks"][0]["runs"]
+            self.assertIn({"text": "Donjon fictif", "role": "dungeon", "entity_id": 44}, runs)
+            with self.assertRaisesRegex(SourceCaptureError, "UNKNOWN_ID"):
+                extract_saved_html(page.replace('dofusdbid="44"', 'dofusdbid="45"'),
+                                   entity_lookups=lookups)
+
     def test_unmapped_typed_entities_cannot_disappear_from_inventory(self):
-        for role, raw_id in (("profession", "827"), ("dungeon", "44"),
-                             ("unknown", ""), ("", "12")):
+        for role, raw_id in (("profession", "827"), ("unknown", ""), ("", "12")):
             with self.subTest(role=role, raw_id=raw_id):
                 page = (
                     '<article id="step-1"><h2>Step 1 [1,1]</h2>'
