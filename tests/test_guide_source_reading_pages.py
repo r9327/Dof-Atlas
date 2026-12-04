@@ -113,6 +113,13 @@ class OriginalReadingPagesTests(unittest.TestCase):
     def test_dungeon_controls_require_an_affirmative_instruction(self):
         dungeon = {"role": "dungeon", "text": "Donjon fictif", "entity_id": 42}
         self.assertEqual(source_dungeon_target([{"text": "Effectuez le donjon "}, dungeon]), 42)
+        guard = [{"text": "Parlez au "}, {"text": "Gardien fictif", "role": "npc"}]
+        self.assertEqual(source_dungeon_target([
+            *guard, {"text": " pour effectuer le donjon "}, dungeon,
+        ]), 42)
+        self.assertIsNone(source_dungeon_target([
+            *guard, {"text": " pour éviter de faire le donjon "}, dungeon,
+        ]))
         self.assertIsNone(source_dungeon_target([
             {"text": "Il n’est pas nécessaire de faire le donjon "}, dungeon,
         ]))

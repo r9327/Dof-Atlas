@@ -38,7 +38,9 @@ _TRAVEL_LEAD = re.compile(
     r"(?:(?:then|next) +)?(?:go|head) +to", re.IGNORECASE,
 )
 _DUNGEON_ACTION = re.compile(
-    r"\b(?:effectuez|effectuer|faites|faire|terminez|terminer)\s+(?:(?:le|ce)\s+)?donjon\b"
+    r"\b(?:effectuez|effectuer|faites|faire|terminez|terminer|"
+    r"parlez\s+(?:au|aux|à)\s+[^.!?;:\n]+?\s+pour\s+effectuer)"
+    r"\s+(?:(?:le|ce)\s+)?donjon\b"
     r"|\b(?:complete|run|finish)\s+(?:(?:the|this)\s+)?dungeon\b", re.IGNORECASE,
 )
 _TRAVEL_TAIL = re.compile(r"(?:\[zaap:\s*-?\d+\s*,\s*-?\d+\s*\])?\s*\.?", re.IGNORECASE)
