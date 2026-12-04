@@ -3521,7 +3521,7 @@ QFrame#GuideManualWarningSection QLabel#GuideManualLine {
 QFrame#GuideManualCombatSection[guideObjectiveGroup="combat"],
 QFrame#GuideManualDungeonSection[guideObjectiveGroup="dungeon"] {
     background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 @PANEL_2,stop:1 @PANEL);
-    border: 1px solid @BORDER_CARD;
+    border: 1px solid @BORDER_SOFT;
     border-radius: @RADIUS_SM;
 }
 
