@@ -129,9 +129,41 @@ jobs:
           python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise shared Guide UI with fictional guide fixtures
+        id: guide_ui
         shell: pwsh
         run: |
-          python -X faulthandler -m unittest -v tests.test_guide_shared_route_contract tests.test_guide_manual_selected_validation tests.test_guide_imported_manual_runtime_ui tests.test_guide_preparation_model_qt tests.test_guide_ultime_manual_ui_navigation tests.test_guide_continuous_route_panel tests.test_shared_guide_single_renderer_contract
+          @'
+          import json, os, unittest
+          from tools.atlas_full_suite_proof import ProofResult
+
+          modules = (
+              "tests.test_guide_shared_route_contract",
+              "tests.test_guide_manual_selected_validation",
+              "tests.test_guide_imported_manual_runtime_ui",
+              "tests.test_guide_preparation_model_qt",
+              "tests.test_guide_ultime_manual_ui_navigation",
+              "tests.test_guide_continuous_route_panel",
+              "tests.test_shared_guide_single_renderer_contract",
+          )
+          suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
+          result = unittest.TextTestRunner(verbosity=2, resultclass=ProofResult).run(suite)
+          if not result.wasSuccessful():
+              raise SystemExit(1)
+
+          prefix = "tests.test_guide_imported_manual_runtime_ui.ImportedSourceRouterQtTests."
+          required = tuple(prefix + method for method in (
+              "test_metadata_only_source_catalog_reuses_both_home_columns",
+              "test_encyclopedia_forwards_lazy_factory_without_home_hydration",
+              "test_lazy_source_factory_only_loads_on_select_and_releases_on_home",
+              "test_factory_owned_runtime_cannot_write_after_home_disposal",
+          ))
+          statuses = {test_id: status for test_id, status in result.completed}
+          missing = [test_id for test_id in required if statuses.get(test_id) != "ok"]
+          if missing:
+              raise SystemExit("Required lazy-loading tests did not pass: " + ", ".join(missing))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("lazy_loading_cases=" + json.dumps(required) + "\n")
+          '@ | python -X faulthandler -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Exercise real on-disk character isolation and pure Guide services
         shell: pwsh
@@ -139,6 +171,8 @@ jobs:
           python -X faulthandler -m unittest -v tests.test_guide_progress_persistence tests.test_guide_imported_manual_runtime_service tests.test_guide_trusted_source_package tests.test_guide_entity_identity tests.test_guide_preparation_model tests.test_guide_source_preparation_rows tests.test_guide_source_reading_pages
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Record machine-readable Windows Phase 0 test evidence
+        env:
+          LAZY_LOADING_CASES: ${{ steps.guide_ui.outputs.lazy_loading_cases }}
         shell: pwsh
         run: |
           @'
@@ -156,6 +190,10 @@ jobs:
               "runner_os": os.environ.get("RUNNER_OS"),
               "run_id": os.environ.get("GITHUB_RUN_ID"),
               "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "lazy_loading_regression": {
+                  "status": "PASS_SYNTHETIC_TESTS_ONLY",
+                  "successful_test_ids": json.loads(os.environ["LAZY_LOADING_CASES"]),
+              },
               "test_suites": ["tests.test_guide_shared_route_contract","tests.test_guide_manual_selected_validation","tests.test_guide_imported_manual_runtime_ui","tests.test_guide_preparation_model_qt","tests.test_guide_ultime_manual_ui_navigation","tests.test_guide_continuous_route_panel","tests.test_shared_guide_single_renderer_contract","tests.test_guide_progress_persistence","tests.test_guide_imported_manual_runtime_service","tests.test_guide_trusted_source_package","tests.test_guide_entity_identity","tests.test_guide_preparation_model","tests.test_guide_source_preparation_rows","tests.test_guide_source_reading_pages"],
               "real_guide_count": 0,
               "certified": False,

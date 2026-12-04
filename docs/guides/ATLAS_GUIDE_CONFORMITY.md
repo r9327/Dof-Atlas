@@ -310,8 +310,11 @@ Le gate de séquençage exige `phase0.lazy_loading_regression` attesté au SHA
 exact : catalogue sans hydratation des routes, chargement d'une seule route
 au clic, libération au retour Home. Les tests existants de
 `tests/test_guide_imported_manual_runtime_ui.py` et
-`tests/test_guide_trusted_source_package.py` couvrent ces invariants ;
-l'hôte indépendant vérifie leurs résultats, pas un simple drapeau JSON.
+`tests/test_guide_trusted_source_package.py` couvrent ces invariants.
+L'artefact Windows de la Phase 0 liste les cas fonctionnels réussis dans
+`windows.json`, sous `lazy_loading_regression`. Un cas requis absent ou ignoré
+fait échouer ce contrôle. L'hôte indépendant vérifie l'artefact et son SHA
+candidat avant d'attester le reçu du gate.
 Les mesures de RAM, latence, quantiles et budgets sont transférées à
 #367 / #366 et restent non certifiées par #363. Une ancienne preuve
 `memory_benchmark` ne remplace jamais le nouveau témoin.
