@@ -51,7 +51,8 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
     AtlasButton, AtlasImagePopup, exec_transient_dialog,
-    atlas_guide_arrow_icon, configure_unity_scroll_area, clear_unity_widget_layout,
+    atlas_guide_arrow_icon, configure_unity_number_spinbox, configure_unity_scroll_area,
+    clear_unity_widget_layout,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
     AtlasGuidePreparationPanel, AtlasGuidePreparationRow, AtlasGuidePreparationSummary,
@@ -179,6 +180,24 @@ class _GuideZoomableSourceImage(QLabel):
         exec_transient_dialog(dialog)
 
 
+def _source_objectives_layout(layout: QVBoxLayout, *, dungeon: bool = False) -> QVBoxLayout:
+    # Consecutive monster targets share one existing combat section and one shadow.
+    if not dungeon and layout.count():
+        previous = layout.itemAt(layout.count() - 1).widget()
+        if previous is not None and previous.property("guideObjectiveGroup") == "combat":
+            return previous.layout()
+    panel = QFrame()
+    panel.setObjectName("GuideManualDungeonSection" if dungeon else "GuideManualCombatSection")
+    panel.setProperty("guideObjectiveGroup", "dungeon" if dungeon else "combat")
+    content = QVBoxLayout(panel)
+    margin = UNITY_SPACING_PX["sm"]
+    content.setContentsMargins(margin, UNITY_SPACING_PX["xs"], margin, UNITY_SPACING_PX["xs"])
+    content.setSpacing(UNITY_SPACING_PX["xxs"])
+    apply_unity_panel_shadow(panel, alpha=64)
+    layout.addWidget(panel)
+    return content
+
+
 def _source_monster_control(layout, item, *, read_count=None, write_count=None) -> bool:
     target = source_monster_target(item)
     if target is None:
@@ -191,10 +210,10 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None) 
     check = QCheckBox()
     check.setObjectName("GuideManualCombatCheck")
     check.setAccessibleName(f"Valider {monster}")
-    count = QSpinBox()
-    count.setObjectName("GuideManualMonsterCount")
-    count.setRange(0, required)
-    count.setSuffix(f"/{required}")
+    count = configure_unity_number_spinbox(
+        QSpinBox(), minimum=0, maximum=required, value=0,
+        object_name="GuideManualMonsterCount", suffix=f"/{required}", compact=True,
+    )
     count.setKeyboardTracking(False)
     count.setAccessibleName(f"Nombre de {monster} vaincus")
     name_run = next(run for run in item["runs"] if run.get("entity_id") == monster_id
@@ -211,7 +230,7 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None) 
     controls.addWidget(check)
     controls.addWidget(count)
     controls.addWidget(label, 1)
-    layout.addWidget(row)
+    _source_objectives_layout(layout).addWidget(row)
 
     saved = read_count() if read_count is not None else 0
 
@@ -236,7 +255,11 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None) 
 
 
 def _source_dungeon_checks(layout, dungeon_id: int, *, completed=None, update=None) -> None:
-    for achievement_id, name in dungeon_achievement_labels(dungeon_id):
+    achievements = dungeon_achievement_labels(dungeon_id)
+    if not achievements:
+        return
+    content = _source_objectives_layout(layout, dungeon=True)
+    for achievement_id, name in achievements:
         check = QCheckBox(name)
         check.setObjectName("GuideManualDungeonAchievement")
         check.setChecked(completed(achievement_id) if completed is not None else False)
@@ -247,7 +270,7 @@ def _source_dungeon_checks(layout, dungeon_id: int, *, completed=None, update=No
                 with QSignalBlocker(box):
                     box.setChecked(completed(aid))
             check.toggled.connect(save)
-        layout.addWidget(check)
+        content.addWidget(check)
 
 
 class _GuideContinuousSourcePage(QFrame):

@@ -1081,7 +1081,7 @@ class DevUiPageTests(unittest.TestCase):
                 | {
                     f"Couleur de lien Guide : {name}"
                     for name in ("Monstre", "Boss", "Objet", "Équipement",
-                                 "PNJ", "Position", "Quête", "Succès")
+                                 "PNJ", "Position", "Quête", "Succès", "Donjon")
                 },
             )
             self.assertEqual(set(page.preview_guide_link_labels), set(ENTITY_LINK_COLOR_ROLES))
@@ -1391,7 +1391,7 @@ class DevUiPageTests(unittest.TestCase):
         from app.ui.entity_link_roles import ENTITY_LINK_COLOR_ROLES
         from app.ui.theme import PALETTE
 
-        for kind in ("monster", "boss", "item", "equipment", "quest", "npc"):
+        for kind in ("monster", "boss", "item", "equipment", "quest", "npc", "dungeon"):
             with self.subTest(kind=kind):
                 row = AchievementEntityRow(EntityRef(kind, 42, "Exemple <test>"))
                 try:
@@ -1412,11 +1412,11 @@ class DevUiPageTests(unittest.TestCase):
                     row.deleteLater()
 
         # Unsupported/before-business-module categories stay plain text.
-        row = AchievementEntityRow(EntityRef("dungeon", 5, "Donjon test"))
+        row = AchievementEntityRow(EntityRef("unsupported", 5, "Libellé test"))
         try:
             self.assertEqual(
                 row.findChild(QLabel, "AchievementEntityRowText").text(),
-                "Donjon test",
+                "Libellé test",
             )
         finally:
             row.close()
