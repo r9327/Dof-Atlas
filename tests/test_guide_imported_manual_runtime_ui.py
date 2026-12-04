@@ -739,6 +739,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             {"text": "Aller en [ -5, 2 ] puis "},
             {"text": "[ 6, -7 ] [-2147483648,0] puis ", "role": "source-blue"},
             {"text": "[2,3]", "role": "source-blue", "href": "https://example.org/map"},
+            {"text": "Attention en [ 7,-8 ] et [2147483648,0].", "role": "warning"},
             {"text": "Objet fictif", "role": "item", "entity_id": 44,
              "href": "https://example.org/item/44"},
             {"text": "Monstre fictif", "role": "monster", "entity_id": 44},
@@ -760,6 +761,10 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         color = PALETTE[GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES["source-blue"]]
         self.assertIn(f'href="travel-copy:6,-7" style="color:{color};', markup)
         self.assertIn("[ 6, -7 ]", markup)
+        warning_color = PALETTE["DANGER_TEXT"]
+        self.assertIn(f'<span style="color:{warning_color};">Attention en ', markup)
+        self.assertIn(f'href="travel-copy:7,-8" style="color:{warning_color};', markup)
+        self.assertNotIn("travel-copy:2147483648,0", markup)
         self.assertIn(f'href="https://example.org/map" style="color:{color};', markup)
         self.assertNotIn("travel-copy:2,3", markup)
         self.assertNotIn("travel-copy:-2147483648,0", markup)
@@ -794,6 +799,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(QApplication.clipboard().text(), "/travel 6,-7")
         card._copy_link_target("travel-copy:-2147483648,0")
         self.assertEqual(QApplication.clipboard().text(), "/travel 6,-7")
+        card._copy_link_target("travel-copy:7,-8")
+        self.assertEqual(QApplication.clipboard().text(), "/travel 7,-8")
         card._copy_link_target("item-copy:Objet%20fictif")
         self.assertEqual(QApplication.clipboard().text(), "Objet fictif")
 

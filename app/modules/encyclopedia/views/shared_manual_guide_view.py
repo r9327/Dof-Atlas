@@ -795,6 +795,8 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     f'{html.escape(text)}</a>'
                 )
                 continue
+            if role == "warning":
+                highlight = "DANGER_TEXT"
             if role == "plain" or highlight is not None:
                 # Authored highlighting also applies inside a coordinate link.
                 coordinate_palette = PALETTE if highlight is None else {
@@ -817,11 +819,6 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 mark = "".join(pieces)
                 if highlight is not None:
                     mark = f'<span style="color:{PALETTE[highlight]};">{mark}</span>'
-            elif role == "warning":
-                mark = (
-                    f'<span style="color:{PALETTE["DANGER_TEXT"]};">'
-                    f'{html.escape(text)}</span>'
-                )
             else:
                 mark = entity_text_markup(text, role, PALETTE)
             result.append(mark)
