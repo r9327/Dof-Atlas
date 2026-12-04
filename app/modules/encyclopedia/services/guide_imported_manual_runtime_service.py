@@ -224,8 +224,9 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         character = require_character_key(character)
         blocks = self._source_action(stage, action_id).get("rich_blocks", ())
         if not any(
-            source_dungeon_target(block.get("runs") or []) == dungeon_id
+            source_dungeon_target(entry.get("runs") or []) == dungeon_id
             for block in blocks
+            for entry in (block["items"] if block["type"] == "checklist" else (block,))
         ):
             raise ValueError("Unknown source dungeon objective")
         if not any(ident == achievement_id for ident, _ in dungeon_achievement_labels(dungeon_id)):

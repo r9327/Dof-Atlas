@@ -935,6 +935,8 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 )
                 label.setWordWrap(True)
                 target_layout.addWidget(label)
+                if runs:
+                    self._add_source_dungeon(target_layout, runs, action_id)
             elif kind == "image":
                 label = _GuideZoomableSourceImage()
                 pix = QPixmap()
