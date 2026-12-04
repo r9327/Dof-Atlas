@@ -605,8 +605,13 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(runs, before)
 
     def test_rich_typed_links_use_local_entities_and_classic_copy(self):
+        from app.ui.entity_link_roles import GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES
+        from app.ui.theme import PALETTE
+
         runs = [
             {"text": "Aller en [ -5, 2 ] puis "},
+            {"text": "[ 6, -7 ] [-2147483648,0] puis ", "role": "source-blue"},
+            {"text": "[2,3]", "role": "source-blue", "href": "https://example.org/map"},
             {"text": "Objet fictif", "role": "item", "entity_id": 44,
              "href": "https://example.org/item/44"},
             {"text": "Monstre fictif", "role": "monster", "entity_id": 44},
@@ -622,8 +627,14 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         for href in ("travel-copy:-5,2", "item-copy:Objet%20fictif",
                      "atlas-entity:monster:44", "atlas-entity:boss:45",
                      "atlas-entity:quest:44", "atlas-entity:achievement:44",
-                     "https://example.org/quest"):
+                     "https://example.org/quest", "https://example.org/map"):
             self.assertIn(f'href="{href}"', markup)
+        color = PALETTE[GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES["source-blue"]]
+        self.assertIn(f'href="travel-copy:6,-7" style="color:{color};', markup)
+        self.assertIn("[ 6, -7 ]", markup)
+        self.assertIn(f'href="https://example.org/map" style="color:{color};', markup)
+        self.assertNotIn("travel-copy:2,3", markup)
+        self.assertNotIn("travel-copy:-2147483648,0", markup)
         self.assertEqual(runs, before)
 
         source = project_authorized_guide({
@@ -649,6 +660,10 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(quests, [(44, service.cards[0]["manual_stage_id"], 0)])
         card._copy_link_target("travel-copy:-5,2")
         self.assertEqual(QApplication.clipboard().text(), "/travel -5,2")
+        card._copy_link_target("travel-copy:6,-7")
+        self.assertEqual(QApplication.clipboard().text(), "/travel 6,-7")
+        card._copy_link_target("travel-copy:-2147483648,0")
+        self.assertEqual(QApplication.clipboard().text(), "/travel 6,-7")
         card._copy_link_target("item-copy:Objet%20fictif")
         self.assertEqual(QApplication.clipboard().text(), "Objet fictif")
 

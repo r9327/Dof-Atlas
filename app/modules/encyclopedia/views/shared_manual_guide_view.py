@@ -661,9 +661,22 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                         text, "position", f"travel-copy:{target}", PALETTE,
                     ))
                     continue
-            if role == "plain":
-                # Both classic and explicit Zaap coordinates remain copy-only.
-                # Preserve the author's exact visible coordinate text.
+            highlight = GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES.get(role)
+            href = run.get("href")
+            if isinstance(href, str):
+                # All source URLs are prevalidated as explicit HTTPS links.
+                color = PALETTE[highlight or ENTITY_LINK_COLOR_ROLES.get(role, "TEXT_SOFT")]
+                result.append(
+                    f'<a href="{html.escape(href, quote=True)}" '
+                    f'style="color:{color};text-decoration:underline;">'
+                    f'{html.escape(text)}</a>'
+                )
+                continue
+            if role == "plain" or highlight is not None:
+                # Authored highlighting also applies inside a coordinate link.
+                coordinate_palette = PALETTE if highlight is None else {
+                    ENTITY_LINK_COLOR_ROLES["position"]: PALETTE[highlight],
+                }
                 pieces: list[str] = []
                 cursor = 0
                 for match in re.finditer(
@@ -673,35 +686,21 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     target = normalize_coordinate_pair(*match.groups())
                     pieces.append(
                         entity_link_markup(match.group(), "position",
-                                           f"travel-copy:{target}", PALETTE)
+                                           f"travel-copy:{target}", coordinate_palette)
                         if target is not None else html.escape(match.group())
                     )
                     cursor = match.end()
                 pieces.append(html.escape(text[cursor:]))
                 mark = "".join(pieces)
+                if highlight is not None:
+                    mark = f'<span style="color:{PALETTE[highlight]};">{mark}</span>'
             elif role == "warning":
                 mark = (
                     f'<span style="color:{PALETTE["DANGER_TEXT"]};">'
                     f'{html.escape(text)}</span>'
                 )
-            elif role in GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES:
-                color = PALETTE[GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES[role]]
-                mark = f'<span style="color:{color};">{html.escape(text)}</span>'
             else:
                 mark = entity_text_markup(text, role, PALETTE)
-            href = run.get("href")
-            if isinstance(href, str):
-                # All source URLs are prevalidated as explicit HTTPS links.
-                color = PALETTE[
-                    GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES.get(
-                        role, ENTITY_LINK_COLOR_ROLES.get(role, "TEXT_SOFT")
-                    )
-                ]
-                mark = (
-                    f'<a href="{html.escape(href, quote=True)}" '
-                    f'style="color:{color};text-decoration:underline;">'
-                    f'{html.escape(text)}</a>'
-                )
             result.append(mark)
         # QLabel rich text collapses raw newlines into whitespace. The capture
         # already distinguishes authored <br> from ordinary DOM whitespace;

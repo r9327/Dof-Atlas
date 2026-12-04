@@ -234,6 +234,35 @@ class AtlasGuideHtmlCaptureTests(unittest.TestCase):
         ))
         self.assertNotIn("icon.png", json.dumps(blocks))
 
+    def test_internal_heading_remains_part_of_the_source_sheet(self):
+        page = STEP_ONE.replace(
+            '<p>Ne pas résumer la dernière phrase.</p>',
+            '<h2>Section [8,9]</h2><p>Ne pas résumer la dernière phrase.</p>',
+        )
+        (self.root / "one.html").write_text(page, encoding="utf-8")
+        self.assertEqual(inspect_saved_capture(self.manifest, root=self.root)["guides"][0]["steps"], 2)
+        step = convert_manifest(self.manifest, root=self.root)["guides"][0]["steps"][0]
+        self.assertEqual(step["coordinates"], [25, -4])
+        self.assertEqual(step["actions"][0]["rich_blocks"][-2], {
+            "type": "heading", "level": 2, "runs": [{"text": "Section [8,9]", "role": "plain"}],
+        })
+
+    def test_preflight_and_conversion_reject_unrepresented_controls_and_numbering(self):
+        for markup, diagnostic in (
+            ('<p>First <input type="text" value="Authored value"> last.</p>', "source input"),
+            ('<p>First <input type="checkbox"> last.</p>', "source input"),
+            ('<ol start="4"><li>First.</li><li>Second.</li></ol>', "ordered list numbering"),
+            ('<ul data-type="taskList"><li data-checked="false">'
+             '<input type="checkbox"><input type="checkbox" checked>Deux choix.</li></ul>',
+             "ambiguous source task controls"),
+        ):
+            with self.subTest(markup=markup):
+                page = STEP_ONE.replace('<p>Ne pas résumer la dernière phrase.</p>', markup)
+                (self.root / "one.html").write_text(page, encoding="utf-8")
+                for capture in (inspect_saved_capture, convert_manifest):
+                    with self.assertRaisesRegex(SourceCaptureError, diagnostic):
+                        capture(self.manifest, root=self.root)
+
     def test_nested_entity_glyphs_do_not_become_authored_images(self):
         source = STEP_ONE.replace('alt="quest"', 'alt="Décor local"')
         (self.root / "one.html").write_text(source, encoding="utf-8")

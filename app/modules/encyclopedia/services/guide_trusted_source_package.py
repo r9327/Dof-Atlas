@@ -256,6 +256,7 @@ class GuideTrustedSourcePackage:
         cls, root: Path, raw: bytes, *,
         expected_registry_sha256: str, build_head_sha: str,
         witness: Witness | None,
+        selected_entry: GuidePackageEntry | None = None,
     ) -> GuideTrustedSourcePackage:
         """Bind an externally pinned metadata registry to the existing loader.
 
@@ -304,6 +305,8 @@ class GuideTrustedSourcePackage:
             if model.source_step_ids is not None:
                 summary["source_step_ids"] = model.source_step_ids
             summaries[entry.guide_id] = MappingProxyType(summary)
+        if selected_entry is not None and entries.get(selected_entry.guide_id) != selected_entry:
+            raise GuidePackageBlocked("Pinned Guide registry differs from installed selection")
         package = cls(root, entries, build_head_sha=build_head_sha, witness=witness)
         package._registry_catalog = MappingProxyType(summaries)
         return package

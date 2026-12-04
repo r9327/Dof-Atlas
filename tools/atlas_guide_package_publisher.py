@@ -352,7 +352,7 @@ def open_selected_guide_package(
         raise GuidePackagePublishBlocked("Installed selection is changing or inconsistent")
     return GuideTrustedSourcePackage.from_pinned_registry(
         generation, registry, expected_registry_sha256=expected_registry_sha256,
-        build_head_sha=build_head_sha, witness=selected_witness,
+        build_head_sha=build_head_sha, witness=selected_witness, selected_entry=entry,
     )
 
 

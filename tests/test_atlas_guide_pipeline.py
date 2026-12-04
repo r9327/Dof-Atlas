@@ -223,6 +223,15 @@ class PipelineSyntheticTests(unittest.TestCase):
             }],
         }, sort_keys=True).encode("utf-8")
         registry_sha = hashlib.sha256(registry).hexdigest()
+        inconsistent_registry = json.loads(registry)
+        inconsistent_registry["guides"][0]["entry"]["filename"] = "different.json"
+        inconsistent_raw = json.dumps(inconsistent_registry).encode("utf-8")
+        with self.assertRaisesRegex(GuidePackageBlocked, "installed selection"):
+            open_selected_guide_package(
+                install_root=install_root, registry=inconsistent_raw,
+                expected_registry_sha256=hashlib.sha256(inconsistent_raw).hexdigest(),
+                build_head_sha=HEAD, witness=witness,
+            )
         progress = GuideProgressService(root / "progress.json")
         with patch.object(
             GuideTrustedSourcePackage, "load_route",

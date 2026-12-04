@@ -1004,14 +1004,48 @@ def _source_inline_group_requirements(
         leads.append({"block_index": index, "prefix": match.group(0)})
     return gates, leads
 
-def _validate_article_attributes(article: _Node) -> None:
+def _article_structure(article: _Node, number: int) -> tuple[_Node, _Node]:
+    nodes = tuple(_desc(article))
     # HTMLParser retains duplicate attributes, but conversion to a dict
     # would silently select the last ID, link, style or checkbox state.
     # Refuse ambiguous source markup within the authored article.
-    for node in (article, *_desc(article)):
+    for node in (article, *nodes):
         if node.duplicate_attrs:
             names = ", ".join(sorted(node.duplicate_attrs))
             raise SourceCaptureError(f"ambiguous duplicate source attributes: {names}")
+    contents = [node for node in nodes
+                if node.tag == "div" and "guide-content" in node.attrs.get("class", "").split()]
+    if len(contents) != 1:
+        raise SourceCaptureError(f"step {number}: missing/ambiguous source content")
+    content = contents[0]
+    body_nodes = tuple(_desc(content))
+    body = set(body_nodes)
+    headings = [node for node in nodes if node.tag == "h2" and node not in body]
+    if len(headings) != 1:
+        raise SourceCaptureError(f"step {number}: missing/ambiguous heading")
+
+    # Only a checkbox whose state is already represented by its task item
+    # can be omitted from the source runs. Numbered entries have no equivalent
+    # in the current paragraph/checklist contract.
+    task_inputs: set[_Node] = set()
+    for node in body_nodes:
+        if node.tag != "ul" or node.attrs.get("data-type") != "taskList":
+            continue
+        for item in node.children:
+            if (not isinstance(item, _Node) or item.tag != "li"
+                    or item.attrs.get("data-checked") not in {"true", "false"}):
+                continue
+            checkboxes = [child for child in _desc(item)
+                          if child.tag == "input" and child.attrs.get("type", "").lower() == "checkbox"]
+            if len(checkboxes) > 1:
+                raise SourceCaptureError(f"step {number}: ambiguous source task controls")
+            task_inputs.update(checkboxes)
+    for node in body_nodes:
+        if node.tag == "input" and node not in task_inputs:
+            raise SourceCaptureError(f"step {number}: unsupported source input outside a represented task control")
+        if node.tag == "ol":
+            raise SourceCaptureError(f"step {number}: unsupported source ordered list numbering")
+    return headings[0], content
 
 
 def extract_saved_html(
@@ -1027,26 +1061,19 @@ def extract_saved_html(
         raise SourceCaptureError("no Ganymede step articles in saved HTML")
     result: list[dict[str, Any]] = []
     for article in articles:
-        _validate_article_attributes(article)
         number = int(_STEP.fullmatch(article.attrs["id"]).group(1))
-        headings = [node for node in _desc(article) if node.tag == "h2"]
-        if len(headings) != 1:
-            raise SourceCaptureError(f"step {number}: missing/ambiguous heading")
-        heading_text = _plain(headings[0]).strip()
+        heading, content = _article_structure(article, number)
+        heading_text = _plain(heading).strip()
         positions = _COORD.findall(heading_text)
         if len(positions) > 1:
             raise SourceCaptureError(f"step {number}: ambiguous coordinates")
-        contents = [node for node in _desc(article)
-                    if node.tag == "div" and "guide-content" in node.attrs.get("class", "").split()]
-        if len(contents) != 1:
-            raise SourceCaptureError(f"step {number}: missing/ambiguous source content")
         if entity_lookups is not None:
-            _verify_capture_entities(contents[0], entity_lookups, number)
-        blocks, paragraph_indexes = _blocks(contents[0], assets or {})
+            _verify_capture_entities(content, entity_lookups, number)
+        blocks, paragraph_indexes = _blocks(content, assets or {})
         # Independent text parity against the original article DOM.
         # Whitespace is presentation; removing even one authored character
         # is not. Never accept a "successful" shortened source page.
-        original_plain = "".join(_plain(contents[0]).split())
+        original_plain = "".join(_plain(content).split())
         converted_plain = "".join(
             block_run["text"] if isinstance(block_run, dict) else ""
             for block in blocks
@@ -1081,7 +1108,7 @@ def extract_saved_html(
         # Exact source words + typed links supply the auxiliary Prérequis tab.
         # The original ordered rich blocks are retained verbatim on the sheet.
         gates, guide_paragraphs, conditional_paragraphs = _source_explicit_prerequisites(
-            contents[0],
+            content,
             require_structured=require_structured_prerequisites or entity_lookups is not None,
         )
         # A plain link elsewhere may share the same URL and title.
@@ -1463,7 +1490,6 @@ def inspect_saved_capture(
             if not articles:
                 raise SourceCaptureError("no Ganymede step articles in saved HTML")
             for article in articles:
-                _validate_article_attributes(article)
                 found = int(_STEP.fullmatch(article.attrs["id"]).group(1))
                 number += 1
                 if found != number:
@@ -1471,23 +1497,13 @@ def inspect_saved_capture(
                         f"guide {guide_id}: missing/duplicate/reordered step "
                         f"{number}, found {found}"
                     )
-                if len([node for node in _desc(article) if node.tag == "h2"]) != 1:
-                    raise SourceCaptureError(f"step {number}: missing/ambiguous heading")
-                content = [
-                    node for node in _desc(article)
-                    if node.tag == "div"
-                    and "guide-content" in node.attrs.get("class", "").split()
-                ]
-                if len(content) != 1:
-                    raise SourceCaptureError(
-                        f"step {number}: missing/ambiguous source content"
-                    )
+                _, content = _article_structure(article, number)
                 if entity_lookups is not None:
-                    for node in _source_entity_nodes(content[0]):
+                    for node in _source_entity_nodes(content):
                         entity_checks.append({
                             "step": number, **_entity_inventory_row(node, entity_lookups),
                         })
-                for node in _source_media_nodes(content[0]):
+                for node in _source_media_nodes(content):
                     src = node.attrs.get("src", "")
                     if src.startswith("data:"):
                         continue  # Inlined image validation occurs during full conversion.

@@ -38,6 +38,89 @@ les IDs Dofus et les services Atlas pour leur validation.
   indépendante et la recette #362. Le checkpoint GitHub de #363 porte le SHA
   candidat et les preuves exécutées.
 
+### Préparation du pilote Cawotte — opérateur et vérificateur indépendant
+
+Le pilote reste `NOT_RUN`. Utiliser un seul export `dofus_cawotte`.
+Le diagnostic réseau existant cible la [fiche française /24](https://ganymede-app.com/guides/24).
+Les pièces de droits doivent couvrir cette version et sa pagination, les
+médias effectivement utilisés, la transformation dans Atlas et la diffusion
+prévue. Identifier le titulaire, le périmètre, la date et la révision ou
+l'empreinte de chaque pièce. La référence indépendante doit documenter
+l'ordre, l'identité et le contenu de chaque fiche et de chaque action de
+cette même version, à partir de la source autorisée. La recevoir séparément
+des exports Atlas et conserver les pièces dans l'espace approuvé par le
+titulaire. Les résumés historiques de Cawotte et la fiche anglaise /2205
+restent hors du dossier de référence de /24.
+
+1. L'autorité habilitée valide les preuves B4 du checkout candidat et remet
+   les reçus de `tools.atlas_guide_sequence_gate`. Chaque reçu de `phase0`
+   associe le nom du contrôle, `status: PASS`, `head_sha`,
+   `source_sha` (64 zéros pour le socle commun) et `artifact_sha256`.
+   Son vérificateur doit confirmer ce tuple et l'état de la décision, y
+   compris pour `phase0.lazy_loading_regression`. Le plan du pilote porte
+   `next_guide_id: dofus_cawotte` et une liste `completed` vide.
+2. Après qualification et autorisation, placer les pages et médias reçus
+   hors contrôle de version. Renseigner un manifeste de capture mono-guide
+   (`complete_single_guide: true`, inventaire de pages, nombre de fiches
+   vérifié par le relecteur et correspondances de médias). Dans un dossier
+   dédié sous `artifacts/`, utiliser des sorties neuves à chaque tentative.
+
+   ```powershell
+   py -3.13 -X utf8 -m tools.atlas_guide_html_capture --manifest local/authorized-cawotte.json --inventory-only --output artifacts/cawotte/media-inventory.json
+   py -3.13 -X utf8 -m tools.atlas_guide_html_capture --manifest local/authorized-cawotte.json --verify-entities --output artifacts/cawotte/source.json
+   py -3.13 -X utf8 -m tools.atlas_guide_conformity --reference local/cawotte-independent.json --before local/cawotte-atlas-before.json --after local/cawotte-atlas-after.json --output-dir artifacts/cawotte/conformity
+   ```
+
+   Conserver `before.json`, `after.json` et `before_after.json` dans le même
+   dossier de conformité avec les empreintes des entrées. Le diagnostic réseau
+   /24 est facultatif. Si son exécution est couverte par les droits, lancer
+   `Guides 363 / Cawotte live parser diagnostic` sur la branche au SHA exact
+   ou, localement avec Playwright et Chromium installés, exécuter
+   `$env:ATLAS_LIVE_CAWOTTE = "1"` puis
+   `py -3.13 -X utf8 -m unittest -v tests.test_atlas_guide_live_cawotte_probe`.
+   En local, retirer cette variable en fin d'essai.
+3. L'hôte indépendant utilise le même vérificateur pour
+   `current.source_rights` et `current.independent_reference`. Le pipeline
+   lie la décision au SHA Git et à l'empreinte JSON canonique de la source.
+   Le témoin reçoit comme empreinte d'artefact celle de la source pour les
+   droits et celle de la référence pour la comparaison indépendante.
+   L'hôte appelle `stage_checked_candidate` avec le plan, les quatre
+   documents et la sélection CAS observée, puis consulte le candidat avec
+   `preview_staged_guide` ou `preview_staged_step`. Il conserve le reçu
+   de staging, le SHA de la génération et le rapport de conformité.
+4. Suivre [la recette Windows/DOFUS #362](https://github.com/r9327/Dof-Atlas/issues/362).
+   Pour chaque fiche et action, relever l'identifiant source, l'ordre,
+   le rendu et le résultat métier avec preuve autorisée. Vérifier les
+   préparatifs, les récompenses, les conditions, la reprise, la copie exacte
+   de `/travel x,y` sans envoi et l'isolation de deux identités
+   `character:<id_dofus>`. Consigner les versions, l'opérateur, la date,
+   les SHA et les anomalies. En cas d'écart, corriger la cause et produire de
+   nouveaux exports, revalider les impacts et contrôler de nouveau le
+   rapport complet du même pilote.
+5. Pour la livraison, le reçu final indépendant lie guide, SHA du paquet,
+   SHA source, HEAD et référence de certificat. Le propriétaire de confiance
+   fournit le registre épinglé, son empreinte par un canal indépendant et
+   le témoin révocable. Après préparation et installation transactionnelles,
+   `open_selected_guide_package` vérifie la génération et
+   `encyclopedia_arguments` fournit les raccords du lecteur existant.
+   Après une erreur d'E/S, repartir de la sélection vérifiée. Après un arrêt
+   brutal avec verrou ou génération incomplets, conserver le magasin intact
+   pour diagnostic. Avec l'autorité, repartir d'un magasin dédié neuf à
+   partir du paquet attesté et vérifier sa sélection avant raccordement.
+   Les données de progression restent hors de ce magasin.
+
+Les pièces externes encore nécessaires sont l'identité et le mécanisme de
+vérification de l'autorité habilitée, les reçus B4 qui en dépendent, les droits
+sur l'export exact et ses médias, et la référence exhaustive indépendante.
+Le certificat et la recette du pilote sont produits après son exécution.
+
+Les fixtures pré-pilote couvrent la conservation des sous-titres internes,
+le refus des contrôles HTML et des numérotations que le lecteur ne sait pas
+représenter, la copie des coordonnées colorées et le rejet d'un registre
+épinglé dont l'entrée ne correspond pas à la génération installée. Une
+source autorisée qui contient une structure refusée reste bloquée jusqu'à
+sa prise en charge fidèle dans le même lecteur.
+
 ### Preuves historiques
 - HEAD de développement `9069b7efc3c55a169d346f113e59981ee8d5d43f`, main `c14b0406e2243079768ed57c050a83b83869c5ff` : 473 commits devant, 0 derrière, 81 fichiers, mergeable mais Draft. Recalculer au démarrage/reprise ; si main bouge, vérifier les chevauchements et intégrer sans force-push ni réécriture, seulement quand nécessaire.
 - Rapport machine existant à `54eb217b398eecf70c536639506cdccecb135fb0` : 15 DONE techniques, GIMP-016/019 PENDING, GIMP-007/017 DEFERRED vers #362. **Rapport historique, non qualifié au nouveau HEAD.** Revalider la portée des preuves affectées, ne pas promouvoir les statuts ni déplacer le SHA sans preuve. 15/19 ne vaut pas avancement du développement à 79 % ni 15 guides certifiés.
