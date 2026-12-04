@@ -656,8 +656,9 @@ install_root=..., registry=..., expected_registry_sha256=...,
 build_head_sha=..., witness=...)`. Cette ouverture relie le registre épinglé
 à la génération installée actuellement sélectionnée et charge uniquement
 ses métadonnées. L'hôte injecte ensuite `package.encyclopedia_arguments(...)`.
-Chaque autorisation requiert le témoin indépendant et la même génération
-intègre. Un remplacement, un rollback ou une installation incohérente
+Chaque autorisation revérifie la racine gérée et la génération sélectionnée
+avant et après le retour du témoin indépendant. Un remplacement, un rollback
+ou une installation incohérente
 révoque l'accès à la génération antérieure, y compris pour les nouvelles
 lectures et écritures de progression.
 

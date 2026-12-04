@@ -331,9 +331,11 @@ def open_selected_guide_package(
     )
 
     def selection_current() -> bool:
+        if lock.exists() or _redirected(lock):
+            return False
+        _managed_install_root(root, initialize=False)
         return (
-            not (lock.exists() or _redirected(lock))
-            and _read_selection(root) == (selected, entry)
+            _read_selection(root) == (selected, entry)
             and _strict_document(generation / "entry.json") == expected_entry
             and not lock.exists()
         )

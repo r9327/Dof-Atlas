@@ -187,18 +187,22 @@ class PipelineSyntheticTests(unittest.TestCase):
         certificate = "synthetic-independent-final-certificate"
         expected = (route_id, package_digest, source_digest, HEAD, certificate)
 
+        root = Path(self.temp.name)
+        install_root = root / "installed"
+        marker = install_root / "atlas-guide-install-v1.json"
         approved = True
+        invalidate_root = False
 
         def witness(*args):
+            if invalidate_root:
+                marker.write_text("{}", encoding="utf-8")
             return approved and args == expected
 
-        root = Path(self.temp.name)
         prepared = prepare_attested_guide_package(
             candidate_root=self.folder, expected_selected=staged["candidate_sha256"],
             route_id=route_id, destination=root / "package", build_head_sha=HEAD,
             certificate_ref=certificate, witness=witness,
         )
-        install_root = root / "installed"
         installed = install_attested_guide_package(
             prepared=prepared, install_root=install_root,
             build_head_sha=HEAD, witness=witness,
@@ -242,6 +246,20 @@ class PipelineSyntheticTests(unittest.TestCase):
         self.assertEqual(service.route, route)
         service.set_authorization_guard(arguments["imported_source_authorizer"])
         self.assertTrue(service.can_write_progress())
+        # A witness may accept the certificate while invalidating the install.
+        marker_bytes = marker.read_bytes()
+        invalidate_root = True
+        try:
+            self.assertFalse(service.can_write_progress())
+            service.set_page_checked("character:1", service.cards[0], 0, True)
+            self.assertFalse((root / "progress.json").exists())
+            self.assertEqual(arguments["imported_source_catalog_provider"](), ())
+            with self.assertRaises(GuidePackageBlocked):
+                factory()
+        finally:
+            invalidate_root = False
+            marker.write_bytes(marker_bytes)
+
         # Revocation must hide the catalogue entry, block new opens and
         # prevent writes through a service already holding the route.
         approved = False
