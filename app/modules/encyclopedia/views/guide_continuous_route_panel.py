@@ -5,8 +5,7 @@ progression. Sommaire stays open until the user explicitly closes it.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
-from copy import deepcopy
+from collections.abc import Iterable, Mapping
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QIcon
@@ -16,19 +15,15 @@ from PySide6.QtWidgets import (
 
 from app.constants import DATA_DIR
 from app.core.character_identity import is_character_key
-from app.core.map_coordinates import exact_map_coordinates
 from app.core.numbers import clamped_percent
 from app.modules.encyclopedia.services.guide_continuous_navigation import (
     ContinuousGuideNavigation,
-)
-from app.modules.encyclopedia.services.guide_ganymede_cutover import (
-    certified_payload_sha256,
 )
 from app.modules.encyclopedia.services.guide_continuous_preparation import (
     visible_object_references,
 )
 from app.modules.encyclopedia.services.guide_progress_service import GuideProgressService
-from app.services.guide_participant_service import connected_travel_recipients
+from app.modules.encyclopedia.views.guides_view import copy_travel_link, linkify_travel_text
 from app.ui.components import (
     AtlasGuideReadingHeader, AtlasGuideParticipantPortrait, configure_unity_scroll_area, configure_unity_tool_button,
 )
@@ -40,7 +35,6 @@ ROUTE_GEOMETRY = UNITY_MODULE_GEOMETRY_PX["guide_route"]
 
 class ContinuousGuideRoutePanel(QWidget):
     selectedCharactersChanged = Signal(tuple)
-    travelRequested = Signal(str, tuple)
 
     def __init__(
         self,
@@ -50,8 +44,6 @@ class ContinuousGuideRoutePanel(QWidget):
         parent: QWidget | None = None,
         *,
         available_characters: Iterable[object] = (),
-        verified_travel_plans: Mapping[str, Mapping[str, object]] | None = None,
-        available_characters_provider: Callable[[], Iterable[object]] | None = None,
         guide_title: str = "",
         image_path: str | None = None,
     ) -> None:
@@ -60,19 +52,12 @@ class ContinuousGuideRoutePanel(QWidget):
         self.route = route
         self.navigation = ContinuousGuideNavigation(route, progress, character_keys)
         self.rows = route["sections"][0]["steps"]
-        # A plan produced for a previous source edition must not send commands
-        # against today's steps, even when their stable step IDs were reused.
-        self._source_payload_sha256 = certified_payload_sha256(dict(route))
-        # Runtime-only planner overlay. Never trust a similarly named field
-        # inside Ganymède's imported/signed source JSON.
-        self._verified_travel_plans = self._snapshot_travel_plans(verified_travel_plans or {})
         # Only expose registered stable Atlas characters, including offline
         # ones. A removed window must not silently deselect its character.
         self.available_characters = tuple(
             row for row in available_characters
             if is_character_key(getattr(row, "key", ""))
         )
-        self._available_characters_provider = available_characters_provider
         self._character_actions = {}
         self.character_icon_buttons = {}
         self._preparation_open = False
@@ -151,7 +136,10 @@ class ContinuousGuideRoutePanel(QWidget):
         detail.addWidget(self.title_label)
         self.body_label = QLabel()
         self.body_label.setObjectName("GuideContinuousActions")
-        self.body_label.setTextFormat(Qt.PlainText)
+        self.body_label.setTextFormat(Qt.RichText)
+        self.body_label.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.body_label.setOpenExternalLinks(False)
+        self.body_label.linkActivated.connect(copy_travel_link)
         self.body_label.setWordWrap(True)
         detail.addWidget(self.body_label)
         # Bounded, optional view: even a guide with dozens of object hints
@@ -186,11 +174,6 @@ class ContinuousGuideRoutePanel(QWidget):
         self.actual_button = self._button("Actuelle", "GuideContinuousActual")
         self.actual_button.clicked.connect(self.show_actual)
         nav.addWidget(self.actual_button)
-        self.travel_button = self._button("Aller à l'étape", "GuideContinuousTravel")
-        self.travel_button.clicked.connect(self.request_current_travel)
-        self.travel_button.setToolTip(
-            "Déplacement indisponible sans trajet vérifié et participants identifiés"
-        )
         self.validate_button = self._button("Valider", "GuideContinuousValidate")
         self.validate_button.setCheckable(True)
         self.validate_button.setToolTip(
@@ -199,9 +182,6 @@ class ContinuousGuideRoutePanel(QWidget):
         self.validate_button.clicked.connect(self.toggle_manual_current)
         nav.addWidget(self.validate_button)
         detail.addLayout(nav)
-        # The four navigation controls stay in one compact row; the travel
-        # action has its own width so it cannot squeeze or overlap them.
-        detail.addWidget(self.travel_button)
         work.addWidget(content, 3)
 
         self.global_progress_bar = header.global_progress_bar
@@ -246,12 +226,7 @@ class ContinuousGuideRoutePanel(QWidget):
         # Disclosure accessibility and direction are owned by the shared header.
 
     def set_characters(self, character_keys: Iterable[str]) -> None:
-        previous = self.navigation.selected_character_keys
         self.navigation.select_characters(character_keys)
-        if self.navigation.selected_character_keys != previous:
-            # A previous action plan is scoped to the old participant
-            # selection, even if the user later selects the same team again.
-            self._verified_travel_plans.clear()
         self.refresh()
 
     def _character_toggled(self, character_key: str, checked: bool) -> None:
@@ -292,132 +267,6 @@ class ContinuousGuideRoutePanel(QWidget):
         )
         self.navigation.mark_manual_step(step_id, not all_done)
         self.refresh()
-
-    @staticmethod
-    def _exact_coordinates(value: object) -> tuple[int, int] | None:
-        return exact_map_coordinates(value)
-
-    @staticmethod
-    def _snapshot_travel_plans(plans: Mapping[str, Mapping[str, object]]) -> dict:
-        # A caller modifying its payload after publication must not change an
-        # already authorized command. New evidence requires a new publication.
-        return {key: deepcopy(dict(plan)) for key, plan in plans.items()
-                if isinstance(key, str) and isinstance(plan, Mapping)}
-
-    def set_verified_travel_plans(
-        self, plans: Mapping[str, Mapping[str, object]],
-    ) -> None:
-        """Replace only the in-memory Atlas planner overlay, then refresh."""
-        if not isinstance(plans, Mapping):
-            raise ValueError("Verified travel plans must be a mapping")
-        self._verified_travel_plans = self._snapshot_travel_plans(plans)
-        self.refresh()
-
-    def apply_projected_runtime_plan(self, projection: Mapping[str, object]) -> bool:
-        """Bind a matching #226 projection; clear stale commands on mismatch."""
-        valid = (
-            isinstance(projection, Mapping)
-            and projection.get("status") == "TRUSTED_SOURCE_STEPS_MANUAL_ONLY"
-            and projection.get("atlas_guide_id") == self.navigation.guide_id
-            and projection.get("source_payload_sha256") == self._source_payload_sha256
-            and projection.get("selected_character_keys")
-            == list(self.navigation.selected_character_keys)
-            and isinstance(projection.get("runtime_verified_travel_plans"), Mapping)
-        )
-        if not valid:
-            self.set_verified_travel_plans({})
-            return False
-        self.set_verified_travel_plans(projection["runtime_verified_travel_plans"])
-        return True
-
-    def _travel_availability(self) -> tuple[tuple[str, tuple[str, ...]] | None, str]:
-        """Evaluate the current evidence once for the UI and for dispatch."""
-        step_id = self.navigation.viewed_step_id
-        selected = self.navigation.selected_character_keys
-        registered = {row.key for row in self.available_characters}
-        if not step_id:
-            return None, "Aucune fiche sélectionnée"
-        if not selected or any(key not in registered for key in selected):
-            return None, "Sélectionnez des personnages identifiés"
-        if any(
-            self.navigation.progress.is_manual_step_completed(
-                key, self.navigation.guide_id, step_id,
-            ) for key in selected
-        ):
-            # A projection computed before the participant checked this step
-            # must never move that participant again with the whole team.
-            return None, "La fiche est déjà validée pour un personnage sélectionné"
-        # Source step dicts can contain arbitrary imported metadata. They must
-        # never enable game input without an independently supplied runtime plan.
-        plan = self._verified_travel_plans.get(step_id)
-        if (not isinstance(plan, Mapping)
-                or plan.get("atlas_guide_id") != self.navigation.guide_id
-                or plan.get("source_step_id") != step_id
-                or plan.get("source_payload_sha256") != self._source_payload_sha256):
-            return None, "Aucun trajet vérifié pour cette fiche"
-        keys = plan.get("participant_keys")
-        if (not isinstance(keys, (list, tuple))
-                or tuple(keys) != selected):
-            # A stale plan for a different selection must never be broadcast.
-            return None, "Le trajet doit être recalculé pour les personnages sélectionnés"
-        if not isinstance(plan.get("evidence"), str) or not plan["evidence"].strip():
-            return None, "Source du trajet non vérifiée"
-        # Preserve offline identities for manual progress, but do not send
-        # game input to an old connected snapshot. Re-read the verified
-        # participant inventory only when a signed travel plan is usable.
-        try:
-            rows = (
-                self._available_characters_provider()
-                if callable(self._available_characters_provider)
-                else self.available_characters
-            )
-            online = connected_travel_recipients(rows, selected)
-        except ValueError:
-            return None, "Identité de connexion ambiguë"
-        except Exception:
-            from app.core.logger import get_runtime_logger
-            get_runtime_logger().exception("Guide participant connection lookup failed")
-            return None, "État de connexion indisponible"
-        if online != selected:
-            return None, "Un ou plusieurs personnages sélectionnés sont hors ligne"
-        destination = self._exact_coordinates(plan.get("destination"))
-        if destination is None:
-            return None, "Coordonnées de destination non vérifiées"
-        command = f"/travel {destination[0]},{destination[1]}"
-        explanation = f"Envoyer {command} aux personnages sélectionnés"
-        mode = plan.get("mode")
-        if mode == "direct":
-            if plan.get("zaap") is not None:
-                return None, "Trajet direct incohérent"
-        elif mode == "zaap_then_travel":
-            zaap = self._exact_coordinates(plan.get("zaap"))
-            if (zaap is None or not isinstance(plan.get("world"), str)
-                    or not plan["world"].strip()):
-                return None, "Zaap ou monde de destination non vérifié"
-            # The planner establishes the layout of a route. The current
-            # capture confirms identity only, so use the exact destination
-            # without assuming that the group can use this Zaap.
-            explanation = f"Zaap non confirmé en jeu. {explanation}."
-        else:
-            return None, "Mode de déplacement non vérifié"
-        return (command, selected), explanation
-
-    def _sync_travel_button(self) -> tuple[str, tuple[str, ...]] | None:
-        request, explanation = self._travel_availability()
-        self.travel_button.setEnabled(request is not None)
-        self.travel_button.setToolTip(explanation)
-        self.travel_button.setAccessibleDescription(explanation)
-        return request
-
-    def refresh_connection_state(self) -> None:
-        """Refresh live action availability without rebuilding the current sheet."""
-        self._sync_travel_button()
-
-    def request_current_travel(self) -> None:
-        # A disconnect between paint and click must also update the button.
-        request = self._sync_travel_button()
-        if request is not None:
-            self.travelRequested.emit(*request)
 
     def refresh(self) -> None:
         position = self.navigation.position()
@@ -461,7 +310,6 @@ class ContinuousGuideRoutePanel(QWidget):
             if all_validated else
             "Valider manuellement cette fiche pour les personnages sélectionnés"
         )
-        self._sync_travel_button()
         if current is None:
             self.title_label.setText("Aucune fiche sélectionnée")
             self.body_label.setText(
@@ -474,8 +322,8 @@ class ContinuousGuideRoutePanel(QWidget):
             index = self.navigation.step_ids.index(current)
             row = self.rows[index]
             self.title_label.setText(self._sheet_title(index))
-            self.body_label.setText(str(row.get("content") or
-                                        "Actions de cette étape non renseignées."))
+            body = str(row.get("content") or "Actions de cette étape non renseignées.")
+            self.body_label.setText(linkify_travel_text(body).replace("\n", "<br>"))
         references = (
             visible_object_references(self.route, current) if current else ()
         )

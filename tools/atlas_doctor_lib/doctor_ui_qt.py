@@ -192,14 +192,60 @@ def bottom_guide_observations(root, view, expected_card) -> dict:
     position = bar.value()
     origin = viewport.mapTo(root, QPoint(0, 0))
     viewport_rect = QRect(origin, viewport.size())
-    sheet = view.findChild(QFrame, "GuideManualSheet")
-    if sheet is None or not sheet.isVisible():
+    # Several consecutive source steps may occupy the same scroll area.
+    # The bottom viewport belongs to the *last* visible read-ahead card,
+    # while validation/navigation still belong to the selected first card.
+    sheets = [
+        sheet for sheet in view.findChildren(QFrame, "GuideManualSheet")
+        if sheet.isVisible()
+    ]
+    if not sheets:
         return {"status": "BLOCKED", "reason": "MISSING_REAL_GUIDE_SHEET"}
-    stage_id = str(sheet.card.get("manual_stage_id") or "")
     expected_id = str(expected_card.get("manual_stage_id") or "")
-    if not stage_id or stage_id != expected_id:
-        return {"status": "FAIL", "reason": "BOTTOM_STAGE_CHANGED",
-                "stage_id": stage_id, "expected_id": expected_id}
+    start = int(view.view_index)
+    reading_range = getattr(view, "_reading_step_range", None)
+    if callable(reading_range):
+        indices = reading_range(start)
+    else:
+        indices = range(start, min(start + 1, len(view.service.cards)))
+    expected_ids = [
+        str(view.service.cards[i].get("manual_stage_id") or "")
+        for i in indices
+    ]
+    actual_ids = [
+        str(sheet.card.get("manual_stage_id") or "")
+        for sheet in sheets
+    ]
+    if (
+        not expected_id or not expected_ids or expected_ids[0] != expected_id
+        or actual_ids != expected_ids
+        or len(set(actual_ids)) != len(actual_ids)
+        or any(sheet.parentWidget() is not view.content for sheet in sheets)
+    ):
+        return {
+            "status": "FAIL", "reason": "BOTTOM_STAGE_CHANGED",
+            "active_stage_id": expected_id,
+            "mounted_stage_ids": actual_ids,
+            "expected_stage_ids": expected_ids,
+        }
+    source_order_mismatches = []
+    for displayed_sheet in sheets:
+        authored_ids = displayed_sheet.card.get("manual_source_action_order")
+        if authored_ids is None:
+            continue
+        source_rows = displayed_sheet.findChildren(QFrame, "GuideManualLineRow")
+        qt_ids = [
+            str(row.property("sourceActionId") or "")
+            for row in source_rows
+        ]
+        if qt_ids != authored_ids:
+            source_order_mismatches.append({
+                "stage_id": displayed_sheet.card.get("manual_stage_id"),
+                "authored_action_ids": authored_ids,
+                "rendered_action_ids": qt_ids,
+            })
+    sheet = sheets[-1]
+    stage_id = actual_ids[-1]
     rows = sheet.findChildren(QFrame, "GuideManualLineRow")
     visible_rows = []
     text_labels = 0
@@ -247,7 +293,11 @@ def bottom_guide_observations(root, view, expected_card) -> dict:
         issues.append("BOTTOM_NOT_REACHED")
     if hidden_horizontal:
         issues.append("HIDDEN_HORIZONTAL_OVERFLOW")
-    if rows and not visible_rows and extent > 0:
+    if source_order_mismatches:
+        issues.append("SOURCE_ACTION_ORDER_CHANGED")
+    if extent > 0 and not rows:
+        issues.append("BOTTOM_LINES_MISSING")
+    elif rows and not visible_rows and extent > 0:
         issues.append("BOTTOM_LINES_CLIPPED")
     if visible_rows and text_labels == 0:
         issues.append("BOTTOM_LINE_TEXT_NOT_VISIBLE")
@@ -258,6 +308,9 @@ def bottom_guide_observations(root, view, expected_card) -> dict:
         "status": status, "reason": issues[0] if issues else
         "BOTTOM_CONTENT_EXPOSED" if extent > 0 else "PAGE_FITS_WITHOUT_SCROLL",
         "stage_id": stage_id, "expected_stage_id": expected_id,
+        "mounted_stage_ids": actual_ids, "expected_stage_ids": expected_ids,
+        "bottom_stage_id": stage_id,
+        "source_order_mismatches": source_order_mismatches[:3],
         "scroll_position": position, "scroll_max": extent,
         "scroll_needed": bool(extent), "horizontal_overflow": hidden_horizontal,
         "line_rows_total": len(rows), "visible_line_rows": len(visible_rows),
@@ -549,12 +602,10 @@ def open_guide(page, owner, guide_id):
 def mounted_action_line_html(sheet) -> list[str]:
     """Reconstruct one *visible* logical action per canonical Guide row.
 
-    A shared Guide may split the position and the action text to put a
-    distinct Zaap button between them. Recombine only an intact, exactly
-    paired position + Zaap + action. Missing/duplicate controls stay split
-    and therefore fail the canonical-line oracle; this is not a PASS waiver.
+    Recombine one copyable position with its paired action text.
+    Other shapes remain separate so the comparison detects drift.
     """
-    from PySide6.QtWidgets import QFrame, QLabel, QToolButton
+    from PySide6.QtWidgets import QFrame, QLabel
 
     actual = []
     row_names = {"GuideManualLineRow", "GuideManualCombatLineRow"}
@@ -576,40 +627,72 @@ def mounted_action_line_html(sheet) -> list[str]:
         if not positions:
             actual.extend(label.text() for label in normal)
             continue
-        zaaps = [
-            button for button in row.findChildren(QToolButton, "GuideManualZaapShortcut")
-            if button.parentWidget() is row
-        ]
-        if (len(positions) == len(normal) == len(zaaps) == 1
+        if (len(positions) == len(normal) == 1
+                and 'href="travel-copy:' in positions[0].text()
                 and normal[0].text().startswith("— ")):
             actual.append(positions[0].text() + " " + normal[0].text())
         else:
-            # Never manufacture a logical PASS from a missing Zaap icon,
-            # duplicated coordinate or lost action text.
+            # Leave malformed or duplicated rows visible to the comparison.
             actual.extend(label.text() for label in labels)
     return actual
 
 
 def sheet_observations(view, expected_card) -> dict:
-    from PySide6.QtWidgets import QFrame, QLabel
+    """Check the selected sheet, plus bounded read-ahead as separate evidence.
+
+    Only the selected source step may own active validation. Read-ahead cards
+    are permitted if they match the exact next canonical service cards.
+    Duplicates and stale extra widgets remain failures, never false PASS.
+    """
+    from PySide6.QtWidgets import QFrame
 
     sheets = [s for s in view.findChildren(QFrame, "GuideManualSheet") if s.isVisible()]
-    result = {"sheet_count": len(sheets), "expected_stage_id": expected_card.get("manual_stage_id"),
-              "stage_ids": [s.card.get("manual_stage_id") for s in sheets],
-              "mounted": all(s.parentWidget() is view.content for s in sheets)}
-    # Provenance-aware line oracle: reconstruct expected HTML from the canonical
-    # service rows using the production formatter, then compare a multiset.
+    expected_id = expected_card.get("manual_stage_id")
+    selected_index = int(view.view_index)
+    active = [
+        sheet for sheet in sheets
+        if getattr(sheet, "index", None) == selected_index
+        or getattr(sheet, "card", {}).get("manual_stage_id") == expected_id
+    ]
+    actual_ids = [getattr(s, "card", {}).get("manual_stage_id") for s in sheets]
+    expected_ids = [
+        card.get("manual_stage_id")
+        for card in view.service.cards[
+            selected_index:selected_index + int(
+                getattr(view, "READING_WINDOW_SIZE", 1)
+            )
+        ]
+    ]
+    if not expected_ids:
+        expected_ids = [expected_id]
+    read_ahead_ok = (
+        actual_ids == expected_ids
+        and len(set(actual_ids)) == len(actual_ids)
+        and len(active) == 1
+        and active[0].card.get("manual_stage_id") == expected_id
+    )
+    result = {
+        "sheet_count": len(active),
+        "total_sheet_count": len(sheets),
+        "expected_stage_id": expected_id,
+        "stage_ids": [
+            s.card.get("manual_stage_id") for s in active
+        ],
+        "read_ahead_stage_ids": actual_ids,
+        "read_ahead_expected_stage_ids": expected_ids,
+        "read_ahead_ok": read_ahead_ok,
+        "mounted": all(s.parentWidget() is view.content for s in sheets),
+    }
+    # Provenance-aware line oracle: inspect only the active sheet.
+    # Following steps must not be treated as missing/stale active actions.
     expected = []
-    if len(sheets) == 1:
-        sheet = sheets[0]
-        # Formatting coalesces repeated coordinates; replay that sequence from
-        # its initial state and restore it so inspection cannot mutate the view.
+    if len(active) == 1:
+        sheet = active[0]
         last_position = sheet._last_route_position_key
         sheet._last_route_position_key = ""
         sections = sheet._without_prepare_duplicates(
-            view.service.manual_sections_for_card(view.character_key, expected_card))
-        # Preparation is intentionally global in the compact Guide UI. The
-        # active sheet must not repeat those rows.
+            view.service.manual_sections_for_card(view.character_key, expected_card)
+        )
         for section_key in ("now", "opportunity", "keep", "boss", "before_leave"):
             rows = sections.get(section_key, [])
             for row in rows:
@@ -618,15 +701,25 @@ def sheet_observations(view, expected_card) -> dict:
                     continue
                 position = sheet._display_position(str(row.get("position") or ""))
                 prefix = "⚠ " if row.get("kind") == "warning" else ""
-                expected.append(sheet._format_line_html(prefix, position, text,
-                                sheet._npc_names(text), sheet._resource_names))
+                expected.append(sheet._format_line_html(
+                    prefix, position, text, sheet._npc_names(text),
+                    sheet._resource_names,
+                ))
         sheet._last_route_position_key = last_position
         actual = mounted_action_line_html(sheet)
-        result.update(missing_lines=list((Counter(expected) - Counter(actual)).elements())[:5],
-                      stale_or_duplicate_lines=list((Counter(actual) - Counter(expected)).elements())[:5],
-                      expected_line_count=len(expected), actual_line_count=len(actual))
+        result.update(
+            missing_lines=list((Counter(expected) - Counter(actual)).elements())[:5],
+            stale_or_duplicate_lines=list(
+                (Counter(actual) - Counter(expected)).elements()
+            )[:5],
+            expected_line_count=len(expected),
+            actual_line_count=len(actual),
+        )
     else:
-        result.update(missing_lines=["No unique mounted sheet"], stale_or_duplicate_lines=[])
+        result.update(
+            missing_lines=["No unique active sheet"],
+            stale_or_duplicate_lines=[],
+        )
     return result
 
 
@@ -634,11 +727,20 @@ def check_sheet(session, page, view, key):
     card = view.service.cards[view.view_index]
     session.card_id = str(card.get("manual_stage_id") or "")
     observed = sheet_observations(view, card)
-    ok = (observed["sheet_count"] == 1 and observed["mounted"]
-          and observed["stage_ids"] == [card.get("manual_stage_id")]
-          and not observed["missing_lines"] and not observed["stale_or_duplicate_lines"])
-    session.check(key, "Inspect mounted sheet after Qt DeferredDelete", "One current canonical sheet and exact current lines",
-                  observed, ok, page)
+    ok = (
+        observed["sheet_count"] == 1
+        and observed["mounted"]
+        and observed["stage_ids"] == [card.get("manual_stage_id")]
+        and observed["read_ahead_ok"]
+        and not observed["missing_lines"]
+        and not observed["stale_or_duplicate_lines"]
+    )
+    session.check(
+        key, "Inspect mounted sheet after Qt DeferredDelete",
+        "One active canonical step, bounded read-ahead and exact lines",
+        observed, ok, page,
+    )
+
 
 
 def guide_runtime_identity(service) -> str | None:

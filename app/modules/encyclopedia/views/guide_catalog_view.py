@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from app.ui.unity_skin import apply_unity_panel_shadow, sprite_icon_path
@@ -10,13 +11,15 @@ from app.ui.components import (
 
 GUIDE_CATALOG_GEOMETRY = UNITY_MODULE_GEOMETRY_PX["guide_catalog"]
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFrame, QLabel, QListView, QListWidgetItem,
-    QScrollArea, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QFrame, QHBoxLayout, QLabel, QListView, QListWidgetItem,
+    QScrollArea, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 from app.modules.encyclopedia.views.guide_featured_home import (
     FEATURED, FeaturedGuideCard, FeaturedPair,
 )
-from app.modules.encyclopedia.views.guide_library_sources import CATEGORIES
+from app.modules.encyclopedia.views.guide_library_sources import (
+    ATLAS_EQUIVALENTS, CATEGORIES, displayable_listings, load_ganymede_listings,
+)
 
 from app.modules.encyclopedia.services.guide_catalog_hints import (
     catalog_route_map_count_hint,
@@ -33,6 +36,7 @@ GUIDE_SUCCESS_CATALOG_ID = "guide_complet"
 GUIDE_ULTIME_TITLE = "Guide Ultime"
 CATALOG_MANUAL_GUIDE_IDS = frozenset({"dofus_sylvestre"})
 OPTIMIZED_GUIDE_IDS = frozenset(guide_id for guide_id, _title in FEATURED)
+
 
 
 class GuideCatalogView(QWidget):
@@ -57,6 +61,9 @@ class GuideCatalogView(QWidget):
         achievement_provider=None,
         quest_provider=None,
         defer_runtime: bool = False,
+        imported_source_catalog_provider=None,
+        imported_source_ids=(),
+        guide_progress_service=None,
         **_kwargs,
     ) -> None:
         super().__init__()
@@ -77,6 +84,15 @@ class GuideCatalogView(QWidget):
         self.search_text = ""
         self.guides = []
         self.visible_guides = []
+        self._imported_source_catalog_provider = imported_source_catalog_provider
+        self._imported_source_ids = frozenset(imported_source_ids)
+        self._source_catalog_guides = ()
+        self._guide_progress_service = guide_progress_service
+        self.ganymede_listings = ()
+        self._ganymede_by_id = {}
+        self._ganymede_shell = None
+        # One labeled UI pilot, never a playable replacement for Atlas Cawotte.
+        self._cawotte_pilot_item: QTreeWidgetItem | None = None
         self.library_category = "dofus"
         self._initial_progress_by_guide = dict(initial_progress_by_guide or {})
         self._initial_progress_character_key = str(initial_progress_character_key or "")
@@ -96,7 +112,11 @@ class GuideCatalogView(QWidget):
         root.setContentsMargins(inset, inset, inset, inset)
         root.setSpacing(inset)
         self.home_scroll.setWidget(content)
-        shell.addWidget(self.home_scroll, 1)
+        # One lazy metadata-only container for all 95 indexed source IDs.
+        # It cannot dispatch a playable guide or allocate 95 Qt pages at Home.
+        self.pages = QStackedWidget(self)
+        self.pages.addWidget(self.home_scroll)
+        shell.addWidget(self.pages, 1)
 
         def heading(text: str) -> QLabel:
             label = QLabel(text)
@@ -249,6 +269,14 @@ class GuideCatalogView(QWidget):
             raise RuntimeError("Aucun guide chargé depuis catalog.json")
         self.graph = graph
         self.guides = list(guides)
+        # Metadata are deliberately not playable Atlas guides.
+        try:
+            self.ganymede_listings = load_ganymede_listings()
+            self._ganymede_by_id = {row.source_id: row for row in self.ganymede_listings}
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self.ganymede_listings = ()
+            self._ganymede_by_id = {}
+            self.status_callback(f"Inventaire Ganymède indisponible : {exc}")
         if initial_progress_by_guide is not None:
             self._initial_progress_by_guide = dict(initial_progress_by_guide)
         if initial_progress_character_key:
@@ -281,9 +309,14 @@ class GuideCatalogView(QWidget):
         guide_id = str(guide_id or "")
         if not guide_id:
             return False
-        if not any(str(getattr(guide, "id", "")) == guide_id for guide in self.guides):
+        if guide_id.startswith("source_guide:"):
+            self.refresh_home()
+            if not any(guide.id == guide_id for guide in self._source_catalog_guides):
+                return False
+        elif not any(str(getattr(guide, "id", "")) == guide_id for guide in self.guides):
             return False
         self.current_guide_id = guide_id
+        self.pages.setCurrentWidget(self.home_scroll)
         self.guideRequested.emit(guide_id)
         return True
 
@@ -329,6 +362,14 @@ class GuideCatalogView(QWidget):
         self.layout().addWidget(panel, 1)
         back.setFocus()
 
+    def release_source_runtime(self) -> None:
+        """Evict the read-only source payload before the catalogue is disposed."""
+        shell = self._ganymede_shell
+        if shell is not None:
+            listing = shell._listing
+            if listing is not None:
+                shell.set_listing(listing, artwork=shell.guide_icon_label.pixmap())
+
     def _close_pending_guide(self) -> None:
         panel = self._pending_guide_container
         if panel is not None:
@@ -366,7 +407,17 @@ class GuideCatalogView(QWidget):
         self.refresh_home()
 
     def _progress_snapshot(self) -> dict[str, tuple[int, int, str]]:
-        visible_ids = {str(getattr(guide, "id", "")) for guide in self.visible_guides}
+        source_progress = {}
+        legacy_guides = []
+        for guide in self.visible_guides:
+            if guide.id.startswith("source_guide:"):
+                from app.modules.encyclopedia.services.guide_trusted_source_package import source_catalog_progress
+                source_progress[guide.id] = source_catalog_progress(
+                    guide, self.current_character_key, self._guide_progress_service,
+                )
+            else:
+                legacy_guides.append(guide)
+        visible_ids = {str(guide.id) for guide in legacy_guides}
         if (
             self._initial_progress_by_guide
             and self._initial_progress_character_key == self.current_character_key
@@ -377,14 +428,16 @@ class GuideCatalogView(QWidget):
                 for guide_id in visible_ids
             }
             self._initial_progress_by_guide = {}
-            return result
+            return {**result, **source_progress}
+        if not legacy_guides:
+            return source_progress
 
         completed_ids = QuestProgressService(
             self.quest_progress_path
         ).completed_quest_ids(self.current_character_key)
         compact_ids = getattr(self.provider, "progress_quest_ids_for", None)
-        result: dict[str, tuple[int, int, str]] = {}
-        for guide in self.visible_guides:
+        result: dict[str, tuple[int, int, str]] = dict(source_progress)
+        for guide in legacy_guides:
             guide_id = str(getattr(guide, "id", ""))
             if guide_id == GUIDE_SUCCESS_CATALOG_ID:
                 result[guide_id] = (0, 0, "")
@@ -433,12 +486,34 @@ class GuideCatalogView(QWidget):
             )
 
     def _populate_library_tree(self) -> None:
-        """Group playable Atlas guides in the expandable navigation tree."""
+        """Group real guides and preview-only Ganymède references.
+
+        Source-index rows open only the empty UI container; they cannot
+        dispatch guideRequested or acquire a route/runtime service.
+        """
+        # Cawotte is suppressed from ordinary metadata lists because Atlas
+        # already has its own Guide card. Offer a distinct first UI pilot,
+        # without replacing the real guide or enabling uncertified steps.
+        cawotte = self._ganymede_by_id.get(2205)
+        if cawotte is not None and not cawotte.playable:
+            if self._cawotte_pilot_item is None:
+                pilot = QTreeWidgetItem(("Cawotte · Aperçu",))
+                pilot.setData(0, Qt.UserRole + 2, 2205)
+                pilot.setToolTip(0, "Aperçu du conteneur Cawotte, sans fiches chargées")
+                self.library_categories.addTopLevelItem(pilot)
+                self._cawotte_pilot_item = pilot
+        elif self._cawotte_pilot_item is not None:
+            index = self.library_categories.indexOfTopLevelItem(self._cawotte_pilot_item)
+            if index >= 0:
+                self.library_categories.takeTopLevelItem(index)
+            self._cawotte_pilot_item = None
+        catalogue = [*self.guides, *self._source_catalog_guides]
+        catalog_ids = {str(guide.id) for guide in catalogue}
         featured = {guide_id for guide_id, _title in FEATURED}
         for category, parent in self._category_nodes.items():
             parent.takeChildren()
-            for guide in self.guides:
-                group = "adventures" if guide.category == "aventure" else guide.category
+            for guide in catalogue:
+                group = self._library_group(guide.category)
                 if group != category or str(guide.id) in featured:
                     continue
                 child = QTreeWidgetItem((str(guide.title),))
@@ -446,6 +521,13 @@ class GuideCatalogView(QWidget):
                 child.setToolTip(0, str(guide.title))
                 parent.addChild(child)
 
+            for entry in displayable_listings(self.ganymede_listings, catalog_ids, category):
+                if f"source_guide:{entry.source_id}" in catalog_ids:
+                    continue
+                child = QTreeWidgetItem((entry.title,))
+                child.setData(0, Qt.UserRole + 2, entry.source_id)
+                child.setToolTip(0, "Voir le conteneur UI — parcours indisponible dans Atlas.")
+                parent.addChild(child)
             # A dense category menu starts folded instead of occupying
             # half of the Guide home before the user chooses a section.
             parent.setExpanded(False)
@@ -483,27 +565,104 @@ class GuideCatalogView(QWidget):
         if guide_id:
             self.select_guide(str(guide_id))
             return
+        source_id = item.data(0, Qt.UserRole + 2)
+        if type(source_id) is int:
+            self.open_ganymede_container(source_id)
+            return
         category = item.data(0, Qt.UserRole)
         if category:
             self.library_category = str(category)
             self.refresh_home()
 
+    def open_ganymede_container(self, source_id: int) -> bool:
+        """Open only metadata for an unapproved source."""
+        if type(source_id) is not int:
+            return False
+        listing = self._ganymede_by_id.get(source_id)
+        if listing is None or listing.playable:
+            return False
+        if self._ganymede_shell is None:
+            # Import the canonical Guide reader only when a preview is opened.
+            from app.modules.encyclopedia.views.ganymede_guide_shell import (
+                GanymedeGuideShell,
+            )
+
+            self._ganymede_shell = GanymedeGuideShell(self._show_ganymede_catalog, self)
+            self.pages.addWidget(self._ganymede_shell)
+        # Pass the very same cached local artwork as the Home Guide card.
+        atlas_id = ATLAS_EQUIVALENTS.get(source_id)
+        local_guide = next(
+            (guide for guide in self.guides if guide.id == atlas_id), None
+        ) if atlas_id else None
+        artwork = (
+            self.home_dofus_model.artwork_for_guide(local_guide)
+            if local_guide is not None else None
+        )
+        self._ganymede_shell.set_listing(listing, artwork=artwork)
+        self.current_guide_id = None
+        self.pages.setCurrentWidget(self._ganymede_shell)
+        return True
+
+    def _show_ganymede_catalog(self) -> None:
+        self.pages.setCurrentWidget(self.home_scroll)
+
     def _toggle_library_category(self, item: QTreeWidgetItem, _column: int) -> None:
+        source_id = item.data(0, Qt.UserRole + 2)
+        if type(source_id) is int:
+            # Clicking the same selected item after Back must reopen it;
+            # currentItemChanged does not fire on repeated selection.
+            if self.pages.currentWidget() is self.home_scroll:
+                self.open_ganymede_container(source_id)
+            return
         if item.data(0, Qt.UserRole) and item.childCount():
             item.setExpanded(not item.isExpanded())
 
     def _activate_library_item(self, item: QTreeWidgetItem, column: int) -> None:
-        # A child was already selected via currentItemChanged; activation must
-        # never dispatch guideRequested a second time (Enter/double-click).
+        # Enter also reopens an already selected source-only UI shell.
+        # Existing playable routes still dispatch guideRequested unchanged.
+        source_id = item.data(0, Qt.UserRole + 2)
+        if type(source_id) is int:
+            if self.pages.currentWidget() is self.home_scroll:
+                self.open_ganymede_container(source_id)
+            return
         if item.data(0, Qt.UserRole):
             self._toggle_library_category(item, column)
+
+    @staticmethod
+    def _library_group(category: str) -> str:
+        return {"aventure": "adventures", "iles": "islands", "evenements": "events"}.get(
+            category, category,
+        )
 
     def refresh_home(self) -> None:
         if not self._runtime_ready:
             return
         matched = list(self.provider.search(self.search_text))
+        if self._imported_source_catalog_provider is not None:
+            from app.core.text import normalize_key
+            from app.modules.encyclopedia.services.guide_trusted_source_package import trusted_catalog_entries
+
+            catalogue = trusted_catalog_entries(
+                self._imported_source_catalog_provider, self._imported_source_ids,
+            )
+            if catalogue != self._source_catalog_guides:
+                self._source_catalog_guides = catalogue
+                was_blocked = self.library_categories.blockSignals(True)
+                try:
+                    self._populate_library_tree()
+                finally:
+                    self.library_categories.blockSignals(was_blocked)
+            terms = tuple(filter(None, normalize_key(self.search_text).split("_")))
+            matched.extend(
+                guide for guide in self._source_catalog_guides
+                if all(token in normalize_key(
+                    f"{guide.title} {guide.description} {guide.category_label}"
+                ) for token in terms)
+            )
         featured_ids = {guide_id for guide_id, _title in FEATURED}
-        catalog_by_id = {str(guide.id): guide for guide in self.guides}
+        catalog_by_id = {
+            str(guide.id): guide for guide in [*self.guides, *self._source_catalog_guides]
+        }
         self.result_model.set_home_column(matched, "left")
         self._apply_catalog_overrides()
 
@@ -513,8 +672,7 @@ class GuideCatalogView(QWidget):
         shown_guides = [
             guide for guide in matched
             if (
-                ("adventures" if guide.category == "aventure" else guide.category)
-                == category
+                self._library_group(guide.category) == category
                 and str(guide.id) not in featured_ids
             )
         ]

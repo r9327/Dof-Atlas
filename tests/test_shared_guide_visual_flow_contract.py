@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 
 
@@ -30,10 +31,17 @@ class SharedGuideVisualFlowContractTests(unittest.TestCase):
 
 
     def test_lanyel_position_deduplication_is_part_of_shared_renderer(self) -> None:
-        source = _source()
-        assert "def _display_position" in source
-        assert "self._last_route_position_key" in source
-        assert 'position = self._display_position(str(row.get("position") or ""))' in source
+        from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualCard
+
+        card = SimpleNamespace(
+            _position_key=SharedGuideManualCard._position_key,
+            _last_route_position_key=None,
+        )
+        display = SharedGuideManualCard._display_position
+        self.assertEqual(display(card, "[5,-6]"), "[5,-6]")
+        self.assertEqual(display(card, "[5, -6]"), "")
+        self.assertEqual(display(card, "[7,-6]"), "[7,-6]")
+        self.assertEqual(display(card, "[5,-6]"), "[5,-6]")
 
 
     def test_combat_rows_use_neutral_translucent_shared_style(self) -> None:
@@ -43,4 +51,8 @@ class SharedGuideVisualFlowContractTests(unittest.TestCase):
         theme = (ROOT / "app/ui/theme.py").read_text(encoding="utf-8")
         combat_style = theme.split("QFrame#GuideManualCombatInlineRow {", 1)[1].split("}", 1)[0]
         assert "background: @GLASS_SUBTLE_SURFACE;" in combat_style
-        assert '"GuideManualDungeonSection"' not in source
+        # Imported sources have their own dungeon objectives. The shared
+        # legacy card must not reintroduce a detached dungeon section.
+        card_source = source.split("class SharedGuideManualCard(", 1)[1]
+        assert '"GuideManualDungeonSection"' not in card_source
+        assert "_source_objectives_layout(layout, dungeon=True)" in source

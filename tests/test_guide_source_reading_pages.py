@@ -1,0 +1,211 @@
+"""No split paragraphs, invented steps or lost source content on resize."""
+import copy
+import unittest
+
+from app.modules.encyclopedia.services.guide_source_reading_pages import (
+    authored_reading_blocks,
+    paginate_authored_blocks,
+    review_candidate_reading_blocks,
+    source_dungeon_target,
+    source_page_for_index,
+)
+
+
+def _card(blocks, *, prereq=(), prep=(), inline=()):
+    return {
+        "manual_runtime_metadata": {"source_step": {
+            "actions": [{"rich_blocks": blocks}],
+        }},
+        "manual_prerequisite_block_indexes": list(prereq),
+        "manual_preparation_block_indexes": list(prep),
+        "manual_prerequisite_inline_leads": list(inline),
+    }
+
+
+def _p(text, role="plain"):
+    return {"type": "paragraph", "runs": [{"role": role, "text": text}]}
+
+
+class OriginalReadingPagesTests(unittest.TestCase):
+    def test_original_64_fiches_are_one_continuous_document_without_fake_steps(self):
+        cards = [_card([_p(f"Instruction originale {i}, parlez au personnage."),
+                         _p(f"Suite de la phrase {i}, dans le bon ordre.")])
+                 for i in range(64)]
+        saved = copy.deepcopy(cards)
+        authored = authored_reading_blocks(cards)
+        self.assertEqual(len(authored), 128)
+        pages = paginate_authored_blocks(authored, chars_per_line=80)
+        self.assertLess(len(pages), len(cards))
+        self.assertGreater(len(pages), 1)
+        self.assertEqual([b["block"] for pg in pages for b in pg],
+                         [b["block"] for b in authored])
+        self.assertEqual(cards, saved)
+        self.assertTrue(all(0 <= source_page_for_index(pages, n) < len(pages)
+                            for n in range(64)))
+
+    def test_source_sections_are_not_duplicated_or_reordered(self):
+        original = [
+            _p("Niveau 60 obligatoire."),
+            _p("Prévoyez des objets."),
+            _p("Parlez au PNJ, puis revenez."),
+            {"type": "checklist", "items": [
+                {"text": "Quête A", "runs": [{"text": "Quête A", "role": "quest"}]},
+                {"text": "Quête B", "runs": [{"text": "Quête B", "role": "quest"}]},
+            ]},
+            {"type": "image", "alt": "Plan source", "mime": "image/png",
+             "data_base64": "original-immutable"},
+        ]
+        cards = [_card(original, prereq=[0], prep=[1])]
+        rows = authored_reading_blocks(cards)
+        self.assertEqual([e["block"]["type"] for e in rows],
+                         ["paragraph", "checklist_item", "checklist_item", "image"])
+        self.assertEqual(rows[1]["block"]["item"]["text"], "Quête A")
+        self.assertEqual(rows[2]["block"]["item"]["text"], "Quête B")
+        self.assertEqual(len(original), 5)
+
+    def test_route_preserves_directions_and_zaap_prose(self):
+        image = {"type": "image", "alt": "Zaap", "data_base64": "original"}
+        illustration = {**image, "alt": "Passage des trous"}
+        coordinate = _p("Allez en [24,-3]")
+        compact = _p("[24,-3]", "position")
+        directions = {"type": "checklist", "items": [
+            {"text": "Entrez dans le passage souterrain."},
+            {"text": "Faites 1 carte à droite."},
+            {"text": "Actionnez le levier."},
+        ]}
+        warning = _p("Zaap interdit dans cette zone : prenez le bateau.")
+        avoid = _p("Évitez [1,2].")
+        move = _p("Faites 1 carte à droite.")
+        invalid = _p("Allez en [2147483648,0]")
+        cards = [
+            _card([coordinate, directions, illustration]),
+            _card([image, warning, avoid, move, invalid]),
+        ]
+        original = copy.deepcopy(cards)
+
+        self.assertEqual(
+            [entry["block"] for entry in authored_reading_blocks(cards)],
+            [compact, *({"type": "checklist_item", "item": item}
+                        for item in directions["items"]),
+             illustration, warning, avoid, move, invalid],
+        )
+        self.assertEqual(cards, original)
+
+    def test_hidden_source_heading_keeps_its_position_without_duplicate(self):
+        no_position = _card([_p("Parlez au PNJ.")])
+        different_position = _card([_p("Revenez ensuite en [1,2].")])
+        existing_position = _card([{"type": "checklist", "items": [
+            {"text": "Parlez au PNJ en [24, -3]."},
+        ]}])
+        invalid_position = _card([_p("Poursuivez.")])
+        cards = [no_position, different_position, existing_position, invalid_position]
+        for card, coordinates in zip(cards, ([24, -3], [24, -3], [24, -3], [2147483648, 0])):
+            card["manual_runtime_metadata"]["source_step"]["coordinates"] = coordinates
+        original = copy.deepcopy(cards)
+
+        rows = authored_reading_blocks(cards)
+        self.assertEqual([row["source_index"] for row in rows], [0, 0, 1, 1, 2, 3])
+        self.assertEqual([row["source_block_index"] for row in rows], [None, 0, None, 0, 0, 0])
+        self.assertEqual(rows[0]["block"], _p("[24,-3]", "position"))
+        self.assertEqual(rows[2]["block"], _p("[24,-3]", "position"))
+        self.assertEqual(cards, original)
+
+    def test_dungeon_controls_require_an_affirmative_instruction(self):
+        dungeon = {"role": "dungeon", "text": "Donjon fictif", "entity_id": 42}
+        self.assertEqual(source_dungeon_target([{"text": "Effectuez le donjon "}, dungeon]), 42)
+        guard = [{"text": "Parlez au "}, {"text": "Gardien fictif", "role": "npc"}]
+        self.assertEqual(source_dungeon_target([
+            *guard, {"text": " pour effectuer le donjon "}, dungeon,
+        ]), 42)
+        self.assertIsNone(source_dungeon_target([
+            *guard, {"text": " pour éviter de faire le donjon "}, dungeon,
+        ]))
+        self.assertIsNone(source_dungeon_target([
+            {"text": "Il n’est pas nécessaire de faire le donjon "}, dungeon,
+        ]))
+
+    def test_inline_requirement_only_moves_its_proven_prefix(self):
+        cards = [_card([_p("Prévoyez l'aide de 3 personnages, placez-les ici.")],
+                       inline=[{"block_index": 0,
+                                "prefix": "Prévoyez l'aide de 3 personnages, "}])]
+        original = copy.deepcopy(cards)
+        rows = authored_reading_blocks(cards)
+        self.assertEqual(rows[0]["block"]["runs"][0]["text"], "placez-les ici.")
+        self.assertEqual(cards, original)
+
+    def test_wide_and_narrow_keep_complete_source_sentences(self):
+        huge = "Texte original " * 40 + "fin."
+        cards = [_card([_p(huge), _p("Deuxième phrase intacte."),
+                        _p("Troisième phrase intacte.")])]
+        blocks = authored_reading_blocks(cards)
+        for width in (35, 68, 120):
+            pages = paginate_authored_blocks(blocks, chars_per_line=width)
+            self.assertEqual([x for p in pages for x in p], list(blocks))
+            self.assertEqual(pages[0][0]["block"]["runs"][0]["text"], huge)
+        self.assertGreaterEqual(
+            len(paginate_authored_blocks(blocks, chars_per_line=35)),
+            len(paginate_authored_blocks(blocks, chars_per_line=120)),
+        )
+
+    def test_review_pilot_groups_actions_without_losing_source_ids(self):
+        cards = [
+            {
+                "manual_review_only": True, "source_step_id": f"pilot_{i}",
+                "manual_sections": {"now": [
+                    {"text": f"Instruction originale {i}.{k}", "position": f"[{i},-{k}]"}
+                    for k in range(3)
+                ] if i else []},
+                "a_preparer": [{"name": "Clef", "quantity": 2}] if i == 0 else [],
+            }
+            for i in range(26)
+        ]
+        original = copy.deepcopy(cards)
+        blocks = review_candidate_reading_blocks(cards)
+        pages = paginate_authored_blocks(blocks, chars_per_line=65)
+        self.assertGreater(len(pages), 1)
+        self.assertLess(len(pages), len(cards))
+        self.assertEqual(len(blocks), 25 * 3)
+        self.assertEqual([row for page in pages for row in page], list(blocks))
+        self.assertEqual(cards, original)
+        self.assertEqual(source_page_for_index(pages, 0), 0)
+        self.assertEqual(blocks[0]["source_index"], 1)
+        self.assertEqual(blocks[0]["block"]["runs"][0]["href"], "travel-copy:1,0")
+        self.assertTrue(all(
+            "Étape" not in "".join(run["text"] for run in row["block"]["runs"])
+            for row in blocks
+        ))
+
+    def test_last_page_is_balanced_instead_of_one_line(self):
+        blocks = tuple({
+            "source_index": i,
+            "block": _p(f"Consigne originale {i}."),
+        } for i in range(181))
+        pages = paginate_authored_blocks(blocks, chars_per_line=80)
+        self.assertEqual(len(pages), 10)
+        self.assertTrue(all(16 <= len(page) <= 20 for page in pages))
+        self.assertEqual([entry for page in pages for entry in page], list(blocks))
+        self.assertGreater(len(pages[-1]), 1)
+
+    def test_adjacent_long_blocks_never_overfill_the_estimated_page_budget(self):
+        blocks = authored_reading_blocks([_card([
+            _p("a" * 288), _p("b" * 288), _p("c" * 288),
+            _p("d" * 720), _p("Dernière phrase."), _p("Encore une phrase."),
+        ])])
+        pages = paginate_authored_blocks(blocks, chars_per_line=24)
+        self.assertEqual([entry for page in pages for entry in page], list(blocks))
+        self.assertEqual(len(pages), 5)
+        self.assertEqual([len(page) for page in pages], [1, 1, 1, 1, 2])
+        self.assertEqual(pages[3][0]["block"]["runs"][0]["text"], "d" * 720)
+
+    def test_prerequisite_only_source_card_maps_to_next_readable_page(self):
+        blocks = authored_reading_blocks([
+            _card([_p("Prérequis")], prereq=[0]),
+            _card([_p("Lire le trajet")]),
+        ])
+        pages = paginate_authored_blocks(blocks, chars_per_line=80)
+        self.assertEqual(source_page_for_index(pages, 0), 0)
+        self.assertEqual(source_page_for_index(pages, 1), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

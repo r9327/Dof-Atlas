@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.core.character_identity import is_character_key
 from app.core.map_coordinates import normalize_guide_travel_command
 from app.macros.input_tools import send_chat_command
 from app.macros.mirror_plan import is_dofus_unity_process
@@ -11,39 +10,17 @@ from app.windows.unity_windows import foreground_window, is_unity_window
 
 if TYPE_CHECKING:
     from app.core.runtime_state import AtlasRuntime
-    from app.core.settings import AtlasClient
 
 
 class TravelMacro:
     def __init__(self, runtime: "AtlasRuntime"):
         self.runtime = runtime
 
-    def run_async(self, text: str, character_keys=None) -> bool:
+    def run_async(self, text: str) -> bool:
         command = normalize_guide_travel_command(text)
         if command is None:
             self.runtime._emit_status("Déplacement ignoré : commande invalide.")
             return False
-        targets = None if character_keys is None else tuple(
-            dict.fromkeys(str(key or "").strip() for key in character_keys if str(key or "").strip())
-        )
-        if targets is not None:
-            eligible = self._targeted_clients(targets)
-            if eligible is None:
-                # Guide can fall back to copying /travel immediately.
-                return False
-            clients, _offline = eligible
-            if not any(
-                is_unity_window(client.handle)
-                and is_dofus_unity_process(client.handle)
-                for client in clients
-            ):
-                # A Unity window may belong to another game. Give Guide an
-                # immediate refusal for a copyable /travel fallback instead
-                # of accepting a worker that will never send to DOFUS.
-                self.runtime._emit_status(
-                    "Déplacement ignoré : aucune fenêtre DOFUS utilisable.",
-                )
-                return False
         # Freeze the entire window/character roster at the user's click,
         # before the async worker can be delayed by other macro operations.
         settings_at_dispatch = self.runtime.settings
@@ -56,7 +33,7 @@ class TravelMacro:
         return self.runtime._spawn_macro(
             "Travel",
             lambda: self._run(
-                command, targets,
+                command,
                 settings_at_dispatch=settings_at_dispatch,
                 dispatch_roster=dispatch_roster,
                 dispatch_mode=dispatch_mode,
@@ -64,49 +41,8 @@ class TravelMacro:
             ),
         )
 
-    def _targeted_clients(
-        self,
-        character_keys: tuple[str, ...],
-    ) -> tuple[list["AtlasClient"], int] | None:
-        if not character_keys:
-            self.runtime.logger.info("Travel guide ignore: aucun participant selectionne.")
-            self.runtime._emit_status("Déplacement ignoré : aucun participant sélectionné.")
-            return None
-        if any(not is_character_key(key) for key in character_keys):
-            self.runtime.logger.warning("Travel guide ignore: identite participant invalide.")
-            self.runtime._emit_status("Déplacement ignoré : identité de participant invalide.")
-            return None
-        buckets: dict[str, list["AtlasClient"]] = {key: [] for key in character_keys}
-        for client in self.runtime.settings.clients:
-            if client.character_key in buckets:
-                buckets[client.character_key].append(client)
-        if any(len(rows) > 1 for rows in buckets.values()):
-            self.runtime.logger.warning("Travel guide ignore: identite ambigue dans les fenetres Unity.")
-            self.runtime._emit_status("Déplacement ignoré : identité de participant ambiguë.")
-            return None
-        clients = [buckets[key][0] for key in character_keys if len(buckets[key]) == 1]
-        # One HWND must not impersonate two verified characters, including
-        # when the other character is not in this Guide's selection.
-        identities_by_handle: dict[int, set[str]] = {}
-        for client in self.runtime.settings.clients:
-            identities_by_handle.setdefault(client.handle, set()).add(client.character_key)
-        if any(
-            type(client.handle) is not int or client.handle <= 0
-            or len(identities_by_handle[client.handle]) != 1
-            for client in clients
-        ):
-            self.runtime.logger.warning("Travel guide ignore: fenetre associee a plusieurs identites.")
-            self.runtime._emit_status("Déplacement ignoré : identité de fenêtre ambiguë.")
-            return None
-        offline = sum(1 for key in character_keys if not buckets[key])
-        if not clients:
-            self.runtime.logger.info("Travel guide ignore: tous les participants sont hors ligne.")
-            self.runtime._emit_status("Déplacement ignoré : tous les participants sont hors ligne.")
-            return None
-        return clients, offline
-
     def _run(
-        self, command: str, character_keys: tuple[str, ...] | None = None,
+        self, command: str,
         *, settings_at_dispatch=None,
         dispatch_roster: tuple[tuple[str, int], ...] | None = None,
         dispatch_mode=None,
@@ -115,16 +51,12 @@ class TravelMacro:
         command = normalize_guide_travel_command(command)
         if command is None:
             self.runtime.logger.info("Travel ignore: commande invalide.")
-            if character_keys is not None:
-                self.runtime._emit_status("Déplacement ignoré : commande invalide.")
             return
         settings = self.runtime.settings
         if settings_at_dispatch is not None and settings is not settings_at_dispatch:
             self.runtime._emit_status("Déplacement annulé : profils Organizer modifiés.")
             return
-        # Freeze all session identities, not only the selected targets. A
-        # mutable client list or a mode switch during an async macro must not
-        # silently redirect the remaining keyboard events.
+        # A session or mode change during a macro must never redirect input.
         roster = tuple(
             (client.character_key, client.handle) for client in settings.clients
         )
@@ -151,14 +83,7 @@ class TravelMacro:
                 or getattr(settings, "primary_handle", None) != preferred_hwnd
             )
 
-        offline = 0
-        if character_keys is None:
-            clients = self.runtime.switch_character.ordered_clients_from_source()
-        else:
-            targeted = self._targeted_clients(character_keys)
-            if targeted is None:
-                return
-            clients, offline = targeted
+        clients = self.runtime.switch_character.ordered_clients_from_source()
         if not clients:
             self.runtime.logger.info("Travel ignore: aucune fenetre chargee.")
             return
@@ -275,9 +200,3 @@ class TravelMacro:
             self.runtime.logger.info(
                 "Travel terminé : émissions %s/%s", sent, len(target_handles),
             )
-            if character_keys is not None:
-                suffix = f", {offline} hors ligne" if offline else ""
-                self.runtime._emit_status(
-                    f"Déplacement : {sent}/{len(target_handles)} commande(s) "
-                    f"émise(s){suffix} (réception DOFUS non vérifiée).",
-                )

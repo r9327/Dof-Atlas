@@ -6,7 +6,7 @@ import weakref
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread, current_thread
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 
 from PySide6.QtCore import QSignalBlocker, QTimer, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QTabWidget, QVBoxLayout, QWidget
@@ -52,6 +52,10 @@ if TYPE_CHECKING:
     )
     from app.pages.lazy_quests_page import LazyQuestsPage
     from app.pages.quests_page import QuestsPage
+    from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import (
+        ImportedSourceManualRuntimeService,
+    )
+    from app.modules.encyclopedia.models.guide import Guide
 
 
 LOGGER = logging.getLogger(__name__)
@@ -180,10 +184,22 @@ class EncyclopediaPage(QWidget):
         quest_graph: QuestGraphService | None = None,
         guide_progress_by_guide: dict[str, tuple[int, int, str]] | None = None,
         guide_progress_character_key: str = "",
-        launch_travel_callback: Callable[[str, tuple[str, ...]], None] | None = None,
+        imported_source_services: Mapping[str, ImportedSourceManualRuntimeService] | None = None,
+        imported_source_factories: Mapping[str, Callable[[], ImportedSourceManualRuntimeService]] | None = None,
+        imported_source_authorizer: Callable[[str, dict], bool] | None = None,
+        imported_source_catalog_provider: Callable[[], Sequence[Guide]] | None = None,
         related_data_ready_callback: Callable[[AchievementProvider, GuideProvider], None] | None = None,
         initial_tab: str = DEFAULT_TAB,
     ) -> None:
+        # Reject an unapproved imported Guide before any provider/graph I/O.
+        # Constructing the ordinary Encyclopedia must remain safe and lazy.
+        if (imported_source_services or imported_source_factories) and not callable(imported_source_authorizer):
+            raise ValueError("Imported Guides require an independent authorizer")
+        if imported_source_catalog_provider is not None and (
+            not callable(imported_source_catalog_provider)
+            or not (imported_source_services or imported_source_factories)
+        ):
+            raise ValueError("Trusted source catalogue requires registered authorized Guides")
         super().__init__(parent)
         self.setObjectName("EncyclopediaPage")
         self.status_callback = status_callback
@@ -223,7 +239,13 @@ class EncyclopediaPage(QWidget):
             )
         self._guide_progress_by_guide = guide_progress_by_guide or {}
         self._guide_progress_character_key = guide_progress_character_key or ""
-        self._launch_travel_callback = launch_travel_callback
+        # No automatic source discovery, network access or Guide preload.
+        # A future certified installer must explicitly inject its services
+        # together with a separate authorization witness.
+        self._imported_source_services = dict(imported_source_services or {})
+        self._imported_source_factories = dict(imported_source_factories or {})
+        self._imported_source_authorizer = imported_source_authorizer
+        self._imported_source_catalog_provider = imported_source_catalog_provider
         self._related_data_ready_callback = related_data_ready_callback
         self._lazy_slots: dict[str, QWidget] = {}
         self._related_ready = all(
@@ -438,12 +460,6 @@ class EncyclopediaPage(QWidget):
             if self.guides_view is not None:
                 if getattr(self.guides_view, "current_character_key", None) != self.current_character_key:
                     self.guides_view.set_character_key(self.current_character_key)
-                # A network membership change need not change the active
-                # character or write quest progress. Refresh visible Guide
-                # actions independently of those two triggers.
-                refresh_connections = getattr(self.guides_view, "refresh_connection_state", None)
-                if callable(refresh_connections):
-                    refresh_connections()
             if self.quest_page is not None:
                 self.sync_quest_page_character()
             achievements_view = self.get_achievements_view()
@@ -614,6 +630,9 @@ class EncyclopediaPage(QWidget):
             release = getattr(self.quest_page, "release_runtime", None)
             if callable(release):
                 release()
+        release_source = getattr(self.guides_view, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         # Workers hold only data and their captured cancellation event.
         # Any already queued result is discarded by the retired receiver.
         self._quest_load_queue = Queue(maxsize=1)
@@ -1385,6 +1404,9 @@ class EncyclopediaPage(QWidget):
                 graph=self._quest_graph,
                 initial_progress_by_guide=self._guide_progress_by_guide,
                 initial_progress_character_key=self._guide_progress_character_key,
+                imported_source_catalog_provider=self._imported_source_catalog_provider,
+                imported_source_ids=self._imported_source_services.keys() | self._imported_source_factories.keys(),
+                guide_progress_service=self.guide_progress_service,
                 defer_runtime=True,
             )
             self.guides_view.guideRequested.connect(self.navigate_to_guide)
@@ -1398,6 +1420,9 @@ class EncyclopediaPage(QWidget):
             return current
 
         search_text = str(getattr(current, "search_text", "") or "")
+        release_source = getattr(current, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         view = guides_view_type(
             self.status_callback,
             provider=self.service.guide_provider,
@@ -1407,7 +1432,10 @@ class EncyclopediaPage(QWidget):
             guide_progress_service=self.guide_progress_service,
             quest_progress_path=self.quest_progress_path,
             navigate_callback=self.navigate_to_entity,
-            launch_travel_callback=self._launch_travel_callback,
+            imported_source_services=self._imported_source_services,
+            imported_source_factories=self._imported_source_factories,
+            imported_source_authorizer=self._imported_source_authorizer,
+            imported_source_catalog_provider=self._imported_source_catalog_provider,
             character_key=self.current_character_key,
             graph=self._quest_graph,
             initial_progress_by_guide=self._guide_progress_by_guide,
@@ -1444,6 +1472,9 @@ class EncyclopediaPage(QWidget):
         if previous is None or isinstance(previous, _resolve_guide_catalog_view_type()):
             return
         search_text = str(getattr(previous, "search_text", "") or "")
+        release_source = getattr(previous, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         self.guides_view = None
         catalog = self.ensure_guides_view()
         # Returning from an already-hydrated rich Guide must not expose a
@@ -1476,7 +1507,8 @@ class EncyclopediaPage(QWidget):
             from app.modules.encyclopedia.views.guide_catalog_view import OPTIMIZED_GUIDE_IDS
 
             guide_id = self._pending_guide_id
-            needs_detail = guide_id in OPTIMIZED_GUIDE_IDS or (
+            source_requested = guide_id.startswith("source_guide:")
+            needs_detail = guide_id in OPTIMIZED_GUIDE_IDS or source_requested or (
                 self._pending_achievement_context_id is not None
                 and self._achievement_ready
             )
@@ -1487,8 +1519,10 @@ class EncyclopediaPage(QWidget):
             )
             if guide_id:
                 self._pending_guide_id = ""
-                if guide_id in OPTIMIZED_GUIDE_IDS:
-                    view.select_guide(guide_id)
+                if guide_id in OPTIMIZED_GUIDE_IDS or source_requested:
+                    if not view.select_guide(guide_id) and source_requested:
+                        self._restore_guides_catalog_home()
+                        view = self.ensure_guides_view()
                 else:
                     if not isinstance(view, _resolve_guide_catalog_view_type()):
                         self._restore_guides_catalog_home()
@@ -1523,6 +1557,11 @@ class EncyclopediaPage(QWidget):
     def navigate_to_guide(self, guide_id: str) -> bool:
         guide_id = str(guide_id or "").strip()
         if not guide_id:
+            return False
+        if guide_id.startswith("source_guide:") and (
+            guide_id not in self._imported_source_services
+            and guide_id not in self._imported_source_factories
+        ):
             return False
         self._pending_guide_id = guide_id
         self._pending_lazy_tab = GUIDES_TAB
