@@ -62,6 +62,9 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",
     ".ai/scopes/persistence_identity.yaml",
+    # Reviewed Cartography/Travel AI context manifests; no runtime owner wildcard.
+    ".ai/scopes/cartography.yaml",
+    ".ai/scopes/travel.yaml",
     "tests/test_ai_workflow_skills.py",
     "tests/test_agent_scope_tests.py",
     ".agents/skills/codebase-navigation/SKILL.md",

@@ -385,6 +385,28 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(owners_for(".ai/scopes/mirror_unreviewed.yaml"))
         self.assertEqual(self.route([".ai/scopes/mirror_unreviewed.yaml"])["status"], "BLOCKED")
 
+    def test_cartography_and_travel_ai_scope_manifests_have_exact_ci_owner(self):
+        manifests = [
+            ".ai/scopes/cartography.yaml",
+            ".ai/scopes/travel.yaml",
+        ]
+        for path in manifests:
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"ci"}))
+                self.assertEqual(self.route([path])["status"], "READY_TO_EXECUTE")
+        plan = self.route(manifests)
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["domains"], ["ci"])
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertFalse(plan["tests_executed"])
+        self.assertFalse(plan["full_suite_executed"])
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(plan["merge_authorized"])
+        unknown = ".ai/scopes/cartography_unreviewed.yaml"
+        self.assertFalse(owners_for(unknown))
+        self.assertEqual(self.route(manifests + [unknown])["status"], "BLOCKED")
+        self.assertEqual(self.route(manifests, deleted=[manifests[0]])["status"], "BLOCKED")
+
     def test_doctor_pr_on_demand_exact_owner_and_contract(self):
         # New on-demand runner is CI-only. Unknown sibling executables stay
         # blocked until individually reviewed; the new contract test is owned.
