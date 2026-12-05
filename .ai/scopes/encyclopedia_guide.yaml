@@ -2,10 +2,12 @@ schema_version: 1
 scope: encyclopedia_guide
 kind: feature
 working_set:
+  - app/modules/encyclopedia/models/guide.py
   - app/modules/encyclopedia/views/guide_catalog_view.py
   - tests/test_guide_catalog_view.py
   - tests/test_guides_lazy_ultime_runtime.py
   - tests/test_guide_ultime_manual_preview.py
+  - tests/test_guide_ultime_manual_clickable_entities.py
   - tests/test_shared_guide_single_renderer_contract.py
   - tests/test_guide_ultime_v5_ui.py
   - app/modules/encyclopedia/views/guide_continuous_route_panel.py
@@ -17,7 +19,14 @@ working_set:
   - tests/test_guide_route_naming.py
   - tests/test_guide_team_route_order.py
   - tests/test_guide_ganymede_continuous_plan.py
+  - tests/test_guide_ganymede_travel_review.py
+  - app/modules/encyclopedia/services/guide_ganymede_travel_review.py
+  - app/modules/encyclopedia/services/guide_ganymede_start_review.py
+  - app/modules/encyclopedia/services/guide_ganymede_continuous_plan.py
   - tests/test_guide_ultime_route_sheet_ui.py
+  - tests/test_guide_ultime_walkthrough.py
+  - tests/test_guide_participant_service.py
+  - app/services/guide_participant_service.py
   - app/modules/encyclopedia/views/guides_view.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
   - app/modules/encyclopedia/views/guide_ultime_generated_view.py
@@ -38,6 +47,55 @@ working_set:
   - tests/test_shared_guide_visual_flow_contract.py
   - app/modules/encyclopedia/views/guide_progress_presentation.py
   - app/modules/encyclopedia/views/shared_manual_guide_view.py
+  - app/modules/encyclopedia/services/guide_imported_manual_runtime_service.py
+  - app/modules/encyclopedia/services/guide_route_planner.py
+  - app/modules/encyclopedia/services/guide_preparation_model.py
+  - app/modules/encyclopedia/services/guide_progress_service.py
+  - app/modules/encyclopedia/services/guide_source_preparation_rows.py
+  - app/modules/encyclopedia/services/guide_source_reading_pages.py
+  - app/modules/encyclopedia/services/guide_source_rich_blocks.py
+  - app/modules/encyclopedia/services/guide_cawotte_pilot_preview.py
+  - app/modules/encyclopedia/services/guide_shared_route_contract.py
+  - app/modules/encyclopedia/services/guide_trusted_source_package.py
+  - tools/atlas_guide_candidate_store.py
+  - tools/atlas_guide_conformity.py
+  - tools/atlas_guide_importer.py
+  - tools/atlas_guide_html_capture.py
+  - tools/atlas_guide_package_publisher.py
+  - tools/atlas_guide_pipeline.py
+  - tools/build_guide_ultime_gps_route.py
+  - tools/atlas_guide_sequence_gate.py
+  - tests/test_atlas_guide_candidate_store.py
+  - tests/test_atlas_guide_conformity.py
+  - tests/test_atlas_guide_importer_preview.py
+  - tests/test_atlas_guide_html_capture.py
+  - tests/test_atlas_guide_package_publisher.py
+  - tests/test_atlas_guide_pipeline.py
+  - tests/test_atlas_guide_sequence_gate.py
+  - tests/test_guide_imported_manual_runtime_service.py
+  - tests/test_guide_imported_manual_runtime_ui.py
+  - tests/test_guide_manual_selected_validation.py
+  - tests/test_guide_ultime_manual_ui_navigation.py
+  - tests/test_guide_route_planner.py
+  - tests/test_guide_shared_route_contract.py
+  - tests/test_entity_link_roles.py
+  - tests/test_guide_trusted_source_package.py
+  - docs/guide_source_runtime_contract.md
+  - docs/guides/ATLAS_GUIDE_CONFORMITY.md
+  - docs/guides/archive/pr-363-history-2026-12-01.md
+  - app/core/entity_identity.py
+  - app/modules/encyclopedia/views/ganymede_guide_shell.py
+  - app/modules/encyclopedia/widgets/guide_card.py
+  - tests/test_atlas_guide_cawotte_pilot_preview.py
+  - tests/test_atlas_guide_live_cawotte_probe.py
+  - tests/test_ganymede_guide_shell.py
+  - tests/test_guide_entity_identity.py
+  - tests/test_guide_library_home.py
+  - tests/test_guide_preparation_model.py
+  - tests/test_guide_preparation_model_qt.py
+  - tests/test_guide_progress_persistence.py
+  - tests/test_guide_source_preparation_rows.py
+  - tests/test_guide_source_reading_pages.py
 shared_dependencies:
   - cartography
   - dofus_data

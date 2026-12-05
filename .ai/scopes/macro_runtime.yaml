@@ -11,6 +11,9 @@ working_set:
   - app/macros/mirror_plan.py
   - app/macros/mirror_input.py
   - app/core/runtime_state.py
+  - tests/test_runtime_state.py
+  - tests/test_runtime_lazy_macros.py
+  - tests/test_runtime_regression_contracts.py
   - app/core/settings.py
   - app/constants.py
 shared_dependencies:

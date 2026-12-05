@@ -105,7 +105,7 @@ class RuntimeRegressionContractTests(unittest.TestCase):
         self.assertIsNone(parse_zaap_command("Bonta"))
         self.assertIsNone(parse_zaap_command("/zaap -32,-56 ; /travel 1,2"))
 
-    def test_guide_travel_command_parser_limits_sequences(self) -> None:
+    def test_travel_command_parser_limits_sequences(self) -> None:
         self.assertEqual(
             normalize_guide_travel_command("/zaap -32, -56; /travel 1, 2"),
             "/zaap -32,-56 ; /travel 1,2",
@@ -156,59 +156,7 @@ class RuntimeRegressionContractTests(unittest.TestCase):
         runtime._spawn_macro = spawn
         return runtime
 
-    def test_guide_travel_targets_only_explicit_online_character_ids(self) -> None:
-        statuses: list[str] = []
-        clients = [
-            AtlasClient(1, "A", "Alpha", 101, character_key="character:1"),
-            AtlasClient(2, "B", "Beta", 202, character_key="character:2"),
-            AtlasClient(3, "C", "Gamma", 303, character_key="character:3"),
-        ]
-        runtime = self._travel_runtime(clients, statuses)
-        with (
-            patch("app.macros.travel.is_unity_window", return_value=True),
-            patch("app.macros.travel.is_dofus_unity_process", return_value=True),
-            patch("app.macros.travel.foreground_window", return_value=202),
-            patch("app.macros.travel.activate_window", return_value=True),
-            patch("app.macros.travel.send_chat_command", return_value=True) as send,
-        ):
-            self.assertTrue(
-                TravelMacro(runtime).run_async(
-                    "/travel 5,-18",
-                    ("character:2", "character:4"),
-                )
-            )
-
-        self.assertEqual(send.call_count, 1)
-        self.assertEqual(send.call_args.args[0], "/travel 5,-18")
-        self.assertIn("1 hors ligne", statuses[-1])
-
-    def test_guide_combo_submits_two_separate_commands_to_selected_character(self) -> None:
-        statuses: list[str] = []
-        clients = [
-            AtlasClient(1, "A", "Alpha", 101, character_key="character:1"),
-            AtlasClient(2, "B", "Beta", 202, character_key="character:2"),
-        ]
-        runtime = self._travel_runtime(clients, statuses)
-        with (
-            patch("app.macros.travel.is_unity_window", return_value=True),
-            patch("app.macros.travel.is_dofus_unity_process", return_value=True),
-            patch("app.macros.travel.foreground_window", return_value=202),
-            patch("app.macros.travel.activate_window", return_value=True) as activate,
-            patch("app.macros.travel.send_chat_command", return_value=True) as send,
-        ):
-            TravelMacro(runtime).run_async(
-                "/zaap -32, -56 ; /travel 5, 6", ("character:2",)
-            )
-        self.assertEqual(
-            [call.args[0] for call in send.call_args_list],
-            ["/zaap -32,-56", "/travel 5,6"],
-        )
-        self.assertEqual(activate.call_count, 1)
-        self.assertEqual(activate.call_args.args[0], 202)
-        self.assertIn("1/1 commande(s) émise(s)", statuses[-1])
-        self.assertIn("réception DOFUS non vérifiée", statuses[-1])
-
-    def test_guide_combo_stops_if_zaap_submission_fails(self) -> None:
+    def test_travel_combo_stops_if_zaap_submission_fails(self) -> None:
         statuses: list[str] = []
         clients = [AtlasClient(1, "A", "Alpha", 101, character_key="character:1")]
         runtime = self._travel_runtime(clients, statuses)
@@ -219,27 +167,11 @@ class RuntimeRegressionContractTests(unittest.TestCase):
             patch("app.macros.travel.activate_window", return_value=True),
             patch("app.macros.travel.send_chat_command", return_value=False) as send,
         ):
-            TravelMacro(runtime).run_async(
-                "/zaap 1,2 ; /travel 3,4", ("character:1",)
-            )
+            TravelMacro(runtime).run_async("/zaap 1,2 ; /travel 3,4")
         self.assertEqual(send.call_count, 1)
         self.assertEqual(send.call_args.args[0], "/zaap 1,2")
-        self.assertIn("0/1 commande(s) émise(s)", statuses[-1])
 
-    def test_guide_movement_never_broadcasts_an_empty_participant_selection(self) -> None:
-        statuses: list[str] = []
-        clients = [AtlasClient(1, "A", "Alpha", 101, character_key="character:1")]
-        runtime = self._travel_runtime(clients, statuses)
-        with (
-            patch("app.macros.travel.activate_window") as activate,
-            patch("app.macros.travel.send_chat_command") as send,
-        ):
-            TravelMacro(runtime).run_async("/travel 5,6", ())
-        activate.assert_not_called()
-        send.assert_not_called()
-        self.assertIn("aucun participant", statuses[-1])
-
-    def test_guide_emergency_stop_between_zaap_and_travel_skips_second_command(self) -> None:
+    def test_travel_emergency_stop_between_zaap_and_travel_skips_second_command(self) -> None:
         statuses: list[str] = []
         clients = [AtlasClient(1, "A", "Alpha", 101, character_key="character:1")]
         runtime = self._travel_runtime(clients, statuses)
@@ -257,45 +189,30 @@ class RuntimeRegressionContractTests(unittest.TestCase):
             patch("app.macros.travel.activate_window", return_value=True),
             patch("app.macros.travel.send_chat_command", side_effect=send_first) as send,
         ):
-            TravelMacro(runtime).run_async("/zaap 1,2 ; /travel 3,4", ("character:1",))
+            TravelMacro(runtime).run_async("/zaap 1,2 ; /travel 3,4")
         self.assertEqual(send.call_count, 1)
         self.assertEqual(send.call_args.args[0], "/zaap 1,2")
 
-    def test_guide_travel_fails_closed_for_ambiguous_identity(self) -> None:
+    def test_travel_rejects_shared_window_between_character_ids(self) -> None:
         statuses: list[str] = []
         clients = [
             AtlasClient(1, "A", "Alpha", 101, character_key="character:1"),
-            AtlasClient(2, "A2", "Alpha", 202, character_key="character:1"),
+            AtlasClient(2, "B", "Beta", 101, character_key="character:2"),
         ]
         runtime = self._travel_runtime(clients, statuses)
         with patch("app.macros.travel.send_chat_command") as send:
-            TravelMacro(runtime).run_async("/travel 5,-18", ("character:1",))
-
+            TravelMacro(runtime).run_async("/travel 5,-18")
         send.assert_not_called()
-        self.assertIn("ambiguë", statuses[-1])
+        self.assertIn("ambiguës", statuses[-1])
 
-    def test_guide_travel_rejects_shared_window_between_character_ids(self) -> None:
-        for selected in (("character:1",), ("character:1", "character:2")):
-            with self.subTest(selected=selected):
-                statuses: list[str] = []
-                clients = [
-                    AtlasClient(1, "A", "Alpha", 101, character_key="character:1"),
-                    AtlasClient(2, "B", "Beta", 101, character_key="character:2"),
-                ]
-                runtime = self._travel_runtime(clients, statuses)
-                with patch("app.macros.travel.send_chat_command") as send:
-                    TravelMacro(runtime).run_async("/travel 5,-18", selected)
-                send.assert_not_called()
-                self.assertIn("ambiguë", statuses[-1])
-
-    def test_guide_travel_rejects_missing_window_handle(self) -> None:
+    def test_travel_rejects_missing_window_handle(self) -> None:
         statuses: list[str] = []
         client = AtlasClient(1, "A", "Alpha", 0, character_key="character:1")
         runtime = self._travel_runtime([client], statuses)
         with patch("app.macros.travel.send_chat_command") as send:
-            TravelMacro(runtime).run_async("/travel 5,-18", ("character:1",))
+            TravelMacro(runtime).run_async("/travel 5,-18")
         send.assert_not_called()
-        self.assertIn("ambiguë", statuses[-1])
+        self.assertIn("ambiguës", statuses[-1])
 
     def test_lookup_refuses_ambiguous_partial_match(self) -> None:
         oak = {"name": "Bois de Chêne"}

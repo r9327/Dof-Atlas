@@ -62,7 +62,11 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",
     ".ai/scopes/persistence_identity.yaml",
+    # Reviewed Cartography/Travel AI context manifests; no runtime owner wildcard.
+    ".ai/scopes/cartography.yaml",
+    ".ai/scopes/travel.yaml",
     "tests/test_ai_workflow_skills.py",
+    "tests/test_agent_scope_tests.py",
     ".agents/skills/codebase-navigation/SKILL.md",
     ".agents/skills/dofus-data-provenance/SKILL.md",
     ".agents/skills/evidence-driven-validation/SKILL.md",
@@ -543,8 +547,29 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"ci", "organizer"})
     if path in CRAFT_PATHS or path.startswith("app/pages/craft_"):
         return frozenset({"craft"})
+    # The independent offline source/Atlas comparator is a Guide tool, not
+    # general CI infrastructure. Exact ownership only: unrelated tools stay
+    # closed-world UNKNOWN until independently reviewed.
+    if path in {
+        "tools/atlas_guide_conformity.py",
+        "tools/atlas_guide_importer.py",
+        "tools/atlas_guide_html_capture.py",
+        "tools/atlas_guide_candidate_store.py",
+        "tools/atlas_guide_sequence_gate.py",
+        "tools/atlas_guide_pipeline.py",
+        "tools/atlas_guide_package_publisher.py",
+        "docs/guide_source_runtime_contract.md",
+        "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
+    }:
+        return frozenset({"guides"})
+    if path == "app/modules/encyclopedia/models/guide.py":
+        # Shared Guide metadata is consumed by providers, the lazy Home
+        # catalogue and the Qt reader. Retain their independent coverage.
+        return frozenset({"guides", "ui", "startup", "data"})
     if path.startswith("app/modules/encyclopedia/services/guide_"):
         return frozenset({"guides"})
+    if path == "tools/build_guide_ultime_gps_route.py":
+        return frozenset({"guides", "data"})
     if path == "app/modules/encyclopedia/views/memory_bound_encyclopedia_page.py":
         # Shared Home/lazy tab lifetime: Quest, Success, Guide and Qt startup.
         # Keep a reviewed exact path, not a broad Encyclopedia view wildcard.
@@ -590,12 +615,17 @@ def owners_for(path: str) -> frozenset[str]:
         "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
         "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py",
         "app/modules/encyclopedia/views/guide_continuous_route_panel.py",
+        "app/modules/encyclopedia/views/ganymede_guide_shell.py",
         "tests/test_guide_continuous_route_panel.py",
     }:
         # Concrete guide readers and the continuous route panel have both
         # Guide logic and Qt clients.
         # Unknown view modules remain BLOCKED; no wildcard or coverage reduction.
         return frozenset({"guides", "ui"})
+    if path == "tests/helpers.py":
+        # make_config feeds data import and Craft tests. The Qt teardown
+        # helper is shared by the Guide reader's native Qt tests.
+        return frozenset({"craft", "data", "guides", "ui"})
     if path == "app/modules/encyclopedia/views/guide_ultime_generated_view.py":
         # Concrete generated Guide Qt reader: the Guide runtime and shared
         # Unity widgets are both direct consumers. No sibling wildcard.

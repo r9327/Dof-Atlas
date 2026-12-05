@@ -59,6 +59,34 @@ class SharedUiComponentsTests(unittest.TestCase):
             portrait.deleteLater()
             donut.deleteLater()
 
+    def test_guide_step_badge_is_passive_and_paints_only_in_portrait_corner(self) -> None:
+        from app.ui.components import AtlasGuideParticipantPortrait
+
+        portrait = AtlasGuideParticipantPortrait("character:1", progress=50)
+        self.addCleanup(portrait.deleteLater)
+        portrait.set_participant_tooltip("Alpha · 50 %")
+        for selected in (False, True):
+            portrait.setChecked(selected)
+            before = portrait.grab().toImage()
+            portrait.set_step_completed(True)
+            after = portrait.grab().toImage()
+            self.assertEqual(before.size(), after.size())
+            changed = [
+                (x, y) for y in range(after.height()) for x in range(after.width())
+                if before.pixel(x, y) != after.pixel(x, y)
+            ]
+            self.assertTrue(changed)
+            corner = min(after.width(), after.height()) * 2 // 3
+            self.assertTrue(all(x >= corner and y >= corner for x, y in changed))
+            self.assertEqual(portrait.isChecked(), selected)
+            self.assertEqual(portrait.progress, 50)
+            self.assertEqual(portrait.accessibleDescription(), "Étape affichée validée")
+            self.assertIn("Étape affichée validée", portrait.toolTip())
+            portrait.set_step_completed(False)
+            self.assertEqual(portrait.accessibleDescription(), "")
+            self.assertEqual(portrait.toolTip(), "Alpha · 50 %")
+            self.assertEqual(portrait.grab().toImage(), before)
+
     def test_shared_symbol_icons_scale_without_clipping(self) -> None:
         from app.ui.components import atlas_guide_symbol_icon, atlas_quest_shortcut_icon
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
@@ -653,6 +681,29 @@ class SharedUiComponentsTests(unittest.TestCase):
             self.assertLessEqual(abs(image.pixmap().width() - 2 * image.pixmap().height()), 1)
             if screen is not None:
                 self.assertTrue(screen.availableGeometry().contains(dialog.geometry()))
+        finally:
+            dialog.deleteLater()
+            parent.deleteLater()
+
+    def test_shared_image_popup_interactive_zoom_preserves_original_pixels(self) -> None:
+        from PySide6.QtGui import QPixmap
+        from PySide6.QtWidgets import QLabel, QSlider, QScrollArea
+        from app.ui.components import AtlasImagePopup
+        parent = QWidget()
+        source = QPixmap(200, 100)
+        source.fill(Qt.transparent)
+        dialog = AtlasImagePopup(source, parent, interactive_zoom=True)
+        try:
+            self.assertEqual(dialog.windowType(), Qt.Dialog)
+            image = dialog.findChild(QLabel, "QuestSolutionImage")
+            zoom = dialog.findChild(QSlider, "GuideSourceImageZoomSlider")
+            self.assertIsNotNone(dialog.findChild(QScrollArea))
+            self.assertEqual(zoom.value(), 100)
+            self.assertEqual(image.pixmap().size(), source.size())
+            zoom.setValue(200)
+            self.assertEqual((image.pixmap().width(), image.pixmap().height()), (400, 200))
+            zoom.setValue(25)
+            self.assertEqual((image.pixmap().width(), image.pixmap().height()), (50, 25))
         finally:
             dialog.deleteLater()
             parent.deleteLater()
