@@ -683,7 +683,7 @@ certification et livraison.
 
 ### Live Cawotte source parser diagnostic (read-only; NOT a certificate)
 
-This diagnostic has a manual trigger only. The read-only parser can run before the independent B4 receipts or an external licensing document are available; it is not staging, installation, or certification. Use the local parser-only command in the active conformity plan. The optional Windows visual capture path is distinct and can upload screenshots; do not use that upload path for a content-free diagnostic.
+This diagnostic has a manual trigger only. The read-only parser can run before the independent B4 receipts or an external licensing document are available; it is not staging, installation, or certification. Use the local parser-only command in the active conformity plan. The Windows Qt diagnostic keeps its screenshots on the ephemeral runner, alongside the transient source pages and media.
 
 The targeted guides-cawotte-live-diagnostic.yml GitHub workflow makes
 one transient public request per source page (7) and fetches only authored

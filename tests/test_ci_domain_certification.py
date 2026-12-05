@@ -492,7 +492,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertFalse(owners_for(path))
                 self.assertEqual(self.route([path])["status"], "BLOCKED")
 
-    def test_cawotte_live_source_diagnostic_is_manual_only(self):
+    def test_cawotte_live_source_diagnostic_is_manual_and_keeps_captures_ephemeral(self):
         import re
         from pathlib import Path
         workflow = (Path(__file__).resolve().parents[1]
@@ -503,6 +503,8 @@ class ModularDomainRoutingTests(unittest.TestCase):
             re.findall(r"^ {2}([a-z_]+):", triggers, re.MULTILINE),
             ["workflow_dispatch"],
         )
+        self.assertIn('ATLAS_CAWOTTE_VISUAL: "1"', source)
+        self.assertNotIn("actions/upload-artifact", source)
 
     def test_expensive_windows_specialists_wait_for_ready_not_draft(self):
         from pathlib import Path
