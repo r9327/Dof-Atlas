@@ -51,6 +51,8 @@ try { py -3.13 -X utf8 -m unittest discover -v -s tests -p 'test_atlas_guide_liv
 finally { Remove-Item Env:ATLAS_LIVE_CAWOTTE -ErrorAction SilentlyContinue }
 ```
 
+La découverte automatique exécute uniquement les contrats sur fixtures locales de ce module. Le diagnostic réseau reste une invocation manuelle, hors certification du socle.
+
 Ne pas activer `ATLAS_CAWOTTE_VISUAL` dans un workflow qui diffuse des captures de contenu tiers ; le diagnostic de structure n'en a pas besoin. Conserver les comptages, le SHA et les anomalies techniques. Un PASS du diagnostic n'est pas une certification.
 
 Pour la conformité complète, utiliser un seul export `dofus_cawotte`. La référence indépendante documente l'ordre, l'identité et le contenu de chaque fiche et action de la même version, séparément des exports Atlas. Les résumés historiques et la fiche anglaise /2205 ne sont pas la référence de /24.

@@ -515,62 +515,62 @@ class LiveMediaInventoryContractTests(unittest.TestCase):
             "rich_blocks"][1]["sha256"], sha256(png).hexdigest())
 
 
-@unittest.skipUnless(os.environ.get("ATLAS_LIVE_CAWOTTE") == "1",
-                     "requires explicit read-only live network opt-in")
-class CawotteLiveSourceDiagnostic(unittest.TestCase):
-    def test_all_64_ganymede_articles_parse_without_loss(self):
-        # Do not set the importer's rights_verified/reference_verified flags.
-        # This only probes source HTML parsing in an ephemeral CI workspace.
-        candidate = json.loads(CANDIDATE.read_text(encoding="utf-8"))
-        self.assertEqual(candidate["source_step_count"], 64)
-        page_html = _render_source_pages()
-        urls: set[str] = set()
-        for html in page_html:
-            urls.update(_guide_image_urls(html))
-        with tempfile.TemporaryDirectory(prefix="atlas-cawotte-live-") as tmp:
-            root = Path(tmp)
-
-            def fetch_image(pair: tuple[int, str]) -> tuple[str, Path]:
-                index, url = pair
-                data = _download(url, MAX_IMAGE_BYTES)
-                path = root / f"asset_{index}{Path(urlsplit(url).path).suffix}"
-                path.write_bytes(data)
-                return url, path
-
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                assets = dict(pool.map(fetch_image, enumerate(sorted(urls), 1)))
-            steps = []
+# The live diagnostic belongs only to its explicit opt-in workflow.
+# Normal test discovery still runs the offline media contracts above.
+if os.environ.get("ATLAS_LIVE_CAWOTTE") == "1":
+    class CawotteLiveSourceDiagnostic(unittest.TestCase):
+        def test_all_64_ganymede_articles_parse_without_loss(self):
+            # Do not set the importer's rights_verified/reference_verified flags.
+            # This only probes source HTML parsing in an ephemeral CI workspace.
+            candidate = json.loads(CANDIDATE.read_text(encoding="utf-8"))
+            self.assertEqual(candidate["source_step_count"], 64)
+            page_html = _render_source_pages()
+            urls: set[str] = set()
             for html in page_html:
-                for entry in extract_saved_html(html, assets=assets):
-                    self.assertEqual(entry["number"], len(steps) + 1)
-                    steps.append(entry["step"])
-            self.assertEqual(len(steps), 64)
-            self.assertEqual(
-                [s["source_step_id"] for s in steps],
-                [f"step-{i:04d}" for i in range(1, 65)],
-            )
-            for i, step in enumerate(steps):
-                self.assertEqual(step.get("coordinates"), candidate["steps"][i]["at"])
-                self.assertEqual(len(step["actions"]), 1)
-                blocks = step["actions"][0]["rich_blocks"]
-                self.assertGreater(len(blocks), 0)
-            # Can it pass the exact canonical converter? No staging/activation.
-            projected = project_authorized_guide({
-                "guide_id": "cawotte_fr_24_probe_unverified",
-                "title": "Dofus Cawotte",
-                "steps": steps,
-            })
-            self.assertEqual(len(projected["steps"]), 64)
-            if os.environ.get("ATLAS_CAWOTTE_VISUAL") == "1":
-                _native_visual_probe(projected, _cover_image_from_original_html(page_html[0]))
-            print(
-                "READ_ONLY_NOT_CERTIFIED: "
-                f"source_articles={len(steps)} "
-                f"candidate_positions_matching={len(steps)} "
-                f"embedded_source_image_urls={len(urls)} "
-                f"projected_steps={len(projected['steps'])}"
-            )
+                urls.update(_guide_image_urls(html))
+            with tempfile.TemporaryDirectory(prefix="atlas-cawotte-live-") as tmp:
+                root = Path(tmp)
 
+                def fetch_image(pair: tuple[int, str]) -> tuple[str, Path]:
+                    index, url = pair
+                    data = _download(url, MAX_IMAGE_BYTES)
+                    path = root / f"asset_{index}{Path(urlsplit(url).path).suffix}"
+                    path.write_bytes(data)
+                    return url, path
+
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    assets = dict(pool.map(fetch_image, enumerate(sorted(urls), 1)))
+                steps = []
+                for html in page_html:
+                    for entry in extract_saved_html(html, assets=assets):
+                        self.assertEqual(entry["number"], len(steps) + 1)
+                        steps.append(entry["step"])
+                self.assertEqual(len(steps), 64)
+                self.assertEqual(
+                    [s["source_step_id"] for s in steps],
+                    [f"step-{i:04d}" for i in range(1, 65)],
+                )
+                for i, step in enumerate(steps):
+                    self.assertEqual(step.get("coordinates"), candidate["steps"][i]["at"])
+                    self.assertEqual(len(step["actions"]), 1)
+                    blocks = step["actions"][0]["rich_blocks"]
+                    self.assertGreater(len(blocks), 0)
+                # Can it pass the exact canonical converter? No staging/activation.
+                projected = project_authorized_guide({
+                    "guide_id": "cawotte_fr_24_probe_unverified",
+                    "title": "Dofus Cawotte",
+                    "steps": steps,
+                })
+                self.assertEqual(len(projected["steps"]), 64)
+                if os.environ.get("ATLAS_CAWOTTE_VISUAL") == "1":
+                    _native_visual_probe(projected, _cover_image_from_original_html(page_html[0]))
+                print(
+                    "READ_ONLY_NOT_CERTIFIED: "
+                    f"source_articles={len(steps)} "
+                    f"candidate_positions_matching={len(steps)} "
+                    f"embedded_source_image_urls={len(urls)} "
+                    f"projected_steps={len(projected['steps'])}"
+                )
 
 if __name__ == "__main__":
     unittest.main()
