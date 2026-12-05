@@ -6,7 +6,7 @@ runtime boundary for the eventual one-by-one certified import.
 
 ## Priorité des décisions actuelles
 
-Le [plan de clôture](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--3-décembre-2026)
+Le [plan de clôture](guides/ATLAS_GUIDE_CONFORMITY.md#plan-actif-de-clôture--4-décembre-2026)
 applique la décision du 3 décembre. La PR #363 couvre la qualification du
 socle puis le seul pilote Cawotte. Les preuves fonctionnelles de chargement
 différé, de libération au retour à l'accueil et de non-régression font partie

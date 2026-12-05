@@ -8,14 +8,15 @@ Its code and documentation diff was checked against the clean #363 candidate;
 shared CI ownership rules from Organizer and Guides were reconciled.
 PR #363 remains Draft. No real guide route is staged, activated, or certified.
 
-## Plan actif de clôture — 3 décembre 2026
+## Plan actif de clôture — 4 décembre 2026
 
 **Décision prioritaire du 4 décembre ([#363](https://github.com/r9327/Dof-Atlas/pull/363), [#361](https://github.com/r9327/Dof-Atlas/issues/361), [#362](https://github.com/r9327/Dof-Atlas/issues/362)) :** aucun justificatif de licence externe ne conditionne le diagnostic isolé ni la livraison du code. Les contrôles techniques, la provenance, la fidélité, la référence indépendante et la recette Windows/DOFUS sont conservés. Une publication de contenu tiers reste distincte et ne reçoit aucun faux reçu de droits. Les anciennes formulations contraires sont historiques.
 
-Le contrat du 3 décembre conserve les 19 IDs GIMP. #363 qualifie le socle
-partagé et livre le pilote Cawotte certifié. Les 94 autres guides relèvent
-de #451 après fusion. Le journal archivé conserve les décisions et résultats
-antérieurs à leurs SHA d'origine.
+Le contrat #361 conserve les 19 IDs GIMP. #363 livre le socle partagé.
+Après sa fusion, Cawotte est le premier des 95 guides suivis dans #451.
+GIMP-007 et GIMP-017 sont reportés à la recette indépendante #362. Ils restent
+requis avant l’activation de Cawotte et le passage au guide suivant.
+Le journal archivé conserve les décisions et résultats à leurs SHA d’origine.
 [Contrat #361](https://github.com/r9327/Dof-Atlas/issues/361),
 [recette #362](https://github.com/r9327/Dof-Atlas/issues/362),
 [suivi #451](https://github.com/r9327/Dof-Atlas/issues/451),
@@ -127,14 +128,13 @@ sa prise en charge fidèle dans le même lecteur.
 | B2 — Lecteur universel et coordonnées | P0 ; 012/013/014/015/016/019 | Supprimer le calculateur Zaap propre aux Guides et ses raccords. Un clic sur une coordonnée valide copie exactement `/travel x,y`, les coordonnées invalides sont refusées et le lecteur ne déclenche aucune commande ou macro. Vérifier avec Graphify et les consommateurs que l'ordre des étapes, Organizer, la carte et les favoris gardent leurs fonctionnalités. Qualifier les interactions affectées du lecteur partagé et la parité des deux guides optimisés selon #362. |
 | B3 — Chaîne de confiance et livraison | P0 ; 002/004/005/006/008/009/010/011/014/015/016/018 | Compléter les lacunes démontrées du pipeline de confiance, du registre révocable et des validations métier. Exercer sur fixtures la chaîne candidat → publication transactionnelle inactive → lecture autorisée, l'intégrité, le rollback, la reprise, le refus des attestations fausses ou périmées et la révocation. Vérifier les identités stables et l'isolation par `character:<id_dofus>`, le catalogue de métadonnées, le chargement d'une seule route au clic et sa libération au retour à l'accueil. La référence et les preuves techniques indépendantes restent nécessaires à la conformité B5. Les contrôles de droits et l'autorité de production ne bloquent pas le diagnostic isolé ni la livraison du code sans publication de contenu. |
 | B4 — Qualification du socle | P0 ; 001–019 selon preuves applicables, 016/019 bloquants | Qualifier le socle une fois par version sur fixtures, avec Qt Windows, parité des guides optimisés, témoin `phase0.lazy_loading_regression`, Doctor et Graphify selon les règles du dépôt. Relier au SHA livré les preuves réutilisées si identité, dépendances, règles, environnement et portée sont vérifiés. Requalifier les composants et consommateurs affectés. Réutiliser les audits de commits vérifiables et compléter les lacunes selon les règles du dépôt, puis auditer le diff intégré avec `main` et les zones à risque, merges compris. |
-| B5 — Pilote unique | Diagnostic isolé immédiatement ; conformité après B4 et référence indépendante ; 007/017 et 002/004/010 | Certifier Cawotte avec une source autorisée, une référence indépendante, un rapport complet AVANT/APRÈS/delta et une recette Windows/DOFUS exhaustive et indépendante. Dokoko est le seul repli si Cawotte est réellement inaccessible. Si un écart subsiste, corriger sa cause, requalifier les impacts et contrôler le rapport complet du même pilote. La certification du pilote est obligatoire avant fusion, y compris pour GIMP-007/017 dont les reports sont historiques. |
+| B5 — Pilote unique | Après fusion de #363 et avec référence indépendante ; 007/017 et 002/004/010 | Certifier Cawotte avec une source autorisée, une référence indépendante, un rapport complet AVANT/APRÈS/delta et une recette Windows/DOFUS exhaustive et indépendante. Dokoko est le seul repli si Cawotte est réellement inaccessible. Si un écart subsiste, corriger sa cause, requalifier les impacts et contrôler le rapport complet du même pilote. La certification du pilote est obligatoire avant son activation et avant le guide suivant. |
 
-Commencer par le retrait du calculateur, puis terminer les lacunes concrètes
-de B1–B3. B4 précède le pilote. Après B5, l'audit final et le rapport Delivery
-Guard au SHA exact, passer Ready et exécuter la certification FULL finale
-sur ce SHA. Corriger tout échec avant fusion selon le protocole du dépôt.
-Le suivi séquentiel GIMP-018 continue dans #451 après fusion. Les campagnes
-RAM/latence relèvent de #367/#366.
+Après B1–B4, terminer l’audit final et le rapport Delivery Guard au SHA exact,
+passer Ready et exécuter la certification FULL finale sur ce SHA. Corriger tout
+échec requis avant de fusionner le socle. Après fusion, exécuter B5 pour Cawotte
+selon #362. Le verrou GIMP-018 s’applique au passage au guide suivant dans #451.
+Les campagnes RAM/latence relèvent de #367/#366.
 
 ### Mode de développement autonome intensif
 - Réutiliser AGENTS.md, AI_ENTRYPOINT.md, DEVELOPMENT_GUARDRAILS, Doctor, Graphify, scopes et ai_context handoff ; #438 porte la continuité globale et #437 la détection de dérive, ne pas dupliquer ces règles/outils ni bloquer le travail indépendant de #363 sur leur fusion. À chaque reprise : HEAD/base/état de travail/run, carte active et fichiers/owners ; lire uniquement le contexte du bloc. Plan Doctor ciblé et Graphify exact-SHA si structurel, résoudre REVIEW/BLOCKED sans contourner les règles.
@@ -195,8 +195,9 @@ RAM/latence relèvent de #367/#366.
   transformer en PASS de check/validate. Aucun FULL ni certification finale.
 - GIMP-016 et GIMP-019 restent PENDING. Le pilote attend la qualification,
   les droits et une référence indépendante. GIMP-007 et GIMP-017 exigent
-  la recette du pilote avant fusion. Les essais synthétiques portent sur des
-  données fictives.
+  la recette du pilote avant fusion. Condition historique désormais remplacée par
+  la décision #361 du
+  4 décembre. Les essais synthétiques portent sur des données fictives.
 
 ---
 
@@ -415,7 +416,7 @@ Doctor et Graphify doivent fournir des preuves **au SHA exact** ; un
 `NOT_RUN` ou une fonctionnalité uniquement documentée ne vaut pas `PASS`.
 Tous les critères GIMP-001…016 concernés restent bloquants.
 
-**Phase 1 : pilote UNIQUE, après qualification technique.** Choisir
+**Phase 1 — pilote unique après qualification et fusion du socle.** Choisir
 `Dofus Cawotte` ; ne choisir `Dokoko` qu'en cas d'indisponibilité
 de référence Cawotte (pas pour masquer une anomalie). Obtenir une référence
 Ganymède **autorisée et indépendante de l'export Atlas**. Construire ce seul
