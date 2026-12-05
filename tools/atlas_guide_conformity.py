@@ -917,7 +917,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("redirected output directories are forbidden")
     source_root = Path(__file__).resolve().parents[1]
     try:
-        within_checkout = output.relative_to(source_root)
+        # Windows can give the same directory two spellings. Compare both
+        # paths in canonical form, after checking the original for redirects.
+        canonical_output = output.resolve()
+    except (OSError, RuntimeError) as exc:
+        parser.error(f"cannot resolve report output: {exc}")
+    if any(part.casefold() in {"data", ".git", ".cache", "saves", "profiles", "user_data"}
+           for part in canonical_output.parts):
+        parser.error("output directory must be outside Atlas data and saves")
+    try:
+        within_checkout = canonical_output.relative_to(source_root)
     except ValueError:
         within_checkout = None
     if within_checkout is not None and (

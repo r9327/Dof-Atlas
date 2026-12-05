@@ -192,7 +192,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise GuideRouteContractError("redirected preview output is not supported")
             source_root = Path(__file__).resolve().parents[1]
             try:
-                within_checkout = output.relative_to(source_root)
+                # Match Windows path aliases before enforcing the source boundary.
+                canonical_output = output.resolve()
+            except (OSError, RuntimeError) as exc:
+                raise GuideRouteContractError(f"cannot resolve preview output: {exc}") from exc
+            if any(part.casefold() in {"data", ".git", ".cache", "saves", "profiles", "user_data"}
+                   for part in canonical_output.parts):
+                raise GuideRouteContractError("output must not target app data/cache/git")
+            try:
+                within_checkout = canonical_output.relative_to(source_root)
             except ValueError:
                 within_checkout = None
             if within_checkout is not None and (
