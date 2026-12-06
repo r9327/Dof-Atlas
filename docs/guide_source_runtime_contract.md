@@ -247,8 +247,10 @@ source JSON after the producer has established rights and provenance.
   (plain, npc, quest, achievement, position, item, equipment, monster, boss, warning).
   Explicit positive source IDs route monster/boss/Quest/achievement links to the existing
   Atlas navigator; item/equipment links copy the authored name. Both classic
-  and explicit Zaap coordinates copy only /travel. Unresolved links retain
-  their authored HTTPS destination; the source JSON is never rewritten.
+  and explicit Zaap coordinates copy only /travel. Unresolved references
+  keep their authored label but do not open a browser from an imported
+  guide. The original HTTPS destination stays in the source JSON as
+  provenance; it is not required for reading the guide offline.
   Returning from a review to Home evicts its source cards, cached pages and
   temporary preparation widgets.
   Explicit external source links must use HTTPS; no remote image download,

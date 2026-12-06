@@ -332,8 +332,8 @@ class _GuideContinuousSourcePage(QFrame):
                 label.setTextInteractionFlags(Qt.TextBrowserInteraction)
                 label.setOpenExternalLinks(False)
                 label.linkActivated.connect(self._open_source_link)
-                # A metadata-only review has no certified Atlas navigator.
-                # Keep authored HTTPS destinations rather than dead internal links.
+                # A metadata-only review has no Atlas navigator. References
+                # stay readable without opening a browser.
                 label.setText(SharedGuideManualCard._source_rich_markup(
                     runs, local_entity_links=False,
                 ))
@@ -358,8 +358,7 @@ class _GuideContinuousSourcePage(QFrame):
         copied = GuideUltimeManualCard._copy_text_for_link(href)
         if copied:
             QApplication.clipboard().setText(copied)
-        elif href.startswith("https://"):
-            QDesktopServices.openUrl(QUrl(href))
+
 
 
 class SharedGuideManualCard(GuideUltimeManualCard):
@@ -747,9 +746,10 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 self.entityRequested.emit(kind, entity_id)
             return
         if str(href or "").startswith("https://"):
-            # No automatic remote request. The explicit authored link is
-            # opened only on the user's own click.
-            QDesktopServices.openUrl(QUrl(str(href)))
+            # Imported pages render references without any web fallback.
+            # Keep the existing behavior for non-imported cards only.
+            if not self._continuous_source:
+                QDesktopServices.openUrl(QUrl(str(href)))
             return
         super()._copy_link_target(href)
 
@@ -763,8 +763,8 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             text = str(run["text"])
             role = str(run.get("role", "plain"))
             entity_id = run.get("entity_id")
-            # Internal navigation is based exclusively on an explicit typed
-            # source ID. Unresolved links keep the author's HTTPS destination.
+            # Navigate only with an explicit typed source ID. The original
+            # URL stays in the source snapshot, not in the reader markup.
             if type(entity_id) is int and 0 < entity_id <= 2**31 - 1:
                 if local_entity_links and role in {"monster", "boss", "quest", "achievement"}:
                     result.append(entity_link_markup(
@@ -785,16 +785,6 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     ))
                     continue
             highlight = GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES.get(role)
-            href = run.get("href")
-            if isinstance(href, str):
-                # All source URLs are prevalidated as explicit HTTPS links.
-                color = PALETTE[highlight or ENTITY_LINK_COLOR_ROLES.get(role, "TEXT_SOFT")]
-                result.append(
-                    f'<a href="{html.escape(href, quote=True)}" '
-                    f'style="color:{color};text-decoration:underline;">'
-                    f'{html.escape(text)}</a>'
-                )
-                continue
             if role == "warning":
                 highlight = "DANGER_TEXT"
             if role == "plain" or highlight is not None:
