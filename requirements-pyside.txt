@@ -3,8 +3,12 @@
 # authenticated with the SHA-256 of the exact PyPI artifact used on Windows.
 # Install with: python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
 
-PySide6==6.12.0 \
-    --hash=sha256:31a8d2893f2f28ab483b1534dde0438f27af6e234593de30425cb4729052d8f8
+PySide6==6.12.1 \
+    --hash=sha256:104cc9277345d1006763d4402b689864c7713083ab1832e6a2073d86f676a252 \
+    --hash=sha256:16e83d63c1d859e028c0073459119afeed041fd37d6d3bd04915460e1bdfedc6 \
+    --hash=sha256:19ece99d33e4094434288013abaaa6ddd64ee1ad26eea30b5ee095e86086228c \
+    --hash=sha256:33a31cc9c329853bc9321426c2f35b9b659e53449368a9ffef6b6025414696e8 \
+    --hash=sha256:f118b4e8867da9213c8a802e32db86ffd4a282059d853f04729c43c78620add9
 PySide6_Addons==6.12.0 \
     --hash=sha256:98d8d62010da6605344cee83e5c96fb846170a1f2d924523f10f5d92078b02b0
 PySide6_Essentials==6.12.0 \
