@@ -10,7 +10,6 @@ C = run_path(str(ENGINE / "compiler-bilan-parcours.py"))
 R = run_path(str(ENGINE / "compiler-variantes-classe.py"))
 RUSH = run_path(str(ENGINE / "rush-rentable.py"))
 OPT = run_path(str(ENGINE / "optimiser.py"))
-TRANSPORT = run_path(str(ENGINE / "compiler-raccourcis-atlas.py"))
 DUNGEON = run_path(str(ENGINE / "compiler-passages-combats.py"))
 CARDINAL = run_path(str(ENGINE / "optimiser-segments-cartes.py"))["optimize"]
 ACTIONS = run_path(str(ENGINE / "optimiser-actions-quetes.py"))
@@ -577,66 +576,6 @@ class ReferenceOrderTests(unittest.TestCase):
                     self.assertLess(ids.index(30),ids.index(20))
                     self.assertEqual(ids,[r["quete"] for r in run(alternate)["etapes"]])
                     self.assertEqual(next(r for r in p["etapes"] if r["quete"]==20)["ordre_avant"],[])
-
-
-class RouteTransportTests(unittest.TestCase):
-    def fixture(self):
-        from copy import deepcopy
-        native={"mapsinformation":{m:dict(posX=x,posY=y,worldMap=1)
-                                    for m,x,y in [(1,0,0),(2,10,0),(3,1,0),(4,1,1),(5,0,0)]}}
-        known={"zaaps":{m:dict(nom=f"Zaap {m}",position=[native["mapsinformation"][m]["posX"],
-                       native["mapsinformation"][m]["posY"]],monde=1) for m in (1,2,4,5)}}
-        geo={"quêtes":{q:dict(journal_relié=True,départ_unique=True,
-                            départs=[dict(carte=a,pnj=11)],phases=[
-                            dict(actions=[dict(genre="dialogue",lieu=dict(carte=b),pnj=11)])])
-                            for q,a,b in ((10,1,2),(20,3,4))}}
-        plan={"etapes":[dict(quete=q,actions_locales=["Prise","Rendu"],
-                             succes_donjons=[dict(id=q,avant=1)]) for q in (10,20)]}
-        endpoints=lambda n,q:((1,11),(2,11)) if q==10 else ((3,11),(4,11))
-        links={1:[{"destination":3}],4:[{"destination":3}],5:[{"destination":3}]}
-        return links,known,plan,native,geo,endpoints
-
-    def test_only_earlier_exact_map_zaaps_and_directed_walk(self):
-        args=self.fixture()
-        report=TRANSPORT["route_transport_hints"](*args)
-        self.assertEqual([x["carte"] for x in report["premiers_passages"]],[1,2,4])
-        jump,=report["liaisons_conditionnelles"]
-        self.assertEqual((jump["zaap_départ"],jump["zaap_arrivée"]),(2,1))
-        self.assertEqual(jump["marche_après"],[1,3])
-        self.assertEqual(jump["marche_minimum_évitée_si_saut_disponible"],8)
-        self.assertTrue(jump["menu_et_tarif_à_confirmer"])
-        self.assertTrue(report["état_du_personnage_non_lu"])
-        # Reverse-only walking and unvisited same-coordinate alternatives fail.
-        args=list(args)
-        args[0]={3:[{"destination":1}],4:[{"destination":3}],5:[{"destination":3}]}
-        self.assertEqual(TRANSPORT["route_transport_hints"](*args)["liaisons_conditionnelles"],[])
-
-    def test_uncertain_return_or_class_branch_cannot_create_jump(self):
-        args=self.fixture()
-        args[4]["quêtes"][10]["phases"][0]["actions"][0]["genre"]="discover"
-        r=TRANSPORT["route_transport_hints"](*args)
-        self.assertEqual(r["liaisons_conditionnelles"],[])
-        self.assertNotIn(2,[x["carte"] for x in r["premiers_passages"]])
-        args=self.fixture()
-        args[2]["etapes"][0]["conditions_a_verifier"]=["PG=21"]
-        self.assertEqual(TRANSPORT["route_transport_hints"](*args)["liaisons_conditionnelles"],[])
-
-    def test_projection_preserves_anchors_and_original_actions_and_is_idempotent(self):
-        from copy import deepcopy
-        args=self.fixture()
-        plan=args[2]
-        before=deepcopy(plan)
-        report=TRANSPORT["route_transport_hints"](*args)
-        rows,counts=TRANSPORT["project_transport_hints"](plan,report)
-        self.assertEqual(counts,{"posés":4})
-        self.assertEqual(plan,before)
-        self.assertEqual(rows[0]["actions_locales"][1:3],["Prise","Rendu"])
-        self.assertEqual(rows[0]["succes_donjons"][0]["avant"],2)
-        self.assertIn("Zaap 1",rows[0]["actions_locales"][-1])
-        self.assertEqual(TRANSPORT["project_transport_hints"]({"etapes":rows},report),(rows,{}))
-        plan["etapes"][0]["actions_locales"]=["action"]*850
-        _,counts=TRANSPORT["project_transport_hints"](plan,report)
-        self.assertEqual(counts["refusés_capacité"],3)
 
 
 if __name__=="__main__":

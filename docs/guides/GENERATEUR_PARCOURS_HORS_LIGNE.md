@@ -147,28 +147,10 @@ comptabilisées séparément. Avant chaque prise à seuil connu, le rapport
 indique le complément d'XP indicatif à prévoir dans ce scénario. Les
 conditions opaques ou divergentes ne sont pas déclarées accessibles.
 Une courbe absente ou incomplète donne `courbe_xp_non_recoupée`, sans estimation
-inventée. Ce calcul prépare la réorganisation future des paliers, mais
-ne change pas encore l'ordre des quêtes, ne calcule pas la vitesse réelle
-de montée en niveau et ne valide pas les conditions de jeu.
-
-### Transports sans détour imposé
-
-Les repères Zaap du client sont recoupés par carte exacte. Lorsqu'une prise
-ou un rendu admissible passe déjà sur cette carte, le premier passage
-propose de mémoriser le Zaap si disponible. Une liaison conditionnelle
-peut partir d'un rendu sur un Zaap vers un Zaap rencontré dans les fiches
-antérieures ou la même fiche, à condition que la marche restante soit
-documentée dans le bon sens et strictement inférieure à la borne
-cardinale de la marche sans saut. Aucune destination nouvelle, ouverture,
-tarif, vitesse ou disponibilité du joueur n'est supposée. Sans offre dans
-le menu, le parcours de référence reste applicable.
-
-`transports_sur_trajet` contient les repères et liaisons retenus, ainsi que
-les rappels effectivement affichés. Les conseils optionnels sont ajoutés
-après les audits de trajets natifs ; les actions originales, ancres de succès,
-quêtes et ordre sont conservés. Une carte aux mêmes coordonnées ou un
-Zaap prévu plus tard ne suffit pas. Le moteur ne lit ni n'écrit les
-données du personnage et ne déclenche aucun transport.
+inventée. Ce calcul reste un diagnostic : il ne change pas l'ordre des quêtes,
+ne calcule pas la vitesse réelle de montée en niveau et ne valide pas les
+conditions de jeu. Aucun rappel de mémorisation de Zaap ni conseil de
+transport facultatif n'est ajouté aux fiches générées.
 
 ## Utilisation
 

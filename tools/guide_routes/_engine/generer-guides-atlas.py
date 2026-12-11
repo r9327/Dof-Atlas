@@ -687,9 +687,8 @@ def build(atlas, stable, level=1, *, comparer=None):
     landmark_engine=runpy.run_path(str(ROOT / "compiler-raccourcis-atlas.py"))
     landmark_refs=reference_engine["load"](stable/"stable.manifest",targets=landmark_engine["KINDS"],
                                            folder=ROOT/"connaissance-transports-3.8.2.5")
-    # A mapped Zaap is not evidence that a player has unlocked it.
-    transport_reference=landmark_engine["compile_reference"](landmark_refs,knowledge["tables"],fr)
-    exterior_markers=transport_reference["zaaps"]
+    # Use these as independent street markers only; no shortcut or transport is suggested.
+    exterior_markers=landmark_engine["compile_reference"](landmark_refs,knowledge["tables"],fr)["zaaps"]
     knowledge["trajets_documentés_des_relais"]={}
     knowledge["remises_sans_carte_recoupées"]={}
     knowledge["dialogues_sans_carte_recoupés"]={}
@@ -765,7 +764,6 @@ def build(atlas, stable, level=1, *, comparer=None):
              | dict(écarts_de_checklist_non_expliqués=len(r["écarts_de_checklist_non_expliqués"]))
         for mode,r in final_check.items()}
     receipt["progressions_dofus_officielles"]=official_paths["stats"]
-    # Optional transport reminders must not influence the native endpoint audits.
     receipt["sources"]["ordre_de_référence"]=dict(
         guide=reference_guide.get("id"), provenance=reference_guide.get("generation_source"),
         statut=reference_guide.get("completeness_status"), quêtes_uniques=len(reference_order),
@@ -775,15 +773,6 @@ def build(atlas, stable, level=1, *, comparer=None):
         stats=opt["reference_stats"](plan["etapes"],reference_order)
         plan["comparaison_ordre_de_référence"]=stats
         receipt["profils"][mode]["comparaison_ordre_de_référence"]=stats
-        transport=landmark_engine["route_transport_hints"](
-            transit["sorties"] if transit else {},transport_reference,plan,d,geographic,departure_and_return)
-        plan["etapes"],transport["rappels_affichés"]=landmark_engine["project_transport_hints"](plan,transport)
-        plan["transports_sur_trajet"]=transport
-        receipt["profils"][mode]["transports_sur_trajet"]={
-            "premiers_passages":len(transport["premiers_passages"]),
-            "liaisons_conditionnelles":len(transport["liaisons_conditionnelles"]),
-            "rappels_affichés":transport["rappels_affichés"],
-            "état_du_personnage_non_lu":True,"temps_mesuré":False}
     return plans, receipt, knowledge
 
 
