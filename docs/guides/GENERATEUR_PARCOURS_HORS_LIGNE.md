@@ -26,6 +26,40 @@ sans attribuer un gain universel à une branche de classe, même composée.
 Un résultat inconnu n'est pas une récompense nulle. Ces contrôles ne prouvent
 ni la vitesse de montée en niveau, ni un optimum global.
 
+## Ordonnancement réel et comparaison des stratégies
+
+La cible n'est pas un classement de quêtes : c'est un parcours d'actions
+réalisables au bon moment (prise, objectif, collecte, combat, rendu, transport).
+Ultime cherche à mutualiser les succès ; Rush conserve la priorité aux niveaux.
+Les repères conditionnels ne doivent pas être confondus avec une permutation
+réellement appliquée au parcours.
+
+Le moteur de marche cardinale réexamine les fenêtres précédentes après une
+amélioration, avec au plus quatre balayages et arrêt dès un balayage sans gain.
+Chaque permutation doit réduire strictement le coût documenté par rapport à
+l'ancienne borne inférieure, à niveaux, prérequis, fiches protégées et périmètre
+identiques. Une liaison inconnue reste bloquante. Les permutations effectivement
+appliquées figurent dans `permutations_prouvées_par_cartes`. La limite de quatre
+balayages borne le coût de génération ; elle n'implique pas un optimum global.
+
+Sur un graphe synthétique à huit fiches, le parcours de départ exige 16
+transitions cardinales, un balayage 14, et les balayages répétés 10. C'est un
+test du moteur, pas une mesure de temps ni un résultat sur DOFUS.
+
+### Références externes pour les futurs recoupements
+
+Comparer les stratégies des parcours complets de [Ganymède](https://ganymede-app.com/about),
+[Skyzio](https://doflinks.fr/site/13-skyzio-guide-de-progression),
+[Frakkasu](https://frakkasu.notion.site/guide-de-rush),
+[Dofus pour les Noobs](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p1.html),
+[Guidactik](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
+et [DofusGuide Web](https://www.dofusguideweb.com/). Étudier en priorité les
+fenêtres de prise/rendu au PNJ, les objectifs compatibles actifs avant un
+combat ou donjon, la préparation des ressources, les accès et les paliers.
+Cette liste est une piste de comparaison, pas une attestation de lecture
+exhaustive, de conformité à la version du client, de droits de redistribution
+ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
+
 ## Utilisation
 
 Depuis la racine du dépôt, avec Python 3.13 :

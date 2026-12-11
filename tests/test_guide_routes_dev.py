@@ -9,6 +9,7 @@ from tools.guide_routes.__main__ import ENGINE, staging
 C = run_path(str(ENGINE / "compiler-bilan-parcours.py"))
 R = run_path(str(ENGINE / "compiler-variantes-classe.py"))
 RUSH = run_path(str(ENGINE / "rush-rentable.py"))
+CARDINAL = run_path(str(ENGINE / "optimiser-segments-cartes.py"))["optimize"]
 PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choices"]
 
 
@@ -95,6 +96,91 @@ class GuideRoutesDevTests(unittest.TestCase):
         self.assertEqual(markers(a=dict(achievement, rewardIds=[101, 102]),
                          rewards={101: reward, 102: dict(reward, id=102, kamasRatio=0)}),
                          {2: [(20, True, False)]})
+
+
+class CardinalOrderingTests(unittest.TestCase):
+    """Independent synthetic walking graph; no real client files needed."""
+
+    def fixture(self):
+        from collections import deque, namedtuple
+
+        place = namedtuple("Place", "map_id world x y")
+        stop = namedtuple("Stop", "take turn_in")
+        positions = [(4, 1), (0, 9), (4, 6), (6, 8), (5, 2), (3, 4), (7, 0), (3, 9)]
+        ids = list(range(1, len(positions) + 1))
+        profile = {"etapes": [{"quete": q} for q in ids]}
+        stops = {q: stop(place(x + 1, 1, x, 0), place(y + 1, 1, y, 0))
+                 for q, (x, y) in zip(ids, positions)}
+        bands = dict.fromkeys(ids, 1)
+        deps = {q: set() for q in ids}
+        holds = {}
+        links = {m: [n for n in (m - 1, m + 1) if 1 <= n <= 10]
+                 for m in range(1, 11)}
+
+        def traverse(graph, start):
+            parents = {start: None}
+            pending = deque([start])
+            while pending:
+                current = pending.popleft()
+                for target in graph.get(current, ()):
+                    if target not in parents:
+                        parents[target] = current
+                        pending.append(target)
+            return parents
+
+        def violations(route, dependencies):
+            rank = {q: i for i, q in enumerate(route)}
+            return sorted((p, q) for q, parents in dependencies.items()
+                          for p in parents if rank[p] >= rank[q])
+
+        def cost(a, b):
+            return abs(a.x - b.x)
+
+        def total(plan):
+            route = [r["quete"] for r in plan["etapes"]]
+            return sum(cost(stops[a].turn_in, stops[b].take) for a, b in zip(route, route[1:]))
+
+        def reindex(plan):
+            plan["ordre_reindexe"] = [r["quete"] for r in plan["etapes"]]
+
+        legacy = dict(constraints=lambda *args, **kw: (stops, bands, deps, holds, violations(ids, deps)),
+                      cost=cost, violations=violations, reindex=reindex)
+        return profile, links, legacy, traverse, total, bands, deps, holds
+
+    def test_multiple_sweeps_find_new_earlier_window_without_changing_original(self):
+        p, graph, legacy, traverse, cost, *_ = self.fixture()
+        for mode in ("succes", "dofus"):
+            with self.subTest(profile=mode):
+                p["profil"] = mode
+                new, moves = CARDINAL(p, None, None, graph, legacy, traverse, maximum=3)
+                self.assertEqual(cost(p), 16)
+                self.assertEqual(cost(new), 10)
+                self.assertEqual(new["ordre_reindexe"], [1, 2, 5, 6, 3, 4, 7, 8])
+                self.assertEqual([r["quete"] for r in p["etapes"]], list(range(1, 9)))
+                self.assertNotIn("ordre_reindexe", p)
+                self.assertEqual(len(moves), 2)
+                self.assertTrue(all(m["nouveau_chemin_documenté"] < m["ancien_minimum_cardinal"]
+                                    for m in moves))
+                again, extra = CARDINAL(new, None, None, graph, legacy, traverse, maximum=3)
+                self.assertEqual(again, new)
+                self.assertEqual(extra, [])
+
+    def test_cardinal_sweeps_preserve_dependencies_level_and_protected_cards(self):
+        p, graph, legacy, traverse, _, bands, deps, holds = self.fixture()
+        deps[5].add(3)
+        bands[2] = 2
+        holds[4] = "fenêtre protégée"
+        new, _ = CARDINAL(p, None, None, graph, legacy, traverse, maximum=3)
+        order = [r["quete"] for r in new["etapes"]]
+        self.assertEqual(sorted(order), list(range(1, 9)))
+        self.assertEqual((order[0], order[1], order[3], order[-1]), (1, 2, 4, 8))
+        self.assertLess(order.index(3), order.index(5))
+
+    def test_missing_cardinal_links_never_authorize_permutation(self):
+        p, _, legacy, traverse, _, *_ = self.fixture()
+        new, moves = CARDINAL(p, None, None, {}, legacy, traverse, maximum=3)
+        self.assertEqual(new, p)
+        self.assertEqual(moves, [])
 
 
 if __name__=="__main__":

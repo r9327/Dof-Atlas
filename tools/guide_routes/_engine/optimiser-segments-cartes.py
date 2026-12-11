@@ -49,40 +49,48 @@ def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verifie
         return tuple(sum(pair[i] for pair in checked) for i in range(2))
 
     changed=[]
-    for i in range(1,len(result)-2):
-        if pinned(result[i]):
-            continue
-        band=bands[result[i]]
-        end=i+1
-        while end<min(i+maximum,len(result)-1) and not pinned(result[end]) and bands[result[end]]==band:
-            end+=1
-        for j in range(end,i+1,-1):
-            old=result[i:j]
-            enter,exit_=result[i-1],result[j]
-            prev=segment([enter,*old,exit_])
-            if prev is None:
+    # Later permutations can unlock a better earlier window. Repeat a bounded
+    # number of sweeps, stopping at the first one without a strict improvement.
+    # Each accepted move reduces the lower bound on cardinal walking; the
+    # bound also keeps the added offline search cost predictable.
+    for _ in range(4):
+        previous_count = len(changed)
+        for i in range(1,len(result)-2):
+            if pinned(result[i]):
                 continue
-            old_bound,old_known=prev
-            if old_bound<=0:
-                continue
-            candidates=[]
-            for new in permutations(old):
-                if list(new)==old:
+            band=bands[result[i]]
+            end=i+1
+            while end<min(i+maximum,len(result)-1) and not pinned(result[end]) and bands[result[end]]==band:
+                end+=1
+            for j in range(end,i+1,-1):
+                old=result[i:j]
+                enter,exit_=result[i-1],result[j]
+                prev=segment([enter,*old,exit_])
+                if prev is None:
                     continue
-                rank={q:n for n,q in enumerate(new)}
-                if any(rank[p]>=rank[q] for q in new for p in deps[q] if p in rank):
+                old_bound,old_known=prev
+                if old_bound<=0:
                     continue
-                cost=segment([enter,*new,exit_])
-                if cost is not None and cost[1]<old_bound:
-                    drift=sum(abs(n-old.index(q)) for n,q in enumerate(new))
-                    candidates.append((cost[1],drift,new))
-            if candidates:
-                count,_,new=min(candidates)
-                result[i:j]=new
-                changed.append(dict(avant=old,après=list(new),entrée=enter,sortie=exit_,
-                                    ancien_minimum_cardinal=old_bound,ancien_chemin_documenté=old_known,
-                                    nouveau_chemin_documenté=count))
-                break
+                candidates=[]
+                for new in permutations(old):
+                    if list(new)==old:
+                        continue
+                    rank={q:n for n,q in enumerate(new)}
+                    if any(rank[p]>=rank[q] for q in new for p in deps[q] if p in rank):
+                        continue
+                    cost=segment([enter,*new,exit_])
+                    if cost is not None and cost[1]<old_bound:
+                        drift=sum(abs(n-old.index(q)) for n,q in enumerate(new))
+                        candidates.append((cost[1],drift,new))
+                if candidates:
+                    count,_,new=min(candidates)
+                    result[i:j]=new
+                    changed.append(dict(avant=old,après=list(new),entrée=enter,sortie=exit_,
+                                        ancien_minimum_cardinal=old_bound,ancien_chemin_documenté=old_known,
+                                        nouveau_chemin_documenté=count))
+                    break
+        if len(changed) == previous_count:
+            break
 
     if legacy["violations"](result,deps)!=issues:
         raise ValueError("La permutation des cartes a cassé un prérequis")
