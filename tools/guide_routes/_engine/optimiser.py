@@ -86,6 +86,66 @@ def refs_sur_trajet(root, order):
     return len(sources)
 
 
+def reference_order(guide, quests):
+    """Use unique mandatory occurrences of an existing local full guide.
+
+    The reference is partial and editorial, never a native quest dependency.
+    An ambiguous, optional or seasonal occurrence does not establish order.
+    """
+    if guide.get("id") != "guide_complet" or not guide.get("generation_source"):
+        return {}
+    from collections import Counter
+
+    steps = [s for section in guide["sections"] for s in section["steps"]
+             if s["type"] == "quest"]
+    counts = Counter(quest_id(s) for s in steps)
+    return {q: i for i, s in enumerate(steps, 1) if mandatory(s)
+            and counts[q := quest_id(s)] == 1 and not event_quest(q, quests)}
+
+
+def reference_priorities(reference, selected, edges):
+    """Bring required predecessors forward with their earliest referenced goal."""
+    priorities = {}
+    for q in sorted(selected & reference.keys(), key=reference.__getitem__):
+        pending = [q]
+        while pending:
+            current = pending.pop()
+            if current in priorities:
+                continue
+            priorities[current] = reference[q]
+            pending.extend(p for p in edges.get(current, ()) if p in selected and p not in priorities)
+    return priorities
+
+
+def reference_guard_edges(order, edges, reference):
+    """Preserve the constructed reference subsequence in proxy-only moves.
+
+    These edges are not written into the quest cards. A later geographically
+    proven permutation can still improve this editorial starting order.
+    """
+    guarded = {q: set(parents) for q, parents in edges.items()}
+    for card in order:
+        guarded.setdefault(card["quete"], set())
+    sequence = [r["quete"] for r in order if r["quete"] in reference]
+    for a, b in zip(sequence, sequence[1:]):
+        guarded[b].add(a)
+    return guarded
+
+
+def reference_stats(order, reference):
+    """Measure deviations from the same reference footprint, not certification."""
+    from bisect import bisect_right, insort
+
+    seen = []
+    inversions = 0
+    for card in order:
+        if (rank := reference.get(card["quete"])) is not None:
+            inversions += len(seen) - bisect_right(seen, rank)
+            insort(seen, rank)
+    return dict(fiches_référencées=len(seen), fiches_hors_référence=len(order)-len(seen),
+                paires_comparables=len(seen)*(len(seen)-1)//2, inversions=inversions)
+
+
 def route_score(order):
     # Compare identical known zones even when unknown steps are placed between
     # them. Missing data can never conceal a recorded change of zone.
@@ -103,9 +163,9 @@ def improve(order, edges, start_level, mode):
     def band(s):
         lvl = s["niveau_indicatif"]
         return None if lvl is None else 0 if lvl <= start_level else 1 + (lvl-1)//10
-    # Break route-cost ties by advancing good XP opportunities in Rush
-    # and shared objectives in Aventure. These are proxies.
-    weight=(lambda r:(r["xp_source"] or 0)//max(r["objectifs_documentes"] or 1,1)) if mode=="dofus" else (lambda r:len(r["guides"]))
+    # Keep Rush independent of character XP, wisdom and account multipliers.
+    # Shared objectives still break equal-distance ties for the success profile.
+    weight=(lambda r:0) if mode=="dofus" else (lambda r:len(r["guides"]))
     weights={r["quete"]:weight(r) for r in order}
     def local_zones(a,b,region):
         zones=[]
@@ -354,7 +414,7 @@ def joint_visits(order, parents, start_level, *, maximum=8):
 
 
 
-def generate(guides, quests, hints, mode, start_level, completed=(), baseline=False, strategy=0, canon=None, *, direct_rewards=None):
+def generate(guides, quests, hints, mode, start_level, completed=(), baseline=False, strategy=0, canon=None, *, direct_rewards=None, reference=None):
     canon = canon or {}
     selected, edges, goals, groups, unknown, event_quests, event_dependent = collect(guides,mode,quests,canon,direct_rewards=direct_rewards)
     completed = set(completed)
@@ -398,6 +458,8 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
         for q in selected-starter:
             # Editorial chapter boundary for a fresh character, not a game lock.
             scheduling_edges[q].add(2004)
+    reference = reference or {}
+    priorities = reference_priorities(reference, selected, scheduling_edges)
     order = []
     done = selected & completed
     last = {}
@@ -430,8 +492,6 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
                     if same and last.get("depart") and m["depart"] else 999)
             share = len(groups[q])
             impacted = len(dependents[q] & todo)
-            xp = m["xp_source"]
-            work = max(m["objectifs_documentes"] or 1, 1)
             if baseline:
                 return (m["niveau_indicatif"] or 201,q)
             choice = (
@@ -440,10 +500,12 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
                 (-(m["zone"] is not None), -by_zone[m["zone"]]),
                 (m["zone"] is not None, -by_zone[m["zone"]]),
             )[strategy%4]
+            source_priority = priorities.get(q, float("inf"))
             if mode == "dofus":
-                return (-int(same), *choice, -int(share >= 2), -impacted, dist,
-                        xp is None, -(xp or 0)/work, m["niveau_indicatif"] or 201, q)
-            return (-int(same), *choice, -share, -impacted, dist, m["niveau_indicatif"] or 201, q)
+                return (source_priority, -int(same), *choice, -int(share >= 2), -impacted, dist,
+                        m["niveau_indicatif"] or 201, q)
+            return (source_priority, -int(same), *choice, -share, -impacted, dist,
+                    m["niveau_indicatif"] or 201, q)
         q = min(pool,key=key)
         m = meta[q]
         order.append(dict(quete=q, **m, guides=sorted(groups[q]), prerequis=sorted(edges[q]),
@@ -462,9 +524,10 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
             last=m
     before_relocation = route_score(order)
     if not baseline:
-        order,_ = improve(order,scheduling_edges,start_level,mode)
+        proxy_edges = reference_guard_edges(order,scheduling_edges,reference)
+        order,_ = improve(order,proxy_edges,start_level,mode)
         if strategy>=4:
-            order=joint_visits(order,scheduling_edges,start_level)
+            order=joint_visits(order,proxy_edges,start_level)
     position = {step["quete"]: index for index,step in enumerate(order,1)}
     for goal in goals.values():
         required = set(goal["quetes"]) - completed

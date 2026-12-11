@@ -186,3 +186,138 @@ def potential_transfers(links, known, profiles, native, endpoints):
         result[mode]=sorted(rows,key=lambda r:(r["marche_avec_saut_simulé"]-r["minimum_cardinal"],
                                               r["quête_précédente"],r["quête_suivante"]))
     return result
+
+
+
+def route_transport_hints(links, known, plan, native, geographic, endpoints):
+    """Prepare exact-map Zaaps already on the itinerary, without player state."""
+    from functools import lru_cache
+
+    nodes = known["zaaps"]
+    maps = native["mapsinformation"]
+    geo = geographic["quêtes"]
+    cards = plan["etapes"]
+    if len({r["quete"] for r in cards}) != len(cards):
+        raise ValueError("Quête dupliquée dans le parcours transport")
+    visits, suggestions = {}, []
+    blocked = ("bloc_actif", "pause_de_journal", "enchaînement_mécanisme",
+               "choix_branche_terminer", "conditions_a_verifier", "a_verifier")
+
+    def stops(card):
+        q = card["quete"]
+        fact = geo.get(q, {})
+        if (any(card.get(k) for k in blocked) or not fact.get("journal_relié")
+                or not fact.get("départ_unique") or fact.get("événement") or fact.get("répétable")):
+            return None, None
+        take, finish = endpoints(native, q)
+        start = fact.get("départs", ())
+        if (len(start) != 1 or not take or (start[0]["carte"], start[0]["pnj"]) != take):
+            take = None
+        phases = fact.get("phases", ())
+        last = phases[-1]["actions"] if phases else ()
+        if (len(last) != 1 or last[0].get("genre") != "dialogue" or not last[0].get("lieu")
+                or not finish or (last[0]["lieu"]["carte"], last[0].get("pnj")) != finish):
+            finish = None
+        return (take[0] if take else None, finish[0] if finish else None)
+
+    @lru_cache(maxsize=128)
+    def incoming(finish):
+        return reachable(links, finish, reverse=True)
+
+    def coordinates(mid):
+        row = maps.get(mid, {})
+        x, y, world = (row.get(k) for k in ("posX", "posY", "worldMap"))
+        if all(type(v) is int for v in (x,y,world)) and world > 0 and abs(x) <= 1000 and abs(y) <= 1000:
+            return x,y,world
+        return None
+
+    def remember(mid, card, index, phase):
+        marker = nodes.get(mid)
+        pos = coordinates(mid)
+        if marker and pos and marker.get("position") == list(pos[:2]) and marker.get("monde") == pos[2] and mid not in visits:
+            visits[mid] = dict(carte=mid, quête=card["quete"], fiche=index, phase=phase,
+                               position=marker["position"], nom=marker["nom"],
+                               rappel="Si ce Zaap est disponible, mémorise-le pendant ce passage, sans détour.",
+                               déblocage_non_déduit=True)
+
+    anchors = [stops(card) for card in cards]
+    for i, card in enumerate(cards,1):
+        take, finish = anchors[i-1]
+        remember(take,card,i,"prise")
+        remember(finish,card,i,"rendu")
+        if finish not in visits or i >= len(cards):
+            continue
+        target = anchors[i][0]
+        origin, dest = coordinates(finish),coordinates(target)
+        if not origin or not dest or origin[2] != dest[2] or finish == target:
+            continue
+        bound = max(1,abs(origin[0]-dest[0])+abs(origin[1]-dest[1]))
+        parents, costs = incoming(target)
+        options = [(costs[mid],mid) for mid in visits if mid != finish and mid in costs
+                   and nodes[mid]["monde"] == origin[2] and costs[mid] < bound]
+        if not options:
+            continue
+        walk, arrival = min(options)
+        suggestions.append(dict(après_fiche=i, avant_fiche=i+1,
+                                quête_précédente=card["quete"], quête_suivante=cards[i]["quete"],
+                                zaap_départ=finish, zaap_arrivée=arrival,
+                                repère_arrivée=visits[arrival],
+                                marche_après=chain(parents,arrival), transitions_à_pied=walk,
+                                minimum_cardinal_sans_saut=bound,
+                                marche_minimum_évitée_si_saut_disponible=bound-walk,
+                                rappel="Si le Zaap de destination figure dans ton menu et que son tarif te convient, utilise-le. Sinon, conserve le trajet normal.",
+                                menu_et_tarif_à_confirmer=True, temps_non_mesuré=True))
+    return dict(premiers_passages=list(visits.values()), liaisons_conditionnelles=suggestions,
+                ordre_modifié=False, état_du_personnage_non_lu=True, temps_mesuré=False)
+
+
+
+def project_transport_hints(plan, report):
+    """Make optional route advice visible without changing quest/success anchors."""
+    from copy import deepcopy
+
+    rows = deepcopy(plan["etapes"])
+    pending = defaultdict(list)
+    for visit in report["premiers_passages"]:
+        i = visit["fiche"]-1
+        card = rows[i]
+        if card["quete"] != visit["quête"]:
+            raise ValueError("Repère transport hors fiche")
+        at = 0 if visit["phase"] == "prise" else len(card["actions_locales"])
+        x,y = visit["position"]
+        text = (f"Transport au passage · Si tu es sur la carte du Zaap {visit['nom']} [{x}, {y}], "
+                "mémorise-le s’il est disponible. Ne fais aucun détour pour ce rappel.")
+        pending[i].append((at,text))
+    for jump in report["liaisons_conditionnelles"]:
+        i = jump["après_fiche"]-1
+        card = rows[i]
+        if card["quete"] != jump["quête_précédente"] or rows[i+1]["quete"] != jump["quête_suivante"]:
+            raise ValueError("Liaison transport hors parcours")
+        arrival = jump["repère_arrivée"]
+        x,y = arrival["position"]
+        text = (f"Transport au passage · Si tu es encore sur la carte du Zaap du rendu et que "
+                f"« {arrival['nom']} » [{x}, {y}] est disponible dans ton menu, utilise ce Zaap "
+                "si le tarif te convient, puis poursuis vers la prochaine fiche. Sinon, garde le trajet prévu.")
+        pending[i].append((len(card["actions_locales"]),text))
+    counts = Counter()
+    for i, proposals in pending.items():
+        card = rows[i]
+        lines = card["actions_locales"]
+        # Stable insertion at the same anchor: activation before departure.
+        additions = defaultdict(list)
+        for at, text in proposals:
+            if text in lines or text in additions[at]:
+                continue
+            if len(text) > 1000 or len(lines) + sum(map(len,additions.values())) >= 850:
+                counts["refusés_capacité"] += 1
+                continue
+            additions[at].append(text)
+        for at, texts in sorted(additions.items(),reverse=True):
+            if not texts:
+                continue
+            lines[at:at] = texts
+            for marker in card.get("succes_donjons",()):
+                if marker["avant"] >= at:
+                    marker["avant"] += len(texts)
+            counts["posés"] += len(texts)
+    return rows, dict(counts)

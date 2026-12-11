@@ -13,7 +13,10 @@ prouve ni le trajet le plus court, ni l'accès serveur.
 
 ## Objectifs distincts et récompenses Rush
 
-Ultime vise les succès ; Rush Dofus vise les niveaux et l'XP. Les bénéfices
+Ultime vise les succès ; Rush Dofus vise la progression vers les Dofus et
+les niveaux. La sagesse, les multiplicateurs d'XP et les bonus du personnage
+varient : aucun montant XP ne départage les quêtes dans le moteur d'ordre.
+Le budget XP est un diagnostic facultatif, jamais un verrou. Les bénéfices
 sur un trajet déjà prévu sont facultatifs : ils ne justifient pas un retour
 ou un donjon supplémentaire à eux seuls.
 
@@ -45,6 +48,29 @@ balayages borne le coût de génération ; elle n'implique pas un optimum global
 Sur un graphe synthétique à huit fiches, le parcours de départ exige 16
 transitions cardinales, un balayage 14, et les balayages répétés 10. C'est un
 test du moteur, pas une mesure de temps ni un résultat sur DOFUS.
+
+### Trame de progression de référence
+
+Le générateur principal utilise le `guide_complet.json` local, dont la
+provenance actuelle est `atlas_quests+dpln_full_success_optimized_2026-08-17`.
+Ce catalogue est partiel : il fournit une référence éditoriale d'ordre,
+pas une preuve que son parcours est optimal ou à jour en jeu. Seules les
+occurrences obligatoires uniques non événementielles sont retenues ;
+les quêtes sélectionnées de chaque profil et leurs prérequis restent ceux
+des catalogues spécialisés et du client. Une quête hors de cette référence
+n'est ni supprimée ni ajoutée à cause de cette comparaison.
+
+Parmi les quêtes prêtes dans les fenêtres de niveau existantes, l'ordre
+de référence précède le score de zone ; les prérequis sont avancés avec
+le premier objectif qui en dépend. Les réordonnancements de zones seuls
+conservent la sous-séquence construite des quêtes référencées. Les
+permutations ultérieures sur preuve cardinale restent possibles sous
+leurs contrôles existants. Cette préférence n'est jamais écrite comme
+prérequis du jeu. Le choix des variantes compare d'abord les inversions
+de la référence commune, puis les changements de zone ; le rapport final
+`comparaison_ordre_de_référence` publie couverture et écarts, sans prétendre
+que les inversions restantes sont des erreurs. Aucun score d'XP ne choisit
+l'ordre, pour les deux profils.
 
 ### Références externes pour les futurs recoupements
 
@@ -109,7 +135,7 @@ borné est signalé. Les rappels de suite exigent toujours la confirmation du
 journal et conservent les actions originales. Aucun combat ni accès serveur
 n'est déclaré validé.
 
-### Budget de progression par niveau
+### Budget de progression par niveau (diagnostic facultatif)
 
 Chaque profil contient un `budget_xp_indicatif`, basé sur la courbe cumulative
 complète des niveaux 1 à 200 (fichier local autorisé `char_xp_mappings.json`)
@@ -124,6 +150,25 @@ Une courbe absente ou incomplète donne `courbe_xp_non_recoupée`, sans estimati
 inventée. Ce calcul prépare la réorganisation future des paliers, mais
 ne change pas encore l'ordre des quêtes, ne calcule pas la vitesse réelle
 de montée en niveau et ne valide pas les conditions de jeu.
+
+### Transports sans détour imposé
+
+Les repères Zaap du client sont recoupés par carte exacte. Lorsqu'une prise
+ou un rendu admissible passe déjà sur cette carte, le premier passage
+propose de mémoriser le Zaap si disponible. Une liaison conditionnelle
+peut partir d'un rendu sur un Zaap vers un Zaap rencontré dans les fiches
+antérieures ou la même fiche, à condition que la marche restante soit
+documentée dans le bon sens et strictement inférieure à la borne
+cardinale de la marche sans saut. Aucune destination nouvelle, ouverture,
+tarif, vitesse ou disponibilité du joueur n'est supposée. Sans offre dans
+le menu, le parcours de référence reste applicable.
+
+`transports_sur_trajet` contient les repères et liaisons retenus, ainsi que
+les rappels effectivement affichés. Les conseils optionnels sont ajoutés
+après les audits de trajets natifs ; les actions originales, ancres de succès,
+quêtes et ordre sont conservés. Une carte aux mêmes coordonnées ou un
+Zaap prévu plus tard ne suffit pas. Le moteur ne lit ni n'écrit les
+données du personnage et ne déclenche aucun transport.
 
 ## Utilisation
 

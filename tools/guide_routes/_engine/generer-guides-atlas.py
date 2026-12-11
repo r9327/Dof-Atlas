@@ -38,11 +38,16 @@ def clean_source_action(text):
     return text
 
 
-def initial(opt, atlas, guides, quests, hints, rules, mode, start, direct):
-    candidates = [opt["generate"](guides, quests, hints, mode, start, strategy=i, canon=rules, direct_rewards=direct)
+def initial(opt, atlas, guides, quests, hints, rules, mode, start, direct, reference=None):
+    reference=reference or {}
+    candidates = [opt["generate"](guides, quests, hints, mode, start, strategy=i, canon=rules,
+                                  direct_rewards=direct,reference=reference)
                   for i in range(8)]
-    def score(i):
+    reference_costs=[opt["reference_stats"](p["etapes"],reference)["inversions"] for p in candidates]
+    def zone_cost(i):
         return candidates[i]["couverture"]["changements_zone_proxy"]
+    def score(i):
+        return reference_costs[i],zone_cost(i)
     classic=min(range(4),key=score)
     # Strictly prefer the incumbent on a tie; order changes have a review cost.
     selected=min(range(len(candidates)),key=score)
@@ -50,9 +55,11 @@ def initial(opt, atlas, guides, quests, hints, rules, mode, start, direct):
     if footprint(candidates[selected])!=footprint(candidates[classic]):
         raise ValueError("Le choix du moteur ne doit pas changer la sélection de quêtes")
     p=candidates[selected]
-    p["changements_zone_variantes"]=[score(i) for i in range(len(candidates))]
+    p["changements_zone_variantes"]=[zone_cost(i) for i in range(len(candidates))]
     p["stratégies_de_sélection"] = dict(anciennes=4, avec_regroupement=4, ancienne_retenue=classic,
-                                      retenue=selected, coût_ancien=score(classic), coût_retenu=score(selected))
+                                      retenue=selected, coût_ancien=zone_cost(classic), coût_retenu=zone_cost(selected),
+                                      inversions_de_référence=reference_costs,
+                                      ordre_de_référence_prioritaire=bool(reference))
     p["nom"] = "Guide Ultime · aperçu" if mode == "succes" else "Rush Dofus · aperçu"
     p["couverture"]["guides_croises_sur_trajet"] = opt["refs_sur_trajet"](atlas, p["etapes"])
     p["avis_reperes"] = {}
@@ -120,6 +127,9 @@ def build(atlas, stable, level=1, *, comparer=None):
     audit = preview["_audit"]
     rules = {str(q): row for q, row in audit.extract_rules(atlas).items()}
     guides, quests, hints = opt["route_inputs"](atlas, None)
+    reference_path=atlas/"data/encyclopedia/guides/guide_complet.json"
+    reference_guide=opt["load"](reference_path) if reference_path.is_file() else {}
+    reference_order=opt["reference_order"](reference_guide,quests)
     if not guides or not hints:
         raise ValueError("Sources locales de l’extracteur absentes")
     index_game = runpy.run_path(str(ROOT / "indexer-connaissance-atlas.py"))
@@ -216,7 +226,7 @@ def build(atlas, stable, level=1, *, comparer=None):
     cav, dot, dot_native, family_proof = families["extract"](
         atlas, d, audit, achievements, objectives, preview["array_rows"],
         detected, discover["linked_dungeon_rewards"], sources, french, phases, phase_engine["opening_note"], fr)
-    plans = {mode: initial(opt, atlas, guides, quests, hints, rules, mode, level, direct) for mode in MODES}
+    plans = {mode: initial(opt, atlas, guides, quests, hints, rules, mode, level, direct,reference_order) for mode in MODES}
     adventure = plans["succes"]
     additions, coverage = extend["expansion"](adventure["etapes"], quests, rules, targets, {})
     adventure["etapes"] = extend["insert_route"](adventure["etapes"], additions)
@@ -677,8 +687,9 @@ def build(atlas, stable, level=1, *, comparer=None):
     landmark_engine=runpy.run_path(str(ROOT / "compiler-raccourcis-atlas.py"))
     landmark_refs=reference_engine["load"](stable/"stable.manifest",targets=landmark_engine["KINDS"],
                                            folder=ROOT/"connaissance-transports-3.8.2.5")
-    # Use these as independent street markers only; no shortcut or transport is suggested.
-    exterior_markers=landmark_engine["compile_reference"](landmark_refs,knowledge["tables"],fr)["zaaps"]
+    # A mapped Zaap is not evidence that a player has unlocked it.
+    transport_reference=landmark_engine["compile_reference"](landmark_refs,knowledge["tables"],fr)
+    exterior_markers=transport_reference["zaaps"]
     knowledge["trajets_documentés_des_relais"]={}
     knowledge["remises_sans_carte_recoupées"]={}
     knowledge["dialogues_sans_carte_recoupés"]={}
@@ -754,6 +765,25 @@ def build(atlas, stable, level=1, *, comparer=None):
              | dict(écarts_de_checklist_non_expliqués=len(r["écarts_de_checklist_non_expliqués"]))
         for mode,r in final_check.items()}
     receipt["progressions_dofus_officielles"]=official_paths["stats"]
+    # Optional transport reminders must not influence the native endpoint audits.
+    receipt["sources"]["ordre_de_référence"]=dict(
+        guide=reference_guide.get("id"), provenance=reference_guide.get("generation_source"),
+        statut=reference_guide.get("completeness_status"), quêtes_uniques=len(reference_order),
+        sha256=sha256(reference_path.read_bytes()).hexdigest() if reference_guide else None,
+        ordre_certifié=False)
+    for mode,plan in plans.items():
+        stats=opt["reference_stats"](plan["etapes"],reference_order)
+        plan["comparaison_ordre_de_référence"]=stats
+        receipt["profils"][mode]["comparaison_ordre_de_référence"]=stats
+        transport=landmark_engine["route_transport_hints"](
+            transit["sorties"] if transit else {},transport_reference,plan,d,geographic,departure_and_return)
+        plan["etapes"],transport["rappels_affichés"]=landmark_engine["project_transport_hints"](plan,transport)
+        plan["transports_sur_trajet"]=transport
+        receipt["profils"][mode]["transports_sur_trajet"]={
+            "premiers_passages":len(transport["premiers_passages"]),
+            "liaisons_conditionnelles":len(transport["liaisons_conditionnelles"]),
+            "rappels_affichés":transport["rappels_affichés"],
+            "état_du_personnage_non_lu":True,"temps_mesuré":False}
     return plans, receipt, knowledge
 
 
