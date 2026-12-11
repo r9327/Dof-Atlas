@@ -684,7 +684,16 @@ def build(atlas, stable, level=1, *, comparer=None):
     knowledge["dialogues_sans_carte_recoupés"]={}
     knowledge["dialogues_en_série_recoupés"]={}
     knowledge["adresses_de_pnj_distinctes"]={}
+    # Compute actual local action sequences before the late reminder pass.
+    # The editorial output retains these guarded alternatives; the canonical
+    # reader and its quest-completion semantics are unchanged.
     for mode,plan in plans.items():
+        local_blocks = native_actions["automatic_dialogue_blocks"](
+            plan, d, sources, geographic, fr, transit["sorties"] if transit else {},
+            paths["paths"], lambda q: catalogue["localized_journal"](journal[q]) if q in journal else [])
+        plan["blocs_actions_ordonnes"] = local_blocks["blocs"]
+        receipt["profils"][mode]["ordre_actions_individuelles"] = {
+            k:v for k,v in local_blocks.items() if k != "blocs"}
         proofs=passages["build"](d,sources,compiled,fights["candidats"],plan,discover["array"],fr)
         receipt["profils"][mode]["propositions_communes_vérifiées"]=proofs
         knowledge["passages_de_combat_documentés"][mode]=proofs["plans"]

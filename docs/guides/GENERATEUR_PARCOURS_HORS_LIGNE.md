@@ -60,6 +60,26 @@ Cette liste est une piste de comparaison, pas une attestation de lecture
 exhaustive, de conformité à la version du client, de droits de redistribution
 ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
 
+### Calcul automatique à l'échelle de l'action
+
+Le moteur existant `AdventureRouteEngine` est désormais appelé pendant la
+génération des deux profils sur des fenêtres contiguës de deux à trois quêtes
+de dialogue entièrement recoupées, sans condition complexe ni action de
+donjon. Il entrecroise les prises, dialogues et rendus, avec conservation du
+journal, des prérequis et des paliers. Un bloc n'est retenu que si son nouveau
+chemin cardinal documenté est strictement inférieur à la borne minimale
+de l'ancien, raccord de sortie compris. Les prérequis, le niveau de scénario
+et l'abonnement restent explicites ; aucun état réel du joueur n'est déduit.
+
+Les blocs disjoints `blocs_actions_ordonnes` des exports éditoriaux contiennent
+les actions dans leur ordre calculé, les haltes et une projection de lecture
+locale. Le rapport `ordre_actions_individuelles` distingue la couverture et
+le gain cardinal conditionnel. Le lecteur par fiches n'est pas modifié :
+ce sont des alternatives éditoriales non certifiées, pas encore le parcours
+de production. Les objectifs non localisés, les ressources, combats,
+conditions de classe et fenêtres complexes restent hors de ce premier calcul
+automatique ; leurs traitements spécialisés existants sont conservés.
+
 ## Utilisation
 
 Depuis la racine du dépôt, avec Python 3.13 :

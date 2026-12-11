@@ -10,6 +10,7 @@ C = run_path(str(ENGINE / "compiler-bilan-parcours.py"))
 R = run_path(str(ENGINE / "compiler-variantes-classe.py"))
 RUSH = run_path(str(ENGINE / "rush-rentable.py"))
 CARDINAL = run_path(str(ENGINE / "optimiser-segments-cartes.py"))["optimize"]
+ACTIONS = run_path(str(ENGINE / "optimiser-actions-quetes.py"))
 PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choices"]
 
 
@@ -181,6 +182,93 @@ class CardinalOrderingTests(unittest.TestCase):
         new, moves = CARDINAL(p, None, None, {}, legacy, traverse, maximum=3)
         self.assertEqual(new, p)
         self.assertEqual(moves, [])
+
+
+class AutomaticDialogueOrderTests(unittest.TestCase):
+    def fixture(self):
+        from collections import deque
+        from copy import deepcopy
+
+        qs = (101, 102)
+        quests = {q: dict(id=q, nameId=q, startCriterion="", startPosition=[dict(mapId=1, npcId=7)],
+                          stepIds=[q + 100]) for q in qs}
+        steps = {q + 100: dict(id=q + 100, questId=q, objectiveIds=[q + 200]) for q in qs}
+        objectives = {q + 200: dict(id=q + 200, stepId=q + 100, typeId=1, mapId=3,
+                                    parameters=dict(parameter0=8, numParams=1, dungeonOnly=0)) for q in qs}
+        data = dict(quests=quests, queststeps=steps, questobjectives=objectives,
+                    mapsinformation={i: dict(worldMap=1, posX=i-1, posY=0) for i in (1,2,3)},
+                    npcs={7: dict(nameId=7), 8: dict(nameId=8)},
+                    questobjectivetypes={1: dict(nameId=9)}, dungeons={})
+        baseline = deepcopy(dict(quests=quests, quest_steps=steps, quest_objectives=objectives))
+        geo = {"quêtes": {q: {"journal_relié": True, "départ_unique": True,
+                             "départs": [{"carte": 1, "pnj": 7}],
+                             "phases": [{"étape": q+100, "actions": [
+                                 {"objectif": q+200, "genre": "dialogue", "lieu": {"carte": 3}, "pnj": 8}]}]}
+                          for q in qs}}
+        fr = {"7": "Départ", "8": "Fin", "9": "Parlez à #1", "101": "Première", "102": "Seconde"}
+        source = ["Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié.",
+                  "[2, 0] · Parlez à Fin"]
+        plan = dict(niveau_depart=1, etapes=[dict(quete=q, nom=fr[str(q)], zone="Zone",
+                                                  actions_locales=list(source)) for q in qs])
+        graph = {1: [2], 2: [1,3], 3: [2]}
+
+        def walk(links, start):
+            parents = {start: None}
+            pending = deque([start])
+            while pending:
+                current = pending.popleft()
+                for target in links.get(current, ()):
+                    if target not in parents:
+                        parents[target] = current
+                        pending.append(target)
+            return parents
+
+        return plan, data, baseline, geo, fr, graph, walk, lambda q: list(source)
+
+    def test_interleave_two_pickups_and_turnins_using_actual_action_engine(self):
+        from copy import deepcopy
+
+        args = self.fixture()
+        before = deepcopy(args[0])
+        for mode in ("succes", "dofus"):
+            args[0]["profil"] = mode
+            report = ACTIONS["automatic_dialogue_blocks"](*args)
+            block, = report["blocs"]
+            self.assertEqual(block["actions"]["taches_retenues"],
+                             ["101:prise", "102:prise", "101:objectif:301", "102:objectif:302"])
+            self.assertEqual((block["ancien_minimum_cardinal"], block["nouveau_chemin_documenté"]), (6,2))
+            self.assertEqual(report["gain_cardinal_minimum"], 4)
+            self.assertEqual(report["fiches_couvertes"], 2)
+            self.assertTrue(block["lecture"])
+            self.assertEqual(args[0]["etapes"], before["etapes"])
+
+    def test_does_not_move_opaque_actions_or_cross_level_or_completion_gates(self):
+        for case in range(6):
+            args = list(self.fixture())
+            plan, data, baseline = args[:3]
+            if case == 0:
+                data["quests"][102]["startCriterion"] = baseline["quests"][102]["startCriterion"] = "PL>=10"
+            elif case == 1:
+                data["quests"][102]["startCriterion"] = baseline["quests"][102]["startCriterion"] = "Qf=101"
+            elif case == 2:
+                plan["etapes"][1]["pause_de_journal"] = 101
+            elif case == 3:
+                args[5] = {}
+            elif case == 4:
+                data["questobjectives"][302]["parameters"]["dungeonOnly"] = 1
+            else:
+                plan["etapes"][1]["actions_locales"].append("Action spéciale")
+            with self.subTest(case=case):
+                self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"], [])
+
+    def test_coordinate_prefixed_dialogue_must_match_native_location(self):
+        objective = {"id": 1, "stepId": 2, "typeId": 1}
+        details = {1: ("dialogue", "Parlez à Fin", None, {"nom_pnj": "Fin", "position": [2,0],
+                                                         "carte": 3, "pnj": 8})}
+        order = ACTIONS["chronological_dialogues"]
+        self.assertEqual(order([objective], details, ["[2, 0] · Parler à Fin"]), [objective])
+        with self.assertRaises(ValueError):
+            order([objective], details, ["[3, 0] · Parler à Fin"])
 
 
 if __name__=="__main__":

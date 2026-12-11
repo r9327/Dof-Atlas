@@ -150,10 +150,13 @@ def chronological_dialogues(objectives, details, prose):
     remaining=objectives[:]
     ordered=[]
     for line in prose:
-        if not re.match(r"^Parle(?:z)?\s+à\s",line,re.I):
+        cue = re.match(r"^(?:\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]\s*·\s*)?Parle(?:z|r)?\s+à\s", line, re.I)
+        if not cue:
             continue
-        actor=line.split(":",1)[0]
-        matches=[row for row in remaining if norm(details[row["id"]][3]["nom_pnj"]) in norm(actor)]
+        actor=line[cue.end():].split(":",1)[0]
+        xy=[int(cue[1]), int(cue[2])] if cue[1] is not None else None
+        matches=[row for row in remaining if norm(details[row["id"]][3]["nom_pnj"]) in norm(actor)
+                 and (xy is None or details[row["id"]][3]["position"]==xy)]
         anchors={(details[row["id"]][3]["carte"],details[row["id"]][3]["pnj"]) for row in matches}
         if len(anchors)>1:
             raise ValueError("Plusieurs interlocuteurs possibles sur une même action")
@@ -485,6 +488,175 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
                        "hard_runtime_gates":[],"manual_quest_ids":[],
                        "manual_runtime_metadata":{"source_step":{"actions":[]}}})
     return tuple(reader)
+
+
+def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
+                              journal_lines, *, maximum=3):
+    """Produce disjoint, guarded action itineraries using the existing planner.
+
+    This first automatic pass admits only fully corroborated, simple dialogue
+    journals. It neither changes quest-card order nor assumes player progress.
+    """
+    from functools import lru_cache
+
+    if not 2 <= maximum <= 3:
+        raise ValueError("Fenêtre d’actions hors limites (2–3)")
+    rows = plan["etapes"]
+    rank = {r["quete"]: i for i, r in enumerate(rows)}
+    if len(rank) != len(rows):
+        raise ValueError("Quête dupliquée dans le profil")
+    limits = Counter()
+    blocked = ("bloc_actif", "pause_de_journal", "enchaînement_mécanisme",
+               "préparation_de_succès", "choix_branche_terminer", "succes_donjons",
+               "a_verifier", "prerequis_textuels_a_relire")
+    dungeon_maps = {m for d in data["dungeons"].values()
+                    for m in (*d.get("mapIds", ()), d.get("entranceMapId"), d.get("exitMapId"))}
+    packed = {q for b in plan.get("blocs_de_récompense", ())
+              for q in (*b["ordre"], b["quête_repère"])}
+
+    def eligible(card):
+        q = card["quete"]
+        if q in packed or any(card.get(k) for k in blocked) or not card.get("zone"):
+            return None
+        raw = data["quests"].get(q, {})
+        old = baseline["quests"].get(q, {})
+        geo = geographic["quêtes"].get(q, {})
+        if (not raw or not old or raw.get("isEvent") or old.get("isEvent")
+                or raw.get("repeatType") or old.get("repeatType")
+                or any(raw.get(k) != old.get(k) for k in ("startCriterion", "startPosition", "stepIds"))
+                or not geo.get("journal_relié") or not geo.get("départ_unique")):
+            return None
+        expected = journal_lines(q)
+        lines = card["actions_locales"]
+        if not expected or len(lines) < len(expected) or lines[-len(expected):] != expected:
+            return None
+        if any(not line.startswith(("Zone :", "Départ déclaré :"))
+               for line in lines[:-len(expected)]):
+            return None
+        try:
+            parents, gate = condition(raw.get("startCriterion"))
+            parents |= set(card.get("prerequis", ())) | set(card.get("ordre_avant", ()))
+            for extra in card.get("conditions_a_verifier", ()):
+                refs, extra_gate = condition(extra)
+                if ((extra_gate.min_level or 0) > (gate.min_level or 0)
+                        or not extra_gate.required_flags <= gate.required_flags):
+                    return None
+                parents |= refs
+        except ValueError:
+            return None
+        if not parents <= rank.keys():
+            return None
+        start, = geo["départs"]
+        mids = [start["carte"]]
+        phases = geo["phases"]
+        if not 1 <= len(phases) <= 5 or [p["étape"] for p in phases] != raw.get("stepIds"):
+            return None
+        for phase in phases:
+            sid = phase["étape"]
+            step = data["queststeps"].get(sid, {})
+            prior = baseline["quest_steps"].get(sid, {})
+            actions = phase["actions"]
+            if (len(actions) != 1 or step.get("questId") != q or prior.get("questId") != q
+                    or step.get("objectiveIds") != prior.get("objectiveIds")):
+                return None
+            a, = actions
+            oid = a["objectif"]
+            obj = data["questobjectives"].get(oid, {})
+            if (step.get("objectiveIds") != [oid] or obj.get("stepId") != sid
+                    or obj != baseline["quest_objectives"].get(oid)
+                    or obj.get("typeId") not in (1, 9) or a.get("genre") != "dialogue"
+                    or not a.get("lieu") or not a.get("pnj")
+                    or obj.get("parameters", {}).get("dungeonOnly") != 0
+                    or obj.get("parameters", {}).get("numParams") != 1):
+                return None
+            mids.append(a["lieu"]["carte"])
+        places = [ENGINE["place"](data["mapsinformation"], m) for m in mids]
+        if (set(mids) & dungeon_maps or any(p is None or p.world <= 0 for p in places)
+                or len({p.world for p in places}) != 1):
+            return None
+        return parents, gate, set(mids), places[0].world
+
+    @lru_cache(maxsize=128)
+    def distances(mid):
+        found = {mid: 0}
+        for dest, parent in walk(links, mid).items():
+            if parent is not None:
+                found[dest] = found[parent] + 1
+        return found
+
+    @lru_cache(maxsize=4096)
+    def leg(a, b):
+        start, end = (ENGINE["place"](data["mapsinformation"], m) for m in (a, b))
+        bound = ENGINE["cost"](start, end)
+        if bound is None:
+            return None
+        actual = 0 if a == b else distances(a).get(b)
+        return (bound, actual) if actual is not None and actual >= bound else None
+
+    def measure(result, key):
+        mids = [result["origine"], *(result["actions_detail"][a]["carte"] for a in result[key]),
+                result["sortie_commune"]]
+        legs = [leg(a, b) for a, b in zip(mids, mids[1:])]
+        if any(v is None for v in legs):
+            return None
+        return tuple(sum(v[i] for v in legs) for i in range(2))
+
+    candidates = [eligible(card) for card in rows]
+    blocks = []
+    i = 0
+    while i < len(rows) - 1:
+        options = []
+        for size in range(2, min(maximum, len(rows) - i) + 1):
+            window = rows[i:i + size]
+            facts = candidates[i:i + size]
+            if any(f is None for f in facts):
+                break
+            if len({c["zone"] for c in window}) != 1 or len({f[3] for f in facts}) != 1:
+                break
+            parents = set().union(*(f[0] for f in facts))
+            if any(rank[p] >= i for p in parents):
+                limits["préalable_dans_ou_après_le_bloc"] += 1
+                continue
+            first_gate = facts[0][1]
+            level = max(plan["niveau_depart"], first_gate.min_level or 1)
+            if any((f[1].min_level or 1) > level or not f[1].required_flags <= first_gate.required_flags
+                   for f in facts):
+                limits["palier_ou_abonnement_non_acquis"] += 1
+                continue
+            if not any(a[2] & b[2] for n, a in enumerate(facts) for b in facts[n+1:]):
+                continue
+            ids = [r["quete"] for r in window]
+            limits["fenêtres_calculées"] += 1
+            try:
+                result = order_actions({**plan, "etapes": window}, ids, data, fr, level,
+                                       "abonné" in first_gate.required_flags, parents)
+            except ValueError:
+                limits["actions_non_simulables"] += 1
+                continue
+            if not result["gain_retenu"]:
+                continue
+            before, after = (measure(result, k) for k in ("taches_avant", "taches_retenues"))
+            if before is None or after is None or after[1] >= before[0]:
+                limits["gain_cardinal_non_démontré"] += 1
+                continue
+            gain = before[0] - after[1]
+            proposal = dict(premiere_fiche=i + 1, derniere_fiche=i + size, quêtes=ids,
+                            niveau_minimum_du_scénario=level, abonnement_requis="abonné" in first_gate.required_flags,
+                            prérequis_à_confirmer=sorted(parents), ancien_minimum_cardinal=before[0],
+                            ancien_chemin_documenté=before[1], nouveau_chemin_documenté=after[1],
+                            actions=result, lecture=list(review_cards(result)), accès_serveur_non_vérifié=True)
+            options.append((gain, size, proposal))
+        if options:
+            _, size, selected = max(options, key=lambda x: x[:2])
+            blocks.append(selected)
+            i += size
+        else:
+            i += 1
+    return dict(blocs=blocks, limites=dict(limits),
+                fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
+                actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
+                gain_cardinal_minimum=sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks),
+                lecteur_modifié=False, temps_mesuré=False)
 
 
 def main():
