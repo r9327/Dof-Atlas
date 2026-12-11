@@ -93,6 +93,38 @@ fenêtres complexes restent hors de ce calcul automatique ; leurs traitements
 spécialisés existants sont conservés. Le gain cardinal ne démontre ni
 l'accès serveur, ni l'optimum global tous transports confondus.
 
+### Mutualiser les visites de donjon
+
+Le regroupement de deux quêtes reste possible ; trois quêtes peuvent désormais
+partager un même combat si les trois preuves de paire concordent sur le boss,
+la carte, l'instance exacte, les clés, les prises et les prérequis.
+Les conditions de lancement complexes, objets spéciaux et modes de donjon
+différents ne sont pas assimilés. Un objectif demandant plusieurs exemplaires
+du boss est refusé faute de preuve de la composition du groupe.
+Les options concurrentes sont comparées après vérification des actions de
+sortie, des conditions de combat et de la capacité du lecteur. Jusqu'à douze
+quêtes par composante, la sélection maximise le nombre de combats potentiellement
+mutualisés, puis minimise l'écart de fiches. Au-delà, un choix déterministe
+borné est signalé. Les rappels de suite exigent toujours la confirmation du
+journal et conservent les actions originales. Aucun combat ni accès serveur
+n'est déclaré validé.
+
+### Budget de progression par niveau
+
+Chaque profil contient un `budget_xp_indicatif`, basé sur la courbe cumulative
+complète des niveaux 1 à 200 (fichier local autorisé `char_xp_mappings.json`)
+et les récompenses de quête Atlas recoupées entre les deux catalogues.
+Le budget commence au seuil du niveau initial, suppose les fiches précédentes
+terminées et n'inclut ni XP des combats, ni succès, multiplicateurs ou bonus.
+Les récompenses inconnues ne sont pas assimilées à zéro ; elles sont
+comptabilisées séparément. Avant chaque prise à seuil connu, le rapport
+indique le complément d'XP indicatif à prévoir dans ce scénario. Les
+conditions opaques ou divergentes ne sont pas déclarées accessibles.
+Une courbe absente ou incomplète donne `courbe_xp_non_recoupée`, sans estimation
+inventée. Ce calcul prépare la réorganisation future des paliers, mais
+ne change pas encore l'ordre des quêtes, ne calcule pas la vitesse réelle
+de montée en niveau et ne valide pas les conditions de jeu.
+
 ## Utilisation
 
 Depuis la racine du dépôt, avec Python 3.13 :

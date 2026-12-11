@@ -687,7 +687,13 @@ def build(atlas, stable, level=1, *, comparer=None):
     # Compute actual local action sequences before the late reminder pass.
     # The editorial output retains these guarded alternatives; the canonical
     # reader and its quest-completion semantics are unchanged.
+    xp_source=atlas/"data/cache/dofus_maps/raw/doduda_cli"
+    xp_table=rush["load_character_xp_table"](xp_source) if (xp_source/"char_xp_mappings.json").is_file() else {}
     for mode,plan in plans.items():
+        budget=rush["audit_level_budget"](plan,d,sources,xp_table,passages["launch"])
+        plan["budget_xp_indicatif"]=budget
+        receipt["profils"][mode]["budget_xp_indicatif"]={k:v for k,v in budget.items() if k not in ("fiches","paliers_à_préparer")}
+        receipt["profils"][mode]["budget_xp_indicatif"]["paliers_à_préparer"]=len(budget.get("paliers_à_préparer",()))
         local_blocks = native_actions["automatic_dialogue_blocks"](
             plan, d, sources, geographic, fr, transit["sorties"] if transit else {},
             paths["paths"], lambda q: catalogue["localized_journal"](journal[q]) if q in journal else [])
@@ -700,7 +706,7 @@ def build(atlas, stable, level=1, *, comparer=None):
         plan["etapes"],late=apply_passages(
             plan,knowledge["tables"],compiled,condition_engine["normalized_choices"],
             loot_index=loot_index,exit_index=exit_index,time_index=combat_time_index,
-            npc_index=npc_index,search_index=search_index,proposals=proofs["plans"],geographic=geographic,
+            npc_index=npc_index,search_index=search_index,proposals=proofs["alternatives"],geographic=geographic,
             launch_windows=launch_windows,post_return=True,dungeon_modes=dungeon_modes,inventory_alternatives=inv_choices,threshold_preparations=threshold_preps,mixed_stops=True,farm_zones=True,craft_recipes=recipes["recettes"],intermediate_stops=True,dual_npc_stops=True,loot_exit_stops=True,dungeon_room_markers=True,zone_stocks=True,serial_hunts=True,reward_stocks=True,craft_reward_stocks=True,missing_handovers=True,role_replies=role_replies,missing_dialogues=True,repeated_dialogue_stops=True,address_checks=True)
         loot_report=late.pop("collectes_et_combats_au_passage")
         receipt["profils"][mode]["collectes_et_combats_au_passage"]={

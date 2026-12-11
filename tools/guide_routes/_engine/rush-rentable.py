@@ -48,7 +48,12 @@ def linked_rows(raw_ids, table, owner_field, owner_id):
 
 
 def valid_ratio(value):
-    return type(value) in (int, float) and isfinite(value) and value >= 0
+    if type(value) not in (int,float) or value<0:
+        return False
+    try:
+        return isfinite(value)
+    except OverflowError:
+        return False
 
 
 def applicable_reward(row, level):
@@ -62,14 +67,14 @@ def applicable_reward(row, level):
             and (high is None or high < 0 or level <= high))
 
 
-def rewards_for_quest(row,steps,step_rewards,xp_table):
+def reward_rows_for_quest(row, steps, step_rewards):
     level, qid = row.get('levelMin'), row.get('id')
     if type(level) is not int or not 1 <= level <= 200 or type(qid) is not int or qid <= 0:
         return None
     ordered = linked_rows(row.get('stepIds'), steps, 'questId', qid)
     if ordered is None:
         return None
-    xp = kamas = 0
+    selected = []
     for step in ordered:
         rows = linked_rows(step.get('rewardsIds'), step_rewards, 'stepId', step['id'])
         if rows is None:
@@ -80,7 +85,119 @@ def rewards_for_quest(row,steps,step_rewards,xp_table):
         chosen = select_reward_rows(rows, level)
         if len(chosen) != 1 or chosen[0] != rows[applicable.index(True)]:
             return None
-        reward = chosen[0]
+        selected.append(chosen[0])
+    return level, selected
+
+
+def indicative_quest_xp(qid, native, baseline, xp_table):
+    """Only a complete, matching reward chain; zero XP differs from unknown."""
+    row = native['quests'].get(qid, {})
+    old = baseline['quests'].get(qid, {})
+    if (not row or not old or row.get('id') != qid or old.get('id') != qid
+            or any(r.get('isEvent') or r.get('repeatType') for r in (row, old))
+            or array(row.get('stepIds')) != array(old.get('stepIds'))):
+        return None
+    current = reward_rows_for_quest(row, native['queststeps'], native['queststeprewards'])
+    previous = reward_rows_for_quest(old, baseline['quest_steps'], baseline['quest_step_rewards'])
+    if current is None or previous is None or current[0] != previous[0]:
+        return None
+    level, rewards = current
+    fields = ('id', 'stepId', 'levelMin', 'levelMax', 'experienceRatio', 'experienceScaleWithPlayerLevel')
+    if ([tuple(r.get(k) for k in fields) for r in rewards]
+            != [tuple(r.get(k) for k in fields) for r in previous[1]]):
+        return None
+    total = 0
+    for reward in rewards:
+        ratio = reward.get('experienceRatio')
+        if not valid_ratio(ratio) or reward.get('experienceScaleWithPlayerLevel') not in (None, False, 0):
+            return None
+        base = xp_table.get(level)
+        if level == 1 and not base:
+            base = xp_table.get(2)
+        if ratio and (type(base) is not int or base <= 0):
+            return None
+        try:
+            total += quest_xp_amount(reward, xp_table, level)
+        except (OverflowError, ValueError):
+            return None
+    return total
+
+
+def audit_level_budget(plan, native, baseline, xp_table, parse):
+    """A quest-only indicative budget, not a simulator of player progress.
+
+    All preceding cards are assumed completed for this arithmetic, including
+    ones flagged with a deficit. Unknown XP is reported separately, never zero.
+    No access, success, kill, multiplier or actual player level is inferred.
+    """
+    from bisect import bisect_right
+
+    start = plan['niveau_depart']
+    if type(start) is not int or not 1 <= start <= 200:
+        raise ValueError('Niveau initial invalide')
+    thresholds = [xp_table.get(n) for n in range(1, 201)]
+    if (any(type(x) is not int or x < 0 for x in thresholds) or thresholds[0] != 0
+            or any(a >= b for a, b in zip(thresholds, thresholds[1:]))):
+        return dict(état='courbe_xp_non_recoupée', fiches=[], accès_en_jeu_non_déduit=True)
+    rows = plan['etapes']
+    if len({r['quete'] for r in rows}) != len(rows):
+        raise ValueError('Quête dupliquée dans le budget XP')
+    total, unknown, seen = thresholds[start-1], 0, set()
+    records, gaps = [], []
+    for index, card in enumerate(rows, 1):
+        q = card['quete']
+        raw = native['quests'].get(q, {})
+        old = baseline['quests'].get(q, {})
+        gate = parse(raw.get('startCriterion')) if raw and old and raw.get('startCriterion') == old.get('startCriterion') else None
+        floor = card.get('niveau_requis')
+        if floor is not None and (type(floor) is not int or not 1 <= floor <= 200):
+            gate = None
+        parents = set(card.get('prerequis', ())) | set(card.get('ordre_avant', ()))
+        if gate is not None:
+            parents |= gate[0]
+            level = max(floor or 1, gate[1])
+            for extra in card.get('conditions_a_verifier', ()):
+                rule = parse(extra)
+                if rule is None:
+                    gate = None
+                    break
+                parents |= rule[0]
+                level = max(level, rule[1])
+        if gate is None or not parents <= seen or not 1 <= level <= 200:
+            level = None
+        projection = bisect_right(thresholds, total)
+        deficit = max(0, thresholds[level-1] - total) if level is not None else None
+        amount = indicative_quest_xp(q, native, baseline, xp_table)
+        record = dict(fiche=index, quête=q, niveau_du_budget=projection,
+                      niveau_minimum_recoupé=level, xp_indicative_avant=total,
+                      xp_indicative_de_la_quête=amount,
+                      xp_non_chiffrées_avant=unknown, complément_xp_indicatif=deficit,
+                      état=('condition_non_recoupée' if level is None else
+                            'complément_xp_à_prévoir' if deficit else 'palier_couvert_par_le_budget'))
+        if deficit:
+            gaps.append(dict(fiche=index, quête=q, niveau=level, complément_xp_indicatif=deficit,
+                             xp_non_chiffrées_avant=unknown))
+        records.append(record)
+        if amount is None:
+            unknown += 1
+        else:
+            total += amount
+        seen.add(q)
+    return dict(état='budget_indicatif_conditionnel', niveau_initial=start,
+                xp_initiale=thresholds[start-1], xp_finale_indicative=total,
+                niveau_du_budget_final=bisect_right(thresholds, total),
+                récompenses_non_chiffrées=unknown, fiches=records, paliers_à_préparer=gaps,
+                accès_en_jeu_non_déduit=True, xp_combats_et_succès_non_comptées=True,
+                fiches_antérieures_supposées_terminées=True)
+
+
+def rewards_for_quest(row,steps,step_rewards,xp_table):
+    selection=reward_rows_for_quest(row,steps,step_rewards)
+    if selection is None:
+        return None
+    level,selected=selection
+    xp = kamas = 0
+    for reward in selected:
         x, k = reward.get('experienceRatio'), reward.get('kamasRatio')
         if not valid_ratio(x) or not valid_ratio(k):
             return None
@@ -92,8 +209,11 @@ def rewards_for_quest(row,steps,step_rewards,xp_table):
                 base = xp_table.get(2)
             if type(base) is not int or base <= 0:
                 return None
-        xp += quest_xp_amount(reward, xp_table, level)
-        kamas += quest_kamas_amount(reward, level)
+        try:
+            xp += quest_xp_amount(reward, xp_table, level)
+            kamas += quest_kamas_amount(reward, level)
+        except (OverflowError, ValueError):
+            return None
     return (xp, kamas) if xp or kamas else None
 
 

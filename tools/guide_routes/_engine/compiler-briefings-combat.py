@@ -41,9 +41,10 @@ def independent(native, cards, quests):
                 return True
         return False
 
-    a, b = quests
-    return (a != b and parents(a) is not None and parents(b) is not None
-            and not reaches(a, b, {a}) and not reaches(b, a, {b}))
+    from itertools import permutations
+    return (len(quests)>=2 and len(quests)==len(set(quests))
+            and all(parents(q) is not None for q in quests)
+            and not any(reaches(a,b,{a}) for a,b in permutations(quests,2)))
 
 
 def _exit_step(ref, cid, q, oid, action, *, source=None):
@@ -116,29 +117,32 @@ def _finish(entry, title):
 
 
 def _paired(native, catalog, compiled, cards, proposal):
-    if not proposal.get("documenté_sans_jeu") or len(proposal.get("quêtes", ())) != 2:
+    if not proposal.get("documenté_sans_jeu") or len(proposal.get("quêtes", ())) not in (2,3):
         return None
-    left, right = proposal["quêtes"]
-    qs = [x["quête"] for x in (left, right)]
+    left,*others = proposal["quêtes"]
+    right=others[0]
+    members=[left,*others]
+    qs = [x["quête"] for x in members]
     if not all(q in cards for q in qs) or not independent(native, cards, qs):
         return None
     refs = [exact_fight(native, catalog, compiled, q, e["objectif_partagé"])
-            for q, e in zip(qs, (left, right), strict=True)]
-    if not refs[0] or refs[0] != refs[1]:
+            for q, e in zip(qs, members, strict=True)]
+    if not refs[0] or any(ref!=refs[0] for ref in refs[1:]):
         return None
     ref = refs[0]
     if ref[:2] != (proposal["donjon"], proposal["carte_boss"]):
         return None
     dungeon = native["dungeons"][ref[0]]
-    if right["carte_de_prise"] != proposal["carte_entrée"] or proposal["carte_entrée"] != dungeon["entranceMapId"]:
+    if (any(v["carte_de_prise"] != proposal["carte_entrée"] for v in others)
+            or proposal["carte_entrée"] != dungeon["entranceMapId"]):
         return None
     # Prior actions in series are not shifted: this briefing only moves a
     # verified launch at the entrance, not a series of unmodeled instructions.
-    if left["avant"] or right["avant"]:
+    if any(v["avant"] for v in members):
         return None
     records = compiled["objectifs_expliqués"]
     posts = []
-    for e in (left, right):
+    for e in members:
         q, cid = e["quête"], e["objectif_partagé"]
         ids = _journal(compiled, q)
         # Read only the first actual objective after the fight.
@@ -155,33 +159,48 @@ def _paired(native, catalog, compiled, cards, proposal):
     at = _proper_anchor(cards[qs[0]], native, ref)
     if at is None:
         return None
-    start = native["quests"][qs[1]].get("startPosition") or []
-    if len(start) != 1 or start[0].get("mapId") != proposal["carte_entrée"] or not start[0].get("npcId"):
-        return None
+    starts=[]
+    for q in qs[1:]:
+        start = native["quests"][q].get("startPosition") or []
+        if len(start) != 1 or start[0].get("mapId") != proposal["carte_entrée"] or not start[0].get("npcId"):
+            return None
+        starts.append(start[0]["npcId"])
     x, y = right["position"]
     ticket = ", ".join(f"{e['quantité']} × {e['nom']}" for e in proposal["clés"])
     if proposal["trousseau_autorisé"]:
         ticket += " (ou trousseau disponible)"
-    paid = " Abonnement requis." if left["abonnement"] or right["abonnement"] else ""
+    paid = " Abonnement requis." if any(v["abonnement"] for v in members) else ""
     prep = (f"Si ses prérequis sont remplis, prends aussi « {right['titre']} » auprès de {right['pnj']} "
             f"[{x}, {y}]. Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid}")
     targets = [dict(quête=q, objectif=e["objectif_partagé"],
                     action=records[e["objectif_partagé"]]["titre"], titre=e["titre"])
-               for q,e in zip(qs, (left, right), strict=True)]
-    for e, witness in zip(targets, (left,right), strict=True):
+               for q,e in zip(qs, members, strict=True)]
+    for e, witness in zip(targets, members, strict=True):
         e["prérequis"] = list(witness["prérequis"])
     both = " et ".join(f"« {e['action']} » dans « {e['titre']} »" for e in targets)
     combat = (f"Vérifie que les deux objectifs sont actifs avant d’engager : {both}. "
               "Après le combat, vérifie que le journal confirme les deux.")
+    if len(members)==3:
+        names=" ; ".join(f"« {v['titre']} » auprès de {v['pnj']}" for v in others)
+        prep=(f"Si leurs prérequis sont remplis, prends aussi {names} [{x}, {y}]. "
+              f"Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid}")
+        combat=(f"Vérifie que les trois objectifs sont actifs avant d’engager : {both}. "
+                "Après le combat, vérifie chaque objectif ; complète séparément ceux qui restent.")
     after = [_finish(e, t["titre"]) for e,t in zip(posts,targets,strict=True)]
     label = native["monsters"][ref[2]]["nom"]
     line = _phase_line(label,[("Avant",[prep]), ("Combat",[combat]), ("Après",after)])
     later_line = (f"Passage de combat · {label} — Ne passe à la suite de « {right['titre']} » "
                   "que si le journal confirme le combat déjà validé pour cette quête.")
-    return dict(fiche=qs[0], ancre=at, lieu=list(ref), objectifs_de_combat=targets,
-                après=posts, prise_pnj=start[0]["npcId"],
+    result=dict(fiche=qs[0], ancre=at, lieu=list(ref), objectifs_de_combat=targets,
+                après=posts, prise_pnj=starts[0],
                 avant_provenance=deepcopy(proposal["clés"]), indication=line, fiche_de_suite=qs[1],
                 indication_de_suite=later_line, état_du_personnage_non_vérifié=True)
+    if len(members)==3:
+        result["suites"]=[dict(fiche=q,pnj=npc,indication=(
+            f"Passage de combat · {label} — Ne passe à la suite de « {v['titre']} » "
+            "que si le journal confirme le combat déjà validé pour cette quête."))
+            for q,npc,v in zip(qs[1:],starts,others,strict=True)]
+    return result
 
 
 def project(plan, native, compiled, time_index, exit_index, proposals=()):
@@ -209,16 +228,16 @@ def project(plan, native, compiled, time_index, exit_index, proposals=()):
             inserts[q][at].append(line)
         return True
 
+    options=[]
+    rank={q:i for i,q in enumerate(cards)}
     for p in proposals:
         b = _paired(native, catalog, compiled, cards, p)
         if not b:
             limits["plan_commun_non_assemblé"] += 1
             continue
-        lead, follow = b["fiche"], b["fiche_de_suite"]
+        lead=b["fiche"]
+        suites=b.get("suites",[dict(fiche=b["fiche_de_suite"],indication=b["indication_de_suite"])])
         ids = {(t["quête"], t["objectif"]) for t in b["objectifs_de_combat"]}
-        if seen & ids:
-            limits["combat_déjà_couvert"] += 1
-            continue
         # The pair proof does not evaluate special spell/equipment windows.
         # Keep the independent reminders when such a constraint is attached
         # to either goal, instead of hinting that the simple pair is ready.
@@ -227,11 +246,20 @@ def project(plan, native, compiled, time_index, exit_index, proposals=()):
             limits["condition_de_combat_non_arbitrée_entre_quêtes"] += 1
             continue
         if not (may_insert(lead, b["ancre"], b["indication"])
-                and may_insert(follow, 0, b["indication_de_suite"])):
+                and all(may_insert(v["fiche"],0,v["indication"]) for v in suites)):
             limits["capacité_du_lecteur"] += 1
             continue
-        insert(lead, b["ancre"], b["indication"])
-        insert(follow, 0, b["indication_de_suite"])
+        qs={q for q,_ in ids}
+        options.append((qs,max(rank[q] for q in qs)-min(rank[q] for q in qs),(b,suites,ids)))
+    selected,fallbacks=PAIRS["select_dungeon_groups"](options)
+    if fallbacks:
+        limits["composantes_heuristiques"]=fallbacks
+    if len(options)>len(selected):
+        limits["groupes_concurrents_non_retenus"]=len(options)-len(selected)
+    for b,suites,ids in selected:
+        insert(b["fiche"],b["ancre"],b["indication"])
+        for v in suites:
+            insert(v["fiche"],0,v["indication"])
         seen.update(ids)
         briefings.append(b)
 

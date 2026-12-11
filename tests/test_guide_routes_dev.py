@@ -9,6 +9,7 @@ from tools.guide_routes.__main__ import ENGINE, staging
 C = run_path(str(ENGINE / "compiler-bilan-parcours.py"))
 R = run_path(str(ENGINE / "compiler-variantes-classe.py"))
 RUSH = run_path(str(ENGINE / "rush-rentable.py"))
+DUNGEON = run_path(str(ENGINE / "compiler-passages-combats.py"))
 CARDINAL = run_path(str(ENGINE / "optimiser-segments-cartes.py"))["optimize"]
 ACTIONS = run_path(str(ENGINE / "optimiser-actions-quetes.py"))
 PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choices"]
@@ -371,6 +372,168 @@ class CardinalActionSearchTests(unittest.TestCase):
         self.assertLess(best.index(actions[1]),best.index(actions[3]))
         self.assertEqual(ACTIONS["minimum_initial_stock"](best,evidence),stock)
         self.assertIsNone(solve(actions,evidence,{9:4},set(),leg))
+
+
+
+class DungeonGroupTests(unittest.TestCase):
+    def pair(self,a,b,dungeon=7,room=31):
+        return dict(donjon=dungeon,titre="Donjon",boss="Boss",monstre=8,
+                    carte_entrée=21,position_entrée=[1,2],carte_boss=room,
+                    clés=[{"id":42,"quantité":1,"nom":"Clé"}],trousseau_autorisé=True,
+                    quêtes=[dict(quête=q,objectif_partagé=100+q,prise=q,
+                                 carte_de_prise=21,prérequis=[]) for q in (a,b)],
+                    niveau_requis=max(a,b),quantité_un_combat=max(a,b),combats_distincts=2)
+
+    def test_triple_requires_all_three_consistent_pairs(self):
+        from itertools import combinations
+        f=DUNGEON["group_dungeon_pairs"]
+        pairs=[self.pair(a,b) for a,b in combinations((1,2,3),2)]
+        triple,=f(pairs)[3:]
+        self.assertEqual([v["quête"] for v in triple["quêtes"]],[1,2,3])
+        self.assertEqual(triple["quantité_un_combat"],3)
+        self.assertEqual(f(pairs[:2]),pairs[:2])
+        for change in (dict(carte_boss=32),dict(donjon=9),dict(clés=[])):
+            other=[*pairs[:2],pairs[2]|change]
+            self.assertEqual(f(other),other)
+        other=[*pairs[:2],self.pair(2,3)]
+        other[-1]["quêtes"][1]["prérequis"]=[1]
+        self.assertEqual(f(other),other)
+
+    def test_selection_maximises_fights_not_first_pair(self):
+        f=DUNGEON["select_dungeon_groups"]
+        options=[({1,2},1,"A"),({1,3},2,"B"),({2,4},2,"C")]
+        self.assertEqual(f(options),(["B","C"],0))
+        options.append(({1,2,3},2,"T"))
+        self.assertEqual(f(options),(["T"],0))
+        self.assertEqual(f([({i,i+1},1,i) for i in range(15)]),(list(range(0,15,2)),1))
+
+    def test_exact_selection_matches_exhaustive_synthetic_search(self):
+        import random
+        from itertools import combinations
+        rng=random.Random(44)
+        for _ in range(50):
+            options=[(set(pair),rng.randrange(1,10),i) for i,pair in enumerate(combinations(range(6),2)) if rng.random()<.45]
+            options.extend((set(t),rng.randrange(1,10),20+i) for i,t in enumerate(combinations(range(6),3)) if rng.random()<.12)
+            chosen,fallback=DUNGEON["select_dungeon_groups"](options)
+            self.assertEqual(fallback,0)
+            score=lambda picks:(sum(len(q)-1 for q,_,i in options if i in picks),-sum(s for _,s,i in options if i in picks))
+            best=(0,0)
+            for mask in range(1<<len(options)):
+                used=set(); ids=[]
+                for i,(q,_,ident) in enumerate(options):
+                    if mask>>i&1:
+                        if used&q:
+                            break
+                        used.update(q); ids.append(ident)
+                else:
+                    best=max(best,score(ids))
+            self.assertEqual(score(chosen),best)
+
+
+    def test_build_and_render_triple_or_fallback_to_pair(self):
+        from copy import deepcopy
+        from itertools import combinations
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        quests={q:dict(id=q,startCriterion="",startPosition=[dict(mapId=21,npcId=9)],
+                       stepIds=[q+10]) for q in (1,2,3)}
+        steps={q+10:dict(id=q+10,questId=q,objectiveIds=[100+q,200+q]) for q in quests}
+        objectives={oid:dict(id=oid,stepId=q+10) for q in quests for oid in (100+q,200+q)}
+        dungeon=dict(id=7,nameId=7,nom="Donjon test",minLevel=10,entranceMapId=21,exitMapId=33,
+                     mapIds=[31,32],bosses=[8],requiredObjects=[dict(id=42,quantity=1)],availableOnKeyring=1)
+        native=dict(quests=quests,queststeps=steps,questobjectives=objectives,
+                    dungeons={7:dungeon},monsters={8:dict(nameId=8,nom="Boss")},
+                    npcs={9:dict(nameId=9,nom="Gardien")},items={42:dict(nameId=42)},
+                    mapsinformation={i:dict(posX=1,posY=2,subAreaId=5) for i in (21,31,32,33)},subareas={})
+        baseline=deepcopy(dict(quests=quests,quest_steps=steps,quest_objectives=objectives,dungeons={7:dungeon}))
+        compiled=dict(quêtes={q:dict(journal_relié=True,objectifs=[100+q,200+q]) for q in quests},
+                      objectifs_expliqués={})
+        for q in quests:
+            compiled["objectifs_expliqués"][100+q]=dict(genre="combat",carte=31,titre="Vaincre Boss",
+                                                       entités=dict(monstre=8,donjon=True))
+            compiled["objectifs_expliqués"][200+q]=dict(genre="dialogue",carte=32,titre="Parler au Gardien",
+                                                       entités=dict(pnj=9,nom_pnj="Gardien"))
+        plan=dict(profil="succes",etapes=[dict(quete=q,nom=f"Quête {q}",
+             actions_locales=["Donjon : Donjon test","Parlez au Gardien"],
+             succes_donjons=[dict(id=500+q,avant=1)]) for q in quests])
+        candidates=[dict(donjon=7,carte=31,monstre=8,idole=None,quantité_un_combat=1,
+                    profils=["succes","dofus"],objectifs=[dict(quête=q,objectif=100+q) for q in pair])
+                    for pair in combinations(quests,2)]
+        fr={"7":"Donjon test","8":"Boss","9":"Gardien","42":"Clé"}
+        build=DUNGEON["build"]
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            original=deepcopy(plan)
+            result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+            group,=result["plans"]
+            self.assertEqual(len(group["quêtes"]),3)
+            rows,proof,*_=brief["project"](plan,native,compiled,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual(len(shared["objectifs_de_combat"]),3)
+            self.assertEqual(len(shared["suites"]),2)
+            self.assertEqual(plan,original)
+            for before,after in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(after["actions_locales"][1:],before["actions_locales"])
+                self.assertEqual(after["succes_donjons"][0]["avant"],2)
+            # If the third post-fight action cannot be verified, keep the first pair.
+            other=deepcopy(compiled)
+            other["objectifs_expliqués"][203]["carte"]=33
+            _,proof,*_=brief["project"](plan,native,other,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,2])
+        # A mandatory higher floor is carried into the grouped visit.
+        plan["etapes"][2]["niveau_requis"]=20
+        result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+        self.assertEqual(result["plans"][0]["niveau_requis"],20)
+        plan["etapes"][2]["conditions_a_verifier"]=["PG=1"]
+        result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+        self.assertEqual([e["quête"] for e in result["plans"][0]["quêtes"]],[1,2])
+
+
+class LevelBudgetTests(unittest.TestCase):
+    def fixture(self):
+        from copy import deepcopy
+        quests={q:dict(id=q,levelMin=2,stepIds=[q+10],startCriterion=gate)
+                for q,gate in ((1,""),(2,"PL>=3"),(3,"PL>=4"))}
+        steps={q+10:dict(id=q+10,questId=q,rewardsIds=[q+100]) for q in quests}
+        rewards={q+100:dict(id=q+100,stepId=q+10,experienceRatio=x,levelMin=1,levelMax=200)
+                 for q,x in ((1,100),(2,0),(3,50))}
+        native=dict(quests=quests,queststeps=steps,queststeprewards=rewards)
+        baseline=deepcopy(dict(quests=quests,quest_steps=steps,quest_step_rewards=rewards))
+        plan=dict(niveau_depart=1,etapes=[dict(quete=q) for q in quests])
+        xp={n:(n-1)*100 for n in range(1,201)}
+        return plan,native,baseline,xp,DUNGEON["launch"]
+
+    def test_budget_distinguishes_zero_unknown_and_deficit(self):
+        f=RUSH["audit_level_budget"]
+        args=self.fixture()
+        r=f(*args)
+        self.assertEqual([x["niveau_du_budget"] for x in r["fiches"]],[1,2,2])
+        self.assertEqual([x["complément_xp_indicatif"] for x in r["fiches"]],[0,100,200])
+        self.assertEqual([x["xp_indicative_de_la_quête"] for x in r["fiches"]],[100,0,50])
+        self.assertEqual(r["xp_finale_indicative"],150)
+        self.assertTrue(r["fiches_antérieures_supposées_terminées"])
+        del args[1]["queststeprewards"][101]
+        r=f(*args)
+        self.assertIsNone(r["fiches"][0]["xp_indicative_de_la_quête"])
+        self.assertEqual(r["fiches"][1]["xp_non_chiffrées_avant"],1)
+
+    def test_budget_rejects_drift_opaque_conditions_and_invalid_curve(self):
+        f=RUSH["audit_level_budget"]
+        for change in (dict(experienceRatio=50),dict(experienceScaleWithPlayerLevel=True),dict(experienceRatio=10**1000)):
+            args=self.fixture()
+            args[1]["queststeprewards"][101].update(change)
+            self.assertIsNone(f(*args)["fiches"][0]["xp_indicative_de_la_quête"])
+        args=self.fixture()
+        del args[3][50]
+        self.assertEqual(f(*args)["état"],"courbe_xp_non_recoupée")
+        args=self.fixture()
+        args[0]["etapes"][1]["conditions_a_verifier"]=["PG=1"]
+        self.assertIsNone(f(*args)["fiches"][1]["complément_xp_indicatif"])
+        args=self.fixture()
+        args[0]["niveau_depart"]=200
+        self.assertEqual(f(*args)["niveau_du_budget_final"],200)
+        self.assertEqual(f(*args)["paliers_à_préparer"],[])
+        self.assertFalse(RUSH["valid_ratio"](10**1000))
 
 
 if __name__=="__main__":
