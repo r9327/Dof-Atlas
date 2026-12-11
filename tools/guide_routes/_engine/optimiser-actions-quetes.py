@@ -397,24 +397,191 @@ def audit_inventory(seq,evidence,stock):
     return log,dict(sorted(remaining.items()))
 
 
-def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=None,*,prefix=False):
+def minimum_initial_stock(actions, evidence):
+    """Stock required at entry; showing is reusable, giving consumes."""
+    spent, needed = Counter(), Counter()
+    for action in actions:
+        row = evidence[action.action_id]
+        if 'objet' not in row:
+            if action.item_requirements:
+                raise ValueError('Objet sans preuve native')
+            continue
+        item, qty, mode = (row[k] for k in ('objet', 'quantite', 'usage_objet'))
+        if type(item) is not int or item <= 0 or type(qty) is not int or qty <= 0 or mode not in ('montrer', 'donner'):
+            raise ValueError('Stock automatique non simulable')
+        needed[item] = max(needed[item], spent[item] + qty)
+        if mode == 'donner':
+            spent[item] += qty
+    return dict(sorted(needed.items()))
+
+
+def combat_key(action, evidence):
+    row = evidence[action.action_id]
+    if action.kind == 'combat' and row.get('type') == 6 and all(
+            type(row.get(k)) is int and row[k] > 0 for k in ('monstre', 'carte', 'quantite')):
+        return row['carte'], row['monstre']
+    return None
+
+
+def shared_combat_groups(actions, evidence):
+    """Group contiguous, already active goals only; never grant a combat result."""
+    groups = []
+    i = 0
+    while i < len(actions):
+        first = actions[i]
+        key = combat_key(first, evidence)
+        group, seen = [first], {first.quest_id}
+        j = i + 1
+        while key and j < len(actions) and combat_key(actions[j], evidence) == key and actions[j].quest_id not in seen:
+            group.append(actions[j])
+            seen.add(actions[j].quest_id)
+            j += 1
+        if len(group) > 1:
+            groups.append(dict(carte=key[0], monstre=key[1], actions=[a.action_id for a in group],
+                               quêtes=[a.quest_id for a in group],
+                               quantité=max(evidence[a.action_id]['quantite'] for a in group),
+                               validation_en_jeu_requise=True))
+        i = j
+    return groups
+
+
+def cardinal_measure(actions, origin, border, leg):
+    maps = [origin.map_id, *(a.location.map_id for a in actions), border.map_id]
+    edges = [leg(a, b) for a, b in zip(maps, maps[1:])]
+    if any(v is None for v in edges):
+        return None
+    return tuple(sum(v[i] for v in edges) for i in range(2))
+
+
+def best_cardinal_sequence(actions, evidence, stock, completed, leg):
+    """Exact bounded interleaving of already compiled, complete quest chains."""
+    from functools import lru_cache
+
+    chains_by_quest = {}
+    for i, action in enumerate(actions):
+        chains_by_quest.setdefault(action.quest_id, []).append(i)
+    chains = list(chains_by_quest.values())
+    if not 2 <= len(chains) <= 3 or any(not 2 <= len(c) <= 6 for c in chains):
+        raise ValueError('Bloc cardinal hors limites')
+    for chain in chains:
+        if (not actions[chain[0]].is_start or not actions[chain[-1]].completes_quest
+                or any(actions[i].is_start for i in chain[1:])
+                or any(actions[i].completes_quest for i in chain[:-1])
+                or any(actions[i].completion_group or actions[i].prerequisite_quest_alternatives for i in chain)):
+            raise ValueError('Chaîne d’actions non prise en charge')
+    ends = tuple(map(len, chains))
+    origin, border = actions[0].location.map_id, actions[-1].location.map_id
+    by_index = [evidence[a.action_id] for a in actions]
+    keys = [combat_key(a, evidence) for a in actions]
+    # The cursor vector completely determines completed actions and consumed stock.
+    @lru_cache(maxsize=None)
+    def state(cursors):
+        done, known, spent = set(), set(completed), Counter()
+        for chain, n in zip(chains, cursors):
+            for i in chain[:n]:
+                done.add(actions[i].action_id)
+                if by_index[i].get('usage_objet') == 'donner':
+                    spent[by_index[i]['objet']] += by_index[i]['quantite']
+            if n == len(chain):
+                known.add(actions[chain[0]].quest_id)
+        return done, known, spent
+
+    @lru_cache(maxsize=None)
+    def visit(cursors, last):
+        current = origin if last < 0 else actions[last].location.map_id
+        if cursors == ends:
+            edge = leg(current, border)
+            return (edge[1], 0, ()) if edge is not None else None
+        done, known, spent = state(cursors)
+        best = None
+        for k, (chain, n) in enumerate(zip(chains, cursors)):
+            if n == len(chain):
+                continue
+            i = chain[n]
+            action, row = actions[i], by_index[i]
+            if not action.prerequisites_actions <= done or not action.prerequisites_quests <= known:
+                continue
+            if 'objet' in row and stock.get(row['objet'], 0) < spent[row['objet']] + row['quantite']:
+                continue
+            edge = leg(current, action.location.map_id)
+            if edge is None:
+                continue
+            nxt = cursors[:k] + (n + 1,) + cursors[k + 1:]
+            tail = visit(nxt, i)
+            if tail is None:
+                continue
+            # At equal walking distance, prefer contiguous possible shared combats.
+            shared = int(last >= 0 and keys[i] is not None and keys[i] == keys[last]
+                         and action.quest_id != actions[last].quest_id)
+            candidate = (edge[1] + tail[0], tail[1] - shared, (i, *tail[2]))
+            if best is None or candidate < best:
+                best = candidate
+        return best
+
+    best = visit((0,) * len(chains), -1)
+    return [actions[i] for i in best[2]] if best is not None else None
+
+
+def select_disjoint_blocks(options):
+    """Maximise summed conservative gains over non-overlapping windows."""
+    n = len(options)
+    scores = [(0, 0)] * (n + 1)
+    choices = [None] * n
+    for i in range(n - 1, -1, -1):
+        scores[i] = scores[i + 1]
+        for gain, size, proposal in options[i]:
+            if not 2 <= size <= n - i or gain <= 0:
+                raise ValueError('Fenêtre de gain invalide')
+            score = (gain + scores[i + size][0], size + scores[i + size][1])
+            if score > scores[i]:
+                scores[i], choices[i] = score, (size, proposal)
+    selected, i = [], 0
+    while i < n:
+        if choices[i] is None:
+            i += 1
+        else:
+            size, proposal = choices[i]
+            selected.append(proposal)
+            i += size
+    return selected
+
+
+def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=None,*,prefix=False,
+                  walking_leg=None):
     quest_ids=frozenset(quest_ids)
     actions,evidence=compile_actions(plan,quest_ids,data,fr,prefix=prefix)
     held=[e["limite_portion"] for e in evidence.values() if "limite_portion" in e]
     leave_active={e["quete"] for e in held}
     player=RouteProfile(level=level,flags=frozenset({"abonné"} if premium else set()))
     audit_sequence(actions,actions,player,completed,leave_active)
+    prepare_stock = walking_leg is not None and stock is None
+    if prepare_stock:
+        stock = minimum_initial_stock(actions,evidence)
     baseline_inventory,baseline_rest=audit_inventory(actions,evidence,stock)
     origin=actions[0].location; border=actions[-1].location
     engine=AdventureRouteEngine(actions)
-    result=engine.plan(player,RouteProgress(completed_quest_ids=set(completed),owned_items=dict(stock or {})),start_location=origin)
-    after=[action for step in result.steps for action in step.actions]
+    if walking_leg is None:
+        result=engine.plan(player,RouteProgress(completed_quest_ids=set(completed),owned_items=dict(stock or {})),start_location=origin)
+        after=[action for step in result.steps for action in step.actions]
+        if (result.final_progress.active_quest_ids!=leave_active
+                or result.final_progress.completed_quest_ids!=set(completed)|(quest_ids-leave_active)):
+            raise ValueError("Le moteur a attribué une fin de quête non prouvée")
+        if result.blocked:
+            raise ValueError("Actions bloquées : "+str(result.blocked))
+        halts=[dict(carte=step.location.map_id,quetes=list(step.quest_ids),
+                    actions=[x.action_id for x in step.actions],texte=format_route_step(step))
+               for step in result.steps]
+    else:
+        if prefix or leave_active:
+            raise ValueError("Portion incomplète hors calcul cardinal automatique")
+        after=best_cardinal_sequence(actions,evidence,stock or {},completed,walking_leg) or actions
+        from itertools import groupby
+        halts=[]
+        for mid, batch in groupby(after,key=lambda a:a.location.map_id):
+            group=list(batch)
+            halts.append(dict(carte=mid,quetes=list(dict.fromkeys(a.quest_id for a in group)),
+                              actions=[a.action_id for a in group],texte=" · ".join(a.title for a in group)))
     audit_sequence(after,actions,player,completed,leave_active)
-    if (result.final_progress.active_quest_ids!=leave_active
-            or result.final_progress.completed_quest_ids!=set(completed)|(quest_ids-leave_active)):
-        raise ValueError("Le moteur a attribué une fin de quête non prouvée")
-    if result.blocked:
-        raise ValueError("Actions bloquées : "+str(result.blocked))
     before_count=map_changes(actions,origin,border)
     after_count=map_changes(after,origin,border)
     blocked_stock=None
@@ -423,7 +590,15 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
     except StockInsuffisant as exc:
         blocked_stock=exc.point
     # Keep an honest bound even when the native heuristic chooses a poor last stop.
-    improved=after_count<before_count and blocked_stock is None
+    if walking_leg is None:
+        improved=after_count<before_count and blocked_stock is None
+    else:
+        before_walk=cardinal_measure(actions,origin,border,walking_leg)
+        after_walk=cardinal_measure(after,origin,border,walking_leg)
+        improved=bool(before_walk is not None and after_walk is not None
+                      and after_walk[1]<before_walk[0] and blocked_stock is None)
+    if improved and next_rest != baseline_rest:
+        raise ValueError("Le parcours modifie le stock final")
     choice=after if improved else actions
     inventory=dict(stock_initial=dict(sorted((stock or {}).items())),
                    passages_objets=next_inventory if improved else baseline_inventory,
@@ -440,9 +615,12 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
                 taches_avant=[x.action_id for x in actions],taches_calculees=[x.action_id for x in after],
                 taches_retenues=[x.action_id for x in choice],
                 actions_detail={x.action_id:evidence[x.action_id]|{"texte":x.title} for x in actions},
-                haltes_calculees=[dict(carte=step.location.map_id,quetes=list(step.quest_ids),
-                                      actions=[x.action_id for x in step.actions],texte=format_route_step(step))
-                                  for step in result.steps])
+                haltes_calculees=halts)
+    if walking_leg is not None:
+        payload.update(critère_optimisation="marche_cardinale_documentée",
+                       stock_à_préparer=prepare_stock,
+                       combats_mutualisables=shared_combat_groups(choice,evidence),
+                       combats_effectivement_économisés_non_mesurés=True)
     if held:
         payload.update(à_reprendre_au_journal=held,quêtes_terminées=sorted(quest_ids-leave_active),
                        quêtes_restées_actives=sorted(leave_active))
@@ -460,6 +638,13 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
     evidence=result["actions_detail"]
     phase={"prise":"Prise","objectif":"Objectif","rendu":"Rendu"}
     cards=[]
+    if result.get("stock_à_préparer") and (stock:=result["inventaire"]["stock_initial"]):
+        labels={r["objet"]:r["nom_objet"] for r in evidence.values() if "objet" in r}
+        cards.append(("Préparation avant ce bloc",[
+            "Vérifie et réunis le stock suivant avant de commencer ; sinon conserve le parcours de référence.",
+            *(f"{qty} × {labels[item]}" for item,qty in sorted(stock.items()))]))
+    groups={g["actions"][0]:g for g in result.get("combats_mutualisables",())}
+    covered={a for g in groups.values() for a in g["actions"][1:]}
     step_seq=[ident for stop in result["haltes_calculees"] for ident in stop["actions"]]
     if step_seq!=result["taches_retenues"] or len(set(step_seq))!=len(step_seq):
         raise ValueError("Étapes à afficher différentes du calcul retenu")
@@ -468,7 +653,18 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
         if not steps or any(x["carte"]!=stop["carte"] for x in steps):
             raise ValueError("Halte calculée sans carte commune")
         x,y=steps[0]["position"]
-        rows=[f"{phase[row['phase']]} · {row['texte']}" for row in steps]
+        rows=[]
+        for ident,row in zip(stop["actions"],steps,strict=True):
+            if ident in covered:
+                continue
+            if ident in groups:
+                group=groups[ident]
+                targets=" ; ".join(evidence[a]["texte"] for a in group["actions"])
+                rows.append(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
+                            f"Prévois au moins {group['quantité']} du monstre requis dans le même combat. "
+                            "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent.")
+            else:
+                rows.append(f"{phase[row['phase']]} · {row['texte']}")
         cards.append((f"Halte {len(cards)+1} [{x}, {y}]",rows))
     if result["raccord_sortie"]["nécessaire"]:
         x,y=result["raccord_sortie"]["position"]
@@ -494,8 +690,9 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                               journal_lines, *, maximum=3):
     """Produce disjoint, guarded action itineraries using the existing planner.
 
-    This first automatic pass admits only fully corroborated, simple dialogue
-    journals. It neither changes quest-card order nor assumes player progress.
+    The historical entry point now admits simple dialogue, ordinary item
+    and exterior combat journals. It neither changes quest-card order nor
+    assumes player progress, stock ownership or a successful combat.
     """
     from functools import lru_cache
 
@@ -510,7 +707,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                "préparation_de_succès", "choix_branche_terminer", "succes_donjons",
                "a_verifier", "prerequis_textuels_a_relire")
     dungeon_maps = {m for d in data["dungeons"].values()
-                    for m in (*d.get("mapIds", ()), d.get("entranceMapId"), d.get("exitMapId"))}
+                    for m in (*(d.get("mapIds") or ()), d.get("entranceMapId"), d.get("exitMapId"))}
     packed = {q for b in plan.get("blocs_de_récompense", ())
               for q in (*b["ordre"], b["quête_repère"])}
 
@@ -546,6 +743,10 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             return None
         if not parents <= rank.keys():
             return None
+        floor=card.get("niveau_requis")
+        if floor is not None and (type(floor) is not int or not 1<=floor<=200):
+            return None
+        floor=floor or 1
         start, = geo["départs"]
         mids = [start["carte"]]
         phases = geo["phases"]
@@ -562,19 +763,49 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             a, = actions
             oid = a["objectif"]
             obj = data["questobjectives"].get(oid, {})
+            params=obj.get("parameters",{})
+            typ=obj.get("typeId")
             if (step.get("objectiveIds") != [oid] or obj.get("stepId") != sid
                     or obj != baseline["quest_objectives"].get(oid)
-                    or obj.get("typeId") not in (1, 9) or a.get("genre") != "dialogue"
-                    or not a.get("lieu") or not a.get("pnj")
-                    or obj.get("parameters", {}).get("dungeonOnly") != 0
-                    or obj.get("parameters", {}).get("numParams") != 1):
+                    or not a.get("lieu") or a["lieu"]["carte"] != obj.get("mapId")
+                    or params.get("dungeonOnly") != 0):
+                return None
+            if typ in (1,9):
+                if a.get("genre")!="dialogue" or not a.get("pnj") or params.get("numParams")!=1:
+                    return None
+            elif typ in (2,3):
+                item,qty=params.get("parameter1"),params.get("parameter2")
+                r=data["items"].get(item,{})
+                kind=data["itemtypes"].get(r.get("typeId"),{})
+                old_item=baseline.get("items",{}).get(item,{})
+                if (a.get("genre")!="item" or not a.get("pnj") or params.get("numParams")!=3
+                        or type(item) is not int or item<=0 or type(qty) is not int or qty<=0
+                        or not r or not old_item or old_item.get("typeId")!=r.get("typeId")
+                        or kind.get("categoryId")!=2 or kind.get("isInEncyclopedia")!=1
+                        or r.get("exchangeable") not in (1,True) or r.get("isSaleable") not in (1,True)
+                        or r.get("criteria") or r.get("criterions")):
+                    return None
+            elif typ==6:
+                monster,qty=params.get("parameter0"),params.get("parameter1")
+                r=data["monsters"].get(monster,{})
+                level=raw.get("levelMin")
+                if (a.get("genre")!="combat" or phase is phases[-1] or params.get("numParams")!=2
+                        or any(params.get(f"parameter{i}",0)!=0 for i in range(2,5))
+                        or type(monster) is not int or monster<=0 or type(qty) is not int or qty<=0
+                        or not r or any(r.get(k) not in (0,False) for k in ("isBoss","isMiniBoss","isQuestMonster"))
+                        or type(level) is not int or not 1<=level<=200):
+                    return None
+                floor=max(floor,level)
+            else:
                 return None
             mids.append(a["lieu"]["carte"])
+        if any(m not in data["mapsinformation"] for m in mids):
+            return None
         places = [ENGINE["place"](data["mapsinformation"], m) for m in mids]
         if (set(mids) & dungeon_maps or any(p is None or p.world <= 0 for p in places)
                 or len({p.world for p in places}) != 1):
             return None
-        return parents, gate, set(mids), places[0].world
+        return parents, gate, set(mids), places[0].world, floor
 
     @lru_cache(maxsize=128)
     def distances(mid):
@@ -602,10 +833,9 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         return tuple(sum(v[i] for v in legs) for i in range(2))
 
     candidates = [eligible(card) for card in rows]
-    blocks = []
-    i = 0
-    while i < len(rows) - 1:
-        options = []
+    all_options=[[] for _ in rows]
+    for i in range(len(rows)-1):
+        options=all_options[i]
         for size in range(2, min(maximum, len(rows) - i) + 1):
             window = rows[i:i + size]
             facts = candidates[i:i + size]
@@ -618,8 +848,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 limits["préalable_dans_ou_après_le_bloc"] += 1
                 continue
             first_gate = facts[0][1]
-            level = max(plan["niveau_depart"], first_gate.min_level or 1)
-            if any((f[1].min_level or 1) > level or not f[1].required_flags <= first_gate.required_flags
+            level = max(plan["niveau_depart"], first_gate.min_level or 1, facts[0][4])
+            if any(max(f[1].min_level or 1,f[4]) > level or not f[1].required_flags <= first_gate.required_flags
                    for f in facts):
                 limits["palier_ou_abonnement_non_acquis"] += 1
                 continue
@@ -629,7 +859,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             limits["fenêtres_calculées"] += 1
             try:
                 result = order_actions({**plan, "etapes": window}, ids, data, fr, level,
-                                       "abonné" in first_gate.required_flags, parents)
+                                       "abonné" in first_gate.required_flags, parents, walking_leg=leg)
             except ValueError:
                 limits["actions_non_simulables"] += 1
                 continue
@@ -646,16 +876,13 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                             ancien_chemin_documenté=before[1], nouveau_chemin_documenté=after[1],
                             actions=result, lecture=list(review_cards(result)), accès_serveur_non_vérifié=True)
             options.append((gain, size, proposal))
-        if options:
-            _, size, selected = max(options, key=lambda x: x[:2])
-            blocks.append(selected)
-            i += size
-        else:
-            i += 1
+    blocks=select_disjoint_blocks(all_options)
     return dict(blocs=blocks, limites=dict(limits),
                 fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
                 actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
                 gain_cardinal_minimum=sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks),
+                combats_mutualisables=sum(len(b["actions"]["combats_mutualisables"]) for b in blocks),
+                blocs_avec_stock_à_préparer=sum(bool(b["actions"]["inventaire"]["stock_initial"]) for b in blocks),
                 lecteur_modifié=False, temps_mesuré=False)
 
 

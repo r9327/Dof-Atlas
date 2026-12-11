@@ -271,5 +271,107 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             order([objective], details, ["[3, 0] · Parler à Fin"])
 
 
+    def item_fixture(self):
+        from copy import deepcopy
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        data["items"]={50:dict(id=50,nameId=50,typeId=4,exchangeable=True,isSaleable=True)}
+        data["itemtypes"]={4:dict(categoryId=2,isInEncyclopedia=1)}
+        baseline["items"]=deepcopy(data["items"])
+        data["questobjectivetypes"][3]={"nameId":10}
+        fr.update({"50":"Ressource","10":"Donner #2 × #3 à #1"})
+        for q in (101,102):
+            o=data["questobjectives"][q+200]
+            o.update(typeId=3,parameters=dict(parameter0=8,parameter1=50,parameter2=3,numParams=3,dungeonOnly=0))
+            geo["quêtes"][q]["phases"][0]["actions"][0]["genre"]="item"
+        baseline["quest_objectives"]=deepcopy(data["questobjectives"])
+        source=["Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié.",
+                "[2, 0] · Donner à Fin : 3 × Ressource"]
+        for card in plan["etapes"]:
+            card["actions_locales"]=list(source)
+        args[-1]=lambda q:list(source)
+        return args
+
+    def test_ordinary_items_prepare_total_stock_without_inventing_acquisition(self):
+        args=self.item_fixture()
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual(block["actions"]["inventaire"]["stock_initial"],{50:6})
+        self.assertEqual(block["actions"]["inventaire"]["stock_final"],{50:0})
+        self.assertEqual(report["blocs_avec_stock_à_préparer"],1)
+        self.assertIn("6 × Ressource",str(block["lecture"]))
+        self.assertEqual(report["gain_cardinal_minimum"],4)
+        args[1]["itemtypes"][4]["categoryId"]=3
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+    def test_combat_targets_are_grouped_only_after_both_pickups(self):
+        from copy import deepcopy
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        data["monsters"]={60:dict(id=60,nameId=60,isBoss=False,isMiniBoss=False,isQuestMonster=False)}
+        data["questobjectivetypes"][6]={"nameId":11}
+        fr.update({"60":"Monstre","11":"Vaincre #2 × #1"})
+        for q in (101,102):
+            data["quests"][q].update(levelMin=1,stepIds=[q+400,q+100])
+            data["queststeps"][q+400]=dict(id=q+400,questId=q,objectiveIds=[q+500])
+            data["questobjectives"][q+500]=dict(id=q+500,stepId=q+400,typeId=6,mapId=3,
+                parameters=dict(parameter0=60,parameter1=q-100,numParams=2,dungeonOnly=0))
+            data["questobjectives"][q+200]["mapId"]=1
+            phases=geo["quêtes"][q]["phases"]
+            phases[0]["actions"][0]["lieu"]["carte"]=1
+            phases.insert(0,{"étape":q+400,"actions":[{"objectif":q+500,"genre":"combat","lieu":{"carte":3}}]})
+            plan["etapes"][q-101]["actions_locales"]=["Journal",f"[2, 0] · Vaincre {q-100} × Monstre","[0, 0] · Parlez à Fin"]
+        for dst,src in (("quests","quests"),("quest_steps","queststeps"),("quest_objectives","questobjectives")):
+            baseline[dst]=deepcopy(data[src])
+        args[-1]=lambda q:list(plan["etapes"][q-101]["actions_locales"])
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(8,4))
+        fight,=block["actions"]["combats_mutualisables"]
+        self.assertEqual(fight["quêtes"],[101,102])
+        self.assertEqual(fight["quantité"],2)
+        self.assertTrue(fight["validation_en_jeu_requise"])
+        self.assertIn("Combat commun possible",str(block["lecture"]))
+        self.assertEqual(report["combats_mutualisables"],1)
+        data["monsters"][60]["isQuestMonster"]=True
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+    def test_editorial_required_level_is_preserved(self):
+        args=self.fixture()
+        args[0]["etapes"][1]["niveau_requis"]=10
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+
+class CardinalActionSearchTests(unittest.TestCase):
+    def test_global_nonoverlap_selection(self):
+        select=ACTIONS["select_disjoint_blocks"]
+        self.assertEqual(select([[(3,2,"A")],[(5,2,"B")],[],[(4,2,"C")],[]]),["B","C"])
+
+    def test_show_then_give_cannot_be_reversed_with_same_stock(self):
+        from app.modules.encyclopedia.services.adventure_route_engine import (
+            ItemRequirement, RouteAction, RouteLocation,
+        )
+        actions,evidence=[],{}
+        for q,mid,mode in ((1,5,"montrer"),(2,2,"donner")):
+            start=f"{q}:prise"
+            end=f"{q}:rendu"
+            actions.extend([
+                RouteAction(action_id=start,quest_id=q,title=start,kind="start",
+                            location=RouteLocation(map_id=1),requires_active_quest=False,activates_quest=True),
+                RouteAction(action_id=end,quest_id=q,title=end,kind="turn_in",
+                            location=RouteLocation(map_id=mid),prerequisites_actions=frozenset({start}),
+                            completes_quest=True,item_requirements=(ItemRequirement(9,"Ressource",5,False),))])
+            evidence[start]={"carte":1}
+            evidence[end]=dict(carte=mid,objet=9,quantite=5,usage_objet=mode)
+        stock=ACTIONS["minimum_initial_stock"](actions,evidence)
+        self.assertEqual(stock,{9:5})
+        solve=ACTIONS["best_cardinal_sequence"]
+        leg=lambda a,b:(abs(a-b),abs(a-b))
+        best=solve(actions,evidence,stock,set(),leg)
+        self.assertLess(best.index(actions[1]),best.index(actions[3]))
+        self.assertEqual(ACTIONS["minimum_initial_stock"](best,evidence),stock)
+        self.assertIsNone(solve(actions,evidence,{9:4},set(),leg))
+
+
 if __name__=="__main__":
     unittest.main()

@@ -64,21 +64,34 @@ ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
 
 Le moteur existant `AdventureRouteEngine` est désormais appelé pendant la
 génération des deux profils sur des fenêtres contiguës de deux à trois quêtes
-de dialogue entièrement recoupées, sans condition complexe ni action de
-donjon. Il entrecroise les prises, dialogues et rendus, avec conservation du
-journal, des prérequis et des paliers. Un bloc n'est retenu que si son nouveau
-chemin cardinal documenté est strictement inférieur à la borne minimale
-de l'ancien, raccord de sortie compris. Les prérequis, le niveau de scénario
-et l'abonnement restent explicites ; aucun état réel du joueur n'est déduit.
+entièrement recoupées, avec au plus cinq objectifs (un par phase) par quête.
+Le calcul cardinal exact dans cette fenêtre réutilise les actions compilées
+et leur audit de progression ; il entrecroise prises, dialogues, rendus,
+remises de ressources ordinaires et combats extérieurs simples. Le raccord
+de sortie est inclus. Un bloc n'est retenu que si son nouveau chemin cardinal
+documenté est strictement inférieur à la borne minimale de l'ancien.
+La sélection des fenêtres disjointes maximise la somme de ces gains,
+plutôt que de retenir systématiquement la première amélioration.
+
+Les prérequis, niveau de scénario, abonnement et stock initial restent
+explicites. Une remise consomme les objets ; une présentation les conserve.
+Le stock minimal de référence borne le calcul, sans acquisition ni récompense
+supposée : le joueur doit disposer de ce stock avant le bloc ou conserver
+le parcours de référence. Les combats consécutifs sur une même carte et
+un même monstre ordinaire, avec objectifs actifs de quêtes distinctes,
+sont proposés ensemble ; le journal doit confirmer chaque objectif.
+Le nombre de combats réellement économisés et le temps ne sont pas mesurés.
 
 Les blocs disjoints `blocs_actions_ordonnes` des exports éditoriaux contiennent
 les actions dans leur ordre calculé, les haltes et une projection de lecture
 locale. Le rapport `ordre_actions_individuelles` distingue la couverture et
 le gain cardinal conditionnel. Le lecteur par fiches n'est pas modifié :
 ce sont des alternatives éditoriales non certifiées, pas encore le parcours
-de production. Les objectifs non localisés, les ressources, combats,
-conditions de classe et fenêtres complexes restent hors de ce premier calcul
-automatique ; leurs traitements spécialisés existants sont conservés.
+de production. Les objets de quête, acquisitions non simulées, combats de
+donjon ou conditionnels, objectifs non localisés, conditions de classe et
+fenêtres complexes restent hors de ce calcul automatique ; leurs traitements
+spécialisés existants sont conservés. Le gain cardinal ne démontre ni
+l'accès serveur, ni l'optimum global tous transports confondus.
 
 ## Utilisation
 
