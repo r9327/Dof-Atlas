@@ -1,0 +1,66 @@
+# Générateur hors ligne : Ultime et Rush Dofus
+
+Outil de développement indépendant du chargeur et de la publication des guides
+importés. Il extrait, ordonne et vérifie des aperçus locaux ; il n'active, ne
+fusionne et n'installe aucun guide. Il ne lit pas la progression du joueur et
+n'envoie rien au client DOFUS.
+
+L'outil compose les traitements de prérequis, de prises et rendus, de stocks et
+récompenses, de combats/donjons, de portes, de classes et de trajets. Les événements
+restent exclus de la sélection optimisée. Une carte inconnue n'est jamais
+remplacée par des coordonnées proches. Une liaison dans un sous-graphe PC ne
+prouve ni le trajet le plus court, ni l'accès serveur.
+
+## Utilisation
+
+Depuis la racine du dépôt, avec Python 3.13 :
+
+```powershell
+py -3.13 -m tools.guide_routes bilan --inputs <sources-locales> --snapshot <instantané> --sortie <nouveau-bilan.json>
+py -3.13 -m tools.guide_routes generer --inputs <sources-locales> --stable <export-client-PC-3.8.2.5> --sortie <nouveau-dossier>
+py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
+```
+
+Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
+mémoire et ne régénère rien. Le dossier d'instantané contient `rapport.json`,
+`catalogue-jeu.json.gz`, `editorial/` et `apercu/`. La génération exige un
+export local compatible (manifeste, bundles et langue française, notamment
+UnityPy pour les bundles). Elle consulte les sources quêtes, succès et guides
+que l'opérateur a installées et peut utiliser avec autorisation. En absence de
+sources ou de preuve suffisante, elle ne remplace pas un verrou par une valeur
+inventée. Écrire vers un nouveau dossier hors dépôt et hors sources est obligatoire
+dans les deux modes.
+
+Les fichiers d'entrée attendus par les différents contrôles figurent dans
+`LOCAL_INPUTS` du point d'entrée ; les sources Ganymède, archives du client,
+bundles, instantanés, médias et données de jeu ne font pas partie de cette
+publication de code. Le socle d'import de #363 n'est pas réimplémenté par la PR.
+
+## Mesure de départ et limites
+
+Sur l'instantané PC 3.8.2.5 testé : 784 fiches Ultime et 563 Rush, 3 245 liens
+d'ordre et 40 scénarios structurels de classe. Les branches Bellaphone de
+« Ça sent le gaz » (après Patt) et « La colère des dieux » (Dame du Lac)
+sont produites pour une future génération ; l'instantané n'a pas été modifié.
+
+Les transitions dont au moins une prise native touche Incarnam, Astrub ou
+l'île des Wabbits ont le même dénominateur avant et après :
+
+| Profil | Transitions | Même carte ou liaison cardinale candidate, avant | Après |
+|---|---:|---:|---:|
+| Ultime | 132 | 32 | 40 |
+| Rush Dofus | 108 | 14 | 24 |
+| Ensemble | 240 | 46 | 64 |
+
+33 références de rendu supplémentaires ont été trouvées sur des transitions
+dont la prise suivante est connue (16 Ultime, 17 Rush). Certains rendus
+recoupés ne fournissent encore aucune liaison exploitable. Le % du tableau
+mesure la **couverture des preuves**, pas les kilomètres ni le temps gagné.
+Aucun ordre de fiche n'a été changé. Les cinq fichiers sauvegardés ont la même
+empreinte après rejeu.
+
+14 des 19 chaînes de récompense recoupées sont entièrement décodées ; les
+334 quêtes obligatoires *identifiées* sont dans les deux profils. Les
+conditions non décodées, les traversées spéciales et la recette manuelle
+Windows/DOFUS Unity restent à vérifier. Pas de certification FULL ni de
+permission de mettre un guide en production.
