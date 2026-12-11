@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from runpy import run_path
 from collections import defaultdict
+from math import isfinite
 
 from app.quest_catalog import load_character_xp_table, select_reward_rows,quest_xp_amount,quest_kamas_amount
 
@@ -32,38 +33,94 @@ TOKEN='Bonus Rush, sans détour : '
 MILESTONE='Récompense Rush : '
 
 
-def rewards_for_quest(row,steps,step_rewards,xp_table):
-    level=row.get('levelMin')
-    if not isinstance(level,int) or level<1:
+def linked_rows(raw_ids, table, owner_field, owner_id):
+    """Require the complete native relation, including reverse links."""
+    ids = array(raw_ids)
+    if not ids or any(type(i) is not int or i <= 0 for i in ids):
         return None
-    xp=kamas=0
-    for s in array(row.get('stepIds')):
-        step=steps.get(s)
-        if not step or step['questId']!=row['id']: return None
-        rows=[step_rewards[i] for i in array(step.get('rewardsIds')) if i in step_rewards]
-        chosen=select_reward_rows(rows,level)
-        # Multiple candidates can encode alternate rewards; don't sum
-        # them or publish a total if the exact row is not certain.
-        if len(chosen)!=1 or chosen[0].get('kamasScaleWithPlayerLevel'):
+    if len(set(ids)) != len(ids):
+        return None
+    rows = [table.get(i) for i in ids]
+    if any(not isinstance(row, dict) or row.get('id') != i
+           or row.get(owner_field) != owner_id for i, row in zip(ids, rows)):
+        return None
+    return rows
+
+
+def valid_ratio(value):
+    return type(value) in (int, float) and isfinite(value) and value >= 0
+
+
+def applicable_reward(row, level):
+    """None means invalid bounds, False means a known nonmatching row."""
+    low, high = row.get('levelMin'), row.get('levelMax')
+    if any(v is not None and type(v) is not int for v in (low, high)):
+        return None
+    if low is not None and high is not None and 0 <= high < low:
+        return None
+    return ((low is None or low < 0 or low <= level)
+            and (high is None or high < 0 or level <= high))
+
+
+def rewards_for_quest(row,steps,step_rewards,xp_table):
+    level, qid = row.get('levelMin'), row.get('id')
+    if type(level) is not int or not 1 <= level <= 200 or type(qid) is not int or qid <= 0:
+        return None
+    ordered = linked_rows(row.get('stepIds'), steps, 'questId', qid)
+    if ordered is None:
+        return None
+    xp = kamas = 0
+    for step in ordered:
+        rows = linked_rows(step.get('rewardsIds'), step_rewards, 'stepId', step['id'])
+        if rows is None:
             return None
-        xp+=quest_xp_amount(chosen[0],xp_table,level)
-        kamas+=quest_kamas_amount(chosen[0],level)
-    return (xp,kamas) if xp or kamas else None
+        applicable = [applicable_reward(r, level) for r in rows]
+        if None in applicable or applicable.count(True) != 1:
+            return None
+        chosen = select_reward_rows(rows, level)
+        if len(chosen) != 1 or chosen[0] != rows[applicable.index(True)]:
+            return None
+        reward = chosen[0]
+        x, k = reward.get('experienceRatio'), reward.get('kamasRatio')
+        if not valid_ratio(x) or not valid_ratio(k):
+            return None
+        if k and reward.get('kamasScaleWithPlayerLevel') not in (False, 0):
+            return None
+        if x:
+            base = xp_table.get(level)
+            if level == 1 and not base:
+                base = xp_table.get(2)
+            if type(base) is not int or base <= 0:
+                return None
+        xp += quest_xp_amount(reward, xp_table, level)
+        kamas += quest_kamas_amount(reward, level)
+    return (xp, kamas) if xp or kamas else None
+
+
+CLASS_PREDICATE = re.compile(r'(?<![A-Za-z0-9_])PG\s*[=!<>]')
 
 
 def rewarded_targets(ids, rows, targets, achievements, rewards):
-    rank={r['quete']:i for i,r in enumerate(rows)}
-    direct_class={r['quete'] for r in rows if any(re.fullmatch(r'PG=\d+',c) for c in r.get('conditions_a_verifier',[]))}
-    result=defaultdict(list)
+    rank = {r['quete']: i for i, r in enumerate(rows)}
+    direct_class = {r['quete'] for r in rows if any(
+        not isinstance(c, str) or CLASS_PREDICATE.search(c)
+        for c in r.get('conditions_a_verifier', []))}
+    result = defaultdict(list)
     for aid, required in targets.items():
-        if not required<=ids or required & direct_class:
+        if not required or not required <= ids or not required <= rank.keys() or required & direct_class:
             continue
-        selected=[rewards[k] for k in array(achievements[aid].get('rewardIds')) if k in rewards]
-        # Include only a genuine positive XP and/or currency reward.
-        x=any(v.get('experienceRatio',0)>0 for v in selected)
-        k=any(v.get('kamasRatio',0)>0 for v in selected)
+        achievement = achievements.get(aid)
+        if not isinstance(achievement, dict) or achievement.get('id') != aid:
+            continue
+        selected = linked_rows(achievement.get('rewardIds'), rewards, 'achievementId', aid)
+        if selected is None or any(not valid_ratio(v.get(field)) for v in selected
+                                   for field in ('experienceRatio', 'kamasRatio')):
+            continue
+        # Alternatives may be exclusive: only announce a common reward type.
+        x = all(v['experienceRatio'] > 0 for v in selected)
+        k = all(v['kamasRatio'] > 0 for v in selected)
         if x or k:
-            result[max(required,key=rank.__getitem__)].append((aid,x,k))
+            result[max(required, key=rank.__getitem__)].append((aid, x, k))
     return dict(result)
 
 

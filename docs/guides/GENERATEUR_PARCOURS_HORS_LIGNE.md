@@ -11,6 +11,21 @@ restent exclus de la sélection optimisée. Une carte inconnue n'est jamais
 remplacée par des coordonnées proches. Une liaison dans un sous-graphe PC ne
 prouve ni le trajet le plus court, ni l'accès serveur.
 
+## Objectifs distincts et récompenses Rush
+
+Ultime vise les succès ; Rush Dofus vise les niveaux et l'XP. Les bénéfices
+sur un trajet déjà prévu sont facultatifs : ils ne justifient pas un retour
+ou un donjon supplémentaire à eux seuls.
+
+Le montant indicatif de quête exige les références natives complètes (quête,
+étapes, récompenses et liens inverses), une récompense applicable non ambiguë
+par étape et une base XP connue pour tout ratio XP positif. Les montants
+dépendant du niveau du joueur ne sont pas estimés. Les repères de succès
+annoncent uniquement les types de récompense communs aux alternatives connues,
+sans attribuer un gain universel à une branche de classe, même composée.
+Un résultat inconnu n'est pas une récompense nulle. Ces contrôles ne prouvent
+ni la vitesse de montée en niveau, ni un optimum global.
+
 ## Utilisation
 
 Depuis la racine du dépôt, avec Python 3.13 :
