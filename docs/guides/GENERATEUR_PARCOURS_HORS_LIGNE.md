@@ -18,6 +18,7 @@ Depuis la racine du dépôt, avec Python 3.13 :
 ```powershell
 py -3.13 -m tools.guide_routes bilan --inputs <sources-locales> --snapshot <instantané> --sortie <nouveau-bilan.json>
 py -3.13 -m tools.guide_routes generer --inputs <sources-locales> --stable <export-client-PC-3.8.2.5> --sortie <nouveau-dossier>
+py -3.13 -m tools.guide_routes regressions --inputs <sources-locales>
 py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
 ```
 
@@ -36,6 +37,12 @@ Les fichiers d'entrée attendus par les différents contrôles figurent dans
 bundles, instantanés, médias et données de jeu ne font pas partie de cette
 publication de code. Le socle d'import de #363 n'est pas réimplémenté par la PR.
 
+La commande `regressions` rejoue les tests détaillés du moteur : journal, relais,
+coordonnées, chambres, classes, récompenses et conservation des sorties.
+Elle attend aussi le dossier de référence et les reçus de contrôle listés
+dans `REGRESSION_INPUTS`. Les preuves ou données d'origine restent des
+entrées locales autorisées ; la commande n'écrit pas dans ces dossiers.
+
 ## Mesure de départ et limites
 
 Sur l'instantané PC 3.8.2.5 testé : 784 fiches Ultime et 563 Rush, 3 245 liens
@@ -49,8 +56,8 @@ l'île des Wabbits ont le même dénominateur avant et après :
 | Profil | Transitions | Même carte ou liaison cardinale candidate, avant | Après |
 |---|---:|---:|---:|
 | Ultime | 132 | 32 | 40 |
-| Rush Dofus | 108 | 14 | 24 |
-| Ensemble | 240 | 46 | 64 |
+| Rush Dofus | 108 | 16 | 24 |
+| Ensemble | 240 | 48 | 64 |
 
 33 références de rendu supplémentaires ont été trouvées sur des transitions
 dont la prise suivante est connue (16 Ultime, 17 Rush). Certains rendus

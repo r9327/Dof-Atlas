@@ -6,6 +6,8 @@ from pathlib import Path
 from runpy import run_path
 from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
+import subprocess
+import sys
 
 ENGINE = Path(__file__).with_name("_engine")
 ATLAS = ENGINE.parents[2]
@@ -26,14 +28,23 @@ LOCAL_INPUTS = (
     "rejeu-atlas-hors-ligne/atlas-code-base.tar.gz",
 )
 
+REGRESSION_INPUTS = (
+    "validation-atlas-20261210",
+    "preuves-raccourcis-sans-generation/audit.json",
+    "preuves-raccourcis-sans-generation/SHA256SUMS",
+    "preuves-relais-interieurs/audit.json",
+    "preuves-remises-sans-carte/audit.json",
+    "preuves-reperes-donjons/audit.json",
+)
+
 
 @contextmanager
-def staging(inputs):
+def staging(inputs, *, regressions=False):
     with TemporaryDirectory(prefix="atlas-guide-routes-") as raw:
         temp = Path(raw)
         for script in ENGINE.glob("*.py"):
             copyfile(script,temp/script.name)
-        for path in LOCAL_INPUTS:
+        for path in LOCAL_INPUTS + (REGRESSION_INPUTS if regressions else ()):
             source = inputs/path
             if not source.exists():
                 continue
@@ -57,20 +68,29 @@ def staging(inputs):
 def main():
     parser = ArgumentParser(description=__doc__)
     commands=parser.add_subparsers(dest="command",required=True)
-    for name in ("bilan","generer"):
+    for name in ("bilan","generer","regressions"):
         sub=commands.add_parser(name)
         sub.add_argument("--inputs",type=Path,required=True,help="Sources locales obtenues et utilisables avec autorisation")
-        sub.add_argument("--sortie",type=Path,required=True,help="Nouveau fichier ou dossier, hors dépôt et hors sources")
+        if name!="regressions":
+            sub.add_argument("--sortie",type=Path,required=True,help="Nouveau fichier ou dossier, hors dépôt et hors sources")
         if name=="bilan":
             sub.add_argument("--snapshot",type=Path,required=True,help="Instantané local (rapport, catalogue et deux aperçus)")
-        else:
+        elif name=="generer":
             sub.add_argument("--atlas",type=Path,default=ATLAS)
             sub.add_argument("--stable",type=Path,required=True,help="Client PC 3.8.2.5 : manifeste, bundles, localisation")
             sub.add_argument("--niveau",type=int,default=1)
     args=parser.parse_args()
-    inputs,out=(p.resolve() for p in (args.inputs,args.sortie))
+    inputs=args.inputs.resolve()
     if not inputs.is_dir():
         parser.error("--inputs doit être un dossier existant")
+    if args.command=="regressions":
+        missing=[p for p in REGRESSION_INPUTS if not (inputs/p).exists()]
+        if missing:
+            parser.error("Références locales manquantes : "+", ".join(missing))
+        with staging(inputs,regressions=True) as temp:
+            cmd=[sys.executable,"-B","-m","unittest","discover","-s",str(temp),"-p","test_*.py","-v"]
+            return subprocess.run(cmd,cwd=ATLAS,check=False).returncode
+    out=args.sortie.resolve()
     blocked=(inputs,ATLAS)
     blocked+=((args.snapshot if args.command=="bilan" else args.atlas).resolve(),)
     if args.command=="generer":
@@ -94,4 +114,4 @@ def main():
                       "profils":{mode:r["fiches"] for mode,r in result["profils"].items()}},ensure_ascii=False))
 
 if __name__=="__main__":
-    main()
+    raise SystemExit(main())
