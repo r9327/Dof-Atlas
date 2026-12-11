@@ -344,6 +344,74 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
 
 
+    def four_fixture(self):
+        from copy import deepcopy
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        for q in (103,104):
+            data["quests"][q]=deepcopy(data["quests"][101])
+            data["quests"][q].update(id=q,nameId=q,stepIds=[q+100])
+            data["queststeps"][q+100]=dict(id=q+100,questId=q,objectiveIds=[q+200])
+            data["questobjectives"][q+200]=deepcopy(data["questobjectives"][301])
+            data["questobjectives"][q+200].update(id=q+200,stepId=q+100)
+            geo["quêtes"][q]=deepcopy(geo["quêtes"][101])
+            geo["quêtes"][q]["phases"][0]["étape"]=q+100
+            geo["quêtes"][q]["phases"][0]["actions"][0]["objectif"]=q+200
+            fr[str(q)]=f"Quête {q}"
+            card=deepcopy(plan["etapes"][0])
+            card.update(quete=q,nom=fr[str(q)])
+            plan["etapes"].append(card)
+        for key,source in (("quests","quests"),("quest_steps","queststeps"),("quest_objectives","questobjectives")):
+            baseline[key]=deepcopy(data[source])
+        return args
+
+    def test_four_quest_window_keeps_all_actions_and_normalizes_old_arrays(self):
+        args=self.four_fixture()
+        for row in args[2]["quests"].values():
+            for field in ("stepIds","startPosition"):
+                row[field]={"Array":row[field]}
+        for row in args[2]["quest_steps"].values():
+            row["objectiveIds"]={"Array":row["objectiveIds"]}
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual(block["quêtes"],[101,102,103,104])
+        self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(14,2))
+        seq=block["actions"]["taches_retenues"]
+        self.assertEqual(len(seq),len(set(seq)))
+        self.assertEqual(set(seq),set(block["actions"]["taches_avant"]))
+        self.assertEqual(report["gain_cardinal_minimum"],12)
+        args[2]["quests"][104]["startPosition"]["Array"][0]["mapId"]=2
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        self.assertFalse(any(104 in b["quêtes"] for b in report["blocs"]))
+
+    def test_internal_dependency_must_complete_inside_the_window(self):
+        args=self.four_fixture()
+        args[1]["quests"][103]["startCriterion"]=args[2]["quests"][103]["startCriterion"]="Qf=101"
+        args[1]["quests"][104]["startCriterion"]=args[2]["quests"][104]["startCriterion"]="Qf=102"
+        # The return of the first pair is also the start of the second.
+        for q in (103,104):
+            for source in (args[1]["quests"],args[2]["quests"]):
+                source[q]["startPosition"][0]["mapId"]=3
+            for source in (args[1]["questobjectives"],args[2]["quest_objectives"]):
+                source[q+200]["mapId"]=1
+            g=args[3]["quêtes"][q]
+            g["départs"][0]["carte"]=3
+            g["phases"][0]["actions"][0]["lieu"]["carte"]=1
+            args[0]["etapes"][q-101]["actions_locales"][-1]="[0, 0] · Parlez à Fin"
+        args[-1]=lambda q:list(args[0]["etapes"][q-101]["actions_locales"])
+        block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        self.assertEqual(block["quêtes"],[101,102,103,104])
+        self.assertEqual(block["dépendances_internes"],{103:[101],104:[102]})
+        self.assertEqual(block["prérequis_à_confirmer"],[])
+        seq=block["actions"]["taches_retenues"]
+        self.assertLess(seq.index("101:objectif:301"),seq.index("103:prise"))
+        self.assertLess(seq.index("102:objectif:302"),seq.index("104:prise"))
+        self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(12,4))
+        args[1]["quests"][101]["startCriterion"]=args[2]["quests"][101]["startCriterion"]="Qf=104"
+        self.assertFalse(any(101 in b["quêtes"] for b in ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]))
+
+
+
 class CardinalActionSearchTests(unittest.TestCase):
     def test_global_nonoverlap_selection(self):
         select=ACTIONS["select_disjoint_blocks"]
@@ -576,6 +644,35 @@ class ReferenceOrderTests(unittest.TestCase):
                     self.assertLess(ids.index(30),ids.index(20))
                     self.assertEqual(ids,[r["quete"] for r in run(alternate)["etapes"]])
                     self.assertEqual(next(r for r in p["etapes"] if r["quete"]==20)["ordre_avant"],[])
+
+
+
+class RouteMarkdownTests(unittest.TestCase):
+    def test_readable_route_replaces_only_the_proven_block(self):
+        from copy import deepcopy
+        route=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        args=AutomaticDialogueOrderTests().fixture()
+        plan=args[0]
+        plan["profil"]="succes"
+        plan["blocs_actions_ordonnes"]=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        plan["etapes"].append(dict(quete=200,nom="Suite intacte",
+            prealables_affichables=["Prérequis de la suite"],
+            actions_locales=["Entrer dans le donjon","Combattre"],
+            succes_donjons=[dict(id=12,avant=1,nom="Défi",note="Condition du défi")]))
+        before=deepcopy(plan)
+        result=route(plan)
+        self.assertIn("Fiches 1–2 — parcours mutualisé",result)
+        self.assertEqual(result.count("Prendre « Première »"),1)
+        self.assertEqual(result.count("Prendre « Seconde »"),1)
+        self.assertNotIn("## Fiche 1 —",result)
+        self.assertIn("## Fiche 3 — Suite intacte",result)
+        self.assertIn("Prérequis de la suite",result)
+        self.assertLess(result.index("Entrer dans le donjon"),result.index("Condition du défi"))
+        self.assertLess(result.index("Condition du défi"),result.index("Combattre"))
+        self.assertEqual(before,plan)
+        plan["blocs_actions_ordonnes"][0]["quêtes"].reverse()
+        with self.assertRaises(ValueError):
+            route(plan)
 
 
 if __name__=="__main__":

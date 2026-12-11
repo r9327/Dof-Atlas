@@ -89,15 +89,31 @@ ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
 ### Calcul automatique à l'échelle de l'action
 
 Le moteur existant `AdventureRouteEngine` est désormais appelé pendant la
-génération des deux profils sur des fenêtres contiguës de deux à trois quêtes
+génération des deux profils sur des fenêtres contiguës de deux à quatre quêtes
 entièrement recoupées, avec au plus cinq objectifs (un par phase) par quête.
+Le calcul est borné à quatre chaînes de six actions (prise incluse), soit
+au plus 7⁴ vecteurs de progression et quatre dernières actions possibles par
+vecteur. Les listes encodées par Doduda sous forme `{"Array": [...]}` sont
+comparées à leur liste native ; ni les identifiants, ni l'ordre, ni les
+valeurs des paramètres d'objectifs ne sont assouplis.
 Le calcul cardinal exact dans cette fenêtre réutilise les actions compilées
 et leur audit de progression ; il entrecroise prises, dialogues, rendus,
 remises de ressources ordinaires et combats extérieurs simples. Le raccord
 de sortie est inclus. Un bloc n'est retenu que si son nouveau chemin cardinal
 documenté est strictement inférieur à la borne minimale de l'ancien.
 La sélection des fenêtres disjointes maximise la somme de ces gains,
-plutôt que de retenir systématiquement la première amélioration.
+puis le nombre de fiches couvertes, puis minimise le nombre de blocs.
+Une dépendance interne au bloc n'interdit plus le calcul si elle est
+respectée dans le parcours de référence : le moteur doit réellement
+terminer la quête préalable avant de prendre la suivante. Seuls les
+prérequis extérieurs au bloc sont supposés terminés dans le scénario.
+Une inversion, un prérequis absent ou un verrou de niveau non recoupé
+reste bloquant.
+
+Sur des cas synthétiques, quatre prises/rendus passent de 14 à 2 transitions
+cardinales ; deux paires dont les secondes quêtes dépendent des premières
+passent de 12 à 4, sans supposer les dépendances déjà validées. Ces exemples
+ne représentent ni le temps gagné ni les parcours DOFUS réels.
 
 Les prérequis, niveau de scénario, abonnement et stock initial restent
 explicites. Une remise consomme les objets ; une présentation les conserve.
@@ -108,12 +124,25 @@ un même monstre ordinaire, avec objectifs actifs de quêtes distinctes,
 sont proposés ensemble ; le journal doit confirmer chaque objectif.
 Le nombre de combats réellement économisés et le temps ne sont pas mesurés.
 
-Les blocs disjoints `blocs_actions_ordonnes` des exports éditoriaux contiennent
-les actions dans leur ordre calculé, les haltes et une projection de lecture
-locale. Le rapport `ordre_actions_individuelles` distingue la couverture et
-le gain cardinal conditionnel. Le lecteur par fiches n'est pas modifié :
-ce sont des alternatives éditoriales non certifiées, pas encore le parcours
-de production. Les objets de quête, acquisitions non simulées, combats de
+Les blocs disjoints `blocs_actions_ordonnes` des exports éditoriaux sont
+calculés sur les fiches finales, après toutes les annotations et variantes
+de classe. Une instruction ajoutée qui n'est pas modélisée interdit de
+remplacer les fiches concernées. Les blocs contiennent les actions dans
+leur ordre calculé, les haltes et une projection de lecture locale.
+Le rapport `ordre_actions_individuelles` distingue la couverture et
+le gain cardinal conditionnel.
+
+Les fichiers `parcours/succes.md` et `parcours/dofus.md` constituent une
+lecture linéaire locale : un bloc calculé remplace ses fiches d'origine
+dans cette lecture, sans les répéter. Les autres fiches gardent leur
+texte, prérequis affichables et ancres de succès de donjon. Les prérequis
+d'une quête interne sont affichés comme conditions avant sa propre prise,
+pas comme conditions à remplir avant l'ensemble du bloc. Le parcours
+original reste disponible dans `apercu/` si le bloc conditionnel ne
+convient pas au personnage. Les sorties sont écrites atomiquement et
+leurs empreintes figurent dans le rapport. Le lecteur de production,
+ses données et sa progression restent inchangés ; aucune certification
+en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, combats de
 donjon ou conditionnels, objectifs non localisés, conditions de classe et
 fenêtres complexes restent hors de ce calcul automatique ; leurs traitements
 spécialisés existants sont conservés. Le gain cardinal ne démontre ni
@@ -165,7 +194,8 @@ py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
 
 Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
 mémoire et ne régénère rien. Le dossier d'instantané contient `rapport.json`,
-`catalogue-jeu.json.gz`, `editorial/` et `apercu/`. La génération exige un
+`catalogue-jeu.json.gz`, `editorial/` et `apercu/`. Les nouvelles générations
+ajoutent `parcours/` (deux lectures linéaires locales). La génération exige un
 export local compatible (manifeste, bundles et langue française, notamment
 UnityPy pour les bundles). Elle consulte les sources quêtes, succès et guides
 que l'opérateur a installées et peut utiliser avec autorisation. En absence de

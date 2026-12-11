@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import runpy
 
+from app.core.doduda_rows import array_rows
 from app.modules.encyclopedia.services.adventure_route_engine import (
     AdventureRouteEngine, ItemRequirement, RouteAction, RouteCondition, RouteLocation,
     RouteProfile, RouteProgress, format_route_step,
@@ -461,7 +462,7 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     for i, action in enumerate(actions):
         chains_by_quest.setdefault(action.quest_id, []).append(i)
     chains = list(chains_by_quest.values())
-    if not 2 <= len(chains) <= 3 or any(not 2 <= len(c) <= 6 for c in chains):
+    if not 2 <= len(chains) <= 4 or any(not 2 <= len(c) <= 6 for c in chains):
         raise ValueError('Bloc cardinal hors limites')
     for chain in chains:
         if (not actions[chain[0]].is_start or not actions[chain[-1]].completes_quest
@@ -470,6 +471,7 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
                 or any(actions[i].completion_group or actions[i].prerequisite_quest_alternatives for i in chain)):
             raise ValueError('Chaîne d’actions non prise en charge')
     ends = tuple(map(len, chains))
+    completed = frozenset(completed)
     origin, border = actions[0].location.map_id, actions[-1].location.map_id
     by_index = [evidence[a.action_id] for a in actions]
     keys = [combat_key(a, evidence) for a in actions]
@@ -525,14 +527,14 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
 def select_disjoint_blocks(options):
     """Maximise summed conservative gains over non-overlapping windows."""
     n = len(options)
-    scores = [(0, 0)] * (n + 1)
+    scores = [(0, 0, 0)] * (n + 1)
     choices = [None] * n
     for i in range(n - 1, -1, -1):
         scores[i] = scores[i + 1]
         for gain, size, proposal in options[i]:
             if not 2 <= size <= n - i or gain <= 0:
                 raise ValueError('Fenêtre de gain invalide')
-            score = (gain + scores[i + size][0], size + scores[i + size][1])
+            score = (gain + scores[i + size][0], size + scores[i + size][1], scores[i+size][2]-1)
             if score > scores[i]:
                 scores[i], choices[i] = score, (size, proposal)
     selected, i = [], 0
@@ -687,7 +689,7 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
 
 
 def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
-                              journal_lines, *, maximum=3):
+                              journal_lines, *, maximum=4):
     """Produce disjoint, guarded action itineraries using the existing planner.
 
     The historical entry point now admits simple dialogue, ordinary item
@@ -696,8 +698,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
     """
     from functools import lru_cache
 
-    if not 2 <= maximum <= 3:
-        raise ValueError("Fenêtre d’actions hors limites (2–3)")
+    if not 2 <= maximum <= 4:
+        raise ValueError("Fenêtre d’actions hors limites (2–4)")
     rows = plan["etapes"]
     rank = {r["quete"]: i for i, r in enumerate(rows)}
     if len(rank) != len(rows):
@@ -707,7 +709,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                "préparation_de_succès", "choix_branche_terminer", "succes_donjons",
                "a_verifier", "prerequis_textuels_a_relire")
     dungeon_maps = {m for d in data["dungeons"].values()
-                    for m in (*(d.get("mapIds") or ()), d.get("entranceMapId"), d.get("exitMapId"))}
+                    for m in (*array_rows(d.get("mapIds")), d.get("entranceMapId"), d.get("exitMapId"))}
     packed = {q for b in plan.get("blocs_de_récompense", ())
               for q in (*b["ordre"], b["quête_repère"])}
 
@@ -720,7 +722,9 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         geo = geographic["quêtes"].get(q, {})
         if (not raw or not old or raw.get("isEvent") or old.get("isEvent")
                 or raw.get("repeatType") or old.get("repeatType")
-                or any(raw.get(k) != old.get(k) for k in ("startCriterion", "startPosition", "stepIds"))
+                or (raw.get("startCriterion") or "") != (old.get("startCriterion") or "")
+                or any(not array_rows(raw.get(k)) or array_rows(raw.get(k)) != array_rows(old.get(k))
+                       for k in ("startPosition", "stepIds"))
                 or not geo.get("journal_relié") or not geo.get("départ_unique")):
             return None
         expected = journal_lines(q)
@@ -747,10 +751,16 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         if floor is not None and (type(floor) is not int or not 1<=floor<=200):
             return None
         floor=floor or 1
-        start, = geo["départs"]
+        starts=geo["départs"]
+        native_starts=array_rows(raw.get("startPosition"))
+        if len(starts)!=1 or len(native_starts)!=1:
+            return None
+        start,=starts
+        if (start.get("carte"),start.get("pnj")) != (native_starts[0].get("mapId"),native_starts[0].get("npcId")):
+            return None
         mids = [start["carte"]]
         phases = geo["phases"]
-        if not 1 <= len(phases) <= 5 or [p["étape"] for p in phases] != raw.get("stepIds"):
+        if not 1 <= len(phases) <= 5 or [p["étape"] for p in phases] != array_rows(raw.get("stepIds")):
             return None
         for phase in phases:
             sid = phase["étape"]
@@ -758,14 +768,14 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             prior = baseline["quest_steps"].get(sid, {})
             actions = phase["actions"]
             if (len(actions) != 1 or step.get("questId") != q or prior.get("questId") != q
-                    or step.get("objectiveIds") != prior.get("objectiveIds")):
+                    or array_rows(step.get("objectiveIds")) != array_rows(prior.get("objectiveIds"))):
                 return None
             a, = actions
             oid = a["objectif"]
             obj = data["questobjectives"].get(oid, {})
             params=obj.get("parameters",{})
             typ=obj.get("typeId")
-            if (step.get("objectiveIds") != [oid] or obj.get("stepId") != sid
+            if (array_rows(step.get("objectiveIds")) != [oid] or obj.get("stepId") != sid
                     or obj != baseline["quest_objectives"].get(oid)
                     or not a.get("lieu") or a["lieu"]["carte"] != obj.get("mapId")
                     or params.get("dungeonOnly") != 0):
@@ -843,10 +853,13 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 break
             if len({c["zone"] for c in window}) != 1 or len({f[3] for f in facts}) != 1:
                 break
-            parents = set().union(*(f[0] for f in facts))
-            if any(rank[p] >= i for p in parents):
-                limits["préalable_dans_ou_après_le_bloc"] += 1
+            # Dependencies inside a window are legal only in the original
+            # topological order. They are NOT supplied as already completed.
+            ids = [r["quete"] for r in window]
+            if any(rank[p] >= i+offset for offset,f in enumerate(facts) for p in f[0]):
+                limits["préalable_inversé_ou_après_le_bloc"] += 1
                 continue
+            parents = set().union(*(f[0] for f in facts)) - set(ids)
             first_gate = facts[0][1]
             level = max(plan["niveau_depart"], first_gate.min_level or 1, facts[0][4])
             if any(max(f[1].min_level or 1,f[4]) > level or not f[1].required_flags <= first_gate.required_flags
@@ -855,7 +868,6 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 continue
             if not any(a[2] & b[2] for n, a in enumerate(facts) for b in facts[n+1:]):
                 continue
-            ids = [r["quete"] for r in window]
             limits["fenêtres_calculées"] += 1
             try:
                 result = order_actions({**plan, "etapes": window}, ids, data, fr, level,
@@ -872,7 +884,9 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             gain = before[0] - after[1]
             proposal = dict(premiere_fiche=i + 1, derniere_fiche=i + size, quêtes=ids,
                             niveau_minimum_du_scénario=level, abonnement_requis="abonné" in first_gate.required_flags,
-                            prérequis_à_confirmer=sorted(parents), ancien_minimum_cardinal=before[0],
+                            prérequis_à_confirmer=sorted(parents),
+                            dépendances_internes={q:sorted(f[0]&set(ids)) for q,f in zip(ids,facts,strict=True) if f[0]&set(ids)},
+                            ancien_minimum_cardinal=before[0],
                             ancien_chemin_documenté=before[1], nouveau_chemin_documenté=after[1],
                             actions=result, lecture=list(review_cards(result)), accès_serveur_non_vérifié=True)
             options.append((gain, size, proposal))

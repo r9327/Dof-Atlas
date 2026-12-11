@@ -95,6 +95,68 @@ def check(plan, opt, quests, rules, native_quests, criteria):
     return report
 
 
+def route_markdown(plan):
+    """Readable offline itinerary: use the calculated order, not two copies of a block."""
+    def clean(value):
+        return re.sub(r"([\\`*_{}\[\]<>#])",r"\\\1"," ".join(str(value).splitlines()))
+
+    rows=plan["etapes"]
+    blocks=plan.get("blocs_actions_ordonnes",())
+    by_start={}
+    end=0
+    for block in blocks:
+        a,b=block["premiere_fiche"],block["derniere_fiche"]
+        if (type(a) is not int or type(b) is not int or not end<a<b<=len(rows)
+                or [r["quete"] for r in rows[a-1:b]]!=block["quêtes"]
+                or not block["actions"].get("gain_retenu") or not block.get("lecture")
+                or any(r.get("succes_donjons") for r in rows[a-1:b])):
+            raise ValueError("Bloc optimisé incompatible avec le parcours final")
+        by_start[a]=block
+        end=b
+    title=plan.get("nom") or plan["profil"]
+    out=[f"# {clean(title)} — parcours local","",
+         "Aperçu de développement, non certifié en jeu. Les blocs optimisés remplacent les fiches indiquées, "
+         "sans changer les objectifs à valider. Si une condition du bloc ne convient pas, suis les fiches originales "
+         "dans l’aperçu correspondant.",""]
+    i=1
+    while i<=len(rows):
+        if block:=by_start.get(i):
+            end=block["derniere_fiche"]
+            out.extend([f"## Fiches {i}–{end} — parcours mutualisé","",
+                        f"Niveau minimum du scénario : {block['niveau_minimum_du_scénario']}."
+                        + (" Abonnement requis." if block["abonnement_requis"] else ""),""])
+            for j,card in enumerate(rows[i-1:end],i):
+                if card.get("prealables_affichables"):
+                    out.append(f"**Avant la prise de {clean(card['nom'])} (fiche {j}) :**")
+                    out.extend(f"- {clean(line)}" for line in card["prealables_affichables"])
+                    out.append("")
+            for stage in block["lecture"]:
+                out.extend([f"### {clean(stage['manual_title'])}",""])
+                out.extend(f"- [ ] {clean(row['text'])}" for row in stage["manual_sections"]["now"])
+                out.append("")
+            i=end+1
+            continue
+        card=rows[i-1]
+        out.extend([f"## Fiche {i} — {clean(card['nom'])}",""])
+        if pres:=card.get("prealables_affichables"):
+            out.append("**Prérequis**")
+            out.extend(f"- {clean(line)}" for line in pres)
+            out.append("")
+        markers={}
+        for marker in card.get("succes_donjons",()):
+            at=marker["avant"]
+            if type(at) is not int or not 0<=at<len(card["actions_locales"]):
+                raise ValueError("Ancre de succès hors fiche")
+            markers.setdefault(at,[]).append(marker)
+        for at,line in enumerate(card["actions_locales"]):
+            for marker in markers.get(at,()):
+                out.append(f"- Succès de donjon — {clean(marker['nom'])} : {clean(marker['note'])}")
+            out.append(f"- [ ] {clean(line)}")
+        out.append("")
+        i+=1
+    return "\n".join(out)+"\n"
+
+
 def publish(dest, plans, receipt, *, knowledge=None):
     # All catalogue extraction, planning and bounds checks finish before publication.
     files = {}
@@ -104,6 +166,7 @@ def publish(dest, plans, receipt, *, knowledge=None):
         if len(raw) > BASE["LIMIT"]:
             raise ValueError(f"Le lecteur Atlas ne peut pas ouvrir l’aperçu {mode}")
         files[f"apercu/{mode}.json"] = raw
+        files[f"parcours/{mode}.md"] = route_markdown(plan).encode("utf-8")
     if knowledge is not None:
         files["catalogue-jeu.json.gz"] = gzip.compress(ENCODE(knowledge), compresslevel=6, mtime=0)
     receipt["sorties_sha256"] = {name: sha256(content).hexdigest() for name, content in files.items()}
@@ -694,9 +757,6 @@ def build(atlas, stable, level=1, *, comparer=None):
     knowledge["dialogues_sans_carte_recoupés"]={}
     knowledge["dialogues_en_série_recoupés"]={}
     knowledge["adresses_de_pnj_distinctes"]={}
-    # Compute actual local action sequences before the late reminder pass.
-    # The editorial output retains these guarded alternatives; the canonical
-    # reader and its quest-completion semantics are unchanged.
     xp_source=atlas/"data/cache/dofus_maps/raw/doduda_cli"
     xp_table=rush["load_character_xp_table"](xp_source) if (xp_source/"char_xp_mappings.json").is_file() else {}
     for mode,plan in plans.items():
@@ -704,12 +764,6 @@ def build(atlas, stable, level=1, *, comparer=None):
         plan["budget_xp_indicatif"]=budget
         receipt["profils"][mode]["budget_xp_indicatif"]={k:v for k,v in budget.items() if k not in ("fiches","paliers_à_préparer")}
         receipt["profils"][mode]["budget_xp_indicatif"]["paliers_à_préparer"]=len(budget.get("paliers_à_préparer",()))
-        local_blocks = native_actions["automatic_dialogue_blocks"](
-            plan, d, sources, geographic, fr, transit["sorties"] if transit else {},
-            paths["paths"], lambda q: catalogue["localized_journal"](journal[q]) if q in journal else [])
-        plan["blocs_actions_ordonnes"] = local_blocks["blocs"]
-        receipt["profils"][mode]["ordre_actions_individuelles"] = {
-            k:v for k,v in local_blocks.items() if k != "blocs"}
         proofs=passages["build"](d,sources,compiled,fights["candidats"],plan,discover["array"],fr)
         receipt["profils"][mode]["propositions_communes_vérifiées"]=proofs
         knowledge["passages_de_combat_documentés"][mode]=proofs["plans"]
@@ -773,6 +827,13 @@ def build(atlas, stable, level=1, *, comparer=None):
         stats=opt["reference_stats"](plan["etapes"],reference_order)
         plan["comparaison_ordre_de_référence"]=stats
         receipt["profils"][mode]["comparaison_ordre_de_référence"]=stats
+        # Only optimize final cards: a late special instruction must not disappear.
+        local_blocks = native_actions["automatic_dialogue_blocks"](
+            plan, d, sources, geographic, fr, transit["sorties"] if transit else {},
+            paths["paths"], lambda q: catalogue["localized_journal"](journal[q]) if q in journal else [])
+        plan["blocs_actions_ordonnes"] = local_blocks["blocs"]
+        receipt["profils"][mode]["ordre_actions_individuelles"] = {
+            k:v for k,v in local_blocks.items() if k != "blocs"}
     return plans, receipt, knowledge
 
 
