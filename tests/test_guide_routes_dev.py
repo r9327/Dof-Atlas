@@ -502,6 +502,71 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                 self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*self.multiphase_fixture(11))["blocs"],[])
 
+    def test_exact_editorial_reference_and_context_are_retained(self):
+        from copy import deepcopy
+
+        args=list(self.fixture())
+        plan=args[0]
+        canonical=list(args[-1](101))
+        for card in plan["etapes"]:
+            title=card["nom"]
+            card["actions_locales"]=["Zone : Zone · Niveau indicatif : 1",
+                "Départ déclaré : Départ",f"[0, 0] · Prendre « {title} » auprès de Départ",
+                *canonical[1:]]
+        before=deepcopy(plan["etapes"])
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            report=ACTIONS["automatic_dialogue_blocks"](*args)
+            block,=report["blocs"]
+            self.assertEqual(report["fiches_éditoriales_recoupées"],2)
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertTrue(block["sources_recoupées"][101]["prise_explicite"])
+            lines=[a["text"] for stage in block["lecture"]
+                   for a in stage["manual_sections"]["now"]]
+            self.assertEqual(sum("Zone : Zone" in line for line in lines),2)
+            self.assertEqual(sum("Départ déclaré : Départ" in line for line in lines),2)
+            self.assertEqual(sum(line.startswith("Prise ·") for line in lines),2)
+            self.assertEqual(plan["etapes"],before)
+        for invalid in ("[1, 0] · Prendre « Première » auprès de Départ",
+                        "Prendre « Première » auprès de Fin",
+                        "Action particulière à faire avant le départ"):
+            plan["etapes"][0]["actions_locales"][2]=invalid
+            self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+    def test_editorial_objective_lines_must_be_complete_and_exact(self):
+        for case in range(4):
+            args=self.multiphase_fixture()
+            card=args[0]["etapes"][0]
+            card["actions_locales"]=[line for line in card["actions_locales"][1:]
+                                    if not line.startswith("Journal · Étape ")]
+            report=ACTIONS["automatic_dialogue_blocks"](*args)
+            self.assertEqual(report["fiches_éditoriales_recoupées"],1)
+            if case==0:
+                card["actions_locales"][0]="[1, 0] · Parlez à Interlocuteur 1"
+            elif case==1:
+                card["actions_locales"].insert(1,"Faire une action spéciale")
+            elif case==2:
+                card["actions_locales"].pop(1)
+            else:
+                card["actions_locales"][0],card["actions_locales"][1]=card["actions_locales"][1],card["actions_locales"][0]
+            self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+    def test_declared_preparation_is_reconciled_and_combined(self):
+        args=self.item_fixture()
+        for card in args[0]["etapes"]:
+            card["actions_locales"].insert(0,"À préparer : 3 × Ressource")
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual(report["fiches_avec_préparatifs_recoupés"],2)
+        self.assertEqual(block["actions"]["inventaire"]["stock_initial"],{50:6})
+        self.assertEqual(block["actions"]["inventaire"]["stock_final"],{50:0})
+        self.assertEqual(sum(a["text"]=="6 × Ressource" for stage in block["lecture"]
+                             for a in stage["manual_sections"]["now"]),1)
+        for invalid in ("À préparer : 2 × Ressource","À préparer : 4 × Ressource",
+                        "À préparer : 3 × Autre objet","À préparer en chemin : 3 × Ressource"):
+            args[0]["etapes"][0]["actions_locales"][0]=invalid
+            self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
     def test_long_gap_is_optimized_in_both_profiles_but_never_across_opaque_card(self):
         from copy import deepcopy
 

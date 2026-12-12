@@ -178,9 +178,27 @@ Le nombre de combats réellement économisés et le temps ne sont pas mesurés.
 
 Les blocs disjoints `blocs_actions_ordonnes` des exports éditoriaux sont
 calculés sur les fiches finales, après toutes les annotations et variantes
-de classe. Une instruction ajoutée qui n'est pas modélisée interdit de
-remplacer les fiches concernées. Les blocs contiennent les actions dans
-leur ordre calculé, les haltes et une projection de lecture locale.
+de classe. Le scanner accepte le journal intégral ou une fiche éditoriale
+dont toutes les lignes d'objectif correspondent exactement au journal,
+coordonnées comprises, sans son en-tête de repli (les séparateurs d'étape
+peuvent tous être absents, mais l'ordre des objectifs reste inchangé).
+Une prise explicite éventuellement placée avant ces lignes doit
+correspondre exactement au nom de la quête et au PNJ natif, avec les
+coordonnées natives si elles sont indiquées. Les en-têtes de zone et de
+départ sont conservés dans la projection à la prise de la quête.
+Une préparation « À préparer : quantité × objet » est acceptée seulement
+si elle correspond à la totalité du stock requis par les objectifs natifs
+de la fiche, en distinguant les objets montrés et consommés. Le bloc
+regroupe alors ces préparatifs dans une seule liste de stock minimal,
+sans supposer l'acquisition des objets. Tout objectif manquant, coordonnée
+divergente, quantité non recoupée ou autre consigne non modélisée interdit
+de remplacer la fiche. Cette reconnaissance exacte n'interprète pas les
+paraphrases ni les instructions libres d'un guide.
+Les blocs contiennent les actions dans leur ordre calculé, les haltes,
+la provenance `sources_recoupées` (journal ou éditorial recoupé, contexte,
+préparatifs et présence d'une prise explicite) et une projection de lecture
+locale. Le rapport dénombre séparément les fiches éditoriales et les
+préparatifs ainsi recoupés dans les blocs retenus.
 Le rapport `ordre_actions_individuelles` indique les visites avant/après
 dans les blocs retenus et leur somme de revisites évitées (pas un total
 de visites du guide entier). Chaque bloc expose les comptes par identifiant

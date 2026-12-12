@@ -816,6 +816,7 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
                             f"Prévois au moins {group['quantité']} du monstre requis dans un seul combat. "
                             "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent.")
             else:
+                rows.extend(f"Contexte · {line}" for line in row.get("contexte_source",()))
                 rows.append(f"{phase[row['phase']]} · {row['texte']}")
         suffix = f" · carte {stop['carte']}" if len(locations[(x,y)]) > 1 else ""
         cards.append((f"Halte {len(cards)+1} [{x}, {y}]{suffix}",rows))
@@ -938,6 +939,48 @@ def verified_phase(data, baseline, quest, phase, *, final):
     return proven
 
 
+def reference_context(lines, expected, pickup):
+    """Match an entire reference tail; never drop arbitrary editorial prose.
+
+    A source without the fallback caption is accepted only when every
+    objective line (including coordinates) agrees with the local journal.
+    The optional explicit pickup is itself checked against the native anchor.
+    Only exact preparation headers can join this contract; their inventory
+    quantities are independently verified by proof_preparation.
+    """
+    if not expected or not lines:
+        return None
+    variants=[("journal",list(expected))]
+    caption="Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié."
+    if expected[0]==caption and len(expected)>1:
+        body=list(expected[1:])
+        variants.append(("éditorial_recoupé",body))
+        compact=[line for line in body if not re.fullmatch(r"Journal · Étape [1-9]\d*",line)]
+        if compact and compact!=body:
+            variants.append(("éditorial_recoupé",compact))
+    for mode,tail in variants:
+        if len(lines)<len(tail) or list(lines[-len(tail):])!=tail:
+            continue
+        headers=list(lines[:-len(tail)])
+        explicit=False
+        if mode=="éditorial_recoupé" and headers and headers[-1] in pickup:
+            explicit=True
+            headers.pop()
+        context=[]
+        preparations=[]
+        for line in headers:
+            if line.startswith(("Zone : ", "Départ déclaré : ")):
+                context.append(line)
+            elif line.startswith("À préparer : "):
+                preparations.append(line)
+            else:
+                break
+        else:
+            return dict(mode=mode, contexte=context, préparatifs=preparations,
+                        prise_explicite=explicit)
+    return None
+
+
 def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                               journal_lines, *, maximum=MAX_ACTION_CHAINS):
     """Produce disjoint, guarded action itineraries using the existing planner.
@@ -979,10 +1022,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             return None
         expected = journal_lines(q)
         lines = card["actions_locales"]
-        if not expected or len(lines) < len(expected) or lines[-len(expected):] != expected:
-            return None
-        if any(not line.startswith(("Zone :", "Départ déclaré :"))
-               for line in lines[:-len(expected)]):
+        if not expected:
             return None
         try:
             parents, gate = condition(raw.get("startCriterion"))
@@ -1008,7 +1048,23 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         start,=starts
         if (start.get("carte"),start.get("pnj")) != (native_starts[0].get("mapId"),native_starts[0].get("npcId")):
             return None
-        mids = [start["carte"]]
+        mid,npc=start.get("carte"),start.get("pnj")
+        if type(mid) is not int or mid<=0 or mid not in data["mapsinformation"] or type(npc) is not int or npc<=0 or npc not in data["npcs"]:
+            return None
+        pickup_place=ENGINE["place"](data["mapsinformation"],mid)
+        if pickup_place is None:
+            return None
+        try:
+            title=local_name(fr,data["quests"],q)
+            starter=local_name(fr,data["npcs"],npc)
+        except ValueError:
+            return None
+        pickup=f"Prendre « {title} » auprès de {starter}"
+        context=reference_context(lines,expected,(pickup,f"[{pickup_place.x}, {pickup_place.y}] · {pickup}"))
+        if context is None:
+            limits["consignes_non_recoupées"] += 1
+            return None
+        mids = [mid]
         phases = geo["phases"]
         step_ids=array_rows(raw.get("stepIds"))
         if (not 1 <= len(phases) < MAX_CHAIN_ACTIONS
@@ -1017,6 +1073,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 or [p["étape"] for p in phases]!=step_ids):
             return None
         seen=set()
+        preparation_details={}
         for index,phase in enumerate(phases):
             final=index==len(phases)-1
             proven=verified_phase(data,baseline,q,phase,final=final)
@@ -1057,14 +1114,25 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                     floor=max(floor,level)
                 else:
                     return None
+                if context["préparatifs"]:
+                    try:
+                        preparation_details[oid]=objective_info(data,fr,obj,card["zone"])
+                    except (KeyError,ValueError):
+                        return None
                 mids.append(obj["mapId"])
+        if context["préparatifs"]:
+            try:
+                proof_preparation(q,context["préparatifs"],preparation_details)
+            except ValueError:
+                limits["préparatifs_non_recoupés"] += 1
+                return None
         if any(m not in data["mapsinformation"] for m in mids):
             return None
         places = [ENGINE["place"](data["mapsinformation"], m) for m in mids]
         if (set(mids) & dungeon_maps or any(p is None or p.world <= 0 for p in places)
                 or len({p.world for p in places}) != 1):
             return None
-        return parents, gate, set(mids), places[0].world, floor, tuple(mids)
+        return parents, gate, set(mids), places[0].world, floor, tuple(mids), context
 
     @lru_cache(maxsize=128)
     def distances(mid):
@@ -1137,7 +1205,10 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 limits["comparaison_cardinale_incomplète"] += 1
             elif after[1] >= before[0]:
                 limits["réduction_cardinale_non_démontrée"] += 1
+            for q,fact in zip(ids,facts,strict=True):
+                result["actions_detail"][f"{q}:prise"]["contexte_source"]=fact[6]["contexte"]
             proposal = dict(premiere_fiche=i + 1, derniere_fiche=i + size, quêtes=ids,
+                            sources_recoupées={q:f[6] for q,f in zip(ids,facts,strict=True)},
                             niveau_minimum_du_scénario=level, abonnement_requis="abonné" in first_gate.required_flags,
                             prérequis_à_confirmer=sorted(parents),
                             dépendances_internes={q:sorted(f[0]&set(ids)) for q,f in zip(ids,facts,strict=True) if f[0]&set(ids)},
@@ -1161,6 +1232,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 blocs_larges_retenus=sum(len(b["quêtes"])>EXACT_ACTION_CHAINS for b in blocks),
                 taille_maximum_bloc_retenu=max((len(b["quêtes"]) for b in blocks),default=0),
                 fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
+                fiches_éditoriales_recoupées=sum(f["mode"]=="éditorial_recoupé" for b in blocks for f in b["sources_recoupées"].values()),
+                fiches_avec_préparatifs_recoupés=sum(bool(f["préparatifs"]) for b in blocks for f in b["sources_recoupées"].values()),
                 actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
                 gain_cardinal_minimum=(sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks)
                                        if comparable else None),
