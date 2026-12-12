@@ -1,0 +1,228 @@
+"""Read cardinal map exits and explicit neighbor IDs from pinned PC assets."""
+from collections import Counter, defaultdict, deque
+from hashlib import sha1,sha256
+from pathlib import Path
+import argparse
+import gzip
+import json
+
+MANIFEST="5f9820a52677123f815439ba9c2d274141fb77f25f000e5124090f7a9eb0cc2b"
+RULES={
+    "top":("bottom",64,lambda i:i<28,(0,-1)),
+    "bottom":("top",4,lambda i:i>=532,(0,1)),
+    "left":("right",16,lambda i:i%14==0,(-1,0)),
+    "right":("left",1,lambda i:i%14==13,(1,0)),
+}
+
+
+def cell_component(walkable):
+    """Use only the closest diagonal neighbors of the staggered grid."""
+    coords = {(2*(i%14)+(i//14)%2,i//14) for i in walkable}
+    if not coords:
+        return False
+    stack=[next(iter(coords))]
+    done=set(stack)
+    while stack:
+        x,y=stack.pop()
+        for dx in (-1,1):
+            for dy in (-1,1):
+                node=x+dx,y+dy
+                if node in coords and node not in done:
+                    done.add(node)
+                    stack.append(node)
+    return len(done)==len(coords)
+
+
+def local_exits(row):
+    cells=row.get("cellsData",[])
+    ids={c.get("cellNumber") for c in cells}
+    if len(cells)!=560 or ids!=set(range(560)):
+        return None
+    walkable={c["cellNumber"] for c in cells if c.get("mov")==1}
+    if not cell_component(walkable):
+        return None
+    exits={}
+    for side,(_,bit,edge,_) in RULES.items():
+        dest=row.get(side+"NeighbourId")
+        ok=sorted(c["cellNumber"] for c in cells
+                  if c["cellNumber"] in walkable and edge(c["cellNumber"])
+                  and type(c.get("mapChangeData")) is int and c["mapChangeData"]&bit)
+        if ok and type(dest) is int and dest>0 and dest!=row.get("id"):
+            exits[side]=(dest,ok)
+    return exits
+
+
+def build_links(exits,maps):
+    """No connection invented by proximity or equal coordinates."""
+    linked = defaultdict(list)
+    for origin, sides in sorted(exits.items()):
+        r=maps.get(origin)
+        if not sides or not r or type(r.get("worldMap")) is not int or r["worldMap"]<=0:
+            continue
+        for direction,(dest,edge_cells) in sorted(sides.items()):
+            v=maps.get(dest)
+            if not v or v.get("worldMap")!=r["worldMap"]:
+                continue
+            reverse,_,_,delta=RULES[direction]
+            inbound=(exits.get(dest) or {}).get(reverse)
+            if not inbound or inbound[0]!=origin:
+                continue
+            if not all(type(w.get(k)) is int for w in (r,v) for k in ("posX","posY")):
+                continue
+            if (v["posX"]-r["posX"],v["posY"]-r["posY"])!=delta:
+                continue
+            linked[origin].append(dict(destination=dest,sortie=direction,cellules=edge_cells,
+                                      cellules_réciproques=inbound[1],monde=r["worldMap"]))
+    return dict(linked)
+
+
+def paths(links,start):
+    parents={start:None}
+    todo=deque([start])
+    while todo:
+        here=todo.popleft()
+        for edge in links.get(here, ()):
+            if (d:=edge["destination"]) not in parents:
+                parents[d]=here
+                todo.append(d)
+    return parents
+
+
+def route(links,start,finish):
+    parents=paths(links,start)
+    if finish not in parents:
+        return None
+    steps=[finish]
+    while parents[steps[-1]] is not None:
+        steps.append(parents[steps[-1]])
+    return steps[::-1]
+
+
+
+def profile_trips(links, profiles, native, endpoints):
+    from functools import lru_cache
+
+    @lru_cache(maxsize=None)
+    def arrival(q):
+        return endpoints(native,q)[0]
+
+    @lru_cache(maxsize=None)
+    def departure(q):
+        return endpoints(native,q)[1]
+
+    @lru_cache(maxsize=None)
+    def route_from(start):
+        return paths(links,start)
+
+    result={}
+    for mode,plan in profiles.items():
+        order=[card["quete"] for card in plan["etapes"]]
+        legs=[]
+        local=0
+        for a,b in zip(order,order[1:]):
+            frm,to=departure(a),arrival(b)
+            if not frm or not to:
+                continue
+            if frm[0]==to[0]:
+                local+=1
+                continue
+            seen=route_from(frm[0])
+            if to[0] not in seen:
+                continue
+            path=[to[0]]
+            while seen[path[-1]] is not None:
+                path.append(seen[path[-1]])
+            legs.append(dict(quête_précédente=a,quête_suivante=b,cartes=path[::-1],changements=len(path)-1))
+        result[mode]=dict(transferts_total=max(0,len(order)-1),même_carte=local,
+                          transferts_candidats_dans_le_sous_graphe=legs)
+    return result
+
+
+def import_index(folder, native, source, profiles, endpoints):
+    global_index=folder/"passages-cartes-combinés.json"
+    inputs=[global_index] if global_index.is_file() else sorted(folder.glob("passages-cartes-*.json"))
+    if not inputs:
+        return None
+    stamps={}
+    for line in (folder/"SHA256SUMS").read_text().splitlines():
+        digest,name=line.split("  ",1)
+        if name in stamps:
+            raise ValueError("Empreinte de carte dupliquée")
+        stamps[name]=digest
+    if source.get("sha256_manifeste")!=MANIFEST:
+        raise ValueError("Cartes de déplacement hors version")
+    links={}
+    stats={}
+    bundles={}
+    for p in inputs:
+        data=p.read_bytes()
+        if sha256(data).hexdigest()!=stamps.get(p.name):
+            raise ValueError("Sorties locales modifiées")
+        r=json.loads(data)
+        if r.get("manifest")!=MANIFEST:
+            raise ValueError("Carte issue d’une autre version")
+        for file,h in r["bundles"].items():
+            if sha1((folder/file).read_bytes()).hexdigest()!=h or file in bundles:
+                raise ValueError("Bundle de carte absent, modifié ou dupliqué")
+            bundles[file]=h
+        stats[p.stem]=r["cartes_examinées"]
+        for mid,edges in r["sorties_par_données_cartes"].items():
+            mid=int(mid)
+            if mid in links or mid not in native["mapsinformation"]:
+                raise ValueError("Carte absente ou répétée")
+            if any(edge["destination"] not in native["mapsinformation"] for edge in edges):
+                raise ValueError("Destination de sortie hors catalogue")
+            links[mid]=edges
+    return dict(extraits_de_cartes=stats,bundles=bundles,cartes_avec_sorties=len(links),transitions=sum(map(len,links.values())),
+                statut="sous-graphe des sorties cardinales PC ; ne décrit ni les portes ni les conditions du serveur",
+                profils=profile_trips(links,profiles,native,endpoints),sorties=links)
+
+def main():
+    c=argparse.ArgumentParser(description=__doc__)
+    for n in ("manifeste","assets","catalogue","sortie"):
+        c.add_argument("--"+n,type=Path,required=True)
+    arg=c.parse_args()
+    if sha256(arg.manifeste.read_bytes()).hexdigest()!=MANIFEST:
+        raise ValueError("Bundle d’une autre version")
+    listing=json.loads((arg.assets/"manifest-maps.json").read_bytes())
+    raw=gzip.decompress(arg.catalogue.read_bytes())
+    doc=json.loads(raw)
+    if doc["source"]["sha256_manifeste"]!=MANIFEST:
+        raise ValueError("Données de cartes et catalogue hors version")
+    maps={int(i):r for i,r in doc["tables"]["mapsinformation"].items()}
+    import UnityPy
+    UnityPy.config.FALLBACK_UNITY_VERSION="6000.3.16f1"
+    exits={}
+    proof={}
+    for item in listing:
+        name=item["path"].rsplit("/",1)[1]
+        if not name.startswith("mapdata_assets_world_"):
+            continue
+        assert item["path"]=="Dofus_Data/StreamingAssets/Content/Map/Data/"+name
+        binary=(arg.assets/name).read_bytes()
+        if sha1(binary).hexdigest()!=item["sha"]:
+            raise ValueError(f"{name} ne correspond pas au manifeste")
+        proof[name]=item["sha"]
+        u=UnityPy.load(binary)
+        for obj in u.objects:
+            if obj.type.name!="MonoBehaviour":
+                continue
+            row=obj.read_typetree()
+            mid=row.get("id")
+            if type(mid) is not int or row.get("m_Name")!=f"map_{mid}":
+                continue
+            if mid in exits:
+                raise ValueError(f"Carte native dupliquée : {mid}")
+            exits[mid]=local_exits(row)
+    links=build_links(exits,maps)
+    r=dict(client="3.8.2.5",manifest=MANIFEST,bundles=proof,
+           statut="sorties cardinales du client, sous-graphe partiel, pas de validation serveur",
+           cartes_examinées=len(exits),cartes_reconnues_du_catalogue=len(maps.keys()&exits.keys()),
+           cartes_avec_passage_candidat=len(links),transitions=sum(map(len,links.values())),
+           sorties_par_données_cartes=links)
+    arg.sortie.write_text(json.dumps(r,ensure_ascii=False,indent=2)+"\n")
+    print({k:v for k,v in r.items() if k!="sorties_par_données_cartes"})
+
+
+if __name__=="__main__":
+    main()

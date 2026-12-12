@@ -1,0 +1,286 @@
+# Générateur hors ligne : Ultime et Rush Dofus
+
+Outil de développement indépendant du chargeur et de la publication des guides
+importés. Il extrait, ordonne et vérifie des aperçus locaux ; il n'active, ne
+fusionne et n'installe aucun guide. Il ne lit pas la progression du joueur et
+n'envoie rien au client DOFUS.
+
+L'outil compose les traitements de prérequis, de prises et rendus, de stocks et
+récompenses, de combats/donjons, de portes, de classes et de trajets. Les événements
+restent exclus de la sélection optimisée. Une carte inconnue n'est jamais
+remplacée par des coordonnées proches. Une liaison dans un sous-graphe PC ne
+prouve ni le trajet le plus court, ni l'accès serveur.
+
+## Objectifs distincts et récompenses Rush
+
+Ultime vise les succès ; Rush Dofus vise la progression vers les Dofus et
+les niveaux. La sagesse, les multiplicateurs d'XP et les bonus du personnage
+varient : aucun montant XP ne départage les quêtes dans le moteur d'ordre.
+Le budget XP est un diagnostic facultatif, jamais un verrou. Les bénéfices
+sur un trajet déjà prévu sont facultatifs : ils ne justifient pas un retour
+ou un donjon supplémentaire à eux seuls.
+
+Le montant indicatif de quête exige les références natives complètes (quête,
+étapes, récompenses et liens inverses), une récompense applicable non ambiguë
+par étape et une base XP connue pour tout ratio XP positif. Les montants
+dépendant du niveau du joueur ne sont pas estimés. Les repères de succès
+annoncent uniquement les types de récompense communs aux alternatives connues,
+sans attribuer un gain universel à une branche de classe, même composée.
+Un résultat inconnu n'est pas une récompense nulle. Ces contrôles ne prouvent
+ni la vitesse de montée en niveau, ni un optimum global.
+
+## Ordonnancement réel et comparaison des stratégies
+
+La cible n'est pas un classement de quêtes : c'est un parcours d'actions
+réalisables au bon moment (prise, objectif, collecte, combat, rendu, transport).
+Ultime cherche à mutualiser les succès ; Rush conserve la priorité aux niveaux.
+Les repères conditionnels ne doivent pas être confondus avec une permutation
+réellement appliquée au parcours.
+
+Le moteur de marche cardinale réexamine les fenêtres précédentes après une
+amélioration, avec au plus quatre balayages et arrêt dès un balayage sans gain.
+Chaque permutation doit réduire strictement le coût documenté par rapport à
+l'ancienne borne inférieure, à niveaux, prérequis, fiches protégées et périmètre
+identiques. Une liaison inconnue reste bloquante. Les permutations effectivement
+appliquées figurent dans `permutations_prouvées_par_cartes`. La limite de quatre
+balayages borne le coût de génération ; elle n'implique pas un optimum global.
+
+Sur un graphe synthétique à huit fiches, le parcours de départ exige 16
+transitions cardinales, un balayage 14, et les balayages répétés 10. C'est un
+test du moteur, pas une mesure de temps ni un résultat sur DOFUS.
+
+### Trame de progression de référence
+
+Le générateur principal utilise le `guide_complet.json` local, dont la
+provenance actuelle est `atlas_quests+dpln_full_success_optimized_2026-08-17`.
+Ce catalogue est partiel : il fournit une référence éditoriale d'ordre,
+pas une preuve que son parcours est optimal ou à jour en jeu. Seules les
+occurrences obligatoires uniques non événementielles sont retenues ;
+les quêtes sélectionnées de chaque profil et leurs prérequis restent ceux
+des catalogues spécialisés et du client. Une quête hors de cette référence
+n'est ni supprimée ni ajoutée à cause de cette comparaison.
+
+Parmi les quêtes prêtes dans les fenêtres de niveau existantes, l'ordre
+de référence précède le score de zone ; les prérequis sont avancés avec
+le premier objectif qui en dépend. Les réordonnancements de zones seuls
+conservent la sous-séquence construite des quêtes référencées. Les
+permutations ultérieures sur preuve cardinale restent possibles sous
+leurs contrôles existants. Cette préférence n'est jamais écrite comme
+prérequis du jeu. Le choix des variantes compare d'abord les inversions
+de la référence commune, puis les changements de zone ; le rapport final
+`comparaison_ordre_de_référence` publie couverture et écarts, sans prétendre
+que les inversions restantes sont des erreurs. Aucun score d'XP ne choisit
+l'ordre, pour les deux profils.
+
+### Références externes pour les futurs recoupements
+
+Comparer les stratégies des parcours complets de [Ganymède](https://ganymede-app.com/about),
+[Skyzio](https://doflinks.fr/site/13-skyzio-guide-de-progression),
+[Frakkasu](https://frakkasu.notion.site/guide-de-rush),
+[Dofus pour les Noobs](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p1.html),
+[Guidactik](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
+et [DofusGuide Web](https://www.dofusguideweb.com/). Étudier en priorité les
+fenêtres de prise/rendu au PNJ, les objectifs compatibles actifs avant un
+combat ou donjon, la préparation des ressources, les accès et les paliers.
+Cette liste est une piste de comparaison, pas une attestation de lecture
+exhaustive, de conformité à la version du client, de droits de redistribution
+ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
+
+### Calcul automatique à l'échelle de l'action
+
+Le moteur existant `AdventureRouteEngine` fournit le modèle d'actions
+et la validation structurelle réutilisés pendant la génération des deux
+profils. Les fenêtres contiguës peuvent couvrir **de deux à 24 quêtes**
+entièrement recoupées, avec au plus cinq objectifs (un par phase) par quête.
+Le solveur conserve le calcul exact pour deux à quatre chaînes (au plus
+7⁴ vecteurs de progression et quatre dernières actions par vecteur).
+
+Au-delà, la recherche déterministe en faisceau conserve au plus 32 états
+par profondeur (144 actions au maximum, prise incluse), déduplique les
+états de progression et utilise le nombre de cartes distinctes restantes
+comme borne inférieure sur les futurs changements d'arrêt. Le parcours
+de référence est rejoué et conservé comme solution de repli ; une recherche
+tronquée ne peut pas produire un parcours incomplet. Toutes les fenêtres
+courtes restent explorées ; au plus 64 fenêtres longues sont explorées par
+profil, en privilégiant les positions partagées à plusieurs fiches
+d'écart et en répartissant d'abord le budget sur les portions disjointes.
+Le rapport indique la taille maximale, le budget, les fenêtres longues
+écartées par ce budget et les blocs longs réellement retenus. Le calcul
+large est heuristique : aucun optimum global n'est revendiqué.
+
+Les listes encodées par Doduda sous forme `{"Array": [...]}` sont comparées
+à leur liste native ; ni les identifiants, ni l'ordre, ni les valeurs des
+paramètres d'objectifs ne sont assouplis. Les deux recherches partagent
+les mêmes transitions, dépendances, contrôles de stock et audit de
+progression. Elles entrecroisent prises, dialogues, rendus, remises de
+ressources ordinaires et combats extérieurs simples.
+
+**Critère principal : supprimer les revisites inutiles.** Une visite est
+une suite d'actions sur le même identifiant de carte ; quitter puis revenir
+est une nouvelle visite. Deux cartes aux mêmes coordonnées restent distinctes.
+Le calcul compte les arrêts d'action, pas les cartes traversées à pied.
+L'entrée et le raccord de sortie de référence sont inclus ; le nombre
+de cartes distinctes et toutes les actions obligatoires sont conservés.
+À revisites égales, préférer moins de liaisons non indexées, puis moins
+de marche cardinale documentée, puis les combats compatibles consécutifs.
+Une liaison non indexée n'est admise que si la même paire orientée figure
+dans la séquence de référence du bloc ; aucune nouvelle liaison inconnue
+n'est introduite. Cela ne prouve pas l'accès serveur.
+
+Un bloc n'est retenu que si ses revisites diminuent, même lorsque la marche
+cardinale augmente. La sélection des fenêtres disjointes maximise le
+nombre de revisites évitées, puis la couverture, puis minimise les blocs.
+L'XP, les Zaaps et les distances ne fixent pas cet ordre d'action.
+Une dépendance interne au bloc n'interdit plus le calcul si elle est
+respectée dans le parcours de référence : le moteur doit réellement
+terminer la quête préalable avant de prendre la suivante. Seuls les
+prérequis extérieurs au bloc sont supposés terminés dans le scénario.
+Une inversion, un prérequis absent ou un verrou de niveau non recoupé
+reste bloquant.
+
+Sur des cas synthétiques, quatre prises/rendus passent de huit à deux
+visites ; deux paires avec dépendances internes passent de sept à trois
+visites, sans supposer les dépendances déjà validées. Un autre scénario
+passe de sept à six visites malgré une marche de dix à douze transitions :
+la réduction de revisites prime. Sur 24 chaînes indépendantes partageant
+deux cartes, le calcul large passe de 48 à 2 visites. Deux chaînes
+partageant deux cartes mais séparées par onze autres chaînes peuvent
+passer de 15 à 13 visites, là où aucune fenêtre de quatre quêtes ne
+voit la répétition. Une fiche opaque, un monde ou une zone différente,
+un niveau supérieur ou un prérequis non satisfait interrompent toujours
+le regroupement. Ces exemples ne représentent ni le temps gagné ni les
+parcours DOFUS réels.
+
+Les prérequis, niveau de scénario, abonnement et stock initial restent
+explicites. Une remise consomme les objets ; une présentation les conserve.
+Le stock minimal de référence borne le calcul, sans acquisition ni récompense
+supposée : le joueur doit disposer de ce stock avant le bloc ou conserver
+le parcours de référence. Les combats consécutifs sur une même carte et
+un même monstre ordinaire, avec objectifs actifs de quêtes distinctes,
+sont proposés ensemble ; le journal doit confirmer chaque objectif.
+Le nombre de combats réellement économisés et le temps ne sont pas mesurés.
+
+Les blocs disjoints `blocs_actions_ordonnes` des exports éditoriaux sont
+calculés sur les fiches finales, après toutes les annotations et variantes
+de classe. Une instruction ajoutée qui n'est pas modélisée interdit de
+remplacer les fiches concernées. Les blocs contiennent les actions dans
+leur ordre calculé, les haltes et une projection de lecture locale.
+Le rapport `ordre_actions_individuelles` indique les visites avant/après
+dans les blocs retenus et leur somme de revisites évitées (pas un total
+de visites du guide entier). Chaque bloc expose les comptes par identifiant
+de carte, avec entrée et sortie communes. Les métriques cardinales sont
+secondaires, signées, et restent nulles si une liaison manque : une valeur
+négative ne prétend pas mesurer un gain de marche.
+
+Les fichiers `parcours/succes.md` et `parcours/dofus.md` constituent une
+lecture linéaire locale : un bloc calculé remplace ses fiches d'origine
+dans cette lecture, sans les répéter. Les autres fiches gardent leur
+texte, prérequis affichables et ancres de succès de donjon. Les prérequis
+d'une quête interne sont affichés comme conditions avant sa propre prise,
+pas comme conditions à remplir avant l'ensemble du bloc. Le parcours
+original reste disponible dans `apercu/` si le bloc conditionnel ne
+convient pas au personnage. Les sorties sont écrites atomiquement et
+leurs empreintes figurent dans le rapport. Le lecteur de production,
+ses données et sa progression restent inchangés ; aucune certification
+en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, combats de
+donjon ou conditionnels, objectifs non localisés, conditions de classe et
+fenêtres complexes restent hors de ce calcul automatique ; leurs traitements
+spécialisés existants sont conservés. Le gain local de revisites ne démontre ni l'accès serveur, ni un optimum
+global au-delà des fenêtres reconnues. Le rapport `recherche` de chaque
+bloc distingue le calcul exact du faisceau borné ; les comparaisons
+cardinales restent distinctes du gain de revisites.
+
+### Mutualiser les visites de donjon
+
+Le regroupement de deux quêtes reste possible ; trois quêtes peuvent désormais
+partager un même combat si les trois preuves de paire concordent sur le boss,
+la carte, l'instance exacte, les clés, les prises et les prérequis.
+Les conditions de lancement complexes, objets spéciaux et modes de donjon
+différents ne sont pas assimilés. Un objectif demandant plusieurs exemplaires
+du boss est refusé faute de preuve de la composition du groupe.
+Les options concurrentes sont comparées après vérification des actions de
+sortie, des conditions de combat et de la capacité du lecteur. Jusqu'à douze
+quêtes par composante, la sélection maximise le nombre de combats potentiellement
+mutualisés, puis minimise l'écart de fiches. Au-delà, un choix déterministe
+borné est signalé. Les rappels de suite exigent toujours la confirmation du
+journal et conservent les actions originales. Aucun combat ni accès serveur
+n'est déclaré validé.
+
+### Budget de progression par niveau (diagnostic facultatif)
+
+Chaque profil contient un `budget_xp_indicatif`, basé sur la courbe cumulative
+complète des niveaux 1 à 200 (fichier local autorisé `char_xp_mappings.json`)
+et les récompenses de quête Atlas recoupées entre les deux catalogues.
+Le budget commence au seuil du niveau initial, suppose les fiches précédentes
+terminées et n'inclut ni XP des combats, ni succès, multiplicateurs ou bonus.
+Les récompenses inconnues ne sont pas assimilées à zéro ; elles sont
+comptabilisées séparément. Avant chaque prise à seuil connu, le rapport
+indique le complément d'XP indicatif à prévoir dans ce scénario. Les
+conditions opaques ou divergentes ne sont pas déclarées accessibles.
+Une courbe absente ou incomplète donne `courbe_xp_non_recoupée`, sans estimation
+inventée. Ce calcul reste un diagnostic : il ne change pas l'ordre des quêtes,
+ne calcule pas la vitesse réelle de montée en niveau et ne valide pas les
+conditions de jeu. Aucun rappel de mémorisation de Zaap ni conseil de
+transport facultatif n'est ajouté aux fiches générées.
+
+## Utilisation
+
+Depuis la racine du dépôt, avec Python 3.13 :
+
+```powershell
+py -3.13 -m tools.guide_routes bilan --inputs <sources-locales> --snapshot <instantané> --sortie <nouveau-bilan.json>
+py -3.13 -m tools.guide_routes generer --inputs <sources-locales> --stable <export-client-PC-3.8.2.5> --sortie <nouveau-dossier>
+py -3.13 -m tools.guide_routes regressions --inputs <sources-locales>
+py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
+```
+
+Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
+mémoire et ne régénère rien. Le dossier d'instantané contient `rapport.json`,
+`catalogue-jeu.json.gz`, `editorial/` et `apercu/`. Les nouvelles générations
+ajoutent `parcours/` (deux lectures linéaires locales). La génération exige un
+export local compatible (manifeste, bundles et langue française, notamment
+UnityPy pour les bundles). Elle consulte les sources quêtes, succès et guides
+que l'opérateur a installées et peut utiliser avec autorisation. En absence de
+sources ou de preuve suffisante, elle ne remplace pas un verrou par une valeur
+inventée. Écrire vers un nouveau dossier hors dépôt et hors sources est obligatoire
+dans les deux modes.
+
+Les fichiers d'entrée attendus par les différents contrôles figurent dans
+`LOCAL_INPUTS` du point d'entrée ; les sources Ganymède, archives du client,
+bundles, instantanés, médias et données de jeu ne font pas partie de cette
+publication de code. Le socle d'import de #363 n'est pas réimplémenté par la PR.
+
+La commande `regressions` rejoue les tests détaillés du moteur : journal, relais,
+coordonnées, chambres, classes, récompenses et conservation des sorties.
+Elle attend aussi le dossier de référence et les reçus de contrôle listés
+dans `REGRESSION_INPUTS`. Les preuves ou données d'origine restent des
+entrées locales autorisées ; la commande n'écrit pas dans ces dossiers.
+
+## Mesure de départ et limites
+
+Sur l'instantané PC 3.8.2.5 testé : 784 fiches Ultime et 563 Rush, 3 245 liens
+d'ordre et 40 scénarios structurels de classe. Les branches Bellaphone de
+« Ça sent le gaz » (après Patt) et « La colère des dieux » (Dame du Lac)
+sont produites pour une future génération ; l'instantané n'a pas été modifié.
+
+Les transitions dont au moins une prise native touche Incarnam, Astrub ou
+l'île des Wabbits ont le même dénominateur avant et après :
+
+| Profil | Transitions | Même carte ou liaison cardinale candidate, avant | Après |
+|---|---:|---:|---:|
+| Ultime | 132 | 32 | 40 |
+| Rush Dofus | 108 | 16 | 24 |
+| Ensemble | 240 | 48 | 64 |
+
+33 références de rendu supplémentaires ont été trouvées sur des transitions
+dont la prise suivante est connue (16 Ultime, 17 Rush). Certains rendus
+recoupés ne fournissent encore aucune liaison exploitable. Le % du tableau
+mesure la **couverture des preuves**, pas les kilomètres ni le temps gagné.
+Aucun ordre de fiche n'a été changé. Les cinq fichiers sauvegardés ont la même
+empreinte après rejeu.
+
+14 des 19 chaînes de récompense recoupées sont entièrement décodées ; les
+334 quêtes obligatoires *identifiées* sont dans les deux profils. Les
+conditions non décodées, les traversées spéciales et la recette manuelle
+Windows/DOFUS Unity restent à vérifier. Pas de certification FULL ni de
+permission de mettre un guide en production.

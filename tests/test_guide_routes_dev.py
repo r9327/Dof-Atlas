@@ -1,0 +1,904 @@
+"""Offline developer generator boundary tests; no game data is shipped."""
+from pathlib import Path
+from runpy import run_path
+import tempfile
+import unittest
+
+from tools.guide_routes.__main__ import ENGINE, staging
+
+C = run_path(str(ENGINE / "compiler-bilan-parcours.py"))
+R = run_path(str(ENGINE / "compiler-variantes-classe.py"))
+RUSH = run_path(str(ENGINE / "rush-rentable.py"))
+OPT = run_path(str(ENGINE / "optimiser.py"))
+DUNGEON = run_path(str(ENGINE / "compiler-passages-combats.py"))
+CARDINAL = run_path(str(ENGINE / "optimiser-segments-cartes.py"))["optimize"]
+ACTIONS = run_path(str(ENGINE / "optimiser-actions-quetes.py"))
+PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choices"]
+
+
+class GuideRoutesDevTests(unittest.TestCase):
+    def test_bookkeeping_does_not_count_unknown_transfers_as_zero(self):
+        plan = {"etapes": [{"quete": q} for q in range(5)]}
+        stats = {"transferts_total": 4, "même_carte": 1,
+                 "transferts_candidats_dans_le_sous_graphe": [{"cartes": [1, 2]}]}
+        r = C["walking_coverage"](plan, stats)
+        self.assertEqual(r["hors_mesure_cardinale"], 2)
+        self.assertTrue(r["distance_optimale_globale_non_démontrée"])
+
+    def test_class_rules_keep_the_level_and_competing_classes(self):
+        x = R["split"]("PL>49&((PG=1&Pm=11)|(PG=21&Pm=31&Qf=9))", PARSE)
+        self.assertEqual(x, ({1: (11,None), 21: (31,9)}, ["PL>49"], 50))
+        self.assertIsNone(R["split"]("(PG=1&Pm=11)|(PG=1&Pm=31)", PARSE))
+        self.assertIsNone(R["split"]("(PG=1&Pm=11)|(PG=21&Pm=31&PO=9)", PARSE))
+
+    def test_only_approved_input_locations_are_staged(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root=Path(raw)
+            (root/"criteres-quest.json").write_text("{}",encoding="utf-8")
+            (root/"verifier-bilan-parcours.py").write_text("not the shipped tool",encoding="utf-8")
+            (root/"notes-privees.txt").write_text("not an input",encoding="utf-8")
+            with staging(root) as temp:
+                self.assertEqual((temp/"criteres-quest.json").read_text(encoding="utf-8"),"{}")
+                self.assertEqual((temp/"verifier-bilan-parcours.py").read_bytes(),
+                                 (ENGINE/"verifier-bilan-parcours.py").read_bytes())
+                self.assertFalse((temp/"notes-privees.txt").exists())
+            self.assertFalse(temp.exists())
+
+
+    def test_rush_quest_rewards_require_complete_applicable_native_rows(self):
+        reward = {"id": 101, "stepId": 10, "levelMin": 1, "levelMax": 20,
+                  "experienceRatio": 1, "kamasRatio": 1,
+                  "kamasScaleWithPlayerLevel": False}
+        quest = {"id": 1, "levelMin": 10, "stepIds": [10]}
+        step = {"id": 10, "questId": 1, "rewardsIds": [101]}
+        f = RUSH["rewards_for_quest"]
+        known = f(quest, {10: step}, {101: reward}, {10: 1000})
+        self.assertIsNotNone(known)
+        self.assertTrue(all(v > 0 for v in known))
+        alternatives = {101: reward, 102: dict(reward, id=102, levelMin=21, levelMax=30)}
+        self.assertEqual(f(quest, {10: dict(step, rewardsIds=[101, 102])},
+                           alternatives, {10: 1000}), known)
+        cases = [
+            (dict(quest, stepIds=[10, 11]), step, {101: reward}, {10: 1000}),
+            (quest, dict(step, rewardsIds=[101, 102]), {101: reward}, {10: 1000}),
+            (quest, dict(step, rewardsIds=[101, 101]), {101: reward}, {10: 1000}),
+            (quest, dict(step, questId=2), {101: reward}, {10: 1000}),
+            (quest, step, {101: dict(reward, stepId=11)}, {10: 1000}),
+            (quest, step, {101: dict(reward, levelMin=20, levelMax=30)}, {10: 1000}),
+            (quest, step, {101: reward}, {}),
+            (quest, step, {101: dict(reward, experienceRatio=float("nan"))}, {10: 1000}),
+            (quest, step, {101: dict(reward, kamasScaleWithPlayerLevel=True)}, {10: 1000}),
+            (quest, dict(step, rewardsIds=[101, 102]),
+             {101: reward, 102: dict(reward, id=102)}, {10: 1000}),
+        ]
+        for n, (q, st, rs, xp) in enumerate(cases):
+            with self.subTest(case=n):
+                self.assertIsNone(f(q, {10: st}, rs, xp))
+
+    def test_rush_success_markers_require_common_reward_and_no_class_lock(self):
+        reward = {"id": 101, "achievementId": 20,
+                  "experienceRatio": 1, "kamasRatio": 1}
+        achievement = {"id": 20, "rewardIds": [101]}
+        rows = [{"quete": 1}, {"quete": 2}]
+        f = RUSH["rewarded_targets"]
+        def markers(rs=rows, a=achievement, rewards=None, required=None):
+            return f({1, 2}, rs, {20: {1, 2} if required is None else required},
+                     {20: a}, {101: reward} if rewards is None else rewards)
+        self.assertEqual(markers(), {2: [(20, True, True)]})
+        self.assertEqual(markers(required=set()), {})
+        self.assertEqual(markers(rs=[{"quete": 1}]), {})
+        for condition in ("PG=1", "PL>9&(PG=1|PG=2)", "PG != 3"):
+            with self.subTest(condition=condition):
+                self.assertEqual(markers(rs=[{"quete": 1, "conditions_a_verifier": [condition]},
+                                             {"quete": 2}]), {})
+        self.assertEqual(markers(a=dict(achievement, rewardIds=[101, 102])), {})
+        self.assertEqual(markers(rewards={101: dict(reward, achievementId=21)}), {})
+        self.assertEqual(markers(a=dict(achievement, rewardIds=[101, 102]),
+                         rewards={101: dict(reward, kamasRatio=0),
+                                  102: dict(reward, id=102, experienceRatio=0)}), {})
+        self.assertEqual(markers(a=dict(achievement, rewardIds=[101, 102]),
+                         rewards={101: reward, 102: dict(reward, id=102, kamasRatio=0)}),
+                         {2: [(20, True, False)]})
+
+
+class CardinalOrderingTests(unittest.TestCase):
+    """Independent synthetic walking graph; no real client files needed."""
+
+    def fixture(self):
+        from collections import deque, namedtuple
+
+        place = namedtuple("Place", "map_id world x y")
+        stop = namedtuple("Stop", "take turn_in")
+        positions = [(4, 1), (0, 9), (4, 6), (6, 8), (5, 2), (3, 4), (7, 0), (3, 9)]
+        ids = list(range(1, len(positions) + 1))
+        profile = {"etapes": [{"quete": q} for q in ids]}
+        stops = {q: stop(place(x + 1, 1, x, 0), place(y + 1, 1, y, 0))
+                 for q, (x, y) in zip(ids, positions)}
+        bands = dict.fromkeys(ids, 1)
+        deps = {q: set() for q in ids}
+        holds = {}
+        links = {m: [n for n in (m - 1, m + 1) if 1 <= n <= 10]
+                 for m in range(1, 11)}
+
+        def traverse(graph, start):
+            parents = {start: None}
+            pending = deque([start])
+            while pending:
+                current = pending.popleft()
+                for target in graph.get(current, ()):
+                    if target not in parents:
+                        parents[target] = current
+                        pending.append(target)
+            return parents
+
+        def violations(route, dependencies):
+            rank = {q: i for i, q in enumerate(route)}
+            return sorted((p, q) for q, parents in dependencies.items()
+                          for p in parents if rank[p] >= rank[q])
+
+        def cost(a, b):
+            return abs(a.x - b.x)
+
+        def total(plan):
+            route = [r["quete"] for r in plan["etapes"]]
+            return sum(cost(stops[a].turn_in, stops[b].take) for a, b in zip(route, route[1:]))
+
+        def reindex(plan):
+            plan["ordre_reindexe"] = [r["quete"] for r in plan["etapes"]]
+
+        legacy = dict(constraints=lambda *args, **kw: (stops, bands, deps, holds, violations(ids, deps)),
+                      cost=cost, violations=violations, reindex=reindex)
+        return profile, links, legacy, traverse, total, bands, deps, holds
+
+    def test_multiple_sweeps_find_new_earlier_window_without_changing_original(self):
+        p, graph, legacy, traverse, cost, *_ = self.fixture()
+        for mode in ("succes", "dofus"):
+            with self.subTest(profile=mode):
+                p["profil"] = mode
+                new, moves = CARDINAL(p, None, None, graph, legacy, traverse, maximum=3)
+                self.assertEqual(cost(p), 16)
+                self.assertEqual(cost(new), 10)
+                self.assertEqual(new["ordre_reindexe"], [1, 2, 5, 6, 3, 4, 7, 8])
+                self.assertEqual([r["quete"] for r in p["etapes"]], list(range(1, 9)))
+                self.assertNotIn("ordre_reindexe", p)
+                self.assertEqual(len(moves), 2)
+                self.assertTrue(all(m["nouveau_chemin_documenté"] < m["ancien_minimum_cardinal"]
+                                    for m in moves))
+                again, extra = CARDINAL(new, None, None, graph, legacy, traverse, maximum=3)
+                self.assertEqual(again, new)
+                self.assertEqual(extra, [])
+
+    def test_cardinal_sweeps_preserve_dependencies_level_and_protected_cards(self):
+        p, graph, legacy, traverse, _, bands, deps, holds = self.fixture()
+        deps[5].add(3)
+        bands[2] = 2
+        holds[4] = "fenêtre protégée"
+        new, _ = CARDINAL(p, None, None, graph, legacy, traverse, maximum=3)
+        order = [r["quete"] for r in new["etapes"]]
+        self.assertEqual(sorted(order), list(range(1, 9)))
+        self.assertEqual((order[0], order[1], order[3], order[-1]), (1, 2, 4, 8))
+        self.assertLess(order.index(3), order.index(5))
+
+    def test_missing_cardinal_links_never_authorize_permutation(self):
+        p, _, legacy, traverse, _, *_ = self.fixture()
+        new, moves = CARDINAL(p, None, None, {}, legacy, traverse, maximum=3)
+        self.assertEqual(new, p)
+        self.assertEqual(moves, [])
+
+
+class AutomaticDialogueOrderTests(unittest.TestCase):
+    def fixture(self):
+        from collections import deque
+        from copy import deepcopy
+
+        qs = (101, 102)
+        quests = {q: dict(id=q, nameId=q, startCriterion="", startPosition=[dict(mapId=1, npcId=7)],
+                          stepIds=[q + 100]) for q in qs}
+        steps = {q + 100: dict(id=q + 100, questId=q, objectiveIds=[q + 200]) for q in qs}
+        objectives = {q + 200: dict(id=q + 200, stepId=q + 100, typeId=1, mapId=3,
+                                    parameters=dict(parameter0=8, numParams=1, dungeonOnly=0)) for q in qs}
+        data = dict(quests=quests, queststeps=steps, questobjectives=objectives,
+                    mapsinformation={i: dict(worldMap=1, posX=i-1, posY=0) for i in (1,2,3)},
+                    npcs={7: dict(nameId=7), 8: dict(nameId=8)},
+                    questobjectivetypes={1: dict(nameId=9)}, dungeons={})
+        baseline = deepcopy(dict(quests=quests, quest_steps=steps, quest_objectives=objectives))
+        geo = {"quêtes": {q: {"journal_relié": True, "départ_unique": True,
+                             "départs": [{"carte": 1, "pnj": 7}],
+                             "phases": [{"étape": q+100, "actions": [
+                                 {"objectif": q+200, "genre": "dialogue", "lieu": {"carte": 3}, "pnj": 8}]}]}
+                          for q in qs}}
+        fr = {"7": "Départ", "8": "Fin", "9": "Parlez à #1", "101": "Première", "102": "Seconde"}
+        source = ["Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié.",
+                  "[2, 0] · Parlez à Fin"]
+        plan = dict(niveau_depart=1, etapes=[dict(quete=q, nom=fr[str(q)], zone="Zone",
+                                                  actions_locales=list(source)) for q in qs])
+        graph = {1: [2], 2: [1,3], 3: [2]}
+
+        def walk(links, start):
+            parents = {start: None}
+            pending = deque([start])
+            while pending:
+                current = pending.popleft()
+                for target in links.get(current, ()):
+                    if target not in parents:
+                        parents[target] = current
+                        pending.append(target)
+            return parents
+
+        return plan, data, baseline, geo, fr, graph, walk, lambda q: list(source)
+
+    def test_interleave_two_pickups_and_turnins_using_actual_action_engine(self):
+        from copy import deepcopy
+
+        args = self.fixture()
+        before = deepcopy(args[0])
+        for mode in ("succes", "dofus"):
+            args[0]["profil"] = mode
+            report = ACTIONS["automatic_dialogue_blocks"](*args)
+            block, = report["blocs"]
+            self.assertEqual(block["actions"]["taches_retenues"],
+                             ["101:prise", "102:prise", "101:objectif:301", "102:objectif:302"])
+            self.assertEqual((block["ancien_minimum_cardinal"], block["nouveau_chemin_documenté"]), (6,2))
+            self.assertEqual(report["gain_cardinal_minimum"], 4)
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertEqual((report["visites_avant"],report["visites_retenues"]),(4,2))
+            self.assertEqual(report["fiches_couvertes"], 2)
+            self.assertTrue(block["lecture"])
+            self.assertEqual(args[0]["etapes"], before["etapes"])
+
+    def test_does_not_move_opaque_actions_or_cross_level_or_completion_gates(self):
+        for case in (0,1,2,4,5):
+            args = list(self.fixture())
+            plan, data, baseline = args[:3]
+            if case == 0:
+                data["quests"][102]["startCriterion"] = baseline["quests"][102]["startCriterion"] = "PL>=10"
+            elif case == 1:
+                data["quests"][102]["startCriterion"] = baseline["quests"][102]["startCriterion"] = "Qf=101"
+            elif case == 2:
+                plan["etapes"][1]["pause_de_journal"] = 101
+            elif case == 4:
+                data["questobjectives"][302]["parameters"]["dungeonOnly"] = 1
+            else:
+                plan["etapes"][1]["actions_locales"].append("Action spéciale")
+            with self.subTest(case=case):
+                self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"], [])
+
+    def test_coordinate_prefixed_dialogue_must_match_native_location(self):
+        objective = {"id": 1, "stepId": 2, "typeId": 1}
+        details = {1: ("dialogue", "Parlez à Fin", None, {"nom_pnj": "Fin", "position": [2,0],
+                                                         "carte": 3, "pnj": 8})}
+        order = ACTIONS["chronological_dialogues"]
+        self.assertEqual(order([objective], details, ["[2, 0] · Parler à Fin"]), [objective])
+        with self.assertRaises(ValueError):
+            order([objective], details, ["[3, 0] · Parler à Fin"])
+
+
+    def item_fixture(self):
+        from copy import deepcopy
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        data["items"]={50:dict(id=50,nameId=50,typeId=4,exchangeable=True,isSaleable=True)}
+        data["itemtypes"]={4:dict(categoryId=2,isInEncyclopedia=1)}
+        baseline["items"]=deepcopy(data["items"])
+        data["questobjectivetypes"][3]={"nameId":10}
+        fr.update({"50":"Ressource","10":"Donner #2 × #3 à #1"})
+        for q in (101,102):
+            o=data["questobjectives"][q+200]
+            o.update(typeId=3,parameters=dict(parameter0=8,parameter1=50,parameter2=3,numParams=3,dungeonOnly=0))
+            geo["quêtes"][q]["phases"][0]["actions"][0]["genre"]="item"
+        baseline["quest_objectives"]=deepcopy(data["questobjectives"])
+        source=["Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié.",
+                "[2, 0] · Donner à Fin : 3 × Ressource"]
+        for card in plan["etapes"]:
+            card["actions_locales"]=list(source)
+        args[-1]=lambda q:list(source)
+        return args
+
+    def test_ordinary_items_prepare_total_stock_without_inventing_acquisition(self):
+        args=self.item_fixture()
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual(block["actions"]["inventaire"]["stock_initial"],{50:6})
+        self.assertEqual(block["actions"]["inventaire"]["stock_final"],{50:0})
+        self.assertEqual(report["blocs_avec_stock_à_préparer"],1)
+        self.assertIn("6 × Ressource",str(block["lecture"]))
+        self.assertEqual(report["gain_cardinal_minimum"],4)
+        args[1]["itemtypes"][4]["categoryId"]=3
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+    def test_combat_targets_are_grouped_only_after_both_pickups(self):
+        from copy import deepcopy
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        data["monsters"]={60:dict(id=60,nameId=60,isBoss=False,isMiniBoss=False,isQuestMonster=False)}
+        data["questobjectivetypes"][6]={"nameId":11}
+        fr.update({"60":"Monstre","11":"Vaincre #2 × #1"})
+        for q in (101,102):
+            data["quests"][q].update(levelMin=1,stepIds=[q+400,q+100])
+            data["queststeps"][q+400]=dict(id=q+400,questId=q,objectiveIds=[q+500])
+            data["questobjectives"][q+500]=dict(id=q+500,stepId=q+400,typeId=6,mapId=3,
+                parameters=dict(parameter0=60,parameter1=q-100,numParams=2,dungeonOnly=0))
+            data["questobjectives"][q+200]["mapId"]=1
+            phases=geo["quêtes"][q]["phases"]
+            phases[0]["actions"][0]["lieu"]["carte"]=1
+            phases.insert(0,{"étape":q+400,"actions":[{"objectif":q+500,"genre":"combat","lieu":{"carte":3}}]})
+            plan["etapes"][q-101]["actions_locales"]=["Journal",f"[2, 0] · Vaincre {q-100} × Monstre","[0, 0] · Parlez à Fin"]
+        for dst,src in (("quests","quests"),("quest_steps","queststeps"),("quest_objectives","questobjectives")):
+            baseline[dst]=deepcopy(data[src])
+        args[-1]=lambda q:list(plan["etapes"][q-101]["actions_locales"])
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(8,4))
+        fight,=block["actions"]["combats_mutualisables"]
+        self.assertEqual(fight["quêtes"],[101,102])
+        self.assertEqual(fight["quantité"],2)
+        self.assertTrue(fight["validation_en_jeu_requise"])
+        self.assertIn("Combat commun possible",str(block["lecture"]))
+        self.assertIn("dans un seul combat",str(block["lecture"]))
+        self.assertEqual(report["combats_mutualisables"],1)
+        data["monsters"][60]["isQuestMonster"]=True
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+    def test_editorial_required_level_is_preserved(self):
+        args=self.fixture()
+        args[0]["etapes"][1]["niveau_requis"]=10
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+
+
+    def four_fixture(self, count=4):
+        from copy import deepcopy
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        for q in range(103,101+count):
+            data["quests"][q]=deepcopy(data["quests"][101])
+            data["quests"][q].update(id=q,nameId=q,stepIds=[q+100])
+            data["queststeps"][q+100]=dict(id=q+100,questId=q,objectiveIds=[q+200])
+            data["questobjectives"][q+200]=deepcopy(data["questobjectives"][301])
+            data["questobjectives"][q+200].update(id=q+200,stepId=q+100)
+            geo["quêtes"][q]=deepcopy(geo["quêtes"][101])
+            geo["quêtes"][q]["phases"][0]["étape"]=q+100
+            geo["quêtes"][q]["phases"][0]["actions"][0]["objectif"]=q+200
+            fr[str(q)]=f"Quête {q}"
+            card=deepcopy(plan["etapes"][0])
+            card.update(quete=q,nom=fr[str(q)])
+            plan["etapes"].append(card)
+        for key,source in (("quests","quests"),("quest_steps","queststeps"),("quest_objectives","questobjectives")):
+            baseline[key]=deepcopy(data[source])
+        return args
+
+    def test_four_quest_window_keeps_all_actions_and_normalizes_old_arrays(self):
+        args=self.four_fixture()
+        for row in args[2]["quests"].values():
+            for field in ("stepIds","startPosition"):
+                row[field]={"Array":row[field]}
+        for row in args[2]["quest_steps"].values():
+            row["objectiveIds"]={"Array":row["objectiveIds"]}
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        block,=report["blocs"]
+        self.assertEqual(block["quêtes"],[101,102,103,104])
+        self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(14,2))
+        seq=block["actions"]["taches_retenues"]
+        self.assertEqual(len(seq),len(set(seq)))
+        self.assertEqual(set(seq),set(block["actions"]["taches_avant"]))
+        self.assertEqual(report["gain_cardinal_minimum"],12)
+        args[2]["quests"][104]["startPosition"]["Array"][0]["mapId"]=2
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        self.assertFalse(any(104 in b["quêtes"] for b in report["blocs"]))
+
+    def test_internal_dependency_must_complete_inside_the_window(self):
+        args=self.four_fixture()
+        args[1]["quests"][103]["startCriterion"]=args[2]["quests"][103]["startCriterion"]="Qf=101"
+        args[1]["quests"][104]["startCriterion"]=args[2]["quests"][104]["startCriterion"]="Qf=102"
+        # The return of the first pair is also the start of the second.
+        for q in (103,104):
+            for source in (args[1]["quests"],args[2]["quests"]):
+                source[q]["startPosition"][0]["mapId"]=3
+            for source in (args[1]["questobjectives"],args[2]["quest_objectives"]):
+                source[q+200]["mapId"]=1
+            g=args[3]["quêtes"][q]
+            g["départs"][0]["carte"]=3
+            g["phases"][0]["actions"][0]["lieu"]["carte"]=1
+            args[0]["etapes"][q-101]["actions_locales"][-1]="[0, 0] · Parlez à Fin"
+        args[-1]=lambda q:list(args[0]["etapes"][q-101]["actions_locales"])
+        block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        self.assertEqual(block["quêtes"],[101,102,103,104])
+        self.assertEqual(block["dépendances_internes"],{103:[101],104:[102]})
+        self.assertEqual(block["prérequis_à_confirmer"],[])
+        seq=block["actions"]["taches_retenues"]
+        self.assertLess(seq.index("101:objectif:301"),seq.index("103:prise"))
+        self.assertLess(seq.index("102:objectif:302"),seq.index("104:prise"))
+        self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(12,4))
+        args[1]["quests"][101]["startCriterion"]=args[2]["quests"][101]["startCriterion"]="Qf=104"
+        self.assertFalse(any(101 in b["quêtes"] for b in ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]))
+
+
+    def test_long_gap_is_optimized_in_both_profiles_but_never_across_opaque_card(self):
+        from copy import deepcopy
+
+        args=self.four_fixture(count=13)
+        plan,data,baseline,geo=args[:4]
+        for q in range(102,113):
+            mid=q-98
+            data["mapsinformation"][mid]=dict(worldMap=1,posX=mid-1,posY=0)
+            data["quests"][q]["startPosition"][0]["mapId"]=mid
+            data["questobjectives"][q+200]["mapId"]=mid
+            geo["quêtes"][q]["départs"][0]["carte"]=mid
+            geo["quêtes"][q]["phases"][0]["actions"][0]["lieu"]["carte"]=mid
+            plan["etapes"][q-101]["actions_locales"][-1]=f"[{mid-1}, 0] · Parlez à Fin"
+        baseline["quests"]=deepcopy(data["quests"])
+        baseline["quest_objectives"]=deepcopy(data["questobjectives"])
+        args[5]={mid:[n for n in (mid-1,mid+1) if n in data["mapsinformation"]]
+                 for mid in data["mapsinformation"]}
+        args[-1]=lambda q:list(plan["etapes"][q-101]["actions_locales"])
+        optimize=ACTIONS["automatic_dialogue_blocks"]
+        self.assertEqual(optimize(*args,maximum=4)["blocs"],[])
+        render=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            before=deepcopy(plan["etapes"])
+            report=optimize(*args)
+            block,=report["blocs"]
+            self.assertEqual(block["quêtes"],list(range(101,114)))
+            self.assertEqual((report["visites_avant"],report["visites_retenues"]),(15,13))
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertEqual(report["blocs_larges_retenus"],1)
+            self.assertEqual(report["taille_maximum_bloc_retenu"],13)
+            self.assertEqual(block["actions"]["recherche"],"faisceau_borné")
+            self.assertEqual(set(block["actions"]["taches_avant"]),set(block["actions"]["taches_retenues"]))
+            result=render({**plan,"blocs_actions_ordonnes":report["blocs"]})
+            self.assertIn("Fiches 1–13 — parcours mutualisé",result)
+            self.assertIn("15 → 13 visites",result)
+            self.assertNotIn("## Fiche 2 —",result)
+            self.assertEqual(plan["etapes"],before)
+        plan["etapes"][6]["pause_de_journal"]=101
+        self.assertEqual(optimize(*args)["blocs"],[])
+
+
+class CardinalActionSearchTests(unittest.TestCase):
+    def test_global_nonoverlap_selection(self):
+        select=ACTIONS["select_disjoint_blocks"]
+        self.assertEqual(select([[(3,2,"A")],[(5,2,"B")],[],[(4,2,"C")],[]]),["B","C"])
+
+    def test_show_then_give_cannot_be_reversed_with_same_stock(self):
+        from app.modules.encyclopedia.services.adventure_route_engine import (
+            ItemRequirement, RouteAction, RouteLocation,
+        )
+        actions,evidence=[],{}
+        for q,mid,mode in ((1,5,"montrer"),(2,2,"donner")):
+            start=f"{q}:prise"
+            end=f"{q}:rendu"
+            actions.extend([
+                RouteAction(action_id=start,quest_id=q,title=start,kind="start",
+                            location=RouteLocation(map_id=1),requires_active_quest=False,activates_quest=True),
+                RouteAction(action_id=end,quest_id=q,title=end,kind="turn_in",
+                            location=RouteLocation(map_id=mid),prerequisites_actions=frozenset({start}),
+                            completes_quest=True,item_requirements=(ItemRequirement(9,"Ressource",5,False),))])
+            evidence[start]={"carte":1}
+            evidence[end]=dict(carte=mid,objet=9,quantite=5,usage_objet=mode)
+        stock=ACTIONS["minimum_initial_stock"](actions,evidence)
+        self.assertEqual(stock,{9:5})
+        solve=ACTIONS["best_cardinal_sequence"]
+        leg=lambda a,b:(abs(a-b),abs(a-b))
+        best=solve(actions,evidence,stock,set(),leg)
+        self.assertLess(best.index(actions[1]),best.index(actions[3]))
+        self.assertEqual(ACTIONS["minimum_initial_stock"](best,evidence),stock)
+        self.assertIsNone(solve(actions,evidence,{9:4},set(),leg))
+
+
+
+class VisitObjectiveTests(unittest.TestCase):
+    def chains(self, maps, *, parents=None):
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteAction, RouteLocation
+
+        actions,evidence=[],{}
+        for q,chain in enumerate(maps,1):
+            previous=None
+            for i,mid in enumerate(chain):
+                ident=f"{q}:{i}"
+                last=i==len(chain)-1
+                actions.append(RouteAction(action_id=ident,quest_id=q,title=ident,
+                    kind="start" if i==0 else "turn_in" if last else "dialogue",
+                    location=RouteLocation(map_id=mid,x=mid,y=0),
+                    requires_active_quest=i!=0,activates_quest=i==0,completes_quest=last,
+                    prerequisites_actions=frozenset({previous} if previous else ()),
+                    prerequisites_quests=frozenset((parents or {}).get(q,()) if i==0 else ())))
+                evidence[ident]={"carte":mid}
+                previous=ident
+        return actions,evidence
+
+    def test_fewer_visits_win_even_when_cardinal_distance_increases(self):
+        actions,evidence=self.chains(((3,5,4),(4,4,2),(1,4,5)))
+        origin,border=actions[0].location,actions[-1].location
+        leg=lambda a,b:(abs(a-b),abs(a-b))
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        measure=ACTIONS["cardinal_measure"]
+        result=solve(actions,evidence,{},set(),leg)
+        self.assertEqual((count(actions,origin,border)["total"],count(result,origin,border)["total"]),(7,6))
+        self.assertEqual((measure(actions,origin,border,leg),measure(result,origin,border,leg)),((10,10),(12,12)))
+        self.assertEqual(set(a.action_id for a in result),set(a.action_id for a in actions))
+
+    def test_missing_directed_leg_is_not_invented(self):
+        actions,evidence=self.chains(((1,1,2),(1,1,3)))
+        origin,border=actions[0].location,actions[-1].location
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        missing=lambda a,b:(0,0) if a==b else None
+        limited=solve(actions,evidence,{},set(),missing)
+        self.assertEqual(count(limited,origin,border)["total"],4)
+        proved=solve(actions,evidence,{},set(),lambda a,b:(abs(a-b),abs(a-b)))
+        self.assertEqual(count(proved,origin,border)["total"],3)
+        self.assertIsNone(ACTIONS["cardinal_measure"](limited,origin,border,missing))
+
+    def test_required_revisit_and_completion_order_are_preserved(self):
+        actions,evidence=self.chains(((1,2),(1,2)),parents={2:{1}})
+        result=ACTIONS["best_cardinal_sequence"](actions,evidence,{},set(),lambda a,b:(abs(a-b),abs(a-b)))
+        self.assertEqual(result,actions)
+        visits=ACTIONS["map_visits"](result,actions[0].location,actions[-1].location)
+        self.assertEqual(visits,dict(total=4,distinctes=2,revisites=2,par_carte={1:2,2:2}))
+
+    def test_fixed_entry_exit_and_exact_map_ids(self):
+        from dataclasses import replace
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteLocation
+
+        actions,_=self.chains(((1,2),(2,2)))
+        actions=[replace(a,location=RouteLocation(map_id=a.location.map_id,x=0,y=0)) for a in actions]
+        origin=actions[0].location
+        count=ACTIONS["map_visits"]
+        self.assertEqual(count(actions,origin,actions[-1].location),
+                         dict(total=2,distinctes=2,revisites=0,par_carte={1:1,2:1}))
+        self.assertEqual(count(actions,origin,origin),
+                         dict(total=3,distinctes=2,revisites=1,par_carte={1:2,2:1}))
+
+    def test_search_matches_exhaustive_visit_first_objective(self):
+        import random
+
+        rng=random.Random(458)
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        measure=ACTIONS["cardinal_measure"]
+        leg=lambda a,b:(abs(a-b),abs(a-b))
+        for _ in range(50):
+            maps=tuple(tuple(rng.randint(1,5) for _ in range(3)) for _ in range(3))
+            actions,evidence=self.chains(maps)
+            origin,border=actions[0].location,actions[-1].location
+            def enumerated(cursors,sequence):
+                if cursors==(3,3,3):
+                    yield sequence
+                    return
+                for i,n in enumerate(cursors):
+                    if n<3:
+                        yield from enumerated(cursors[:i]+(n+1,)+cursors[i+1:],
+                                              (*sequence,actions[3*i+n]))
+            def score(sequence):
+                return count(sequence,origin,border)["revisites"],measure(sequence,origin,border,leg)[1]
+            expected=min(map(score,enumerated((0,0,0),())))
+            actual=solve(actions,evidence,{},set(),leg)
+            self.assertEqual(score(actual),expected)
+
+    def test_unindexed_original_connections_can_remove_revisits_in_both_profiles(self):
+        args=list(AutomaticDialogueOrderTests().fixture())
+        args[5]={}
+        for mode in ("succes","dofus"):
+            args[0]["profil"]=mode
+            report=ACTIONS["automatic_dialogue_blocks"](*args)
+            block,=report["blocs"]
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertEqual((report["visites_avant"],report["visites_retenues"]),(4,2))
+            self.assertIsNone(report["gain_cardinal_minimum"])
+            self.assertIsNone(report["gain_cardinal_documenté"])
+            self.assertIsNone(block["nouveau_chemin_documenté"])
+            self.assertEqual(block["actions"]["taches_retenues"],
+                             ["101:prise","102:prise","101:objectif:301","102:objectif:302"])
+
+
+    def test_twenty_four_chains_group_without_new_transport_and_are_deterministic(self):
+        actions,evidence=self.chains(((1,2),)*24)
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        missing=lambda a,b:None
+        before=actions[:]
+        result=solve(actions,evidence,{},set(),missing)
+        self.assertEqual(result,solve(actions,evidence,{},set(),missing))
+        self.assertEqual(actions,before)
+        self.assertEqual(len(result),48)
+        self.assertEqual(len({a.action_id for a in result}),48)
+        self.assertEqual([a.location.map_id for a in result],[1]*24+[2]*24)
+        self.assertEqual(count(result,actions[0].location,actions[-1].location)["revisites"],0)
+
+    def test_wide_keeps_required_revisits_and_stock(self):
+        solve=ACTIONS["best_cardinal_sequence"]
+        missing=lambda a,b:None
+        actions,evidence=self.chains(((1,2),)*12,parents={q:{q-1} for q in range(2,13)})
+        self.assertEqual(solve(actions,evidence,{},set(),missing),actions)
+        actions,evidence=self.chains(((1,2),)*12)
+        evidence[actions[1].action_id].update(objet=7,quantite=5,usage_objet="montrer")
+        evidence[actions[-1].action_id].update(objet=7,quantite=5,usage_objet="donner")
+        result=solve(actions,evidence,{7:5},set(),missing)
+        self.assertLess(result.index(actions[1]),result.index(actions[-1]))
+        self.assertIsNone(solve(actions,evidence,{7:4},set(),missing))
+
+    def test_wide_shortlist_limits_work_and_distributes_windows(self):
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteCondition
+
+        shortlist=ACTIONS["wide_window_candidates"]
+        rows=[dict(quete=i+1,zone="Zone") for i in range(200)]
+        facts=[(set(),RouteCondition(),{1,2},1,1,(1,2)) for _ in rows]
+        windows,omitted=shortlist(facts,rows,24,1)
+        self.assertEqual(len(windows),64)
+        self.assertGreater(omitted,0)
+        self.assertTrue(any(i>=176 for i,n in windows))
+        self.assertTrue(all(5<=n<=24 for i,n in windows))
+        self.assertEqual(shortlist(facts,rows,4,1),([],0))
+        facts=facts[:13]
+        rows=rows[:13]
+        facts[6]=({13},RouteCondition(),{1,2},1,1,(1,2))
+        windows,_=shortlist(facts,rows,24,1)
+        self.assertTrue(windows)
+        self.assertFalse(any(i<=6<i+n for i,n in windows))
+        facts[6]=(set(),RouteCondition(min_level=10),{1,2},1,10,(1,2))
+        windows,_=shortlist(facts,rows,24,1)
+        self.assertFalse(any(i<6<i+n for i,n in windows))
+
+    def test_wide_search_never_loses_reference_on_directed_partial_graph(self):
+        import random
+
+        rng=random.Random(458)
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        for _ in range(30):
+            maps=[tuple(rng.randint(1,9) for _ in range(rng.randint(2,5)))
+                  for _ in range(rng.randint(5,12))]
+            actions,evidence=self.chains(maps)
+            links={(i,j) for i in range(1,10) for j in range(1,10) if rng.random()<.25}
+            def leg(i,j):
+                return (abs(i-j),abs(i-j)) if (i,j) in links else None
+            result=solve(actions,evidence,{},set(),leg)
+            origin,border=actions[0].location,actions[-1].location
+            self.assertEqual(set(result),set(actions))
+            self.assertLessEqual(count(result,origin,border)["total"],count(actions,origin,border)["total"])
+            done=set()
+            for a in result:
+                self.assertTrue(a.prerequisites_actions<=done)
+                done.add(a.action_id)
+            old=[a.location.map_id for a in actions]
+            allowed=set(zip(old,old[1:]))|links
+            path=[origin.map_id,*(a.location.map_id for a in result),border.map_id]
+            self.assertTrue(all(a==b or (a,b) in allowed for a,b in zip(path,path[1:])))
+
+
+class DungeonGroupTests(unittest.TestCase):
+    def pair(self,a,b,dungeon=7,room=31):
+        return dict(donjon=dungeon,titre="Donjon",boss="Boss",monstre=8,
+                    carte_entrée=21,position_entrée=[1,2],carte_boss=room,
+                    clés=[{"id":42,"quantité":1,"nom":"Clé"}],trousseau_autorisé=True,
+                    quêtes=[dict(quête=q,objectif_partagé=100+q,prise=q,
+                                 carte_de_prise=21,prérequis=[]) for q in (a,b)],
+                    niveau_requis=max(a,b),quantité_un_combat=max(a,b),combats_distincts=2)
+
+    def test_triple_requires_all_three_consistent_pairs(self):
+        from itertools import combinations
+        f=DUNGEON["group_dungeon_pairs"]
+        pairs=[self.pair(a,b) for a,b in combinations((1,2,3),2)]
+        triple,=f(pairs)[3:]
+        self.assertEqual([v["quête"] for v in triple["quêtes"]],[1,2,3])
+        self.assertEqual(triple["quantité_un_combat"],3)
+        self.assertEqual(f(pairs[:2]),pairs[:2])
+        for change in (dict(carte_boss=32),dict(donjon=9),dict(clés=[])):
+            other=[*pairs[:2],pairs[2]|change]
+            self.assertEqual(f(other),other)
+        other=[*pairs[:2],self.pair(2,3)]
+        other[-1]["quêtes"][1]["prérequis"]=[1]
+        self.assertEqual(f(other),other)
+
+    def test_selection_maximises_fights_not_first_pair(self):
+        f=DUNGEON["select_dungeon_groups"]
+        options=[({1,2},1,"A"),({1,3},2,"B"),({2,4},2,"C")]
+        self.assertEqual(f(options),(["B","C"],0))
+        options.append(({1,2,3},2,"T"))
+        self.assertEqual(f(options),(["T"],0))
+        self.assertEqual(f([({i,i+1},1,i) for i in range(15)]),(list(range(0,15,2)),1))
+
+    def test_exact_selection_matches_exhaustive_synthetic_search(self):
+        import random
+        from itertools import combinations
+        rng=random.Random(44)
+        for _ in range(50):
+            options=[(set(pair),rng.randrange(1,10),i) for i,pair in enumerate(combinations(range(6),2)) if rng.random()<.45]
+            options.extend((set(t),rng.randrange(1,10),20+i) for i,t in enumerate(combinations(range(6),3)) if rng.random()<.12)
+            chosen,fallback=DUNGEON["select_dungeon_groups"](options)
+            self.assertEqual(fallback,0)
+            score=lambda picks:(sum(len(q)-1 for q,_,i in options if i in picks),-sum(s for _,s,i in options if i in picks))
+            best=(0,0)
+            for mask in range(1<<len(options)):
+                used=set(); ids=[]
+                for i,(q,_,ident) in enumerate(options):
+                    if mask>>i&1:
+                        if used&q:
+                            break
+                        used.update(q); ids.append(ident)
+                else:
+                    best=max(best,score(ids))
+            self.assertEqual(score(chosen),best)
+
+
+    def test_build_and_render_triple_or_fallback_to_pair(self):
+        from copy import deepcopy
+        from itertools import combinations
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        quests={q:dict(id=q,startCriterion="",startPosition=[dict(mapId=21,npcId=9)],
+                       stepIds=[q+10]) for q in (1,2,3)}
+        steps={q+10:dict(id=q+10,questId=q,objectiveIds=[100+q,200+q]) for q in quests}
+        objectives={oid:dict(id=oid,stepId=q+10) for q in quests for oid in (100+q,200+q)}
+        dungeon=dict(id=7,nameId=7,nom="Donjon test",minLevel=10,entranceMapId=21,exitMapId=33,
+                     mapIds=[31,32],bosses=[8],requiredObjects=[dict(id=42,quantity=1)],availableOnKeyring=1)
+        native=dict(quests=quests,queststeps=steps,questobjectives=objectives,
+                    dungeons={7:dungeon},monsters={8:dict(nameId=8,nom="Boss")},
+                    npcs={9:dict(nameId=9,nom="Gardien")},items={42:dict(nameId=42)},
+                    mapsinformation={i:dict(posX=1,posY=2,subAreaId=5) for i in (21,31,32,33)},subareas={})
+        baseline=deepcopy(dict(quests=quests,quest_steps=steps,quest_objectives=objectives,dungeons={7:dungeon}))
+        compiled=dict(quêtes={q:dict(journal_relié=True,objectifs=[100+q,200+q]) for q in quests},
+                      objectifs_expliqués={})
+        for q in quests:
+            compiled["objectifs_expliqués"][100+q]=dict(genre="combat",carte=31,titre="Vaincre Boss",
+                                                       entités=dict(monstre=8,donjon=True))
+            compiled["objectifs_expliqués"][200+q]=dict(genre="dialogue",carte=32,titre="Parler au Gardien",
+                                                       entités=dict(pnj=9,nom_pnj="Gardien"))
+        plan=dict(profil="succes",etapes=[dict(quete=q,nom=f"Quête {q}",
+             actions_locales=["Donjon : Donjon test","Parlez au Gardien"],
+             succes_donjons=[dict(id=500+q,avant=1)]) for q in quests])
+        candidates=[dict(donjon=7,carte=31,monstre=8,idole=None,quantité_un_combat=1,
+                    profils=["succes","dofus"],objectifs=[dict(quête=q,objectif=100+q) for q in pair])
+                    for pair in combinations(quests,2)]
+        fr={"7":"Donjon test","8":"Boss","9":"Gardien","42":"Clé"}
+        build=DUNGEON["build"]
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            original=deepcopy(plan)
+            result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+            group,=result["plans"]
+            self.assertEqual(len(group["quêtes"]),3)
+            rows,proof,*_=brief["project"](plan,native,compiled,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual(len(shared["objectifs_de_combat"]),3)
+            self.assertEqual(len(shared["suites"]),2)
+            self.assertEqual(plan,original)
+            for before,after in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(after["actions_locales"][1:],before["actions_locales"])
+                self.assertEqual(after["succes_donjons"][0]["avant"],2)
+            # If the third post-fight action cannot be verified, keep the first pair.
+            other=deepcopy(compiled)
+            other["objectifs_expliqués"][203]["carte"]=33
+            _,proof,*_=brief["project"](plan,native,other,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,2])
+        # A mandatory higher floor is carried into the grouped visit.
+        plan["etapes"][2]["niveau_requis"]=20
+        result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+        self.assertEqual(result["plans"][0]["niveau_requis"],20)
+        plan["etapes"][2]["conditions_a_verifier"]=["PG=1"]
+        result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+        self.assertEqual([e["quête"] for e in result["plans"][0]["quêtes"]],[1,2])
+
+
+class LevelBudgetTests(unittest.TestCase):
+    def fixture(self):
+        from copy import deepcopy
+        quests={q:dict(id=q,levelMin=2,stepIds=[q+10],startCriterion=gate)
+                for q,gate in ((1,""),(2,"PL>=3"),(3,"PL>=4"))}
+        steps={q+10:dict(id=q+10,questId=q,rewardsIds=[q+100]) for q in quests}
+        rewards={q+100:dict(id=q+100,stepId=q+10,experienceRatio=x,levelMin=1,levelMax=200)
+                 for q,x in ((1,100),(2,0),(3,50))}
+        native=dict(quests=quests,queststeps=steps,queststeprewards=rewards)
+        baseline=deepcopy(dict(quests=quests,quest_steps=steps,quest_step_rewards=rewards))
+        plan=dict(niveau_depart=1,etapes=[dict(quete=q) for q in quests])
+        xp={n:(n-1)*100 for n in range(1,201)}
+        return plan,native,baseline,xp,DUNGEON["launch"]
+
+    def test_budget_distinguishes_zero_unknown_and_deficit(self):
+        f=RUSH["audit_level_budget"]
+        args=self.fixture()
+        r=f(*args)
+        self.assertEqual([x["niveau_du_budget"] for x in r["fiches"]],[1,2,2])
+        self.assertEqual([x["complément_xp_indicatif"] for x in r["fiches"]],[0,100,200])
+        self.assertEqual([x["xp_indicative_de_la_quête"] for x in r["fiches"]],[100,0,50])
+        self.assertEqual(r["xp_finale_indicative"],150)
+        self.assertTrue(r["fiches_antérieures_supposées_terminées"])
+        del args[1]["queststeprewards"][101]
+        r=f(*args)
+        self.assertIsNone(r["fiches"][0]["xp_indicative_de_la_quête"])
+        self.assertEqual(r["fiches"][1]["xp_non_chiffrées_avant"],1)
+
+    def test_budget_rejects_drift_opaque_conditions_and_invalid_curve(self):
+        f=RUSH["audit_level_budget"]
+        for change in (dict(experienceRatio=50),dict(experienceScaleWithPlayerLevel=True),dict(experienceRatio=10**1000)):
+            args=self.fixture()
+            args[1]["queststeprewards"][101].update(change)
+            self.assertIsNone(f(*args)["fiches"][0]["xp_indicative_de_la_quête"])
+        args=self.fixture()
+        del args[3][50]
+        self.assertEqual(f(*args)["état"],"courbe_xp_non_recoupée")
+        args=self.fixture()
+        args[0]["etapes"][1]["conditions_a_verifier"]=["PG=1"]
+        self.assertIsNone(f(*args)["fiches"][1]["complément_xp_indicatif"])
+        args=self.fixture()
+        args[0]["niveau_depart"]=200
+        self.assertEqual(f(*args)["niveau_du_budget_final"],200)
+        self.assertEqual(f(*args)["paliers_à_préparer"],[])
+        self.assertFalse(RUSH["valid_ratio"](10**1000))
+
+
+class ReferenceOrderTests(unittest.TestCase):
+    def test_reference_excludes_ambiguous_optional_and_event_occurrences(self):
+        def step(q, **kw):
+            return dict(type="quest",entity_id=q,**kw)
+        guide=dict(id="guide_complet",generation_source="synthetic",sections=[
+            dict(steps=[step(1),step(2,optional=True),step(3),step(3),step(724),
+                        step(4,relation="context"),step(5),step(6)])])
+        self.assertEqual(OPT["reference_order"](guide,{"6":{"name":"Vulkania"}}),{1:1,5:7})
+        self.assertEqual(OPT["reference_order"](dict(guide,id="unrelated"),{}),{})
+
+    def test_required_predecessors_follow_earliest_reference_goal(self):
+        order=OPT["reference_priorities"]({3:1,4:2},{1,2,3,4,5},{3:{2},2:{1},4:{1}})
+        self.assertEqual(order,{3:1,2:1,1:1,4:2})
+        self.assertEqual(OPT["reference_stats"]([{"quete":q} for q in (4,1,3)],{3:1,4:2}),
+                         dict(fiches_référencées=2,fiches_hors_référence=1,paires_comparables=1,inversions=1))
+
+    def test_reference_order_and_dependencies_survive_all_strategies_without_xp_bias(self):
+        def step(q, parents=()):
+            return dict(type="quest",entity_id=q,prerequisites=[
+                dict(type="quest",entity_id=p) for p in parents])
+        guides={"dofus_test":dict(title="Parcours",reward_item_id=42,
+                 sections=[dict(steps=[step(10),step(20),step(30,[10]),step(40)])])}
+        quests={str(q):dict(name=f"Q{q}",source_meta=dict(level="10",
+                 zone="A" if q in (10,20,40) else "B"),rewards=[f"{q*100} XP"])
+                for q in (10,20,30,40)}
+        reference={30:1,20:2}
+        alternate={q:r|{"rewards":[f"{1000000-int(q)*1000} XP"]} for q,r in quests.items()}
+        for mode in ("succes","dofus"):
+            for strategy in range(8):
+                with self.subTest(mode=mode,strategy=strategy):
+                    def run(qs):
+                        return OPT["generate"](guides,qs,{},mode,1,strategy=strategy,reference=reference)
+                    p=run(quests)
+                    ids=[r["quete"] for r in p["etapes"]]
+                    self.assertEqual(set(ids),{10,20,30,40})
+                    self.assertLess(ids.index(10),ids.index(30))
+                    self.assertLess(ids.index(30),ids.index(20))
+                    self.assertEqual(ids,[r["quete"] for r in run(alternate)["etapes"]])
+                    self.assertEqual(next(r for r in p["etapes"] if r["quete"]==20)["ordre_avant"],[])
+
+
+
+class RouteMarkdownTests(unittest.TestCase):
+    def test_readable_route_replaces_only_the_proven_block(self):
+        from copy import deepcopy
+        route=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        args=AutomaticDialogueOrderTests().fixture()
+        plan=args[0]
+        plan["profil"]="succes"
+        plan["blocs_actions_ordonnes"]=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        plan["etapes"].append(dict(quete=200,nom="Suite intacte",
+            prealables_affichables=["Prérequis de la suite"],
+            actions_locales=["Entrer dans le donjon","Combattre"],
+            succes_donjons=[dict(id=12,avant=1,nom="Défi",note="Condition du défi")]))
+        before=deepcopy(plan)
+        result=route(plan)
+        self.assertIn("Fiches 1–2 — parcours mutualisé",result)
+        self.assertIn("4 → 2 visites",result)
+        self.assertIn("2 revisites évitées",result)
+        self.assertEqual(result.count("Prendre « Première »"),1)
+        self.assertEqual(result.count("Prendre « Seconde »"),1)
+        self.assertNotIn("## Fiche 1 —",result)
+        self.assertIn("## Fiche 3 — Suite intacte",result)
+        self.assertIn("Prérequis de la suite",result)
+        self.assertLess(result.index("Entrer dans le donjon"),result.index("Condition du défi"))
+        self.assertLess(result.index("Condition du défi"),result.index("Combattre"))
+        self.assertEqual(before,plan)
+        plan["blocs_actions_ordonnes"][0]["quêtes"].reverse()
+        with self.assertRaises(ValueError):
+            route(plan)
+
+
+if __name__=="__main__":
+    unittest.main()
