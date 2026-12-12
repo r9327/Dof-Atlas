@@ -216,6 +216,37 @@ la provenance `sources_recoupées` (journal ou éditorial recoupé, contexte,
 préparatifs et présence d'une prise explicite) et une projection de lecture
 locale. Le rapport dénombre séparément les fiches éditoriales et les
 préparatifs ainsi recoupés dans les blocs retenus.
+Le rapport `ordre_actions_individuelles.diagnostic_couverture` rend compte
+de **toutes les fiches du profil**, pas seulement des blocs retenus. Pour
+chaque ID de quête, le premier motif de refus est identifié (protection,
+événement/répétition, version, journal, carte/PNJ, condition, texte,
+objectif ou stock non recoupé, limite de taille). Un objectif dont le
+libellé natif est absent ou non interprétable est écarté avant la
+recherche de fenêtres, afin de ne pas faire échouer des groupes voisins.
+Les types d'objectifs non pris en charge sont comptés par identifiant
+natif, selon le premier refus de la fiche ; ce n'est pas un inventaire
+exhaustif de tous ses objectifs inconnus.
+
+Les états forment une partition sans double comptage :
+
+- `non_admissible` : la fiche ne satisfait pas les preuves nécessaires ;
+- `admissible_non_explorée` : aucun bloc compatible n'a été simulé avec elle
+  (paliers, frontières, absence de carte commune ou budget notamment) ;
+- `simulation_non_aboutie` : tous ses essais ont été refusés ;
+- `simulée_sans_gain` : au moins un essai a abouti, aucun bloc gagnant ;
+- `gain_non_retenu` : au moins un bloc gagnant la contient, mais la sélection
+  disjointe ne l'a pas retenue ;
+- `retenue` : présente dans un bloc effectivement choisi.
+
+Les compteurs cumulatifs (admissibles, explorées, simulées, avec gain
+candidat, retenues) doivent rester emboîtés. Un gain candidat concerne le
+bloc dans son ensemble, pas nécessairement chaque quête prise séparément.
+`actions_admissibles` inclut les prises et objectifs des fiches admissibles,
+pas les actions réelles de tout le guide. La validation en jeu reste
+explicitement fausse. Ce diagnostic local permet de cibler les prochains
+travaux de couverture d'après un véritable rejeu, sans élargir les règles
+de preuve sur la base de scénarios synthétiques.
+
 Le rapport `ordre_actions_individuelles` indique les visites avant/après
 dans les blocs retenus et leur somme de revisites évitées (pas un total
 de visites du guide entier). Chaque bloc expose les comptes par identifiant

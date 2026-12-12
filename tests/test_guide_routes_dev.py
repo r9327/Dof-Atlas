@@ -295,6 +295,93 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
 
         return plan, data, baseline, geo, fr, graph, walk, lambda q: list(source)
 
+    def test_action_coverage_tracks_every_card_and_first_rejection(self):
+        from copy import deepcopy
+
+        args=list(self.fixture())
+        optimize=ACTIONS["automatic_dialogue_blocks"]
+        for mode in ("succes","dofus"):
+            args[0]["profil"]=mode
+            original=deepcopy(args[0]["etapes"])
+            report=optimize(*args)
+            coverage=report["diagnostic_couverture"]
+            self.assertEqual(coverage["par_état"],{"retenue":2})
+            self.assertEqual(coverage["fiches_total"],2)
+            self.assertEqual(coverage["fiches_admissibles"],2)
+            self.assertEqual(coverage["actions_admissibles"],4)
+            self.assertEqual(coverage["fiches_retenues"],report["fiches_couvertes"])
+            self.assertEqual(coverage["fiches_simulées"],2)
+            self.assertFalse(coverage["validation_en_jeu"])
+            self.assertEqual(args[0]["etapes"],original)
+        args[0]["etapes"][0]["pause_de_journal"]=101
+        coverage=optimize(*args)["diagnostic_couverture"]
+        self.assertEqual(coverage["par_état"],{"non_admissible":1,"admissible_non_explorée":1})
+        self.assertEqual(coverage["refus_par_raison"],{"fiche_protégée":1})
+        self.assertEqual(coverage["par_quête"][101]["protection"],"pause_de_journal")
+        self.assertEqual(coverage["fiches_explorées"],0)
+        del args[0]["etapes"][0]["pause_de_journal"]
+        row=args[1]["questobjectives"][301]
+        row["typeId"]=14
+        args[2]["quest_objectives"][301]=deepcopy(row)
+        args[3]["quêtes"][101]["phases"][0]["actions"][0]["genre"]="combat"
+        coverage=optimize(*args)["diagnostic_couverture"]
+        self.assertEqual(coverage["types_objectifs_non_pris_en_charge"],{14:1})
+        self.assertEqual(coverage["par_quête"][101]["objectif"],301)
+
+    def test_native_label_failure_isolated_before_window_search(self):
+        from copy import deepcopy
+
+        args=list(self.fixture())
+        row=args[1]["questobjectives"][301]
+        row["typeId"]=9
+        args[2]["quest_objectives"][301]=deepcopy(row)
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        coverage=report["diagnostic_couverture"]
+        self.assertEqual(coverage["par_quête"][101]["raison"],"action_native_non_interprétable")
+        self.assertEqual(coverage["par_quête"][102]["état"],"admissible_non_explorée")
+        self.assertEqual(coverage["fiches_explorées"],0)
+        self.assertEqual(report["blocs"],[])
+
+    def test_successful_simulation_without_gain_is_not_counted_as_coverage(self):
+        from copy import deepcopy
+
+        args=list(self.fixture())
+        for q in (101,102):
+            args[1]["questobjectives"][q+200]["mapId"]=1
+            args[3]["quêtes"][q]["phases"][0]["actions"][0]["lieu"]["carte"]=1
+            args[0]["etapes"][q-101]["actions_locales"][-1]="[0, 0] · Parlez à Fin"
+        args[2]["quest_objectives"]=deepcopy(args[1]["questobjectives"])
+        args[-1]=lambda q:list(args[0]["etapes"][q-101]["actions_locales"])
+        report=ACTIONS["automatic_dialogue_blocks"](*args)
+        coverage=report["diagnostic_couverture"]
+        self.assertEqual(coverage["par_état"],{"simulée_sans_gain":2})
+        self.assertEqual(coverage["fiches_simulées"],2)
+        self.assertEqual(coverage["fiches_retenues"],0)
+        self.assertEqual(report["limites"]["fenêtres_sans_gain"],1)
+        self.assertEqual(report["revisites_évitées"],0)
+
+    def test_coverage_partition_validates_lifecycle_and_disjoint_blocks(self):
+        from copy import deepcopy
+
+        coverage=ACTIONS["action_coverage"]
+        rows=[dict(quete=q) for q in range(1,8)]
+        facts={q:dict(état="admissible",actions=2,source="journal") for q in range(1,7)}
+        facts[7]=dict(état="non_admissible",raison="type_objectif_non_pris_en_charge",type_objectif=4)
+        before=deepcopy(facts)
+        blocks=[{"quêtes":[1,2]}]
+        report=coverage(rows,facts,{1,2,3,4,5},{1,2,3,4},{1,2,3},blocks)
+        self.assertEqual(report["par_état"],{"retenue":2,"gain_non_retenu":1,"simulée_sans_gain":1,
+                                           "simulation_non_aboutie":1,"admissible_non_explorée":1,"non_admissible":1})
+        self.assertEqual(sum(report["par_état"].values()),len(rows))
+        self.assertEqual(report["types_objectifs_non_pris_en_charge"],{4:1})
+        self.assertEqual(facts,before)
+        with self.assertRaises(ValueError):
+            coverage(rows,facts,{1,2,3,4,5},{1,2,3,4},{1,2,3},blocks+[{"quêtes":[2,3]}])
+        with self.assertRaises(ValueError):
+            coverage(rows,facts,{1,2},{1,2,3},{1,2,3},blocks)
+        with self.assertRaises(ValueError):
+            coverage(rows,facts,{1,2},{1,2},{1,2},[{"quêtes":[1,7]}])
+
     def test_interleave_two_pickups_and_turnins_using_actual_action_engine(self):
         from copy import deepcopy
 

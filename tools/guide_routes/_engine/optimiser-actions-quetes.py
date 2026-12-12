@@ -981,6 +981,49 @@ def reference_context(lines, expected, pickup):
     return None
 
 
+def action_coverage(rows, diagnostics, attempted, simulated, improved, blocks):
+    """Partition every profile card by its actual furthest stage of calculation.
+
+    Only selected, disjoint blocks contribute to the claimed visit reduction.
+    Admissibility is not a successful simulation or an in-game validation.
+    """
+    ids=[row["quete"] for row in rows]
+    selected=[q for block in blocks for q in block["quêtes"]]
+    eligible={q for q,d in diagnostics.items() if d["état"]=="admissible"}
+    if (len(set(ids))!=len(ids) or set(ids)!=diagnostics.keys()
+            or len(set(selected))!=len(selected)
+            or not set(selected)<=improved<=simulated<=attempted<=eligible):
+        raise ValueError("Couverture du calcul d’actions incohérente")
+    retained=set(selected)
+    by_quest={}
+    states,refusals,unsupported=Counter(),Counter(),Counter()
+    for q in ids:
+        entry=dict(diagnostics[q])
+        if q in retained:
+            entry["état"]="retenue"
+        elif q in improved:
+            entry["état"]="gain_non_retenu"
+        elif q in simulated:
+            entry["état"]="simulée_sans_gain"
+        elif q in attempted:
+            entry["état"]="simulation_non_aboutie"
+        elif q in eligible:
+            entry["état"]="admissible_non_explorée"
+        else:
+            refusals[entry["raison"]]+=1
+            if entry["raison"]=="type_objectif_non_pris_en_charge":
+                unsupported[entry["type_objectif"]]+=1
+        states[entry["état"]]+=1
+        by_quest[q]=entry
+    return dict(fiches_total=len(ids),fiches_admissibles=len(eligible),
+                fiches_explorées=len(attempted),fiches_simulées=len(simulated),
+                fiches_avec_gain_candidat=len(improved),fiches_retenues=len(retained),
+                actions_admissibles=sum(diagnostics[q]["actions"] for q in eligible),
+                par_état=dict(states),refus_par_raison=dict(refusals),
+                types_objectifs_non_pris_en_charge=dict(unsupported),
+                par_quête=by_quest,validation_en_jeu=False)
+
+
 def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                               journal_lines, *, maximum=MAX_ACTION_CHAINS):
     """Produce disjoint, guarded action itineraries using the existing planner.
@@ -998,6 +1041,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
     if len(rank) != len(rows):
         raise ValueError("Quête dupliquée dans le profil")
     limits = Counter()
+    diagnostics = {}
+    attempted,simulated,improved=set(),set(),set()
     blocked = ("bloc_actif", "pause_de_journal", "enchaînement_mécanisme",
                "préparation_de_succès", "choix_branche_terminer", "succes_donjons",
                "a_verifier", "prerequis_textuels_a_relire")
@@ -1008,22 +1053,37 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
 
     def eligible(card):
         q = card["quete"]
-        if q in packed or any(card.get(k) for k in blocked) or not card.get("zone"):
+        def reject(reason, **detail):
+            diagnostics[q]=dict(état="non_admissible",raison=reason,**detail)
             return None
+
+        if q in packed:
+            return reject("bloc_de_récompense_protégé")
+        if protected:=next((k for k in blocked if card.get(k)),None):
+            return reject("fiche_protégée",protection=protected)
+        if not card.get("zone"):
+            return reject("zone_absente")
         raw = data["quests"].get(q, {})
         old = baseline["quests"].get(q, {})
         geo = geographic["quêtes"].get(q, {})
-        if (not raw or not old or raw.get("isEvent") or old.get("isEvent")
-                or raw.get("repeatType") or old.get("repeatType")
-                or (raw.get("startCriterion") or "") != (old.get("startCriterion") or "")
+        if not raw or not old:
+            return reject("quête_non_recoupée_entre_versions")
+        if raw.get("isEvent") or old.get("isEvent") or raw.get("repeatType") or old.get("repeatType"):
+            return reject("événement_ou_répétition")
+        if ((raw.get("startCriterion") or "") != (old.get("startCriterion") or "")
                 or any(not array_rows(raw.get(k)) or array_rows(raw.get(k)) != array_rows(old.get(k))
-                       for k in ("startPosition", "stepIds"))
-                or not geo.get("journal_relié") or not geo.get("départ_unique")):
-            return None
+                       for k in ("startPosition", "stepIds"))):
+            return reject("prise_ou_étapes_divergentes")
+        if not geo.get("journal_relié"):
+            return reject("journal_non_relié")
+        if not geo.get("départ_unique"):
+            return reject("départ_non_unique")
         expected = journal_lines(q)
         lines = card["actions_locales"]
         if not expected:
-            return None
+            return reject("journal_non_affichable")
+        if any(UNSIMULATED.search(line) for line in lines):
+            return reject("consigne_non_simulable")
         try:
             parents, gate = condition(raw.get("startCriterion"))
             parents |= set(card.get("prerequis", ())) | set(card.get("ordre_avant", ()))
@@ -1031,39 +1091,41 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 refs, extra_gate = condition(extra)
                 if ((extra_gate.min_level or 0) > (gate.min_level or 0)
                         or not extra_gate.required_flags <= gate.required_flags):
-                    return None
+                    return reject("condition_éditoriale_non_recoupée")
                 parents |= refs
         except ValueError:
-            return None
+            return reject("condition_non_simulable")
         if not parents <= rank.keys():
-            return None
+            return reject("prérequis_hors_profil")
         floor=card.get("niveau_requis")
         if floor is not None and (type(floor) is not int or not 1<=floor<=200):
-            return None
+            return reject("palier_non_valide")
         floor=floor or 1
         starts=geo["départs"]
         native_starts=array_rows(raw.get("startPosition"))
         if len(starts)!=1 or len(native_starts)!=1:
-            return None
+            return reject("départ_non_unique")
         start,=starts
         if (start.get("carte"),start.get("pnj")) != (native_starts[0].get("mapId"),native_starts[0].get("npcId")):
-            return None
+            return reject("ancre_de_prise_divergente")
         mid,npc=start.get("carte"),start.get("pnj")
         if type(mid) is not int or mid<=0 or mid not in data["mapsinformation"] or type(npc) is not int or npc<=0 or npc not in data["npcs"]:
-            return None
+            return reject("ancre_de_prise_non_localisée")
         pickup_place=ENGINE["place"](data["mapsinformation"],mid)
         if pickup_place is None:
-            return None
+            return reject("ancre_de_prise_non_localisée")
         try:
             title=local_name(fr,data["quests"],q)
             starter=local_name(fr,data["npcs"],npc)
         except ValueError:
-            return None
+            return reject("nom_natif_non_résolu")
+        if EXT["_normalize"](title)!=EXT["_normalize"](card["nom"]):
+            return reject("titre_éditorial_divergent")
         pickup=f"Prendre « {title} » auprès de {starter}"
         context=reference_context(lines,expected,(pickup,f"[{pickup_place.x}, {pickup_place.y}] · {pickup}"))
         if context is None:
             limits["consignes_non_recoupées"] += 1
-            return None
+            return reject("consignes_non_recoupées")
         mids = [mid]
         phases = geo["phases"]
         step_ids=array_rows(raw.get("stepIds"))
@@ -1071,24 +1133,26 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 or any(type(sid) is not int or sid<=0 for sid in step_ids)
                 or len(set(step_ids))!=len(step_ids)
                 or [p["étape"] for p in phases]!=step_ids):
-            return None
+            return reject("chaîne_de_phases_non_recoupée_ou_trop_longue")
         seen=set()
         preparation_details={}
         for index,phase in enumerate(phases):
             final=index==len(phases)-1
             proven=verified_phase(data,baseline,q,phase,final=final)
             if proven is None:
-                return None
+                return reject("phase_non_recoupée_ou_non_localisée",étape=phase["étape"])
             for a,obj in proven:
                 oid=obj["id"]
                 if oid in seen or len(seen)>=MAX_CHAIN_ACTIONS-1:
-                    return None
+                    return reject("objectif_dupliqué_ou_budget_actions",objectif=oid)
                 seen.add(oid)
                 params=obj["parameters"]
-                typ=obj["typeId"]
+                typ=obj.get("typeId")
+                if type(typ) is not int or typ<0:
+                    return reject("type_objectif_invalide",objectif=oid)
                 if typ in (1,9):
                     if a.get("genre")!="dialogue" or not a.get("pnj") or params.get("numParams")!=1:
-                        return None
+                        return reject("dialogue_non_recoupé",objectif=oid)
                 elif typ in (2,3):
                     item,qty=params.get("parameter1"),params.get("parameter2")
                     r=data["items"].get(item,{})
@@ -1100,7 +1164,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                             or kind.get("categoryId")!=2 or kind.get("isInEncyclopedia")!=1
                             or r.get("exchangeable") not in (1,True) or r.get("isSaleable") not in (1,True)
                             or r.get("criteria") or r.get("criterions")):
-                        return None
+                        return reject("objet_non_simulable",objectif=oid)
                 elif typ==6:
                     monster,qty=params.get("parameter0"),params.get("parameter1")
                     r=data["monsters"].get(monster,{})
@@ -1110,28 +1174,30 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                             or type(monster) is not int or monster<=0 or type(qty) is not int or qty<=0
                             or not r or any(r.get(k) not in (0,False) for k in ("isBoss","isMiniBoss","isQuestMonster"))
                             or type(level) is not int or not 1<=level<=200):
-                        return None
+                        return reject("combat_non_simulable",objectif=oid)
                     floor=max(floor,level)
                 else:
-                    return None
+                    return reject("type_objectif_non_pris_en_charge",objectif=oid,type_objectif=typ)
+                try:
+                    detail=objective_info(data,fr,obj,card["zone"])
+                except (KeyError,ValueError):
+                    return reject("action_native_non_interprétable",objectif=oid)
                 if context["préparatifs"]:
-                    try:
-                        preparation_details[oid]=objective_info(data,fr,obj,card["zone"])
-                    except (KeyError,ValueError):
-                        return None
+                    preparation_details[oid]=detail
                 mids.append(obj["mapId"])
         if context["préparatifs"]:
             try:
                 proof_preparation(q,context["préparatifs"],preparation_details)
             except ValueError:
                 limits["préparatifs_non_recoupés"] += 1
-                return None
+                return reject("préparatifs_non_recoupés")
         if any(m not in data["mapsinformation"] for m in mids):
-            return None
+            return reject("carte_non_localisée")
         places = [ENGINE["place"](data["mapsinformation"], m) for m in mids]
         if (set(mids) & dungeon_maps or any(p is None or p.world <= 0 for p in places)
                 or len({p.world for p in places}) != 1):
-            return None
+            return reject("donjon_ou_monde_non_compatible")
+        diagnostics[q]=dict(état="admissible",actions=len(mids),source=context["mode"])
         return parents, gate, set(mids), places[0].world, floor, tuple(mids), context
 
     @lru_cache(maxsize=128)
@@ -1187,6 +1253,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 limits["fenêtres_hors_budget_actions"] += 1
                 continue
             limits["fenêtres_calculées"] += 1
+            attempted.update(ids)
             if size>EXACT_ACTION_CHAINS:
                 limits["fenêtres_larges_calculées"] += 1
             try:
@@ -1195,8 +1262,11 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             except ValueError:
                 limits["actions_non_simulables"] += 1
                 continue
+            simulated.update(ids)
             if not result["gain_retenu"]:
+                limits["fenêtres_sans_gain"] += 1
                 continue
+            improved.update(ids)
             before, after = (result["comparaison_cardinale"][k] for k in ("avant", "retenue"))
             gain = result["visites"]["revisites_évitées"]
             if gain <= 0:
@@ -1221,6 +1291,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
     blocks=select_disjoint_blocks(all_options)
     comparable=all(b["ancien_minimum_cardinal"] is not None and b["nouveau_chemin_documenté"] is not None for b in blocks)
     return dict(blocs=blocks, limites=dict(limits),
+                diagnostic_couverture=action_coverage(rows,diagnostics,attempted,simulated,improved,blocks),
                 critère_optimisation="revisites_cartes_actions",
                 visites_avant=sum(b["actions"]["visites"]["avant"]["total"] for b in blocks),
                 visites_retenues=sum(b["actions"]["visites"]["retenues"]["total"] for b in blocks),
