@@ -91,9 +91,20 @@ ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
 Le moteur existant `AdventureRouteEngine` fournit le modèle d'actions
 et la validation structurelle réutilisés pendant la génération des deux
 profils. Les fenêtres contiguës peuvent couvrir **de deux à 24 quêtes**
-entièrement recoupées, avec au plus cinq objectifs (un par phase) par quête.
-Le solveur conserve le calcul exact pour deux à quatre chaînes (au plus
-7⁴ vecteurs de progression et quatre dernières actions par vecteur).
+entièrement recoupées, avec au plus onze objectifs (douze actions, prise
+incluse) par quête et 144 actions au total par bloc. Une phase intermédiaire
+peut contenir plusieurs objectifs si tous les identifiants et leur ordre
+correspondent au journal natif recoupé, sur le même identifiant de carte.
+La carte et le PNJ exacts de chaque dialogue ou remise sont contrôlés.
+Les objectifs restent dans l'ordre de la chaîne de référence ; aucun
+objectif n'est supprimé ni considéré comme déjà réalisé. La dernière phase
+doit toujours contenir un objectif unique avec rendu explicite.
+
+Le solveur conserve le calcul exact pour deux à quatre chaînes lorsque
+le produit des longueurs augmentées de un reste inférieur ou égal à 7⁴
+vecteurs de progression (quatre dernières actions au plus par vecteur).
+Les chaînes longues qui dépassent ce budget utilisent le même faisceau
+borné, même si le bloc ne contient que quatre quêtes.
 
 Au-delà, la recherche déterministe en faisceau conserve au plus 32 états
 par profondeur (144 actions au maximum, prise incluse), déduplique les
@@ -105,7 +116,8 @@ courtes restent explorées ; au plus 64 fenêtres longues sont explorées par
 profil, en privilégiant les positions partagées à plusieurs fiches
 d'écart et en répartissant d'abord le budget sur les portions disjointes.
 Le rapport indique la taille maximale, le budget, les fenêtres longues
-écartées par ce budget et les blocs longs réellement retenus. Le calcul
+écartées par ce budget, les limites d'actions et les blocs longs réellement
+retenus. Le calcul
 large est heuristique : aucun optimum global n'est revendiqué.
 
 Les listes encodées par Doduda sous forme `{"Array": [...]}` sont comparées
@@ -149,7 +161,11 @@ passer de 15 à 13 visites, là où aucune fenêtre de quatre quêtes ne
 voit la répétition. Une fiche opaque, un monde ou une zone différente,
 un niveau supérieur ou un prérequis non satisfait interrompent toujours
 le regroupement. Ces exemples ne représentent ni le temps gagné ni les
-parcours DOFUS réels.
+parcours DOFUS réels. Les nouveaux scénarios à objectifs multiples gardent
+les chaînes natives et mutualisent les prises, dialogues intermédiaires et
+rendus : cinq visites deviennent trois, même avec onze objectifs par quête.
+Une divergence des identifiants, un objectif répété, des cartes distinctes
+aux mêmes coordonnées ou une phase finale ambiguë bloquent le regroupement.
 
 Les prérequis, niveau de scénario, abonnement et stock initial restent
 explicites. Une remise consomme les objets ; une présentation les conserve.

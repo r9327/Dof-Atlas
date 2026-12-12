@@ -412,6 +412,96 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertFalse(any(101 in b["quêtes"] for b in ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]))
 
 
+    def multiphase_fixture(self, middle=2):
+        from copy import deepcopy
+
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr=args[:5]
+        for q in (101,102):
+            finish=q+200
+            stage=q+400
+            ids=[q*100+i for i in range(middle)]
+            data["quests"][q]["stepIds"]=[stage,q+100]
+            data["queststeps"][stage]=dict(id=stage,questId=q,objectiveIds=ids)
+            data["questobjectives"][finish]["mapId"]=1
+            g=geo["quêtes"][q]
+            g["phases"][0]["actions"][0]["lieu"]["carte"]=1
+            phase=dict(étape=stage,actions=[])
+            for i,oid in enumerate(ids):
+                npc=1000+i
+                data["npcs"][npc]=dict(id=npc,nameId=npc)
+                fr[str(npc)]=f"Interlocuteur {i+1}"
+                data["questobjectives"][oid]=dict(id=oid,stepId=stage,typeId=1,mapId=3,
+                    parameters=dict(parameter0=npc,numParams=1,dungeonOnly=0))
+                phase["actions"].append(dict(objectif=oid,genre="dialogue",lieu=dict(carte=3),pnj=npc))
+            g["phases"].insert(0,phase)
+            lines=["Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié.","Journal · Étape 1",
+                   *[(("[2, 0] · " if i==0 else "")+f"Parlez à Interlocuteur {i+1}") for i in range(middle)],
+                   "Journal · Étape 2","[0, 0] · Parlez à Fin"]
+            plan["etapes"][q-101]["actions_locales"]=lines
+        for key,source in (("quests","quests"),("quest_steps","queststeps"),("quest_objectives","questobjectives")):
+            baseline[key]=deepcopy(data[source])
+        source={r["quete"]:list(r["actions_locales"]) for r in plan["etapes"]}
+        args[-1]=lambda q:list(source[q])
+        return args
+
+    def test_multi_objective_same_map_intermediate_phase_keeps_every_native_action(self):
+        for middle in (2,10):
+            args=self.multiphase_fixture(middle)
+            for mode in ("succes","dofus"):
+                args[0]["profil"]=mode
+                report=ACTIONS["automatic_dialogue_blocks"](*args)
+                block,=report["blocs"]
+                result=block["actions"]
+                self.assertEqual((report["visites_avant"],report["visites_retenues"]),(5,3))
+                self.assertEqual(result["actions"],2*(middle+2))
+                self.assertEqual(result["recherche"],"exacte")
+                seq=result["taches_retenues"]
+                self.assertEqual(len(seq),len(set(seq)))
+                self.assertEqual(set(seq),set(result["taches_avant"]))
+                for q in (101,102):
+                    ordered=[f"{q}:prise",*[f"{q}:objectif:{q*100+i}" for i in range(middle)],
+                             f"{q}:objectif:{q+200}"]
+                    self.assertEqual(sorted(ordered,key=seq.index),ordered)
+                self.assertEqual([x["carte"] for x in result["haltes_calculees"]],[1,3,1])
+                self.assertEqual(report["actions_maximum_par_quête"],12)
+
+    def test_multi_objective_phase_rejects_ambiguous_or_drifted_rows(self):
+        from copy import deepcopy
+
+        for case in range(7):
+            args=self.multiphase_fixture()
+            _,data,old,geo=args[:4]
+            phase=geo["quêtes"][101]["phases"][0]
+            a,b=phase["actions"]
+            first,second=a["objectif"],b["objectif"]
+            step=data["queststeps"][501]
+            if case==0:
+                phase["actions"].reverse()
+            elif case==1:
+                b["pnj"]=a["pnj"]
+            elif case==2:
+                old["quest_objectives"][second]["parameters"]["numParams"]=2
+            elif case==3:
+                data["mapsinformation"][4]=dict(data["mapsinformation"][3])
+                data["questobjectives"][second]["mapId"]=4
+                old["quest_objectives"][second]["mapId"]=4
+                b["lieu"]["carte"]=4
+            elif case==4:
+                step["objectiveIds"]=[first,first]
+                old["quest_steps"][501]["objectiveIds"]=[first,first]
+                phase["actions"]=[a,deepcopy(a)]
+            elif case==5:
+                # A final phase with multiple markers cannot prove a turn-in.
+                data["quests"][101]["stepIds"]=[501]
+                old["quests"][101]["stepIds"]=[501]
+                geo["quêtes"][101]["phases"]=[phase]
+            else:
+                step["questId"]=102
+            with self.subTest(case=case):
+                self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
+        self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*self.multiphase_fixture(11))["blocs"],[])
+
     def test_long_gap_is_optimized_in_both_profiles_but_never_across_opaque_card(self):
         from copy import deepcopy
 
@@ -665,6 +755,34 @@ class VisitObjectiveTests(unittest.TestCase):
             allowed=set(zip(old,old[1:]))|links
             path=[origin.map_id,*(a.location.map_id for a in result),border.map_id]
             self.assertTrue(all(a==b or (a,b) in allowed for a,b in zip(path,path[1:])))
+
+
+    def test_adaptive_cursor_budget_and_long_chain_bounds(self):
+        exact=ACTIONS["exact_action_search"]
+        self.assertTrue(exact([6]*4))
+        self.assertTrue(exact([12]*3))
+        self.assertFalse(exact([12]*4))
+        self.assertFalse(exact([2]*5))
+        solve=ACTIONS["best_cardinal_sequence"]
+        actions,evidence=self.chains(((1,)+(2,)*11,)*4)
+        result=solve(actions,evidence,{},set(),lambda a,b:None)
+        self.assertEqual(len(result),48)
+        self.assertEqual(set(result),set(actions))
+        self.assertEqual(ACTIONS["map_visits"](result,actions[0].location,actions[-1].location)["total"],2)
+        for maps in (((1,)*13,(1,2)),((1,)*12,)*13):
+            actions,evidence=self.chains(maps)
+            with self.assertRaises(ValueError):
+                solve(actions,evidence,{},set(),lambda a,b:None)
+
+    def test_wide_window_respects_total_action_budget(self):
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteCondition
+
+        rows=[dict(quete=i+1,zone="Zone") for i in range(24)]
+        facts=[(set(),RouteCondition(),{1,2},1,1,(1,)+(2,)*11) for _ in rows]
+        windows,_=ACTIONS["wide_window_candidates"](facts,rows,24,1)
+        self.assertTrue(windows)
+        self.assertEqual(max(n for _,n in windows),12)
+        self.assertTrue(all(n*12<=144 for _,n in windows))
 
 
 class DungeonGroupTests(unittest.TestCase):

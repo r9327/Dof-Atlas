@@ -471,15 +471,26 @@ def cardinal_measure(actions, origin, border, leg):
 
 
 EXACT_ACTION_CHAINS = 4
+EXACT_CURSOR_BUDGET = 7**4
 MAX_ACTION_CHAINS = 24
+MAX_CHAIN_ACTIONS = 12
+MAX_BLOCK_ACTIONS = 144
 WIDE_BEAM_WIDTH = 32
 MAX_WIDE_WINDOWS = 64
+
+
+def exact_action_search(lengths):
+    """Use the exact search only within the historical cursor-state budget."""
+    from math import prod
+
+    lengths = tuple(lengths)
+    return len(lengths) <= EXACT_ACTION_CHAINS and prod(n+1 for n in lengths) <= EXACT_CURSOR_BUDGET
 
 
 def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     """Bounded interleaving: visits first, walking evidence second.
 
-    Up to four chains use the exact search. Wider windows use a deterministic
+    Small cursor spaces use the exact search. Larger windows use a deterministic
     beam and keep a feasible reference incumbent; no optimality claim there.
 
     An unindexed connection may only be reused in its original direction
@@ -492,8 +503,10 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     for i, action in enumerate(actions):
         chains_by_quest.setdefault(action.quest_id, []).append(i)
     chains = list(chains_by_quest.values())
-    if not 2 <= len(chains) <= MAX_ACTION_CHAINS or any(not 2 <= len(c) <= 6 for c in chains):
+    if (not 2 <= len(chains) <= MAX_ACTION_CHAINS or len(actions)>MAX_BLOCK_ACTIONS
+            or any(not 2 <= len(c) <= MAX_CHAIN_ACTIONS for c in chains)):
         raise ValueError('Bloc d’actions hors limites')
+    exact = exact_action_search(map(len,chains))
     for chain in chains:
         if (not actions[chain[0]].is_start or not actions[chain[-1]].completes_quest
                 or any(actions[i].is_start for i in chain[1:])
@@ -522,7 +535,7 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     by_index = [evidence[a.action_id] for a in actions]
     keys = [combat_key(a, evidence) for a in actions]
     # The cursor vector completely determines completed actions and consumed stock.
-    @lru_cache(maxsize=4096 if len(chains) <= EXACT_ACTION_CHAINS else 512)
+    @lru_cache(maxsize=4096 if exact else 512)
     def state(cursors):
         done, known, spent = set(), set(completed), Counter()
         for chain, n in zip(chains, cursors):
@@ -562,7 +575,7 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
         return (*edge, 0) if edge is not None else None
 
     zero = (0,) * len(chains)
-    if len(chains) > EXACT_ACTION_CHAINS:
+    if not exact:
         # Keep a complete, replayed reference as incumbent. A truncated
         # frontier cannot make a partial sequence look like a valid solution.
         current, last, cost = zero, -1, (0,0,0,0)
@@ -743,9 +756,10 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
                 actions_detail={x.action_id:evidence[x.action_id]|{"texte":x.title} for x in actions},
                 haltes_calculees=halts)
     if walking_leg is not None:
+        exact = exact_action_search(Counter(a.quest_id for a in actions).values())
         payload.update(critère_optimisation="revisites_cartes_actions",
-                       recherche=("exacte" if len(quest_ids)<=EXACT_ACTION_CHAINS else "faisceau_borné"),
-                       largeur_faisceau=(WIDE_BEAM_WIDTH if len(quest_ids)>EXACT_ACTION_CHAINS else None),
+                       recherche=("exacte" if exact else "faisceau_borné"),
+                       largeur_faisceau=(None if exact else WIDE_BEAM_WIDTH),
                        comparaison_cardinale=dict(
                            avant=cardinal_measure(actions,origin,border,walking_leg),
                            retenue=cardinal_measure(choice,origin,border,walking_leg)),
@@ -844,7 +858,7 @@ def wide_window_candidates(candidates, rows, maximum, start_level):
         flags = first[1].required_flags
         first_seen = {}
         last_mid = None
-        visits = 0
+        visits = action_count = 0
         overlap = long_overlap = False
         best = None
         for j in range(i,min(len(rows),i+maximum)):
@@ -853,6 +867,9 @@ def wide_window_candidates(candidates, rows, maximum, start_level):
                     or max(fact[1].min_level or 1,fact[4])>level
                     or not fact[1].required_flags<=flags
                     or any(ranks.get(p,len(rows))>=j for p in fact[0])):
+                break
+            action_count += len(fact[5])
+            if action_count>MAX_BLOCK_ACTIONS:
                 break
             for mid in fact[2]:
                 earliest=first_seen.setdefault(mid,j)
@@ -880,6 +897,45 @@ def wide_window_candidates(candidates, rows, maximum, start_level):
             secondary.append(entry)
     selected=(primary+secondary)[:MAX_WIDE_WINDOWS]
     return sorted((i,size) for _,i,size in selected),len(proposals)-len(selected)
+
+
+def verified_phase(data, baseline, quest, phase, *, final):
+    """Exact ordered journal rows; multi-objective phases must share one map.
+
+    Never infer a final turn-in from the order of multiple final markers.
+    Keep the native journal sequence within a complete intermediate phase.
+    """
+    sid = phase["étape"]
+    step = data["queststeps"].get(sid, {})
+    prior = baseline["quest_steps"].get(sid, {})
+    ids = array_rows(step.get("objectiveIds"))
+    actions = phase["actions"]
+    if (step.get("questId")!=quest or prior.get("questId")!=quest
+            or not ids or len(ids)>=MAX_CHAIN_ACTIONS
+            or any(type(oid) is not int or oid<=0 for oid in ids)
+            or len(set(ids))!=len(ids) or ids!=array_rows(prior.get("objectiveIds"))
+            or ids!=[a.get("objectif") for a in actions]
+            or (final and len(ids)!=1)):
+        return None
+    proven=[]
+    for oid,a in zip(ids,actions,strict=True):
+        obj=data["questobjectives"].get(oid,{})
+        mid=obj.get("mapId")
+        params=obj.get("parameters")
+        if (obj.get("id")!=oid or obj.get("stepId")!=sid
+                or obj!=baseline["quest_objectives"].get(oid)
+                or type(mid) is not int or mid<=0 or mid not in data["mapsinformation"]
+                or not a.get("lieu") or a["lieu"].get("carte")!=mid
+                or not isinstance(params,dict) or params.get("dungeonOnly")!=0):
+            return None
+        if obj.get("typeId") in (1,2,3,9):
+            npc=params.get("parameter0")
+            if type(npc) is not int or npc<=0 or a.get("pnj")!=npc or npc not in data["npcs"]:
+                return None
+        proven.append((a,obj))
+    if len(proven)>1 and len({obj["mapId"] for _,obj in proven})!=1:
+        return None
+    return proven
 
 
 def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
@@ -954,55 +1010,54 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             return None
         mids = [start["carte"]]
         phases = geo["phases"]
-        if not 1 <= len(phases) <= 5 or [p["étape"] for p in phases] != array_rows(raw.get("stepIds")):
+        step_ids=array_rows(raw.get("stepIds"))
+        if (not 1 <= len(phases) < MAX_CHAIN_ACTIONS
+                or any(type(sid) is not int or sid<=0 for sid in step_ids)
+                or len(set(step_ids))!=len(step_ids)
+                or [p["étape"] for p in phases]!=step_ids):
             return None
-        for phase in phases:
-            sid = phase["étape"]
-            step = data["queststeps"].get(sid, {})
-            prior = baseline["quest_steps"].get(sid, {})
-            actions = phase["actions"]
-            if (len(actions) != 1 or step.get("questId") != q or prior.get("questId") != q
-                    or array_rows(step.get("objectiveIds")) != array_rows(prior.get("objectiveIds"))):
+        seen=set()
+        for index,phase in enumerate(phases):
+            final=index==len(phases)-1
+            proven=verified_phase(data,baseline,q,phase,final=final)
+            if proven is None:
                 return None
-            a, = actions
-            oid = a["objectif"]
-            obj = data["questobjectives"].get(oid, {})
-            params=obj.get("parameters",{})
-            typ=obj.get("typeId")
-            if (array_rows(step.get("objectiveIds")) != [oid] or obj.get("stepId") != sid
-                    or obj != baseline["quest_objectives"].get(oid)
-                    or not a.get("lieu") or a["lieu"]["carte"] != obj.get("mapId")
-                    or params.get("dungeonOnly") != 0):
-                return None
-            if typ in (1,9):
-                if a.get("genre")!="dialogue" or not a.get("pnj") or params.get("numParams")!=1:
+            for a,obj in proven:
+                oid=obj["id"]
+                if oid in seen or len(seen)>=MAX_CHAIN_ACTIONS-1:
                     return None
-            elif typ in (2,3):
-                item,qty=params.get("parameter1"),params.get("parameter2")
-                r=data["items"].get(item,{})
-                kind=data["itemtypes"].get(r.get("typeId"),{})
-                old_item=baseline.get("items",{}).get(item,{})
-                if (a.get("genre")!="item" or not a.get("pnj") or params.get("numParams")!=3
-                        or type(item) is not int or item<=0 or type(qty) is not int or qty<=0
-                        or not r or not old_item or old_item.get("typeId")!=r.get("typeId")
-                        or kind.get("categoryId")!=2 or kind.get("isInEncyclopedia")!=1
-                        or r.get("exchangeable") not in (1,True) or r.get("isSaleable") not in (1,True)
-                        or r.get("criteria") or r.get("criterions")):
+                seen.add(oid)
+                params=obj["parameters"]
+                typ=obj["typeId"]
+                if typ in (1,9):
+                    if a.get("genre")!="dialogue" or not a.get("pnj") or params.get("numParams")!=1:
+                        return None
+                elif typ in (2,3):
+                    item,qty=params.get("parameter1"),params.get("parameter2")
+                    r=data["items"].get(item,{})
+                    kind=data["itemtypes"].get(r.get("typeId"),{})
+                    old_item=baseline.get("items",{}).get(item,{})
+                    if (a.get("genre")!="item" or not a.get("pnj") or params.get("numParams")!=3
+                            or type(item) is not int or item<=0 or type(qty) is not int or qty<=0
+                            or not r or not old_item or old_item.get("typeId")!=r.get("typeId")
+                            or kind.get("categoryId")!=2 or kind.get("isInEncyclopedia")!=1
+                            or r.get("exchangeable") not in (1,True) or r.get("isSaleable") not in (1,True)
+                            or r.get("criteria") or r.get("criterions")):
+                        return None
+                elif typ==6:
+                    monster,qty=params.get("parameter0"),params.get("parameter1")
+                    r=data["monsters"].get(monster,{})
+                    level=raw.get("levelMin")
+                    if (a.get("genre")!="combat" or final or params.get("numParams")!=2
+                            or any(params.get(f"parameter{i}",0)!=0 for i in range(2,5))
+                            or type(monster) is not int or monster<=0 or type(qty) is not int or qty<=0
+                            or not r or any(r.get(k) not in (0,False) for k in ("isBoss","isMiniBoss","isQuestMonster"))
+                            or type(level) is not int or not 1<=level<=200):
+                        return None
+                    floor=max(floor,level)
+                else:
                     return None
-            elif typ==6:
-                monster,qty=params.get("parameter0"),params.get("parameter1")
-                r=data["monsters"].get(monster,{})
-                level=raw.get("levelMin")
-                if (a.get("genre")!="combat" or phase is phases[-1] or params.get("numParams")!=2
-                        or any(params.get(f"parameter{i}",0)!=0 for i in range(2,5))
-                        or type(monster) is not int or monster<=0 or type(qty) is not int or qty<=0
-                        or not r or any(r.get(k) not in (0,False) for k in ("isBoss","isMiniBoss","isQuestMonster"))
-                        or type(level) is not int or not 1<=level<=200):
-                    return None
-                floor=max(floor,level)
-            else:
-                return None
-            mids.append(a["lieu"]["carte"])
+                mids.append(obj["mapId"])
         if any(m not in data["mapsinformation"] for m in mids):
             return None
         places = [ENGINE["place"](data["mapsinformation"], m) for m in mids]
@@ -1060,6 +1115,9 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 continue
             if not any(a[2] & b[2] for n, a in enumerate(facts) for b in facts[n+1:]):
                 continue
+            if sum(len(f[5]) for f in facts)>MAX_BLOCK_ACTIONS:
+                limits["fenêtres_hors_budget_actions"] += 1
+                continue
             limits["fenêtres_calculées"] += 1
             if size>EXACT_ACTION_CHAINS:
                 limits["fenêtres_larges_calculées"] += 1
@@ -1097,6 +1155,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 visites_retenues=sum(b["actions"]["visites"]["retenues"]["total"] for b in blocks),
                 revisites_évitées=sum(b["revisites_évitées"] for b in blocks),
                 taille_maximum_fenêtre=maximum,
+                actions_maximum_par_quête=MAX_CHAIN_ACTIONS,
+                actions_maximum_par_bloc=MAX_BLOCK_ACTIONS,
                 budget_fenêtres_larges=MAX_WIDE_WINDOWS,
                 blocs_larges_retenus=sum(len(b["quêtes"])>EXACT_ACTION_CHAINS for b in blocks),
                 taille_maximum_bloc_retenu=max((len(b["quêtes"]) for b in blocks),default=0),
