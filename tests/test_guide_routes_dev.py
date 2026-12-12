@@ -334,6 +334,7 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertEqual(fight["quantité"],2)
         self.assertTrue(fight["validation_en_jeu_requise"])
         self.assertIn("Combat commun possible",str(block["lecture"]))
+        self.assertIn("dans un seul combat",str(block["lecture"]))
         self.assertEqual(report["combats_mutualisables"],1)
         data["monsters"][60]["isQuestMonster"]=True
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
@@ -344,11 +345,11 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
 
 
-    def four_fixture(self):
+    def four_fixture(self, count=4):
         from copy import deepcopy
         args=list(self.fixture())
         plan,data,baseline,geo,fr=args[:5]
-        for q in (103,104):
+        for q in range(103,101+count):
             data["quests"][q]=deepcopy(data["quests"][101])
             data["quests"][q].update(id=q,nameId=q,stepIds=[q+100])
             data["queststeps"][q+100]=dict(id=q+100,questId=q,objectiveIds=[q+200])
@@ -410,6 +411,47 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         args[1]["quests"][101]["startCriterion"]=args[2]["quests"][101]["startCriterion"]="Qf=104"
         self.assertFalse(any(101 in b["quêtes"] for b in ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]))
 
+
+    def test_long_gap_is_optimized_in_both_profiles_but_never_across_opaque_card(self):
+        from copy import deepcopy
+
+        args=self.four_fixture(count=13)
+        plan,data,baseline,geo=args[:4]
+        for q in range(102,113):
+            mid=q-98
+            data["mapsinformation"][mid]=dict(worldMap=1,posX=mid-1,posY=0)
+            data["quests"][q]["startPosition"][0]["mapId"]=mid
+            data["questobjectives"][q+200]["mapId"]=mid
+            geo["quêtes"][q]["départs"][0]["carte"]=mid
+            geo["quêtes"][q]["phases"][0]["actions"][0]["lieu"]["carte"]=mid
+            plan["etapes"][q-101]["actions_locales"][-1]=f"[{mid-1}, 0] · Parlez à Fin"
+        baseline["quests"]=deepcopy(data["quests"])
+        baseline["quest_objectives"]=deepcopy(data["questobjectives"])
+        args[5]={mid:[n for n in (mid-1,mid+1) if n in data["mapsinformation"]]
+                 for mid in data["mapsinformation"]}
+        args[-1]=lambda q:list(plan["etapes"][q-101]["actions_locales"])
+        optimize=ACTIONS["automatic_dialogue_blocks"]
+        self.assertEqual(optimize(*args,maximum=4)["blocs"],[])
+        render=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            before=deepcopy(plan["etapes"])
+            report=optimize(*args)
+            block,=report["blocs"]
+            self.assertEqual(block["quêtes"],list(range(101,114)))
+            self.assertEqual((report["visites_avant"],report["visites_retenues"]),(15,13))
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertEqual(report["blocs_larges_retenus"],1)
+            self.assertEqual(report["taille_maximum_bloc_retenu"],13)
+            self.assertEqual(block["actions"]["recherche"],"faisceau_borné")
+            self.assertEqual(set(block["actions"]["taches_avant"]),set(block["actions"]["taches_retenues"]))
+            result=render({**plan,"blocs_actions_ordonnes":report["blocs"]})
+            self.assertIn("Fiches 1–13 — parcours mutualisé",result)
+            self.assertIn("15 → 13 visites",result)
+            self.assertNotIn("## Fiche 2 —",result)
+            self.assertEqual(plan["etapes"],before)
+        plan["etapes"][6]["pause_de_journal"]=101
+        self.assertEqual(optimize(*args)["blocs"],[])
 
 
 class CardinalActionSearchTests(unittest.TestCase):
@@ -548,6 +590,81 @@ class VisitObjectiveTests(unittest.TestCase):
             self.assertIsNone(block["nouveau_chemin_documenté"])
             self.assertEqual(block["actions"]["taches_retenues"],
                              ["101:prise","102:prise","101:objectif:301","102:objectif:302"])
+
+
+    def test_twenty_four_chains_group_without_new_transport_and_are_deterministic(self):
+        actions,evidence=self.chains(((1,2),)*24)
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        missing=lambda a,b:None
+        before=actions[:]
+        result=solve(actions,evidence,{},set(),missing)
+        self.assertEqual(result,solve(actions,evidence,{},set(),missing))
+        self.assertEqual(actions,before)
+        self.assertEqual(len(result),48)
+        self.assertEqual(len({a.action_id for a in result}),48)
+        self.assertEqual([a.location.map_id for a in result],[1]*24+[2]*24)
+        self.assertEqual(count(result,actions[0].location,actions[-1].location)["revisites"],0)
+
+    def test_wide_keeps_required_revisits_and_stock(self):
+        solve=ACTIONS["best_cardinal_sequence"]
+        missing=lambda a,b:None
+        actions,evidence=self.chains(((1,2),)*12,parents={q:{q-1} for q in range(2,13)})
+        self.assertEqual(solve(actions,evidence,{},set(),missing),actions)
+        actions,evidence=self.chains(((1,2),)*12)
+        evidence[actions[1].action_id].update(objet=7,quantite=5,usage_objet="montrer")
+        evidence[actions[-1].action_id].update(objet=7,quantite=5,usage_objet="donner")
+        result=solve(actions,evidence,{7:5},set(),missing)
+        self.assertLess(result.index(actions[1]),result.index(actions[-1]))
+        self.assertIsNone(solve(actions,evidence,{7:4},set(),missing))
+
+    def test_wide_shortlist_limits_work_and_distributes_windows(self):
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteCondition
+
+        shortlist=ACTIONS["wide_window_candidates"]
+        rows=[dict(quete=i+1,zone="Zone") for i in range(200)]
+        facts=[(set(),RouteCondition(),{1,2},1,1,(1,2)) for _ in rows]
+        windows,omitted=shortlist(facts,rows,24,1)
+        self.assertEqual(len(windows),64)
+        self.assertGreater(omitted,0)
+        self.assertTrue(any(i>=176 for i,n in windows))
+        self.assertTrue(all(5<=n<=24 for i,n in windows))
+        self.assertEqual(shortlist(facts,rows,4,1),([],0))
+        facts=facts[:13]
+        rows=rows[:13]
+        facts[6]=({13},RouteCondition(),{1,2},1,1,(1,2))
+        windows,_=shortlist(facts,rows,24,1)
+        self.assertTrue(windows)
+        self.assertFalse(any(i<=6<i+n for i,n in windows))
+        facts[6]=(set(),RouteCondition(min_level=10),{1,2},1,10,(1,2))
+        windows,_=shortlist(facts,rows,24,1)
+        self.assertFalse(any(i<6<i+n for i,n in windows))
+
+    def test_wide_search_never_loses_reference_on_directed_partial_graph(self):
+        import random
+
+        rng=random.Random(458)
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        for _ in range(30):
+            maps=[tuple(rng.randint(1,9) for _ in range(rng.randint(2,5)))
+                  for _ in range(rng.randint(5,12))]
+            actions,evidence=self.chains(maps)
+            links={(i,j) for i in range(1,10) for j in range(1,10) if rng.random()<.25}
+            def leg(i,j):
+                return (abs(i-j),abs(i-j)) if (i,j) in links else None
+            result=solve(actions,evidence,{},set(),leg)
+            origin,border=actions[0].location,actions[-1].location
+            self.assertEqual(set(result),set(actions))
+            self.assertLessEqual(count(result,origin,border)["total"],count(actions,origin,border)["total"])
+            done=set()
+            for a in result:
+                self.assertTrue(a.prerequisites_actions<=done)
+                done.add(a.action_id)
+            old=[a.location.map_id for a in actions]
+            allowed=set(zip(old,old[1:]))|links
+            path=[origin.map_id,*(a.location.map_id for a in result),border.map_id]
+            self.assertTrue(all(a==b or (a,b) in allowed for a,b in zip(path,path[1:])))
 
 
 class DungeonGroupTests(unittest.TestCase):

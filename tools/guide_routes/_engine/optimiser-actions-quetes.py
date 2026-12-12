@@ -470,8 +470,17 @@ def cardinal_measure(actions, origin, border, leg):
     return tuple(sum(v[i] for v in edges) for i in range(2))
 
 
+EXACT_ACTION_CHAINS = 4
+MAX_ACTION_CHAINS = 24
+WIDE_BEAM_WIDTH = 32
+MAX_WIDE_WINDOWS = 64
+
+
 def best_cardinal_sequence(actions, evidence, stock, completed, leg):
-    """Exact bounded interleaving: visits first, walking evidence second.
+    """Bounded interleaving: visits first, walking evidence second.
+
+    Up to four chains use the exact search. Wider windows use a deterministic
+    beam and keep a feasible reference incumbent; no optimality claim there.
 
     An unindexed connection may only be reused in its original direction
     from the complete reference itinerary. It is not a new walking proof.
@@ -483,8 +492,8 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     for i, action in enumerate(actions):
         chains_by_quest.setdefault(action.quest_id, []).append(i)
     chains = list(chains_by_quest.values())
-    if not 2 <= len(chains) <= 4 or any(not 2 <= len(c) <= 6 for c in chains):
-        raise ValueError('Bloc cardinal hors limites')
+    if not 2 <= len(chains) <= MAX_ACTION_CHAINS or any(not 2 <= len(c) <= 6 for c in chains):
+        raise ValueError('Bloc d’actions hors limites')
     for chain in chains:
         if (not actions[chain[0]].is_start or not actions[chain[-1]].completes_quest
                 or any(actions[i].is_start for i in chain[1:])
@@ -513,7 +522,7 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     by_index = [evidence[a.action_id] for a in actions]
     keys = [combat_key(a, evidence) for a in actions]
     # The cursor vector completely determines completed actions and consumed stock.
-    @lru_cache(maxsize=None)
+    @lru_cache(maxsize=4096 if len(chains) <= EXACT_ACTION_CHAINS else 512)
     def state(cursors):
         done, known, spent = set(), set(completed), Counter()
         for chain, n in zip(chains, cursors):
@@ -525,14 +534,9 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
                 known.add(actions[chain[0]].quest_id)
         return done, known, spent
 
-    @lru_cache(maxsize=None)
-    def visit(cursors, last):
+    def extensions(cursors, last):
         current = origin if last < 0 else actions[last].location.map_id
-        if cursors == ends:
-            edge = transition(current, border)
-            return (*edge, 0, ()) if edge is not None else None
         done, known, spent = state(cursors)
-        best = None
         for k, (chain, n) in enumerate(zip(chains, cursors)):
             if n == len(chain):
                 continue
@@ -546,22 +550,100 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
             if edge is None:
                 continue
             nxt = cursors[:k] + (n + 1,) + cursors[k + 1:]
-            tail = visit(nxt, i)
-            if tail is None:
-                continue
-            # Count visits before any movement proxy. Missing cardinal data
-            # never become zero walking distance; prefer known legs on ties.
-            # Then prefer compatible contiguous combats at the same stop.
             shared = int(last >= 0 and keys[i] is not None and keys[i] == keys[last]
                          and action.quest_id != actions[last].quest_id)
-            candidate = (edge[0]+tail[0], edge[1]+tail[1], edge[2]+tail[2],
-                         tail[3]-shared, (i, *tail[4]))
-            if best is None or candidate < best:
+            yield nxt, i, (*edge, -shared)
+
+    def cost_add(a, b):
+        return tuple(x+y for x,y in zip(a,b,strict=True))
+
+    def finish(last):
+        edge = transition(actions[last].location.map_id, border)
+        return (*edge, 0) if edge is not None else None
+
+    zero = (0,) * len(chains)
+    if len(chains) > EXACT_ACTION_CHAINS:
+        # Keep a complete, replayed reference as incumbent. A truncated
+        # frontier cannot make a partial sequence look like a valid solution.
+        current, last, cost = zero, -1, (0,0,0,0)
+        incumbent = None
+        for expected in range(len(actions)):
+            step = next((v for v in extensions(current,last) if v[1]==expected),None)
+            if step is None:
+                break
+            current,last,delta = step
+            cost = cost_add(cost,delta)
+        else:
+            if current == ends and (edge := finish(last)) is not None:
+                incumbent = cost_add(cost,edge),tuple(range(len(actions)))
+
+        # A lower bound on future visits is the count of distinct pending
+        # action maps (plus the fixed exit), excluding the current map.
+        # This is not a distance estimate and never merges equal coordinates.
+        bits = {mid:1<<n for n,mid in enumerate(sorted(set(reference_maps)))}
+        suffixes = []
+        for chain in chains:
+            suffix = [0]*(len(chain)+1)
+            for n in range(len(chain)-1,-1,-1):
+                suffix[n] = suffix[n+1] | bits[actions[chain[n]].location.map_id]
+            suffixes.append(suffix)
+
+        @lru_cache(maxsize=512)
+        def pending_maps(cursors):
+            mask = bits[border]
+            for suffix,n in zip(suffixes,cursors,strict=True):
+                mask |= suffix[n]
+            return mask
+
+        def lower_bound(cursors,last,cost):
+            current = origin if last < 0 else actions[last].location.map_id
+            return cost[0]+(pending_maps(cursors) & ~bits[current]).bit_count()
+
+        from heapq import nsmallest
+
+        frontier = {(zero,-1):((0,0,0,0),())}
+        for _ in range(len(actions)):
+            following = {}
+            for (cursors,last),(cost,path) in frontier.items():
+                for nxt,i,delta in extensions(cursors,last):
+                    combined = cost_add(cost,delta)
+                    if incumbent is not None and lower_bound(nxt,i,combined)>incumbent[0][0]:
+                        continue
+                    key = nxt,i
+                    proposal = combined,(*path,i)
+                    if key not in following or proposal<following[key]:
+                        following[key] = proposal
+            if not following:
+                break
+            def rank(entry):
+                (cursors,last),(cost,path)=entry
+                return lower_bound(cursors,last,cost),cost,path
+            frontier = dict(nsmallest(WIDE_BEAM_WIDTH,following.items(),key=rank))
+        else:
+            for (cursors,last),(cost,path) in frontier.items():
+                if cursors == ends and (edge := finish(last)) is not None:
+                    proposal = cost_add(cost,edge),path
+                    if incumbent is None or proposal<incumbent:
+                        incumbent = proposal
+        return [actions[i] for i in incumbent[1]] if incumbent is not None else None
+
+    @lru_cache(maxsize=None)
+    def visit(cursors,last):
+        if cursors == ends:
+            edge = finish(last)
+            return (edge,()) if edge is not None else None
+        best = None
+        for nxt,i,delta in extensions(cursors,last):
+            tail = visit(nxt,i)
+            if tail is None:
+                continue
+            candidate = cost_add(delta,tail[0]),(i,*tail[1])
+            if best is None or candidate<best:
                 best = candidate
         return best
 
-    best = visit((0,) * len(chains), -1)
-    return [actions[i] for i in best[4]] if best is not None else None
+    best = visit(zero,-1)
+    return [actions[i] for i in best[1]] if best is not None else None
 
 
 def select_disjoint_blocks(options):
@@ -662,6 +744,8 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
                 haltes_calculees=halts)
     if walking_leg is not None:
         payload.update(critère_optimisation="revisites_cartes_actions",
+                       recherche=("exacte" if len(quest_ids)<=EXACT_ACTION_CHAINS else "faisceau_borné"),
+                       largeur_faisceau=(WIDE_BEAM_WIDTH if len(quest_ids)>EXACT_ACTION_CHAINS else None),
                        comparaison_cardinale=dict(
                            avant=cardinal_measure(actions,origin,border,walking_leg),
                            retenue=cardinal_measure(choice,origin,border,walking_leg)),
@@ -715,8 +799,8 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
                 group=groups[ident]
                 targets=" ; ".join(evidence[a]["texte"] for a in group["actions"])
                 rows.append(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
-                            f"Prévois au moins {group['quantité']} du monstre requis au total, sur un ou plusieurs combats. "
-                            "Vérifie chaque objectif après chaque combat ; complète séparément ceux qui restent.")
+                            f"Prévois au moins {group['quantité']} du monstre requis dans un seul combat. "
+                            "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent.")
             else:
                 rows.append(f"{phase[row['phase']]} · {row['texte']}")
         suffix = f" · carte {stop['carte']}" if len(locations[(x,y)]) > 1 else ""
@@ -742,8 +826,64 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
     return tuple(reader)
 
 
+def wide_window_candidates(candidates, rows, maximum, start_level):
+    """Shortlist long, compatible windows by a visit-saving upper bound.
+
+    At each start retain the longest promising span, favouring exact maps
+    shared by quests at least four indices apart. First distribute the
+    budget across non-overlapping spans. Short windows remain exhaustive.
+    """
+    if maximum <= EXACT_ACTION_CHAINS:
+        return [],0
+    proposals = []
+    ranks = {r["quete"]:i for i,r in enumerate(rows)}
+    for i,first in enumerate(candidates):
+        if first is None:
+            continue
+        level = max(start_level,first[1].min_level or 1,first[4])
+        flags = first[1].required_flags
+        first_seen = {}
+        last_mid = None
+        visits = 0
+        overlap = long_overlap = False
+        best = None
+        for j in range(i,min(len(rows),i+maximum)):
+            fact = candidates[j]
+            if (fact is None or rows[j]["zone"]!=rows[i]["zone"] or fact[3]!=first[3]
+                    or max(fact[1].min_level or 1,fact[4])>level
+                    or not fact[1].required_flags<=flags
+                    or any(ranks.get(p,len(rows))>=j for p in fact[0])):
+                break
+            for mid in fact[2]:
+                earliest=first_seen.setdefault(mid,j)
+                overlap |= earliest<j
+                long_overlap |= j-earliest>=EXACT_ACTION_CHAINS
+            for mid in fact[5]:
+                visits += mid!=last_mid
+                last_mid = mid
+            size=j-i+1
+            upper=visits-len(first_seen)
+            if size>EXACT_ACTION_CHAINS and overlap and upper>0:
+                best=((int(long_overlap),upper,size),i,size)
+        if best is not None:
+            proposals.append(best)
+    ranked=sorted(proposals,key=lambda x:(tuple(-v for v in x[0]),x[1]))
+    primary,secondary=[],[]
+    occupied=set()
+    for entry in ranked:
+        _,i,size=entry
+        span=set(range(i,i+size))
+        if span.isdisjoint(occupied):
+            primary.append(entry)
+            occupied.update(span)
+        else:
+            secondary.append(entry)
+    selected=(primary+secondary)[:MAX_WIDE_WINDOWS]
+    return sorted((i,size) for _,i,size in selected),len(proposals)-len(selected)
+
+
 def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
-                              journal_lines, *, maximum=4):
+                              journal_lines, *, maximum=MAX_ACTION_CHAINS):
     """Produce disjoint, guarded action itineraries using the existing planner.
 
     The historical entry point now admits simple dialogue, ordinary item
@@ -752,8 +892,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
     """
     from functools import lru_cache
 
-    if not 2 <= maximum <= 4:
-        raise ValueError("Fenêtre d’actions hors limites (2–4)")
+    if type(maximum) is not int or not 2 <= maximum <= MAX_ACTION_CHAINS:
+        raise ValueError("Fenêtre d’actions hors limites (2–24)")
     rows = plan["etapes"]
     rank = {r["quete"]: i for i, r in enumerate(rows)}
     if len(rank) != len(rows):
@@ -869,7 +1009,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         if (set(mids) & dungeon_maps or any(p is None or p.world <= 0 for p in places)
                 or len({p.world for p in places}) != 1):
             return None
-        return parents, gate, set(mids), places[0].world, floor
+        return parents, gate, set(mids), places[0].world, floor, tuple(mids)
 
     @lru_cache(maxsize=128)
     def distances(mid):
@@ -890,9 +1030,15 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
 
     candidates = [eligible(card) for card in rows]
     all_options=[[] for _ in rows]
+    wide, omitted = wide_window_candidates(candidates,rows,maximum,plan["niveau_depart"])
+    wide_by_start=dict(wide)
+    limits["fenêtres_larges_non_explorées_budget"]=omitted
     for i in range(len(rows)-1):
         options=all_options[i]
-        for size in range(2, min(maximum, len(rows) - i) + 1):
+        sizes=list(range(2,min(EXACT_ACTION_CHAINS,maximum,len(rows)-i)+1))
+        if i in wide_by_start:
+            sizes.append(wide_by_start[i])
+        for size in sizes:
             window = rows[i:i + size]
             facts = candidates[i:i + size]
             if any(f is None for f in facts):
@@ -915,6 +1061,8 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
             if not any(a[2] & b[2] for n, a in enumerate(facts) for b in facts[n+1:]):
                 continue
             limits["fenêtres_calculées"] += 1
+            if size>EXACT_ACTION_CHAINS:
+                limits["fenêtres_larges_calculées"] += 1
             try:
                 result = order_actions({**plan, "etapes": window}, ids, data, fr, level,
                                        "abonné" in first_gate.required_flags, parents, walking_leg=leg)
@@ -948,6 +1096,10 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 visites_avant=sum(b["actions"]["visites"]["avant"]["total"] for b in blocks),
                 visites_retenues=sum(b["actions"]["visites"]["retenues"]["total"] for b in blocks),
                 revisites_évitées=sum(b["revisites_évitées"] for b in blocks),
+                taille_maximum_fenêtre=maximum,
+                budget_fenêtres_larges=MAX_WIDE_WINDOWS,
+                blocs_larges_retenus=sum(len(b["quêtes"])>EXACT_ACTION_CHAINS for b in blocks),
+                taille_maximum_bloc_retenu=max((len(b["quêtes"]) for b in blocks),default=0),
                 fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
                 actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
                 gain_cardinal_minimum=(sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks)

@@ -88,17 +88,32 @@ ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
 
 ### Calcul automatique à l'échelle de l'action
 
-Le moteur existant `AdventureRouteEngine` est désormais appelé pendant la
-génération des deux profils sur des fenêtres contiguës de deux à quatre quêtes
+Le moteur existant `AdventureRouteEngine` fournit le modèle d'actions
+et la validation structurelle réutilisés pendant la génération des deux
+profils. Les fenêtres contiguës peuvent couvrir **de deux à 24 quêtes**
 entièrement recoupées, avec au plus cinq objectifs (un par phase) par quête.
-Le calcul est borné à quatre chaînes de six actions (prise incluse), soit
-au plus 7⁴ vecteurs de progression et quatre dernières actions possibles par
-vecteur. Les listes encodées par Doduda sous forme `{"Array": [...]}` sont
-comparées à leur liste native ; ni les identifiants, ni l'ordre, ni les
-valeurs des paramètres d'objectifs ne sont assouplis.
-Le calcul exact dans cette fenêtre réutilise les actions compilées et
-leur audit de progression ; il entrecroise prises, dialogues, rendus,
-remises de ressources ordinaires et combats extérieurs simples.
+Le solveur conserve le calcul exact pour deux à quatre chaînes (au plus
+7⁴ vecteurs de progression et quatre dernières actions par vecteur).
+
+Au-delà, la recherche déterministe en faisceau conserve au plus 32 états
+par profondeur (144 actions au maximum, prise incluse), déduplique les
+états de progression et utilise le nombre de cartes distinctes restantes
+comme borne inférieure sur les futurs changements d'arrêt. Le parcours
+de référence est rejoué et conservé comme solution de repli ; une recherche
+tronquée ne peut pas produire un parcours incomplet. Toutes les fenêtres
+courtes restent explorées ; au plus 64 fenêtres longues sont explorées par
+profil, en privilégiant les positions partagées à plusieurs fiches
+d'écart et en répartissant d'abord le budget sur les portions disjointes.
+Le rapport indique la taille maximale, le budget, les fenêtres longues
+écartées par ce budget et les blocs longs réellement retenus. Le calcul
+large est heuristique : aucun optimum global n'est revendiqué.
+
+Les listes encodées par Doduda sous forme `{"Array": [...]}` sont comparées
+à leur liste native ; ni les identifiants, ni l'ordre, ni les valeurs des
+paramètres d'objectifs ne sont assouplis. Les deux recherches partagent
+les mêmes transitions, dépendances, contrôles de stock et audit de
+progression. Elles entrecroisent prises, dialogues, rendus, remises de
+ressources ordinaires et combats extérieurs simples.
 
 **Critère principal : supprimer les revisites inutiles.** Une visite est
 une suite d'actions sur le même identifiant de carte ; quitter puis revenir
@@ -127,8 +142,14 @@ Sur des cas synthétiques, quatre prises/rendus passent de huit à deux
 visites ; deux paires avec dépendances internes passent de sept à trois
 visites, sans supposer les dépendances déjà validées. Un autre scénario
 passe de sept à six visites malgré une marche de dix à douze transitions :
-la réduction de revisites prime. Ces exemples ne représentent ni le temps
-gagné ni les parcours DOFUS réels.
+la réduction de revisites prime. Sur 24 chaînes indépendantes partageant
+deux cartes, le calcul large passe de 48 à 2 visites. Deux chaînes
+partageant deux cartes mais séparées par onze autres chaînes peuvent
+passer de 15 à 13 visites, là où aucune fenêtre de quatre quêtes ne
+voit la répétition. Une fiche opaque, un monde ou une zone différente,
+un niveau supérieur ou un prérequis non satisfait interrompent toujours
+le regroupement. Ces exemples ne représentent ni le temps gagné ni les
+parcours DOFUS réels.
 
 Les prérequis, niveau de scénario, abonnement et stock initial restent
 explicites. Une remise consomme les objets ; une présentation les conserve.
@@ -165,8 +186,9 @@ en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, comba
 donjon ou conditionnels, objectifs non localisés, conditions de classe et
 fenêtres complexes restent hors de ce calcul automatique ; leurs traitements
 spécialisés existants sont conservés. Le gain local de revisites ne démontre ni l'accès serveur, ni un optimum
-global au-delà des fenêtres reconnues. Les comparaisons cardinales
-restent distinctes de ce gain.
+global au-delà des fenêtres reconnues. Le rapport `recherche` de chaque
+bloc distingue le calcul exact du faisceau borné ; les comparaisons
+cardinales restent distinctes du gain de revisites.
 
 ### Mutualiser les visites de donjon
 

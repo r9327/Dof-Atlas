@@ -128,6 +128,8 @@ def route_markdown(plan):
             if visits:=block["actions"].get("visites"):
                 out.extend([f"{visits['avant']['total']} → {visits['retenues']['total']} visites de cartes d’action ; "
                             f"{visits['revisites_évitées']} revisites évitées (raccord inclus).",""])
+            if block["actions"].get("recherche")=="faisceau_borné":
+                out.extend([f"Recherche locale bornée sur {len(block['quêtes'])} quêtes.",""])
             for j,card in enumerate(rows[i-1:end],i):
                 if card.get("prealables_affichables"):
                     out.append(f"**Avant la prise de {clean(card['nom'])} (fiche {j}) :**")
