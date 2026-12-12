@@ -148,7 +148,8 @@ class CardinalOrderingTests(unittest.TestCase):
             plan["ordre_reindexe"] = [r["quete"] for r in plan["etapes"]]
 
         legacy = dict(constraints=lambda *args, **kw: (stops, bands, deps, holds, violations(ids, deps)),
-                      cost=cost, violations=violations, reindex=reindex)
+                      cost=cost, violations=violations, reindex=reindex,
+                      minimum_window=ACTIONS["ENGINE"]["minimum_window"])
         return profile, links, legacy, traverse, total, bands, deps, holds
 
     def test_multiple_sweeps_find_new_earlier_window_without_changing_original(self):
@@ -253,6 +254,40 @@ class CardinalOrderingTests(unittest.TestCase):
             self.assertTrue(all(new.index(p)<new.index(q) for q in new for p in deps[q]))
             if score(chunk)==optimum:
                 self.assertEqual(new,chunk)
+
+
+    def test_shared_window_solver_matches_exhaustive_with_unknown_edges(self):
+        from itertools import permutations
+        from random import Random
+
+        solve=ACTIONS["ENGINE"]["minimum_window"]
+        rng=Random(458)
+        for _ in range(50):
+            left,*chunk,right=rng.sample(range(1,100),8)
+            ids=[left,*chunk,right]
+            deps={q:{p for p in chunk[:i] if rng.randrange(5)==0} for i,q in enumerate(chunk)}
+            costs={(a,b):None if rng.randrange(5)==0 else (rng.randrange(2),rng.randrange(5))
+                   for a in ids for b in ids if a!=b}
+            measure=lambda a,b:costs.get((a,b))
+            for tie_by_id in (False,True):
+                candidates=[]
+                for order in permutations(chunk):
+                    if any(order.index(p)>=order.index(q) for q in order for p in deps[q]):
+                        continue
+                    legs=[measure(a,b) for a,b in zip([left,*order],[*order,right])]
+                    if None in legs:continue
+                    drift=sum(abs(i-chunk.index(q)) for i,q in enumerate(order))
+                    tie=order if tie_by_id else tuple(chunk.index(q) for q in order)
+                    candidates.append((sum(x[0] for x in legs),sum(x[1] for x in legs),drift,tie,order))
+                best=min(candidates) if candidates else None
+                expected=(best[:2],list(best[4])) if best else None
+                self.assertEqual(solve(chunk,left,right,deps,measure,tie_by_id=tie_by_id),expected)
+        chunk=[30,10,20]
+        deps={q:set() for q in chunk}
+        known={(1,30),(1,10),(30,20),(20,10),(10,2),(10,30),(20,2)}
+        measure=lambda a,b:(1,1) if (a,b) in known else None
+        self.assertEqual(solve(chunk,1,2,deps,measure),((4,4),[30,20,10]))
+        self.assertEqual(solve(chunk,1,2,deps,measure,tie_by_id=True),((4,4),[10,30,20]))
 
 
 class AutomaticDialogueOrderTests(unittest.TestCase):

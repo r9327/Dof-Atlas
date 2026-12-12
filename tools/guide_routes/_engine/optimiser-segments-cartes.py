@@ -1,7 +1,6 @@
 """Reorder bounded quest slices by known map handoffs, then proven walking gain."""
 from copy import deepcopy
 from functools import lru_cache
-from itertools import permutations
 
 
 def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verified_returns=None):
@@ -43,6 +42,10 @@ def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verifie
             return None
         return 1,bound,dist
 
+    def handoff(a,b):
+        value=leg(a,b)
+        return (value[0],value[2]) if value is not None else None
+
     def segment(seq):
         checked=[leg(a,b) for a,b in zip(seq,seq[1:])]
         if None in checked:
@@ -72,20 +75,9 @@ def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verifie
                 old_changes,old_bound,old_known=prev
                 if old_changes==0:
                     continue
-                candidates=[]
-                for new in permutations(old):
-                    if list(new)==old:
-                        continue
-                    rank={q:n for n,q in enumerate(new)}
-                    if any(rank[p]>=rank[q] for q in new for p in deps[q] if p in rank):
-                        continue
-                    cost=segment([enter,*new,exit_])
-                    if cost is not None and (cost[0]<old_changes
-                            or (cost[0]==old_changes and cost[2]<old_bound)):
-                        drift=sum(abs(n-old.index(q)) for n,q in enumerate(new))
-                        candidates.append((cost[0],cost[2],drift,new))
-                if candidates:
-                    changes,count,_,new=min(candidates)
+                best=legacy["minimum_window"](old,enter,exit_,deps,handoff,tie_by_id=True)
+                if best is not None and best[0]<(old_changes,old_bound):
+                    (changes,count),new=best
                     result[i:j]=new
                     changed.append(dict(avant=old,après=list(new),entrée=enter,sortie=exit_,
                                         changements_carte_avant=old_changes,changements_carte_après=changes,

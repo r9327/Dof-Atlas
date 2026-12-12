@@ -230,37 +230,44 @@ def order_cost(stops,route):
     return score[1],known
 
 
-def best_window(chunk,left,right,stops,deps):
-    """Exact boundary minimum within a small window, preserving precedence."""
+def minimum_window(chunk,left,right,deps,measure,*,tie_by_id=False):
+    """Exact precedence-safe minimum for known boundary costs."""
     n=len(chunk); pos={q:i for i,q in enumerate(chunk)}
     masks=[sum(1<<pos[p] for p in deps[q] if p in pos) for q in chunk]
     total=(1<<n)-1
-    original,known=order_score(stops,[left,*chunk,right])
-    if known!=n+1:
-        return list(chunk)
+    tie=chunk if tie_by_id else range(n)
 
     @lru_cache(maxsize=None)
     def visit(mask,last):
-        if mask==total:
-            z=handoff_score(stops,chunk[last],right)
-            return (*z,0,()) if z is not None else None
         parent=left if last<0 else chunk[last]
+        if mask==total:
+            z=measure(parent,right)
+            return (*z,0,()) if z is not None else None
         best=None
         for i,q in enumerate(chunk):
             bit=1<<i
             if (mask&bit) or masks[i]&~mask:
                 continue
-            step=handoff_score(stops,parent,q)
+            step=measure(parent,q)
             if step is None:continue
             tail=visit(mask|bit,i)
             if tail is None:continue
-            # Tie preference: closer to existing presentation; never move for a tie.
-            candidate=step[0]+tail[0],step[1]+tail[1],abs(mask.bit_count()-i)+tail[2],(i,*tail[3])
+            candidate=step[0]+tail[0],step[1]+tail[1],abs(mask.bit_count()-i)+tail[2],(tie[i],*tail[3])
             if best is None or candidate<best:best=candidate
         return best
     best=visit(0,-1)
-    if best is None or best[:2]>=original:return list(chunk)
-    return [chunk[i] for i in best[3]]
+    if best is None:return None
+    route=list(best[3]) if tie_by_id else [chunk[i] for i in best[3]]
+    return best[:2],route
+
+
+def best_window(chunk,left,right,stops,deps):
+    """Keep the original proxy route unless a fully known strict gain exists."""
+    original,known=order_score(stops,[left,*chunk,right])
+    if known!=len(chunk)+1:
+        return list(chunk)
+    best=minimum_window(chunk,left,right,deps,lambda a,b:handoff_score(stops,a,b))
+    return best[1] if best is not None and best[0]<original else list(chunk)
 
 
 def optimise(order,stops,bands,deps,holds,window=7):

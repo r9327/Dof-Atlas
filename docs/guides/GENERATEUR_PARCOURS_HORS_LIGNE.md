@@ -49,6 +49,9 @@ n'interdit plus la permutation. Les niveaux, prérequis, fiches protégées,
 raccords d'entrée/sortie et périmètre restent inchangés. Une liaison
 inconnue reste bloquante dans le moteur cardinal ; dans le moteur proxy,
 un point de départ/rendu inconnu ne compte pas comme un raccord gratuit.
+Les deux passes partagent le même solveur exact de fenêtres par états
+mémorisés (quêtes déjà placées, dernière quête), sans énumération factorielle.
+Les mesures, seuils d'acceptation et départages historiques restent distincts.
 
 Le moteur cardinal réexamine les fenêtres précédentes après une
 amélioration, avec au plus quatre balayages et arrêt dès un balayage sans
