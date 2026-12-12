@@ -1,6 +1,7 @@
 """One read-only release check for both fixed guides and the reusable engine."""
 import argparse
 from collections import Counter
+from copy import deepcopy
 import inspect
 import json
 from hashlib import sha256
@@ -12,6 +13,46 @@ from time import monotonic
 ROOT=Path(__file__).parent
 LOAD=lambda path:json.loads(path.read_bytes())
 ids=lambda rows:{int(k):v for k,v in rows.items()}
+
+CLASS_CHECKPOINTS = {(21,1960,8080),(21,1938,8043)}
+
+
+def replay_class_projection(plan,n,journal,parse,engine,labels,view,*,recorded=None):
+    """Prove the frozen class corrections or replay an already projected export."""
+    source=plan
+    if recorded is not None:
+        source=deepcopy(plan)
+        by={r["quete"]:r for r in source["etapes"]}
+        # Remove only the two checkpoint branches in memory. Keep the notes
+        # and all other conditions: the canonical projector must restore the
+        # exact export, and a missing note must not silently pass.
+        for klass,q,_ in sorted(CLASS_CHECKPOINTS):
+            conditions=by[q]["conditions_a_verifier"]
+            choices=[(i,x) for i,a in enumerate(conditions) if (x:=engine["split"](a,parse))]
+            if len(choices)!=1 or klass not in choices[0][1][0]:
+                raise ValueError(f"Branche de classe absente ou ambiguë : {q}")
+            i,(options,common,_)=choices[0]
+            remaining={k:v for k,v in options.items() if k!=klass}
+            conditions[i]="|".join(
+                "("+ "&".join([f"PG={k}",f"Pm={m}"]+([f"Qf={z}"] if z else [])+common)+")"
+                for k,(m,z) in sorted(remaining.items()))
+    repaired,variants=engine["project"](source,n,journal,parse,labels)
+    keys=lambda rows:{(r["classe"],r["quête"],r["pnj"]) for r in rows}
+    if len(variants)!=len(CLASS_CHECKPOINTS) or keys(variants)!=CLASS_CHECKPOINTS:
+        raise ValueError("Corrections de classe non recoupées")
+    if recorded is None:
+        if view(repaired)==view(plan):
+            raise ValueError("Les corrections historiques doivent être visibles")
+    elif (repaired!=plan or len(recorded)!=len(keys(recorded))
+          or any(r not in variants for r in recorded)):
+        raise ValueError("Projection de classe enregistrée non reproductible")
+    if [r["quete"] for r in repaired["etapes"]]!=[r["quete"] for r in plan["etapes"]]:
+        raise ValueError("La projection de classe a changé les fiches")
+    replay,added=engine["project"](repaired,n,journal,parse,labels)
+    if replay!=repaired or added:
+        raise ValueError("Projection de classe non idempotente")
+    return repaired,variants
+
 
 def verify(snapshot):
     started=monotonic()
@@ -56,12 +97,13 @@ def verify(snapshot):
         assert edges==s["profils"][mode]["liens_ordres_validés"]
         assert all(p in rank and rank[p]<rank[q] for q,ps in hard.items() for p in ps)
         results=result[mode]
-        repaired,variants=engine_class["project"](with_bridge[mode],n,journal,v["PARSE"],engine_class["pinned_labels"](ROOT))
-        assert {(r["classe"],r["quête"],r["pnj"]) for r in variants}=={(21,1960,8080),(21,1938,8043)}
-        assert v["VIEW"](repaired)!=v["VIEW"](plan)
-        assert [x["quete"] for x in repaired["etapes"]]==[x["quete"] for x in rows]
-        replay,added=engine_class["project"](repaired,n,journal,v["PARSE"],engine_class["pinned_labels"](ROOT))
-        assert repaired==replay and not added
+        recorded=None
+        if s.get("version_rapport")==2 or "variantes_de_classe_affichées" in s:
+            recorded=d["variantes_de_classe_affichées"][mode]
+            if not isinstance(recorded,list) or len(recorded)!=s["variantes_de_classe_affichées"][mode]:
+                raise ValueError("Compteur de variantes de classe incohérent")
+        repaired,variants=replay_class_projection(with_bridge[mode],n,journal,v["PARSE"],
+            engine_class,engine_class["pinned_labels"](ROOT),v["VIEW"],recorded=recorded)
         sim=engine_class["structural_rows"](repaired)
         scenarios={}
         for klass in classes:

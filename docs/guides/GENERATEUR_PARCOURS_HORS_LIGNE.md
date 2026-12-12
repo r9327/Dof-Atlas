@@ -296,7 +296,11 @@ py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
 ```
 
 Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
-mémoire et ne régénère rien. Le dossier d'instantané contient `rapport.json`,
+mémoire et ne régénère rien. Les deux corrections historiques de classe sont
+rejouées sur une copie : si elles figurent déjà dans l'export, le projecteur
+natif doit restaurer exactement les branches et les notes, sans ajouter de
+fiche ni modifier l'instantané. Les faits enregistrés sont aussi contrôlés.
+Le dossier d'instantané contient `rapport.json`,
 `catalogue-jeu.json.gz`, `editorial/` et `apercu/`. Les nouvelles générations
 ajoutent `parcours/` (deux lectures linéaires locales). Le rapport version 2
 résume les preuves détaillées de combats, de dialogues, de remises, de PNJ et

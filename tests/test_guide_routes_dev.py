@@ -115,6 +115,51 @@ class GuideRoutesDevTests(unittest.TestCase):
             self.assertEqual(index["transitions"],1)
             self.assertEqual(index["sorties"][1],[{"destination":2}])
 
+    def test_class_projection_audit_replays_legacy_and_projected_exports(self):
+        from copy import deepcopy
+
+        verify=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["replay_class_projection"]
+        # Synthetic native records, using checkpoint IDs only to test the audit.
+        q1,q2,host,branch=1960,1938,2009,2566
+        m1,m2=100,200
+        older="(PG=1&Pm=10)|(PG=8&Pm=20)"
+        n={"quests":{
+            q1:{"nom":"Suite A","startCriterion":f"PL>49&({older}|(PG=21&Pm={m1}&Qf={branch}))",
+                "startPosition":[{"mapId":m1,"npcId":8080}]},
+            q2:{"nom":"Suite B","startCriterion":f"{older}|(PG=21&Pm={m2})",
+                "startPosition":[{"mapId":m2,"npcId":8043}]},
+            host:{"nom":"Hôte"},branch:{"nom":"Branche"}},
+            "npcs":{8080:{"nom":"PNJ A"},8043:{"nom":"PNJ B"}},
+            "mapsinformation":{m1:{"posX":1,"posY":2},m2:{"posX":3,"posY":4}},
+            "questobjectives":{90:{"stepId":91}},"queststeps":{91:{"questId":branch}}}
+        journal={"quêtes":{branch:{"journal_relié":True,"objectifs":[90],"objectifs_expliqués":1}},
+                 "objectifs_expliqués":{90:{"titre":"Objectif de test","position":[1,2]}}}
+        point={"carte":m1,"pnj":8080}
+        plan={"etapes":[{"quete":host,"actions_locales":["Texte original"]},
+                         *({"quete":q,"conditions_a_verifier":[older],"actions_locales":[]}
+                           for q in (q1,q2))],
+              "relais_de_classe":{"variantes":{q1:{21:{"prendre":branch,"après":host,
+                   "prise_suivante":point,"départ":point,"relais_au_même_pnj_possible":True}}}}}
+        args=(n,journal,PARSE,R,{21:"Bellaphone"},lambda p:p["etapes"])
+        original=deepcopy(plan)
+        projected,facts=verify(plan,*args)
+        self.assertEqual(plan,original)
+        self.assertEqual(len(facts),2)
+        self.assertEqual(verify(projected,*args,recorded=facts),(projected,facts))
+        self.assertEqual(verify(projected,*args,recorded=[]),(projected,facts))
+        for corrupted in ("note","criterion","receipt"):
+            with self.subTest(corrupted=corrupted):
+                copy=deepcopy(projected)
+                evidence=deepcopy(facts)
+                if corrupted=="note":
+                    copy["etapes"][0]["actions_locales"].pop()
+                elif corrupted=="criterion":
+                    copy["etapes"][1]["conditions_a_verifier"][0]=older
+                else:
+                    evidence[0]["pnj"]=1
+                with self.assertRaises(ValueError):
+                    verify(copy,*args,recorded=evidence)
+
     def test_class_rules_keep_the_level_and_competing_classes(self):
         x = R["split"]("PL>49&((PG=1&Pm=11)|(PG=21&Pm=31&Qf=9))", PARSE)
         self.assertEqual(x, ({1: (11,None), 21: (31,9)}, ["PL>49"], 50))
