@@ -70,6 +70,79 @@ class GuideRoutesDevTests(unittest.TestCase):
             C["compact_receipt"](divergent,catalogue)
         self.assertEqual(divergent,unchanged)
 
+    def test_publication_roundtrip_preserves_proofs_formats_and_existing_outputs(self):
+        from copy import deepcopy
+        from hashlib import sha256
+        import gzip
+        import json
+
+        modes=("succes","dofus")
+        plans={m:dict(profil=m,non_certifie=True,couverture={},avis_reperes={},
+                      etapes=[dict(quete=i,nom=f"Quête {i}",actions_locales=["Parler au PNJ"],
+                                   diagnostic_interne="preuve éditoriale")])
+               for i,m in enumerate(modes,1)}
+        catalogue={}
+        receipt={"profils":{m:{"fiches":1} for m in modes}}
+        for field,section in C["PROFILE_DETAILS"].items():
+            catalogue[section]={}
+            for i,mode in enumerate(modes,1):
+                detail={"stats":{"total":i},"faits":[{"id":j} for j in range(i)]}
+                catalogue[section][mode]=detail
+                receipt["profils"][mode][field]=detail
+        trips={m:{"transferts_total":0,"même_carte":0,
+                  "transferts_candidats_dans_le_sous_graphe":[]} for m in modes}
+        catalogue["déplacements_client"]={"profils":trips,"sorties":{}}
+        receipt["déplacements_client"]={"profils":trips}
+        C["compact_receipt"](receipt,catalogue)
+        original=deepcopy((plans,catalogue,receipt))
+        with tempfile.TemporaryDirectory() as raw:
+            root=Path(raw)
+            sources=root/"sources"
+            sources.mkdir()
+            # Exercise the staged generator, exactly as the offline command does.
+            with staging(sources) as engine:
+                publish=run_path(str(engine/"generer-guides-atlas.py"))["publish"]
+                first=root/"first"
+                second=root/"second"
+                publish(first,plans,deepcopy(receipt),knowledge=catalogue)
+                publish(second,plans,deepcopy(receipt),knowledge=catalogue)
+                def contents(folder):
+                    return {p.relative_to(folder).as_posix():p.read_bytes()
+                            for p in folder.rglob("*") if p.is_file()}
+                files=contents(first)
+                self.assertEqual(files,contents(second))
+                self.assertEqual(set(files),{"rapport.json","catalogue-jeu.json.gz"}|{
+                    f"{kind}/{m}.{ext}" for kind,ext in
+                    (("editorial","json"),("apercu","json"),("parcours","md")) for m in modes})
+                saved=json.loads(files["rapport.json"])
+                details=json.loads(gzip.decompress(files["catalogue-jeu.json.gz"]))
+                self.assertEqual(details,catalogue)
+                C["verify_compact_receipt"](saved,details)
+                self.assertEqual(saved["sorties_sha256"],
+                    {name:sha256(data).hexdigest() for name,data in files.items() if name!="rapport.json"})
+                for m in modes:
+                    self.assertEqual(json.loads(files[f"editorial/{m}.json"]),plans[m])
+                    view=json.loads(files[f"apercu/{m}.json"])
+                    self.assertNotIn("diagnostic_interne",view["etapes"][0])
+                    self.assertTrue(view["non_certifie"])
+                    self.assertIn("Parler au PNJ",files[f"parcours/{m}.md"].decode())
+                with self.assertRaises(ValueError):
+                    publish(first,plans,deepcopy(receipt),knowledge=catalogue)
+                self.assertEqual(contents(first),files)
+                invalid=deepcopy(receipt)
+                invalid["profils"]["succes"]["propositions_communes_vérifiées"]["comptes"]["faits"]=99
+                refused=root/"refused"
+                with self.assertRaises(ValueError):
+                    publish(refused,plans,invalid,knowledge=catalogue)
+                self.assertFalse(refused.exists())
+                broken=deepcopy(plans)
+                broken["dofus"]["etapes"]=[]
+                with self.assertRaises(ValueError):
+                    publish(refused,broken,deepcopy(receipt),knowledge=catalogue)
+                self.assertFalse(refused.exists())
+                self.assertEqual(list(sources.iterdir()),[])
+        self.assertEqual((plans,catalogue,receipt),original)
+
     def test_specialized_sources_scanned_once_for_both_profiles(self):
         import json
         from unittest.mock import patch
