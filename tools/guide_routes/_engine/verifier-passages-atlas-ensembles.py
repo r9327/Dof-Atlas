@@ -170,7 +170,8 @@ def audit(snapshot, *, include_start_pickups=False, include_phase_pickups=False,
     result={}
     for mode in ("succes","dofus"):
         snapshot_plan=json.loads((snapshot/"editorial"/f"{mode}.json").read_bytes())
-        proposals=r["passages_de_combat_documentés"][mode]
+        stored=r["passages_de_combat_documentés"][mode]
+        proposals=stored["plans"] if isinstance(stored,dict) else stored
         plan,old_marks=incoming_copy(snapshot_plan,proposals)
         preserved=deepcopy(plan)
         out,proof=PIPE(plan,raw,c,parse,**idx,proposals=proposals)

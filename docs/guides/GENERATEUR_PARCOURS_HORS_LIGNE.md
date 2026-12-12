@@ -298,8 +298,16 @@ py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
 Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
 mémoire et ne régénère rien. Le dossier d'instantané contient `rapport.json`,
 `catalogue-jeu.json.gz`, `editorial/` et `apercu/`. Les nouvelles générations
-ajoutent `parcours/` (deux lectures linéaires locales). La génération exige un
-export local compatible (manifeste, bundles et langue française, notamment
+ajoutent `parcours/` (deux lectures linéaires locales). Le rapport version 2
+résume les preuves détaillées de combats, de dialogues, de remises, de PNJ et
+de déplacements : `détails_catalogue` indique leur chemin dans le catalogue
+compressé, `comptes` dénombre les collections, sans les recopier. Le bilan
+vérifie ces résumés ; les instantanés historiques restent lisibles. Les trois
+formats de parcours ont des consommateurs distincts (audit, lecteur,
+lecture linéaire) et restent conservés. Les références aux guides spécialisés
+sont indexées une seule fois pour les deux sélections finales ; les trajets
+cardinaux par profil ne sont calculés qu'après leur réordonnancement.
+La génération exige un export local compatible (manifeste, bundles et langue française, notamment
 UnityPy pour les bundles). Elle consulte les sources quêtes, succès et guides
 que l'opérateur a installées et peut utiliser avec autorisation. En absence de
 sources ou de preuve suffisante, elle ne remplace pas un verrou par une valeur

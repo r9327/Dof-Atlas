@@ -138,7 +138,7 @@ def profile_trips(links, profiles, native, endpoints):
     return result
 
 
-def import_index(folder, native, source, profiles, endpoints):
+def import_index(folder, native, source):
     global_index=folder/"passages-cartes-combinés.json"
     inputs=[global_index] if global_index.is_file() else sorted(folder.glob("passages-cartes-*.json"))
     if not inputs:
@@ -175,7 +175,7 @@ def import_index(folder, native, source, profiles, endpoints):
             links[mid]=edges
     return dict(extraits_de_cartes=stats,bundles=bundles,cartes_avec_sorties=len(links),transitions=sum(map(len,links.values())),
                 statut="sous-graphe des sorties cardinales PC ; ne décrit ni les portes ni les conditions du serveur",
-                profils=profile_trips(links,profiles,native,endpoints),sorties=links)
+                sorties=links)
 
 def main():
     c=argparse.ArgumentParser(description=__doc__)

@@ -68,10 +68,10 @@ def route_inputs(root, alignment):
     return guides, quests, hints
 
 
-def refs_sur_trajet(root, order):
-    index = {x["quete"]: x for x in order}
+def refs_sur_trajet(root, profiles):
+    """Scan authorized specialized sources once for the final profile selections."""
+    ids = {step["quete"] for rows in profiles.values() for step in rows}
     refs = defaultdict(set)
-    sources = set()
     for path in sorted((root / "data/encyclopedia/guides").glob("ganymede_*_observed_links.json")):
         if path.name == "ganymede_master_observed_links.json":
             continue
@@ -82,12 +82,17 @@ def refs_sur_trajet(root, order):
             continue
         for step in data.get("steps",[]):
             for q in step.get("external_dofusdb_ids",{}).get("quest",[]):
-                if type(q) is int and q in index:
+                if type(q) is int and q in ids:
                     refs[q].add((gid,step["source_step_number"]))
-                    sources.add(gid)
-    for q, step in index.items():
-        step["renvois_guides_sur_trajet"] = [{"guide_source":g,"fiche":n} for g,n in sorted(refs[q])]
-    return len(sources)
+    counts = {}
+    for mode, rows in profiles.items():
+        sources = set()
+        for step in rows:
+            pairs = sorted(refs.get(step["quete"], ()))
+            step["renvois_guides_sur_trajet"] = [{"guide_source":g,"fiche":n} for g,n in pairs]
+            sources.update(g for g,_ in pairs)
+        counts[mode] = len(sources)
+    return counts
 
 
 def reference_order(guide, quests):
@@ -611,7 +616,7 @@ def main():
         r = trials[aliases[costs.index(min(costs))]]
         r["changements_zone_variantes"] = costs
         if mode == "succes":
-            r["couverture"]["guides_croises_sur_trajet"] = refs_sur_trajet(a.atlas,r["etapes"])
+            r["couverture"]["guides_croises_sur_trajet"] = refs_sur_trajet(a.atlas,{mode:r["etapes"]})[mode]
         r["comparaison_tri_niveau_id"]=generate(guides,quests,hints,mode,a.niveau,completed,True,canon=canon)["couverture"]
         (a.sortie/f"{mode}.json").write_text(json.dumps(r,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         (a.sortie/f"{mode}.md").write_text(report(r),encoding="utf-8")

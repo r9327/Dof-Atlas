@@ -25,6 +25,96 @@ class GuideRoutesDevTests(unittest.TestCase):
         self.assertEqual(r["hors_mesure_cardinale"], 2)
         self.assertTrue(r["distance_optimale_globale_non_démontrée"])
 
+    def test_compact_receipt_keeps_complete_proofs_and_checks_references(self):
+        from copy import deepcopy
+        import json
+
+        modes=("succes","dofus")
+        catalogue={}
+        receipt={"profils":{m:{} for m in modes}}
+        for field,section in C["PROFILE_DETAILS"].items():
+            catalogue[section]={}
+            for mode in modes:
+                detail={"stats":{"total":2},"faits":[{"id":1},{"id":2}],"ordre_modifié":False}
+                catalogue[section][mode]=detail
+                receipt["profils"][mode][field]=detail
+        trips={m:{"transferts_total":2,"même_carte":1,
+                  "transferts_candidats_dans_le_sous_graphe":[{"cartes":[1,2]}]} for m in modes}
+        catalogue["déplacements_client"]={"profils":trips,"sorties":{}}
+        receipt["déplacements_client"]={"profils":trips}
+        before=deepcopy(catalogue)
+        C["verify_compact_receipt"]({"profils":{}},None)  # historical format
+        C["compact_receipt"](receipt,catalogue)
+        self.assertEqual(catalogue,before)
+        self.assertEqual(receipt["version_rapport"],2)
+        for field,section in C["PROFILE_DETAILS"].items():
+            for mode in modes:
+                summary=receipt["profils"][mode][field]
+                self.assertEqual(summary,{"stats":{"total":2},"comptes":{"faits":2},
+                                         "ordre_modifié":False,"détails_catalogue":[section,mode]})
+        self.assertEqual(receipt["déplacements_client"]["profils"]["succes"]["comptes"],
+                         {"transferts_candidats_dans_le_sous_graphe":1})
+        C["verify_compact_receipt"](json.loads(json.dumps(receipt)),json.loads(json.dumps(catalogue)))
+        with self.assertRaises(ValueError):
+            C["verify_compact_receipt"](receipt,None)
+        receipt["profils"]["succes"]["propositions_communes_vérifiées"]["stats"]["total"]=3
+        self.assertEqual(catalogue,before)
+        with self.assertRaises(ValueError):
+            C["verify_compact_receipt"](receipt,catalogue)
+        with self.assertRaises(ValueError):
+            C["verify_compact_receipt"]({"version_rapport":2,"profils":{}},catalogue)
+        divergent={"profils":{m:{f:{} for f in C["PROFILE_DETAILS"]} for m in modes},
+                   "déplacements_client":{"profils":dict(trips)}}
+        unchanged=deepcopy(divergent)
+        with self.assertRaises(ValueError):
+            C["compact_receipt"](divergent,catalogue)
+        self.assertEqual(divergent,unchanged)
+
+    def test_specialized_sources_scanned_once_for_both_profiles(self):
+        import json
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as raw:
+            root=Path(raw)
+            folder=root/"data/encyclopedia/guides"
+            folder.mkdir(parents=True)
+            for gid,quests in ((42,[1,2]),(43,[1,3]),(440,[2,3])):
+                doc={"source":{"guide_id":gid,"route_role":"specialized_guide"},
+                     "steps":[{"source_step_number":5,"external_dofusdb_ids":{"quest":quests}}]}
+                (folder/f"ganymede_{gid}_observed_links.json").write_text(json.dumps(doc),encoding="utf-8")
+            profiles={"succes":[{"quete":1},{"quete":3}],"dofus":[{"quete":2},{"quete":4}]}
+            fn=OPT["refs_sur_trajet"]
+            with patch.dict(fn.__globals__,{"load":unittest.mock.Mock(wraps=OPT["load"])}):
+                self.assertEqual(fn(root,profiles),{"succes":2,"dofus":1})
+                self.assertEqual(fn.__globals__["load"].call_count,3)
+            self.assertEqual(profiles["succes"][0]["renvois_guides_sur_trajet"],
+                             [{"guide_source":42,"fiche":5},{"guide_source":43,"fiche":5}])
+            self.assertEqual(profiles["dofus"][0]["renvois_guides_sur_trajet"],
+                             [{"guide_source":42,"fiche":5}])
+            self.assertEqual(profiles["dofus"][1]["renvois_guides_sur_trajet"],[])
+
+    def test_cardinal_index_does_not_compute_provisional_profile_trips(self):
+        import json
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        engine=run_path(str(ENGINE/"indexer-sorties-cartes.py"))
+        manifest=engine["MANIFEST"]
+        with tempfile.TemporaryDirectory() as raw:
+            folder=Path(raw)
+            payload={"manifest":manifest,"bundles":{},"cartes_examinées":2,
+                     "sorties_par_données_cartes":{"1":[{"destination":2}],"2":[]}}
+            content=json.dumps(payload).encode()
+            name="passages-cartes-combinés.json"
+            (folder/name).write_bytes(content)
+            (folder/"SHA256SUMS").write_text(f"{sha256(content).hexdigest()}  {name}\n",encoding="utf-8")
+            fn=engine["import_index"]
+            with patch.dict(fn.__globals__,{"profile_trips":unittest.mock.Mock(side_effect=AssertionError)}):
+                index=fn(folder,{"mapsinformation":{1:{},2:{}}},{"sha256_manifeste":manifest})
+            self.assertNotIn("profils",index)
+            self.assertEqual(index["transitions"],1)
+            self.assertEqual(index["sorties"][1],[{"destination":2}])
+
     def test_class_rules_keep_the_level_and_competing_classes(self):
         x = R["split"]("PL>49&((PG=1&Pm=11)|(PG=21&Pm=31&Qf=9))", PARSE)
         self.assertEqual(x, ({1: (11,None), 21: (31,9)}, ["PL>49"], 50))
@@ -1202,7 +1292,7 @@ class ReferenceOrderTests(unittest.TestCase):
         def generate(*args, **kwargs):
             calls.append(kwargs["strategy"])
             return OPT["generate"](*args, **kwargs)
-        opt=dict(OPT,generate=generate,refs_sur_trajet=lambda atlas,rows:0)
+        opt=dict(OPT,generate=generate)
         steps=[dict(type="quest",entity_id=q,prerequisites=[
             dict(type="quest",entity_id=p) for p in parents])
             for q,parents in ((10,()),(20,()),(30,(10,)),(40,()),(50,(30,)),(60,()))]
@@ -1222,7 +1312,7 @@ class ReferenceOrderTests(unittest.TestCase):
                              p["couverture"]["changements_zone_proxy"]) for p in trials]
                     selected=min(range(8),key=scores.__getitem__)
                     classic=min(range(4),key=scores.__getitem__)
-                    result=initial(opt,None,guides,quests,{}, {},mode,1,None,reference)
+                    result=initial(opt,guides,quests,{}, {},mode,1,None,reference)
                     self.assertEqual(calls,[0,1,3,4,5,7])
                     self.assertEqual(result["etapes"],trials[selected]["etapes"])
                     self.assertEqual(result["objectifs_guides"],trials[selected]["objectifs_guides"])

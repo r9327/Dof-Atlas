@@ -19,6 +19,7 @@ def verify(snapshot):
     d,n,geo,plans=v["load"](snapshot)
     s=LOAD(snapshot/"rapport.json")
     cc=run_path(str(ROOT/"compiler-bilan-parcours.py"))
+    cc["verify_compact_receipt"](s,d)
     official=run_path(str(ROOT/"compiler-progressions-dofus.py"))
     order=run_path(str(ROOT/"ordonner-conditions.py"))
     extract=run_path(str(ROOT/"extraire-recompenses-parcours.py"))

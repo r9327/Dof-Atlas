@@ -11,6 +11,70 @@ XY = re.compile(r"\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]")
 LEVEL = re.compile(r"PL(>=|>)(\d{1,3})")
 
 
+# The detailed proofs are already kept in the compressed local catalogue.
+# The receipt carries only their counters and exact catalogue path.
+PROFILE_DETAILS = {
+    "propositions_communes_vérifiées": "passages_de_combat_documentés",
+    "remises_sans_carte_recoupées": "remises_sans_carte_recoupées",
+    "dialogues_sans_carte_recoupés": "dialogues_sans_carte_recoupés",
+    "dialogues_en_série_recoupés": "dialogues_en_série_recoupés",
+    "adresses_de_pnj_distinctes": "adresses_de_pnj_distinctes",
+    "rendus_conditionnels_au_même_pnj": "rendus_conditionnels_au_même_pnj",
+}
+
+
+def detail_summary(detail, path):
+    summary, counts = {}, {}
+    containers = (dict,list,tuple)
+    for key,value in detail.items():
+        if isinstance(value,dict) and all(not isinstance(v,containers) for v in value.values()):
+            summary[key]=dict(value)
+        elif isinstance(value,containers):
+            counts[key]=len(value)
+        else:
+            summary[key]=value
+    return {**summary,"comptes":counts,"détails_catalogue":list(path)}
+
+
+def _receipt_details(receipt, catalogue):
+    if set(receipt["profils"])!={"succes","dofus"}:
+        raise ValueError("Les deux profils sont nécessaires au rapport")
+    for mode,profile in receipt["profils"].items():
+        for field,section in PROFILE_DETAILS.items():
+            yield profile,field,catalogue[section][mode],(section,mode)
+        if "déplacements_client" in receipt or "déplacements_client" in catalogue:
+            yield (receipt["déplacements_client"]["profils"],mode,
+                   catalogue["déplacements_client"]["profils"][mode],
+                   ("déplacements_client","profils",mode))
+
+
+def compact_receipt(receipt, catalogue):
+    """Never discard a proof unless the complete value exists in the catalogue."""
+    details=list(_receipt_details(receipt,catalogue))
+    if any(container[field]!=detail for container,field,detail,_ in details):
+        raise ValueError("Preuve divergente entre rapport et catalogue")
+    # The receipt and catalogue originally share the profile mapping here.
+    # Detach it before replacing detailed trips by their summaries.
+    if "déplacements_client" in receipt:
+        transit=receipt["déplacements_client"]
+        receipt["déplacements_client"]={**transit,"profils":dict(transit["profils"])}
+    for container,field,detail,path in _receipt_details(receipt,catalogue):
+        container[field]=detail_summary(detail,path)
+    receipt["version_rapport"]=2
+
+
+def verify_compact_receipt(receipt, catalogue):
+    """Accept historical receipts and verify every reference in new receipts."""
+    version=receipt.get("version_rapport",1)
+    if version==1:
+        return
+    if version!=2 or catalogue is None:
+        raise ValueError("Version de rapport ou catalogue invalide")
+    for container,field,detail,path in _receipt_details(receipt,catalogue):
+        if container[field]!=detail_summary(detail,path):
+            raise ValueError(f"Résumé de preuve incohérent : {field}")
+
+
 def _word(s):
     s = unicodedata.normalize("NFKD", s.casefold().replace("’", "'"))
     return " ".join(re.findall(r"[a-z0-9]+", "".join(c for c in s if not unicodedata.combining(c))))

@@ -38,7 +38,7 @@ def clean_source_action(text):
     return text
 
 
-def initial(opt, atlas, guides, quests, hints, rules, mode, start, direct, reference=None):
+def initial(opt, guides, quests, hints, rules, mode, start, direct, reference=None):
     reference=reference or {}
     aliases = opt["STRATEGY_ALIASES"]
     candidates = {i:opt["generate"](guides, quests, hints, mode, start, strategy=i, canon=rules,
@@ -62,7 +62,6 @@ def initial(opt, atlas, guides, quests, hints, rules, mode, start, direct, refer
                                       inversions_de_référence=[score(i)[0] for i in range(len(aliases))],
                                       ordre_de_référence_prioritaire=bool(reference))
     p["nom"] = "Guide Ultime · aperçu" if mode == "succes" else "Rush Dofus · aperçu"
-    p["couverture"]["guides_croises_sur_trajet"] = opt["refs_sur_trajet"](atlas, p["etapes"])
     p["avis_reperes"] = {}
     return p
 
@@ -165,6 +164,8 @@ def route_markdown(plan):
 
 def publish(dest, plans, receipt, *, knowledge=None):
     # All catalogue extraction, planning and bounds checks finish before publication.
+    if "version_rapport" in receipt:
+        runpy.run_path(str(ROOT/"compiler-bilan-parcours.py"))["verify_compact_receipt"](receipt,knowledge)
     files = {}
     for mode, plan in plans.items():
         files[f"editorial/{mode}.json"] = ENCODE(plan)
@@ -295,7 +296,7 @@ def build(atlas, stable, level=1, *, comparer=None):
     cav, dot, dot_native, family_proof = families["extract"](
         atlas, d, audit, achievements, objectives, preview["array_rows"],
         detected, discover["linked_dungeon_rewards"], sources, french, phases, phase_engine["opening_note"], fr)
-    plans = {mode: initial(opt, atlas, guides, quests, hints, rules, mode, level, direct,reference_order) for mode in MODES}
+    plans = {mode: initial(opt, guides, quests, hints, rules, mode, level, direct,reference_order) for mode in MODES}
     adventure = plans["succes"]
     additions, coverage = extend["expansion"](adventure["etapes"], quests, rules, targets, {})
     adventure["etapes"] = extend["insert_route"](adventure["etapes"], additions)
@@ -596,7 +597,6 @@ def build(atlas, stable, level=1, *, comparer=None):
         p["couverture"]["changements_zone_proxy"] = opt["route_score"](p["etapes"])
         p["couverture"]["récompenses_au_passage"] = sum(map(len, bonus.values()))
         p["couverture"]["succès_par_objectifs_vérifiés"] = sum(map(len, markers.values()))
-        p["couverture"]["guides_croises_sur_trajet"] = opt["refs_sur_trajet"](atlas, p["etapes"])
         p, geometry = order["route_plan"](p, d, fr, 7, verified_returns=verified_returns)
         reward_engine["check_groups"](p)
         active_engine["check"](p,preview["_conditions"]["chronology"])
@@ -662,7 +662,7 @@ def build(atlas, stable, level=1, *, comparer=None):
     def departure_and_return(native,q):
         take,finish=endpoints["extract_endpoints"](native,q)
         return take,finish or verified_returns.get(q)
-    transit = paths["import_index"](ROOT / "connaissance-cartes-3.8.2.5",d,hashes,plans,departure_and_return)
+    transit = paths["import_index"](ROOT / "connaissance-cartes-3.8.2.5",d,hashes)
     if transit:
         adjust = runpy.run_path(str(ROOT / "optimiser-segments-cartes.py"))["optimize"]
         for mode,plan in plans.items():
@@ -766,7 +766,7 @@ def build(atlas, stable, level=1, *, comparer=None):
     for mode,plan in plans.items():
         proofs=passages["build"](d,sources,compiled,fights["candidats"],plan,discover["array"],fr)
         receipt["profils"][mode]["propositions_communes_vérifiées"]=proofs
-        knowledge["passages_de_combat_documentés"][mode]=proofs["plans"]
+        knowledge["passages_de_combat_documentés"][mode]=proofs
         plan["etapes"],late=apply_passages(
             plan,knowledge["tables"],compiled,condition_engine["normalized_choices"],
             loot_index=loot_index,exit_index=exit_index,time_index=combat_time_index,
@@ -834,6 +834,11 @@ def build(atlas, stable, level=1, *, comparer=None):
         plan["blocs_actions_ordonnes"] = local_blocks["blocs"]
         receipt["profils"][mode]["ordre_actions_individuelles"] = {
             k:v for k,v in local_blocks.items() if k != "blocs"}
+    # Read each specialized source once, only for the final quest selections.
+    references_by_mode=opt["refs_sur_trajet"](atlas,{m:p["etapes"] for m,p in plans.items()})
+    for mode,plan in plans.items():
+        plan["couverture"]["guides_croises_sur_trajet"]=references_by_mode[mode]
+    cover["compact_receipt"](receipt,knowledge)
     return plans, receipt, knowledge
 
 
