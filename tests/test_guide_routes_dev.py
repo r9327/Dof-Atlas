@@ -104,12 +104,12 @@ class GuideRoutesDevTests(unittest.TestCase):
 class CardinalOrderingTests(unittest.TestCase):
     """Independent synthetic walking graph; no real client files needed."""
 
-    def fixture(self):
+    def fixture(self, positions=None):
         from collections import deque, namedtuple
 
         place = namedtuple("Place", "map_id world x y")
         stop = namedtuple("Stop", "take turn_in")
-        positions = [(4, 1), (0, 9), (4, 6), (6, 8), (5, 2), (3, 4), (7, 0), (3, 9)]
+        positions = positions or [(4, 1), (0, 9), (4, 6), (6, 8), (5, 2), (3, 4), (7, 0), (3, 9)]
         ids = list(range(1, len(positions) + 1))
         profile = {"etapes": [{"quete": q} for q in ids]}
         stops = {q: stop(place(x + 1, 1, x, 0), place(y + 1, 1, y, 0))
@@ -151,18 +151,23 @@ class CardinalOrderingTests(unittest.TestCase):
         return profile, links, legacy, traverse, total, bands, deps, holds
 
     def test_multiple_sweeps_find_new_earlier_window_without_changing_original(self):
-        p, graph, legacy, traverse, cost, *_ = self.fixture()
+        p, graph, legacy, traverse, cost, *_ = self.fixture(
+            [(9, 6), (3, 3), (2, 1), (1, 7), (2, 3), (0, 1), (9, 7), (4, 3)])
         for mode in ("succes", "dofus"):
             with self.subTest(profile=mode):
                 p["profil"] = mode
                 new, moves = CARDINAL(p, None, None, graph, legacy, traverse, maximum=3)
-                self.assertEqual(cost(p), 16)
-                self.assertEqual(cost(new), 10)
-                self.assertEqual(new["ordre_reindexe"], [1, 2, 5, 6, 3, 4, 7, 8])
+                self.assertEqual(cost(p), 23)
+                self.assertEqual(cost(new), 11)
+                self.assertEqual(new["ordre_reindexe"], [1, 5, 2, 3, 6, 4, 7, 8])
                 self.assertEqual([r["quete"] for r in p["etapes"]], list(range(1, 9)))
                 self.assertNotIn("ordre_reindexe", p)
                 self.assertEqual(len(moves), 2)
-                self.assertTrue(all(m["nouveau_chemin_documenté"] < m["ancien_minimum_cardinal"]
+                self.assertEqual([(m["changements_carte_avant"],m["changements_carte_après"])
+                                  for m in moves],[(3,3),(4,3)])
+                self.assertTrue(all(m["changements_carte_après"] < m["changements_carte_avant"]
+                                    or (m["changements_carte_après"] == m["changements_carte_avant"]
+                                        and m["nouveau_chemin_documenté"] < m["ancien_minimum_cardinal"])
                                     for m in moves))
                 again, extra = CARDINAL(new, None, None, graph, legacy, traverse, maximum=3)
                 self.assertEqual(again, new)
@@ -184,6 +189,69 @@ class CardinalOrderingTests(unittest.TestCase):
         new, moves = CARDINAL(p, None, None, {}, legacy, traverse, maximum=3)
         self.assertEqual(new, p)
         self.assertEqual(moves, [])
+
+
+    def test_both_quest_ordering_passes_prefer_fewer_map_changes_over_distance(self):
+        engine=ACTIONS["ENGINE"]
+        for mode in ("succes","dofus"):
+            p,graph,legacy,traverse,cost,bands,deps,holds=self.fixture(
+                [(0,0),(1,1),(0,3),(4,4)])
+            p["profil"]=mode
+            stops=legacy["constraints"]()[0]
+            original=[1,2,3,4]
+            target=[1,3,2,4]
+            self.assertEqual(engine["order_score"](stops,original),((3,3),3))
+            self.assertEqual(engine["order_score"](stops,target),((2,5),3))
+            route,moves=engine["optimise"](original,stops,bands,deps,holds,window=2)
+            self.assertEqual(route,target)
+            self.assertEqual(len(moves),1)
+            self.assertEqual((moves[0]["cout_avant"],moves[0]["cout_apres"]),(3,5))
+            self.assertEqual((moves[0]["changements_carte_avant"],moves[0]["changements_carte_après"]),(3,2))
+            new,changes=CARDINAL(p,None,None,graph,legacy,traverse,maximum=2)
+            self.assertEqual(new["ordre_reindexe"],target)
+            self.assertEqual((cost(p),cost(new)),(3,5))
+            self.assertEqual((changes[0]["changements_carte_avant"],changes[0]["changements_carte_après"]),(3,2))
+            self.assertEqual(engine["optimise"](target,stops,bands,deps,holds,window=2),(target,[]))
+            self.assertEqual(CARDINAL(new,None,None,graph,legacy,traverse,maximum=2),(new,[]))
+            deps[3].add(2)
+            self.assertEqual(engine["optimise"](original,stops,bands,deps,holds,window=2),(original,[]))
+            self.assertEqual(CARDINAL(p,None,None,graph,legacy,traverse,maximum=2),(p,[]))
+
+    def test_proxy_counts_distinct_map_ids_not_coordinates_and_freezes_unknowns(self):
+        engine=ACTIONS["ENGINE"]
+        Place,Stop=engine["Place"],engine["Stop"]
+        a,b=Place(1,1,0,0),Place(2,1,0,0)
+        stops={1:Stop(a,a),2:Stop(b,b),3:Stop(a,a),4:Stop(a,a)}
+        self.assertEqual(engine["order_score"](stops,[1,2,3,4]),((2,2),3))
+        stops[3]=Stop(None,a)
+        self.assertEqual(engine["order_score"](stops,[1,2,3,4]),((1,1),2))
+        deps={q:set() for q in stops}
+        self.assertEqual(engine["best_window"]([2,3],1,4,stops,deps),[2,3])
+
+    def test_proxy_window_matches_exhaustive_map_change_first_objective(self):
+        from itertools import permutations
+        from random import Random
+
+        engine=ACTIONS["ENGINE"]
+        rng=Random(458)
+        for _ in range(50):
+            positions=[(rng.randrange(6),rng.randrange(6)) for _ in range(8)]
+            _,_,legacy,_,_,_,deps,_=self.fixture(positions)
+            stops=legacy["constraints"]()[0]
+            chunk=list(range(2,8))
+            for q in chunk:
+                deps[q]={p for p in chunk if p<q and rng.randrange(5)==0}
+            def score(order):
+                return engine["order_score"](stops,[1,*order,8])[0]
+            valid=(p for p in permutations(chunk)
+                   if all(p.index(parent)<p.index(q) for q in p for parent in deps[q]))
+            optimum=min(map(score,valid))
+            new=engine["best_window"](chunk,1,8,stops,deps)
+            self.assertEqual(score(new),optimum)
+            self.assertEqual(set(new),set(chunk))
+            self.assertTrue(all(new.index(p)<new.index(q) for q in new for p in deps[q]))
+            if score(chunk)==optimum:
+                self.assertEqual(new,chunk)
 
 
 class AutomaticDialogueOrderTests(unittest.TestCase):

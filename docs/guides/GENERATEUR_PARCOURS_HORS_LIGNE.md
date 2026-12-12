@@ -37,17 +37,34 @@ Ultime cherche à mutualiser les succès ; Rush conserve la priorité aux niveau
 Les repères conditionnels ne doivent pas être confondus avec une permutation
 réellement appliquée au parcours.
 
-Le moteur de marche cardinale réexamine les fenêtres précédentes après une
-amélioration, avec au plus quatre balayages et arrêt dès un balayage sans gain.
-Chaque permutation doit réduire strictement le coût documenté par rapport à
-l'ancienne borne inférieure, à niveaux, prérequis, fiches protégées et périmètre
-identiques. Une liaison inconnue reste bloquante. Les permutations effectivement
-appliquées figurent dans `permutations_prouvées_par_cartes`. La limite de quatre
-balayages borne le coût de génération ; elle n'implique pas un optimum global.
+Les deux passes de réordonnancement de fiches privilégient les raccords
+rendu → prise sur le même identifiant de carte. Un changement de carte
+coûte une unité, quelle que soit sa distance ; deux cartes aux mêmes
+coordonnées restent distinctes. Le moteur de raccords natifs départage
+ensuite à l'aide de la distance proxy. Le moteur de marche cardinale ne
+compare que les liaisons documentées : à nombre de changements égal, le
+nouveau chemin doit rester strictement inférieur à l'ancienne borne
+inférieure. Si le nombre de changements baisse, une marche plus longue
+n'interdit plus la permutation. Les niveaux, prérequis, fiches protégées,
+raccords d'entrée/sortie et périmètre restent inchangés. Une liaison
+inconnue reste bloquante dans le moteur cardinal ; dans le moteur proxy,
+un point de départ/rendu inconnu ne compte pas comme un raccord gratuit.
 
-Sur un graphe synthétique à huit fiches, le parcours de départ exige 16
-transitions cardinales, un balayage 14, et les balayages répétés 10. C'est un
-test du moteur, pas une mesure de temps ni un résultat sur DOFUS.
+Le moteur cardinal réexamine les fenêtres précédentes après une
+amélioration, avec au plus quatre balayages et arrêt dès un balayage sans
+gain. Les permutations appliquées figurent dans
+`permutations_prouvées_par_cartes` ; le rapport de réordonnancement et
+chaque déplacement exposent les compteurs `changements_carte_avant` et
+`changements_carte_après`. Les distances demeurent secondaires. Ces
+compteurs mesurent uniquement les raccords entre fiches, pas les visites
+des objectifs internes ; ces dernières relèvent du moteur d'actions.
+
+Sur un graphe synthétique à quatre fiches, les deux passes retiennent
+deux changements au lieu de trois malgré une marche de cinq transitions
+au lieu de trois. Sur huit fiches, les balayages répétés passent de six
+à cinq changements et de 23 à 11 transitions cardinales ; le deuxième
+balayage découvre un raccord supplémentaire. Ce sont des tests du
+moteur, pas des mesures de temps ni des résultats sur DOFUS.
 
 ### Trame de progression de référence
 

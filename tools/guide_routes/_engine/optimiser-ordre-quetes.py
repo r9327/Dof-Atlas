@@ -212,40 +212,55 @@ def transfer(stops,a,b):
     return cost(sa.turn_in,sb.take) if sa and sb else None
 
 
+def handoff_score(stops,a,b):
+    """Known return-to-pickup boundary: map changes first, distance proxy second."""
+    value=transfer(stops,a,b)
+    if value is None:
+        return None
+    return int(stops[a].turn_in.map_id!=stops[b].take.map_id),value
+
+
+def order_score(stops,route):
+    vals=[v for a,b in zip(route,route[1:]) if (v:=handoff_score(stops,a,b)) is not None]
+    return (sum(v[0] for v in vals),sum(v[1] for v in vals)),len(vals)
+
+
 def order_cost(stops,route):
-    vals=[transfer(stops,a,b) for a,b in zip(route,route[1:])]
-    return sum(v for v in vals if v is not None),sum(v is not None for v in vals)
+    score,known=order_score(stops,route)
+    return score[1],known
 
 
 def best_window(chunk,left,right,stops,deps):
-    """Exact minimum within a small contiguous window, preserving precedence."""
+    """Exact boundary minimum within a small window, preserving precedence."""
     n=len(chunk); pos={q:i for i,q in enumerate(chunk)}
     masks=[sum(1<<pos[p] for p in deps[q] if p in pos) for q in chunk]
     total=(1<<n)-1
-    original,_=order_cost(stops,[left,*chunk,right])
+    original,known=order_score(stops,[left,*chunk,right])
+    if known!=n+1:
+        return list(chunk)
 
     @lru_cache(maxsize=None)
     def visit(mask,last):
         if mask==total:
-            z=transfer(stops,chunk[last],right)
-            return (z,0,()) if z is not None else None
+            z=handoff_score(stops,chunk[last],right)
+            return (*z,0,()) if z is not None else None
         parent=left if last<0 else chunk[last]
         best=None
         for i,q in enumerate(chunk):
             bit=1<<i
             if (mask&bit) or masks[i]&~mask:
                 continue
-            step=transfer(stops,parent,q)
+            step=handoff_score(stops,parent,q)
             if step is None:continue
             tail=visit(mask|bit,i)
             if tail is None:continue
             # Tie preference: closer to existing presentation; never move for a tie.
-            candidate=step+tail[0],abs(mask.bit_count()-i)+tail[1],(i,*tail[2])
+            candidate=step[0]+tail[0],step[1]+tail[1],abs(mask.bit_count()-i)+tail[2],(i,*tail[3])
             if best is None or candidate<best:best=candidate
         return best
     best=visit(0,-1)
-    if best is None or best[0]>=original:return list(chunk)
-    return [chunk[i] for i in best[2]]
+    if best is None or best[:2]>=original:return list(chunk)
+    return [chunk[i] for i in best[3]]
 
 
 def optimise(order,stops,bands,deps,holds,window=7):
@@ -254,7 +269,8 @@ def optimise(order,stops,bands,deps,holds,window=7):
     route=list(order)
     gains=[]
     pinned=lambda q:q in holds or q not in bands
-    # Strict improvement of an integer over an unchanged footprint terminates.
+    # Strict lexicographic improvement of known boundary counts and distance
+    # over an unchanged footprint terminates. Neither measures internal quest visits.
     changed=True
     while changed:
         changed=False
@@ -268,13 +284,15 @@ def optimise(order,stops,bands,deps,holds,window=7):
                 old=route[i:stop]
                 left,right=route[i-1],route[stop]
                 # Unknown or cross-world edge freezes that affected boundary.
-                before,known=order_cost(stops,[left,*old,right])
+                before,known=order_score(stops,[left,*old,right])
                 if known!=len(old)+1:continue
                 new=best_window(old,left,right,stops,deps)
                 if new!=old:
-                    after,_=order_cost(stops,[left,*new,right])
+                    after,_=order_score(stops,[left,*new,right])
                     route[i:stop]=new
-                    gains.append(dict(premiere_fiche=i+1,avant=old,apres=new,cout_avant=before,cout_apres=after))
+                    gains.append(dict(premiere_fiche=i+1,avant=old,apres=new,
+                                      cout_avant=before[1],cout_apres=after[1],
+                                      changements_carte_avant=before[0],changements_carte_après=after[0]))
                     changed=True
                     break
     return route,gains
@@ -308,7 +326,7 @@ def route_plan(plan,data,fr,window,*,verified_returns=None):
     result,moves=optimise(ids,stops,bands,deps,holds,window=window)
     if set(result)!=set(ids) or len(result)!=len(ids) or violations(result,deps)!=issues:
         raise ValueError("Réordonnancement non conforme")
-    old,seen=order_cost(stops,ids); new,after_seen=order_cost(stops,result)
+    old,seen=order_score(stops,ids); new,after_seen=order_score(stops,result)
     if seen!=after_seen or new>old or bool(moves)!=(new<old):
         raise ValueError("Comparaison de trajet non valide")
     if any(ids[i]!=result[i] for i in range(len(ids)) if ids[i] in holds):
@@ -319,7 +337,9 @@ def route_plan(plan,data,fr,window,*,verified_returns=None):
     if moves:
         reindex(output)
     return output,dict(fiches=len(ids),fiches_deplacees=sum(a!=b for a,b in zip(ids,result)),
-                       cout_proxy_avant=old,cout_proxy_apres=new,liaisons_comparees=seen,
+                       cout_proxy_avant=old[1],cout_proxy_apres=new[1],
+                       changements_carte_avant=old[0],changements_carte_après=new[0],
+                       changements_carte_évités=old[0]-new[0],liaisons_comparees=seen,
                        liaisons_total=len(ids)-1,retours_detectes=moves,figees=dict(Counter(holds.values())),
                        cartes_de_rendu_recoupées=sum(q in (verified_returns or {}) for q in ids),
                        incoherences_deja_presentes=issues)
@@ -339,7 +359,7 @@ def main():
     if sha1((a.stable/"fr.bin").read_bytes()).hexdigest()!="341cd2328d5e86a42bcfc8571b6d80117234acee":
         raise ValueError("Bundle de localisation incorrect")
     fr=LOAD(a.stable/"fr-unity.json"); audit=LOAD(a.audit)
-    metrics=dict(source=hashes,cout="Coordonnées et cartes natives entre rendu et prise, sans simulation de trajet ou de temps.",profils={})
+    metrics=dict(source=hashes,cout="Changements de carte entre rendu et prise, puis distance proxy ; visites internes et temps non mesurés.",profils={})
     plans={}
     for profile in PREP["PROFILES"]:
         name=profile+".json"

@@ -1,14 +1,15 @@
-"""Reorder a bounded slice only with a strictly better documented walking route."""
+"""Reorder bounded quest slices by known map handoffs, then proven walking gain."""
 from copy import deepcopy
 from functools import lru_cache
 from itertools import permutations
 
 
 def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verified_returns=None):
-    """The graph may be incomplete, so compare new known steps to the old lower bound.
+    """Prefer fewer return-to-pickup map changes, not a shorter walk.
 
-    The bound concerns ordinary cardinal walking only, not doors, zaaps or
-    server shortcuts. A missing path does not prove a wall; freeze it.
+    Only compare fully known boundaries. At equal map-change counts, the new
+    documented walking length must beat the old lower bound. Internal quest
+    actions, doors, zaaps and server access are not measured here.
     """
     if not 2 <= maximum <= 6:
         raise ValueError("Fenêtre de comparaison hors limite")
@@ -36,23 +37,23 @@ def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verifie
             return None
         bound=legacy["cost"](s,t)
         if s.map_id==t.map_id:
-            return 0,0
+            return 0,0,0
         dist=from_map(s.map_id).get(t.map_id)
         if dist is None or dist<bound:
             return None
-        return bound,dist
+        return 1,bound,dist
 
     def segment(seq):
         checked=[leg(a,b) for a,b in zip(seq,seq[1:])]
         if None in checked:
             return None
-        return tuple(sum(pair[i] for pair in checked) for i in range(2))
+        return tuple(sum(pair[i] for pair in checked) for i in range(3))
 
     changed=[]
     # Later permutations can unlock a better earlier window. Repeat a bounded
     # number of sweeps, stopping at the first one without a strict improvement.
-    # Each accepted move reduces the lower bound on cardinal walking; the
-    # bound also keeps the added offline search cost predictable.
+    # Each accepted move reduces known map changes, or strictly improves
+    # documented walking at equal map changes. Bound the offline search cost.
     for _ in range(4):
         previous_count = len(changed)
         for i in range(1,len(result)-2):
@@ -68,8 +69,8 @@ def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verifie
                 prev=segment([enter,*old,exit_])
                 if prev is None:
                     continue
-                old_bound,old_known=prev
-                if old_bound<=0:
+                old_changes,old_bound,old_known=prev
+                if old_changes==0:
                     continue
                 candidates=[]
                 for new in permutations(old):
@@ -79,13 +80,15 @@ def optimize(profile, native, fr, links, legacy, traverse, *, maximum=5, verifie
                     if any(rank[p]>=rank[q] for q in new for p in deps[q] if p in rank):
                         continue
                     cost=segment([enter,*new,exit_])
-                    if cost is not None and cost[1]<old_bound:
+                    if cost is not None and (cost[0]<old_changes
+                            or (cost[0]==old_changes and cost[2]<old_bound)):
                         drift=sum(abs(n-old.index(q)) for n,q in enumerate(new))
-                        candidates.append((cost[1],drift,new))
+                        candidates.append((cost[0],cost[2],drift,new))
                 if candidates:
-                    count,_,new=min(candidates)
+                    changes,count,_,new=min(candidates)
                     result[i:j]=new
                     changed.append(dict(avant=old,après=list(new),entrée=enter,sortie=exit_,
+                                        changements_carte_avant=old_changes,changements_carte_après=changes,
                                         ancien_minimum_cardinal=old_bound,ancien_chemin_documenté=old_known,
                                         nouveau_chemin_documenté=count))
                     break
