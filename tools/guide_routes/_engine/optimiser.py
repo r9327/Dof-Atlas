@@ -15,6 +15,10 @@ EVENT_GUIDES = {"dokille"}
 VULBIS_NON_SAISONNIER = {2085, 2086, 2087}  # Archipel Crocuzko, chaîne permanente à vérifier en jeu.
 EVENT_QUESTS = {724, 737, 738, 739, 740, 742}  # Dokille, cross-checked with Vulkania #3737.
 ALIGN = {"alignement_bonta", "alignement_brakmar"}
+# A known zone has a strictly positive count in its current pool; an unknown
+# zone has zero. Prioritizing known zones before that count is therefore
+# redundant. Keep historical strategy IDs 2 and 6 as aliases for 1 and 5.
+STRATEGY_ALIASES = (0, 1, 1, 3, 4, 5, 5, 7)
 COORD = re.compile(r"\s*\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]\s*")
 LEVEL = re.compile(r"([1-9][0-9]{0,2})(?:\s*[-–]\s*([1-9][0-9]{0,2}))?")
 XP = re.compile(r"([0-9]+(?:[ \xa0\u202f][0-9]{3})*)\s*xp", re.I)
@@ -460,6 +464,7 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
             scheduling_edges[q].add(2004)
     reference = reference or {}
     priorities = reference_priorities(reference, selected, scheduling_edges)
+    style = STRATEGY_ALIASES[strategy % 4]
     order = []
     done = selected & completed
     last = {}
@@ -494,12 +499,9 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
             impacted = len(dependents[q] & todo)
             if baseline:
                 return (m["niveau_indicatif"] or 201,q)
-            choice = (
-                (),
-                (-by_zone[m["zone"]],),
-                (-(m["zone"] is not None), -by_zone[m["zone"]]),
-                (m["zone"] is not None, -by_zone[m["zone"]]),
-            )[strategy%4]
+            choice = () if style == 0 else (-by_zone[m["zone"]],)
+            if style == 3:
+                choice = (m["zone"] is not None, *choice)
             source_priority = priorities.get(q, float("inf"))
             if mode == "dofus":
                 return (source_priority, -int(same), *choice, -int(share >= 2), -impacted, dist,
@@ -602,9 +604,12 @@ def main():
         parser.error("Garder la sortie hors du dépôt Atlas")
     a.sortie.mkdir(parents=True,exist_ok=True)
     for mode in ("succes","dofus"):
-        trials = [generate(guides,quests,hints,mode,a.niveau,completed,strategy=i,canon=canon) for i in range(4)]
-        r = min(trials,key=lambda t:t["couverture"]["changements_zone_proxy"])
-        r["changements_zone_variantes"] = [t["couverture"]["changements_zone_proxy"] for t in trials]
+        aliases = STRATEGY_ALIASES[:4]
+        trials = {i:generate(guides,quests,hints,mode,a.niveau,completed,strategy=i,canon=canon)
+                  for i in dict.fromkeys(aliases)}
+        costs = [trials[i]["couverture"]["changements_zone_proxy"] for i in aliases]
+        r = trials[aliases[costs.index(min(costs))]]
+        r["changements_zone_variantes"] = costs
         if mode == "succes":
             r["couverture"]["guides_croises_sur_trajet"] = refs_sur_trajet(a.atlas,r["etapes"])
         r["comparaison_tri_niveau_id"]=generate(guides,quests,hints,mode,a.niveau,completed,True,canon=canon)["couverture"]

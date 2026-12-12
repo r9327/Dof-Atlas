@@ -1161,6 +1161,43 @@ class ReferenceOrderTests(unittest.TestCase):
                     self.assertEqual(next(r for r in p["etapes"] if r["quete"]==20)["ordre_avant"],[])
 
 
+    def test_equivalent_strategies_are_generated_only_once(self):
+        initial=run_path(str(ENGINE/"generer-guides-atlas.py"))["initial"]
+        calls=[]
+        def generate(*args, **kwargs):
+            calls.append(kwargs["strategy"])
+            return OPT["generate"](*args, **kwargs)
+        opt=dict(OPT,generate=generate,refs_sur_trajet=lambda atlas,rows:0)
+        steps=[dict(type="quest",entity_id=q,prerequisites=[
+            dict(type="quest",entity_id=p) for p in parents])
+            for q,parents in ((10,()),(20,()),(30,(10,)),(40,()),(50,(30,)),(60,()))]
+        guides={"dofus_test":dict(title="Parcours",reward_item_id=42,sections=[dict(steps=steps)])}
+        quests={str(q):dict(name=f"Q{q}",source_meta=dict(level=level,zone=zone))
+                for q,level,zone in ((10,"10","A"),(20,"10","B"),(30,"10","A"),
+                                     (40,"10",""),(50,"20","B"),(60,"10","B"))}
+        for mode in ("succes","dofus"):
+            for reference in ({},{50:1,20:2}):
+                with self.subTest(mode=mode,reference=reference):
+                    calls.clear()
+                    trials=[OPT["generate"](guides,quests,{},mode,1,strategy=i,reference=reference)
+                            for i in range(8)]
+                    self.assertEqual(trials[1],trials[2])
+                    self.assertEqual(trials[5],trials[6])
+                    scores=[(OPT["reference_stats"](p["etapes"],reference)["inversions"],
+                             p["couverture"]["changements_zone_proxy"]) for p in trials]
+                    selected=min(range(8),key=scores.__getitem__)
+                    classic=min(range(4),key=scores.__getitem__)
+                    result=initial(opt,None,guides,quests,{}, {},mode,1,None,reference)
+                    self.assertEqual(calls,[0,1,3,4,5,7])
+                    self.assertEqual(result["etapes"],trials[selected]["etapes"])
+                    self.assertEqual(result["objectifs_guides"],trials[selected]["objectifs_guides"])
+                    self.assertEqual(result["changements_zone_variantes"],[s[1] for s in scores])
+                    self.assertEqual(result["stratégies_de_sélection"],dict(
+                        anciennes=4,avec_regroupement=4,ancienne_retenue=classic,retenue=selected,
+                        coût_ancien=scores[classic][1],coût_retenu=scores[selected][1],
+                        inversions_de_référence=[s[0] for s in scores],
+                        ordre_de_référence_prioritaire=bool(reference)))
+
 
 class RouteMarkdownTests(unittest.TestCase):
     def test_readable_route_replaces_only_the_proven_block(self):

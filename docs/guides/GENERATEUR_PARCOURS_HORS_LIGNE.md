@@ -87,7 +87,9 @@ prérequis du jeu. Le choix des variantes compare d'abord les inversions
 de la référence commune, puis les changements de zone ; le rapport final
 `comparaison_ordre_de_référence` publie couverture et écarts, sans prétendre
 que les inversions restantes sont des erreurs. Aucun score d'XP ne choisit
-l'ordre, pour les deux profils.
+l'ordre, pour les deux profils. Six variantes distinctes sont calculées au
+lieu de huit : les stratégies 2 et 6 sont des alias exacts de 1 et 5.
+Les huit indices historiques du rapport restent stables pour les rejeux.
 
 ### Références externes pour les futurs recoupements
 

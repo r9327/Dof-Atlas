@@ -40,25 +40,26 @@ def clean_source_action(text):
 
 def initial(opt, atlas, guides, quests, hints, rules, mode, start, direct, reference=None):
     reference=reference or {}
-    candidates = [opt["generate"](guides, quests, hints, mode, start, strategy=i, canon=rules,
-                                  direct_rewards=direct,reference=reference)
-                  for i in range(8)]
-    reference_costs=[opt["reference_stats"](p["etapes"],reference)["inversions"] for p in candidates]
-    def zone_cost(i):
-        return candidates[i]["couverture"]["changements_zone_proxy"]
+    aliases = opt["STRATEGY_ALIASES"]
+    candidates = {i:opt["generate"](guides, quests, hints, mode, start, strategy=i, canon=rules,
+                                    direct_rewards=direct,reference=reference)
+                  for i in dict.fromkeys(aliases)}
+    scores = {i:(opt["reference_stats"](p["etapes"],reference)["inversions"],
+                 p["couverture"]["changements_zone_proxy"]) for i,p in candidates.items()}
     def score(i):
-        return reference_costs[i],zone_cost(i)
+        return scores[aliases[i]]
     classic=min(range(4),key=score)
     # Strictly prefer the incumbent on a tie; order changes have a review cost.
-    selected=min(range(len(candidates)),key=score)
+    selected=min(range(len(aliases)),key=score)
+    p=candidates[aliases[selected]]
     footprint=lambda p: {r["quete"] for r in p["etapes"]}
-    if footprint(candidates[selected])!=footprint(candidates[classic]):
+    if footprint(p)!=footprint(candidates[aliases[classic]]):
         raise ValueError("Le choix du moteur ne doit pas changer la sélection de quêtes")
-    p=candidates[selected]
-    p["changements_zone_variantes"]=[zone_cost(i) for i in range(len(candidates))]
+    # Keep historical slot IDs and report shape for replay comparisons.
+    p["changements_zone_variantes"]=[score(i)[1] for i in range(len(aliases))]
     p["stratégies_de_sélection"] = dict(anciennes=4, avec_regroupement=4, ancienne_retenue=classic,
-                                      retenue=selected, coût_ancien=zone_cost(classic), coût_retenu=zone_cost(selected),
-                                      inversions_de_référence=reference_costs,
+                                      retenue=selected, coût_ancien=score(classic)[1], coût_retenu=score(selected)[1],
+                                      inversions_de_référence=[score(i)[0] for i in range(len(aliases))],
                                       ordre_de_référence_prioritaire=bool(reference))
     p["nom"] = "Guide Ultime · aperçu" if mode == "succes" else "Rush Dofus · aperçu"
     p["couverture"]["guides_croises_sur_trajet"] = opt["refs_sur_trajet"](atlas, p["etapes"])
