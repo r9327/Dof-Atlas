@@ -125,6 +125,9 @@ def route_markdown(plan):
             out.extend([f"## Fiches {i}–{end} — parcours mutualisé","",
                         f"Niveau minimum du scénario : {block['niveau_minimum_du_scénario']}."
                         + (" Abonnement requis." if block["abonnement_requis"] else ""),""])
+            if visits:=block["actions"].get("visites"):
+                out.extend([f"{visits['avant']['total']} → {visits['retenues']['total']} visites de cartes d’action ; "
+                            f"{visits['revisites_évitées']} revisites évitées (raccord inclus).",""])
             for j,card in enumerate(rows[i-1:end],i):
                 if card.get("prealables_affichables"):
                     out.append(f"**Avant la prise de {clean(card['nom'])} (fiche {j}) :**")

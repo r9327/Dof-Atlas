@@ -318,9 +318,25 @@ def audit_sequence(seq,reference,profile,completed,expected_active=()):
         raise ValueError("Statut actif ou terminé différent de la portion prévue")
 
 
+def map_visits(seq, origin, exit_point):
+    """Count stops on exact action maps, including the fixed entry and exit.
+
+    Consecutive actions on the same map are one visit. A return after leaving
+    that map is another visit; equal coordinates never identify two maps.
+    Intermediate walking maps are not action stops and are not counted.
+    """
+    from itertools import groupby
+
+    points = [origin.map_id, *(a.location.map_id for a in seq), exit_point.map_id]
+    if any(type(mid) is not int or mid <= 0 for mid in points):
+        raise ValueError("Visite sur une carte non identifiée")
+    counts = Counter(mid for mid, _ in groupby(points))
+    return dict(total=sum(counts.values()), distinctes=len(counts),
+                revisites=sum(n-1 for n in counts.values()), par_carte=dict(sorted(counts.items())))
+
+
 def map_changes(seq,origin,exit_point):
-    points=[origin.map_id,*(a.location.map_id for a in seq),exit_point.map_id]
-    return sum(a!=b for a,b in zip(points,points[1:]))
+    return map_visits(seq,origin,exit_point)["total"]-1
 
 
 class StockInsuffisant(ValueError):
@@ -448,14 +464,19 @@ def shared_combat_groups(actions, evidence):
 
 def cardinal_measure(actions, origin, border, leg):
     maps = [origin.map_id, *(a.location.map_id for a in actions), border.map_id]
-    edges = [leg(a, b) for a, b in zip(maps, maps[1:])]
+    edges = [(0,0) if a==b else leg(a, b) for a, b in zip(maps, maps[1:])]
     if any(v is None for v in edges):
         return None
     return tuple(sum(v[i] for v in edges) for i in range(2))
 
 
 def best_cardinal_sequence(actions, evidence, stock, completed, leg):
-    """Exact bounded interleaving of already compiled, complete quest chains."""
+    """Exact bounded interleaving: visits first, walking evidence second.
+
+    An unindexed connection may only be reused in its original direction
+    from the complete reference itinerary. It is not a new walking proof.
+    The historical function name is retained for existing developer callers.
+    """
     from functools import lru_cache
 
     chains_by_quest = {}
@@ -473,6 +494,22 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     ends = tuple(map(len, chains))
     completed = frozenset(completed)
     origin, border = actions[0].location.map_id, actions[-1].location.map_id
+    reference_maps = [origin, *(a.location.map_id for a in actions), border]
+    if any(type(mid) is not int or mid <= 0 for mid in reference_maps):
+        raise ValueError("Carte d’action non identifiée")
+    reference_legs = set(zip(reference_maps, reference_maps[1:]))
+
+    @lru_cache(maxsize=None)
+    def transition(a, b):
+        if a == b:
+            return 0, 0, 0
+        edge = leg(a, b)
+        if edge is not None:
+            return 1, 0, edge[1]
+        if (a, b) in reference_legs:
+            return 1, 1, 0
+        return None
+
     by_index = [evidence[a.action_id] for a in actions]
     keys = [combat_key(a, evidence) for a in actions]
     # The cursor vector completely determines completed actions and consumed stock.
@@ -492,8 +529,8 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
     def visit(cursors, last):
         current = origin if last < 0 else actions[last].location.map_id
         if cursors == ends:
-            edge = leg(current, border)
-            return (edge[1], 0, ()) if edge is not None else None
+            edge = transition(current, border)
+            return (*edge, 0, ()) if edge is not None else None
         done, known, spent = state(cursors)
         best = None
         for k, (chain, n) in enumerate(zip(chains, cursors)):
@@ -505,27 +542,30 @@ def best_cardinal_sequence(actions, evidence, stock, completed, leg):
                 continue
             if 'objet' in row and stock.get(row['objet'], 0) < spent[row['objet']] + row['quantite']:
                 continue
-            edge = leg(current, action.location.map_id)
+            edge = transition(current, action.location.map_id)
             if edge is None:
                 continue
             nxt = cursors[:k] + (n + 1,) + cursors[k + 1:]
             tail = visit(nxt, i)
             if tail is None:
                 continue
-            # At equal walking distance, prefer contiguous possible shared combats.
+            # Count visits before any movement proxy. Missing cardinal data
+            # never become zero walking distance; prefer known legs on ties.
+            # Then prefer compatible contiguous combats at the same stop.
             shared = int(last >= 0 and keys[i] is not None and keys[i] == keys[last]
                          and action.quest_id != actions[last].quest_id)
-            candidate = (edge[1] + tail[0], tail[1] - shared, (i, *tail[2]))
+            candidate = (edge[0]+tail[0], edge[1]+tail[1], edge[2]+tail[2],
+                         tail[3]-shared, (i, *tail[4]))
             if best is None or candidate < best:
                 best = candidate
         return best
 
     best = visit((0,) * len(chains), -1)
-    return [actions[i] for i in best[2]] if best is not None else None
+    return [actions[i] for i in best[4]] if best is not None else None
 
 
 def select_disjoint_blocks(options):
-    """Maximise summed conservative gains over non-overlapping windows."""
+    """Maximise summed avoided revisits over non-overlapping fixed-endpoint windows."""
     n = len(options)
     scores = [(0, 0, 0)] * (n + 1)
     choices = [None] * n
@@ -575,7 +615,7 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
                for step in result.steps]
     else:
         if prefix or leave_active:
-            raise ValueError("Portion incomplète hors calcul cardinal automatique")
+            raise ValueError("Portion incomplète hors calcul automatique des visites")
         after=best_cardinal_sequence(actions,evidence,stock or {},completed,walking_leg) or actions
         from itertools import groupby
         halts=[]
@@ -584,21 +624,20 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
             halts.append(dict(carte=mid,quetes=list(dict.fromkeys(a.quest_id for a in group)),
                               actions=[a.action_id for a in group],texte=" · ".join(a.title for a in group)))
     audit_sequence(after,actions,player,completed,leave_active)
-    before_count=map_changes(actions,origin,border)
-    after_count=map_changes(after,origin,border)
+    before_visits=map_visits(actions,origin,border)
+    after_visits=map_visits(after,origin,border)
+    if before_visits["distinctes"] != after_visits["distinctes"]:
+        raise ValueError("Le calcul modifie les cartes d’action")
+    before_count=before_visits["total"]-1
+    after_count=after_visits["total"]-1
     blocked_stock=None
     try:
         next_inventory,next_rest=audit_inventory(after,evidence,stock)
     except StockInsuffisant as exc:
         blocked_stock=exc.point
-    # Keep an honest bound even when the native heuristic chooses a poor last stop.
-    if walking_leg is None:
-        improved=after_count<before_count and blocked_stock is None
-    else:
-        before_walk=cardinal_measure(actions,origin,border,walking_leg)
-        after_walk=cardinal_measure(after,origin,border,walking_leg)
-        improved=bool(before_walk is not None and after_walk is not None
-                      and after_walk[1]<before_walk[0] and blocked_stock is None)
+    # The objective is fewer repeated action-map visits, not a shorter walk.
+    # Both itineraries include the same entry, exit and mandatory action maps.
+    improved=after_visits["revisites"]<before_visits["revisites"] and blocked_stock is None
     if improved and next_rest != baseline_rest:
         raise ValueError("Le parcours modifie le stock final")
     choice=after if improved else actions
@@ -611,6 +650,9 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
                 sortie_commune=border.map_id,passages_avant=before_count,
                 passages_proposition=after_count,passages_retenus=after_count if improved else before_count,
                 gain_retenu=improved,inventaire=inventory,
+                visites=dict(avant=before_visits, proposition=after_visits,
+                             retenues=after_visits if improved else before_visits,
+                             revisites_évitées=before_visits["revisites"]-after_visits["revisites"] if improved else 0),
                 raccord_sortie={"carte":border.map_id,"position":[border.x,border.y],
                                 "nécessaire":choice[-1].location.map_id!=border.map_id},
                 actions_identiques=True,combats=sum(x.kind=="combat" for x in actions),
@@ -619,7 +661,10 @@ def order_actions(plan,quest_ids,data,fr,level,premium=False,completed=(),stock=
                 actions_detail={x.action_id:evidence[x.action_id]|{"texte":x.title} for x in actions},
                 haltes_calculees=halts)
     if walking_leg is not None:
-        payload.update(critère_optimisation="marche_cardinale_documentée",
+        payload.update(critère_optimisation="revisites_cartes_actions",
+                       comparaison_cardinale=dict(
+                           avant=cardinal_measure(actions,origin,border,walking_leg),
+                           retenue=cardinal_measure(choice,origin,border,walking_leg)),
                        stock_à_préparer=prepare_stock,
                        combats_mutualisables=shared_combat_groups(choice,evidence),
                        combats_effectivement_économisés_non_mesurés=True)
@@ -636,7 +681,7 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
     partial_proof=(prefix_only and result.get("à_reprendre_au_journal")
                    and result.get("taches_calculees")==result.get("taches_retenues"))
     if not result.get("gain_retenu") and not (proof_only or partial_proof):
-        raise ValueError("Aucune proposition plus courte à afficher")
+        raise ValueError("Aucune proposition réduisant les revisites à afficher")
     evidence=result["actions_detail"]
     phase={"prise":"Prise","objectif":"Objectif","rendu":"Rendu"}
     cards=[]
@@ -650,6 +695,13 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
     step_seq=[ident for stop in result["haltes_calculees"] for ident in stop["actions"]]
     if step_seq!=result["taches_retenues"] or len(set(step_seq))!=len(step_seq):
         raise ValueError("Étapes à afficher différentes du calcul retenu")
+    # Preserve exact map identity in the human-readable route when distinct
+    # maps have identical displayed coordinates.
+    locations = {}
+    for row in evidence.values():
+        locations.setdefault(tuple(row["position"]), set()).add(row["carte"])
+    border = result["raccord_sortie"]
+    locations.setdefault(tuple(border["position"]), set()).add(border["carte"])
     for stop in result["haltes_calculees"]:
         steps=[evidence[i] for i in stop["actions"]]
         if not steps or any(x["carte"]!=stop["carte"] for x in steps):
@@ -663,15 +715,17 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
                 group=groups[ident]
                 targets=" ; ".join(evidence[a]["texte"] for a in group["actions"])
                 rows.append(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
-                            f"Prévois au moins {group['quantité']} du monstre requis dans le même combat. "
-                            "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent.")
+                            f"Prévois au moins {group['quantité']} du monstre requis au total, sur un ou plusieurs combats. "
+                            "Vérifie chaque objectif après chaque combat ; complète séparément ceux qui restent.")
             else:
                 rows.append(f"{phase[row['phase']]} · {row['texte']}")
-        cards.append((f"Halte {len(cards)+1} [{x}, {y}]",rows))
+        suffix = f" · carte {stop['carte']}" if len(locations[(x,y)]) > 1 else ""
+        cards.append((f"Halte {len(cards)+1} [{x}, {y}]{suffix}",rows))
     if result["raccord_sortie"]["nécessaire"]:
         x,y=result["raccord_sortie"]["position"]
+        suffix = f" (carte {border['carte']})" if len(locations[(x,y)]) > 1 else ""
         cards.append(("Raccord au parcours de référence",
-                      [f"Reprends au dernier arrêt de la séquence de référence [{x}, {y}]."]))
+                      [f"Reprends au dernier arrêt de la séquence de référence [{x}, {y}]{suffix}."]))
     if result.get("à_reprendre_au_journal"):
         cards.append(("Arrêt du calcul · suite au journal",[
             f"« {item['titre']} » reste active. La carte d’un objectif suivant n’est pas confirmée : poursuis avec le journal."
@@ -834,14 +888,6 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         actual = 0 if a == b else distances(a).get(b)
         return (bound, actual) if actual is not None and actual >= bound else None
 
-    def measure(result, key):
-        mids = [result["origine"], *(result["actions_detail"][a]["carte"] for a in result[key]),
-                result["sortie_commune"]]
-        legs = [leg(a, b) for a, b in zip(mids, mids[1:])]
-        if any(v is None for v in legs):
-            return None
-        return tuple(sum(v[i] for v in legs) for i in range(2))
-
     candidates = [eligible(card) for card in rows]
     all_options=[[] for _ in rows]
     for i in range(len(rows)-1):
@@ -877,24 +923,37 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 continue
             if not result["gain_retenu"]:
                 continue
-            before, after = (measure(result, k) for k in ("taches_avant", "taches_retenues"))
-            if before is None or after is None or after[1] >= before[0]:
-                limits["gain_cardinal_non_démontré"] += 1
-                continue
-            gain = before[0] - after[1]
+            before, after = (result["comparaison_cardinale"][k] for k in ("avant", "retenue"))
+            gain = result["visites"]["revisites_évitées"]
+            if gain <= 0:
+                raise ValueError("Bloc retenu sans réduction de revisites")
+            if before is None or after is None:
+                limits["comparaison_cardinale_incomplète"] += 1
+            elif after[1] >= before[0]:
+                limits["réduction_cardinale_non_démontrée"] += 1
             proposal = dict(premiere_fiche=i + 1, derniere_fiche=i + size, quêtes=ids,
                             niveau_minimum_du_scénario=level, abonnement_requis="abonné" in first_gate.required_flags,
                             prérequis_à_confirmer=sorted(parents),
                             dépendances_internes={q:sorted(f[0]&set(ids)) for q,f in zip(ids,facts,strict=True) if f[0]&set(ids)},
-                            ancien_minimum_cardinal=before[0],
-                            ancien_chemin_documenté=before[1], nouveau_chemin_documenté=after[1],
+                            revisites_évitées=gain,
+                            ancien_minimum_cardinal=before[0] if before is not None else None,
+                            ancien_chemin_documenté=before[1] if before is not None else None,
+                            nouveau_chemin_documenté=after[1] if after is not None else None,
                             actions=result, lecture=list(review_cards(result)), accès_serveur_non_vérifié=True)
             options.append((gain, size, proposal))
     blocks=select_disjoint_blocks(all_options)
+    comparable=all(b["ancien_minimum_cardinal"] is not None and b["nouveau_chemin_documenté"] is not None for b in blocks)
     return dict(blocs=blocks, limites=dict(limits),
+                critère_optimisation="revisites_cartes_actions",
+                visites_avant=sum(b["actions"]["visites"]["avant"]["total"] for b in blocks),
+                visites_retenues=sum(b["actions"]["visites"]["retenues"]["total"] for b in blocks),
+                revisites_évitées=sum(b["revisites_évitées"] for b in blocks),
                 fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
                 actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
-                gain_cardinal_minimum=sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks),
+                gain_cardinal_minimum=(sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks)
+                                       if comparable else None),
+                gain_cardinal_documenté=(sum(b["ancien_chemin_documenté"] - b["nouveau_chemin_documenté"] for b in blocks)
+                                         if comparable else None),
                 combats_mutualisables=sum(len(b["actions"]["combats_mutualisables"]) for b in blocks),
                 blocs_avec_stock_à_préparer=sum(bool(b["actions"]["inventaire"]["stock_initial"]) for b in blocks),
                 lecteur_modifié=False, temps_mesuré=False)

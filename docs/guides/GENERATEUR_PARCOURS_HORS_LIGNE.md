@@ -96,13 +96,26 @@ au plus 7⁴ vecteurs de progression et quatre dernières actions possibles par
 vecteur. Les listes encodées par Doduda sous forme `{"Array": [...]}` sont
 comparées à leur liste native ; ni les identifiants, ni l'ordre, ni les
 valeurs des paramètres d'objectifs ne sont assouplis.
-Le calcul cardinal exact dans cette fenêtre réutilise les actions compilées
-et leur audit de progression ; il entrecroise prises, dialogues, rendus,
-remises de ressources ordinaires et combats extérieurs simples. Le raccord
-de sortie est inclus. Un bloc n'est retenu que si son nouveau chemin cardinal
-documenté est strictement inférieur à la borne minimale de l'ancien.
-La sélection des fenêtres disjointes maximise la somme de ces gains,
-puis le nombre de fiches couvertes, puis minimise le nombre de blocs.
+Le calcul exact dans cette fenêtre réutilise les actions compilées et
+leur audit de progression ; il entrecroise prises, dialogues, rendus,
+remises de ressources ordinaires et combats extérieurs simples.
+
+**Critère principal : supprimer les revisites inutiles.** Une visite est
+une suite d'actions sur le même identifiant de carte ; quitter puis revenir
+est une nouvelle visite. Deux cartes aux mêmes coordonnées restent distinctes.
+Le calcul compte les arrêts d'action, pas les cartes traversées à pied.
+L'entrée et le raccord de sortie de référence sont inclus ; le nombre
+de cartes distinctes et toutes les actions obligatoires sont conservés.
+À revisites égales, préférer moins de liaisons non indexées, puis moins
+de marche cardinale documentée, puis les combats compatibles consécutifs.
+Une liaison non indexée n'est admise que si la même paire orientée figure
+dans la séquence de référence du bloc ; aucune nouvelle liaison inconnue
+n'est introduite. Cela ne prouve pas l'accès serveur.
+
+Un bloc n'est retenu que si ses revisites diminuent, même lorsque la marche
+cardinale augmente. La sélection des fenêtres disjointes maximise le
+nombre de revisites évitées, puis la couverture, puis minimise les blocs.
+L'XP, les Zaaps et les distances ne fixent pas cet ordre d'action.
 Une dépendance interne au bloc n'interdit plus le calcul si elle est
 respectée dans le parcours de référence : le moteur doit réellement
 terminer la quête préalable avant de prendre la suivante. Seuls les
@@ -110,10 +123,12 @@ prérequis extérieurs au bloc sont supposés terminés dans le scénario.
 Une inversion, un prérequis absent ou un verrou de niveau non recoupé
 reste bloquant.
 
-Sur des cas synthétiques, quatre prises/rendus passent de 14 à 2 transitions
-cardinales ; deux paires dont les secondes quêtes dépendent des premières
-passent de 12 à 4, sans supposer les dépendances déjà validées. Ces exemples
-ne représentent ni le temps gagné ni les parcours DOFUS réels.
+Sur des cas synthétiques, quatre prises/rendus passent de huit à deux
+visites ; deux paires avec dépendances internes passent de sept à trois
+visites, sans supposer les dépendances déjà validées. Un autre scénario
+passe de sept à six visites malgré une marche de dix à douze transitions :
+la réduction de revisites prime. Ces exemples ne représentent ni le temps
+gagné ni les parcours DOFUS réels.
 
 Les prérequis, niveau de scénario, abonnement et stock initial restent
 explicites. Une remise consomme les objets ; une présentation les conserve.
@@ -129,8 +144,12 @@ calculés sur les fiches finales, après toutes les annotations et variantes
 de classe. Une instruction ajoutée qui n'est pas modélisée interdit de
 remplacer les fiches concernées. Les blocs contiennent les actions dans
 leur ordre calculé, les haltes et une projection de lecture locale.
-Le rapport `ordre_actions_individuelles` distingue la couverture et
-le gain cardinal conditionnel.
+Le rapport `ordre_actions_individuelles` indique les visites avant/après
+dans les blocs retenus et leur somme de revisites évitées (pas un total
+de visites du guide entier). Chaque bloc expose les comptes par identifiant
+de carte, avec entrée et sortie communes. Les métriques cardinales sont
+secondaires, signées, et restent nulles si une liaison manque : une valeur
+négative ne prétend pas mesurer un gain de marche.
 
 Les fichiers `parcours/succes.md` et `parcours/dofus.md` constituent une
 lecture linéaire locale : un bloc calculé remplace ses fiches d'origine
@@ -145,8 +164,9 @@ ses données et sa progression restent inchangés ; aucune certification
 en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, combats de
 donjon ou conditionnels, objectifs non localisés, conditions de classe et
 fenêtres complexes restent hors de ce calcul automatique ; leurs traitements
-spécialisés existants sont conservés. Le gain cardinal ne démontre ni
-l'accès serveur, ni l'optimum global tous transports confondus.
+spécialisés existants sont conservés. Le gain local de revisites ne démontre ni l'accès serveur, ni un optimum
+global au-delà des fenêtres reconnues. Les comparaisons cardinales
+restent distinctes de ce gain.
 
 ### Mutualiser les visites de donjon
 

@@ -240,12 +240,14 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                              ["101:prise", "102:prise", "101:objectif:301", "102:objectif:302"])
             self.assertEqual((block["ancien_minimum_cardinal"], block["nouveau_chemin_documenté"]), (6,2))
             self.assertEqual(report["gain_cardinal_minimum"], 4)
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertEqual((report["visites_avant"],report["visites_retenues"]),(4,2))
             self.assertEqual(report["fiches_couvertes"], 2)
             self.assertTrue(block["lecture"])
             self.assertEqual(args[0]["etapes"], before["etapes"])
 
     def test_does_not_move_opaque_actions_or_cross_level_or_completion_gates(self):
-        for case in range(6):
+        for case in (0,1,2,4,5):
             args = list(self.fixture())
             plan, data, baseline = args[:3]
             if case == 0:
@@ -254,8 +256,6 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                 data["quests"][102]["startCriterion"] = baseline["quests"][102]["startCriterion"] = "Qf=101"
             elif case == 2:
                 plan["etapes"][1]["pause_de_journal"] = 101
-            elif case == 3:
-                args[5] = {}
             elif case == 4:
                 data["questobjectives"][302]["parameters"]["dungeonOnly"] = 1
             else:
@@ -442,6 +442,112 @@ class CardinalActionSearchTests(unittest.TestCase):
         self.assertEqual(ACTIONS["minimum_initial_stock"](best,evidence),stock)
         self.assertIsNone(solve(actions,evidence,{9:4},set(),leg))
 
+
+
+class VisitObjectiveTests(unittest.TestCase):
+    def chains(self, maps, *, parents=None):
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteAction, RouteLocation
+
+        actions,evidence=[],{}
+        for q,chain in enumerate(maps,1):
+            previous=None
+            for i,mid in enumerate(chain):
+                ident=f"{q}:{i}"
+                last=i==len(chain)-1
+                actions.append(RouteAction(action_id=ident,quest_id=q,title=ident,
+                    kind="start" if i==0 else "turn_in" if last else "dialogue",
+                    location=RouteLocation(map_id=mid,x=mid,y=0),
+                    requires_active_quest=i!=0,activates_quest=i==0,completes_quest=last,
+                    prerequisites_actions=frozenset({previous} if previous else ()),
+                    prerequisites_quests=frozenset((parents or {}).get(q,()) if i==0 else ())))
+                evidence[ident]={"carte":mid}
+                previous=ident
+        return actions,evidence
+
+    def test_fewer_visits_win_even_when_cardinal_distance_increases(self):
+        actions,evidence=self.chains(((3,5,4),(4,4,2),(1,4,5)))
+        origin,border=actions[0].location,actions[-1].location
+        leg=lambda a,b:(abs(a-b),abs(a-b))
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        measure=ACTIONS["cardinal_measure"]
+        result=solve(actions,evidence,{},set(),leg)
+        self.assertEqual((count(actions,origin,border)["total"],count(result,origin,border)["total"]),(7,6))
+        self.assertEqual((measure(actions,origin,border,leg),measure(result,origin,border,leg)),((10,10),(12,12)))
+        self.assertEqual(set(a.action_id for a in result),set(a.action_id for a in actions))
+
+    def test_missing_directed_leg_is_not_invented(self):
+        actions,evidence=self.chains(((1,1,2),(1,1,3)))
+        origin,border=actions[0].location,actions[-1].location
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        missing=lambda a,b:(0,0) if a==b else None
+        limited=solve(actions,evidence,{},set(),missing)
+        self.assertEqual(count(limited,origin,border)["total"],4)
+        proved=solve(actions,evidence,{},set(),lambda a,b:(abs(a-b),abs(a-b)))
+        self.assertEqual(count(proved,origin,border)["total"],3)
+        self.assertIsNone(ACTIONS["cardinal_measure"](limited,origin,border,missing))
+
+    def test_required_revisit_and_completion_order_are_preserved(self):
+        actions,evidence=self.chains(((1,2),(1,2)),parents={2:{1}})
+        result=ACTIONS["best_cardinal_sequence"](actions,evidence,{},set(),lambda a,b:(abs(a-b),abs(a-b)))
+        self.assertEqual(result,actions)
+        visits=ACTIONS["map_visits"](result,actions[0].location,actions[-1].location)
+        self.assertEqual(visits,dict(total=4,distinctes=2,revisites=2,par_carte={1:2,2:2}))
+
+    def test_fixed_entry_exit_and_exact_map_ids(self):
+        from dataclasses import replace
+        from app.modules.encyclopedia.services.adventure_route_engine import RouteLocation
+
+        actions,_=self.chains(((1,2),(2,2)))
+        actions=[replace(a,location=RouteLocation(map_id=a.location.map_id,x=0,y=0)) for a in actions]
+        origin=actions[0].location
+        count=ACTIONS["map_visits"]
+        self.assertEqual(count(actions,origin,actions[-1].location),
+                         dict(total=2,distinctes=2,revisites=0,par_carte={1:1,2:1}))
+        self.assertEqual(count(actions,origin,origin),
+                         dict(total=3,distinctes=2,revisites=1,par_carte={1:2,2:1}))
+
+    def test_search_matches_exhaustive_visit_first_objective(self):
+        import random
+
+        rng=random.Random(458)
+        solve=ACTIONS["best_cardinal_sequence"]
+        count=ACTIONS["map_visits"]
+        measure=ACTIONS["cardinal_measure"]
+        leg=lambda a,b:(abs(a-b),abs(a-b))
+        for _ in range(50):
+            maps=tuple(tuple(rng.randint(1,5) for _ in range(3)) for _ in range(3))
+            actions,evidence=self.chains(maps)
+            origin,border=actions[0].location,actions[-1].location
+            def enumerated(cursors,sequence):
+                if cursors==(3,3,3):
+                    yield sequence
+                    return
+                for i,n in enumerate(cursors):
+                    if n<3:
+                        yield from enumerated(cursors[:i]+(n+1,)+cursors[i+1:],
+                                              (*sequence,actions[3*i+n]))
+            def score(sequence):
+                return count(sequence,origin,border)["revisites"],measure(sequence,origin,border,leg)[1]
+            expected=min(map(score,enumerated((0,0,0),())))
+            actual=solve(actions,evidence,{},set(),leg)
+            self.assertEqual(score(actual),expected)
+
+    def test_unindexed_original_connections_can_remove_revisits_in_both_profiles(self):
+        args=list(AutomaticDialogueOrderTests().fixture())
+        args[5]={}
+        for mode in ("succes","dofus"):
+            args[0]["profil"]=mode
+            report=ACTIONS["automatic_dialogue_blocks"](*args)
+            block,=report["blocs"]
+            self.assertEqual(report["revisites_évitées"],2)
+            self.assertEqual((report["visites_avant"],report["visites_retenues"]),(4,2))
+            self.assertIsNone(report["gain_cardinal_minimum"])
+            self.assertIsNone(report["gain_cardinal_documenté"])
+            self.assertIsNone(block["nouveau_chemin_documenté"])
+            self.assertEqual(block["actions"]["taches_retenues"],
+                             ["101:prise","102:prise","101:objectif:301","102:objectif:302"])
 
 
 class DungeonGroupTests(unittest.TestCase):
@@ -662,6 +768,8 @@ class RouteMarkdownTests(unittest.TestCase):
         before=deepcopy(plan)
         result=route(plan)
         self.assertIn("Fiches 1–2 — parcours mutualisé",result)
+        self.assertIn("4 → 2 visites",result)
+        self.assertIn("2 revisites évitées",result)
         self.assertEqual(result.count("Prendre « Première »"),1)
         self.assertEqual(result.count("Prendre « Seconde »"),1)
         self.assertNotIn("## Fiche 1 —",result)
