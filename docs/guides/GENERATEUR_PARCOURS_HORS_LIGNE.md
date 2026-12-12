@@ -16,7 +16,7 @@ prouve ni le trajet le plus court, ni l'accès serveur.
 Ultime vise les succès ; Rush Dofus vise la progression vers les Dofus et
 les niveaux. La sagesse, les multiplicateurs d'XP et les bonus du personnage
 varient : aucun montant XP ne départage les quêtes dans le moteur d'ordre.
-Le budget XP est un diagnostic facultatif, jamais un verrou. Les bénéfices
+Les bénéfices
 sur un trajet déjà prévu sont facultatifs : ils ne justifient pas un retour
 ou un donjon supplémentaire à eux seuls.
 
@@ -167,22 +167,10 @@ prérequis extérieurs au bloc sont supposés terminés dans le scénario.
 Une inversion, un prérequis absent ou un verrou de niveau non recoupé
 reste bloquant.
 
-Sur des cas synthétiques, quatre prises/rendus passent de huit à deux
-visites ; deux paires avec dépendances internes passent de sept à trois
-visites, sans supposer les dépendances déjà validées. Un autre scénario
-passe de sept à six visites malgré une marche de dix à douze transitions :
-la réduction de revisites prime. Sur 24 chaînes indépendantes partageant
-deux cartes, le calcul large passe de 48 à 2 visites. Deux chaînes
-partageant deux cartes mais séparées par onze autres chaînes peuvent
-passer de 15 à 13 visites, là où aucune fenêtre de quatre quêtes ne
-voit la répétition. Une fiche opaque, un monde ou une zone différente,
-un niveau supérieur ou un prérequis non satisfait interrompent toujours
-le regroupement. Ces exemples ne représentent ni le temps gagné ni les
-parcours DOFUS réels. Les nouveaux scénarios à objectifs multiples gardent
-les chaînes natives et mutualisent les prises, dialogues intermédiaires et
-rendus : cinq visites deviennent trois, même avec onze objectifs par quête.
-Une divergence des identifiants, un objectif répété, des cartes distinctes
-aux mêmes coordonnées ou une phase finale ambiguë bloquent le regroupement.
+Les tests synthétiques vérifient notamment qu'une baisse des revisites peut
+primer sur une marche plus longue, sans inversion de dépendances ni nouvelle
+liaison inconnue. Les preuves et résultats historiques sont conservés dans
+la discussion de la PR #458 ; aucun gain en jeu n'est mesuré.
 
 Les prérequis, niveau de scénario, abonnement et stock initial restent
 explicites. Une remise consomme les objets ; une présentation les conserve.
@@ -288,22 +276,8 @@ borné est signalé. Les rappels de suite exigent toujours la confirmation du
 journal et conservent les actions originales. Aucun combat ni accès serveur
 n'est déclaré validé.
 
-### Budget de progression par niveau (diagnostic facultatif)
-
-Chaque profil contient un `budget_xp_indicatif`, basé sur la courbe cumulative
-complète des niveaux 1 à 200 (fichier local autorisé `char_xp_mappings.json`)
-et les récompenses de quête Atlas recoupées entre les deux catalogues.
-Le budget commence au seuil du niveau initial, suppose les fiches précédentes
-terminées et n'inclut ni XP des combats, ni succès, multiplicateurs ou bonus.
-Les récompenses inconnues ne sont pas assimilées à zéro ; elles sont
-comptabilisées séparément. Avant chaque prise à seuil connu, le rapport
-indique le complément d'XP indicatif à prévoir dans ce scénario. Les
-conditions opaques ou divergentes ne sont pas déclarées accessibles.
-Une courbe absente ou incomplète donne `courbe_xp_non_recoupée`, sans estimation
-inventée. Ce calcul reste un diagnostic : il ne change pas l'ordre des quêtes,
-ne calcule pas la vitesse réelle de montée en niveau et ne valide pas les
-conditions de jeu. Aucun rappel de mémorisation de Zaap ni conseil de
-transport facultatif n'est ajouté aux fiches générées.
+Aucune simulation de budget XP ni rappel de mémorisation de Zaap n'est ajouté.
+Les récompenses natives Rush restent calculées selon les contrôles ci-dessus.
 
 ## Utilisation
 

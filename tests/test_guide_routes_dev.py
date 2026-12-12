@@ -67,6 +67,7 @@ class GuideRoutesDevTests(unittest.TestCase):
             (quest, step, {101: dict(reward, levelMin=20, levelMax=30)}, {10: 1000}),
             (quest, step, {101: reward}, {}),
             (quest, step, {101: dict(reward, experienceRatio=float("nan"))}, {10: 1000}),
+            (quest, step, {101: dict(reward, experienceRatio=10**1000)}, {10: 1000}),
             (quest, step, {101: dict(reward, kamasScaleWithPlayerLevel=True)}, {10: 1000}),
             (quest, dict(step, rewardsIds=[101, 102]),
              {101: reward, 102: dict(reward, id=102)}, {10: 1000}),
@@ -1117,53 +1118,6 @@ class DungeonGroupTests(unittest.TestCase):
         plan["etapes"][2]["conditions_a_verifier"]=["PG=1"]
         result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
         self.assertEqual([e["quête"] for e in result["plans"][0]["quêtes"]],[1,2])
-
-
-class LevelBudgetTests(unittest.TestCase):
-    def fixture(self):
-        from copy import deepcopy
-        quests={q:dict(id=q,levelMin=2,stepIds=[q+10],startCriterion=gate)
-                for q,gate in ((1,""),(2,"PL>=3"),(3,"PL>=4"))}
-        steps={q+10:dict(id=q+10,questId=q,rewardsIds=[q+100]) for q in quests}
-        rewards={q+100:dict(id=q+100,stepId=q+10,experienceRatio=x,levelMin=1,levelMax=200)
-                 for q,x in ((1,100),(2,0),(3,50))}
-        native=dict(quests=quests,queststeps=steps,queststeprewards=rewards)
-        baseline=deepcopy(dict(quests=quests,quest_steps=steps,quest_step_rewards=rewards))
-        plan=dict(niveau_depart=1,etapes=[dict(quete=q) for q in quests])
-        xp={n:(n-1)*100 for n in range(1,201)}
-        return plan,native,baseline,xp,DUNGEON["launch"]
-
-    def test_budget_distinguishes_zero_unknown_and_deficit(self):
-        f=RUSH["audit_level_budget"]
-        args=self.fixture()
-        r=f(*args)
-        self.assertEqual([x["niveau_du_budget"] for x in r["fiches"]],[1,2,2])
-        self.assertEqual([x["complément_xp_indicatif"] for x in r["fiches"]],[0,100,200])
-        self.assertEqual([x["xp_indicative_de_la_quête"] for x in r["fiches"]],[100,0,50])
-        self.assertEqual(r["xp_finale_indicative"],150)
-        self.assertTrue(r["fiches_antérieures_supposées_terminées"])
-        del args[1]["queststeprewards"][101]
-        r=f(*args)
-        self.assertIsNone(r["fiches"][0]["xp_indicative_de_la_quête"])
-        self.assertEqual(r["fiches"][1]["xp_non_chiffrées_avant"],1)
-
-    def test_budget_rejects_drift_opaque_conditions_and_invalid_curve(self):
-        f=RUSH["audit_level_budget"]
-        for change in (dict(experienceRatio=50),dict(experienceScaleWithPlayerLevel=True),dict(experienceRatio=10**1000)):
-            args=self.fixture()
-            args[1]["queststeprewards"][101].update(change)
-            self.assertIsNone(f(*args)["fiches"][0]["xp_indicative_de_la_quête"])
-        args=self.fixture()
-        del args[3][50]
-        self.assertEqual(f(*args)["état"],"courbe_xp_non_recoupée")
-        args=self.fixture()
-        args[0]["etapes"][1]["conditions_a_verifier"]=["PG=1"]
-        self.assertIsNone(f(*args)["fiches"][1]["complément_xp_indicatif"])
-        args=self.fixture()
-        args[0]["niveau_depart"]=200
-        self.assertEqual(f(*args)["niveau_du_budget_final"],200)
-        self.assertEqual(f(*args)["paliers_à_préparer"],[])
-        self.assertFalse(RUSH["valid_ratio"](10**1000))
 
 
 class ReferenceOrderTests(unittest.TestCase):

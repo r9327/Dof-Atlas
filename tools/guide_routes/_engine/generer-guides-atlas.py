@@ -762,13 +762,7 @@ def build(atlas, stable, level=1, *, comparer=None):
     knowledge["dialogues_sans_carte_recoupés"]={}
     knowledge["dialogues_en_série_recoupés"]={}
     knowledge["adresses_de_pnj_distinctes"]={}
-    xp_source=atlas/"data/cache/dofus_maps/raw/doduda_cli"
-    xp_table=rush["load_character_xp_table"](xp_source) if (xp_source/"char_xp_mappings.json").is_file() else {}
     for mode,plan in plans.items():
-        budget=rush["audit_level_budget"](plan,d,sources,xp_table,passages["launch"])
-        plan["budget_xp_indicatif"]=budget
-        receipt["profils"][mode]["budget_xp_indicatif"]={k:v for k,v in budget.items() if k not in ("fiches","paliers_à_préparer")}
-        receipt["profils"][mode]["budget_xp_indicatif"]["paliers_à_préparer"]=len(budget.get("paliers_à_préparer",()))
         proofs=passages["build"](d,sources,compiled,fights["candidats"],plan,discover["array"],fr)
         receipt["profils"][mode]["propositions_communes_vérifiées"]=proofs
         knowledge["passages_de_combat_documentés"][mode]=proofs["plans"]
