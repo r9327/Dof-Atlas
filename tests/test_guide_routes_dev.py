@@ -667,6 +667,28 @@ class CardinalOrderingTests(unittest.TestCase):
             self.assertEqual(engine["optimise"](original,stops,bands,deps,holds,window=2),(original,[]))
             self.assertEqual(CARDINAL(p,None,None,graph,legacy,traverse,maximum=2),(p,[]))
 
+    def test_reindex_initializes_new_and_incomplete_goals_with_the_same_contract(self):
+        engine=ACTIONS["ENGINE"]
+        plan=dict(etapes=[dict(quete=q,zone=z) for q,z in ((1,"A"),(2,None),(3,"B"),(4,"A"))],
+                  avis_reperes={"a":dict(ancre=3,fiche=99)},
+                  objectifs_guides={
+                      "new":dict(quetes=[2,4]),
+                      "partial":dict(quetes=[1,5],fin_du_lot_documente=4),
+                      "empty":dict(quetes=[]),
+                      "all":dict(quetes=[1,3,4],fin_du_lot_documente=1)},
+                  couverture={"changements_zone_proxy":99})
+        self.assertEqual(engine["reindex"](plan),{1:1,2:2,3:3,4:4})
+        self.assertEqual([x["fin_du_lot_documente"] for x in plan["objectifs_guides"].values()],
+                         [4,None,0,4])
+        self.assertEqual(plan["avis_reperes"]["a"]["fiche"],3)
+        self.assertEqual(plan["couverture"]["changements_zone_proxy"],OPT["route_score"](plan["etapes"]))
+        plan["etapes"][2:]=reversed(plan["etapes"][2:])
+        engine["reindex"](plan)
+        self.assertEqual([x["fin_du_lot_documente"] for x in plan["objectifs_guides"].values()],
+                         [3,None,0,4])
+        self.assertEqual(plan["avis_reperes"]["a"]["fiche"],4)
+        self.assertEqual(plan["couverture"]["changements_zone_proxy"],1)
+
     def test_real_route_constraints_preserve_both_level_bands_and_incomplete_rewards(self):
         from copy import deepcopy
 

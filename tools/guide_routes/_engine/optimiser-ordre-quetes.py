@@ -320,14 +320,14 @@ def optimise(order,stops,bands,deps,holds,window=7):
 
 
 def reindex(plan):
+    """Refresh all objective positions after building or moving route cards."""
     rank={r["quete"]:i+1 for i,r in enumerate(plan["etapes"])}
     for row in plan["avis_reperes"].values():
         row["fiche"]=rank[row["ancre"]]
     for objective in plan["objectifs_guides"].values():
-        if "fin_du_lot_documente" in objective:
-            required=set(objective["quetes"])
-            objective["fin_du_lot_documente"]=(max((rank[q] for q in required),default=0)
-                                              if required<=rank.keys() else None)
+        required=set(objective["quetes"])
+        objective["fin_du_lot_documente"]=(max((rank[q] for q in required),default=0)
+                                          if required<=rank.keys() else None)
     zones=[r["zone"] for r in plan["etapes"] if r.get("zone")]
     if "changements_zone_proxy" in plan["couverture"]:
         plan["couverture"]["changements_zone_proxy"]=sum(a!=b for a,b in zip(zones,zones[1:]))

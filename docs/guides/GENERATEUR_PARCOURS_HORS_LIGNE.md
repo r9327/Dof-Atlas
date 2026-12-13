@@ -134,6 +134,11 @@ inconditionnels et l'abonnement recoupés. Une métadonnée de niveau absente,
 invalide ou un seuil affiché insuffisant immobilise la fiche. Le
 recalcul du rang de fin d'un objectif ne transforme jamais une chaîne
 incomplète de Dofus en chaîne terminée, même après un déplacement de fiche.
+Le même `reindex` initialise les nouveaux objectifs issus du client
+avant les passes de raccords, puis actualise les rangs après permutation ;
+il remplace le calcul dupliqué dans le générateur. Les objectifs absents
+restent sans rang et les changements de zone connus ignorent les zones
+inconnues sans masquer une transition.
 Cette préférence n'est jamais écrite comme
 prérequis du jeu. Le choix des variantes compare d'abord les inversions
 de la référence commune, puis les changements de zone ; le rapport final

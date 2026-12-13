@@ -618,18 +618,12 @@ def build(atlas, stable, level=1, *, comparer=None):
         cartographic_handoffs = discover["mark_handoffs"](p,direct,d)
         p["etapes"],npc_passages=npc_engine["analyze"](
             p,knowledge["tables"],npc_index,render=True)
-        ids = {r["quete"] for r in p["etapes"]}
-        rank = {r["quete"]: i for i, r in enumerate(p["etapes"], 1)}
         for row in p["etapes"]:
             if not row.get("actions_locales"):
                 row["actions_locales"] = ["Actions non vérifiées ici : relis le journal du jeu."]
-        for objective in p["objectifs_guides"].values():
-            objective["fin_du_lot_documente"] = max((rank[q] for q in objective["quetes"]), default=0) if (
-                set(objective["quetes"]) <= ids
-            ) else None
+        ids = set(order["reindex"](p))
         p["couverture"]["quetes_planifiees"] = len(ids)
         p["couverture"]["zones_renseignees"] = sum(bool(r["zone"]) for r in p["etapes"])
-        p["couverture"]["changements_zone_proxy"] = opt["route_score"](p["etapes"])
         p["couverture"]["récompenses_au_passage"] = sum(map(len, bonus.values()))
         p["couverture"]["succès_par_objectifs_vérifiés"] = sum(map(len, markers.values()))
         p, geometry = order["route_plan"](p, d, fr, 7, verified_returns=verified_returns)
