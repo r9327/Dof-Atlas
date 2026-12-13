@@ -102,6 +102,27 @@ class GuideRoutesDevTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(root,{"sorties_sha256":historical})
 
+    def test_snapshot_replay_refuses_incomplete_manifest_before_native_reads(self):
+        import json
+        from unittest.mock import patch
+
+        verify=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["verify"]
+        with tempfile.TemporaryDirectory() as raw:
+            root=Path(raw)
+            (root/"rapport.json").write_text(json.dumps({
+                "version_rapport":2,
+                "sorties_sha256":{"catalogue-jeu.json.gz":"a"*64},
+            }),encoding="utf-8")
+            before=(root/"rapport.json").read_bytes()
+            # A malformed manifest must stop before loading the native
+            # verifier, rather than failing later on an unavailable bundle.
+            with patch.dict(verify.__globals__,{"run_path":lambda *a,**kw:
+                            self.fail("Le manifeste invalide a lancé un rejeu")}):
+                with self.assertRaisesRegex(ValueError,"Inventaire des empreintes"):
+                    verify(root)
+            self.assertEqual(list(root.iterdir()),[root/"rapport.json"])
+            self.assertEqual((root/"rapport.json").read_bytes(),before)
+
     def test_publication_roundtrip_preserves_proofs_formats_and_existing_outputs(self):
         from copy import deepcopy
         from hashlib import sha256
@@ -957,8 +978,36 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                             markdown.index(condition))
             self.assertLess(markdown.index(condition),markdown.index("Prise · "+details[f"{q}:prise"]["texte"].split("[")[0]))
         self.assertNotIn("**Avant la prise de",markdown)
-        # Older serialized blocks have no pickup prerequisite projection.
+        # Use the same read-only projection and responsive pagination as
+        # the existing Atlas reader, not a second preview renderer.
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            paginate_authored_blocks, review_candidate_reading_blocks,
+            source_page_for_index,
+        )
         from copy import deepcopy
+        cards=block["lecture"]
+        untouched=deepcopy(cards)
+        reading=review_candidate_reading_blocks(cards)
+        self.assertEqual(
+            ["".join(run["text"] for run in entry["block"]["runs"]) for entry in reading],
+            [row["text"] for row in lines],
+        )
+        self.assertEqual(
+            [(entry["source_step_id"],entry["source_action_index"]) for entry in reading],
+            [(card["source_step_id"],i) for card in cards
+             for i,_ in enumerate(card["manual_sections"]["now"])],
+        )
+        self.assertTrue(all(entry["block"]["type"]=="paragraph" for entry in reading))
+        for width in (24,80,120):
+            pages=paginate_authored_blocks(reading,chars_per_line=width)
+            self.assertEqual(tuple(entry for page in pages for entry in page),reading)
+            for index in {entry["source_index"] for entry in reading}:
+                self.assertTrue(any(entry["source_index"]==index
+                    for entry in pages[source_page_for_index(pages,index)]))
+        self.assertEqual(cards,untouched)
+        self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"]
+                            and not card["hard_runtime_gates"] for card in cards))
+        # Older serialized blocks have no pickup prerequisite projection.
         legacy=deepcopy(block)
         for q in (103,104):
             del legacy["actions"]["actions_detail"][f"{q}:prise"]["préalables_affichables"]
