@@ -128,7 +128,13 @@ conditions non simulées. Les prérequis sont avancés avec le premier objectif
 qui en dépend. Ces priorités n'attestent pas le niveau réellement acquis. Les réordonnancements de zones seuls
 conservent la sous-séquence construite des quêtes référencées. Les
 permutations ultérieures sur preuve cardinale restent possibles sous
-leurs contrôles existants. Cette préférence n'est jamais écrite comme
+leurs contrôles existants. Les deux passes de raccords exigent aussi le
+même palier natif et éditorial pour chaque fenêtre, avec les seuils
+inconditionnels et l'abonnement recoupés. Une métadonnée de niveau absente,
+invalide ou un seuil affiché insuffisant immobilise la fiche. Le
+recalcul du rang de fin d'un objectif ne transforme jamais une chaîne
+incomplète de Dofus en chaîne terminée, même après un déplacement de fiche.
+Cette préférence n'est jamais écrite comme
 prérequis du jeu. Le choix des variantes compare d'abord les inversions
 de la référence commune, puis les changements de zone ; le rapport final
 `comparaison_ordre_de_référence` publie couverture et écarts, sans prétendre

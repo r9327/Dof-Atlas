@@ -667,6 +667,65 @@ class CardinalOrderingTests(unittest.TestCase):
             self.assertEqual(engine["optimise"](original,stops,bands,deps,holds,window=2),(original,[]))
             self.assertEqual(CARDINAL(p,None,None,graph,legacy,traverse,maximum=2),(p,[]))
 
+    def test_real_route_constraints_preserve_both_level_bands_and_incomplete_rewards(self):
+        from copy import deepcopy
+
+        engine=ACTIONS["ENGINE"]
+        ids=[90001,90002,90003,90004]
+        original=ids[:]
+        target=[ids[0],ids[2],ids[1],ids[3]]
+        positions=[(0,0),(1,1),(0,3),(4,4)]
+        native=dict(quests={},queststeps={},questobjectives={},npcs={1:{}},
+                    mapsinformation={m:dict(worldMap=1,posX=m-1,posY=0)
+                                     for m in range(1,6)})
+        for q,(x,y) in zip(ids,positions):
+            native["quests"][q]=dict(startCriterion="",levelMin=10,
+                                    startPosition=[dict(mapId=x+1,npcId=1)],stepIds=[q])
+            native["queststeps"][q]=dict(objectiveIds=[q])
+            native["questobjectives"][q]=dict(id=q,typeId=9,mapId=y+1,
+                                              parameters=dict(parameter0=1))
+        plan=dict(niveau_depart=1,etapes=[
+            dict(quete=q,nom=f"Q{q}",zone="Zone",niveau_indicatif=10,
+                 niveau_requis=None,actions_locales=["Parler"]) for q in ids],
+            avis_reperes={"a":dict(ancre=ids[1],fiche=2)},
+            objectifs_guides={
+                "complet":dict(quetes=ids[:2],fin_du_lot_documente=2),
+                "incomplet":dict(quetes=[ids[1],99999],fin_du_lot_documente=None),
+                "absent":dict(quetes=[99999],fin_du_lot_documente=None),
+                "vide":dict(quetes=[],fin_du_lot_documente=0)},
+            couverture={"changements_zone_proxy":0})
+        _,graph,_,traverse,*_=self.fixture(positions)
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            untouched=deepcopy(plan)
+            for run in (lambda p,n:engine["route_plan"](p,n,{},2),
+                        lambda p,n:CARDINAL(p,n,{},graph,engine,traverse,maximum=2)):
+                with self.subTest(profile=mode):
+                    new,_=run(plan,native)
+                    self.assertEqual([r["quete"] for r in new["etapes"]],target)
+                    goals=new["objectifs_guides"]
+                    self.assertEqual(goals["complet"]["fin_du_lot_documente"],3)
+                    self.assertIsNone(goals["incomplet"]["fin_du_lot_documente"])
+                    self.assertIsNone(goals["absent"]["fin_du_lot_documente"])
+                    self.assertEqual(goals["vide"]["fin_du_lot_documente"],0)
+                    self.assertEqual(new["avis_reperes"]["a"]["fiche"],3)
+                    self.assertEqual(plan,untouched)
+                    for card_change,native_change in (
+                        ({"niveau_indicatif":20},{}),
+                        ({"niveau_indicatif":None},{}),
+                        ({},{"levelMin":20}),
+                        ({},{"levelMin":201}),
+                        ({"niveau_requis":True},{}),
+                        ({},{"startCriterion":"PL>=20"}),
+                        ({"conditions_a_verifier":["PL>=20"]},{}),
+                        ({"conditions_a_verifier":["PZ=1"]},{}),
+                    ):
+                        p,n=deepcopy((plan,native))
+                        p["etapes"][1].update(card_change)
+                        n["quests"][ids[1]].update(native_change)
+                        result,_=run(p,n)
+                        self.assertEqual([r["quete"] for r in result["etapes"]],original)
+
     def test_proxy_counts_distinct_map_ids_not_coordinates_and_freezes_unknowns(self):
         engine=ACTIONS["ENGINE"]
         Place,Stop=engine["Place"],engine["Stop"]

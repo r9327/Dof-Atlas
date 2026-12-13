@@ -151,7 +151,11 @@ def constraints(plan,data,fr,*,verified_returns=None):
         a,b=(place(data["mapsinformation"],x[0]) if x else None for x in (pickup,finish))
         if a or b:stops[q]=Stop(a,b)
         safe=simple_rules(raw)
+        declared_rules=[simple_rules(x) for x in declared]
         indicative=native.get("levelMin")
+        displayed=r.get("niveau_indicatif")
+        required=r.get("niveau_requis")
+        valid_level=lambda v:type(v) is int and 1<=v<=200
         # Numeric conflicts in independent source descriptions, optional routes,
         # non-flat criteria, conditional room changes and known editorial gates are fixed.
         if r.get("enchaînement_mécanisme"):
@@ -166,14 +170,24 @@ def constraints(plan,data,fr,*,verified_returns=None):
             holds[q]="prérequis_hors_profil"
         elif not native or not (a and b):
             holds[q]="trajet_non_cartographié"
-        elif safe is None or any(simple_rules(x) is None for x in declared):
+        elif safe is None or any(rule is None for rule in declared_rules):
             holds[q]="condition_non_simulée"
         elif any(PROTECTED.search(x) for x in r.get("actions_locales",())):
             holds[q]="passage_éditorial_protégé"
-        elif type(indicative) is not int or indicative<=0:
+        elif not (valid_level(indicative) and valid_level(displayed)):
             holds[q]="palier_non_documenté"
+        elif required is not None and (type(required) is not int or not 0<=required<=200):
+            holds[q]="seuil_de_lancement_non_documenté"
         else:
-            bands[q]=(stops[q].take.world,safe[1],safe[2],r.get("niveau_requis") or 0,(indicative-1)//10)
+            minimum=max(rule[1] for rule in (safe,*declared_rules))
+            if minimum>(required or 0) or (required or 0)>displayed:
+                holds[q]="seuil_de_lancement_à_relire"
+                continue
+            premium=any(rule[2] for rule in (safe,*declared_rules))
+            # Both bands must agree within a permutation. A native level
+            # alone cannot override the progression chosen in the guide.
+            bands[q]=(stops[q].take.world,minimum,premium,required or 0,
+                      (indicative-1)//10,(displayed-1)//10)
     # A previous reminder is a placement constraint: never move its target
     # in front of the reminder; likewise preserve the order of earlier prose
     # with a quest title bracketed in French quotes and start/finish wording.
@@ -311,7 +325,9 @@ def reindex(plan):
         row["fiche"]=rank[row["ancre"]]
     for objective in plan["objectifs_guides"].values():
         if "fin_du_lot_documente" in objective:
-            objective["fin_du_lot_documente"]=max((rank[q] for q in objective["quetes"] if q in rank),default=0)
+            required=set(objective["quetes"])
+            objective["fin_du_lot_documente"]=(max((rank[q] for q in required),default=0)
+                                              if required<=rank.keys() else None)
     zones=[r["zone"] for r in plan["etapes"] if r.get("zone")]
     if "changements_zone_proxy" in plan["couverture"]:
         plan["couverture"]["changements_zone_proxy"]=sum(a!=b for a,b in zip(zones,zones[1:]))
