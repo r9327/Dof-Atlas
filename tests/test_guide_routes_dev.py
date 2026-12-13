@@ -1489,6 +1489,66 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         report=ACTIONS["automatic_dialogue_blocks"](*args)
         self.assertFalse(any(104 in b["quêtes"] for b in report["blocs"]))
 
+    def test_native_replay_requires_real_external_prerequisites_and_scenario(self):
+        from copy import deepcopy
+        import json
+
+        args=self.four_fixture(count=3)
+        plan,data,baseline,geo,fr=args[:5]
+        plan["etapes"][0]["pause_de_journal"]=101
+        for q in (102,103):
+            for source in (data,baseline):
+                source["quests"][q]["startCriterion"]="Qf=101&PL>=10&PZ=1"
+            plan["etapes"][q-101]["prealables_affichables"]=["Terminer la quête 101"]
+        block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        self.assertEqual(block["quêtes"],[102,103])
+        self.assertEqual(block["premiere_fiche"],2)
+        self.assertEqual(block["prérequis_à_confirmer"],[101])
+        self.assertEqual(block["niveau_minimum_du_scénario"],10)
+        self.assertTrue(block["abonnement_requis"])
+        plan["blocs_actions_ordonnes"]=[block]
+        archive=json.loads(json.dumps(plan,ensure_ascii=False))
+        native=self.native_catalogue(data,fr)
+        audit=run_path(str(ENGINE/"verifier-bilan-parcours.py"))
+        names=audit["native_action_names"](native)
+        def replay(p,b,table=native):
+            return audit["replay_native_block"](p,b,table,ACTIONS,names)
+        before=deepcopy((archive,native))
+        for mode in ("succes","dofus"):
+            archive["profil"]=mode
+            b=archive["blocs_actions_ordonnes"][0]
+            replay(archive,b)
+            for corruption in ("parent","level","paid","native_gate","before_pickup","warning"):
+                bad=deepcopy(b)
+                table=deepcopy(native)
+                record=bad["actions"]
+                if corruption=="parent":
+                    bad["prérequis_à_confirmer"]=record["prerequis_deja_termines"]=[]
+                elif corruption=="level":
+                    bad["niveau_minimum_du_scénario"]=record["niveau"]=9
+                elif corruption=="paid":
+                    bad["abonnement_requis"]=False
+                elif corruption=="native_gate":
+                    table["quests"][102]["startCriterion"]="Qf=999&PL>=10&PZ=1"
+                elif corruption=="before_pickup":
+                    seq=record["taches_retenues"]
+                    i,j=seq.index("102:prise"),seq.index("102:objectif:302")
+                    seq[i],seq[j]=seq[j],seq[i]
+                else:
+                    record["actions_detail"]["102:prise"]["préalables_affichables"]=[]
+                with self.subTest(mode=mode,corruption=corruption),self.assertRaises(ValueError):
+                    replay(archive,bad,table)
+            missing=deepcopy(archive)
+            missing["etapes"][0]["quete"]=999
+            with self.assertRaises(ValueError):
+                audit["replay_action_readings"](missing,ACTIONS["review_cards"],strict=True)
+            self.assertEqual(b,before[0]["blocs_actions_ordonnes"][0])
+            self.assertEqual(native,before[1])
+        conflicting=deepcopy(native)
+        conflicting["npcs"][7]["nameId"]=101
+        with self.assertRaises(ValueError):
+            audit["native_action_names"](conflicting)
+
     def test_internal_dependency_must_complete_inside_the_window(self):
         args=self.four_fixture()
         args[1]["quests"][103]["startCriterion"]=args[2]["quests"][103]["startCriterion"]="Qf=101"
@@ -1534,6 +1594,14 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                             markdown.index(condition))
             self.assertLess(markdown.index(condition),markdown.index("Prise · "+details[f"{q}:prise"]["texte"].split("[")[0]))
         self.assertNotIn("**Avant la prise de",markdown)
+        # The native replay must also reconstruct the internal dependencies,
+        # not supply them as completed quests at the start of the block.
+        import json
+        audit=run_path(str(ENGINE/"verifier-bilan-parcours.py"))
+        native=self.native_catalogue(args[1],args[4])
+        archived=json.loads(json.dumps(block,ensure_ascii=False))
+        audit["replay_native_block"](args[0],archived,native,ACTIONS,
+                                     audit["native_action_names"](native))
         # Use the same read-only projection and responsive pagination as
         # the existing Atlas reader, not a second preview renderer.
         from app.modules.encyclopedia.services.guide_source_reading_pages import (
