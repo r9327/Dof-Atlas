@@ -310,6 +310,96 @@ class GuideRoutesDevTests(unittest.TestCase):
                          {2: [(20, True, False)]})
 
 
+class PassageReplayTests(unittest.TestCase):
+    """Direct contracts of the final read-only passage replay, without client files."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.replay = run_path(str(ENGINE / "verifier-passages-atlas-ensembles.py"))
+
+    def fixture(self, mode="succes"):
+        return dict(profil=mode, non_certifie=True, couverture={}, avis_reperes={},
+                    etapes=[
+                        dict(quete=q, nom=f"Quête {q}",
+                             actions_locales=["Entrer", "Combattre.", "Rendre"],
+                             prealables_affichables=["Accès ouvert"],
+                             succes_donjons=[dict(id=100 + q, avant=1, nom="Défi",
+                                                  note="Condition conservée")])
+                        for q in (1, 2)
+                    ])
+
+    def test_passage_reader_checks_preserve_original_sequence_and_anchors(self):
+        from copy import deepcopy
+
+        for mode in ("succes", "dofus"):
+            with self.subTest(profile=mode):
+                plan = self.fixture(mode)
+                original = deepcopy(plan)
+                rows = deepcopy(plan["etapes"])
+                first = rows[0]
+                first["actions_locales"].insert(1, "Préparer le combat")
+                first["actions_locales"][2] = "Combattre (pour cette quête uniquement)."
+                first["succes_donjons"][0]["avant"] = 2
+                before = deepcopy(rows)
+                facts, changes, size = self.replay["reader_checks"](plan, rows)
+                self.assertEqual(facts, [(1, "Préparer le combat")])
+                self.assertEqual(changes, [(1, 1)])
+                self.assertEqual(size, len(self.replay["READER"]["reader_view"](
+                    {**plan, "etapes": rows})))
+                self.assertEqual((plan, rows), (original, before))
+
+                for corrupt in (
+                    lambda r: r["actions_locales"].pop(0),
+                    lambda r: r["actions_locales"].reverse(),
+                    lambda r: r["actions_locales"].insert(1, "Préparer le combat"),
+                    lambda r: r["actions_locales"].insert(1, "Entrer"),
+                    lambda r: r["actions_locales"].insert(1, "x" * 1101),
+                    lambda r: r["actions_locales"].__setitem__(2, "Combattre !"),
+                    lambda r: r["succes_donjons"][0].update(avant=1),
+                    lambda r: r["succes_donjons"].clear(),
+                    lambda r: r.update(prealables_affichables=[]),
+                ):
+                    broken = deepcopy(rows)
+                    corrupt(broken[0])
+                    with self.assertRaises((AssertionError, ValueError)):
+                        self.replay["reader_checks"](plan, broken)
+
+    def test_passage_incoming_copy_removes_only_archived_annotations(self):
+        from copy import deepcopy
+
+        proposal = dict(
+            quêtes=[dict(quête=q, titre=f"Quête {q}", pnj="Gardien", abonnement=False)
+                    for q in (1, 2)],
+            position_entrée=[1, 2], clés=[dict(quantité=1, nom="Clé test")],
+            trousseau_autorisé=True, titre="Donjon test", niveau_requis=10,
+            boss="Boss test",
+        )
+        for mode in ("succes", "dofus"):
+            with self.subTest(profile=mode):
+                plan = self.fixture(mode)
+                archived = deepcopy(plan)
+                DUNGEON["render"](archived, [proposal])
+                frozen = deepcopy(archived)
+                self.assertEqual([r["succes_donjons"][0]["avant"]
+                                  for r in archived["etapes"]], [2, 2])
+                rebuilt, count = self.replay["incoming_copy"](archived, [proposal])
+                self.assertEqual((rebuilt, count), (plan, 2))
+                self.assertEqual(archived, frozen)
+                facts, changes, _ = self.replay["reader_checks"](plan, archived["etapes"])
+                self.assertEqual(len(facts), 2)
+                self.assertEqual(changes, [])
+                self.assertEqual({q for q, _ in facts}, {1, 2})
+
+                broken = deepcopy(archived)
+                broken["etapes"][0]["actions_locales"][0] += " autre"
+                with self.assertRaises(ValueError):
+                    self.replay["incoming_copy"](broken, [proposal])
+                broken = deepcopy(archived)
+                broken["etapes"][0]["succes_donjons"][0]["avant"] = 0
+                with self.assertRaises(AssertionError):
+                    self.replay["incoming_copy"](broken, [proposal])
+
+
 class CardinalOrderingTests(unittest.TestCase):
     """Independent synthetic walking graph; no real client files needed."""
 
