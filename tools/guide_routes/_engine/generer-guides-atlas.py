@@ -161,7 +161,17 @@ def route_markdown(plan):
             context.append(f"Niveau indicatif : {indicative}.")
         if context:
             out.extend([" ".join(context),""])
-        if pres:=card.get("prealables_affichables"):
+        # Only exact repetitions of the generated heading may disappear from
+        # this reading; source level ranges and different conditions remain.
+        duplicate_notes={f"Zone : {zone}"} if zone else set()
+        if type(indicative) is int and indicative>0:
+            note=f"Niveau indicatif : {indicative}"
+            duplicate_notes.add(note)
+            if zone:
+                duplicate_notes.add(f"Zone : {zone} · {note}")
+        pres=[line for line in (card.get("prealables_affichables") or ())
+              if not (type(required) is int and required>0 and line==f"Niveau requis : {required}")]
+        if pres:
             out.append("**Prérequis**")
             out.extend(f"- {clean(line)}" for line in pres)
             out.append("")
@@ -174,7 +184,14 @@ def route_markdown(plan):
         for at,line in enumerate(card["actions_locales"]):
             for marker in markers.get(at,()):
                 out.append(f"- Succès de donjon — {clean(marker['nom'])} : {clean(marker['note'])}")
-            out.append(f"- [ ] {clean(line)}")
+            if at not in markers and line in duplicate_notes:
+                continue
+            # These explicit generator annotations are information, not new
+            # mandatory objectives. Keep all other instructions as authored.
+            note=line.startswith(("Zone : ","Niveau indicatif : ","Départ déclaré : ",
+                                  "Succès sur le trajet : ","Récompense Rush : ",
+                                  "Bonus Rush, sans détour : ","Objectifs issus du journal du jeu, "))
+            out.append(("- " if note else "- [ ] ")+clean(line))
         out.append("")
         i+=1
     return "\n".join(out)+"\n"

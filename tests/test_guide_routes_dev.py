@@ -1703,6 +1703,44 @@ class ReferenceOrderTests(unittest.TestCase):
 
 
 class RouteMarkdownTests(unittest.TestCase):
+    def test_generated_context_and_optional_rewards_are_not_mandatory_actions(self):
+        from copy import deepcopy
+
+        route=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        for mode in ("succes","dofus"):
+            with self.subTest(profile=mode):
+                card=dict(quete=1,nom="Quête",zone="Astrub",niveau_requis=10,niveau_indicatif=20,
+                    prealables_affichables=["Niveau requis : 10","Condition supplémentaire"],
+                    actions_locales=["Zone : Astrub · Niveau indicatif : 20",
+                        "Niveau indicatif : 20","Zone : Astrub","Départ déclaré : PNJ [1, 2]",
+                        "Succès sur le trajet : Test","Récompense Rush : Test (XP), sans nouvelle étape.",
+                        "Bonus Rush, sans détour : Si tu repasses, parle au PNJ.",
+                        "Objectifs issus du journal du jeu, sans itinéraire éditorial vérifié.",
+                        "Parler à PNJ","Zone : Astrub · Niveau indicatif : 10–20",
+                        "Si tu veux, parle au garde"])
+                plan=dict(profil=mode,etapes=[card])
+                before=deepcopy(plan)
+                reading=route(plan)
+                self.assertEqual(plan,before)
+                self.assertEqual(reading.count("Niveau requis : 10"),1)
+                self.assertNotIn("Zone : Astrub · Niveau indicatif : 20",reading)
+                self.assertIn("- Zone : Astrub · Niveau indicatif : 10–20",reading)
+                self.assertIn("- Condition supplémentaire",reading)
+                for text in card["actions_locales"][3:8]:
+                    self.assertIn("- "+text.replace("[","\\[").replace("]","\\]"),reading)
+                self.assertIn("- [ ] Parler à PNJ",reading)
+                self.assertIn("- [ ] Si tu veux, parle au garde",reading)
+                self.assertEqual(reading.count("- [ ]"),2)
+                # A line carrying an exact dungeon anchor must remain visible.
+                card["succes_donjons"]=[dict(avant=0,nom="Succès A",note="Note A")]
+                reading=route(plan)
+                self.assertLess(reading.index("Succès de donjon — Succès A"),
+                                reading.index("Zone : Astrub · Niveau indicatif : 20"))
+                card["prealables_affichables"]=None
+                self.assertNotIn("**Prérequis**",route(plan))
+                card.update(niveau_requis=None,niveau_indicatif=None,zone=None)
+                self.assertIn("- Zone : Astrub · Niveau indicatif : 20",route(plan))
+
     def test_readable_route_displays_only_existing_zone_and_level_context(self):
         from copy import deepcopy
 

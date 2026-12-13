@@ -145,6 +145,18 @@ dans les fiches ; niveau requis et indicatif restent distincts, sans répétitio
 s'ils coïncident. Un bloc mutualisé affiche sa zone commune et son niveau minimum
 de scénario. Une métadonnée absente n'est pas inventée. Ces indications
 restent informatives et ne créent aucune action ou contrainte supplémentaire.
+Les repères explicitement produits par le générateur (zone, départ déclaré,
+succès et récompenses au passage, bonus Rush sans détour, avertissement du
+journal) sont affichés comme notes, non comme actions obligatoires à cocher.
+Seules les répétitions exactes des métadonnées déjà affichées sont masquées
+dans la lecture Markdown ; une plage de niveau distincte, un prérequis
+différent ou une ligne portant une ancre de succès restent visibles.
+Les exports éditoriaux et les aperçus ne sont pas modifiés par ce rendu.
+Les [parties 3](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p3.html)
+et [4](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p4.html)
+de DPLN distinguent également les détours facultatifs des actions nécessaires
+avant une visite de donjon. Atlas conserve cette distinction sans déduire
+de nouvelle condition native ni transformer une alternative en obligation.
 
 Mutualisation UI/code : la projection des blocs dans `review_cards` est commune
 à la lecture Markdown et aux cartes d'aperçu. Ne pas créer un second moteur
