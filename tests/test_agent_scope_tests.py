@@ -79,6 +79,19 @@ class AgentScopeTestMappingTests(unittest.TestCase):
                     "encyclopedia_guide",
                 )
 
+    def test_development_lot_selector_has_one_quality_owner_and_test(self) -> None:
+        paths = ["tools/doctor_dev_lot.py", "tests/test_doctor_dev_lot.py"]
+        payload = agent.impact_payload(ROOT, paths)
+        self.assertEqual(payload["scopes"], ["quality_ci"])
+        self.assertEqual(payload["unowned_paths"], [])
+        self.assertEqual(payload["ambiguous_paths"], [])
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(payload["ownership"][path]["status"], "OWNED")
+                self.assertEqual(payload["ownership"][path]["primary_scope"], "quality_ci")
+                self.assertEqual(payload["ownership"][path]["primary_anchor"], path)
+        self.assertIn("tests.test_doctor_dev_lot", payload["scope_tests"])
+
     def test_shared_test_helpers_have_one_infrastructure_owner(self) -> None:
         ownership = agent.impact_payload(ROOT, ["tests/helpers.py"])["ownership"]
         self.assertEqual(ownership["tests/helpers.py"]["status"], "OWNED")
