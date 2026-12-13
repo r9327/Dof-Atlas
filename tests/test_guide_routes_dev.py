@@ -989,6 +989,34 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         audit["replay_native_block"](archived,bad,native,ACTIONS,names,walking_leg=walk)
                 self.assertEqual((archived,saved,native),before)
 
+    def test_retained_directed_connections_match_independent_oracle(self):
+        from itertools import permutations, product
+        from types import SimpleNamespace
+
+        check=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["verify_retained_legs"]
+        def location(mid):
+            return SimpleNamespace(map_id=mid)
+        def actions(maps):
+            return [SimpleNamespace(location=location(mid)) for mid in maps]
+        cases=0
+        for reference in product(range(1,4),repeat=4):
+            origin,border=map(location,(reference[0],reference[-1]))
+            old=(reference[0],*reference,reference[-1])
+            for retained in sorted(set(permutations(reference))):
+                new=(reference[0],*retained,reference[-1])
+                required={(a,b) for a,b in zip(new,new[1:])
+                          if a!=b and not any((a,b)==edge for edge in zip(old,old[1:]))}
+                for known in (set(),required,{(b,a) for a,b in required}):
+                    def leg(a,b):
+                        return (1,1) if (a,b) in known else None
+                    if required<=known:
+                        check(actions(reference),actions(retained),origin,border,leg)
+                    else:
+                        with self.assertRaisesRegex(ValueError,"Nouvelle liaison non documentée"):
+                            check(actions(reference),actions(retained),origin,border,leg)
+                    cases+=1
+        self.assertEqual(cases,1917)
+
     def test_native_replay_never_accepts_new_unknown_directed_connections(self):
         from copy import deepcopy
         import json
