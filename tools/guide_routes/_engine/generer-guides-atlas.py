@@ -201,8 +201,17 @@ def publish(dest, plans, receipt, *, knowledge=None):
     # All catalogue extraction, planning and bounds checks finish before publication.
     if "version_rapport" in receipt:
         runpy.run_path(str(ROOT/"compiler-bilan-parcours.py"))["verify_compact_receipt"](receipt,knowledge)
+    if set(plans)!=set(MODES) or any(
+            plan.get("profil")!=mode or plan.get("non_certifie") is not True
+            for mode,plan in plans.items()):
+        raise ValueError("Deux profils distincts et non certifiés sont nécessaires")
+    replay=runpy.run_path(str(ROOT/"verifier-bilan-parcours.py"))["replay_action_readings"]
+    review=(runpy.run_path(str(ROOT/"optimiser-actions-quetes.py"))["review_cards"]
+            if any(plan.get("blocs_actions_ordonnes") for plan in plans.values()) else None)
+    readings={}
     files = {}
     for mode, plan in plans.items():
+        readings[mode]=replay(plan,review,strict=True)
         files[f"editorial/{mode}.json"] = ENCODE(plan)
         raw = BASE["reader_view"](plan)
         if len(raw) > BASE["LIMIT"]:
@@ -211,6 +220,7 @@ def publish(dest, plans, receipt, *, knowledge=None):
         files[f"parcours/{mode}.md"] = route_markdown(plan).encode("utf-8")
     if knowledge is not None:
         files["catalogue-jeu.json.gz"] = gzip.compress(ENCODE(knowledge), compresslevel=6, mtime=0)
+    receipt["lecture_actions_natives"]=readings
     receipt["sorties_sha256"] = {name: sha256(content).hexdigest() for name, content in files.items()}
     files["rapport.json"] = ENCODE(receipt)
     dest.parent.mkdir(parents=True, exist_ok=True)

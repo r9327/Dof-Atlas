@@ -73,8 +73,8 @@ def output_hashes(snapshot, receipt):
     return hashes
 
 
-def replay_action_readings(plan, project):
-    """Replay native reading identities without treating old exports as proof."""
+def replay_action_readings(plan, project, *, strict=False, native=None, extract_chain=None):
+    """Replay archived identities; new receipts require every block's proof."""
     report=dict(blocs_rejoués=0, blocs_sans_identités=0, actions_natives_rejouées=0)
     for block in plan.get("blocs_actions_ordonnes", ()):
         reading=block["lecture"]
@@ -82,16 +82,87 @@ def replay_action_readings(plan, project):
             raise ValueError("Lecture du bloc optimisé absente")
         if not any("native_action_ids" in row for card in reading
                    for row in card["manual_sections"]["now"]):
+            if strict:
+                raise ValueError("Identités natives absentes du bloc optimisé")
             report["blocs_sans_identités"]+=1
             continue
         actions=block["actions"]
-        if Counter(actions["taches_avant"])!=Counter(actions["taches_retenues"]):
+        before,after=actions["taches_avant"],actions["taches_retenues"]
+        if Counter(before)!=Counter(after):
             raise ValueError("Actions originales différentes des actions retenues")
         if tuple(reading)!=project(actions):
             raise ValueError("Lecture des actions natives non reproductible")
+        details=actions["actions_detail"]
+        quests=block["quêtes"]
+        if (not quests or any(type(q) is not int or q<=0 for q in quests)
+                or len(set(quests))!=len(quests)):
+            raise ValueError("Quêtes du bloc invalides")
+        original=[]
+        for q in quests:
+            chain=[ident for ident in before if ident.startswith(f"{q}:")]
+            if (not chain or chain[0]!=f"{q}:prise"
+                    or chain!=[ident for ident in after if ident.startswith(f"{q}:")]):
+                raise ValueError(f"Ordre natif de la quête modifié : {q}")
+            original.extend(chain)
+            if native is not None:
+                start,objectives=extract_chain(native,q)
+                expected=[f"{q}:objectif:{row['id']}" for row in objectives]
+                dialogue_order=(len({row["stepId"] for row in objectives})==1
+                                and all(row["typeId"] in (1,9) for row in objectives))
+                if (not expected or Counter(chain[1:])!=Counter(expected)
+                        or chain[-1]!=expected[-1] or (not dialogue_order and chain[1:]!=expected)):
+                    raise ValueError(f"Objectifs natifs différents du bloc : {q}")
+                pickup=details[chain[0]]
+                if ((pickup["carte"],pickup["pnj"])!=start or pickup["phase"]!="prise"
+                        or pickup["condition"]!=native["quests"][q].get("startCriterion")):
+                    raise ValueError(f"Prise native différente du bloc : {q}")
+                for row in objectives:
+                    ident=f"{q}:objectif:{row['id']}"
+                    detail=details[ident]
+                    phase="rendu" if ident==chain[-1] else "objectif"
+                    if (detail["objectif"]!=row["id"] or detail["carte"]!=row["mapId"]
+                            or detail["type"]!=row["typeId"] or detail["phase"]!=phase):
+                        raise ValueError(f"Ancre native différente du bloc : {ident}")
+        if original!=before or actions["quetes"]!=sorted(block["quêtes"]):
+            raise ValueError("Actions étrangères ou ordre original du bloc incohérent")
+        completed=set(actions["prerequis_deja_termines"])
+        if strict and (completed!=set(block["prérequis_à_confirmer"])
+                       or not completed<={r["quete"] for r in plan["etapes"][:block["premiere_fiche"]-1]}):
+            raise ValueError("Prérequis externes au bloc non recoupés")
+        for ident in after:
+            detail=details[ident]
+            if detail["phase"]=="prise" and not set(detail["prerequis"])<=completed:
+                raise ValueError(f"Prérequis de prise non respecté : {ident}")
+            if detail["phase"]=="rendu":
+                completed.add(int(ident.split(":",1)[0]))
         report["blocs_rejoués"]+=1
-        report["actions_natives_rejouées"]+=len(actions["taches_retenues"])
+        report["actions_natives_rejouées"]+=len(after)
     return report
+
+
+def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, native=None, extract_chain=None):
+    """Bind the two current reading formats to their editorial source."""
+    strict="lecture_actions_natives" in receipt
+    expected=receipt.get("lecture_actions_natives")
+    if strict and (not isinstance(expected,dict) or set(expected)!=set(plans)
+                   or set(plans)!={"succes","dofus"}):
+        raise ValueError("Reçu des identités natives incomplet")
+    reports={}
+    for mode,plan in plans.items():
+        report=replay_action_readings(plan,project,strict=strict,native=native if strict else None,
+                                      extract_chain=extract_chain)
+        if strict:
+            if (not isinstance(expected[mode],dict) or expected[mode]!=report
+                    or any(type(v) is not int for v in expected[mode].values())):
+                raise ValueError(f"Reçu des identités natives incohérent : {mode}")
+            if plan.get("profil")!=mode or plan.get("non_certifie") is not True:
+                raise ValueError(f"Profil ou statut de lecture incohérent : {mode}")
+            if (snapshot/f"apercu/{mode}.json").read_bytes()!=reader(plan):
+                raise ValueError(f"Aperçu original différent des fiches : {mode}")
+            if (snapshot/f"parcours/{mode}.md").read_bytes()!=render(plan).encode("utf-8"):
+                raise ValueError(f"Lecture linéaire différente des fiches : {mode}")
+        reports[mode]=report
+    return reports
 
 
 def verify(snapshot):
@@ -102,6 +173,11 @@ def verify(snapshot):
     d,n,geo,plans=v["load"](snapshot)
     cc=run_path(str(ROOT/"compiler-bilan-parcours.py"))
     cc["verify_compact_receipt"](s,d)
+    action_engine=run_path(str(ROOT/"optimiser-actions-quetes.py"))
+    render=(run_path(str(ROOT/"generer-guides-atlas.py"))["route_markdown"]
+            if "lecture_actions_natives" in s else None)
+    readings=verify_action_exports(snapshot,s,plans,action_engine["review_cards"],render,v["VIEW"],
+                                  native=n,extract_chain=action_engine["EXT"]["extract_action_chain"])
     official=run_path(str(ROOT/"compiler-progressions-dofus.py"))
     order=run_path(str(ROOT/"ordonner-conditions.py"))
     extract=run_path(str(ROOT/"extraire-recompenses-parcours.py"))
@@ -129,7 +205,6 @@ def verify(snapshot):
     early=run_path(str(ROOT/"compiler-lot-depart.py"))
     engine_class=run_path(str(ROOT/"compiler-variantes-classe.py"))
     _,with_bridge=v["G"]["prepare_profiles"](geo,plans,v["PARSE"])
-    review=run_path(str(ROOT/"optimiser-actions-quetes.py"))["review_cards"]
     for mode,plan in plans.items():
         rows=plan["etapes"]
         rank={row["quete"]:i for i,row in enumerate(rows)}
@@ -178,7 +253,7 @@ def verify(snapshot):
         results.update(liens_d_ordre_vérifiés=edges, scénarios_structurels_de_classe=scenarios,
                        lot_incarnam_astrub_wabbits=early["audit"](plan,n,geo,journal,routes),
                        variantes_affichées_en_mémoire=variants,
-                       lecture_actions_natives=replay_action_readings(plan,review),
+                       lecture_actions_natives=readings[mode],
                        entre_fiches=wcoverage, liaisons_entre_phases=interior["stats"],
                        validation_en_jeu=False)
         assert not results["obligations_identifiées_absentes"]  # Known checkpoint, not a universal SLA.

@@ -1152,6 +1152,113 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             self.assertEqual(list(sources.iterdir()), [])
         self.assertEqual(plans, untouched)
 
+    def test_action_receipt_requires_identities_and_matches_both_export_formats(self):
+        from copy import deepcopy
+        import json
+
+        args=self.fixture()
+        plan,data=args[:2]
+        plan.update(non_certifie=True,couverture={},avis_reperes={})
+        block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        plan["blocs_actions_ordonnes"]=[block]
+        plans={m:deepcopy(dict(plan,profil=m)) for m in ("succes","dofus")}
+        with tempfile.TemporaryDirectory() as raw:
+            root=Path(raw)
+            generator=run_path(str(ENGINE/"generer-guides-atlas.py"))
+            verify=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["verify_action_exports"]
+            dest=root/"export"
+            receipt={}
+            generator["publish"](dest,plans,receipt,knowledge={})
+            saved=json.loads((dest/"rapport.json").read_bytes())
+            archived={m:json.loads((dest/"editorial"/f"{m}.json").read_bytes()) for m in plans}
+            args_verify=(ACTIONS["review_cards"],generator["route_markdown"],generator["BASE"]["reader_view"])
+            def replay(report,profiles,table=data):
+                return verify(dest,report,profiles,*args_verify,native=table,
+                              extract_chain=ACTIONS["EXT"]["extract_action_chain"])
+            self.assertEqual(replay(saved,archived),saved["lecture_actions_natives"])
+            self.assertEqual(saved["lecture_actions_natives"],{m:dict(
+                blocs_rejoués=1,blocs_sans_identités=0,actions_natives_rejouées=4) for m in plans})
+            for mode in plans:
+                for kind in ("apercu","parcours"):
+                    path=dest/kind/(f"{mode}.json" if kind=="apercu" else f"{mode}.md")
+                    original=path.read_bytes()
+                    try:
+                        path.write_bytes(original+b"\n")
+                        with self.subTest(mode=mode,kind=kind),self.assertRaises(ValueError):
+                            replay(saved,archived)
+                    finally:
+                        path.write_bytes(original)
+                for corruption in ("all_ids","block","mode","certification"):
+                    broken=deepcopy(archived)
+                    p=broken[mode]
+                    if corruption=="all_ids":
+                        for card in p["blocs_actions_ordonnes"][0]["lecture"]:
+                            for row in card["manual_sections"]["now"]:
+                                row.pop("native_action_ids",None)
+                    elif corruption=="block":
+                        p["blocs_actions_ordonnes"]=[]
+                    elif corruption=="mode":
+                        p["profil"]="inconnu"
+                    else:
+                        p["non_certifie"]=False
+                    with self.subTest(mode=mode,corruption=corruption),self.assertRaises(ValueError):
+                        replay(saved,broken)
+                    # A new generation is allowed to find no useful block.
+                    # Only an archived receipt claiming a block makes its loss invalid.
+                    if corruption!="block":
+                        with self.assertRaises(ValueError):
+                            generator["publish"](root/"refused",broken,{},knowledge={})
+                        self.assertFalse((root/"refused").exists())
+            for corruption in ("order","dependency","external"):
+                broken=deepcopy(archived)
+                b=broken["succes"]["blocs_actions_ordonnes"][0]
+                actions=b["actions"]
+                if corruption=="order":
+                    seq=actions["taches_retenues"]
+                    i,j=seq.index("101:prise"),seq.index("101:objectif:301")
+                    seq[i],seq[j]=seq[j],seq[i]
+                    actions["haltes_calculees"]=[
+                        dict(carte=actions["actions_detail"][ident]["carte"],actions=[ident])
+                        for ident in seq]
+                elif corruption=="dependency":
+                    actions["actions_detail"]["102:prise"]["prerequis"]=[101]
+                else:
+                    actions["prerequis_deja_termines"]=b["prérequis_à_confirmer"]=[999]
+                b["lecture"]=list(ACTIONS["review_cards"](actions))
+                with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                    replay(saved,broken)
+            for corruption in ("missing","boolean","wrong_count"):
+                bad=deepcopy(saved)
+                summary=bad["lecture_actions_natives"]
+                if corruption=="missing":
+                    summary.pop("dofus")
+                elif corruption=="boolean":
+                    summary["succes"]["blocs_rejoués"]=True
+                else:
+                    summary["succes"]["actions_natives_rejouées"]=3
+                with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                    replay(bad,archived)
+            for field,value in (("mapId",2),("typeId",9)):
+                bad=deepcopy(data)
+                bad["questobjectives"][301][field]=value
+                with self.subTest(field=field),self.assertRaises(ValueError):
+                    replay(saved,archived,bad)
+            bad=deepcopy(data)
+            bad["quests"][101]["startPosition"][0]["npcId"]=8
+            with self.assertRaises(ValueError):
+                replay(saved,archived,bad)
+            # Old receipts remain inspectable without declaring absent identities proved.
+            legacy=deepcopy(saved)
+            del legacy["lecture_actions_natives"]
+            old=deepcopy(archived)
+            for p in old.values():
+                for card in p["blocs_actions_ordonnes"][0]["lecture"]:
+                    for row in card["manual_sections"]["now"]:
+                        row.pop("native_action_ids",None)
+            self.assertEqual(replay(legacy,old),{m:dict(
+                blocs_rejoués=0,blocs_sans_identités=1,actions_natives_rejouées=0) for m in plans})
+            self.assertEqual(replay(saved,archived),saved["lecture_actions_natives"])
+
     def test_combat_targets_are_grouped_only_after_both_pickups(self):
         from copy import deepcopy
         args=list(self.fixture())

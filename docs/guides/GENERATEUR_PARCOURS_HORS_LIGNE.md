@@ -569,9 +569,19 @@ Il rejoue aussi la projection des blocs d'actions munis d'identités natives
 avec `review_cards`, compare exactement la lecture archivée et contrôle que
 les actions originales et retenues sont les mêmes. Le bilan par profil
 `lecture_actions_natives` distingue les blocs rejoués, les actions recoupées
-et les blocs sans identités (anciens exports ou preuve absente) ; ces derniers
-ne constituent pas une preuve de rejeu des identités. Ce contrôle en mémoire
-ne rejoue ni le solveur natif complet ni le serveur et ne modifie aucune sortie. Les trois
+et les blocs sans identités ; ces derniers restent possibles uniquement dans
+les reçus historiques sans le nouveau champ `lecture_actions_natives`.
+Toute nouvelle publication exige les deux profils non certifiés et inscrit
+les compteurs exacts de chaque profil dans ce reçu. Le bilan refuse la perte
+totale d'identités, un ordre d'actions propre à une quête modifié, un préalable
+de prise non satisfait ou un écart de compteur. Il recoupe les prises,
+identifiants, types et cartes des objectifs avec la chaîne du catalogue natif,
+sans imposer l'ordre du tableau client aux dialogues d'une même étape.
+Il compare aussi les deux formats publiés (aperçu original et Markdown) à
+leur projection canonique depuis les fiches éditoriales. Les anciens reçus
+restent inspectables ; une empreinte seule ne démontre pas ce recoupement.
+Ce contrôle en mémoire ne rejoue ni le solveur natif complet ni le serveur
+et ne modifie aucune sortie. Les trois
 formats de parcours ont des consommateurs distincts (audit, lecteur,
 lecture linéaire) et restent conservés. Les références aux guides spécialisés
 sont indexées une seule fois pour les deux sélections finales ; les trajets
