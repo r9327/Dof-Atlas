@@ -1884,6 +1884,37 @@ class DungeonGroupTests(unittest.TestCase):
                 p["monstre"]=999
             _,proof,*_=brief["project"](plan,native,compiled,{"faits":{}},{"rappels":{}},bad)
             self.assertEqual(proof["passages"],[])
+        # Three preparations may exceed the reader limit for a triple,
+        # while the same native sequence remains readable in a pair.
+        expanded_native=deepcopy(native)
+        expanded_baseline=deepcopy(baseline)
+        expanded=deepcopy(compiled)
+        expanded_native["queststeps"][12]["objectiveIds"].insert(1,402)
+        expanded_native["questobjectives"][402]=dict(id=402,stepId=12)
+        expanded_baseline["quest_steps"][12]["objectiveIds"].insert(1,402)
+        expanded_baseline["quest_objectives"][402]=dict(id=402,stepId=12)
+        expanded["quêtes"][2]["objectifs"].insert(1,402)
+        expanded["objectifs_expliqués"][402]=dict(
+            genre="dialogue",carte=21,titre="Préparation finale 2")
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            result=build(expanded_native,expanded_baseline,expanded,candidates,plan,lambda r,k:r.get(k) or [],fr)
+            original=deepcopy((plan,expanded_native,expanded_baseline,expanded,result))
+            rows,proof,*_=brief["project"](plan,expanded_native,expanded,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,2])
+            self.assertEqual(proof["limites"]["capacité_du_lecteur"],1)
+            line=shared["indication"]
+            self.assertLessEqual(len(line),1000)
+            self.assertLess(line.index("Préparation 2"),line.index("Préparation finale 2"))
+            self.assertLess(line.index("Préparation finale 2"),line.index("Combat :"))
+            self.assertEqual(rows[2],plan["etapes"][2])
+            self.assertEqual((plan,expanded_native,expanded_baseline,expanded,result),original)
+            drifted=deepcopy(expanded)
+            drifted["quêtes"][2]["objectifs"][:2]=[402,302]
+            _,proof,*_=brief["project"](plan,expanded_native,drifted,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,3])
         # A mandatory higher floor is carried into the grouped visit.
         plan["etapes"][2]["niveau_requis"]=20
         result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)

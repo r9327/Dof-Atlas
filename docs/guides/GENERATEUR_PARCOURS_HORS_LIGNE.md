@@ -523,7 +523,9 @@ Les dialogues et découvertes préalables recoupés à la carte d'entrée
 sont rappelés dans l'ordre du journal de chaque quête, uniquement si
 l'objectif correspondant est actif. Une divergence de titre, de type,
 de carte ou de boss exclut la proposition ; aucun préparatif arbitraire
-n'est déplacé. Les actions d'origine restent présentes.
+n'est déplacé. Les actions d'origine restent présentes. Si le briefing
+dépasse 1 000 caractères, la proposition est écartée plutôt que tronquée ;
+un groupe concurrent plus court peut être retenu.
 Les options concurrentes sont comparées après vérification des actions de
 sortie, des conditions de combat et de la capacité du lecteur. Jusqu'à douze
 quêtes par composante, la sélection maximise le nombre de combats potentiellement
