@@ -79,6 +79,7 @@ class GuideRoutesDevTests(unittest.TestCase):
         modes=("succes","dofus")
         plans={m:dict(profil=m,non_certifie=True,couverture={},avis_reperes={},
                       etapes=[dict(quete=i,nom=f"Quête {i}",actions_locales=["Parler au PNJ"],
+                                   zone=f"Zone {i}",niveau_requis=i*10,niveau_indicatif=i*20,
                                    diagnostic_interne="preuve éditoriale")])
                for i,m in enumerate(modes,1)}
         catalogue={}
@@ -120,12 +121,17 @@ class GuideRoutesDevTests(unittest.TestCase):
                 C["verify_compact_receipt"](saved,details)
                 self.assertEqual(saved["sorties_sha256"],
                     {name:sha256(data).hexdigest() for name,data in files.items() if name!="rapport.json"})
-                for m in modes:
+                for i,m in enumerate(modes,1):
                     self.assertEqual(json.loads(files[f"editorial/{m}.json"]),plans[m])
                     view=json.loads(files[f"apercu/{m}.json"])
                     self.assertNotIn("diagnostic_interne",view["etapes"][0])
+                    self.assertNotIn("niveau_indicatif",view["etapes"][0])
+                    self.assertNotIn("zone",view["etapes"][0])
                     self.assertTrue(view["non_certifie"])
-                    self.assertIn("Parler au PNJ",files[f"parcours/{m}.md"].decode())
+                    reading=files[f"parcours/{m}.md"].decode()
+                    self.assertIn("Parler au PNJ",reading)
+                    self.assertIn(f"Zone de référence : Zone {i}. Niveau requis : {i*10}. Niveau indicatif : {i*20}.",reading)
+                    self.assertEqual(reading.count("- [ ]"),1)
                 with self.assertRaises(ValueError):
                     publish(first,plans,deepcopy(receipt),knowledge=catalogue)
                 self.assertEqual(contents(first),files)
@@ -1483,6 +1489,26 @@ class DungeonGroupTests(unittest.TestCase):
 
 
 class ReferenceOrderTests(unittest.TestCase):
+    def test_staged_zone_solver_uses_the_staged_canonical_engine(self):
+        # The public offline entry point copies the engine into a temporary
+        # directory. Lazy loading must not depend on the repository cwd or
+        # on native source data and must resolve the staged sibling.
+        with tempfile.TemporaryDirectory() as raw:
+            sources=Path(raw)
+            with staging(sources) as engine:
+                opt=run_path(str(engine/"optimiser.py"))
+                rows=[dict(quete=i,zone=z,niveau_indicatif=10)
+                      for i,z in enumerate(("A","B","A","B"),1)]
+                self.assertEqual(opt["_window_solver"].cache_info().misses,0)
+                for parents,expected in (({},[1,3,2,4]),({3:{2}},[2,4,1,3])):
+                    result=opt["joint_visits"](rows,parents,1)
+                    self.assertEqual([r["quete"] for r in result],expected)
+                solver=opt["_window_solver"]()
+                self.assertEqual(Path(solver.__code__.co_filename).resolve(),
+                                 (engine/"optimiser-ordre-quetes.py").resolve())
+                self.assertEqual(opt["_window_solver"].cache_info().misses,1)
+            self.assertEqual(list(sources.iterdir()),[])
+
     def test_joint_zone_windows_keep_exact_ties_dependencies_and_boundaries(self):
         from copy import deepcopy
 
