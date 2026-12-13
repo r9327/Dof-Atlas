@@ -1080,6 +1080,7 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             sources.mkdir()
             with staging(sources) as engine:
                 publish = run_path(str(engine / "generer-guides-atlas.py"))["publish"]
+                replay = run_path(str(engine / "verifier-bilan-parcours.py"))["replay_action_readings"]
                 dest = root / "export"
                 publish(dest, plans, {}, knowledge={})
                 for mode, plan in plans.items():
@@ -1105,6 +1106,42 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         expected = plan["blocs_actions_ordonnes"][0]["actions"]["taches_retenues"]
                         self.assertEqual(projected, expected)
                         self.assertEqual(projected, block["actions"]["taches_retenues"])
+                        before=deepcopy(editorial)
+                        self.assertEqual(replay(editorial,ACTIONS["review_cards"]),dict(
+                            blocs_rejoués=1,blocs_sans_identités=0,actions_natives_rejouées=len(expected)))
+                        self.assertEqual(editorial,before)
+                        for corruption in ("missing","foreign","duplicate","text","gate","original","empty","note"):
+                            broken=deepcopy(editorial)
+                            saved=broken["blocs_actions_ordonnes"][0]
+                            native_rows=[row for card in saved["lecture"] for row in card["manual_sections"]["now"]
+                                         if "native_action_ids" in row]
+                            first=native_rows[0]
+                            if corruption=="missing":
+                                first.pop("native_action_ids")
+                            elif corruption=="foreign":
+                                first["native_action_ids"]=["999:prise"]
+                            elif corruption=="duplicate":
+                                first["native_action_ids"]*=2
+                            elif corruption=="text":
+                                first["text"]="Autre action"
+                            elif corruption=="gate":
+                                saved["lecture"][0]["manual_review_only"]=False
+                            elif corruption=="original":
+                                saved["actions"]["taches_avant"].pop()
+                            elif corruption=="empty":
+                                saved["lecture"]=[]
+                            elif corruption=="note":
+                                saved["lecture"][0]["manual_sections"]["now"][0]["native_action_ids"]=["101:prise"]
+                            with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                                replay(broken,ACTIONS["review_cards"])
+                        legacy=deepcopy(editorial)
+                        for card in legacy["blocs_actions_ordonnes"][0]["lecture"]:
+                            for row in card["manual_sections"]["now"]:
+                                row.pop("native_action_ids",None)
+                        self.assertEqual(replay(legacy,ACTIONS["review_cards"]),dict(
+                            blocs_rejoués=0,blocs_sans_identités=1,actions_natives_rejouées=0))
+                        self.assertEqual(replay(fallback,ACTIONS["review_cards"]),dict(
+                            blocs_rejoués=0,blocs_sans_identités=0,actions_natives_rejouées=0))
                         self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"]
                                             and not card["hard_runtime_gates"] for card in cards))
                         self.assertIn("6 × Ressource", reading)

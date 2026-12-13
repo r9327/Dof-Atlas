@@ -73,6 +73,27 @@ def output_hashes(snapshot, receipt):
     return hashes
 
 
+def replay_action_readings(plan, project):
+    """Replay native reading identities without treating old exports as proof."""
+    report=dict(blocs_rejoués=0, blocs_sans_identités=0, actions_natives_rejouées=0)
+    for block in plan.get("blocs_actions_ordonnes", ()):
+        reading=block["lecture"]
+        if not reading:
+            raise ValueError("Lecture du bloc optimisé absente")
+        if not any("native_action_ids" in row for card in reading
+                   for row in card["manual_sections"]["now"]):
+            report["blocs_sans_identités"]+=1
+            continue
+        actions=block["actions"]
+        if Counter(actions["taches_avant"])!=Counter(actions["taches_retenues"]):
+            raise ValueError("Actions originales différentes des actions retenues")
+        if tuple(reading)!=project(actions):
+            raise ValueError("Lecture des actions natives non reproductible")
+        report["blocs_rejoués"]+=1
+        report["actions_natives_rejouées"]+=len(actions["taches_retenues"])
+    return report
+
+
 def verify(snapshot):
     started=monotonic()
     s=LOAD(snapshot/"rapport.json")
@@ -108,6 +129,7 @@ def verify(snapshot):
     early=run_path(str(ROOT/"compiler-lot-depart.py"))
     engine_class=run_path(str(ROOT/"compiler-variantes-classe.py"))
     _,with_bridge=v["G"]["prepare_profiles"](geo,plans,v["PARSE"])
+    review=run_path(str(ROOT/"optimiser-actions-quetes.py"))["review_cards"]
     for mode,plan in plans.items():
         rows=plan["etapes"]
         rank={row["quete"]:i for i,row in enumerate(rows)}
@@ -156,6 +178,7 @@ def verify(snapshot):
         results.update(liens_d_ordre_vérifiés=edges, scénarios_structurels_de_classe=scenarios,
                        lot_incarnam_astrub_wabbits=early["audit"](plan,n,geo,journal,routes),
                        variantes_affichées_en_mémoire=variants,
+                       lecture_actions_natives=replay_action_readings(plan,review),
                        entre_fiches=wcoverage, liaisons_entre_phases=interior["stats"],
                        validation_en_jeu=False)
         assert not results["obligations_identifiées_absentes"]  # Known checkpoint, not a universal SLA.

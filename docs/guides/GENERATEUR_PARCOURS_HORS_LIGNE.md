@@ -564,7 +564,14 @@ ajoutent `parcours/` (deux lectures linéaires locales). Le rapport version 2
 résume les preuves détaillées de combats, de dialogues, de remises, de PNJ et
 de déplacements : `détails_catalogue` indique leur chemin dans le catalogue
 compressé, `comptes` dénombre les collections, sans les recopier. Le bilan
-vérifie ces résumés ; les instantanés historiques restent lisibles. Les trois
+vérifie ces résumés ; les instantanés historiques restent lisibles.
+Il rejoue aussi la projection des blocs d'actions munis d'identités natives
+avec `review_cards`, compare exactement la lecture archivée et contrôle que
+les actions originales et retenues sont les mêmes. Le bilan par profil
+`lecture_actions_natives` distingue les blocs rejoués, les actions recoupées
+et les blocs sans identités (anciens exports ou preuve absente) ; ces derniers
+ne constituent pas une preuve de rejeu des identités. Ce contrôle en mémoire
+ne rejoue ni le solveur natif complet ni le serveur et ne modifie aucune sortie. Les trois
 formats de parcours ont des consommateurs distincts (audit, lecteur,
 lecture linéaire) et restent conservés. Les références aux guides spécialisés
 sont indexées une seule fois pour les deux sélections finales ; les trajets
