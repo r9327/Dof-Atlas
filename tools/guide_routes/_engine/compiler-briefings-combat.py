@@ -137,14 +137,18 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
     if entrance!=dungeon["entranceMapId"]:
         return None
     exterior=any(v["carte_de_prise"]!=entrance for v in others)
+    early=exterior or any(v.get("préparatifs_sur_prise") for v in members)
+    if early and len(members)!=2:
+        return None
     if exterior:
-        if len(members)!=2:
-            return None
         path=PAIRS["pickup_path"](left["carte_de_prise"],right["carte_de_prise"],
                                   entrance,cardinal_route,catalog["by_map"])
         if path is None or proposal.get("trajet_de_prise")!=path:
             return None
-        # The archived path is valid only for these exact launch anchors.
+    elif proposal.get("trajet_de_prise"):
+        return None
+    if early:
+        # Early instructions must refer to the exact native launch anchors.
         for e in members:
             q,mid=e["quête"],e["carte_de_prise"]
             start=native["quests"][q].get("startPosition") or []
@@ -155,27 +159,31 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
                     or [loc.get("posX"),loc.get("posY")]!=e["position"]
                     or cards[q]["nom"]!=e["titre"]):
                 return None
-    elif proposal.get("trajet_de_prise"):
-        return None
-    # The pair compiler already proves dialogues/discoveries at the entrance.
-    # Replay those exact objectives, not arbitrary preparation or other maps.
+    # Replay the same preparation rule as the pair compiler.
     records = compiled["objectifs_expliqués"]
     preparations = []
+    at_pickup = defaultdict(list)
+    exterior_preparations = []
     posts = []
     for e in members:
         q, cid = e["quête"], e["objectif_partagé"]
         ids = _journal(compiled, q)
         pos = ids.index(cid)
-        prior = [records.get(oid, {}) for oid in ids[:pos]]
-        if (e["avant"] != [w.get("titre") for w in prior]
-                or any(w.get("genre") not in {"dialogue", "discover"}
-                       or w.get("carte") != proposal["carte_entrée"]
-                       or not isinstance(w.get("titre"), str) or not w["titre"].strip()
-                       for w in prior)):
+        prior=PAIRS["preparation_anchors"](records,ids[:pos],e["carte_de_prise"],entrance,
+                                          catalog["by_map"])
+        if prior is None or e["avant"]!=[w["action"] for w in prior]:
             return None
-        preparations.extend(_if_goal(w["titre"], e["titre"],
-                                      "fais-le à l’entrée.")
-                            for w in prior)
+        outside=[w for w in prior if w["carte"]!=entrance]
+        if e.get("préparatifs_sur_prise")!=(prior if outside else None):
+            return None
+        for w in prior:
+            mid=w["carte"]
+            if mid==entrance:
+                preparations.append(_if_goal(w["action"],e["titre"],"fais-le à l’entrée."))
+            else:
+                at_pickup[q].append(_if_goal(w["action"],e["titre"],
+                                            f"fais-le sur la carte {mid} avant de partir."))
+                exterior_preparations.append(w|{"quête":q})
         # Read only the first actual objective after the fight.
         tail = ids[pos+1:pos+2]
         if not tail:
@@ -203,13 +211,16 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
     paid = " Abonnement requis." if any(v["abonnement"] for v in members) else ""
     prep = (f"Si ses prérequis sont remplis, prends aussi « {right['titre']} » auprès de {right['pnj']} "
             f"[{x}, {y}]. Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid}")
-    if exterior:
+    if early:
         at=0  # Warn before the first quest's trip, never at the already reached entrance.
+    if exterior:
         prep=(f"Après avoir pris « {left['titre']} », si ses prérequis sont remplis, prends aussi "
               f"« {right['titre']} » auprès de {right['pnj']} [{x}, {y}] "
               f"(carte {right['carte_de_prise']}) avant de rejoindre le donjon. "
               f"Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid} "
               "Si cette prise n’est pas possible, conserve le parcours prévu.")
+    elif early:
+        prep="Puis rejoins l’entrée. "+prep+" Sinon conserve le parcours prévu."
     targets = [dict(quête=q, objectif=e["objectif_partagé"],
                     action=records[e["objectif_partagé"]]["titre"], titre=e["titre"])
                for q,e in zip(qs, members, strict=True)]
@@ -226,7 +237,8 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
                 "Après le combat, vérifie chaque objectif ; complète séparément ceux qui restent.")
     after = [_finish(e, t["titre"]) for e,t in zip(posts,targets,strict=True)]
     label = native["monsters"][ref[2]]["nom"]
-    line = _phase_line(label,[("Avant",[prep, *preparations]), ("Combat",[combat]), ("Après",after)])
+    before=[*at_pickup[qs[0]],prep,*at_pickup[qs[1]],*preparations]
+    line = _phase_line(label,[("Avant",before), ("Combat",[combat]), ("Après",after)])
     later_line = (f"Passage de combat · {label} — Ne passe à la suite de « {right['titre']} » "
                   "que si le journal confirme le combat déjà validé pour cette quête.")
     result=dict(fiche=qs[0], ancre=at, lieu=list(ref), objectifs_de_combat=targets,
@@ -235,6 +247,8 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
                 indication_de_suite=later_line, état_du_personnage_non_vérifié=True)
     if exterior:
         result["trajet_de_prise"]=list(path)
+    if exterior_preparations:
+        result["préparatifs_sur_prise"]=exterior_preparations
     if len(members)==3:
         result["suites"]=[dict(fiche=q,pnj=npc,indication=(
             f"Passage de combat · {label} — Ne passe à la suite de « {v['titre']} » "

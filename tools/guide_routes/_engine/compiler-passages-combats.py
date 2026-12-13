@@ -68,6 +68,7 @@ def group_dungeon_pairs(pairs):
             ordered = sorted(members.values(), key=lambda e: (e['prise'], e['quête']))
             if (not consistent or len(ordered) != 3 or len({e['quête'] for e in ordered}) != 3
                     or any(e['carte_de_prise'] != first['carte_entrée'] for e in ordered[1:])
+                    or any(e.get('préparatifs_sur_prise') for e in ordered)
                     or any(e['prérequis'] and set(e['prérequis']) & {v['quête'] for v in ordered} for e in ordered)):
                 continue
             triples.append(first | dict(quêtes=ordered,
@@ -166,6 +167,28 @@ def pickup_path(first, later, entrance, cardinal_route=None, interiors=()):
     return joined
 
 
+def preparation_anchors(records, ids, pickup, entrance, interiors=()):
+    """Only the pickup map followed by the entrance, never another visit."""
+    anchors=[]
+    seen=set()
+    reached_entrance=pickup==entrance
+    for oid in ids:
+        row=records.get(oid,{})
+        mid,title=row.get("carte"),row.get("titre")
+        if (type(oid) is not int or oid<=0 or oid in seen
+                or type(mid) is not int or mid<=0
+                or row.get("genre") not in {"dialogue","discover"}
+                or not isinstance(title,str) or not title.strip()):
+            return None
+        if mid==entrance:
+            reached_entrance=True
+        elif reached_entrance or mid!=pickup or mid in interiors:
+            return None
+        seen.add(oid)
+        anchors.append(dict(objectif=oid,carte=mid,genre=row["genre"],action=title))
+    return anchors
+
+
 def build(native, baseline, compiled, candidates, profile, array, fr, *, cardinal_route=None):
     rows=profile["etapes"]
     rank={r["quete"]:i+1 for i,r in enumerate(rows)}
@@ -259,23 +282,28 @@ def build(native, baseline, compiled, candidates, profile, array, fr, *, cardina
                 break
             head=ids.index(oid)
             found=compiled["objectifs_expliqués"]
-            if any((e:=found.get(prior,{})).get("genre") not in {"dialogue","discover"}
-                   or e.get("carte")!=entrance for prior in ids[:head]):
+            preparations=preparation_anchors(found,ids[:head],mid,entrance,interiors)
+            if preparations is None:
                 category="une action préalable demande une autre visite"
                 break
             old_steps=array(base,"stepIds")
             old_ids=[o for step in old_steps for o in array(baseline["quest_steps"].get(step,{}),"objectiveIds")]
-            if (old_ids!=ids or any(native["questobjectives"].get(i)!=baseline["quest_objectives"].get(i)
+            if (old_ids!=ids or any(not native["questobjectives"].get(i)
+                                  or native["questobjectives"][i].get("id")!=i
+                                  or native["questobjectives"][i]!=baseline["quest_objectives"].get(i)
                                   or i not in found for i in ids)):
                 category="ordre des objectifs non recoupé entre versions"
                 break
-            evidence.append(dict(quête=q,titre=cards[q]["nom"],prise=rank[q],
+            member=dict(quête=q,titre=cards[q]["nom"],prise=rank[q],
                                  carte_de_prise=mid,position=coords(mid),pnj=who,pnj_de_prise=npc,
                                  lancement_minimum=minimum,abonnement=paid,prérequis=sorted(parents),
                                  objectif_partagé=oid,
-                                 avant=[found[x]["titre"] for x in ids[:head]],
+                                 avant=[x["action"] for x in preparations],
                                  après=[dict(objectif=x,carte=found[x]["carte"],action=found[x]["titre"])
-                                        for x in ids[head+1:]]))
+                                        for x in ids[head+1:]])
+            if any(x["carte"]!=entrance for x in preparations):
+                member["préparatifs_sur_prise"]=preparations
+            evidence.append(member)
         if category:
             blocked[category]+=1
             continue
@@ -305,8 +333,8 @@ def render(profile,proposals):
     """Visible preview, never remove a base objective or imply game validation."""
     cards={r["quete"]:r for r in profile["etapes"]}
     for p in proposals:
-        if p.get("trajet_de_prise"):
-            raise ValueError("Prise extérieure hors rendu historique")
+        if p.get("trajet_de_prise") or any(e.get("préparatifs_sur_prise") for e in p["quêtes"]):
+            raise ValueError("Prise ou préparation extérieure hors rendu historique")
         first,*others=p["quêtes"]
         later=others[0]
         x,y=p["position_entrée"]

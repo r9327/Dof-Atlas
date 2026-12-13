@@ -269,8 +269,10 @@ Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
   `compiler-passages-combats.py::build` accepte désormais une seconde prise
   hors entrée si elle partage exactement la carte de départ ou se situe
   sur un trajet cardinal recoupé sans allongement dans le sous-graphe connu.
-  `compiler-briefings-combat.py::_paired` exige encore les préparatifs
-  recoupés à l'entrée et un retour de combat identifié dans le donjon.
+  `compiler-briefings-combat.py::_paired` exige encore un retour de combat
+  identifié dans le donjon ; les préparatifs de dialogue/découverte sur
+  la carte exacte de prise sont également admissibles pour une paire,
+  avant ceux de l'entrée et sans retour vers la carte de prise.
   Le cas Wa Wobot réel n'est donc pas déclaré couvert par ce mécanisme. Vérifier la présence
   de 1431 dans chaque profil, ses conditions, les objets équipés,
   l'activation des deux objectifs avant un même combat et les deux
@@ -538,8 +540,15 @@ Le rappel est placé avant le déplacement de la première fiche, indique la
 carte exacte de la seconde prise et conserve le parcours original de secours.
 La preuve `trajet_de_prise` est rejouée avec le graphe archivé ; une prise
 sur la même carte ne prétend pas prouver la liaison jusqu'au donjon.
-Les triples restent limités aux prises suivantes à l'entrée. Aucun accès
-serveur, gain global ou temps économisé n'est déduit.
+Pour une paire, les dialogues et découvertes antérieurs au combat peuvent
+aussi se trouver sur la carte exacte de prise de chaque quête. La suite
+native doit rester carte de prise puis entrée ; une troisième carte, un
+retour en arrière, une carte intérieure ou un objet/équipement non simulé
+restent exclus. Le briefing annonce le préparatif de la première quête
+avant la seconde prise, puis les préparatifs de l'entrée. Le champ
+`préparatifs_sur_prise` conserve les identités, genres d'objectifs et cartes exactes
+pour le rejeu. Les triples gardent leurs préparatifs et prises suivantes
+à l'entrée. Aucun accès serveur, gain global ou temps économisé n'est déduit.
 Le rejeu des nouveaux exports conserve les fiches originales et réexamine
 toutes les alternatives du catalogue, comme à la génération, au lieu de
 réutiliser uniquement la présélection. Le retrait des anciens rappels de

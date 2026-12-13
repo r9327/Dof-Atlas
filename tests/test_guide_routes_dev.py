@@ -2363,6 +2363,102 @@ class DungeonGroupTests(unittest.TestCase):
         self.assertEqual(DUNGEON["pickup_path"](11,21,21),[])
 
 
+    def test_shared_dungeon_preparations_on_pickup_maps_follow_native_order(self):
+        from copy import deepcopy
+
+        plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+        plan["etapes"]=plan["etapes"][:2]
+        candidates=candidates[:1]
+        for mid,x in ((11,0),(12,1),(21,2)):
+            native["mapsinformation"][mid]=dict(posX=x,posY=0,worldMap=1,subAreaId=5)
+        for q,mid in ((1,11),(2,12)):
+            for table in (native,baseline):
+                table["quests"][q]["startPosition"][0]["mapId"]=mid
+            oid=300+q
+            native["queststeps"][q+10]["objectiveIds"].insert(0,oid)
+            baseline["quest_steps"][q+10]["objectiveIds"].insert(0,oid)
+            native["questobjectives"][oid]=dict(id=oid,stepId=q+10)
+            baseline["quest_objectives"][oid]=deepcopy(native["questobjectives"][oid])
+            compiled["quêtes"][q]["objectifs"].insert(0,oid)
+            compiled["objectifs_expliqués"][oid]=dict(genre="dialogue",carte=mid,titre=f"Préparation {q}")
+        route=run_path(str(ENGINE/"indexer-sorties-cartes.py"))["route"]
+        links={11:[dict(destination=12)],12:[dict(destination=11),dict(destination=21)],
+               21:[dict(destination=12)]}
+        walk=lambda a,b:route(links,a,b)
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        def build(graph=walk):
+            return DUNGEON["build"](native,baseline,compiled,candidates,plan,
+                                   lambda r,k:r.get(k) or [],fr,cardinal_route=graph)
+        def project(options,source=compiled,graph=walk):
+            return brief["project"](plan,native,source,{"faits":{}},{"rappels":{}},options,
+                                    cardinal_route=graph)
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            before=deepcopy((plan,native,baseline,compiled))
+            result=build()
+            proposal,=result["plans"]
+            self.assertEqual(proposal["trajet_de_prise"],[11,12,21])
+            self.assertEqual([v["préparatifs_sur_prise"] for v in proposal["quêtes"]],
+                [[dict(objectif=301,carte=11,genre="dialogue",action="Préparation 1")],
+                 [dict(objectif=302,carte=12,genre="dialogue",action="Préparation 2")]])
+            rows,proof,*_=project(result["alternatives"])
+            shared,=proof["passages"]
+            line=shared["indication"]
+            self.assertEqual(shared["ancre"],0)
+            self.assertLess(line.index("Préparation 1"),line.index("prends aussi"))
+            self.assertLess(line.index("prends aussi"),line.index("Préparation 2"))
+            self.assertLess(line.index("Préparation 2"),line.index("Combat :"))
+            self.assertIn("fais-le sur la carte 11 avant de partir",line)
+            self.assertIn("fais-le sur la carte 12 avant de partir",line)
+            self.assertEqual([v["objectif"] for v in shared["préparatifs_sur_prise"]],[301,302])
+            self.assertTrue(shared["état_du_personnage_non_vérifié"])
+            self.assertLessEqual(len(line),1000)
+            for original,row in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(row["actions_locales"][1:],original["actions_locales"])
+                self.assertEqual(row["succes_donjons"][0]["avant"],2)
+            again,*_=brief["project"]({**plan,"etapes":rows},native,compiled,
+                    {"faits":{}},{"rappels":{}},result["alternatives"],cardinal_route=walk)
+            self.assertEqual(again,rows)
+            for field,value in (("carte",21),("genre","item"),("genre","discover"),("titre","Autre")):
+                drifted=deepcopy(compiled)
+                drifted["objectifs_expliqués"][301][field]=value
+                self.assertEqual(project([proposal],drifted)[1]["passages"],[])
+            forged=deepcopy(proposal)
+            del forged["quêtes"][0]["préparatifs_sur_prise"]
+            self.assertEqual(project([forged])[1]["passages"],[])
+            self.assertEqual((plan,native,baseline,compiled),before)
+            # If the second launch is at the entrance, still warn at departure
+            # about the first quest's exact preparation, without a new route claim.
+            for table in (native,baseline):
+                table["quests"][2]["startPosition"][0]["mapId"]=21
+            compiled["objectifs_expliqués"][302]["carte"]=21
+            near,=build(None)["plans"]
+            self.assertNotIn("trajet_de_prise",near)
+            _,proof,*_=project([near],graph=None)
+            shared,=proof["passages"]
+            self.assertEqual(shared["ancre"],0)
+            self.assertIn("Puis rejoins l’entrée",shared["indication"])
+            self.assertIn("fais-le à l’entrée",shared["indication"])
+            with self.assertRaises(ValueError):
+                DUNGEON["render"](deepcopy(plan),[near])
+            for table in (native,baseline):
+                table["quests"][2]["startPosition"][0]["mapId"]=12
+            compiled["objectifs_expliqués"][302]["carte"]=12
+        anchors=DUNGEON["preparation_anchors"]
+        records={1:dict(genre="dialogue",carte=11,titre="Départ"),
+                 2:dict(genre="discover",carte=21,titre="Entrée"),
+                 3:dict(genre="dialogue",carte=12,titre="Autre carte")}
+        self.assertEqual([r["objectif"] for r in anchors(records,[1,2],11,21)],[1,2])
+        self.assertIsNone(anchors(records,[2,1],11,21))
+        self.assertIsNone(anchors(records,[1,3],11,21))
+        self.assertIsNone(anchors(records,[1],11,21,{11}))
+        self.assertIsNone(anchors(records,[1,1],11,21))
+        self.assertIsNone(anchors(records,[True],11,21))
+        # Two missing native rows must never compare as matching evidence.
+        native["questobjectives"].pop(301)
+        baseline["quest_objectives"].pop(301)
+        self.assertEqual(build()["plans"],[])
+
     def test_pickup_path_checks_shortest_documented_route_on_all_four_map_graphs(self):
         from itertools import combinations, permutations
 
