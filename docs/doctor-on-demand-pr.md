@@ -161,6 +161,33 @@ toujours dans le checkout exact du candidat, sans jeton. Le routeur de lot :
   de base. Le classement `FULL_REQUIRED`, les contrôles de fusion et Phase
   Certification ne sont jamais modifiés, allégés ni remplacés.
 
+### Propriétaires des sources du générateur hors ligne (#389, #458)
+
+Le lot #461 étend le registre `DIRECT_OWNERS` du sélecteur de confiance
+aux seuls fichiers suivants, couverts directement par
+`tests.test_guide_routes_dev` sur le checkout candidat :
+
+| Source dans `tools/guide_routes/_engine/` | Contrat exercé par le module |
+| --- | --- |
+| `compiler-bilan-parcours.py` | Compteurs, références compactes et conservation des preuves |
+| `generer-guides-atlas.py` | Publication atomique, trois formats, rendu et choix des stratégies |
+| `indexer-sorties-cartes.py` | Import vérifié de l'index et absence de trajets provisoires |
+| `optimiser-actions-quetes.py` | Ordre, dépendances, stocks, objectifs et revisites |
+| `optimiser-ordre-quetes.py` | Solveur exact, coûts et départages |
+| `optimiser-segments-cartes.py` | Fenêtres cardinales, chemins inconnus et dépendances |
+| `optimiser.py` | Ordre de référence et renvois spécialisés |
+| `rush-rentable.py` | Récompenses communes et conditions d'éligibilité |
+| `verifier-bilan-parcours.py` | Rejeu des variantes de classe et corruption des preuves |
+
+Aucun wildcard, ni admission de `verifier-passages-atlas-ensembles.py`
+sans test direct examiné. Le module de test appartient au candidat : s'il est
+absent ou symbolique, le chemin reste non couvert (`REVIEW`), et un autre
+exécutable inconnu reste `BLOCKED`. Plusieurs chemins avec le même
+propriétaire ne lancent le module qu'une fois. L'ajout au registre ne devient
+opérant pour les autres PR qu'après intégration revue sur `main`.
+Le diagnostic de ces contrats synthétiques ne certifie ni la reconstruction
+des deux guides depuis le client natif ni les scénarios réels Windows/DOFUS.
+
 Un `PASS` de tests de lot n'est **ni** une validation de l'interface en jeu,
 **ni** une preuve de fonctionnement des comptes DOFUS Unity, ni une
 certification complète. Pour valider les clients 1/2/4/6/8 sur un vrai PC,
