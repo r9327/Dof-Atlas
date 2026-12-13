@@ -929,6 +929,66 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
 
         return plan, data, baseline, geo, fr, graph, walk, lambda q: list(source)
 
+    def test_action_summary_and_cardinal_replay_reject_inconsistent_measures(self):
+        from copy import deepcopy
+        import json
+
+        args=self.fixture()
+        plan,data,_,_,fr,graph=args[:6]
+        native=self.native_catalogue(data,fr)
+        paths=run_path(str(ENGINE/"indexer-sorties-cartes.py"))["paths"]
+        links={a:[dict(destination=b) for b in targets] for a,targets in graph.items()}
+        leg=ACTIONS["cardinal_legs"](native,links,paths)
+        audit=run_path(str(ENGINE/"verifier-bilan-parcours.py"))
+        names=audit["native_action_names"](native)
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            for measured in (True,False):
+                a=list(args)
+                if not measured:
+                    a[5]={mid:[] for mid in graph}
+                result=ACTIONS["automatic_dialogue_blocks"](*a)
+                block,=result["blocs"]
+                report={k:v for k,v in result.items() if k!="blocs"}
+                current={**plan,"blocs_actions_ordonnes":[block]}
+                archived=json.loads(json.dumps(current,ensure_ascii=False))
+                saved=json.loads(json.dumps(report,ensure_ascii=False))
+                walk=leg if measured else ACTIONS["cardinal_legs"](native,{},paths)
+                before=deepcopy((archived,saved,native))
+                audit["verify_action_summary"](archived,saved,ACTIONS)
+                b=archived["blocs_actions_ordonnes"][0]
+                audit["replay_native_block"](archived,b,native,ACTIONS,names,walking_leg=walk)
+                self.assertEqual(saved["gain_cardinal_minimum"],4 if measured else None)
+                for field in ACTIONS["block_totals"]([block]):
+                    bad=deepcopy(saved)
+                    bad[field]=99 if bad[field]!=99 else 100
+                    with self.subTest(mode=mode,measured=measured,field=field),self.assertRaises(ValueError):
+                        audit["verify_action_summary"](archived,bad,ACTIONS)
+                for corruption in ("retained","state","actions","source","bool"):
+                    bad=deepcopy(saved)
+                    coverage=bad["diagnostic_couverture"]
+                    if corruption=="retained":
+                        coverage["fiches_retenues"]=0
+                    elif corruption=="state":
+                        coverage["par_quête"]["101"]["état"]="gain_non_retenu"
+                    elif corruption=="actions":
+                        coverage["par_quête"]["101"]["actions"]=3
+                    elif corruption=="source":
+                        coverage["par_quête"]["101"]["source"]="éditorial_recoupé"
+                    else:
+                        coverage["validation_en_jeu"]=0
+                    with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                        audit["verify_action_summary"](archived,bad,ACTIONS)
+                for field in ("ancien_minimum_cardinal","ancien_chemin_documenté","nouveau_chemin_documenté","comparaison"):
+                    bad=deepcopy(b)
+                    if field=="comparaison":
+                        bad["actions"]["comparaison_cardinale"]["retenue"]=[0,0]
+                    else:
+                        bad[field]=0
+                    with self.subTest(field=field),self.assertRaises(ValueError):
+                        audit["replay_native_block"](archived,bad,native,ACTIONS,names,walking_leg=walk)
+                self.assertEqual((archived,saved,native),before)
+
     def test_action_coverage_tracks_every_card_and_first_rejection(self):
         from copy import deepcopy
 

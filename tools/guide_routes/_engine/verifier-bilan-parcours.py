@@ -87,7 +87,7 @@ def native_action_names(native):
     return names
 
 
-def replay_native_block(plan, block, native, engine, names):
+def replay_native_block(plan, block, native, engine, names, *, walking_leg=None):
     """Compile the native chain again; replay the retained sequence, not the search."""
     record=block["actions"]
     original,evidence=engine["compile_actions"](plan,block["quêtes"],native,names)
@@ -151,6 +151,54 @@ def replay_native_block(plan, block, native, engine, names):
             or record["passages_retenus"]!=after["total"]-1
             or record["actions"]!=len(original)):
         raise ValueError("Mesure des revisites natives non reproductible")
+    if walking_leg is not None:
+        old,new=(engine["cardinal_measure"](seq,origin,border,walking_leg) for seq in (original,chosen))
+        measures=dict(avant=old,retenue=new)
+        fields=dict(ancien_minimum_cardinal=old[0] if old is not None else None,
+                    ancien_chemin_documenté=old[1] if old is not None else None,
+                    nouveau_chemin_documenté=new[1] if new is not None else None)
+        if (normalized(record["comparaison_cardinale"])!=normalized(measures)
+                or any(type(block[k]) is not type(v) or block[k]!=v for k,v in fields.items())):
+            raise ValueError("Mesure cardinale native non reproductible")
+
+
+def verify_action_summary(plan, report, engine):
+    """Replay selected totals and check the recorded search partition, not search again."""
+    blocks=plan.get("blocs_actions_ordonnes",())
+    totals=engine["block_totals"](blocks)
+    if (any(k not in report or type(report[k]) is not type(v) or report[k]!=v for k,v in totals.items())
+            or report.get("critère_optimisation")!="revisites_cartes_actions"
+            or report.get("lecteur_modifié") is not False or report.get("temps_mesuré") is not False):
+        raise ValueError("Compteurs de blocs d'actions incohérents")
+    coverage=report["diagnostic_couverture"]
+    states=("retenue","gain_non_retenu","simulée_sans_gain","simulation_non_aboutie","admissible_non_explorée")
+    stages=[set() for _ in states]
+    diagnostics={}
+    for key,entry in coverage["par_quête"].items():
+        q=int(key)
+        if str(q)!=str(key) or q<=0 or q in diagnostics:
+            raise ValueError("Identité de couverture invalide")
+        state=entry["état"]
+        diagnostics[q]=dict(entry)
+        if state=="non_admissible":
+            continue
+        if (state not in states or type(entry.get("actions")) is not int or entry["actions"]<2
+                or entry.get("source") not in {"journal","éditorial_recoupé"}):
+            raise ValueError("État de couverture non reconnu")
+        diagnostics[q]["état"]="admissible"
+        for i in range(states.index(state),len(states)):
+            stages[i].add(q)
+    for block in blocks:
+        counts=Counter(int(ident.split(":",1)[0]) for ident in block["actions"]["taches_avant"])
+        for q in block["quêtes"]:
+            row=diagnostics.get(q,{})
+            source=block["sources_recoupées"].get(str(q),block["sources_recoupées"].get(q,{}))
+            if (q not in stages[0] or counts[q]!=row.get("actions") or row.get("source")!=source.get("mode")):
+                raise ValueError("Couverture retenue différente des actions du bloc")
+    expected=engine["action_coverage"](plan["etapes"],diagnostics,stages[3],stages[2],stages[1],blocks)
+    canonical=lambda value:json.dumps(json.loads(json.dumps(value)),sort_keys=True)
+    if canonical(expected)!=canonical(coverage):
+        raise ValueError("Partition de couverture des actions incohérente")
 
 
 def replay_action_readings(plan, project, *, strict=False, native_replay=None):
@@ -203,7 +251,7 @@ def replay_action_readings(plan, project, *, strict=False, native_replay=None):
     return report
 
 
-def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, native=None, action_engine=None):
+def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, native=None, action_engine=None, walking_leg=None):
     """Bind the two current reading formats to their editorial source."""
     strict="lecture_actions_natives" in receipt
     expected=receipt.get("lecture_actions_natives")
@@ -215,7 +263,8 @@ def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, 
         if action_engine is None:
             raise ValueError("Compilateur natif absent du rejeu")
         names=native_action_names(native)
-        native_replay=lambda plan,block:replay_native_block(plan,block,native,action_engine,names)
+        native_replay=lambda plan,block:replay_native_block(plan,block,native,action_engine,names,
+                                                          walking_leg=walking_leg)
     reports={}
     for mode,plan in plans.items():
         report=replay_action_readings(plan,project,strict=strict,native_replay=native_replay)
@@ -244,8 +293,14 @@ def verify(snapshot):
     action_engine=run_path(str(ROOT/"optimiser-actions-quetes.py"))
     render=(run_path(str(ROOT/"generer-guides-atlas.py"))["route_markdown"]
             if "lecture_actions_natives" in s else None)
+    linker=run_path(str(ROOT/"indexer-sorties-cartes.py"))
+    routes=ids(d.get("déplacements_client",{}).get("sorties",{}))
+    leg=action_engine["cardinal_legs"](n,routes,linker["paths"])
     readings=verify_action_exports(snapshot,s,plans,action_engine["review_cards"],render,v["VIEW"],
-                                  native=n,action_engine=action_engine)
+                                  native=n,action_engine=action_engine,walking_leg=leg)
+    if "lecture_actions_natives" in s:
+        for mode,plan in plans.items():
+            verify_action_summary(plan,s["profils"][mode]["ordre_actions_individuelles"],action_engine)
     official=run_path(str(ROOT/"compiler-progressions-dofus.py"))
     order=run_path(str(ROOT/"ordonner-conditions.py"))
     extract=run_path(str(ROOT/"extraire-recompenses-parcours.py"))
@@ -266,8 +321,6 @@ def verify(snapshot):
                     for token in b if re.fullmatch(r"PG=\d+",token)})
     assert len(classes)==20 and 21 in classes
     geo_analyzer=run_path(str(ROOT/"compiler-connaissance-parcours.py"))
-    linker=run_path(str(ROOT/"indexer-sorties-cartes.py"))
-    routes=ids(d["déplacements_client"]["sorties"])
     geo_analyze=geo_analyzer["create_analyzer"](n,routes,linker["paths"])
     exits={a:{b["destination"] for b in edges} for a,edges in routes.items()}
     early=run_path(str(ROOT/"compiler-lot-depart.py"))

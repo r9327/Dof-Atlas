@@ -607,6 +607,12 @@ les prises, identités, types, paramètres, cartes et quantités, puis rejoue
 les conditions de lancement, les stocks à réunir, les consommations,
 les objectifs de combat commun et les revisites mesurées. Les dialogues
 d'une même étape conservent la chronologie éditoriale recoupée.
+Les distances documentées sont recalculées sur le graphe archivé avec le
+même calcul borné que lors de la génération. Une liaison inconnue reste
+inconnue, jamais zéro. Les totaux des blocs retenus sont calculés par la
+même fonction à la génération et au rejeu ; la partition de couverture
+enregistrée doit être cohérente avec les fiches et les actions retenues.
+Ce contrôle ne répète pas la recherche des fenêtres non sélectionnées.
 Il compare aussi les deux formats publiés (aperçu original et Markdown) à
 leur projection canonique depuis les fiches éditoriales. Les anciens reçus
 restent inspectables ; une empreinte seule ne démontre pas ce recoupement.

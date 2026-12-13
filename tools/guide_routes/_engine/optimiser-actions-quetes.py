@@ -6,6 +6,7 @@ from hashlib import sha1
 from pathlib import Path
 import re
 import runpy
+from functools import lru_cache
 
 from app.core.doduda_rows import array_rows
 from app.modules.encyclopedia.services.adventure_route_engine import (
@@ -1053,6 +1054,48 @@ def action_coverage(rows, diagnostics, attempted, simulated, improved, blocks):
                 par_quête=by_quest,validation_en_jeu=False)
 
 
+def cardinal_legs(data, links, walk):
+    """One bounded, documented distance calculation for generation and replay."""
+    @lru_cache(maxsize=128)
+    def distances(mid):
+        found = {mid: 0}
+        for dest, parent in walk(links, mid).items():
+            if parent is not None:
+                found[dest] = found[parent] + 1
+        return found
+
+    @lru_cache(maxsize=4096)
+    def leg(a, b):
+        start, end = (ENGINE["place"](data["mapsinformation"], m) for m in (a, b))
+        bound = ENGINE["cost"](start, end)
+        if bound is None:
+            return None
+        actual = 0 if a == b else distances(a).get(b)
+        return (bound, actual) if actual is not None and actual >= bound else None
+
+    return leg
+
+
+def block_totals(blocks):
+    """Count only selected blocks; never turn unknown legs into zero."""
+    comparable=all(b["ancien_minimum_cardinal"] is not None and b["nouveau_chemin_documenté"] is not None for b in blocks)
+    return dict(visites_avant=sum(b["actions"]["visites"]["avant"]["total"] for b in blocks),
+                visites_retenues=sum(b["actions"]["visites"]["retenues"]["total"] for b in blocks),
+                revisites_évitées=sum(b["revisites_évitées"] for b in blocks),
+                blocs_larges_retenus=sum(len(b["quêtes"])>EXACT_ACTION_CHAINS for b in blocks),
+                taille_maximum_bloc_retenu=max((len(b["quêtes"]) for b in blocks),default=0),
+                fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
+                fiches_éditoriales_recoupées=sum(f["mode"]=="éditorial_recoupé" for b in blocks for f in b["sources_recoupées"].values()),
+                fiches_avec_préparatifs_recoupés=sum(bool(f["préparatifs"]) for b in blocks for f in b["sources_recoupées"].values()),
+                actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
+                gain_cardinal_minimum=(sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks)
+                                       if comparable else None),
+                gain_cardinal_documenté=(sum(b["ancien_chemin_documenté"] - b["nouveau_chemin_documenté"] for b in blocks)
+                                         if comparable else None),
+                combats_mutualisables=sum(len(b["actions"]["combats_mutualisables"]) for b in blocks),
+                blocs_avec_stock_à_préparer=sum(bool(b["actions"]["inventaire"]["stock_initial"]) for b in blocks))
+
+
 def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                               journal_lines, *, maximum=MAX_ACTION_CHAINS):
     """Produce disjoint, guarded action itineraries using the existing planner.
@@ -1061,8 +1104,6 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
     and exterior combat journals. It neither changes quest-card order nor
     assumes player progress, stock ownership or a successful combat.
     """
-    from functools import lru_cache
-
     if type(maximum) is not int or not 2 <= maximum <= MAX_ACTION_CHAINS:
         raise ValueError("Fenêtre d’actions hors limites (2–24)")
     rows = plan["etapes"]
@@ -1229,22 +1270,7 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
         diagnostics[q]=dict(état="admissible",actions=len(mids),source=context["mode"])
         return parents, gate, set(mids), places[0].world, floor, tuple(mids), context
 
-    @lru_cache(maxsize=128)
-    def distances(mid):
-        found = {mid: 0}
-        for dest, parent in walk(links, mid).items():
-            if parent is not None:
-                found[dest] = found[parent] + 1
-        return found
-
-    @lru_cache(maxsize=4096)
-    def leg(a, b):
-        start, end = (ENGINE["place"](data["mapsinformation"], m) for m in (a, b))
-        bound = ENGINE["cost"](start, end)
-        if bound is None:
-            return None
-        actual = 0 if a == b else distances(a).get(b)
-        return (bound, actual) if actual is not None and actual >= bound else None
+    leg = cardinal_legs(data, links, walk)
 
     candidates = [eligible(card) for card in rows]
     all_options=[[] for _ in rows]
@@ -1320,30 +1346,14 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                             actions=result, lecture=list(review_cards(result)), accès_serveur_non_vérifié=True)
             options.append((gain, size, proposal))
     blocks=select_disjoint_blocks(all_options)
-    comparable=all(b["ancien_minimum_cardinal"] is not None and b["nouveau_chemin_documenté"] is not None for b in blocks)
     return dict(blocs=blocks, limites=dict(limits),
                 diagnostic_couverture=action_coverage(rows,diagnostics,attempted,simulated,improved,blocks),
                 critère_optimisation="revisites_cartes_actions",
-                visites_avant=sum(b["actions"]["visites"]["avant"]["total"] for b in blocks),
-                visites_retenues=sum(b["actions"]["visites"]["retenues"]["total"] for b in blocks),
-                revisites_évitées=sum(b["revisites_évitées"] for b in blocks),
                 taille_maximum_fenêtre=maximum,
                 actions_maximum_par_quête=MAX_CHAIN_ACTIONS,
                 actions_maximum_par_bloc=MAX_BLOCK_ACTIONS,
                 budget_fenêtres_larges=MAX_WIDE_WINDOWS,
-                blocs_larges_retenus=sum(len(b["quêtes"])>EXACT_ACTION_CHAINS for b in blocks),
-                taille_maximum_bloc_retenu=max((len(b["quêtes"]) for b in blocks),default=0),
-                fiches_couvertes=sum(len(b["quêtes"]) for b in blocks),
-                fiches_éditoriales_recoupées=sum(f["mode"]=="éditorial_recoupé" for b in blocks for f in b["sources_recoupées"].values()),
-                fiches_avec_préparatifs_recoupés=sum(bool(f["préparatifs"]) for b in blocks for f in b["sources_recoupées"].values()),
-                actions_ordonnées=sum(b["actions"]["actions"] for b in blocks),
-                gain_cardinal_minimum=(sum(b["ancien_minimum_cardinal"] - b["nouveau_chemin_documenté"] for b in blocks)
-                                       if comparable else None),
-                gain_cardinal_documenté=(sum(b["ancien_chemin_documenté"] - b["nouveau_chemin_documenté"] for b in blocks)
-                                         if comparable else None),
-                combats_mutualisables=sum(len(b["actions"]["combats_mutualisables"]) for b in blocks),
-                blocs_avec_stock_à_préparer=sum(bool(b["actions"]["inventaire"]["stock_initial"]) for b in blocks),
-                lecteur_modifié=False, temps_mesuré=False)
+                lecteur_modifié=False, temps_mesuré=False, **block_totals(blocks))
 
 
 def main():
