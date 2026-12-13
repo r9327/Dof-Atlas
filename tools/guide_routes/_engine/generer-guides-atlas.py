@@ -869,6 +869,12 @@ def build(atlas, stable, level=1, *, comparer=None):
         plan["blocs_actions_ordonnes"] = local_blocks["blocs"]
         receipt["profils"][mode]["ordre_actions_individuelles"] = {
             k:v for k,v in local_blocks.items() if k != "blocs"}
+    # Audit the final order, after every permutation and conditional block.
+    progression={mode:cover["progression_audit"](plan,knowledge["tables"],
+                        compiled_conditions["quêtes"],receipt["profils"][mode])
+                 for mode,plan in plans.items()}
+    knowledge["bilan_progression_niveaux"]=progression
+    receipt["bilan_progression_niveaux"]={mode:r["stats"] for mode,r in progression.items()}
     # Read each specialized source once, only for the final quest selections.
     references_by_mode=opt["refs_sur_trajet"](atlas,{m:p["etapes"] for m,p in plans.items()})
     for mode,plan in plans.items():

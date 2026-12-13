@@ -198,6 +198,120 @@ def reconcile(reference, overlap, gaps, reward_scope, plans, n, journal, emitter
     return out
 
 
+def progression_audit(plan, native, conditions, reports):
+    """Document level gates and late low-level cards; never simulate gained XP."""
+    rows=plan["etapes"]
+    start=plan["niveau_depart"]
+    rank={r["quete"]:i for i,r in enumerate(rows,1)}
+    by_id={r["quete"]:r for r in rows}
+    valid=lambda v:type(v) is int and 1<=v<=200
+    indicative={q:r.get("niveau_indicatif") for q,r in by_id.items()}
+    band=lambda v:0 if v<=start else 1+(v-1)//10
+    thresholds,backs,unverified,conflicts,conditional=[],[],[],[],[]
+    floors={}
+    high=start
+    previous=None
+    for q,r in by_id.items():
+        at=rank[q]
+        level=indicative[q]
+        if valid(level):
+            if previous is not None and band(indicative[previous])>band(level):
+                parents=set(r.get("prerequis",()))|set(r.get("ordre_avant",()))
+                higher=sorted(p for p in parents if valid(indicative.get(p))
+                              and band(indicative[p])>band(level))
+                backs.append(dict(fiche=at,quête=q,niveau=level,précédente=previous,
+                                  niveau_précédent=indicative[previous],prérequis_supérieurs=higher))
+            previous=q
+        declared=r.get("niveau_requis")
+        floor=declared if valid(declared) else 1
+        current=native["quests"].get(q)
+        record=conditions.get(q)
+        if current is None or record is None or record.get("critère_natif")!=(current.get("startCriterion") or ""):
+            unverified.append(q)
+        else:
+            low,upper=1,200
+            for c in record.get("conditions_expliquées",()):
+                if c["type"]!="niveau":
+                    continue
+                op,v=c["comparaison"],c["valeur"]
+                if op in (">",">=","="):
+                    low=max(low,v+(op==">"))
+                if op in ("<","<=","="):
+                    upper=min(upper,v-(op=="<"))
+            if (low>floor or low>upper or upper<max(start,high)
+                    or (declared is not None and declared!=0 and not valid(declared))):
+                conflicts.append(dict(fiche=at,quête=q,niveau_affiché=declared,
+                                      minimum_natif=low,maximum_natif=upper,
+                                      seuil_antérieur=high))
+            floor=max(floor,low)
+            if any(re.search(r"\bPL\s*[<>=!]",c) for c in (
+                    *record.get("alternatives_non_tranchées",()),*record.get("conditions_non_interprétées",()))):
+                conditional.append(q)
+        floors[q]=floor
+        if floor>high:
+            thresholds.append(dict(fiche=at,quête=q,niveau_requis=floor))
+            high=floor
+
+    # Reuse the native room observations, not the editorial names or map
+    # coordinates. Boundary, ambiguous and possible annex rooms stay unknown.
+    observations=defaultdict(set)
+    ambiguous=[]
+    dungeons=native.get("dungeons",{})
+    for witness in reports.get("repères_de_donjon",{}).get("repères",()):
+        q,oid=witness["quête"],witness["objectif"]
+        owners=witness["rôles_par_donjon"]
+        if len(owners)==1:
+            d,roles=next(iter(owners.items()))
+            d=int(d)
+            dungeon=dungeons.get(d,{})
+            mid=witness["carte_du_journal"]
+            if (q in rank and roles==["intérieur"] and mid in dungeon.get("mapIds",())
+                    and native.get("questobjectives",{}).get(oid,{}).get("mapId")==mid
+                    and valid(dungeon.get("minLevel"))):
+                observations[q,d].add(oid)
+                continue
+        ambiguous.append(dict(quête=q,objectif=oid))
+    visits=[]
+    for q,d in sorted(observations,key=lambda pair:(rank[pair[0]],pair[1])):
+        minimum=dungeons[d]["minLevel"]
+        visits.append(dict(fiche=rank[q],quête=q,donjon=d,objectifs=sorted(observations[q,d]),
+                           niveau_donjon=minimum,niveau_minimum_documenté=max(minimum,floors[q]),
+                           niveau_indicatif=indicative[q]))
+    shared,unverified_shared=[],[]
+    for b in reports.get("briefings_de_combat",{}).get("passages",()):
+        qs=[t["quête"] for t in b["objectifs_de_combat"]]
+        if len(qs)<2:
+            continue
+        q,d=b["fiche"],b["lieu"][0]
+        minimum=dungeons.get(d,{}).get("minLevel")
+        if q not in rank or any(member not in rank for member in qs) or not valid(minimum):
+            unverified_shared.append(dict(quête=q,donjon=d,quêtes=qs))
+            continue
+        shared.append(dict(fiche=rank[q],quête=q,donjon=d,quêtes=qs,
+                           niveau_minimum_documenté=max(minimum,*(floors[m] for m in qs)),
+                           niveau_indicatif=indicative[q],conditionnel=True))
+    blocks=[dict(fiche=b["premiere_fiche"],quêtes=b["quêtes"],
+                 niveau_minimum_documenté=b["niveau_minimum_du_scénario"],conditionnel=True)
+            for b in plan.get("blocs_actions_ordonnes",())]
+    unknown=[q for q,v in indicative.items() if not valid(v)]
+    stats=dict(fiches=len(rows),seuils_de_lancement=len(thresholds),reculs_de_palier=len(backs),
+               niveaux_indicatifs_inconnus=len(unknown),conditions_natives_non_recoupées=len(unverified),
+               seuils_à_relire=len(conflicts),alternatives_de_niveau=len(conditional),
+               visites_de_donjon_documentées=len(visits),objectifs_de_donjon_non_recoupés=len(ambiguous),
+               donjons_au_dessus_du_niveau_indicatif=sum(valid(v["niveau_indicatif"])
+                   and v["niveau_minimum_documenté"]>v["niveau_indicatif"] for v in visits),
+               passages_partagés_conditionnels=len(shared),passages_partagés_non_recoupés=len(unverified_shared),
+               partages_au_dessus_du_niveau_indicatif=sum(valid(v["niveau_indicatif"])
+                   and v["niveau_minimum_documenté"]>v["niveau_indicatif"] for v in shared),
+               blocs_conditionnels=len(blocks),
+               niveau_en_jeu_non_démontré=True)
+    return dict(stats=stats,niveau_depart=start,seuils_de_lancement=thresholds,reculs_de_palier=backs,
+                niveaux_indicatifs_inconnus=unknown,conditions_natives_non_recoupées=unverified,
+                seuils_à_relire=conflicts,alternatives_de_niveau=conditional,visites_de_donjon=visits,
+                objectifs_de_donjon_non_recoupés=ambiguous,passages_partagés=shared,
+                passages_partagés_non_recoupés=unverified_shared,blocs_conditionnels=blocks)
+
+
 def walking_coverage(plan, data):
     """Do not count unavailable links as zero or certify a partial graph."""
     total=max(0,len(plan["etapes"])-1)

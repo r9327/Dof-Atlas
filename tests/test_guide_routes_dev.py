@@ -17,6 +17,61 @@ PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choic
 
 
 class GuideRoutesDevTests(unittest.TestCase):
+    def test_final_progression_audit_distinguishes_levels_dependencies_and_dungeons(self):
+        from copy import deepcopy
+        import json
+
+        plan=dict(niveau_depart=1,etapes=[
+            dict(quete=1,niveau_indicatif=10,niveau_requis=1),
+            dict(quete=2,niveau_indicatif=40,niveau_requis=30),
+            dict(quete=3,niveau_indicatif=5,prerequis=[2]),
+            dict(quete=4,niveau_indicatif=None),
+            dict(quete=5,niveau_indicatif=70,niveau_requis=60)],
+            blocs_actions_ordonnes=[dict(premiere_fiche=2,quêtes=[2,3],niveau_minimum_du_scénario=35)])
+        def rule(raw,*terms,alternatives=()):
+            return dict(critère_natif=raw,conditions_expliquées=[
+                dict(type="niveau",comparaison=op,valeur=n) for op,n in terms],
+                alternatives_non_tranchées=list(alternatives),conditions_non_interprétées=[])
+        conditions={1:rule("PL>9",(">",9)),2:rule("PL>=30",(">=",30)),
+                    3:rule("PL<20",("<",20)),4:rule("PL>=50|PG=1",alternatives=["PL>=50|PG=1"])}
+        native=dict(quests={**{q:dict(startCriterion=r["critère_natif"]) for q,r in conditions.items()},
+                            5:dict(startCriterion="PL>=60")},
+                    dungeons={7:dict(minLevel=50,mapIds=[100]),8:dict(minLevel=None,mapIds=[200])},
+                    questobjectives={11:dict(mapId=100),12:dict(mapId=100),
+                                     13:dict(mapId=101),14:dict(mapId=200)})
+        def marker(q,oid,mid,roles):
+            return dict(quête=q,objectif=oid,carte_du_journal=mid,rôles_par_donjon=roles)
+        reports={"repères_de_donjon":{"repères":[
+            marker(3,11,100,{7:["intérieur"]}),marker(3,12,100,{7:["intérieur"]}),
+            marker(3,13,101,{7:["entrée"]}),marker(5,14,200,{8:["intérieur"]})]},
+            "briefings_de_combat":{"passages":[
+                dict(fiche=1,lieu=[7,100,42],objectifs_de_combat=[dict(quête=1),dict(quête=5)]),
+                dict(fiche=2,lieu=[8,200,43],objectifs_de_combat=[dict(quête=2),dict(quête=3)])]}}
+        original=deepcopy((plan,native,conditions,reports))
+        result=C["progression_audit"](plan,native,conditions,reports)
+        self.assertEqual(result["seuils_de_lancement"],[
+            dict(fiche=1,quête=1,niveau_requis=10),dict(fiche=2,quête=2,niveau_requis=30),
+            dict(fiche=5,quête=5,niveau_requis=60)])
+        self.assertEqual(result["reculs_de_palier"],[
+            dict(fiche=3,quête=3,niveau=5,précédente=2,niveau_précédent=40,prérequis_supérieurs=[2])])
+        self.assertEqual([r["quête"] for r in result["seuils_à_relire"]],[1,3])
+        self.assertEqual(result["conditions_natives_non_recoupées"],[5])
+        self.assertEqual(result["alternatives_de_niveau"],[4])
+        self.assertEqual(result["niveaux_indicatifs_inconnus"],[4])
+        self.assertEqual(result["visites_de_donjon"],[dict(fiche=3,quête=3,donjon=7,
+            objectifs=[11,12],niveau_donjon=50,niveau_minimum_documenté=50,niveau_indicatif=5)])
+        self.assertEqual(result["objectifs_de_donjon_non_recoupés"],[
+            dict(quête=3,objectif=13),dict(quête=5,objectif=14)])
+        self.assertEqual(result["passages_partagés"],[dict(fiche=1,quête=1,donjon=7,quêtes=[1,5],
+            niveau_minimum_documenté=60,niveau_indicatif=10,conditionnel=True)])
+        self.assertEqual(result["passages_partagés_non_recoupés"],[dict(quête=2,donjon=8,quêtes=[2,3])])
+        self.assertEqual(result["blocs_conditionnels"][0]["niveau_minimum_documenté"],35)
+        self.assertEqual(result["stats"]["donjons_au_dessus_du_niveau_indicatif"],1)
+        self.assertEqual(result["stats"]["partages_au_dessus_du_niveau_indicatif"],1)
+        self.assertTrue(result["stats"]["niveau_en_jeu_non_démontré"])
+        self.assertEqual(result,C["progression_audit"](plan,native,conditions,json.loads(json.dumps(reports))))
+        self.assertEqual((plan,native,conditions,reports),original)
+
     def test_bookkeeping_does_not_count_unknown_transfers_as_zero(self):
         plan = {"etapes": [{"quete": q} for q in range(5)]}
         stats = {"transferts_total": 4, "même_carte": 1,

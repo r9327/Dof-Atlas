@@ -164,6 +164,16 @@ def verify(snapshot):
     flags={k:True for k in inspect.signature(pipeline).parameters if k.startswith("include_")}
     full=pipeline(snapshot,**flags)
     for mode,checks in full["profils"].items():
+        # Recompute the level audit from the final cards and the replayed
+        # native room observations. The archived briefings identify the
+        # published conditional groups, not a new group selected in replay.
+        reports={**checks["preuves"],"briefings_de_combat":s["profils"][mode].get("briefings_de_combat",{})}
+        progression=cc["progression_audit"](plans[mode],n,ids(cond["quêtes"]),reports)
+        if "bilan_progression_niveaux" in s or "bilan_progression_niveaux" in d:
+            if (progression!=d.get("bilan_progression_niveaux",{}).get(mode)
+                    or progression["stats"]!=s.get("bilan_progression_niveaux",{}).get(mode)):
+                raise ValueError(f"Bilan des niveaux non reproductible : {mode}")
+        result[mode]["bilan_progression_niveaux"]=progression
         result[mode]["rejeu_du_moteur"]=dict(
             fiches=checks["fiches"], rappels_en_mémoire=checks["notes"],
             fiches_visées_par_les_rappels=checks["fiches_annotées"],

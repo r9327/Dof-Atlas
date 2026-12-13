@@ -75,6 +75,34 @@ au lieu de trois. Sur huit fiches, les balayages répétés passent de six
 balayage découvre un raccord supplémentaire. Ce sont des tests du
 moteur, pas des mesures de temps ni des résultats sur DOFUS.
 
+### Contrôle de la progression finale
+
+Après toutes les permutations, le bilan `bilan_progression_niveaux` conserve
+les compteurs dans le rapport et les détails dans le catalogue compressé.
+Il identifie le premier rang de chaque nouveau seuil de lancement connu,
+les retours vers un palier indicatif inférieur (avec les prérequis directs
+de palier supérieur s'ils existent), les niveaux inconnus et les conditions
+natives non recoupées. Les bornes de niveau communes proviennent des critères
+natifs déjà compilés ; les conditions alternatives restent à confirmer.
+Une borne affichée trop basse ou une borne maximale incompatible avec un
+seuil précédent est à relire, sans présumer une classe ni un niveau acquis.
+
+Les objectifs dont la carte intérieure appartient à un seul donjon sont
+groupés par quête et donjon, avec leur minimum documenté. Les entrées,
+sorties, annexes possibles et niveaux non recoupés restent inconnus.
+Les briefings de combat partagés documentent séparément le seuil maximal
+du donjon et des quêtes participantes au premier passage prévu ; ils
+restent conditionnels. Les blocs d'actions retenus conservent leur niveau
+de scénario. Le rapport compte les visites ou partages dont le minimum
+documenté dépasse le niveau indicatif de la fiche hôte : ce sont des
+points de revue, pas une mesure d'XP ou des visites réellement effectuées.
+
+Le bilan de rejeu recalcule ce diagnostic à partir des fiches, critères et
+observations de salles, et compare le résumé et les détails lorsqu'ils
+étaient enregistrés. Les anciens rapports sans ce champ restent lisibles.
+Aucun ordre n'est corrigé à partir d'une estimation du niveau réellement
+atteint ; une recette sur le client et le personnage reste indispensable.
+
 ### Trame de progression de référence
 
 Le générateur principal utilise le `guide_complet.json` local, dont la
