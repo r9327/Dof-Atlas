@@ -2280,7 +2280,7 @@ class DungeonGroupTests(unittest.TestCase):
         self.assertEqual([v["quête"] for v in triple["quêtes"]],[1,2,3])
         self.assertEqual(triple["quantité_un_combat"],3)
         self.assertEqual(f(pairs[:2]),pairs[:2])
-        for change in (dict(carte_boss=32),dict(donjon=9),dict(clés=[])):
+        for change in (dict(carte_boss=32),dict(donjon=9),dict(clés=[]),dict(carte_sortie_recoupée=33)):
             other=[*pairs[:2],pairs[2]|change]
             self.assertEqual(f(other),other)
         other=[*pairs[:2],self.pair(2,3)]
@@ -2451,6 +2451,59 @@ class DungeonGroupTests(unittest.TestCase):
         result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
         self.assertEqual([e["quête"] for e in result["plans"][0]["quêtes"]],[1,2])
 
+
+    def test_shared_exit_preserves_whole_tail_and_never_reenters_dungeon(self):
+        from copy import deepcopy
+
+        plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+        plan["etapes"]=plan["etapes"][:2]
+        candidates=candidates[:1]
+        records=compiled["objectifs_expliqués"]
+        def post(q,oid,mid,kind="dialogue"):
+            typ=4 if kind=="discover" else 1
+            step=native["queststeps"][q+10]
+            step["questId"]=q
+            if oid not in step["objectiveIds"]:
+                step["objectiveIds"].append(oid)
+                compiled["quêtes"][q]["objectifs"].append(oid)
+            baseline["quest_steps"][q+10]=deepcopy(step)
+            raw=dict(id=oid,stepId=q+10,typeId=typ,mapId=mid,
+                     parameters=dict(numParams=1,parameter0=19 if typ==4 else 9,dungeonOnly=0))
+            native["questobjectives"][oid]=raw
+            baseline["quest_objectives"][oid]=deepcopy(raw)
+            records[oid]=dict(type=typ,genre=kind,carte=mid,titre=f"Objectif {oid}",
+                              entités=dict(libelle_natif=19) if typ==4 else dict(pnj=9,nom_pnj="Gardien"))
+        post(1,201,33)
+        post(2,202,32)
+        post(2,402,33,"discover")
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        def generate():
+            return DUNGEON["build"](native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+        def project(p):
+            return brief["project"](plan,native,compiled,{"faits":{}},{"rappels":{}},p)
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            before=deepcopy((plan,native,baseline,compiled))
+            p,=generate()["plans"]
+            rows,proof,*_=project([p])
+            shared,=proof["passages"]
+            self.assertEqual([x["objectif"] for x in shared["après"]],[202,201,402])
+            self.assertEqual([bool(x.get("après_sortie")) for x in shared["après"]],[False,True,True])
+            line=shared["indication"]
+            self.assertLess(line.index("Objectif 202"),line.index("Objectif 201"))
+            self.assertLess(line.index("Objectif 201"),line.index("Objectif 402"))
+            self.assertIn("découvre cette carte sur la carte 33",line)
+            self.assertTrue(shared["état_du_personnage_non_vérifié"])
+            self.assertLessEqual(len(line),1000)
+            for original,row in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(row["actions_locales"][1:],original["actions_locales"])
+            forged=deepcopy(p)
+            forged["quêtes"][1]["après"].pop()
+            self.assertEqual(project([forged])[1]["passages"],[])
+            self.assertEqual((plan,native,baseline,compiled),before)
+        post(1,401,32)  # Return to an interior room after exiting.
+        p,=generate()["plans"]
+        self.assertEqual(project([p])[1]["passages"],[])
 
     def test_shared_exit_objectives_follow_interior_actions_and_exact_native_exit(self):
         from copy import deepcopy
