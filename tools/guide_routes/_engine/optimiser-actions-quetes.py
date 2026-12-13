@@ -783,11 +783,14 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
     evidence=result["actions_detail"]
     phase={"prise":"Prise","objectif":"Objectif","rendu":"Rendu"}
     cards=[]
+    def line(text,kind="action"):
+        return {"kind":kind,"text":text}
+
     if result.get("stock_à_préparer") and (stock:=result["inventaire"]["stock_initial"]):
         labels={r["objet"]:r["nom_objet"] for r in evidence.values() if "objet" in r}
         cards.append(("Préparation avant ce bloc",[
-            "Vérifie et réunis le stock suivant avant de commencer ; sinon conserve le parcours de référence.",
-            *(f"{qty} × {labels[item]}" for item,qty in sorted(stock.items()))]))
+            line("Vérifie et réunis le stock suivant avant de commencer ; sinon conserve le parcours de référence.","warning"),
+            *(line(f"{qty} × {labels[item]}") for item,qty in sorted(stock.items()))]))
     groups={g["actions"][0]:g for g in result.get("combats_mutualisables",())}
     covered={a for g in groups.values() for a in g["actions"][1:]}
     step_seq=[ident for stop in result["haltes_calculees"] for ident in stop["actions"]]
@@ -812,22 +815,25 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
             if ident in groups:
                 group=groups[ident]
                 targets=" ; ".join(evidence[a]["texte"] for a in group["actions"])
-                rows.append(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
-                            f"Prévois au moins {group['quantité']} du monstre requis dans un seul combat. "
-                            "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent.")
+                rows.append(line(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
+                                 f"Prévois au moins {group['quantité']} du monstre requis dans un seul combat. "
+                                 "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent."))
             else:
-                rows.extend(f"Contexte · {line}" for line in row.get("contexte_source",()))
-                rows.append(f"{phase[row['phase']]} · {row['texte']}")
+                rows.extend(line(f"Contexte · {context}","note") for context in row.get("contexte_source",()))
+                if row["phase"]=="prise":
+                    rows.extend(line(f"Prérequis · {condition}","warning")
+                                for condition in row.get("préalables_affichables",()))
+                rows.append(line(f"{phase[row['phase']]} · {row['texte']}"))
         suffix = f" · carte {stop['carte']}" if len(locations[(x,y)]) > 1 else ""
         cards.append((f"Halte {len(cards)+1} [{x}, {y}]{suffix}",rows))
     if result["raccord_sortie"]["nécessaire"]:
         x,y=result["raccord_sortie"]["position"]
         suffix = f" (carte {border['carte']})" if len(locations[(x,y)]) > 1 else ""
         cards.append(("Raccord au parcours de référence",
-                      [f"Reprends au dernier arrêt de la séquence de référence [{x}, {y}]{suffix}."]))
+                      [line(f"Reprends au dernier arrêt de la séquence de référence [{x}, {y}]{suffix}.")]))
     if result.get("à_reprendre_au_journal"):
         cards.append(("Arrêt du calcul · suite au journal",[
-            f"« {item['titre']} » reste active. La carte d’un objectif suivant n’est pas confirmée : poursuis avec le journal."
+            line(f"« {item['titre']} » reste active. La carte d’un objectif suivant n’est pas confirmée : poursuis avec le journal.","warning")
             for item in result["à_reprendre_au_journal"]]))
     reader=[]
     for i,(title,lines) in enumerate(cards,1):
@@ -835,7 +841,7 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
         reader.append({"source_step_id":key,"manual_stage_id":key,"manual_title":title,
                        "manual_source":True,"manual_review_only":True,
                        "manual_chapter_label":"Inventaire vérifié · scénario local" if inventory_only else "Ordre calculé · aperçu local",
-                       "manual_sections":{"now":[{"kind":"action","text":line} for line in lines]},
+                       "manual_sections":{"now":lines},
                        "hard_runtime_gates":[],"manual_quest_ids":[],
                        "manual_runtime_metadata":{"source_step":{"actions":[]}}})
     return tuple(reader)
@@ -1275,8 +1281,10 @@ def automatic_dialogue_blocks(plan, data, baseline, geographic, fr, links, walk,
                 limits["comparaison_cardinale_incomplète"] += 1
             elif after[1] >= before[0]:
                 limits["réduction_cardinale_non_démontrée"] += 1
-            for q,fact in zip(ids,facts,strict=True):
-                result["actions_detail"][f"{q}:prise"]["contexte_source"]=fact[6]["contexte"]
+            for card,fact in zip(window,facts,strict=True):
+                pickup=result["actions_detail"][f"{card['quete']}:prise"]
+                pickup["contexte_source"]=fact[6]["contexte"]
+                pickup["préalables_affichables"]=list(card.get("prealables_affichables") or ())
             proposal = dict(premiere_fiche=i + 1, derniere_fiche=i + size, quêtes=ids,
                             sources_recoupées={q:f[6] for q,f in zip(ids,facts,strict=True)},
                             niveau_minimum_du_scénario=level, abonnement_requis="abonné" in first_gate.required_flags,

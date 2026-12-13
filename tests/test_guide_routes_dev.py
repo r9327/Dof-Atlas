@@ -798,6 +798,7 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             g["départs"][0]["carte"]=3
             g["phases"][0]["actions"][0]["lieu"]["carte"]=1
             args[0]["etapes"][q-101]["actions_locales"][-1]="[0, 0] · Parlez à Fin"
+            args[0]["etapes"][q-101]["prealables_affichables"]=[f"Terminer la quête {q-2}"]
         args[-1]=lambda q:list(args[0]["etapes"][q-101]["actions_locales"])
         block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
         self.assertEqual(block["quêtes"],[101,102,103,104])
@@ -807,6 +808,34 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertLess(seq.index("101:objectif:301"),seq.index("103:prise"))
         self.assertLess(seq.index("102:objectif:302"),seq.index("104:prise"))
         self.assertEqual((block["ancien_minimum_cardinal"],block["nouveau_chemin_documenté"]),(12,4))
+        details=block["actions"]["actions_detail"]
+        lines=[row for card in block["lecture"] for row in card["manual_sections"]["now"]]
+        render=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        markdown=render(dict(args[0],profil="succes",blocs_actions_ordonnes=[block]))
+        for q in (103,104):
+            completed="Rendu · "+details[f"{q-2}:objectif:{q+198}"]["texte"]
+            condition=f"Prérequis · Terminer la quête {q-2}"
+            pickup="Prise · "+details[f"{q}:prise"]["texte"]
+            self.assertLess(lines.index({"kind":"action","text":completed}),
+                            lines.index({"kind":"warning","text":condition}))
+            self.assertLess(lines.index({"kind":"warning","text":condition}),
+                            lines.index({"kind":"action","text":pickup}))
+            self.assertEqual(markdown.count(condition),1)
+            self.assertIn("- "+condition,markdown)
+            self.assertNotIn("- [ ] "+condition,markdown)
+            self.assertLess(markdown.index("Rendu · "+details[f"{q-2}:objectif:{q+198}"]["texte"].split("[")[0]),
+                            markdown.index(condition))
+            self.assertLess(markdown.index(condition),markdown.index("Prise · "+details[f"{q}:prise"]["texte"].split("[")[0]))
+        self.assertNotIn("**Avant la prise de",markdown)
+        # Older serialized blocks have no pickup prerequisite projection.
+        from copy import deepcopy
+        legacy=deepcopy(block)
+        for q in (103,104):
+            del legacy["actions"]["actions_detail"][f"{q}:prise"]["préalables_affichables"]
+        legacy["lecture"]=ACTIONS["review_cards"](legacy["actions"])
+        old=render(dict(args[0],profil="dofus",blocs_actions_ordonnes=[legacy]))
+        self.assertIn("**Avant la prise de Quête 103 (fiche 3) :**",old)
+        self.assertEqual(old.count("Terminer la quête 101"),1)
         args[1]["quests"][101]["startCriterion"]=args[2]["quests"][101]["startCriterion"]="Qf=104"
         self.assertFalse(any(101 in b["quêtes"] for b in ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]))
 

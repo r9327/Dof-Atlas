@@ -94,19 +94,35 @@ l'ordre, pour les deux profils. Six variantes distinctes sont calculées au
 lieu de huit : les stratégies 2 et 6 sont des alias exacts de 1 et 5.
 Les huit indices historiques du rapport restent stables pour les rejeux.
 
-### Références externes pour les futurs recoupements
+### Comparaison externe — revue du 13 décembre 2026
 
-Comparer les stratégies des parcours complets de [Ganymède](https://ganymede-app.com/about),
-[Skyzio](https://doflinks.fr/site/13-skyzio-guide-de-progression),
-[Frakkasu](https://frakkasu.notion.site/guide-de-rush),
-[Dofus pour les Noobs](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p1.html),
-[Guidactik](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
-et [DofusGuide Web](https://www.dofusguideweb.com/). Étudier en priorité les
-fenêtres de prise/rendu au PNJ, les objectifs compatibles actifs avant un
-combat ou donjon, la préparation des ressources, les accès et les paliers.
-Cette liste est une piste de comparaison, pas une attestation de lecture
-exhaustive, de conformité à la version du client, de droits de redistribution
-ou de provenance d'une étape. Aucune donnée tierce n'est importée par ce lot.
+Les références servent à comparer les stratégies, jamais à importer leurs textes
+ou à prouver la jouabilité d'une étape dans la version locale du client.
+
+| Guide consulté | Observation à recouper | Application Atlas |
+| --- | --- | --- |
+| [Ganymède](https://ganymede-app.com/about) | Parcours complet et guides thématiques ; report de certaines quêtes pour limiter les allers-retours (pages indexées, contenu dynamique non intégralement accessible). | Conserver deux profils et recouper les regroupements par objectifs actifs. |
+| [Skyzio](https://doflinks.fr/site/13-skyzio-guide-de-progression) | Tableur : ordre complet, onglets Dofus et avis de recherche ; versions hétérogènes selon l'onglet. | Comparer les ordres sur les identifiants communs, sans transposer les anciennes étapes. |
+| [Frakkasu](https://frakkasu.notion.site/guide-de-rush) | Progression orientée rush, étapes facultatives et enchaînement des donjons (traduction publique de 2024 non synchronisée ; original inaccessible). | Tester les prises anticipées et séparer les hypothèses spécifiques au groupe. |
+| [Dofus pour les Noobs](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p1.html) | Paliers de niveau, début complet ou départ rapide vers Astrub. | Respecter les variantes Ultime/Rush, vérifier les nouvelles introductions sur le client local. |
+| [Guidactik](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/) | Parcours XP, préparation des ressources, prises avant les donjons et report de combats compatibles. | Recouper les stocks et les fenêtres de quête active avant de proposer un combat commun. |
+| [DofusGuide Web](https://www.dofusguideweb.com/) | Navigation par chapitres/Dofus, niveaux, conditions, préparatifs et récompenses visibles. | Rendre la lecture locale lisible en distinguant conditions, contexte et actions ; réutiliser le lecteur commun. |
+
+Ce premier échantillonnage Web n'est ni une revue exhaustive de toutes les étapes,
+ni une mesure de temps, ni une preuve de couverture. Aucune donnée tierce n'est
+importée. Pour un comparatif quantitatif, utiliser les mêmes identifiants de
+quêtes et objectifs, le même périmètre et les mêmes préconditions : ordre
+compatible avec le graphe des prérequis, visites de cartes, combats
+mutualisables, stock et accès. Les inconnues doivent rester explicites.
+Ne pas comparer directement des totaux de parcours de périmètres différents.
+
+Mutualisation UI/code : la projection des blocs dans `review_cards` est commune
+à la lecture Markdown et aux cartes d'aperçu. Ne pas créer un second moteur
+de préparation ou de rendu ; pour l'intégration future, conserver les
+propriétaires existants (`SharedGuideManualView`, modèle de préparation,
+contrat de parcours partagé). Le contrat de source autorisée reste distinct
+de cet aperçu développeur. Aucun lecteur de production n'est modifié ici.
+
 
 ### Calcul automatique à l'échelle de l'action
 
@@ -251,8 +267,11 @@ Les fichiers `parcours/succes.md` et `parcours/dofus.md` constituent une
 lecture linéaire locale : un bloc calculé remplace ses fiches d'origine
 dans cette lecture, sans les répéter. Les autres fiches gardent leur
 texte, prérequis affichables et ancres de succès de donjon. Les prérequis
-d'une quête interne sont affichés comme conditions avant sa propre prise,
-pas comme conditions à remplir avant l'ensemble du bloc. Le parcours
+d'une quête interne sont projetés juste avant sa propre prise dans la
+lecture mutualisée, après les actions nécessaires qui la précèdent.
+Les prérequis et le contexte sont des lignes informatives, pas des cases
+d'actions à cocher. Les anciens blocs sans cette projection gardent
+l'affichage historique. Le parcours
 original reste disponible dans `apercu/` si le bloc conditionnel ne
 convient pas au personnage. Les sorties sont écrites atomiquement et
 leurs empreintes figurent dans le rapport. Le lecteur de production,

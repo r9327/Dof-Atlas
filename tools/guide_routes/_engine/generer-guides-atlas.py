@@ -130,14 +130,19 @@ def route_markdown(plan):
                             f"{visits['revisites_évitées']} revisites évitées (raccord inclus).",""])
             if block["actions"].get("recherche")=="faisceau_borné":
                 out.extend([f"Recherche locale bornée sur {len(block['quêtes'])} quêtes.",""])
+            # Compatibility with older generated blocks without typed pickup prerequisites.
+            details=block["actions"].get("actions_detail",{})
             for j,card in enumerate(rows[i-1:end],i):
-                if card.get("prealables_affichables"):
+                if ("préalables_affichables" not in details.get(f"{card['quete']}:prise",{})
+                        and card.get("prealables_affichables")):
                     out.append(f"**Avant la prise de {clean(card['nom'])} (fiche {j}) :**")
                     out.extend(f"- {clean(line)}" for line in card["prealables_affichables"])
                     out.append("")
             for stage in block["lecture"]:
                 out.extend([f"### {clean(stage['manual_title'])}",""])
-                out.extend(f"- [ ] {clean(row['text'])}" for row in stage["manual_sections"]["now"])
+                for row in stage["manual_sections"]["now"]:
+                    prefix="- [ ] " if row.get("kind","action")=="action" else "- "
+                    out.append(prefix+clean(row["text"]))
                 out.append("")
             i=end+1
             continue
