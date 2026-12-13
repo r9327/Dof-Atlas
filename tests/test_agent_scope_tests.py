@@ -90,7 +90,12 @@ class AgentScopeTestMappingTests(unittest.TestCase):
                 self.assertEqual(payload["ownership"][path]["status"], "OWNED")
                 self.assertEqual(payload["ownership"][path]["primary_scope"], "quality_ci")
                 self.assertEqual(payload["ownership"][path]["primary_anchor"], path)
-        self.assertIn("tests.test_doctor_dev_lot", payload["scope_tests"])
+        self.assertEqual(payload["scope_tests"].count("tests.test_doctor_dev_lot"), 1)
+        quality = agent.inspect_scope(ROOT, "quality_ci")
+        self.assertEqual(quality["canonical_entries"].count(paths[0]), 1)
+        self.assertEqual(quality["test_entries"].count("tests.test_doctor_dev_lot"), 1)
+        unreviewed = agent.ownership_payload(ROOT, ["tools/unknown_dev_lot.py"])
+        self.assertEqual(unreviewed["unowned_paths"], ["tools/unknown_dev_lot.py"])
 
     def test_shared_test_helpers_have_one_infrastructure_owner(self) -> None:
         ownership = agent.impact_payload(ROOT, ["tests/helpers.py"])["ownership"]
