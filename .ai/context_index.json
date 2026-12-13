@@ -162,7 +162,7 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "ae285107b91187e509ce2e8b6470a5a2ee2e99dd",
+      "sha": "dd297a77e5ed7ab0e3f511f1fd4155451c934636",
       "type": "tree"
     },
     "tools": {

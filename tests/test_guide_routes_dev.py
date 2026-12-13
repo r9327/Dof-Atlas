@@ -989,6 +989,50 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         audit["replay_native_block"](archived,bad,native,ACTIONS,names,walking_leg=walk)
                 self.assertEqual((archived,saved,native),before)
 
+    def test_action_summary_keeps_full_coverage_partition_and_empty_results(self):
+        from copy import deepcopy
+        import json
+
+        args=self.fixture()
+        plan=args[0]
+        block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+        rows=[*plan["etapes"],*(dict(quete=q) for q in range(103,108))]
+        facts={q:dict(état="admissible",actions=2,source="journal") for q in range(101,107)}
+        facts[107]=dict(état="non_admissible",raison="type_objectif_non_pris_en_charge",type_objectif=4)
+        verify=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["verify_action_summary"]
+        for mode in ("succes","dofus"):
+            for blocks in ([block],[]):
+                profile=dict(profil=mode,etapes=rows,blocs_actions_ordonnes=blocks)
+                report=ACTIONS["block_totals"](blocks)|dict(
+                    critère_optimisation="revisites_cartes_actions",lecteur_modifié=False,temps_mesuré=False,
+                    diagnostic_couverture=ACTIONS["action_coverage"](
+                        rows,facts,set(range(101,106)),set(range(101,105)),set(range(101,104)),blocks))
+                profile,report=json.loads(json.dumps([profile,report],ensure_ascii=False))
+                before=deepcopy((profile,report))
+                verify(profile,report,ACTIONS)
+                self.assertEqual(report["fiches_couvertes"],2 if blocks else 0)
+                self.assertEqual(report["gain_cardinal_minimum"],4 if blocks else 0)
+                self.assertEqual(report["diagnostic_couverture"]["fiches_admissibles"],6)
+                for corruption in ("missing","extra","unknown_state","false_retained","unsupported","leading_zero"):
+                    bad=deepcopy(report)
+                    coverage=bad["diagnostic_couverture"]
+                    entries=coverage["par_quête"]
+                    if corruption=="missing":
+                        del entries["106"]
+                    elif corruption=="extra":
+                        entries["999"]=deepcopy(entries["106"])
+                    elif corruption=="unknown_state":
+                        entries["105"]["état"]="inconnu"
+                    elif corruption=="false_retained":
+                        entries["103"]["état"]="retenue"
+                    elif corruption=="unsupported":
+                        coverage["types_objectifs_non_pris_en_charge"]={"4":2}
+                    else:
+                        entries["0106"]=entries.pop("106")
+                    with self.subTest(mode=mode,blocks=bool(blocks),corruption=corruption),self.assertRaises(ValueError):
+                        verify(profile,bad,ACTIONS)
+                self.assertEqual((profile,report),before)
+
     def test_action_coverage_tracks_every_card_and_first_rejection(self):
         from copy import deepcopy
 
