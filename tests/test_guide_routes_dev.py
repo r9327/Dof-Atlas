@@ -1249,10 +1249,12 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             completed="Rendu · "+details[f"{q-2}:objectif:{q+198}"]["texte"]
             condition=f"Prérequis · Terminer la quête {q-2}"
             pickup="Prise · "+details[f"{q}:prise"]["texte"]
-            self.assertLess(lines.index({"kind":"action","text":completed}),
+            self.assertLess(lines.index({"kind":"action","text":completed,
+                                         "native_action_ids":[f"{q-2}:objectif:{q+198}"]}),
                             lines.index({"kind":"warning","text":condition}))
             self.assertLess(lines.index({"kind":"warning","text":condition}),
-                            lines.index({"kind":"action","text":pickup}))
+                            lines.index({"kind":"action","text":pickup,
+                                         "native_action_ids":[f"{q}:prise"]}))
             self.assertEqual(markdown.count(condition),1)
             self.assertIn("- "+condition,markdown)
             self.assertNotIn("- [ ] "+condition,markdown)
