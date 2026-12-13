@@ -165,6 +165,52 @@ compatible avec le graphe des prérequis, visites de cartes, combats
 mutualisables, stock et accès. Les inconnues doivent rester explicites.
 Ne pas comparer directement des totaux de parcours de périmètres différents.
 
+#### Comparaison chiffrée des références éditoriales (13 décembre 2026)
+
+Sur le catalogue présent au commit `cddf947a136584b5d4fb86cba1e397eebfa5bc04`,
+le [guide complet local](../../data/encyclopedia/guides/guide_complet.json)
+(blob `703355ce3306f67d31a30598803707b84e60e45b`, provenance DPLN/Atlas)
+contient 19 sections, 1 149 occurrences de quêtes et 1 123 identifiants
+obligatoires uniques après exclusion des six IDs événementiels explicites.
+Comparaison avec les 22 guides spécialisés permanents du catalogue,
+hors Dokille et alignements : une occurrence obligatoire n'est comptée
+qu'une fois par guide ; seules les paires de prérequis explicites dont les
+deux IDs figurent dans la référence sont comparables. Pas de filtrage
+supplémentaire par nom de quête ni de critères natifs dans cette mesure.
+
+| Guide | Quêtes communes / obligatoires | Liens de prérequis comparables | Liens inversés dans la référence |
+| --- | ---: | ---: | ---: |
+| Sylvestre | 198/198 | 487 | 15 |
+| Dofoozbz | 13/13 | 5 | 2 |
+| Nébuleux | 101/101 | 160 | 21 |
+| Dom de Pin | 181/200 | 471 | 15 |
+| Cauchemar | 178/197 | 381 | 14 |
+| Glaces | 70/71 | 86 | 0 |
+| Dorigami | 20/39 | 16 | 0 |
+| Tacheté | 30/49 | 25 | 0 |
+| Argenté | 57/57 | 29 | 0 |
+| Cawotte | 16/16 | 17 | 0 |
+
+Les 17 guides sans inversion comprennent les cinq dernières lignes du
+tableau ; 38 liens inversés distincts après déduplication sur les cinq
+guides concernés. Par exemple, la référence place 2048 avant 1792
+(rangs de quête 925 et 1042), et inverse deux liens de Dofoozbz
+2516 → 2517 et 2518 → 2519. Une divergence avec l'ordre de référence
+n'est donc pas nécessairement une erreur du générateur. Le moteur doit
+garder les prérequis recoupés et les choix de progression avant cette
+préférence. Les quêtes hors référence ne sont pas supprimées.
+Ce diagnostic de sources locales ne mesure pas l'ordre final produit
+par les passes natives, et ne constitue pas un relevé exhaustif du
+site DPLN actuel.
+
+La [partie 4 de DPLN](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p4.html)
+confirme l'intérêt de vérifier le bon objectif actif avant l'Abraknyde
+Ancestral. [Guidactik](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
+recommande de différer le Fraktale jusqu'à son objectif Ébène et signale
+une difficulté liée au niveau lors d'une quête Malléfisk. Ces exemples
+justifient la revue des seuils hauts et des fenêtres de combat, mais
+ne deviennent pas des verrous natifs par simple lecture du Web.
+
 **Comparaison ciblée du départ :** [Guidactik (17 février 2026)](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
 distingue un rush XP pouvant renoncer à des prérequis Dofus et un parcours
 complet. Atlas Rush conserve les prérequis nécessaires aux Dofus : les deux

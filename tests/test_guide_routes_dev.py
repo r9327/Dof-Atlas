@@ -682,7 +682,7 @@ class CardinalOrderingTests(unittest.TestCase):
             native["quests"][q]=dict(startCriterion="",levelMin=10,
                                     startPosition=[dict(mapId=x+1,npcId=1)],stepIds=[q])
             native["queststeps"][q]=dict(objectiveIds=[q])
-            native["questobjectives"][q]=dict(id=q,typeId=9,mapId=y+1,
+            native["questobjectives"][q]=dict(id=q,typeId=1,mapId=y+1,
                                               parameters=dict(parameter0=1))
         plan=dict(niveau_depart=1,etapes=[
             dict(quete=q,nom=f"Q{q}",zone="Zone",niveau_indicatif=10,
@@ -710,6 +710,12 @@ class CardinalOrderingTests(unittest.TestCase):
                     self.assertEqual(goals["vide"]["fin_du_lot_documente"],0)
                     self.assertEqual(new["avis_reperes"]["a"]["fiche"],3)
                     self.assertEqual(plan,untouched)
+                    # A type 9 objective has no independently verified
+                    # return anchor in this fixture; keep it immovable.
+                    n=deepcopy(native)
+                    n["questobjectives"][ids[1]]["typeId"]=9
+                    result,_=run(plan,n)
+                    self.assertEqual([r["quete"] for r in result["etapes"]],original)
                     for card_change,native_change in (
                         ({"niveau_indicatif":20},{}),
                         ({"niveau_indicatif":None},{}),
