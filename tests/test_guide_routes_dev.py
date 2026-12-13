@@ -72,6 +72,33 @@ class GuideRoutesDevTests(unittest.TestCase):
         self.assertEqual(result,C["progression_audit"](plan,native,conditions,json.loads(json.dumps(reports))))
         self.assertEqual((plan,native,conditions,reports),original)
 
+    def test_progression_audit_uses_actual_native_compiler_without_flattening_choices(self):
+        required=run_path(str(ENGINE/"extraire-recompenses-parcours.py"))["required"]
+        compile_conditions=run_path(str(ENGINE/"compiler-prerequis-global.py"))["compile_conditions"]
+        raw={1:"PL>=20&PG=1",2:"PL>=50|PG=2",3:"PL>29",4:"PL=25",
+             5:"(PL>=35&PG=1)|(PL>=35&PG=2)"}
+        native=dict(quests={q:dict(startCriterion=expr) for q,expr in raw.items()},
+                    queststeps={},questobjectives={},items={},achievements={})
+        knowledge=dict(tables=native,index={"succès_réductibles_à_des_quêtes":{}})
+        records=compile_conditions(knowledge,required)["quêtes"]
+        self.assertEqual([r["valeur"] for r in records[5]["conditions_expliquées"]
+                          if r["type"]=="niveau"],[35])
+        self.assertFalse(any(c["type"]=="niveau" for c in records[2]["conditions_expliquées"]))
+        rows=[dict(quete=q,niveau_indicatif=lvl,niveau_requis=req)
+              for q,lvl,req in ((1,20,20),(2,10,None),(3,30,25),(4,25,25),(5,35,35))]
+        for mode in ("succes","dofus"):
+            with self.subTest(profile=mode):
+                result=C["progression_audit"](dict(profil=mode,niveau_depart=1,etapes=rows),
+                                              native,records,{})
+                self.assertEqual(result["seuils_de_lancement"],[
+                    dict(fiche=1,quête=1,niveau_requis=20),
+                    dict(fiche=3,quête=3,niveau_requis=30),
+                    dict(fiche=5,quête=5,niveau_requis=35)])
+                self.assertIn(2,result["alternatives_de_niveau"])
+                self.assertEqual([r["quête"] for r in result["seuils_à_relire"]],[3,4])
+                self.assertEqual(result["seuils_à_relire"][1]["maximum_natif"],25)
+                self.assertEqual(result["conditions_natives_non_recoupées"],[])
+
     def test_bookkeeping_does_not_count_unknown_transfers_as_zero(self):
         plan = {"etapes": [{"quete": q} for q in range(5)]}
         stats = {"transferts_total": 4, "même_carte": 1,
@@ -185,7 +212,7 @@ class GuideRoutesDevTests(unittest.TestCase):
         import json
 
         modes=("succes","dofus")
-        plans={m:dict(profil=m,non_certifie=True,couverture={},avis_reperes={},
+        plans={m:dict(profil=m,non_certifie=True,niveau_depart=1,couverture={},avis_reperes={},
                       etapes=[dict(quete=i,nom=f"Quête {i}",actions_locales=["Parler au PNJ"],
                                    zone=f"Zone {i}",niveau_requis=i*10,niveau_indicatif=i*20,
                                    diagnostic_interne="preuve éditoriale")])
@@ -202,6 +229,10 @@ class GuideRoutesDevTests(unittest.TestCase):
                   "transferts_candidats_dans_le_sous_graphe":[]} for m in modes}
         catalogue["déplacements_client"]={"profils":trips,"sorties":{}}
         receipt["déplacements_client"]={"profils":trips}
+        progression={m:C["progression_audit"](plan,{"quests":{}},{},{})
+                     for m,plan in plans.items()}
+        catalogue["bilan_progression_niveaux"]=progression
+        receipt["bilan_progression_niveaux"]={m:r["stats"] for m,r in progression.items()}
         C["compact_receipt"](receipt,catalogue)
         original=deepcopy((plans,catalogue,receipt))
         with tempfile.TemporaryDirectory() as raw:
@@ -228,6 +259,9 @@ class GuideRoutesDevTests(unittest.TestCase):
                 self.assertEqual(manifest(first,saved),saved["sorties_sha256"])
                 details=json.loads(gzip.decompress(files["catalogue-jeu.json.gz"]))
                 self.assertEqual(details,catalogue)
+                self.assertEqual(details["bilan_progression_niveaux"],progression)
+                self.assertEqual(saved["bilan_progression_niveaux"],
+                                 {m:r["stats"] for m,r in progression.items()})
                 C["verify_compact_receipt"](saved,details)
                 self.assertEqual(saved["sorties_sha256"],
                     {name:sha256(data).hexdigest() for name,data in files.items() if name!="rapport.json"})
