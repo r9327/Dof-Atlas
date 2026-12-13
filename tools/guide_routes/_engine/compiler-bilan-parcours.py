@@ -224,6 +224,7 @@ def progression_audit(plan, native, conditions, reports):
             previous=q
         declared=r.get("niveau_requis")
         floor=declared if valid(declared) else 1
+        compatible=True
         current=native["quests"].get(q)
         record=conditions.get(q)
         if current is None or record is None or record.get("critère_natif")!=(current.get("startCriterion") or ""):
@@ -238,8 +239,9 @@ def progression_audit(plan, native, conditions, reports):
                     low=max(low,v+(op==">"))
                 if op in ("<","<=","="):
                     upper=min(upper,v-(op=="<"))
-            if (low>floor or low>upper or upper<max(start,high)
-                    or (declared is not None and declared!=0 and not valid(declared))):
+            compatible=max(start,high,floor,low)<=upper
+            if (low>floor or not compatible or
+                    (declared is not None and not (type(declared) is int and 0<=declared<=200))):
                 conflicts.append(dict(fiche=at,quête=q,niveau_affiché=declared,
                                       minimum_natif=low,maximum_natif=upper,
                                       seuil_antérieur=high))
@@ -248,7 +250,7 @@ def progression_audit(plan, native, conditions, reports):
                     *record.get("alternatives_non_tranchées",()),*record.get("conditions_non_interprétées",()))):
                 conditional.append(q)
         floors[q]=floor
-        if floor>high:
+        if compatible and floor>high:
             thresholds.append(dict(fiche=at,quête=q,niveau_requis=floor))
             high=floor
 

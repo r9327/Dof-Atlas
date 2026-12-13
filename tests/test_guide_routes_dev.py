@@ -99,6 +99,25 @@ class GuideRoutesDevTests(unittest.TestCase):
                 self.assertEqual(result["seuils_à_relire"][1]["maximum_natif"],25)
                 self.assertEqual(result["conditions_natives_non_recoupées"],[])
 
+    def test_incompatible_native_level_bounds_do_not_raise_later_thresholds(self):
+        required=run_path(str(ENGINE/"extraire-recompenses-parcours.py"))["required"]
+        compile_conditions=run_path(str(ENGINE/"compiler-prerequis-global.py"))["compile_conditions"]
+        raw={1:"PL<=19",2:"PL>200",3:"PL>=20",4:"PL=15",
+             5:"PL>=40&PL<40",6:"PL>=30",7:"BT=1"}
+        native=dict(quests={q:dict(startCriterion=expr) for q,expr in raw.items()},
+                    queststeps={},questobjectives={},items={},achievements={})
+        conditions=compile_conditions(dict(tables=native,index={
+            "succès_réductibles_à_des_quêtes":{}}),required)["quêtes"]
+        rows=[dict(quete=q,niveau_requis=level,niveau_indicatif=level)
+              for q,level in ((1,30),(2,None),(3,20),(4,15),(5,40),(6,30),(7,False))]
+        for mode in ("succes","dofus"):
+            plan=dict(profil=mode,niveau_depart=1,etapes=rows)
+            result=C["progression_audit"](plan,native,conditions,{})
+            self.assertEqual([x["quête"] for x in result["seuils_à_relire"]],[1,2,4,5,7])
+            self.assertEqual(result["seuils_de_lancement"],[
+                dict(fiche=3,quête=3,niveau_requis=20),dict(fiche=6,quête=6,niveau_requis=30)])
+            self.assertTrue(result["stats"]["niveau_en_jeu_non_démontré"])
+
     def test_bookkeeping_does_not_count_unknown_transfers_as_zero(self):
         plan = {"etapes": [{"quete": q} for q in range(5)]}
         stats = {"transferts_total": 4, "même_carte": 1,
@@ -1082,6 +1101,39 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         replay=json.loads(json.dumps(block["actions"],ensure_ascii=False))
         self.assertEqual(ACTIONS["review_cards"](replay),tuple(block["lecture"]))
         self.assertEqual(report["gain_cardinal_minimum"],4)
+        audit=run_path(str(ENGINE/"verifier-bilan-parcours.py"))
+        native=self.native_catalogue(args[1],args[4])
+        names=audit["native_action_names"](native)
+        check=lambda b:audit["replay_native_block"](args[0],b,native,ACTIONS,names)
+        from copy import deepcopy
+        original=deepcopy((args[0],block,native))
+        archived=json.loads(json.dumps(block,ensure_ascii=False))
+        check(archived)
+        for corruption in ("quantity","stock","use","inventory_log","visits","border","level","pickup","prerequisite"):
+            bad=deepcopy(archived)
+            actions=bad["actions"]
+            item=actions["actions_detail"]["101:objectif:301"]
+            if corruption=="quantity":
+                item["quantite"]=2
+            elif corruption=="stock":
+                actions["inventaire"]["stock_initial"]["50"]=5
+            elif corruption=="use":
+                item["usage_objet"]="montrer"
+            elif corruption=="inventory_log":
+                actions["inventaire"]["passages_objets"][0]["stock_après"]=6
+            elif corruption=="visits":
+                actions["visites"]["retenues"]["revisites"]+=1
+            elif corruption=="border":
+                actions["raccord_sortie"]["carte"]=99
+            elif corruption=="level":
+                bad["niveau_minimum_du_scénario"]=False
+            elif corruption=="pickup":
+                actions["actions_detail"]["101:prise"]["pnj"]=8
+            else:
+                actions["actions_detail"]["101:prise"]["prerequis"]=[999]
+            with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                check(bad)
+        self.assertEqual((args[0],block,native),original)
         args[1]["itemtypes"][4]["categoryId"]=3
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
 
@@ -1179,6 +1231,16 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             self.assertEqual(list(sources.iterdir()), [])
         self.assertEqual(plans, untouched)
 
+    @staticmethod
+    def native_catalogue(data,fr):
+        from copy import deepcopy
+        result=deepcopy(data)
+        for table in ACTIONS["TABLES"]:
+            for row in result.get(table,{}).values():
+                if str(row.get("nameId")) in fr:
+                    row["nom"]=fr[str(row["nameId"])]
+        return result
+
     def test_action_receipt_requires_identities_and_matches_both_export_formats(self):
         from copy import deepcopy
         import json
@@ -1188,6 +1250,7 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         plan.update(non_certifie=True,couverture={},avis_reperes={})
         block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
         plan["blocs_actions_ordonnes"]=[block]
+        data=self.native_catalogue(data,args[4])
         plans={m:deepcopy(dict(plan,profil=m)) for m in ("succes","dofus")}
         with tempfile.TemporaryDirectory() as raw:
             root=Path(raw)
@@ -1201,7 +1264,7 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             args_verify=(ACTIONS["review_cards"],generator["route_markdown"],generator["BASE"]["reader_view"])
             def replay(report,profiles,table=data):
                 return verify(dest,report,profiles,*args_verify,native=table,
-                              extract_chain=ACTIONS["EXT"]["extract_action_chain"])
+                              action_engine=ACTIONS)
             self.assertEqual(replay(saved,archived),saved["lecture_actions_natives"])
             self.assertEqual(saved["lecture_actions_natives"],{m:dict(
                 blocs_rejoués=1,blocs_sans_identités=0,actions_natives_rejouées=4) for m in plans})
@@ -1347,6 +1410,21 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             with self.subTest(corruption=corruption),self.assertRaises(ValueError):
                 replay(invalid,ACTIONS["review_cards"])
         self.assertEqual(recorded,before)
+        audit=run_path(str(ENGINE/"verifier-bilan-parcours.py"))
+        native=self.native_catalogue(data,fr)
+        names=audit["native_action_names"](native)
+        audit["replay_native_block"](plan,recorded["blocs_actions_ordonnes"][0],native,ACTIONS,names)
+        for corruption in ("quantity","monster","ungrouped"):
+            invalid=deepcopy(recorded["blocs_actions_ordonnes"][0])
+            group=invalid["actions"]["combats_mutualisables"][0]
+            if corruption=="quantity":
+                group["quantité"]=1
+            elif corruption=="monster":
+                group["monstre"]=999
+            else:
+                invalid["actions"]["combats_mutualisables"]=[]
+            with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                audit["replay_native_block"](plan,invalid,native,ACTIONS,names)
         for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence"):
             invalid=deepcopy(block["actions"])
             ids=invalid["combats_mutualisables"][0]["actions"]

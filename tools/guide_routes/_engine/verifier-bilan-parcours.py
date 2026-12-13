@@ -73,7 +73,87 @@ def output_hashes(snapshot, receipt):
     return hashes
 
 
-def replay_action_readings(plan, project, *, strict=False, native=None, extract_chain=None):
+def native_action_names(native):
+    """Reuse the localized strings archived by the native catalogue."""
+    names={}
+    for table in ("quests","npcs","questobjectivetypes","items","monsters"):
+        for row in native.get(table,{}).values():
+            key,name=row.get("nameId"),row.get("nom")
+            if type(key) is int and key>0 and isinstance(name,str) and name.strip():
+                key=str(key)
+                if key in names and names[key]!=name:
+                    raise ValueError(f"Localisation native divergente : {key}")
+                names[key]=name
+    return names
+
+
+def replay_native_block(plan, block, native, engine, names):
+    """Compile the native chain again; replay the retained sequence, not the search."""
+    record=block["actions"]
+    original,evidence=engine["compile_actions"](plan,block["quêtes"],native,names)
+    by_id={a.action_id:a for a in original}
+    if list(by_id)!=record["taches_avant"] or set(by_id)!=set(record["taches_retenues"]):
+        raise ValueError("Chaîne d'actions natives non reproductible")
+    chosen=[by_id[ident] for ident in record["taches_retenues"]]
+    members=set(block["quêtes"])
+    cards={r["quete"]:r for r in plan["etapes"] if r["quete"] in members}
+    for action in original:
+        ident=action.action_id
+        detail=dict(record["actions_detail"][ident])
+        if action.is_start:
+            detail.pop("contexte_source",None)
+            if detail.pop("préalables_affichables",None)!=list(cards[action.quest_id].get("prealables_affichables") or ()):
+                raise ValueError(f"Préalables affichés différents de la fiche : {ident}")
+        if detail!=evidence[ident]|{"texte":action.title}:
+            raise ValueError(f"Détail natif non reproductible : {ident}")
+    completed=sorted(set().union(*(a.prerequisites_quests for a in original))-members)
+    if completed!=record["prerequis_deja_termines"]:
+        raise ValueError("Prérequis de scénario différents de la chaîne native")
+    level=block["niveau_minimum_du_scénario"]
+    floors=[plan["niveau_depart"],*(r["niveau_requis"] for r in cards.values()
+                                   if r.get("niveau_requis") is not None)]
+    floors.extend(native["quests"][a.quest_id].get("levelMin") for a in original if a.kind=="combat")
+    if (type(level) is not int or not 1<=level<=200 or record["niveau"]!=level
+            or any(type(v) is not int or not 1<=v<=level for v in floors)):
+        raise ValueError("Niveau de scénario incompatible avec les actions natives")
+    paid=any("abonné" in a.condition.required_flags for a in original)
+    if block["abonnement_requis"] is not paid:
+        raise ValueError("Abonnement du scénario non reproductible")
+    profile=engine["RouteProfile"](level=level,flags=frozenset({"abonné"} if paid else ()))
+    for sequence in (original,chosen):
+        engine["audit_sequence"](sequence,original,profile,completed)
+    stock=engine["minimum_initial_stock"](original,evidence)
+    _,baseline_rest=engine["audit_inventory"](original,evidence,stock)
+    log,rest=engine["audit_inventory"](chosen,evidence,stock)
+    normalized=lambda value:json.loads(json.dumps(value,ensure_ascii=False))
+    expected_inventory=dict(stock_initial=stock,passages_objets=log,stock_final=rest,
+                            proposition_refusée_stock=None)
+    if (rest!=baseline_rest or record.get("stock_à_préparer") is not True
+            or normalized(record["inventaire"])!=normalized(expected_inventory)):
+        raise ValueError("Stock natif du bloc non reproductible")
+    if record.get("combats_mutualisables")!=engine["shared_combat_groups"](chosen,evidence):
+        raise ValueError("Combat commun natif non reproductible")
+    origin,border=original[0].location,original[-1].location
+    before=engine["map_visits"](original,origin,border)
+    after=engine["map_visits"](chosen,origin,border)
+    gain=before["revisites"]-after["revisites"]
+    expected_visits=dict(avant=before,proposition=after,retenues=after,revisites_évitées=gain)
+    raccord=dict(carte=border.map_id,position=[border.x,border.y],
+                 nécessaire=chosen[-1].location.map_id!=border.map_id)
+    if (gain<=0 or record["gain_retenu"] is not True or block["revisites_évitées"]!=gain
+            or record["taches_calculees"]!=record["taches_retenues"]
+            or before["distinctes"]!=after["distinctes"]
+            or normalized(record["visites"])!=normalized(expected_visits)
+            or record["origine"]!=origin.map_id or record["sortie_commune"]!=border.map_id
+            or record["raccord_sortie"]!=raccord
+            or record["passages_avant"]!=before["total"]-1
+            or record["passages_proposition"]!=after["total"]-1
+            or record["passages_retenus"]!=after["total"]-1
+            or record["actions"]!=len(original)):
+        raise ValueError("Mesure des revisites natives non reproductible")
+
+
+def replay_action_readings(plan, project, *, strict=False, native_replay=None):
     """Replay archived identities; new receipts require every block's proof."""
     report=dict(blocs_rejoués=0, blocs_sans_identités=0, actions_natives_rejouées=0)
     for block in plan.get("blocs_actions_ordonnes", ()):
@@ -104,25 +184,6 @@ def replay_action_readings(plan, project, *, strict=False, native=None, extract_
                     or chain!=[ident for ident in after if ident.startswith(f"{q}:")]):
                 raise ValueError(f"Ordre natif de la quête modifié : {q}")
             original.extend(chain)
-            if native is not None:
-                start,objectives=extract_chain(native,q)
-                expected=[f"{q}:objectif:{row['id']}" for row in objectives]
-                dialogue_order=(len({row["stepId"] for row in objectives})==1
-                                and all(row["typeId"] in (1,9) for row in objectives))
-                if (not expected or Counter(chain[1:])!=Counter(expected)
-                        or chain[-1]!=expected[-1] or (not dialogue_order and chain[1:]!=expected)):
-                    raise ValueError(f"Objectifs natifs différents du bloc : {q}")
-                pickup=details[chain[0]]
-                if ((pickup["carte"],pickup["pnj"])!=start or pickup["phase"]!="prise"
-                        or pickup["condition"]!=native["quests"][q].get("startCriterion")):
-                    raise ValueError(f"Prise native différente du bloc : {q}")
-                for row in objectives:
-                    ident=f"{q}:objectif:{row['id']}"
-                    detail=details[ident]
-                    phase="rendu" if ident==chain[-1] else "objectif"
-                    if (detail["objectif"]!=row["id"] or detail["carte"]!=row["mapId"]
-                            or detail["type"]!=row["typeId"] or detail["phase"]!=phase):
-                        raise ValueError(f"Ancre native différente du bloc : {ident}")
         if original!=before or actions["quetes"]!=sorted(block["quêtes"]):
             raise ValueError("Actions étrangères ou ordre original du bloc incohérent")
         completed=set(actions["prerequis_deja_termines"])
@@ -135,22 +196,29 @@ def replay_action_readings(plan, project, *, strict=False, native=None, extract_
                 raise ValueError(f"Prérequis de prise non respecté : {ident}")
             if detail["phase"]=="rendu":
                 completed.add(int(ident.split(":",1)[0]))
+        if native_replay is not None:
+            native_replay(plan,block)
         report["blocs_rejoués"]+=1
         report["actions_natives_rejouées"]+=len(after)
     return report
 
 
-def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, native=None, extract_chain=None):
+def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, native=None, action_engine=None):
     """Bind the two current reading formats to their editorial source."""
     strict="lecture_actions_natives" in receipt
     expected=receipt.get("lecture_actions_natives")
     if strict and (not isinstance(expected,dict) or set(expected)!=set(plans)
                    or set(plans)!={"succes","dofus"}):
         raise ValueError("Reçu des identités natives incomplet")
+    native_replay=None
+    if strict and native is not None and any(p.get("blocs_actions_ordonnes") for p in plans.values()):
+        if action_engine is None:
+            raise ValueError("Compilateur natif absent du rejeu")
+        names=native_action_names(native)
+        native_replay=lambda plan,block:replay_native_block(plan,block,native,action_engine,names)
     reports={}
     for mode,plan in plans.items():
-        report=replay_action_readings(plan,project,strict=strict,native=native if strict else None,
-                                      extract_chain=extract_chain)
+        report=replay_action_readings(plan,project,strict=strict,native_replay=native_replay)
         if strict:
             if (not isinstance(expected[mode],dict) or expected[mode]!=report
                     or any(type(v) is not int for v in expected[mode].values())):
@@ -177,7 +245,7 @@ def verify(snapshot):
     render=(run_path(str(ROOT/"generer-guides-atlas.py"))["route_markdown"]
             if "lecture_actions_natives" in s else None)
     readings=verify_action_exports(snapshot,s,plans,action_engine["review_cards"],render,v["VIEW"],
-                                  native=n,extract_chain=action_engine["EXT"]["extract_action_chain"])
+                                  native=n,action_engine=action_engine)
     official=run_path(str(ROOT/"compiler-progressions-dofus.py"))
     order=run_path(str(ROOT/"ordonner-conditions.py"))
     extract=run_path(str(ROOT/"extraire-recompenses-parcours.py"))

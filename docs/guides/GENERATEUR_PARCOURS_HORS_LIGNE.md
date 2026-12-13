@@ -85,7 +85,10 @@ de palier supérieur s'ils existent), les niveaux inconnus et les conditions
 natives non recoupées. Les bornes de niveau communes proviennent des critères
 natifs déjà compilés ; les conditions alternatives restent à confirmer.
 Une borne affichée trop basse ou une borne maximale incompatible avec un
-seuil précédent est à relire, sans présumer une classe ni un niveau acquis.
+seuil précédent ou le niveau affiché est à relire, sans présumer une classe
+ni un niveau acquis. Un intervalle impossible (par exemple PL>200) ou une
+prise incompatible avec le seuil antérieur reste un conflit : il ne
+propulse pas artificiellement les seuils des fiches suivantes.
 
 Les objectifs dont la carte intérieure appartient à un seul donjon sont
 groupés par quête et donjon, avec leur minimum documenté. Les entrées,
@@ -589,9 +592,12 @@ les reçus historiques sans le nouveau champ `lecture_actions_natives`.
 Toute nouvelle publication exige les deux profils non certifiés et inscrit
 les compteurs exacts de chaque profil dans ce reçu. Le bilan refuse la perte
 totale d'identités, un ordre d'actions propre à une quête modifié, un préalable
-de prise non satisfait ou un écart de compteur. Il recoupe les prises,
-identifiants, types et cartes des objectifs avec la chaîne du catalogue natif,
-sans imposer l'ordre du tableau client aux dialogues d'une même étape.
+de prise non satisfait ou un écart de compteur. Il recompile les actions avec le compilateur existant et les libellés du
+catalogue natif, sans relancer la recherche du meilleur trajet. Il recoupe
+les prises, identités, types, paramètres, cartes et quantités, puis rejoue
+les conditions de lancement, les stocks à réunir, les consommations,
+les objectifs de combat commun et les revisites mesurées. Les dialogues
+d'une même étape conservent la chronologie éditoriale recoupée.
 Il compare aussi les deux formats publiés (aperçu original et Markdown) à
 leur projection canonique depuis les fiches éditoriales. Les anciens reçus
 restent inspectables ; une empreinte seule ne démontre pas ce recoupement.
