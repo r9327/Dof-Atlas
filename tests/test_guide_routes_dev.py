@@ -989,6 +989,56 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         audit["replay_native_block"](archived,bad,native,ACTIONS,names,walking_leg=walk)
                 self.assertEqual((archived,saved,native),before)
 
+    def test_native_replay_never_accepts_new_unknown_directed_connections(self):
+        from copy import deepcopy
+        import json
+
+        args=list(self.fixture())
+        plan,data,baseline,geo,fr,graph=args[:6]
+        for table in (data["questobjectives"],baseline["quest_objectives"]):
+            table[301]["mapId"]=2
+        geo["quêtes"][101]["phases"][0]["actions"][0]["lieu"]["carte"]=2
+        plan["etapes"][0]["actions_locales"][-1]="[1, 0] · Parlez à Fin"
+        args[-1]=lambda q:list(plan["etapes"][q-101]["actions_locales"])
+        paths=run_path(str(ENGINE/"indexer-sorties-cartes.py"))["paths"]
+        native=self.native_catalogue(data,fr)
+        audit=run_path(str(ENGINE/"verifier-bilan-parcours.py"))
+        names=audit["native_action_names"](native)
+        links={a:[dict(destination=b) for b in targets] for a,targets in graph.items()}
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            block,=ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+            b=json.loads(json.dumps(block,ensure_ascii=False))
+            before=deepcopy(b)
+            audit["replay_native_block"](plan,b,native,ACTIONS,names,
+                                        walking_leg=ACTIONS["cardinal_legs"](native,links,paths))
+            self.assertEqual(b["actions"]["taches_retenues"],
+                             ["101:prise","102:prise","101:objectif:301","102:objectif:302"])
+            for field,value in (("recherche","faisceau_borné"),("largeur_faisceau",32),
+                                ("combats_effectivement_économisés_non_mesurés",False)):
+                bad=deepcopy(b)
+                bad["actions"][field]=value
+                with self.subTest(field=field),self.assertRaisesRegex(ValueError,"Portée de preuve"):
+                    audit["replay_native_block"](plan,bad,native,ACTIONS,names)
+            bad=deepcopy(b)
+            bad["accès_serveur_non_vérifié"]=False
+            with self.assertRaisesRegex(ValueError,"Portée de preuve"):
+                audit["replay_native_block"](plan,bad,native,ACTIONS,names)
+            # Even consistent unknown measurements cannot authorize a new edge.
+            forged=deepcopy(b)
+            forged["actions"]["comparaison_cardinale"]={"avant":None,"retenue":None}
+            for field in ("ancien_minimum_cardinal","ancien_chemin_documenté","nouveau_chemin_documenté"):
+                forged[field]=None
+            for missing in ({},{3:[dict(destination=2)]}):
+                walk=ACTIONS["cardinal_legs"](native,missing,paths)
+                with self.subTest(mode=mode,missing=missing),self.assertRaisesRegex(
+                        ValueError,"Nouvelle liaison non documentée : 2 → 3"):
+                    audit["replay_native_block"](plan,forged,native,ACTIONS,names,walking_leg=walk)
+            self.assertEqual(b,before)
+            no_links=list(args)
+            no_links[5]={}
+            self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*no_links)["blocs"],[])
+
     def test_action_summary_keeps_full_coverage_partition_and_empty_results(self):
         from copy import deepcopy
         import json

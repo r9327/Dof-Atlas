@@ -87,6 +87,16 @@ def native_action_names(native):
     return names
 
 
+def verify_retained_legs(original, chosen, origin, border, walking_leg):
+    """Reuse an undocumented directed leg only if it was in the reference."""
+    def edges(sequence):
+        maps=[origin.map_id,*(a.location.map_id for a in sequence),border.map_id]
+        return {(a,b) for a,b in zip(maps,maps[1:]) if a!=b}
+    for a,b in sorted(edges(chosen)-edges(original)):
+        if walking_leg(a,b) is None:
+            raise ValueError(f"Nouvelle liaison non documentée : {a} → {b}")
+
+
 def replay_native_block(plan, block, native, engine, names, *, walking_leg=None):
     """Compile the native chain again; replay the retained sequence, not the search."""
     record=block["actions"]
@@ -95,6 +105,12 @@ def replay_native_block(plan, block, native, engine, names, *, walking_leg=None)
     if list(by_id)!=record["taches_avant"] or set(by_id)!=set(record["taches_retenues"]):
         raise ValueError("Chaîne d'actions natives non reproductible")
     chosen=[by_id[ident] for ident in record["taches_retenues"]]
+    exact=engine["exact_action_search"](Counter(a.quest_id for a in original).values())
+    if (record.get("recherche")!=("exacte" if exact else "faisceau_borné")
+            or record.get("largeur_faisceau")!=(None if exact else engine["WIDE_BEAM_WIDTH"])
+            or record.get("combats_effectivement_économisés_non_mesurés") is not True
+            or block.get("accès_serveur_non_vérifié") is not True):
+        raise ValueError("Portée de preuve du bloc incohérente")
     members=set(block["quêtes"])
     cards={r["quete"]:r for r in plan["etapes"] if r["quete"] in members}
     for action in original:
@@ -152,6 +168,7 @@ def replay_native_block(plan, block, native, engine, names, *, walking_leg=None)
             or record["actions"]!=len(original)):
         raise ValueError("Mesure des revisites natives non reproductible")
     if walking_leg is not None:
+        verify_retained_legs(original,chosen,origin,border,walking_leg)
         old,new=(engine["cardinal_measure"](seq,origin,border,walking_leg) for seq in (original,chosen))
         measures=dict(avant=old,retenue=new)
         fields=dict(ancien_minimum_cardinal=old[0] if old is not None else None,

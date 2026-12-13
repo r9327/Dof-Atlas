@@ -609,7 +609,11 @@ les objectifs de combat commun et les revisites mesurées. Les dialogues
 d'une même étape conservent la chronologie éditoriale recoupée.
 Les distances documentées sont recalculées sur le graphe archivé avec le
 même calcul borné que lors de la génération. Une liaison inconnue reste
-inconnue, jamais zéro. Les totaux des blocs retenus sont calculés par la
+inconnue, jamais zéro ; son sens exact doit déjà figurer dans le parcours
+de référence. Un nouveau raccord inconnu est refusé, même si les mesures
+archivées sont cohérentes. Le type de recherche (exacte ou faisceau borné)
+et l'absence de preuve d'accès serveur ou de gain réel de combat sont
+également recoupés. Les totaux des blocs retenus sont calculés par la
 même fonction à la génération et au rejeu ; la partition de couverture
 enregistrée doit être cohérente avec les fiches et les actions retenues.
 Ce contrôle ne répète pas la recherche des fenêtres non sélectionnées.
