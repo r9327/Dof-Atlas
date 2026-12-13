@@ -139,13 +139,41 @@ def select_dungeon_groups(options):
     return [entries[i][2] for i in sorted(selected)], fallbacks
 
 
-def build(native, baseline, compiled, candidates, profile, array, fr):
+def pickup_path(first, later, entrance, cardinal_route=None, interiors=()):
+    """Prove an exterior pickup adds no map changes in the known subgraph."""
+    if not all(type(mid) is int and mid>0 for mid in (first,later,entrance)):
+        return None
+    if later==entrance:
+        return []
+    if first in interiors or later in interiors:
+        return None
+    if first==later:
+        return [first]  # Same exact map; no claim about the route to the dungeon.
+    if cardinal_route is None:
+        return None
+    direct=cardinal_route(first,entrance)
+    prefix=cardinal_route(first,later)
+    suffix=cardinal_route(later,entrance)
+    if not all((direct,prefix,suffix)):
+        return None
+    if any(path[0]!=a or path[-1]!=b for path,a,b in (
+            (direct,first,entrance),(prefix,first,later),(suffix,later,entrance))):
+        return None
+    joined=prefix+suffix[1:]
+    if (len(joined)!=len(direct) or len(set(joined))!=len(joined)
+            or any(mid in interiors for mid in joined[:-1])):
+        return None
+    return joined
+
+
+def build(native, baseline, compiled, candidates, profile, array, fr, *, cardinal_route=None):
     rows=profile["etapes"]
     rank={r["quete"]:i+1 for i,r in enumerate(rows)}
     cards={r["quete"]:r for r in rows}
     checked=[]
     blocked=Counter()
     qtable=native["quests"]; old=baseline["quests"]
+    interiors={m for d in native["dungeons"].values() for m in array(d,"mapIds")}
     def name(kind,id_):
         return fr.get(str(native[kind].get(id_,{}).get("nameId")))
     def coords(mid):
@@ -186,7 +214,7 @@ def build(native, baseline, compiled, candidates, profile, array, fr):
             blocked["clé non identifiée"]+=1
             continue
         pair=sorted(fight["objectifs"],key=lambda a:rank[a["quête"]])
-        first,later=(v["quête"] for v in pair)
+        first=pair[0]["quête"]
         evidence=[]
         category=None
         for spec in pair:
@@ -221,8 +249,8 @@ def build(native, baseline, compiled, candidates, profile, array, fr):
                 break
             mid,npc=start[0].get("mapId"),start[0].get("npcId")
             who=name("npcs",npc)
-            if not who or not coords(mid) or (q==later and mid!=entrance):
-                category="la deuxième quête ne se prend pas à l’entrée"
+            if type(npc) is not int or npc<=0 or not who or not coords(mid):
+                category="prise de quête non localisée"
                 break
             journal=compiled["quêtes"].get(q,{})
             ids=journal.get("objectifs",[])
@@ -242,7 +270,7 @@ def build(native, baseline, compiled, candidates, profile, array, fr):
                 category="ordre des objectifs non recoupé entre versions"
                 break
             evidence.append(dict(quête=q,titre=cards[q]["nom"],prise=rank[q],
-                                 carte_de_prise=mid,position=coords(mid),pnj=who,
+                                 carte_de_prise=mid,position=coords(mid),pnj=who,pnj_de_prise=npc,
                                  lancement_minimum=minimum,abonnement=paid,prérequis=sorted(parents),
                                  objectif_partagé=oid,
                                  avant=[found[x]["titre"] for x in ids[:head]],
@@ -251,12 +279,20 @@ def build(native, baseline, compiled, candidates, profile, array, fr):
         if category:
             blocked[category]+=1
             continue
-        checked.append(dict(documenté_sans_jeu=True,donjon=di,titre=title,boss=boss,monstre=fight["monstre"],
+        path=pickup_path(evidence[0]["carte_de_prise"],evidence[1]["carte_de_prise"],
+                         entrance,cardinal_route,interiors)
+        if path is None:
+            blocked["prise extérieure sans trajet cardinal commun recoupé"]+=1
+            continue
+        proposal=dict(documenté_sans_jeu=True,donjon=di,titre=title,boss=boss,monstre=fight["monstre"],
                      quantité_un_combat=fight["quantité_un_combat"],
                      carte_entrée=entrance,position_entrée=coords(entrance),carte_boss=fight["carte"],
                      niveau_requis=max(floor,*(e["lancement_minimum"] for e in evidence)),
                      clés=requirement,trousseau_autorisé=dungeon.get("availableOnKeyring")==1,
-                     quêtes=evidence,combats_distincts=2,combats_planifiés_si_conditions_remplies=1))
+                     quêtes=evidence,combats_distincts=2,combats_planifiés_si_conditions_remplies=1)
+        if path:
+            proposal["trajet_de_prise"]=path
+        checked.append(proposal)
     alternatives=group_dungeon_pairs(checked)
     enc,fallbacks=select_dungeon_groups([
         ({e["quête"] for e in p["quêtes"]},p["quêtes"][-1]["prise"]-p["quêtes"][0]["prise"],p)
@@ -269,6 +305,8 @@ def render(profile,proposals):
     """Visible preview, never remove a base objective or imply game validation."""
     cards={r["quete"]:r for r in profile["etapes"]}
     for p in proposals:
+        if p.get("trajet_de_prise"):
+            raise ValueError("Prise extérieure hors rendu historique")
         first,*others=p["quêtes"]
         later=others[0]
         x,y=p["position_entrée"]

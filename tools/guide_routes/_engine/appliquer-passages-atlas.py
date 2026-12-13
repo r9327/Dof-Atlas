@@ -34,12 +34,12 @@ def pipeline():
     inventory=run_path(str(ROOT/"compiler-alternatives-inventaire.py"))
     thresholds=run_path(str(ROOT/"compiler-preparatifs-seuil.py"))
 
-    def project(plan,native,compiled,parse,*,loot_index,exit_index,time_index,npc_index,search_index,proposals,geographic=None,launch_windows=None,post_return=False,dungeon_modes=None,inventory_alternatives=None,threshold_preparations=None,mixed_stops=False,farm_zones=False,craft_recipes=None,intermediate_stops=False,dual_npc_stops=False,loot_exit_stops=False,dungeon_room_markers=False,zone_stocks=False,serial_hunts=False,reward_stocks=False,craft_reward_stocks=False,missing_handovers=False,role_replies=None,missing_dialogues=False,repeated_dialogue_stops=False,address_checks=False):
+    def project(plan,native,compiled,parse,*,loot_index,exit_index,time_index,npc_index,search_index,proposals,geographic=None,launch_windows=None,post_return=False,dungeon_modes=None,inventory_alternatives=None,threshold_preparations=None,mixed_stops=False,farm_zones=False,craft_recipes=None,intermediate_stops=False,dual_npc_stops=False,loot_exit_stops=False,dungeon_room_markers=False,zone_stocks=False,serial_hunts=False,reward_stocks=False,craft_reward_stocks=False,missing_handovers=False,role_replies=None,missing_dialogues=False,repeated_dialogue_stops=False,address_checks=False,cardinal_route=None):
         # A fresh mapping at each step preserves input metadata and keeps all
         # projections independent of publishing or player progression.
         rows,l=loot["analyze"](plan,native,loot_index,parse,render=True)
         rows,b,done_time,done_exit=briefing["project"](
-            {**plan,"etapes":rows},native,compiled,time_index,exit_index,proposals)
+            {**plan,"etapes":rows},native,compiled,time_index,exit_index,proposals,cardinal_route=cardinal_route)
         loot_exits=dict(native=native,compiled=compiled,independent=briefing["independent"]) if loot_exit_stops else {}
         rows,x=exit_action["project"]({**plan,"etapes":rows},exit_index,omit_local=done_exit,**loot_exits)
         rows,t=timing["project"]({**plan,"etapes":rows},native,time_index,omit=done_time)

@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 import gzip
 from hashlib import sha256
+from functools import lru_cache
 import json
 from pathlib import Path
 from runpy import run_path
@@ -39,6 +40,18 @@ def incoming_copy(plan, proposals):
                     m["avant"]-=1
             count+=1
     return {**plan,"etapes":rows},count
+
+
+def replay_proposals(plan, stored, *, current=False):
+    """Use the generation alternatives; only frozen historical guides need cleanup."""
+    if current:
+        if not isinstance(stored,dict) or not isinstance(stored.get("alternatives"),list):
+            raise ValueError("Alternatives de combat archivées absentes")
+        return deepcopy(plan),0,stored["alternatives"]
+    selected=stored["plans"] if isinstance(stored,dict) else stored
+    rebuilt,count=incoming_copy(plan,selected)
+    alternatives=stored.get("alternatives",selected) if isinstance(stored,dict) else selected
+    return rebuilt,count,alternatives
 
 
 def bare(line):
@@ -112,6 +125,10 @@ def audit(snapshot, *, include_start_pickups=False, include_phase_pickups=False,
              time_index=ti["compile"](raw,c,quests,old,array,excluded=excluded),
              npc_index=npc["witness"](raw,c,old,array,parse,excluded=excluded),
              search_index=sr["compile"](raw,c,quests,old,array,excluded=excluded))
+    if stored_links:=r.get("déplacements_client",{}).get("sorties"):
+        links={int(mid):edges for mid,edges in stored_links.items()}
+        route=run_path(str(ROOT/"indexer-sorties-cartes.py"))["route"]
+        idx["cardinal_route"]=lru_cache(maxsize=256)(lambda a,b:route(links,a,b))
     if include_farm_zones or include_start_pickups or include_phase_pickups or include_post_return or include_dungeon_modes or include_inventory_alternatives or include_threshold_preparations:
         geography=run_path(str(ROOT/"compiler-connaissance-parcours.py"))
         idx["geographic"]=geography["compile_all"](raw,c,array)
@@ -171,8 +188,8 @@ def audit(snapshot, *, include_start_pickups=False, include_phase_pickups=False,
     for mode in ("succes","dofus"):
         snapshot_plan=json.loads((snapshot/"editorial"/f"{mode}.json").read_bytes())
         stored=r["passages_de_combat_documentés"][mode]
-        proposals=stored["plans"] if isinstance(stored,dict) else stored
-        plan,old_marks=incoming_copy(snapshot_plan,proposals)
+        plan,old_marks,proposals=replay_proposals(
+            snapshot_plan,stored,current="lecture_actions_natives" in receipt)
         preserved=deepcopy(plan)
         out,proof=PIPE(plan,raw,c,parse,**idx,proposals=proposals)
         assert plan==preserved

@@ -2,6 +2,7 @@
 """Extract local Atlas sources and build independent Ultime and Rush previews."""
 from argparse import ArgumentParser
 from hashlib import sha1, sha256
+from functools import lru_cache
 import gzip
 import re
 from pathlib import Path
@@ -802,14 +803,17 @@ def build(atlas, stable, level=1, *, comparer=None):
     knowledge["dialogues_sans_carte_recoupés"]={}
     knowledge["dialogues_en_série_recoupés"]={}
     knowledge["adresses_de_pnj_distinctes"]={}
+    cardinal_route=(lru_cache(maxsize=256)(lambda a,b:paths["route"](transit["sorties"],a,b))
+                    if transit else None)
     for mode,plan in plans.items():
-        proofs=passages["build"](d,sources,compiled,fights["candidats"],plan,discover["array"],fr)
+        proofs=passages["build"](d,sources,compiled,fights["candidats"],plan,discover["array"],fr,
+                                 cardinal_route=cardinal_route)
         receipt["profils"][mode]["propositions_communes_vérifiées"]=proofs
         knowledge["passages_de_combat_documentés"][mode]=proofs
         plan["etapes"],late=apply_passages(
             plan,knowledge["tables"],compiled,condition_engine["normalized_choices"],
             loot_index=loot_index,exit_index=exit_index,time_index=combat_time_index,
-            npc_index=npc_index,search_index=search_index,proposals=proofs["alternatives"],geographic=geographic,
+            npc_index=npc_index,search_index=search_index,proposals=proofs["alternatives"],geographic=geographic,cardinal_route=cardinal_route,
             launch_windows=launch_windows,post_return=True,dungeon_modes=dungeon_modes,inventory_alternatives=inv_choices,threshold_preparations=threshold_preps,mixed_stops=True,farm_zones=True,craft_recipes=recipes["recettes"],intermediate_stops=True,dual_npc_stops=True,loot_exit_stops=True,dungeon_room_markers=True,zone_stocks=True,serial_hunts=True,reward_stocks=True,craft_reward_stocks=True,missing_handovers=True,role_replies=role_replies,missing_dialogues=True,repeated_dialogue_stops=True,address_checks=True)
         loot_report=late.pop("collectes_et_combats_au_passage")
         receipt["profils"][mode]["collectes_et_combats_au_passage"]={

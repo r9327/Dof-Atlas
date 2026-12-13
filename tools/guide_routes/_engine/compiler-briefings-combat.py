@@ -116,7 +116,7 @@ def _finish(entry, title):
     return _if_goal(entry["action"], title, f"{action} avant de quitter le donjon.")
 
 
-def _paired(native, catalog, compiled, cards, proposal):
+def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
     if not proposal.get("documenté_sans_jeu") or len(proposal.get("quêtes", ())) not in (2,3):
         return None
     left,*others = proposal["quêtes"]
@@ -133,8 +133,29 @@ def _paired(native, catalog, compiled, cards, proposal):
     if ref != (proposal["donjon"], proposal["carte_boss"], proposal["monstre"]):
         return None
     dungeon = native["dungeons"][ref[0]]
-    if (any(v["carte_de_prise"] != proposal["carte_entrée"] for v in others)
-            or proposal["carte_entrée"] != dungeon["entranceMapId"]):
+    entrance=proposal["carte_entrée"]
+    if entrance!=dungeon["entranceMapId"]:
+        return None
+    exterior=any(v["carte_de_prise"]!=entrance for v in others)
+    if exterior:
+        if len(members)!=2:
+            return None
+        path=PAIRS["pickup_path"](left["carte_de_prise"],right["carte_de_prise"],
+                                  entrance,cardinal_route,catalog["by_map"])
+        if path is None or proposal.get("trajet_de_prise")!=path:
+            return None
+        # The archived path is valid only for these exact launch anchors.
+        for e in members:
+            q,mid=e["quête"],e["carte_de_prise"]
+            start=native["quests"][q].get("startPosition") or []
+            loc=native["mapsinformation"].get(mid,{})
+            if (len(start)!=1 or start[0].get("mapId")!=mid
+                    or start[0].get("npcId")!=e.get("pnj_de_prise")
+                    or native["npcs"].get(start[0].get("npcId"),{}).get("nom")!=e["pnj"]
+                    or [loc.get("posX"),loc.get("posY")]!=e["position"]
+                    or cards[q]["nom"]!=e["titre"]):
+                return None
+    elif proposal.get("trajet_de_prise"):
         return None
     # The pair compiler already proves dialogues/discoveries at the entrance.
     # Replay those exact objectives, not arbitrary preparation or other maps.
@@ -170,9 +191,9 @@ def _paired(native, catalog, compiled, cards, proposal):
     if at is None:
         return None
     starts=[]
-    for q in qs[1:]:
-        start = native["quests"][q].get("startPosition") or []
-        if len(start) != 1 or start[0].get("mapId") != proposal["carte_entrée"] or not start[0].get("npcId"):
+    for e in others:
+        start = native["quests"][e["quête"]].get("startPosition") or []
+        if len(start) != 1 or start[0].get("mapId") != e["carte_de_prise"] or not start[0].get("npcId"):
             return None
         starts.append(start[0]["npcId"])
     x, y = right["position"]
@@ -182,6 +203,13 @@ def _paired(native, catalog, compiled, cards, proposal):
     paid = " Abonnement requis." if any(v["abonnement"] for v in members) else ""
     prep = (f"Si ses prérequis sont remplis, prends aussi « {right['titre']} » auprès de {right['pnj']} "
             f"[{x}, {y}]. Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid}")
+    if exterior:
+        at=0  # Warn before the first quest's trip, never at the already reached entrance.
+        prep=(f"Après avoir pris « {left['titre']} », si ses prérequis sont remplis, prends aussi "
+              f"« {right['titre']} » auprès de {right['pnj']} [{x}, {y}] "
+              f"(carte {right['carte_de_prise']}) avant de rejoindre le donjon. "
+              f"Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid} "
+              "Si cette prise n’est pas possible, conserve le parcours prévu.")
     targets = [dict(quête=q, objectif=e["objectif_partagé"],
                     action=records[e["objectif_partagé"]]["titre"], titre=e["titre"])
                for q,e in zip(qs, members, strict=True)]
@@ -205,6 +233,8 @@ def _paired(native, catalog, compiled, cards, proposal):
                 après=posts, prise_pnj=starts[0],
                 avant_provenance=deepcopy(proposal["clés"]), indication=line, fiche_de_suite=qs[1],
                 indication_de_suite=later_line, état_du_personnage_non_vérifié=True)
+    if exterior:
+        result["trajet_de_prise"]=list(path)
     if len(members)==3:
         result["suites"]=[dict(fiche=q,pnj=npc,indication=(
             f"Passage de combat · {label} — Ne passe à la suite de « {v['titre']} » "
@@ -213,7 +243,7 @@ def _paired(native, catalog, compiled, cards, proposal):
     return result
 
 
-def project(plan, native, compiled, time_index, exit_index, proposals=()):
+def project(plan, native, compiled, time_index, exit_index, proposals=(), *, cardinal_route=None):
     """Insert guarded summaries and return which source warnings were consolidated."""
     rows = deepcopy(plan["etapes"])
     cards = {r["quete"]: r for r in rows}
@@ -241,7 +271,7 @@ def project(plan, native, compiled, time_index, exit_index, proposals=()):
     options=[]
     rank={q:i for i,q in enumerate(cards)}
     for p in proposals:
-        b = _paired(native, catalog, compiled, cards, p)
+        b = _paired(native, catalog, compiled, cards, p, cardinal_route=cardinal_route)
         if not b:
             limits["plan_commun_non_assemblé"] += 1
             continue

@@ -263,11 +263,12 @@ Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
   et [1431](https://www.dofuspourlesnoobs.com/un-deacutefileacute-de-wobots.html)
   confirment deux lieux de lancement distincts, hors entrée du Terrier,
   ainsi que des actions de préparation et de sortie différentes.
-  `compiler-passages-combats.py::build` exige la prise de la seconde
-  quête à l'entrée ; `compiler-briefings-combat.py::_paired` n'accepte
-  que les dialogues et découvertes préalables recoupés à l'entrée et exige
-  un retour de combat précisément identifié dans le donjon. Cette voie ne couvre donc pas
-  ce regroupement tel qu'il est décrit sur le Web. Vérifier la présence
+  `compiler-passages-combats.py::build` accepte désormais une seconde prise
+  hors entrée si elle partage exactement la carte de départ ou se situe
+  sur un trajet cardinal recoupé sans allongement dans le sous-graphe connu.
+  `compiler-briefings-combat.py::_paired` exige encore les préparatifs
+  recoupés à l'entrée et un retour de combat identifié dans le donjon.
+  Le cas Wa Wobot réel n'est donc pas déclaré couvert par ce mécanisme. Vérifier la présence
   de 1431 dans chaque profil, ses conditions, les objets équipés,
   l'activation des deux objectifs avant un même combat et les deux
   rendus après. Ne pas imposer 1431 comme quête terminée avant 835 :
@@ -526,6 +527,20 @@ de carte ou de boss exclut la proposition ; aucun préparatif arbitraire
 n'est déplacé. Les actions d'origine restent présentes. Si le briefing
 dépasse 1 000 caractères, la proposition est écartée plutôt que tronquée ;
 un groupe concurrent plus court peut être retenu.
+Pour deux quêtes, une prise extérieure est admise uniquement sur la même
+carte exacte que la première ou si les deux portions cardinales recoupées
+jusqu'à l'entrée ont la même longueur que le plus court trajet documenté
+dans ce sous-graphe. Les cartes intérieures et les revisites sont exclues.
+Le rappel est placé avant le déplacement de la première fiche, indique la
+carte exacte de la seconde prise et conserve le parcours original de secours.
+La preuve `trajet_de_prise` est rejouée avec le graphe archivé ; une prise
+sur la même carte ne prétend pas prouver la liaison jusqu'au donjon.
+Les triples restent limités aux prises suivantes à l'entrée. Aucun accès
+serveur, gain global ou temps économisé n'est déduit.
+Le rejeu des nouveaux exports conserve les fiches originales et réexamine
+toutes les alternatives du catalogue, comme à la génération, au lieu de
+réutiliser uniquement la présélection. Le retrait des anciens rappels de
+combat reste réservé aux instantanés historiques.
 Les options concurrentes sont comparées après vérification des actions de
 sortie, des conditions de combat et de la capacité du lecteur. Jusqu'à douze
 quêtes par composante, la sélection maximise le nombre de combats potentiellement

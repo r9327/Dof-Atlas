@@ -550,6 +550,23 @@ class PassageReplayTests(unittest.TestCase):
                     self.replay["incoming_copy"](broken, [proposal])
 
 
+    def test_current_passage_replay_retains_all_alternatives_and_original_cards(self):
+        from copy import deepcopy
+        choose=self.replay["replay_proposals"]
+        selected=[{"id":"triple"}]
+        alternatives=[{"id":"pair"},{"id":"triple"}]
+        stored={"plans":selected,"alternatives":alternatives}
+        for mode in ("succes","dofus"):
+            plan=self.fixture(mode)
+            before=deepcopy((plan,stored))
+            rebuilt,marks,options=choose(plan,stored,current=True)
+            self.assertEqual((rebuilt,marks,options),(plan,0,alternatives))
+            self.assertIsNot(rebuilt["etapes"],plan["etapes"])
+            self.assertEqual((plan,stored),before)
+            with self.assertRaises(ValueError):
+                choose(plan,{"plans":selected},current=True)
+
+
 class CardinalOrderingTests(unittest.TestCase):
     """Independent synthetic walking graph; no real client files needed."""
 
@@ -1963,10 +1980,9 @@ class DungeonGroupTests(unittest.TestCase):
             self.assertEqual(score(chosen),best)
 
 
-    def test_build_and_render_triple_or_fallback_to_pair(self):
+    def combat_fixture(self):
         from copy import deepcopy
         from itertools import combinations
-        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
         quests={q:dict(id=q,startCriterion="",startPosition=[dict(mapId=21,npcId=9)],
                        stepIds=[q+10]) for q in (1,2,3)}
         steps={q+10:dict(id=q+10,questId=q,objectiveIds=[100+q,200+q]) for q in quests}
@@ -1992,6 +2008,13 @@ class DungeonGroupTests(unittest.TestCase):
                     profils=["succes","dofus"],objectifs=[dict(quête=q,objectif=100+q) for q in pair])
                     for pair in combinations(quests,2)]
         fr={"7":"Donjon test","8":"Boss","9":"Gardien","42":"Clé"}
+        return plan,native,baseline,compiled,candidates,fr
+
+    def test_build_and_render_triple_or_fallback_to_pair(self):
+        from copy import deepcopy
+        plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+        quests,steps,objectives=(native[k] for k in ("quests","queststeps","questobjectives"))
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
         build=DUNGEON["build"]
         for mode in ("succes","dofus"):
             plan["profil"]=mode
@@ -2089,6 +2112,81 @@ class DungeonGroupTests(unittest.TestCase):
         plan["etapes"][2]["conditions_a_verifier"]=["PG=1"]
         result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
         self.assertEqual([e["quête"] for e in result["plans"][0]["quêtes"]],[1,2])
+
+
+    def test_exterior_pickup_requires_same_map_or_proved_cardinal_route(self):
+        from copy import deepcopy
+        plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+        plan["etapes"]=plan["etapes"][:2]
+        candidates=candidates[:1]
+        for mid,x,y in ((11,0,0),(12,1,0),(21,2,0),(14,0,1)):
+            native["mapsinformation"][mid]=dict(posX=x,posY=y,worldMap=1,subAreaId=5)
+        for q,mid in ((1,11),(2,12)):
+            for table in (native,baseline):
+                table["quests"][q]["startPosition"][0]["mapId"]=mid
+        route=run_path(str(ENGINE/"indexer-sorties-cartes.py"))["route"]
+        links={11:[dict(destination=12),dict(destination=14)],
+               12:[dict(destination=11),dict(destination=21)],
+               14:[dict(destination=11)],21:[dict(destination=12)]}
+        walk=lambda a,b:route(links,a,b)
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        build=DUNGEON["build"]
+        def compile_plan(graph=None):
+            return build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr,
+                         cardinal_route=graph)
+        def project(proposals,graph=None,source=native):
+            return brief["project"](plan,source,compiled,{"faits":{}},{"rappels":{}},proposals,
+                                    cardinal_route=graph)
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            before=deepcopy((plan,native,baseline,compiled))
+            refused=compile_plan()
+            self.assertEqual(refused["plans"],[])
+            self.assertEqual(refused["non_regroupés"],
+                             {"prise extérieure sans trajet cardinal commun recoupé":1})
+            result=compile_plan(walk)
+            proposal,=result["plans"]
+            self.assertEqual(proposal["trajet_de_prise"],[11,12,21])
+            rows,proof,*_=project(result["alternatives"],walk)
+            shared,=proof["passages"]
+            self.assertEqual(shared["trajet_de_prise"],[11,12,21])
+            self.assertEqual(shared["ancre"],0)
+            self.assertIn("carte 12",shared["indication"])
+            self.assertIn("avant de rejoindre le donjon",shared["indication"])
+            self.assertTrue(shared["état_du_personnage_non_vérifié"])
+            for original,row in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(row["actions_locales"][1:],original["actions_locales"])
+                self.assertEqual(row["succes_donjons"][0]["avant"],2)
+            again,*_=brief["project"]({**plan,"etapes":rows},native,compiled,
+                    {"faits":{}},{"rappels":{}},result["alternatives"],cardinal_route=walk)
+            self.assertEqual(again,rows)
+            self.assertEqual(project(result["alternatives"])[1]["passages"],[])
+            bad=deepcopy(proposal)
+            bad["trajet_de_prise"]=[11,21]
+            self.assertEqual(project([bad],walk)[1]["passages"],[])
+            moved=deepcopy(native)
+            moved["quests"][2]["startPosition"][0]["mapId"]=14
+            self.assertEqual(project([proposal],walk,moved)[1]["passages"],[])
+            renamed=deepcopy(native)
+            renamed["npcs"][19]=deepcopy(renamed["npcs"][9])
+            renamed["quests"][2]["startPosition"][0]["npcId"]=19
+            self.assertEqual(project([proposal],walk,renamed)[1]["passages"],[])
+            with self.assertRaises(ValueError):
+                DUNGEON["render"](deepcopy(plan),[proposal])
+            self.assertEqual((plan,native,baseline,compiled),before)
+            # A detour through a side map is not equivalent to the shortest known path.
+            for table in (native,baseline):
+                table["quests"][2]["startPosition"][0]["mapId"]=14
+            self.assertEqual(compile_plan(walk)["plans"],[])
+            for table in (native,baseline):
+                table["quests"][2]["startPosition"][0]["mapId"]=11
+            same,=compile_plan()["plans"]
+            self.assertEqual(same["trajet_de_prise"],[11])
+            self.assertEqual(len(project([same])[1]["passages"]),1)
+            for table in (native,baseline):
+                table["quests"][2]["startPosition"][0]["mapId"]=12
+        self.assertIsNone(DUNGEON["pickup_path"](11,12,21,walk,{12}))
+        self.assertEqual(DUNGEON["pickup_path"](11,21,21),[])
 
 
 class ReferenceOrderTests(unittest.TestCase):
