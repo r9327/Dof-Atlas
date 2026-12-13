@@ -725,6 +725,23 @@ class CardinalOrderingTests(unittest.TestCase):
                         n["quests"][ids[1]].update(native_change)
                         result,_=run(p,n)
                         self.assertEqual([r["quete"] for r in result["etapes"]],original)
+                    # Positive case: the same proven floor, subscription
+                    # and both level bands must still permit a real gain.
+                    p,n=deepcopy((plan,native))
+                    for card in p["etapes"]:
+                        card.update(niveau_indicatif=20,niveau_requis=20,
+                                    conditions_a_verifier=["PL>=20","PZ=1"])
+                        n["quests"][card["quete"]].update(levelMin=20,startCriterion="PL>19&PZ=1")
+                    _,bands,_,holds,_=engine["constraints"](p,n,{})
+                    self.assertFalse(holds)
+                    self.assertEqual(set(bands.values()),{(1,20,True,20,1,1)})
+                    result,_=run(p,n)
+                    self.assertEqual([r["quete"] for r in result["etapes"]],target)
+                    # Identical levels do not authorize an inversion of an
+                    # actual native completion prerequisite.
+                    n["quests"][ids[2]]["startCriterion"]+=f"&Qf={ids[1]}"
+                    result,_=run(p,n)
+                    self.assertEqual([r["quete"] for r in result["etapes"]],original)
 
     def test_proxy_counts_distinct_map_ids_not_coordinates_and_freezes_unknowns(self):
         engine=ACTIONS["ENGINE"]
