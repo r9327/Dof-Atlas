@@ -70,6 +70,38 @@ class GuideRoutesDevTests(unittest.TestCase):
             C["compact_receipt"](divergent,catalogue)
         self.assertEqual(divergent,unchanged)
 
+    def test_snapshot_manifest_requires_complete_known_formats(self):
+        check=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["output_hashes"]
+        historical={name:"a"*64 for name in ("catalogue-jeu.json.gz",
+                    "editorial/succes.json","editorial/dofus.json",
+                    "apercu/succes.json","apercu/dofus.json")}
+        current=historical|{"parcours/succes.md":"b"*64,"parcours/dofus.md":"c"*64}
+        with tempfile.TemporaryDirectory() as raw:
+            root=Path(raw)
+            self.assertEqual(check(root,{"sorties_sha256":historical}),historical)
+            self.assertEqual(check(root,{"sorties_sha256":current}),current)
+            self.assertEqual(check(root,{"version_rapport":2,"sorties_sha256":current}),current)
+            for path in current:
+                with self.subTest(missing=path),self.assertRaises(ValueError):
+                    check(root,{"version_rapport":2,
+                                "sorties_sha256":{n:h for n,h in current.items() if n!=path}})
+            for path in ("../external.json","rapport.json","editorial/autre.json"):
+                with self.subTest(unexpected=path),self.assertRaises(ValueError):
+                    check(root,{"sorties_sha256":historical|{path:"a"*64}})
+            for digest in ("a"*63,"G"*64,None,42):
+                with self.subTest(digest=digest),self.assertRaises(ValueError):
+                    check(root,{"sorties_sha256":historical|{"catalogue-jeu.json.gz":digest}})
+            for invalid in ({},{"sorties_sha256":[]},{"sorties_sha256":{}},
+                            {"version_rapport":3,"sorties_sha256":current},
+                            {"version_rapport":2,"sorties_sha256":historical},
+                            {"sorties_sha256":historical|{"parcours/succes.md":"b"*64}}):
+                with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                    check(root,invalid)
+            (root/"parcours").mkdir()
+            (root/"parcours/succes.md").write_text("ancienne lecture",encoding="utf-8")
+            with self.assertRaises(ValueError):
+                check(root,{"sorties_sha256":historical})
+
     def test_publication_roundtrip_preserves_proofs_formats_and_existing_outputs(self):
         from copy import deepcopy
         from hashlib import sha256
@@ -116,6 +148,8 @@ class GuideRoutesDevTests(unittest.TestCase):
                     f"{kind}/{m}.{ext}" for kind,ext in
                     (("editorial","json"),("apercu","json"),("parcours","md")) for m in modes})
                 saved=json.loads(files["rapport.json"])
+                manifest=run_path(str(engine/"verifier-bilan-parcours.py"))["output_hashes"]
+                self.assertEqual(manifest(first,saved),saved["sorties_sha256"])
                 details=json.loads(gzip.decompress(files["catalogue-jeu.json.gz"]))
                 self.assertEqual(details,catalogue)
                 C["verify_compact_receipt"](saved,details)

@@ -54,11 +54,31 @@ def replay_class_projection(plan,n,journal,parse,engine,labels,view,*,recorded=N
     return repaired,variants
 
 
+def output_hashes(snapshot, receipt):
+    """Require every output of the historical or current snapshot format."""
+    modes=("succes","dofus")
+    required={"catalogue-jeu.json.gz"}|{
+        f"{kind}/{mode}.json" for kind in ("editorial","apercu") for mode in modes}
+    linear={f"parcours/{mode}.md" for mode in modes}
+    version=receipt.get("version_rapport",1)
+    hashes=receipt.get("sorties_sha256")
+    if type(version) is not int or version not in (1,2) or not isinstance(hashes,dict):
+        raise ValueError("Version ou inventaire des empreintes invalide")
+    if (version==2 or linear & hashes.keys()
+            or any((snapshot/name).exists() or (snapshot/name).is_symlink() for name in linear)):
+        required|=linear
+    if set(hashes)!=required or any(
+            not isinstance(h,str) or not re.fullmatch(r"[0-9a-f]{64}",h) for h in hashes.values()):
+        raise ValueError("Inventaire des empreintes incomplet ou inattendu")
+    return hashes
+
+
 def verify(snapshot):
     started=monotonic()
+    s=LOAD(snapshot/"rapport.json")
+    hashes=output_hashes(snapshot,s)
     v=run_path(str(ROOT/"verifier-relais-de-classe.py"))
     d,n,geo,plans=v["load"](snapshot)
-    s=LOAD(snapshot/"rapport.json")
     cc=run_path(str(ROOT/"compiler-bilan-parcours.py"))
     cc["verify_compact_receipt"](s,d)
     official=run_path(str(ROOT/"compiler-progressions-dofus.py"))
@@ -153,9 +173,9 @@ def verify(snapshot):
         assert checks["fiches"]==result[mode]["fiches"]
         assert result[mode]["rejeu_du_moteur"]["deux_passages_identiques"]
     assert full["empreintes_des_sorties_intactes"] and not full["guides_régénérés"]
-    assert all(sha256((snapshot/k).read_bytes()).hexdigest()==v for k,v in s["sorties_sha256"].items())
+    assert all(sha256((snapshot/k).read_bytes()).hexdigest()==v for k,v in hashes.items())
     return dict(client=d["source"]["client"], profils=result, couverture_de_checklist=ref["stats"],
-                sorties_intactes=len(s["sorties_sha256"]), guides_régénérés=0,
+                sorties_intactes=len(hashes), guides_régénérés=0,
                 secondes_en_local=round(monotonic()-started,2), certifié_en_jeu=False)
 
 if __name__=="__main__":

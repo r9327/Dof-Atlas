@@ -345,7 +345,12 @@ py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
 ```
 
 Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
-mémoire et ne régénère rien. Les deux corrections historiques de classe sont
+mémoire et ne régénère rien. L'inventaire des empreintes doit couvrir les deux
+fichiers éditoriaux, les deux aperçus et le catalogue ; les deux lectures
+Markdown sont également obligatoires pour le rapport v2 ou dès qu'une
+lecture est présente. Un ancien instantané complet sans lecture reste
+accepté. Une empreinte manquante, mal formée ou un nom de sortie inattendu
+est refusé avant le rejeu, même si les autres empreintes concordent. Les deux corrections historiques de classe sont
 rejouées sur une copie : si elles figurent déjà dans l'export, le projecteur
 natif doit restaurer exactement les branches et les notes, sans ajouter de
 fiche ni modifier l'instantané. Les faits enregistrés sont aussi contrôlés.
