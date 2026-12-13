@@ -1058,6 +1058,63 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         args[1]["itemtypes"][4]["categoryId"]=3
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
 
+    def test_published_action_blocks_preserve_native_ids_and_original_fallback(self):
+        from copy import deepcopy
+        import json
+
+        plans = {}
+        for mode in ("succes", "dofus"):
+            args = self.item_fixture()
+            plan = args[0]
+            plan.update(profil=mode, non_certifie=True, couverture={}, avis_reperes={})
+            original = deepcopy(plan["etapes"])
+            block, = ACTIONS["automatic_dialogue_blocks"](*args)["blocs"]
+            self.assertEqual(plan["etapes"], original)
+            plan["blocs_actions_ordonnes"] = [block]
+            plans[mode] = plan
+
+        untouched = deepcopy(plans)
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            sources = root / "sources"
+            sources.mkdir()
+            with staging(sources) as engine:
+                publish = run_path(str(engine / "generer-guides-atlas.py"))["publish"]
+                dest = root / "export"
+                publish(dest, plans, {}, knowledge={})
+                for mode, plan in plans.items():
+                    with self.subTest(mode=mode):
+                        editorial = json.loads((dest / "editorial" / f"{mode}.json").read_bytes())
+                        fallback = json.loads((dest / "apercu" / f"{mode}.json").read_bytes())
+                        reading = (dest / "parcours" / f"{mode}.md").read_text(encoding="utf-8")
+                        self.assertTrue(editorial["non_certifie"])
+                        self.assertTrue(fallback["non_certifie"])
+                        self.assertEqual(editorial["etapes"], plan["etapes"])
+                        self.assertEqual(fallback["etapes"], [
+                            {k: row[k] for k in ("quete", "nom", "actions_locales")}
+                            for row in plan["etapes"]
+                        ])
+                        self.assertNotIn("blocs_actions_ordonnes", fallback)
+                        block, = editorial["blocs_actions_ordonnes"]
+                        cards = block["lecture"]
+                        self.assertEqual(ACTIONS["review_cards"](block["actions"]), tuple(cards))
+                        projected = [
+                            ident for card in cards for row in card["manual_sections"]["now"]
+                            for ident in row.get("native_action_ids", ())
+                        ]
+                        expected = plan["blocs_actions_ordonnes"][0]["actions"]["taches_retenues"]
+                        self.assertEqual(projected, expected)
+                        self.assertEqual(projected, block["actions"]["taches_retenues"])
+                        self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"]
+                                            and not card["hard_runtime_gates"] for card in cards))
+                        self.assertIn("6 × Ressource", reading)
+                        self.assertIn("Fiches 1–2 — parcours mutualisé", reading)
+                        self.assertNotIn("## Fiche 1 —", reading)
+                        self.assertNotIn("native_action_ids", reading)
+                        self.assertNotIn("calcul-actions-", reading)
+            self.assertEqual(list(sources.iterdir()), [])
+        self.assertEqual(plans, untouched)
+
     def test_combat_targets_are_grouped_only_after_both_pickups(self):
         from copy import deepcopy
         args=list(self.fixture())
