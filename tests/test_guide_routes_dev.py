@@ -2459,6 +2459,42 @@ class DungeonGroupTests(unittest.TestCase):
         baseline["quest_objectives"].pop(301)
         self.assertEqual(build()["plans"],[])
 
+    def test_exterior_preparation_keeps_pairs_but_not_unproved_triple(self):
+        from copy import deepcopy
+        plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+        native["mapsinformation"][11]=dict(posX=0,posY=2,subAreaId=5)
+        for table in (native,baseline):
+            table["quests"][1]["startPosition"][0]["mapId"]=11
+        native["queststeps"][11]["objectiveIds"].insert(0,301)
+        baseline["quest_steps"][11]["objectiveIds"].insert(0,301)
+        native["questobjectives"][301]=dict(id=301,stepId=11)
+        baseline["quest_objectives"][301]=deepcopy(native["questobjectives"][301])
+        compiled["quêtes"][1]["objectifs"].insert(0,301)
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            for mid,expected in ((21,3),(11,2)):
+                with self.subTest(mode=mode,map=mid):
+                    compiled["objectifs_expliqués"][301]=dict(
+                        genre="dialogue",carte=mid,titre="Préparation 1")
+                    before=deepcopy((plan,native,baseline,compiled))
+                    result=DUNGEON["build"](native,baseline,compiled,candidates,
+                                            plan,lambda r,k:r.get(k) or [],fr)
+                    group,=result["plans"]
+                    self.assertEqual(len(group["quêtes"]),expected)
+                    self.assertEqual(len(result["alternatives"]),4 if expected==3 else 3)
+                    rows,proof,*_=brief["project"](plan,native,compiled,{"faits":{}},
+                                                   {"rappels":{}},result["alternatives"])
+                    shared,=proof["passages"]
+                    self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],
+                                     list(range(1,expected+1)))
+                    self.assertEqual((plan,native,baseline,compiled),before)
+                    if expected==2:
+                        self.assertEqual(rows[2],plan["etapes"][2])
+                        self.assertEqual(shared["ancre"],0)
+                        self.assertIn("fais-le sur la carte 11 avant de partir",shared["indication"])
+                        self.assertEqual(rows[2]["succes_donjons"][0]["avant"],1)
+
     def test_pickup_path_checks_shortest_documented_route_on_all_four_map_graphs(self):
         from itertools import combinations, permutations
 
