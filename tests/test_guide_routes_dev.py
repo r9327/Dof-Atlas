@@ -1846,6 +1846,44 @@ class DungeonGroupTests(unittest.TestCase):
             _,proof,*_=brief["project"](plan,native,other,{"faits":{}},{"rappels":{}},result["alternatives"])
             shared,=proof["passages"]
             self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,2])
+        # Replay only the proven entrance preparations, before the shared fight.
+        for q,genre in ((1,"dialogue"),(2,"discover")):
+            oid=300+q
+            steps[q+10]["objectiveIds"].insert(0,oid)
+            baseline["quest_steps"][q+10]["objectiveIds"].insert(0,oid)
+            objectives[oid]=dict(id=oid,stepId=q+10)
+            baseline["quest_objectives"][oid]=deepcopy(objectives[oid])
+            compiled["quêtes"][q]["objectifs"].insert(0,oid)
+            compiled["objectifs_expliqués"][oid]=dict(
+                genre=genre,carte=21,titre=f"Préparation {q}")
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            original=deepcopy(plan)
+            result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+            rows,proof,*_=brief["project"](plan,native,compiled,{"faits":{}},{"rappels":{}},result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,2,3])
+            line=shared["indication"]
+            self.assertLess(line.index("Préparation 1"),line.index("Préparation 2"))
+            self.assertLess(line.index("Préparation 2"),line.index("Combat :"))
+            self.assertIn("Si « Préparation 2 » est l’objectif actif",line)
+            self.assertTrue(shared["état_du_personnage_non_vérifié"])
+            self.assertEqual(plan,original)
+            for before,after in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(after["actions_locales"][1:],before["actions_locales"])
+                self.assertEqual(after["succes_donjons"][0]["avant"],2)
+            for change in ({"carte":33},{"genre":"item"},{"titre":"Autre"}):
+                other=deepcopy(compiled)
+                other["objectifs_expliqués"][302].update(change)
+                _,proof,*_=brief["project"](plan,native,other,{"faits":{}},{"rappels":{}},result["alternatives"])
+                shared,=proof["passages"]
+                self.assertEqual([x["quête"] for x in shared["objectifs_de_combat"]],[1,3])
+            # A different boss in an otherwise identical proposal cannot be replayed.
+            bad=deepcopy(result["alternatives"])
+            for p in bad:
+                p["monstre"]=999
+            _,proof,*_=brief["project"](plan,native,compiled,{"faits":{}},{"rappels":{}},bad)
+            self.assertEqual(proof["passages"],[])
         # A mandatory higher floor is carried into the grouped visit.
         plan["etapes"][2]["niveau_requis"]=20
         result=build(native,baseline,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)

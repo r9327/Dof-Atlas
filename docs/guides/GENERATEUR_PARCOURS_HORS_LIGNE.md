@@ -264,9 +264,9 @@ Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
   confirment deux lieux de lancement distincts, hors entrée du Terrier,
   ainsi que des actions de préparation et de sortie différentes.
   `compiler-passages-combats.py::build` exige la prise de la seconde
-  quête à l'entrée ; `compiler-briefings-combat.py::_paired` exige
-  en outre l'absence d'actions préalables et un retour de combat
-  précisément identifié dans le donjon. Cette voie ne couvre donc pas
+  quête à l'entrée ; `compiler-briefings-combat.py::_paired` n'accepte
+  que les dialogues et découvertes préalables recoupés à l'entrée et exige
+  un retour de combat précisément identifié dans le donjon. Cette voie ne couvre donc pas
   ce regroupement tel qu'il est décrit sur le Web. Vérifier la présence
   de 1431 dans chaque profil, ses conditions, les objets équipés,
   l'activation des deux objectifs avant un même combat et les deux
@@ -519,6 +519,11 @@ la carte, l'instance exacte, les clés, les prises et les prérequis.
 Les conditions de lancement complexes, objets spéciaux et modes de donjon
 différents ne sont pas assimilés. Un objectif demandant plusieurs exemplaires
 du boss est refusé faute de preuve de la composition du groupe.
+Les dialogues et découvertes préalables recoupés à la carte d'entrée
+sont rappelés dans l'ordre du journal de chaque quête, uniquement si
+l'objectif correspondant est actif. Une divergence de titre, de type,
+de carte ou de boss exclut la proposition ; aucun préparatif arbitraire
+n'est déplacé. Les actions d'origine restent présentes.
 Les options concurrentes sont comparées après vérification des actions de
 sortie, des conditions de combat et de la capacité du lecteur. Jusqu'à douze
 quêtes par composante, la sélection maximise le nombre de combats potentiellement

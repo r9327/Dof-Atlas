@@ -130,23 +130,33 @@ def _paired(native, catalog, compiled, cards, proposal):
     if not refs[0] or any(ref!=refs[0] for ref in refs[1:]):
         return None
     ref = refs[0]
-    if ref[:2] != (proposal["donjon"], proposal["carte_boss"]):
+    if ref != (proposal["donjon"], proposal["carte_boss"], proposal["monstre"]):
         return None
     dungeon = native["dungeons"][ref[0]]
     if (any(v["carte_de_prise"] != proposal["carte_entrée"] for v in others)
             or proposal["carte_entrée"] != dungeon["entranceMapId"]):
         return None
-    # Prior actions in series are not shifted: this briefing only moves a
-    # verified launch at the entrance, not a series of unmodeled instructions.
-    if any(v["avant"] for v in members):
-        return None
+    # The pair compiler already proves dialogues/discoveries at the entrance.
+    # Replay those exact objectives, not arbitrary preparation or other maps.
     records = compiled["objectifs_expliqués"]
+    preparations = []
     posts = []
     for e in members:
         q, cid = e["quête"], e["objectif_partagé"]
         ids = _journal(compiled, q)
+        pos = ids.index(cid)
+        prior = [records.get(oid, {}) for oid in ids[:pos]]
+        if (e["avant"] != [w.get("titre") for w in prior]
+                or any(w.get("genre") not in {"dialogue", "discover"}
+                       or w.get("carte") != proposal["carte_entrée"]
+                       or not isinstance(w.get("titre"), str) or not w["titre"].strip()
+                       for w in prior)):
+            return None
+        preparations.extend(_if_goal(w["titre"], e["titre"],
+                                      "fais-le à l’entrée.")
+                            for w in prior)
         # Read only the first actual objective after the fight.
-        tail = ids[ids.index(cid)+1:ids.index(cid)+2]
+        tail = ids[pos+1:pos+2]
         if not tail:
             return None
         oid = tail[0]
@@ -188,7 +198,7 @@ def _paired(native, catalog, compiled, cards, proposal):
                 "Après le combat, vérifie chaque objectif ; complète séparément ceux qui restent.")
     after = [_finish(e, t["titre"]) for e,t in zip(posts,targets,strict=True)]
     label = native["monsters"][ref[2]]["nom"]
-    line = _phase_line(label,[("Avant",[prep]), ("Combat",[combat]), ("Après",after)])
+    line = _phase_line(label,[("Avant",[prep, *preparations]), ("Combat",[combat]), ("Après",after)])
     later_line = (f"Passage de combat · {label} — Ne passe à la suite de « {right['titre']} » "
                   "que si le journal confirme le combat déjà validé pour cette quête.")
     result=dict(fiche=qs[0], ancre=at, lieu=list(ref), objectifs_de_combat=targets,
