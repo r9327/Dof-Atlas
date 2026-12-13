@@ -216,6 +216,88 @@ une difficulté liée au niveau lors d'une quête Malléfisk. Ces exemples
 justifient la revue des seuils hauts et des fenêtres de combat, mais
 ne deviennent pas des verrous natifs par simple lecture du Web.
 
+#### Contrôle ciblé par identifiants — Cawotte, Émeraude, Pourpre, Turquoise
+
+Relevé sur `46bed45a64c291c05a087f1cacba7667909dcc10` :
+noms résolus via `quests/source_mapping.json` (blob
+`526e30089ff8c4b478a1a38b4701d1ef7584c512`), occurrences obligatoires
+des guides spécialisés et rangs dans la trame complète locale (blob
+`703355ce3306f67d31a30598803707b84e60e45b`). Les rangs ci-dessous
+écartent les occurrences facultatives, alternatives, contextuelles,
+les identifiants répétés et les six IDs événementiels explicites.
+Il s'agit des **sources éditoriales**, pas des deux exports générés.
+
+| Succès Dofus vérifié sur DPLN | Quêtes du succès présentes dans le spécialisé | Obligatoires avec prérequis locaux présentes dans la trame | Liens de quête explicites comparés | Inversions de ces liens |
+| --- | ---: | ---: | ---: | ---: |
+| [Cawotte](https://www.dofuspourlesnoobs.com/dofus-cawotte.html) | 11/11 | 16/16 | 17 | 0 |
+| [Émeraude](https://www.dofuspourlesnoobs.com/dofus-emeraude.html) | 8/8 | 15/15 | 14 | 0 |
+| [Pourpre](https://www.dofuspourlesnoobs.com/quecirctes-du-dofus-pourpre.html) | 8/8 | 16/16 | 11 | 0 |
+| [Turquoise](https://www.dofuspourlesnoobs.com/quecirctes-du-dofus-turquoise.html) | 10/10 | 17/17 | 13 | 0 |
+
+Les 37 quêtes des quatre succès sont identifiées ; les 55 liens sont
+comptés par guide (des prérequis communs peuvent être comptés plusieurs
+fois). Zéro inversion de ces liens ne signifie pas que tous les critères
+de jeu sont présents ni que l'ordre des actions est optimal.
+
+Comparaison indépendante de la trame avec les liens factuels du
+[guide maître Ganymède](https://ganymede-app.com/guides/2251),
+instantané local du 18 octobre 2026
+(`ganymede_master_observed_links.json`, blob
+`59c54106efe59e4dbe70485cba733ad9af9af4a4`) : 156 étapes observées,
+52 IDs de quête distincts, 50 communs. Pour chaque paire d'IDs communs,
+comparer seulement les intervalles premier–dernier lien disjoints,
+sans départager deux liens dans une même étape ni des intervalles qui
+se recouvrent : 1 071 paires concordantes sur 1 110 comparables,
+39 divergentes, 115 exclues. Ce sont des ordres de mentions (96,5 %
+de concordance sur le sous-ensemble), **pas des ordres prouvés de prise,
+rendu ou validation**. Par exemple 1607 (Aventure miniature) et 153
+(Le maître des clefs) sont inversés entre les deux références. Aucun
+ordre de mention n'est transformé en prérequis natif.
+
+Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
+
+- **Wa Wobot :** 835 (fin du Cawotte) rang 306, 1431 (Tour du monde)
+  rang 319 dans la trame. DPLN [partie 3](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p3.html)
+  recommande de synchroniser les deux objectifs. Les fiches
+  [835](https://www.dofuspourlesnoobs.com/lrsquooeliguf-ou-la-cawotte.html)
+  et [1431](https://www.dofuspourlesnoobs.com/un-deacutefileacute-de-wobots.html)
+  confirment deux lieux de lancement distincts, hors entrée du Terrier,
+  ainsi que des actions de préparation et de sortie différentes.
+  `compiler-passages-combats.py::build` exige la prise de la seconde
+  quête à l'entrée ; `compiler-briefings-combat.py::_paired` exige
+  en outre l'absence d'actions préalables et un retour de combat
+  précisément identifié dans le donjon. Cette voie ne couvre donc pas
+  ce regroupement tel qu'il est décrit sur le Web. Vérifier la présence
+  de 1431 dans chaque profil, ses conditions, les objets équipés,
+  l'activation des deux objectifs avant un même combat et les deux
+  rendus après. Ne pas imposer 1431 comme quête terminée avant 835 :
+  ce serait imposer le combat plutôt que le partager. Si 1431 n'est
+  pas sélectionnée en Rush, ne pas ajouter le Tour du monde par défaut.
+- **Maison Fantôme :** 897 et 675, rangs 135 et 140, mentionnées
+  ensemble à l'étape 18 de Ganymède ; DPLN
+  [partie 2](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p2.html)
+  conseille de coordonner leurs lancements avant le Boostache.
+  Vérifier la fenêtre réelle de prises ; même boss ou mention commune
+  ne prouve pas une visite unique.
+- **Pourpre :** 1524 et 1526, rangs 551 et 538, avant 1523 (rang 556).
+  Les fiches [1524](https://www.dofuspourlesnoobs.com/il-faut-battre-le-lait-quand-il-est-chaud.html)
+  et [1526](https://www.dofuspourlesnoobs.com/lanneau-de-tot.html)
+  nécessitent une progression intermédiaire de 1523, pas sa fin.
+  Vérifier le point exact du journal et les sous-quêtes actives ; ne
+  pas réparer cet écart apparent par un lien Qf=1523.
+- **Départ :** Destination Astrub (2004) est au rang 26, avant
+  Des chafers qui marchent (1648, rang 31). Le générateur possède
+  déjà une protection du départ pour un personnage de bas niveau.
+  DPLN partie 2 prévoit aussi un retour à Incarnam. Ces variantes
+  ne constituent pas une contradiction de prérequis ; contrôler
+  le tutoriel, la branche du client et le scénario initial.
+
+Aucune modification de données de production, aucun verrou de jeu ajouté
+depuis le Web. Le rejeu complet exige les sources locales épinglées et
+les fichiers `editorial/succes.json` / `editorial/dofus.json` du
+candidat. Les deux exports et le client natif ne sont pas disponibles
+ici ; la couverture et l'ordre final de chaque profil restent NOT_RUN.
+
 **Comparaison ciblée du départ :** [Guidactik (17 février 2026)](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
 distingue un rush XP pouvant renoncer à des prérequis Dofus et un parcours
 complet. Atlas Rush conserve les prérequis nécessaires aux Dofus : les deux
