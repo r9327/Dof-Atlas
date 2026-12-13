@@ -367,7 +367,7 @@ class DevelopmentLotTests(unittest.TestCase):
         # candidate. Only Git metadata and the global scope are simulated.
         for assertion, expected_code, status in (
             ("self.assertEqual(1, 1)", 0, "PASS"),
-            ("self.assertEqual(1, 2)", 1, "FAIL"),
+            ("self.fail('synthetic candidate failure')", 1, "FAIL"),
         ):
             with self.subTest(status=status):
                 owner.write_text(
