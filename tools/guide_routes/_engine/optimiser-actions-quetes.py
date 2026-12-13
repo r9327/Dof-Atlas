@@ -783,19 +783,32 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
     evidence=result["actions_detail"]
     phase={"prise":"Prise","objectif":"Objectif","rendu":"Rendu"}
     cards=[]
-    def line(text,kind="action"):
-        return {"kind":kind,"text":text}
+    def line(text,kind="action",*,native_ids=()):
+        row={"kind":kind,"text":text}
+        if native_ids:
+            row["native_action_ids"]=list(native_ids)
+        return row
 
     if result.get("stock_à_préparer") and (stock:=result["inventaire"]["stock_initial"]):
-        labels={r["objet"]:r["nom_objet"] for r in evidence.values() if "objet" in r}
+        # JSON serializes the native integer item keys as decimal strings.
+        labels={str(r["objet"]):r["nom_objet"] for r in evidence.values() if "objet" in r}
+        stock_by_id={str(item):qty for item,qty in stock.items()}
+        if (len(stock_by_id)!=len(stock) or not set(stock_by_id)<=set(labels)
+                or any(type(qty) is not int or qty<=0 for qty in stock_by_id.values())):
+            raise ValueError("Stock de lecture sans identité ou quantité native")
         cards.append(("Préparation avant ce bloc",[
             line("Vérifie et réunis le stock suivant avant de commencer ; sinon conserve le parcours de référence.","warning"),
-            *(line(f"{qty} × {labels[item]}") for item,qty in sorted(stock.items()))]))
-    groups={g["actions"][0]:g for g in result.get("combats_mutualisables",())}
+            *(line(f"{qty} × {labels[item]}") for item,qty in
+              sorted(stock_by_id.items(),key=lambda entry:int(entry[0])))]))
+    combat_groups=result.get("combats_mutualisables",())
+    groups={g["actions"][0]:g for g in combat_groups}
     covered={a for g in groups.values() for a in g["actions"][1:]}
     step_seq=[ident for stop in result["haltes_calculees"] for ident in stop["actions"]]
-    if step_seq!=result["taches_retenues"] or len(set(step_seq))!=len(step_seq):
+    if (step_seq!=result["taches_retenues"] or len(set(step_seq))!=len(step_seq)
+            or set(step_seq)!=set(evidence)):
         raise ValueError("Étapes à afficher différentes du calcul retenu")
+    if len(groups)!=len(combat_groups) or not set(groups)<=set(step_seq):
+        raise ValueError("Combat mutualisé hors calcul retenu")
     # Preserve exact map identity in the human-readable route when distinct
     # maps have identical displayed coordinates.
     locations = {}
@@ -809,21 +822,25 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
             raise ValueError("Halte calculée sans carte commune")
         x,y=steps[0]["position"]
         rows=[]
-        for ident,row in zip(stop["actions"],steps,strict=True):
+        for offset,(ident,row) in enumerate(zip(stop["actions"],steps,strict=True)):
             if ident in covered:
                 continue
             if ident in groups:
                 group=groups[ident]
-                targets=" ; ".join(evidence[a]["texte"] for a in group["actions"])
+                ids=group["actions"]
+                if len(ids)<2 or ids!=stop["actions"][offset:offset+len(ids)]:
+                    raise ValueError("Combat mutualisé hors ordre ou halte")
+                targets=" ; ".join(evidence[a]["texte"] for a in ids)
                 rows.append(line(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
                                  f"Prévois au moins {group['quantité']} du monstre requis dans un seul combat. "
-                                 "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent."))
+                                 "Vérifie chaque objectif après le combat ; complète séparément ceux qui restent.",
+                                 native_ids=ids))
             else:
                 rows.extend(line(f"Contexte · {context}","note") for context in row.get("contexte_source",()))
                 if row["phase"]=="prise":
                     rows.extend(line(f"Prérequis · {condition}","warning")
                                 for condition in row.get("préalables_affichables",()))
-                rows.append(line(f"{phase[row['phase']]} · {row['texte']}"))
+                rows.append(line(f"{phase[row['phase']]} · {row['texte']}",native_ids=(ident,)))
         suffix = f" · carte {stop['carte']}" if len(locations[(x,y)]) > 1 else ""
         cards.append((f"Halte {len(cards)+1} [{x}, {y}]{suffix}",rows))
     if result["raccord_sortie"]["nécessaire"]:
@@ -835,6 +852,12 @@ def review_cards(result,*,inventory_only=False,prefix_only=False):
         cards.append(("Arrêt du calcul · suite au journal",[
             line(f"« {item['titre']} » reste active. La carte d’un objectif suivant n’est pas confirmée : poursuis avec le journal.","warning")
             for item in result["à_reprendre_au_journal"]]))
+    # Reading positions are not progress identities. Carry the original
+    # native IDs on actionable rows, including every goal of shared combat.
+    projected=[ident for _,lines in cards for row in lines
+               for ident in row.get("native_action_ids",())]
+    if projected!=step_seq:
+        raise ValueError("Identités natives perdues ou répétées dans la lecture")
     reader=[]
     for i,(title,lines) in enumerate(cards,1):
         key=f"calcul-actions-{i}"

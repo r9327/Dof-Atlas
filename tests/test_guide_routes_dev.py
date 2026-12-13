@@ -987,6 +987,10 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
             self.assertEqual((report["visites_avant"],report["visites_retenues"]),(4,2))
             self.assertEqual(report["fiches_couvertes"], 2)
             self.assertTrue(block["lecture"])
+            projected=[ident for card in block["lecture"] for row in card["manual_sections"]["now"]
+                       for ident in row.get("native_action_ids",())]
+            self.assertEqual(projected,block["actions"]["taches_retenues"])
+            self.assertTrue(all(card["manual_review_only"] for card in block["lecture"]))
             self.assertEqual(args[0]["etapes"], before["etapes"])
 
     def test_does_not_move_opaque_actions_or_cross_level_or_completion_gates(self):
@@ -1045,6 +1049,11 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertEqual(block["actions"]["inventaire"]["stock_final"],{50:0})
         self.assertEqual(report["blocs_avec_stock_à_préparer"],1)
         self.assertIn("6 × Ressource",str(block["lecture"]))
+        stock=block["lecture"][0]["manual_sections"]["now"]
+        self.assertTrue(all("native_action_ids" not in row for row in stock))
+        import json
+        replay=json.loads(json.dumps(block["actions"],ensure_ascii=False))
+        self.assertEqual(ACTIONS["review_cards"](replay),tuple(block["lecture"]))
         self.assertEqual(report["gain_cardinal_minimum"],4)
         args[1]["itemtypes"][4]["categoryId"]=3
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
@@ -1079,6 +1088,29 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         self.assertIn("Combat commun possible",str(block["lecture"]))
         self.assertIn("dans un seul combat",str(block["lecture"]))
         self.assertEqual(report["combats_mutualisables"],1)
+        rows=[row for card in block["lecture"] for row in card["manual_sections"]["now"]]
+        fight_row,=[row for row in rows if row["text"].startswith("Combat commun possible")]
+        self.assertEqual(fight_row["native_action_ids"],fight["actions"])
+        self.assertEqual([ident for row in rows for ident in row.get("native_action_ids",())],
+                         block["actions"]["taches_retenues"])
+        import json
+        serialized=json.loads(json.dumps(block["actions"],ensure_ascii=False))
+        self.assertEqual(ACTIONS["review_cards"](serialized),tuple(block["lecture"]))
+        for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence"):
+            invalid=deepcopy(block["actions"])
+            ids=invalid["combats_mutualisables"][0]["actions"]
+            if corruption=="reordered":
+                ids.reverse()
+            elif corruption=="foreign":
+                ids[0]="999:objectif:999"
+            elif corruption=="cross_stop":
+                ids.append(invalid["taches_retenues"][-1])
+            elif corruption=="missing_evidence":
+                invalid["actions_detail"].pop(ids[0])
+            else:
+                invalid["actions_detail"]["999:prise"]=deepcopy(invalid["actions_detail"][ids[0]])
+            with self.subTest(corruption=corruption), self.assertRaises(ValueError):
+                ACTIONS["review_cards"](invalid)
         data["monsters"][60]["isQuestMonster"]=True
         self.assertEqual(ACTIONS["automatic_dialogue_blocks"](*args)["blocs"],[])
 

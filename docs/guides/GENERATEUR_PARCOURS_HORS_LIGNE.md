@@ -339,7 +339,16 @@ Mutualisation UI/code : la projection des blocs dans `review_cards` est commune
 de préparation ou de rendu ; pour l'intégration future, conserver les
 propriétaires existants (`SharedGuideManualView`, modèle de préparation,
 contrat de parcours partagé). Le contrat de source autorisée reste distinct
-de cet aperçu développeur. Aucun lecteur de production n'est modifié ici.
+de cet aperçu développeur. Chaque ligne d’action native de `lecture` porte
+`native_action_ids` (prise ou identifiant d’objectif dans la chaîne d’origine) ;
+un combat mutualisé conserve tous ses objectifs natifs distincts, dans
+l’ordre retenu. La projection vérifie que la concaténation de ces listes
+est exactement `taches_retenues`, sans perte, doublon ni permutation. Les
+notes, prérequis, stock initial et raccords de lecture ne reçoivent pas
+artificiellement une identité d’action native. Les identifiants de fiches
+`calcul-actions-*` restent des repères locaux de lecture, jamais des clés de
+progression. Ce contrat prépare #464 sans modifier le lecteur de production,
+les sources de progression ni l’état non certifié de l’aperçu.
 
 
 ### Calcul automatique à l'échelle de l'action
