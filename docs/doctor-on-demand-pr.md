@@ -178,9 +178,14 @@ aux seuls fichiers suivants, couverts directement par
 | `optimiser.py` | Ordre de référence et renvois spécialisés |
 | `rush-rentable.py` | Récompenses communes et conditions d'éligibilité |
 | `verifier-bilan-parcours.py` | Rejeu des variantes de classe et corruption des preuves |
+| `verifier-passages-atlas-ensembles.py` | Rejeu des annotations, séquence et ancres de succès, corruption refusée |
 
-Aucun wildcard, ni admission de `verifier-passages-atlas-ensembles.py`
-sans test direct examiné. Le module de test appartient au candidat : s'il est
+Le dixième propriétaire a été examiné après ajout des tests directs
+`PassageReplayTests` sur #458 (SHA `abe5e2347385ad3982511bbd3c5b9bd5db6ba529`,
+[Doctor-lot 49107553515](https://github.com/r9327/Dof-Atlas/actions/runs/49107553515) :
+60 tests intégrés PASS, freshness PASS). Seul ce chemin exact rejoint le
+registre ; les variantes de nom et autres exécutables restent refusés.
+Aucun wildcard. Le module de test appartient au candidat : s'il est
 absent ou symbolique, le chemin reste non couvert (`REVIEW`), et un autre
 exécutable inconnu reste `BLOCKED`. Plusieurs chemins avec le même
 propriétaire ne lancent le module qu'une fois. L'ajout au registre ne devient

@@ -281,6 +281,7 @@ class DevelopmentLotTests(unittest.TestCase):
             "optimiser.py",
             "rush-rentable.py",
             "verifier-bilan-parcours.py",
+            "verifier-passages-atlas-ensembles.py",
         )
         sources = [f"tools/guide_routes/_engine/{name}" for name in names]
         owner = "tests/test_guide_routes_dev.py"
@@ -310,7 +311,7 @@ class DevelopmentLotTests(unittest.TestCase):
         self.assertTrue(grouped["global_full_required"])
 
     def test_guide_routes_missing_or_symlink_owner_remains_review(self):
-        source = "tools/guide_routes/_engine/generer-guides-atlas.py"
+        source = "tools/guide_routes/_engine/verifier-passages-atlas-ensembles.py"
         self.paths = [source]
         file = self.root / source
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -336,7 +337,7 @@ class DevelopmentLotTests(unittest.TestCase):
         owner = "tests/test_guide_routes_dev.py"
         (self.root / owner).write_text("pass\n", encoding="utf-8")
         for source in (
-            "tools/guide_routes/_engine/verifier-passages-atlas-ensembles.py",
+            "tools/guide_routes/_engine/verifier-passages-atlas-ensembles-v2.py",
             "tools/guide_routes/_engine/unknown.py",
             "tools/guide_routes/__main__.py",
         ):
