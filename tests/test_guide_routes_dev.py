@@ -1190,6 +1190,29 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
         import json
         serialized=json.loads(json.dumps(block["actions"],ensure_ascii=False))
         self.assertEqual(ACTIONS["review_cards"](serialized),tuple(block["lecture"]))
+        # The offline audit must also preserve every ID on a shared fight,
+        # not just the rendered line or its first native objective.
+        replay=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["replay_action_readings"]
+        recorded=json.loads(json.dumps({"blocs_actions_ordonnes":[block]},ensure_ascii=False))
+        before=deepcopy(recorded)
+        self.assertEqual(replay(recorded,ACTIONS["review_cards"]),dict(
+            blocs_rejoués=1,blocs_sans_identités=0,
+            actions_natives_rejouées=len(block["actions"]["taches_retenues"])))
+        for corruption in ("missing","reversed","duplicate"):
+            invalid=deepcopy(recorded)
+            row,=[row for card in invalid["blocs_actions_ordonnes"][0]["lecture"]
+                  for row in card["manual_sections"]["now"]
+                  if row["text"].startswith("Combat commun possible")]
+            ids=row["native_action_ids"]
+            if corruption=="missing":
+                ids.pop()
+            elif corruption=="reversed":
+                ids.reverse()
+            else:
+                ids[1]=ids[0]
+            with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                replay(invalid,ACTIONS["review_cards"])
+        self.assertEqual(recorded,before)
         for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence"):
             invalid=deepcopy(block["actions"])
             ids=invalid["combats_mutualisables"][0]["actions"]
