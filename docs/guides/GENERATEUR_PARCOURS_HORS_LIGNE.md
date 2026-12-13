@@ -86,9 +86,18 @@ les quêtes sélectionnées de chaque profil et leurs prérequis restent ceux
 des catalogues spécialisés et du client. Une quête hors de cette référence
 n'est ni supprimée ni ajoutée à cause de cette comparaison.
 
-Parmi les quêtes prêtes dans les fenêtres de niveau existantes, l'ordre
-de référence précède le score de zone ; les prérequis sont avancés avec
-le premier objectif qui en dépend. Les réordonnancements de zones seuls
+Le classement initial des deux profils ne considère que les quêtes dont
+les dépendances sont prêtes. Il privilégie le premier palier indicatif
+disponible (niveau initial déjà atteint, puis tranches fixes de dix niveaux)
+et, dans ce palier, le plus faible seuil de lancement inconditionnel connu
+au-delà du niveau initial. La référence puis la géographie départagent
+les candidats restants. Une quête basse débloquée par une quête haute peut
+légitimement apparaître plus tard ; un niveau inconnu n'est pas assimilé à
+un accès libre. Le tri de comparaison niveau/ID historique reste distinct.
+Les deux regroupements de zones utilisent désormais le même couple palier
+et seuil requis ; ils ne franchissent pas les niveaux inconnus ni les
+conditions non simulées. Les prérequis sont avancés avec le premier objectif
+qui en dépend. Ces priorités n'attestent pas le niveau réellement acquis. Les réordonnancements de zones seuls
 conservent la sous-séquence construite des quêtes référencées. Les
 permutations ultérieures sur preuve cardinale restent possibles sous
 leurs contrôles existants. Cette préférence n'est jamais écrite comme

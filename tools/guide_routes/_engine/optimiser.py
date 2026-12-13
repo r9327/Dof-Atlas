@@ -162,6 +162,23 @@ def route_score(order):
     return sum(a != b for a,b in zip(zones,zones[1:]))
 
 
+def progression_band(row, start_level):
+    """Known advisory band and unconditional launch floor, not player XP."""
+    level=row.get("niveau_indicatif")
+    required=row.get("niveau_requis")
+    if (type(level) is not int or not 1<=level<=200
+            or (required is not None and (type(required) is not int or not 0<=required<=200))):
+        return None
+    return (0 if level<=start_level else 1+(level-1)//10, required or 0)
+
+
+def progression_priority(row, start_level):
+    band=progression_band(row,start_level)
+    if band is None:
+        return 201,201
+    return band[0],max(start_level,band[1])
+
+
 def improve(order, edges, start_level, mode):
     """Bounded, precedence-safe local improvement, not a global optimum."""
     order=list(order)
@@ -170,8 +187,7 @@ def improve(order, edges, start_level, mode):
         for pre in prereqs:
             direct_children[pre].add(q)
     def band(s):
-        lvl = s["niveau_indicatif"]
-        return None if lvl is None else 0 if lvl <= start_level else 1 + (lvl-1)//10
+        return None if s.get("conditions_a_verifier") else progression_band(s,start_level)
     # Keep Rush independent of character XP, wisdom and account multipliers.
     # Shared objectives still break equal-distance ties for the success profile.
     weight=(lambda r:0) if mode=="dofus" else (lambda r:len(r["guides"]))
@@ -203,7 +219,7 @@ def improve(order, edges, start_level, mode):
                     if j < 0 or j >= len(order):
                         break
                     a = order[j]
-                    if ((band(a) != band(step) and band(a) is not None)
+                    if (band(a) != band(step)
                             or (direction == 1 and a["quete"] in direct_children[q])
                             or (direction == -1 and a["quete"] in edges[q])):
                         break
@@ -370,10 +386,9 @@ def joint_visits(order, parents, start_level, *, maximum=8):
         raise ValueError("Fenêtre d’optimisation de zones hors limites")
     route=list(order)
     def band(row):
-        lvl=row["niveau_indicatif"]
-        if not lvl or not row["zone"] or row.get("conditions_a_verifier"):
+        if not row["zone"] or row.get("conditions_a_verifier"):
             return None
-        return (0 if lvl<=start_level else 1+(lvl-1)//10, row.get("niveau_requis") or 0)
+        return progression_band(row,start_level)
     def endpoint(i,step):
         while 0<=i<len(route):
             if zone:=route[i]["zone"]:
@@ -475,14 +490,15 @@ def generate(guides, quests, hints, mode, start_level, completed=(), baseline=Fa
             affected[parent].add(child)
         for parent in edges[child]:
             dependents[parent].add(child)
+    level_priorities={q:progression_priority(row,start_level) for q,row in meta.items()}
     while todo and ready:
-        # A recommended level is a preference, not a proven lock. Keep real
-        # dependencies first; unknown levels never qualify as proved level gates.
-        near = [q for q in ready if 0 < (meta[q]["niveau_indicatif"] or 0) <= start_level]
-        pool = near or ready
-        floor = min(meta[q]["niveau_indicatif"] or 201 for q in pool)
-        if not near:
-            pool = [q for q in pool if (meta[q]["niveau_indicatif"] or 201) <= floor + 10]
+        # Dependencies first; among ready quests, don't cross an available
+        # lower level band or a higher unconditional launch floor for geography
+        # or reference order. Unknown levels remain last, not free access.
+        pool=ready
+        if not baseline:
+            first=min(level_priorities[q] for q in ready)
+            pool=[q for q in ready if level_priorities[q]==first]
         by_zone = defaultdict(int)
         for q in pool:
             if meta[q]["zone"]:

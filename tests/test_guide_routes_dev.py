@@ -1572,6 +1572,48 @@ class DungeonGroupTests(unittest.TestCase):
 
 
 class ReferenceOrderTests(unittest.TestCase):
+    def test_ready_level_bands_and_launch_floors_precede_reference_and_geography(self):
+        def step(q, parents=()):
+            return dict(type="quest",entity_id=q,prerequisites=[
+                dict(type="quest",entity_id=p) for p in parents])
+        guides={"dofus_test":dict(title="Parcours",reward_item_id=42,
+            sections=[dict(steps=[step(1),step(2),step(3),step(4),step(5,[4]),step(6)])])}
+        quests={str(q):dict(name=f"Q{q}",source_meta=dict(level=level,zone=zone))
+                for q,level,zone in ((1,"10","A"),(2,"10","B"),(3,"11","A"),
+                                     (4,"20","B"),(5,"5","A"),(6,"","B"))}
+        canon={str(q):dict(niveau=floor,pre=[],conditions=[],evenement=False)
+               for q,floor in ((1,10),(2,1),(3,1),(4,20),(5,1))}
+        reference={4:1,3:2,1:3,2:4,6:5,5:6}
+        for mode in ("succes","dofus"):
+            for strategy in range(8):
+                with self.subTest(profile=mode,strategy=strategy):
+                    plan=OPT["generate"](guides,quests,{},mode,1,strategy=strategy,
+                                         canon=canon,reference=reference)
+                    # Q5 is lower-level but cannot start before its parent Q4.
+                    self.assertEqual([r["quete"] for r in plan["etapes"]],[2,1,3,4,5,6])
+                    self.assertEqual(plan["bloquees"],{})
+        # At a higher starting level, both unconditional floors are already
+        # satisfied; keep the reference priority among that accessible band.
+        self.assertEqual(OPT["progression_priority"](
+            dict(niveau_indicatif=10,niveau_requis=1),20),(0,20))
+        self.assertEqual(OPT["progression_priority"](
+            dict(niveau_indicatif=10,niveau_requis=10),20),(0,20))
+        for value in (None,0,201,True,"10"):
+            self.assertIsNone(OPT["progression_band"](dict(niveau_indicatif=value),1))
+
+    def test_zone_relocation_cannot_cross_launch_floor_or_unknown_level(self):
+        # Without a launch-floor barrier, A/B/A would favor one zone visit.
+        for barrier in (dict(niveau_indicatif=10,niveau_requis=10),
+                        dict(niveau_indicatif=None,niveau_requis=1),
+                        dict(niveau_indicatif=10,niveau_requis=1,conditions_a_verifier=["X"])):
+            rows=[dict(quete=1,zone="A",niveau_indicatif=10,niveau_requis=1,guides=[]),
+                  dict(quete=2,zone="B",guides=[],**barrier),
+                  dict(quete=3,zone="A",niveau_indicatif=10,niveau_requis=1,guides=[])]
+            edges={q:set() for q in (1,2,3)}
+            for mode in ("succes","dofus"):
+                self.assertEqual(OPT["improve"](rows,edges,1,mode)[0],rows)
+            self.assertEqual(OPT["joint_visits"](rows,edges,1),rows)
+
     def test_staged_zone_solver_uses_the_staged_canonical_engine(self):
         # The public offline entry point copies the engine into a temporary
         # directory. Lazy loading must not depend on the repository cwd or
