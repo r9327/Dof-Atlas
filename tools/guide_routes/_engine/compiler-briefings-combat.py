@@ -107,6 +107,11 @@ def _if_goal(title, quest, body):
 
 
 def _finish(entry, title):
+    if entry.get("après_sortie"):
+        action=(f"parle à {entry['nom_pnj']}" if entry["genre"]=="dialogue"
+                else "découvre cette carte")
+        return _if_goal(entry["action"],title,
+                        f"{action} sur la carte {entry['carte']} après les objectifs intérieurs et la sortie.")
     if entry["genre"] == "dialogue" and entry["nom_pnj"]:
         action = f"parle à {entry['nom_pnj']}"
     elif entry["genre"] == "discover":
@@ -114,6 +119,78 @@ def _finish(entry, title):
     else:
         action = "fais-le"
     return _if_goal(entry["action"], title, f"{action} avant de quitter le donjon.")
+
+
+def _shared_exit_posts(native, catalog, compiled, ref, proposal):
+    """Only a full, ordered post-fight tail on one interior map then the exact exit."""
+    exit_map=proposal.get("carte_sortie_recoupée")
+    dungeon=native["dungeons"][ref[0]]
+    if (type(exit_map) is not int or exit_map<=0 or dungeon.get("exitMapId")!=exit_map
+            or exit_map not in native["mapsinformation"] or catalog["by_map"].get(exit_map)):
+        return None
+    records=compiled["objectifs_expliqués"]
+    posts=[]
+    interior_maps=set()
+    for member in proposal["quêtes"]:
+        q,cid=member["quête"],member["objectif_partagé"]
+        ids=_journal(compiled,q)
+        native_ids=[]
+        for sid in native["quests"][q].get("stepIds") or ():
+            step=native["queststeps"].get(sid,{})
+            objectives=step.get("objectiveIds") or ()
+            if (step.get("questId")!=q or not objectives or any(
+                    native["questobjectives"].get(oid,{}).get("stepId")!=sid for oid in objectives)):
+                return None
+            native_ids.extend(objectives)
+        if list(ids)!=native_ids or len(native_ids)!=len(set(native_ids)):
+            return None
+        tail=ids[ids.index(cid)+1:]
+        if not tail:
+            return None
+        if member["après"]!=[dict(objectif=oid,carte=records.get(oid,{}).get("carte"),
+                                  action=records.get(oid,{}).get("titre")) for oid in tail]:
+            return None
+        left=False
+        for oid in tail:
+            row=records.get(oid,{})
+            raw=native["questobjectives"].get(oid,{})
+            mid,kind=row.get("carte"),row.get("genre")
+            typ=raw.get("typeId")
+            params=raw.get("parameters") or {}
+            ent=row.get("entités") or {}
+            if (type(mid) is not int or mid<=0 or mid not in native["mapsinformation"]
+                    or raw.get("id")!=oid or raw.get("mapId")!=mid
+                    or row.get("type")!=typ or params.get("numParams")!=1
+                    or not isinstance(row.get("titre"),str) or not row["titre"].strip()):
+                return None
+            if kind=="dialogue" and typ in (1,9):
+                npc=params.get("parameter0")
+                name=native["npcs"].get(npc,{}).get("nom")
+                if type(npc) is not int or npc<=0 or ent.get("pnj")!=npc or not name or ent.get("nom_pnj")!=name:
+                    return None
+            elif kind=="discover" and typ==4:
+                label=params.get("parameter0")
+                if type(label) is not int or label<=0 or ent.get("libelle_natif")!=label or params.get("dungeonOnly"):
+                    return None
+            else:
+                return None
+            outside=mid==exit_map
+            if outside:
+                if params.get("dungeonOnly") not in (0,False):
+                    return None
+                left=True
+            else:
+                if left or mid==ref[1] or catalog["by_map"].get(mid)!= {ref[0]}:
+                    return None
+                interior_maps.add(mid)
+            post=_exit_step(ref,cid,q,oid,row)
+            if outside:
+                post["après_sortie"]=True
+            posts.append(post)
+    if len(interior_maps)>1 or not any(p.get("après_sortie") for p in posts):
+        return None
+    # Stable within each quest: all interior actions before leaving once.
+    return sorted(posts,key=lambda p:bool(p.get("après_sortie")))
 
 
 def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
@@ -165,6 +242,11 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
     at_pickup = defaultdict(list)
     exterior_preparations = []
     posts = []
+    exit_map=dungeon.get("exitMapId")
+    shared_exit=any(e.get("après") and (
+        e["après"][0]["carte"]==exit_map or
+        "carte_sortie_recoupée" in proposal and
+        e["après"][0]["carte"]==proposal["carte_sortie_recoupée"]) for e in members)
     for e in members:
         q, cid = e["quête"], e["objectif_partagé"]
         ids = _journal(compiled, q)
@@ -184,17 +266,27 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
                 at_pickup[q].append(_if_goal(w["action"],e["titre"],
                                             f"fais-le sur la carte {mid} avant de partir."))
                 exterior_preparations.append(w|{"quête":q})
-        # Read only the first actual objective after the fight.
+        # Ordinary groups keep the historical first-interior-objective scope.
+        # An exterior exit requires the full native tail for every member.
+        if shared_exit:
+            continue
         tail = ids[pos+1:pos+2]
         if not tail:
             return None
         oid = tail[0]
         witness = records.get(oid, {})
+        if not e.get("après") or e["après"][0]!=dict(objectif=oid,carte=witness.get("carte"),
+                                                   action=witness.get("titre")):
+            return None
         loc = EXIT["objective_location"](native, catalog, witness)
         if (not loc or loc[0] != ref[0] or loc[1] == ref[1]
                 or witness["genre"] not in {"dialogue", "discover"}):
             return None
         posts.append(_exit_step(ref, cid, q, oid, witness))
+    if shared_exit:
+        posts=_shared_exit_posts(native,catalog,compiled,ref,proposal)
+        if posts is None:
+            return None
     at = _proper_anchor(cards[qs[0]], native, ref)
     if at is None:
         return None
@@ -235,7 +327,8 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
               f"Vérifie l’accès, le niveau {proposal['niveau_requis']} et {ticket}.{paid}")
         combat=(f"Vérifie que les trois objectifs sont actifs avant d’engager : {both}. "
                 "Après le combat, vérifie chaque objectif ; complète séparément ceux qui restent.")
-    after = [_finish(e, t["titre"]) for e,t in zip(posts,targets,strict=True)]
+    titles={t["quête"]:t["titre"] for t in targets}
+    after = [_finish(e,titles[e["quête"]]) for e in posts]
     label = native["monsters"][ref[2]]["nom"]
     before=[*at_pickup[qs[0]],prep,*at_pickup[qs[1]],*preparations]
     line = _phase_line(label,[("Avant",before), ("Combat",[combat]), ("Après",after)])
@@ -249,6 +342,8 @@ def _paired(native, catalog, compiled, cards, proposal, *, cardinal_route=None):
         result["trajet_de_prise"]=list(path)
     if exterior_preparations:
         result["préparatifs_sur_prise"]=exterior_preparations
+    if shared_exit:
+        result["carte_sortie_recoupée"]=exit_map
     if len(members)==3:
         result["suites"]=[dict(fiche=q,pnj=npc,indication=(
             f"Passage de combat · {label} — Ne passe à la suite de « {v['titre']} » "

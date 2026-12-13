@@ -55,7 +55,9 @@ def group_dungeon_pairs(pairs):
             first = witnesses[0]
             same = ('donjon', 'titre', 'boss', 'monstre', 'carte_entrée',
                     'position_entrée', 'carte_boss', 'clés', 'trousseau_autorisé')
-            if any(p[k] != first[k] for p in witnesses[1:] for k in same):
+            if (any(p[k] != first[k] for p in witnesses[1:] for k in same)
+                    or any(p.get("carte_sortie_recoupée")!=first.get("carte_sortie_recoupée")
+                           for p in witnesses[1:])):
                 continue
             members = {}
             consistent = True
@@ -320,6 +322,10 @@ def build(native, baseline, compiled, candidates, profile, array, fr, *, cardina
                      quêtes=evidence,combats_distincts=2,combats_planifiés_si_conditions_remplies=1)
         if path:
             proposal["trajet_de_prise"]=path
+        exit_map=dungeon.get("exitMapId")
+        if (type(exit_map) is int and exit_map>0 and exit_map==old_d.get("exitMapId")
+                and exit_map not in interiors and coords(exit_map) is not None):
+            proposal["carte_sortie_recoupée"]=exit_map
         checked.append(proposal)
     alternatives=group_dungeon_pairs(checked)
     enc,fallbacks=select_dungeon_groups([
@@ -335,6 +341,9 @@ def render(profile,proposals):
     for p in proposals:
         if p.get("trajet_de_prise") or any(e.get("préparatifs_sur_prise") for e in p["quêtes"]):
             raise ValueError("Prise ou préparation extérieure hors rendu historique")
+        if p.get("carte_sortie_recoupée") and any(
+                e.get("après") and e["après"][0]["carte"]==p["carte_sortie_recoupée"] for e in p["quêtes"]):
+            raise ValueError("Objectif après sortie hors rendu historique")
         first,*others=p["quêtes"]
         later=others[0]
         x,y=p["position_entrée"]

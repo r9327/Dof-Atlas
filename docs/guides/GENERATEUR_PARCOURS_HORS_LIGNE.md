@@ -269,8 +269,9 @@ Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
   `compiler-passages-combats.py::build` accepte désormais une seconde prise
   hors entrée si elle partage exactement la carte de départ ou se situe
   sur un trajet cardinal recoupé sans allongement dans le sous-graphe connu.
-  `compiler-briefings-combat.py::_paired` exige encore un retour de combat
-  identifié dans le donjon ; les préparatifs de dialogue/découverte sur
+  `compiler-briefings-combat.py::_paired` exige un retour de combat identifié
+  dans le donjon ou une suite entièrement recoupée jusqu'à la carte de sortie ;
+  les préparatifs de dialogue/découverte sur
   la carte exacte de prise sont également admissibles pour une paire,
   avant ceux de l'entrée et sans retour vers la carte de prise.
   Le cas Wa Wobot réel n'est donc pas déclaré couvert par ce mécanisme. Vérifier la présence
@@ -548,7 +549,16 @@ restent exclus. Le briefing annonce le préparatif de la première quête
 avant la seconde prise, puis les préparatifs de l'entrée. Le champ
 `préparatifs_sur_prise` conserve les identités, genres d'objectifs et cartes exactes
 pour le rejeu. Les triples gardent leurs préparatifs et prises suivantes
-à l'entrée. Aucun accès serveur, gain global ou temps économisé n'est déduit.
+à l'entrée. Lorsque le premier objectif suivant le boss est sur la carte
+de sortie exacte du donjon, celle-ci doit être identique dans les deux
+versions du catalogue, hors salles intérieures. Toute la suite de chaque
+quête est alors recoupée : dialogues/découvertes sur une seule carte
+intérieure commune, puis la sortie, jamais de retour vers une salle.
+Les rappels intérieurs précèdent les objectifs après sortie ; ceux-ci
+indiquent la carte exacte et ne prétendent pas devoir être exécutés avant
+de sortir. Une suite non localisée, un autre type d'objectif ou une
+seconde salle intérieure ne suffit pas à prouver ce cas.
+Aucun accès serveur, gain global ou temps économisé n'est déduit.
 Le rejeu des nouveaux exports conserve les fiches originales et réexamine
 toutes les alternatives du catalogue, comme à la génération, au lieu de
 réutiliser uniquement la présélection. Le retrait des anciens rappels de

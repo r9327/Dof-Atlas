@@ -2452,6 +2452,81 @@ class DungeonGroupTests(unittest.TestCase):
         self.assertEqual([e["quête"] for e in result["plans"][0]["quêtes"]],[1,2])
 
 
+    def test_shared_exit_objectives_follow_interior_actions_and_exact_native_exit(self):
+        from copy import deepcopy
+
+        plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+        plan["etapes"]=plan["etapes"][:2]
+        candidates=candidates[:1]
+        records=compiled["objectifs_expliqués"]
+        for q,mid in ((1,32),(2,33)):
+            oid=200+q
+            native["queststeps"][q+10]["questId"]=q
+            baseline["quest_steps"][q+10]["questId"]=q
+            native["questobjectives"][oid].update(typeId=1,mapId=mid,
+                                                parameters=dict(numParams=1,parameter0=9,dungeonOnly=0))
+            baseline["quest_objectives"][oid]=deepcopy(native["questobjectives"][oid])
+            records[oid].update(type=1,carte=mid,titre=f"Parler après le combat {q}")
+        build=DUNGEON["build"]
+        brief=run_path(str(ENGINE/"compiler-briefings-combat.py"))
+        def generate(old=baseline):
+            return build(native,old,compiled,candidates,plan,lambda r,k:r.get(k) or [],fr)
+        def project(options,table=native,journal=compiled):
+            return brief["project"](plan,table,journal,{"faits":{}},{"rappels":{}},options)
+        for mode in ("succes","dofus"):
+            plan["profil"]=mode
+            before=deepcopy((plan,native,baseline,compiled))
+            result=generate()
+            proposal,=result["plans"]
+            self.assertEqual(proposal["carte_sortie_recoupée"],33)
+            rows,proof,*_=project(result["alternatives"])
+            shared,=proof["passages"]
+            self.assertEqual(shared["carte_sortie_recoupée"],33)
+            self.assertEqual([p["objectif"] for p in shared["après"]],[201,202])
+            self.assertNotIn("après_sortie",shared["après"][0])
+            self.assertTrue(shared["après"][1]["après_sortie"])
+            line=shared["indication"]
+            self.assertLess(line.index("avant de quitter le donjon"),line.index("après les objectifs intérieurs et la sortie"))
+            self.assertIn("sur la carte 33",line)
+            for original,row in zip(plan["etapes"],rows,strict=True):
+                self.assertEqual(row["actions_locales"][1:],original["actions_locales"])
+                self.assertEqual(row["succes_donjons"][0]["avant"],2)
+            again,*_=brief["project"]({**plan,"etapes":rows},native,compiled,
+                    {"faits":{}},{"rappels":{}},result["alternatives"])
+            self.assertEqual(again,rows)
+            with self.assertRaises(ValueError):
+                DUNGEON["render"](deepcopy(plan),[proposal])
+            for change in ("missing","exit","actor","map","type","dungeon_only","interior","journal"):
+                bad_native,bad_proposal=deepcopy((native,proposal))
+                raw=bad_native["questobjectives"][202]
+                if change=="missing":
+                    del bad_proposal["carte_sortie_recoupée"]
+                elif change=="exit":
+                    bad_native["dungeons"][7]["exitMapId"]=21
+                elif change=="actor":
+                    raw["parameters"]["parameter0"]=10
+                elif change=="map":
+                    raw["mapId"]=21
+                elif change=="type":
+                    raw["typeId"]=9
+                elif change=="dungeon_only":
+                    raw["parameters"]["dungeonOnly"]=1
+                elif change=="interior":
+                    bad_native["dungeons"][7]["mapIds"].append(33)
+                else:
+                    bad_native["queststeps"][12]["objectiveIds"].reverse()
+                with self.subTest(mode=mode,change=change):
+                    self.assertEqual(project([bad_proposal],bad_native)[1]["passages"],[])
+            wrong=deepcopy(baseline)
+            wrong["dungeons"][7]["exitMapId"]=21
+            candidate,=generate(wrong)["plans"]
+            self.assertNotIn("carte_sortie_recoupée",candidate)
+            self.assertEqual(project([candidate])[1]["passages"],[])
+            changed=deepcopy(compiled)
+            changed["objectifs_expliqués"][202]["titre"]="Autre retour"
+            self.assertEqual(project([proposal],journal=changed)[1]["passages"],[])
+            self.assertEqual((plan,native,baseline,compiled),before)
+
     def test_exterior_pickup_requires_same_map_or_proved_cardinal_route(self):
         from copy import deepcopy
         plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
