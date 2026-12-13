@@ -49,9 +49,15 @@ n'interdit plus la permutation. Les niveaux, prérequis, fiches protégées,
 raccords d'entrée/sortie et périmètre restent inchangés. Une liaison
 inconnue reste bloquante dans le moteur cardinal ; dans le moteur proxy,
 un point de départ/rendu inconnu ne compte pas comme un raccord gratuit.
-Les deux passes partagent le même solveur exact de fenêtres par états
-mémorisés (quêtes déjà placées, dernière quête), sans énumération factorielle.
-Les mesures, seuils d'acceptation et départages historiques restent distincts.
+Les deux passes de raccords et le regroupement initial des zones partagent
+désormais le même solveur exact de fenêtres par états mémorisés (quêtes déjà
+placées, dernière quête), sans énumération factorielle ni troisième solveur.
+Le regroupement de zones conserve ses deux balayages, les fenêtres de 2 à 8
+fiches, les paliers, conditions et départages par rang initial ; ses coûts de
+transition ne sont pas assimilés à une distance de marche. Le module du
+solveur est chargé à la demande une seule fois par instance du générateur de
+zones. Les mesures, seuils d'acceptation et départages historiques des
+raccords restent distincts.
 
 Le moteur cardinal réexamine les fenêtres précédentes après une
 amélioration, avec au plus quatre balayages et arrêt dès un balayage sans
@@ -126,6 +132,13 @@ et l'accès au donjon, pas par rapprochement de noms. Le [tutoriel Premiers pas]
 distingue les personnages antérieurs à la 3.6 du nouveau tutoriel : ne pas
 transposer les introductions historiques au client local sans recoupement.
 Aucune durée de rush, coordonnée ou nouvelle condition n'est importée.
+Le [GP1 Incarnam Astrub de Ganymède](https://ganymede-app.com/guides/2)
+annonce un inventaire de ressources en amont et des quêtes de relais actives
+pour la suite. Le [guide DPLN, partie 2](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p2.html)
+place également la prise et le rendu des quêtes du tour du monde autour
+des visites de donjon. Ces deux observations renforcent le contrôle des
+stocks initiaux et des prises avant combat déjà prévu par Atlas ; elles
+ne prouvent pas la disponibilité des relais dans le client PC épinglé.
 
 La lecture Markdown expose la zone de référence et les niveaux déjà présents
 dans les fiches ; niveau requis et indicatif restent distincts, sans répétition

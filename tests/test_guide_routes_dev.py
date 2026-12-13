@@ -1483,6 +1483,38 @@ class DungeonGroupTests(unittest.TestCase):
 
 
 class ReferenceOrderTests(unittest.TestCase):
+    def test_joint_zone_windows_keep_exact_ties_dependencies_and_boundaries(self):
+        from copy import deepcopy
+
+        optimize=OPT["joint_visits"]
+        for zones,parents,expected in (
+            (["A","B","A","B"],{},[1,3,2,4]),
+            (["A","B","A","B"],{3:{2}},[2,4,1,3]),
+            (["A","B","A","B","A"],{},[1,3,5,2,4]),
+            (["A","B",None,"A","B","A"],{},[2,1,3,4,6,5]),
+        ):
+            with self.subTest(zones=zones,parents=parents):
+                rows=[dict(quete=i,zone=zone,niveau_indicatif=10)
+                      for i,zone in enumerate(zones,1)]
+                before=deepcopy(rows)
+                result=optimize(rows,parents,1)
+                self.assertEqual([r["quete"] for r in result],expected)
+                self.assertEqual(rows,before)
+                self.assertEqual({id(r) for r in result},{id(r) for r in rows})
+                self.assertLessEqual(OPT["route_score"](result),OPT["route_score"](rows))
+        # Equal-zone runs, different level floors and guarded cards cannot
+        # be moved merely to find a cheaper geographic arrangement.
+        rows=[dict(quete=i,zone=z,niveau_indicatif=lvl,niveau_requis=req,
+                   conditions_a_verifier=conditions)
+              for i,(z,lvl,req,conditions) in enumerate(
+                  (("A",10,1,[]),("B",10,2,[]),("A",10,1,["X"]),
+                   ("B",20,1,[]),("A",10,1,[])),1)]
+        self.assertEqual(optimize(rows,{},1),rows)
+        self.assertIs(OPT["_window_solver"](),OPT["_window_solver"]())
+        for maximum in (1,9):
+            with self.assertRaises(ValueError):
+                optimize(rows,{},1,maximum=maximum)
+
     def test_reference_excludes_ambiguous_optional_and_event_occurrences(self):
         def step(q, **kw):
             return dict(type="quest",entity_id=q,**kw)

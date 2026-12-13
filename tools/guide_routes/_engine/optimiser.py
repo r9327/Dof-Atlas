@@ -358,6 +358,12 @@ def metadata(doc):
                 metadonnees_source=doc.get("source"))
 
 
+@lru_cache(maxsize=1)
+def _window_solver():
+    from runpy import run_path
+    return run_path(str(Path(__file__).with_name("optimiser-ordre-quetes.py")))["minimum_window"]
+
+
 def joint_visits(order, parents, start_level, *, maximum=8):
     """Solve small same-level windows jointly: a whole visit may need moving."""
     if not 2 <= maximum <= 8:
@@ -376,35 +382,21 @@ def joint_visits(order, parents, start_level, *, maximum=8):
         return None
     def solve(chunk,left,right):
         zones=[r["zone"] for r in chunk]
-        qids=[r["quete"] for r in chunk]
-        ranks={q:i for i,q in enumerate(qids)}
-        needs=[sum(1<<ranks[p] for p in parents.get(q,()) if p in ranks) for q in qids]
         def changed(a,b):
             return a is not None and b is not None and a!=b
         before=sum(changed(a,b) for a,b in zip([left,*zones],[*zones,right]))
         if before<=1 or len({z for z in [left,*zones,right] if z})-1>=before:
             return None
-        complete=(1<<len(zones))-1
+        by_id={r["quete"]:r for r in chunk}
         @lru_cache(maxsize=None)
-        def search(mask,last):
-            prev=left if last<0 else zones[last]
-            if mask==complete:
-                return changed(prev,right),0,()
-            best=None
-            for i,zone in enumerate(zones):
-                bit=1<<i
-                if (mask&bit) or (needs[i]&~mask):
-                    continue
-                tail=search(mask|bit,i)
-                if tail is None:
-                    continue
-                proposal=(changed(prev,zone)+tail[0],abs(mask.bit_count()-i)+tail[1],(i,*tail[2]))
-                if best is None or proposal<best:
-                    best=proposal
-            return best
-        found=search(0,-1)
-        if found is not None and found[0]<before:
-            return [chunk[i] for i in found[2]]
+        def measure(a,b):
+            start=left if a is None else by_id[a]["zone"]
+            finish=right if b is None else by_id[b]["zone"]
+            return changed(start,finish),0
+        found=_window_solver()(list(by_id),None,None,
+                              {q:parents.get(q,()) for q in by_id},measure)
+        if found is not None and found[0][0]<before:
+            return [by_id[q] for q in found[1]]
         return None
     # Improvement is bounded to two sweeps, with mirrored start order.
     for direction in (1,-1):
