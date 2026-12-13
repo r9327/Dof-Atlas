@@ -515,6 +515,89 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertTrue(self.view.select_guide(self.service.guide_id))
         self.assertIs(self.view.stack.currentWidget(), reader)
 
+    def test_source_checklist_widgets_persist_and_reject_stale_writes(self):
+        from tests.test_guide_imported_manual_runtime_service import _checklist_route
+
+        route = _checklist_route()
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        self.approved = True
+        service.set_authorization_guard(lambda *_: self.approved)
+
+        def card_for(character, runtime=service):
+            card = SharedGuideManualCard(runtime, character, runtime.cards[0], 0)
+            self.addCleanup(card.deleteLater)
+            return card
+
+        first = card_for("character:1")
+        stale = card_for("character:1")
+        second = card_for("character:2")
+        def boxes(card):
+            return card.findChildren(QCheckBox, "GuideManualSourceChecklist")
+
+        checks = boxes(first)
+        self.assertEqual(len(checks), 2)
+        self.assertEqual([box.accessibleName() for box in checks], [
+            "Choisir la réponse", "Reparler au PNJ",
+        ])
+        self.assertTrue(all(not box.isChecked() for box in checks))
+        self.assertEqual(len(first.findChildren(QCheckBox, "GuideManualCombatCheck")), 1)
+        self.assertEqual(len(first.findChildren(QLabel, "GuideManualSourceChecklistText")), 2)
+        checks[0].click()
+        self.assertTrue(checks[0].isChecked())
+        self.assertFalse(boxes(second)[0].isChecked())
+        # Both views started from False. The stale attempt to check it
+        # cannot change other state and must reread the saved value.
+        boxes(stale)[0].click()
+        self.assertTrue(boxes(stale)[0].isChecked())
+        self.assertEqual(service.route_sheet_progress("character:1"), (0, 2))
+
+        reopened = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress,
+            GuideProgressService(self.progress_path), route=route,
+        )
+        reopened.set_authorization_guard(lambda *_: self.approved)
+        opened = card_for("character:1", reopened)
+        self.assertTrue(boxes(opened)[0].isChecked())
+        self.assertFalse(boxes(opened)[1].isChecked())
+        boxes(opened)[1].click()
+        self.assertTrue(boxes(opened)[1].isChecked())
+        before = self.progress_path.read_bytes()
+        self.approved = False
+        boxes(opened)[0].click()
+        self.assertTrue(boxes(opened)[0].isChecked())
+        self.assertEqual(self.progress_path.read_bytes(), before)
+        self.assertFalse(boxes(card_for("character:1")))
+        self.assertFalse(self.quest_progress.is_quest_completed("character:1", 123))
+
+    def test_source_checklist_widgets_keep_explicit_preparation_read_only(self):
+        route = project_authorized_guide({
+            "guide_id": "explicit-preparation", "title": "Guide fictif",
+            "steps": [{
+                "source_step_id": "one", "title": "Préparation",
+                "actions": [{
+                    "action_id": "prepare", "kind": "prepare", "text": "Préparer un objet",
+                    "items": [{"name": "Objet fictif", "quantity": 1}],
+                    "rich_blocks": [
+                        {"type": "paragraph", "runs": [{"text": "Préparer un objet"}]},
+                        {"type": "checklist", "items": [{
+                            "id": "material", "text": "Vérifier le stock", "checked": False,
+                        }]},
+                    ],
+                }],
+            }],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        service.set_authorization_guard(lambda *_: True)
+        card = SharedGuideManualCard(service, "character:1", service.cards[0], 0)
+        self.addCleanup(card.deleteLater)
+        self.assertFalse(card.findChildren(QCheckBox, "GuideManualSourceChecklist"))
+        self.assertEqual(len(card.findChildren(QLabel, "GuideManualSourceChecklistText")), 1)
+        self.assertFalse(self.progress_path.exists())
+
     def test_source_combat_and_dungeon_controls_use_character_progress(self):
         title = "Effectuez le donjon Donjon fictif"
         route = project_authorized_guide({
@@ -683,8 +766,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             service, "character:1", service.cards[0], 0,
         )
         self.addCleanup(widget.deleteLater)
-        # One source checklist item is readable text only, never a second
-        # checkbox competing with the Guide's single page-validation control.
+        # Without authorization, the original source checklist remains text
+        # rather than gaining a player-progress control.
         self.assertIsNone(widget.findChild(QCheckBox, "GuideManualSourceChecklist"))
         source_lines = widget.findChildren(QLabel, "GuideManualSourceChecklistText")
         self.assertEqual(len(source_lines), 1)

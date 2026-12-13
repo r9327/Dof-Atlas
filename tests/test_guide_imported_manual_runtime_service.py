@@ -197,6 +197,17 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
         ))
         self.assertEqual(self.progress_path.read_bytes(), before)
 
+    def test_review_only_source_stage_cannot_write_objective_progress(self):
+        route = _checklist_route()
+        route["steps"][0]["manual_review_only"] = True
+        service = self._runtime(route)
+        stage = service.cards[0]["manual_stage_id"]
+        with self.assertRaisesRegex(ValueError, "review-only"):
+            service.set_source_checklist_checked(
+                "character:1", stage, "17", "talk", True, expected=False,
+            )
+        self.assertFalse(self.progress_path.exists())
+
     def test_selected_source_never_loads_the_generated_v5_or_optimized_route(self):
         route = _source_route()
         service = self._runtime(route)

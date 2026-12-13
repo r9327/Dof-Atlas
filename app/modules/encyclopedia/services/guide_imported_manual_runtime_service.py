@@ -174,8 +174,8 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
 
     def _source_objective_blocks(self, stage: str, action_id: str):
         card = self._canonical_cards.get(stage)
-        if card is None:
-            raise ValueError("Unknown source stage for objective")
+        if card is None or card.get("manual_review_only") is True:
+            raise ValueError("Unknown or review-only source stage for objective")
         source = card["manual_runtime_metadata"]["source_step"]
         for action in source["actions"]:
             if (str(action["action_id"]) == action_id

@@ -901,8 +901,47 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             ) if can_write else None,
         )
 
+    def _add_source_checklist(
+        self, layout: QVBoxLayout, label: QLabel, item: dict[str, Any], action_id: str,
+    ) -> None:
+        """Keep rich links separate from the player's ordinary checkbox."""
+        service = self.service
+        read = getattr(service, "source_checklist_checked", None)
+        write = getattr(service, "set_source_checklist_checked", None)
+        if not (callable(read) and callable(write) and self._can_edit_source_objectives()):
+            # Unapproved routes and review pages remain readable, not playable.
+            layout.addWidget(label)
+            return
+        args = (self.character_key, str(self.card["manual_stage_id"]), action_id, item["id"])
+        saved = read(*args)
+        row = QFrame()
+        row.setObjectName("GuideManualLineRow")
+        controls = QHBoxLayout(row)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setSpacing(GUIDE_READING_METRICS["row_spacing"])
+        check = QCheckBox()
+        check.setObjectName("GuideManualSourceChecklist")
+        check.setAccessibleName(item["text"])
+        check.setToolTip("Valider cette action pour ce personnage, sans valider la fiche.")
+        check.setChecked(saved)
+
+        def save(checked: bool) -> None:
+            nonlocal saved
+            # The service rechecks route authorization, hard gates and the
+            # expected persisted value even if this widget is stale.
+            write(*args, checked, expected=saved)
+            saved = read(*args)
+            with QSignalBlocker(check):
+                check.setChecked(saved)
+
+        check.toggled.connect(save)
+        controls.addWidget(check, 0, Qt.AlignTop)
+        controls.addWidget(label, 1)
+        layout.addWidget(row)
+
     def _add_source_rich_followups(
         self, target_layout: QVBoxLayout, blocks: list[dict[str, Any]], action_id: str,
+        *, allow_objectives: bool,
     ) -> None:
         """Display actionable source blocks in order."""
         for block in blocks:
@@ -917,18 +956,22 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 self._set_clickable_text(label, self._source_rich_markup(runs))
                 label.setWordWrap(True)
                 target_layout.addWidget(label)
-                self._add_source_dungeon(target_layout, runs, action_id)
+                if allow_objectives:
+                    self._add_source_dungeon(target_layout, runs, action_id)
             elif kind == "checklist_item":
                 item = block["item"]
-                if self._add_source_monster(target_layout, item, action_id):
+                if allow_objectives and self._add_source_monster(target_layout, item, action_id):
                     continue
                 label = QLabel()
                 label.setObjectName("GuideManualSourceChecklistText")
                 runs = item.get("runs") or [{"text": item["text"], "role": "plain"}]
                 self._set_clickable_text(label, self._source_rich_markup(runs))
                 label.setWordWrap(True)
-                target_layout.addWidget(label)
-                self._add_source_dungeon(target_layout, runs, action_id)
+                if allow_objectives:
+                    self._add_source_checklist(target_layout, label, item, action_id)
+                    self._add_source_dungeon(target_layout, runs, action_id)
+                else:
+                    target_layout.addWidget(label)
             elif kind == "image":
                 label = _GuideZoomableSourceImage()
                 pix = QPixmap()
@@ -1199,11 +1242,14 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             if isinstance(source_rich, list) and source_rich:
                 action_id = str(row.get("source_action_id") or "")
                 first_visible_is_text = source_rich[0]["type"] in {"paragraph", "heading"}
-                if first_visible_is_text:
+                allow_objectives = not review_only and section_key != "prepare"
+                if first_visible_is_text and allow_objectives:
                     self._add_source_dungeon(target_layout, source_rich[0]["runs"], action_id)
                 followups = source_rich[1:] if first_visible_is_text else source_rich
                 if followups:
-                    self._add_source_rich_followups(target_layout, followups, action_id)
+                    self._add_source_rich_followups(
+                        target_layout, followups, action_id, allow_objectives=allow_objectives,
+                    )
 
             # Typed data from the authorized source must remain visible even
             # when the author omitted a quantity, NPC or dialogue choice in

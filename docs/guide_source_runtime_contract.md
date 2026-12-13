@@ -259,11 +259,18 @@ source JSON after the producer has established rights and provenance.
   fixed category buckets or fabricates Atlas sub-steps. Explicit source
   preparation indexes move presentation into the dedicated panel without
   modifying the original step snapshot.
-- Per-action source checklist boxes are currently **read-only** in the preview;
-  they are not falsely wired to Quest completion. A future certified action
-  progress contract must own user-specific checkbox persistence. If a guide
-  needs unsupported behavior, importing it stays blocked rather than
-  pretending fidelity.
+- Ordinary authored checklist items are interactive only in the authorized
+  shared reader; reviews and preparation-only instructions remain read-only.
+  The original rich label and links are retained beside the checkbox.
+  `GuideProgressService.source_objective_count` stores the player's boolean
+  as 0/1 under the guide/character and stable stage/action/item key with the
+  suffix `check`, disjoint from native monster counts. Source `checked` flags
+  remain evidence, never initial player progress. Authorization and hard
+  gates are rechecked on every write; compare-and-swap and a fresh read
+  restore the actual persisted state after a rejected or stale click.
+  An ordinary check never completes a Quest, Achievement or whole source
+  sheet; those keep their own validation contracts. Unsupported source
+  behavior remains blocked rather than pretending fidelity.
 
 Run `python -m tools.atlas_guide_importer --source authorized_guides.json
 --partial --output artifacts/authorized-preview.json` for an explicitly
