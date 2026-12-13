@@ -257,6 +257,16 @@ class GuideRoutesDevTests(unittest.TestCase):
                 saved=json.loads(files["rapport.json"])
                 manifest=run_path(str(engine/"verifier-bilan-parcours.py"))["output_hashes"]
                 self.assertEqual(manifest(first,saved),saved["sorties_sha256"])
+                # No useful block is a valid result, not an absent proof.
+                empty_readings={m:dict(blocs_rejoués=0,blocs_sans_identités=0,
+                                       actions_natives_rejouées=0) for m in modes}
+                self.assertEqual(saved["lecture_actions_natives"],empty_readings)
+                verifier=run_path(str(engine/"verifier-bilan-parcours.py"))
+                generator=run_path(str(engine/"generer-guides-atlas.py"))
+                archived={m:json.loads(files[f"editorial/{m}.json"]) for m in modes}
+                self.assertEqual(verifier["verify_action_exports"](
+                    first,saved,archived,None,generator["route_markdown"],
+                    generator["BASE"]["reader_view"]),empty_readings)
                 details=json.loads(gzip.decompress(files["catalogue-jeu.json.gz"]))
                 self.assertEqual(details,catalogue)
                 self.assertEqual(details["bilan_progression_niveaux"],progression)
@@ -2174,6 +2184,24 @@ class DungeonGroupTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 DUNGEON["render"](deepcopy(plan),[proposal])
             self.assertEqual((plan,native,baseline,compiled),before)
+            # A common path cannot waive a launch prerequisite or condition.
+            for criterion in ("Qf=1","Qf=999","PG=2"):
+                for table in (native,baseline):
+                    table["quests"][2]["startCriterion"]=criterion
+                with self.subTest(mode=mode,criterion=criterion):
+                    self.assertEqual(compile_plan(walk)["plans"],[])
+            for table in (native,baseline):
+                table["quests"][2]["startCriterion"]="PL>=40&PZ=1"
+            gated,=compile_plan(walk)["plans"]
+            self.assertEqual(gated["niveau_requis"],40)
+            self.assertTrue(gated["quêtes"][1]["abonnement"])
+            rows,proof,*_=project([gated],walk)
+            guarded,=proof["passages"]
+            self.assertIn("niveau 40",guarded["indication"])
+            self.assertIn("Abonnement requis",guarded["indication"])
+            for table in (native,baseline):
+                table["quests"][2]["startCriterion"]=""
+            self.assertEqual((plan,native,baseline,compiled),before)
             # A detour through a side map is not equivalent to the shortest known path.
             for table in (native,baseline):
                 table["quests"][2]["startPosition"][0]["mapId"]=14
@@ -2187,6 +2215,45 @@ class DungeonGroupTests(unittest.TestCase):
                 table["quests"][2]["startPosition"][0]["mapId"]=12
         self.assertIsNone(DUNGEON["pickup_path"](11,12,21,walk,{12}))
         self.assertEqual(DUNGEON["pickup_path"](11,21,21),[])
+
+
+    def test_pickup_path_checks_shortest_documented_route_on_all_four_map_graphs(self):
+        from itertools import combinations, permutations
+
+        nodes=(1,2,3,4)
+        possible=list(combinations(nodes,2))
+        route=run_path(str(ENGINE/"indexer-sorties-cartes.py"))["route"]
+        pickup=DUNGEON["pickup_path"]
+        # The independent oracle enumerates simple walks, not the BFS used
+        # by the production cardinal router. All 64 undirected graphs include
+        # disconnected, branching, cyclic and competing shortest paths.
+        def shortest(edges,a,b):
+            paths=[(a,*middle,b) for n in range(len(nodes)-1)
+                   for middle in permutations([x for x in nodes if x not in (a,b)],n)
+                   if all(tuple(sorted((u,v))) in edges
+                          for u,v in zip((a,*middle),(*middle,b)))]
+            return min((len(p)-1 for p in paths),default=None)
+
+        for mask in range(1<<len(possible)):
+            edges={pair for i,pair in enumerate(possible) if mask&(1<<i)}
+            links={a:[dict(destination=b) for b in nodes
+                      if tuple(sorted((a,b))) in edges] for a in nodes}
+            walk=lambda a,b:route(links,a,b)
+            for first,later,entrance in permutations(nodes,3):
+                direct,prefix,suffix=(shortest(edges,a,b) for a,b in (
+                    (first,entrance),(first,later),(later,entrance)))
+                expected=(None not in (direct,prefix,suffix) and direct==prefix+suffix)
+                result=pickup(first,later,entrance,walk)
+                with self.subTest(mask=mask,first=first,later=later,entrance=entrance):
+                    self.assertEqual(result is not None,expected)
+                    if expected:
+                        self.assertEqual((result[0],result[-1],len(result)-1),
+                                         (first,entrance,direct))
+                        self.assertIn(later,result[1:-1])
+                        self.assertEqual(len(result),len(set(result)))
+                        self.assertTrue(all(tuple(sorted((a,b))) in edges
+                                            for a,b in zip(result,result[1:])))
+                        self.assertIsNone(pickup(first,later,entrance,walk,{later}))
 
 
 class ReferenceOrderTests(unittest.TestCase):
