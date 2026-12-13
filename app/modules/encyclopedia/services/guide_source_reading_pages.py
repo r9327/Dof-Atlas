@@ -167,13 +167,212 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
     return tuple(result)
 
 
-def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
-    """Read-only Cawotte pilot pages using its existing source action labels.
+_NATIVE_REVIEW_ID = re.compile(r"[1-9][0-9]*:(?:prise|objectif:[1-9][0-9]*)\Z")
 
-    Prerequisites/materials remain in their own tabs. No candidate action
-    gains gameplay authority; original source IDs and 64 cards remain intact.
+
+def _native_review_ids(row: dict[str, Any]) -> tuple[str, ...]:
+    if "native_action_ids" not in row:
+        return ()
+    ids = row["native_action_ids"]
+    if (row.get("kind") != "action" or not isinstance(ids, list) or not ids
+            or any(not isinstance(value, str) or not _NATIVE_REVIEW_ID.fullmatch(value)
+                   for value in ids) or len(set(ids)) != len(ids)):
+        raise ValueError("Invalid native action identities in review")
+    return tuple(ids)
+
+
+def generated_route_review_cards(
+    plan: dict[str, Any], *, reference: bool = False,
+) -> tuple[dict[str, Any], ...]:
+    """Project a local Ultime/Rush export, never a playable route.
+
+    The generator owns the route calculation. Read the proven blocks in place
+    of their original quest sheets, or explicitly request the original route.
+    Native identities remain evidence only; no progress keys are assigned.
+    """
+    if (not isinstance(plan, dict) or plan.get("non_certifie") is not True
+            or plan.get("profil") not in {"succes", "dofus"} or type(reference) is not bool):
+        raise ValueError("Expected an uncertified generated route")
+    profile = plan["profil"]
+    rows = plan.get("etapes")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Generated route has no reference sheets")
+    quest_ids = []
+    for row in rows:
+        if (not isinstance(row, dict) or type(row.get("quete")) is not int
+                or row["quete"] <= 0):
+            raise ValueError("Invalid generated quest identity")
+        quest_ids.append(row["quete"])
+    if len(set(quest_ids)) != len(quest_ids):
+        raise ValueError("Repeated generated quest identity")
+
+    def text(value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Missing generated review text")
+        return value
+
+    def card(key, title, lines):
+        identity = f"generated-review-{profile}-{key}"
+        return {
+            "source_step_id": identity, "manual_stage_id": identity,
+            "manual_title": title, "manual_chapter_label": "Parcours local · non certifié",
+            "manual_source": True, "manual_review_only": True,
+            "manual_sections": {"now": lines}, "hard_runtime_gates": [],
+            "manual_quest_ids": [], "manual_runtime_metadata": {"source_step": {"actions": []}},
+        }
+
+    def reference_card(row):
+        title = text(row.get("nom"))
+        actions = row.get("actions_locales")
+        if not isinstance(actions, list) or not actions:
+            raise ValueError("Missing original generated instructions")
+        lines = [{"kind": "note", "text": title}]
+        lines.extend({"kind": "warning", "text": text(value)}
+                     for value in (row.get("prealables_affichables") or ()))
+        markers = {}
+        for marker in (row.get("succes_donjons") or ()):
+            if not isinstance(marker, dict):
+                raise ValueError("Invalid generated achievement marker")
+            anchor = marker.get("avant")
+            if type(anchor) is not int or not 0 <= anchor < len(actions):
+                raise ValueError("Generated achievement anchor outside original sheet")
+            markers.setdefault(anchor, []).append({
+                "kind": "note",
+                "text": f"Succès de donjon — {text(marker.get('nom'))} : {text(marker.get('note'))}",
+            })
+        for index, action in enumerate(actions):
+            lines.extend(markers.get(index, ()))
+            lines.append({"kind": "action", "text": text(action)})
+        return card(f"quest-{row['quete']}", title, lines)
+
+    # The reference remains available even if a proposed optimization fails
+    # review. Never silently choose that fallback in the optimized projection.
+    if reference:
+        return tuple(reference_card(row) for row in rows)
+
+    blocks = plan.get("blocs_actions_ordonnes", ())
+    if not isinstance(blocks, (list, tuple)):
+        raise ValueError("Invalid generated action blocks")
+    by_start = {}
+    last = 0
+    for block in blocks:
+        if not isinstance(block, dict):
+            raise ValueError("Invalid generated action block")
+        start, end = block.get("premiere_fiche"), block.get("derniere_fiche")
+        if (type(start) is not int or type(end) is not int or not last < start < end <= len(rows)
+                or block.get("quêtes") != quest_ids[start - 1:end]
+                or any(row.get("succes_donjons") for row in rows[start - 1:end])):
+            raise ValueError("Generated action block does not match reference sheets")
+        by_start[start] = block
+        last = end
+
+    result = []
+    index = 1
+    while index <= len(rows):
+        block = by_start.get(index)
+        if block is None:
+            result.append(reference_card(rows[index - 1]))
+            index += 1
+            continue
+        actions = block.get("actions")
+        if not isinstance(actions, dict) or actions.get("gain_retenu") is not True:
+            raise ValueError("Generated action block has no proven selection")
+        sequence = _native_review_ids({"kind": "action", "native_action_ids": actions.get("taches_retenues")})
+        evidence = actions.get("actions_detail")
+        if (not isinstance(evidence, dict) or set(sequence) != set(evidence)
+                or {int(value.split(":")[0]) for value in sequence} != set(block["quêtes"])):
+            raise ValueError("Generated action identities do not match block evidence")
+        level, premium = block.get("niveau_minimum_du_scénario"), block.get("abonnement_requis")
+        if type(level) is not int or level <= 0 or type(premium) is not bool:
+            raise ValueError("Missing generated scenario conditions")
+        prefix = f"block-{block['quêtes'][0]}"
+        condition = (f"Bloc conditionnel · niveau minimum {level}."
+                     + (" Abonnement requis." if premium else "")
+                     + " Vérifier les prérequis et le stock ; sinon suivre le parcours de référence.")
+        result.append(card(f"{prefix}-conditions", "Conditions du bloc", [
+            {"kind": "warning", "text": condition},
+        ]))
+        reading = block.get("lecture")
+        if not isinstance(reading, (list, tuple)) or not reading:
+            raise ValueError("Missing generated block reading")
+        halts = actions.get("haltes_calculees")
+        if not isinstance(halts, list) or not halts:
+            raise ValueError("Missing calculated action halts")
+        groups = {}
+        for group in actions.get("combats_mutualisables", ()):
+            if not isinstance(group, dict):
+                raise ValueError("Invalid shared combat evidence")
+            ids = _native_review_ids({"kind": "action", "native_action_ids": group.get("actions")})
+            if len(ids) < 2 or ids[0] in groups or any(":objectif:" not in ident for ident in ids):
+                raise ValueError("Invalid shared combat identities")
+            groups[ids[0]] = ids
+        seen_groups = set()
+        halt_index = 0
+        projected = []
+        for number, sheet in enumerate(reading, 1):
+            if not isinstance(sheet, dict) or sheet.get("manual_review_only") is not True:
+                raise ValueError("Generated block reading must remain read-only")
+            title = text(sheet.get("manual_title"))
+            sections = sheet.get("manual_sections")
+            lines = sections.get("now") if isinstance(sections, dict) else None
+            if not isinstance(lines, list) or not lines:
+                raise ValueError("Missing generated reading rows")
+            lines = copy.deepcopy(lines)
+            ids = []
+            for line in lines:
+                if not isinstance(line, dict):
+                    raise ValueError("Invalid generated reading row")
+                text(line.get("text"))
+                native = _native_review_ids(line)
+                if native:
+                    if native != groups.get(native[0], (native[0],)):
+                        raise ValueError("Generated action row changes shared combat grouping")
+                    if native[0] in groups:
+                        seen_groups.add(native[0])
+                    ids.extend(native)
+            if ids:
+                locations = []
+                for identity in ids:
+                    fact = evidence.get(identity)
+                    pos = fact.get("position") if isinstance(fact, dict) else None
+                    map_id = fact.get("carte") if isinstance(fact, dict) else None
+                    if (not isinstance(pos, list) or len(pos) != 2
+                            or any(type(value) is not int for value in pos)
+                            or normalize_coordinate_pair(*(str(value) for value in pos)) is None
+                            or type(map_id) is not int or map_id <= 0):
+                        raise ValueError("Missing native location for generated action")
+                    locations.append((map_id, *pos))
+                if len(set(locations)) != 1:
+                    raise ValueError("Generated reading combines different action maps")
+                map_id, x, y = locations[0]
+                halt = halts[halt_index] if halt_index < len(halts) else None
+                if (not isinstance(halt, dict) or halt.get("carte") != map_id
+                        or halt.get("actions") != ids):
+                    raise ValueError("Generated reading changes calculated halt")
+                halt_index += 1
+                # The shared reading page hides sheet titles. Keep the
+                # proven destination and distinguish maps with equal coordinates.
+                lines.insert(0, {"kind": "note", "text": f"Carte {map_id}",
+                                 "position": f"[{x}, {y}]"})
+                projected.extend(ids)
+            else:
+                lines.insert(0, {"kind": "note", "text": title})
+            result.append(card(f"{prefix}-{number}", title, lines))
+        if (tuple(projected) != sequence or halt_index != len(halts)
+                or seen_groups != set(groups)):
+            raise ValueError("Generated reading loses or reorders native actions")
+        index = block["derniere_fiche"] + 1
+    return tuple(result)
+
+
+def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
+    """Read-only review pages using existing source or generated action labels.
+
+    Original source IDs remain intact. Generated native identities are only
+    evidence; no candidate action gains gameplay authority.
     """
     result: list[dict[str, Any]] = []
+    seen_native: set[str] = set()
     for source_index, card in enumerate(cards):
         if card.get("manual_review_only") is not True or not card.get("source_step_id"):
             raise ValueError("Preview pagination requires typed review-only source IDs")
@@ -184,9 +383,15 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
         for source_action_index, row in enumerate(rows):
             if not isinstance(row, dict):
                 raise ValueError("Invalid authored preview action")
+            native_ids = _native_review_ids(row)
             text = str(row.get("text") or "").strip()
             if not text:
+                if native_ids:
+                    raise ValueError("Native review action has no instruction")
                 continue
+            if seen_native.intersection(native_ids):
+                raise ValueError("Repeated native action in review")
+            seen_native.update(native_ids)
             position = str(row.get("position") or "").strip()
             runs: list[dict[str, Any]] = []
             match = BRACKETED_POSITION_RE.fullmatch(position)
@@ -198,12 +403,15 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
                 })
                 runs.append({"text": " · ", "role": "plain"})
             runs.append({"text": text, "role": "plain"})
-            result.append({
+            entry = {
                 "source_index": source_index,
                 "source_step_id": str(card["source_step_id"]),
                 "source_action_index": source_action_index,
                 "block": {"type": "paragraph", "runs": runs},
-            })
+            }
+            if native_ids:
+                entry["native_action_ids"] = native_ids
+            result.append(entry)
     return tuple(result)
 
 

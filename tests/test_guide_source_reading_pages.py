@@ -4,6 +4,7 @@ import unittest
 
 from app.modules.encyclopedia.services.guide_source_reading_pages import (
     authored_reading_blocks,
+    generated_route_review_cards,
     paginate_authored_blocks,
     review_candidate_reading_blocks,
     source_dungeon_target,
@@ -174,6 +175,118 @@ class OriginalReadingPagesTests(unittest.TestCase):
             "Étape" not in "".join(run["text"] for run in row["block"]["runs"])
             for row in blocks
         ))
+
+    def test_generated_profiles_replace_only_proven_blocks_and_keep_reference(self):
+        for profile in ("succes", "dofus"):
+            plan = self._generated_fixture(profile)
+            original = copy.deepcopy(plan)
+            cards = generated_route_review_cards(plan)
+            blocks = review_candidate_reading_blocks(cards)
+            text = "\n".join("".join(run["text"] for run in entry["block"]["runs"])
+                             for entry in blocks)
+            sequence = plan["blocs_actions_ordonnes"][0]["actions"]["taches_retenues"]
+            self.assertEqual([identity for entry in blocks
+                              for identity in entry.get("native_action_ids", ())], sequence)
+            self.assertIn("niveau minimum 10", text)
+            self.assertIn("Abonnement requis", text)
+            self.assertIn("parcours de référence", text)
+            self.assertIn("Prendre A", text)
+            self.assertLess(text.index("Prendre A"), text.index("Prendre B"))
+            self.assertIn("Combat partagé", text)
+            self.assertNotIn("Original 101", text)
+            self.assertNotIn("Original 102", text)
+            self.assertLess(text.index("Original 100"), text.index("Prendre A"))
+            self.assertLess(text.index("Combat partagé"), text.index("Original 103"))
+            self.assertLess(text.index("Succès de donjon"), text.index("Original 103"))
+            self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"]
+                                for card in cards))
+            self.assertEqual([run["href"] for entry in blocks for run in entry["block"]["runs"]
+                              if "href" in run], ["travel-copy:0,0", "travel-copy:2,0"])
+            for width in (24, 80, 120):
+                pages = paginate_authored_blocks(blocks, chars_per_line=width)
+                self.assertEqual(tuple(entry for page in pages for entry in page), blocks)
+            fallback = review_candidate_reading_blocks(generated_route_review_cards(plan, reference=True))
+            self.assertFalse(any("native_action_ids" in entry for entry in fallback))
+            self.assertEqual([run["text"] for entry in fallback for run in entry["block"]["runs"]
+                              if run["text"].startswith("Original ")],
+                             [f"Original {qid}" for qid in range(100, 104)])
+            self.assertEqual(plan, original)
+
+    @staticmethod
+    def _generated_fixture(profile="succes"):
+        ids = ["101:prise", "102:prise", "101:objectif:301", "102:objectif:302"]
+        reading = [
+            {"manual_review_only": True, "manual_title": "Halte 1", "manual_sections": {
+                "now": [{"kind": "action", "text": "Prendre A", "native_action_ids": ids[:1]},
+                        {"kind": "action", "text": "Prendre B", "native_action_ids": ids[1:2]}],
+            }},
+            {"manual_review_only": True, "manual_title": "Halte 2", "manual_sections": {
+                "now": [{"kind": "action", "text": "Combat partagé", "native_action_ids": ids[2:]}],
+            }},
+        ]
+        rows = [{"quete": qid, "nom": f"Quête {qid}", "actions_locales": [f"Original {qid}"]}
+                for qid in range(100, 104)]
+        rows[-1]["succes_donjons"] = [{"avant": 0, "nom": "Défi", "note": "Condition du défi"}]
+        return {
+            "profil": profile, "non_certifie": True, "etapes": rows,
+            "blocs_actions_ordonnes": [{
+                "premiere_fiche": 2, "derniere_fiche": 3, "quêtes": [101, 102],
+                "niveau_minimum_du_scénario": 10, "abonnement_requis": True,
+                "actions": {"gain_retenu": True, "taches_retenues": ids,
+                            "haltes_calculees": [{"carte": 1, "actions": ids[:2]},
+                                                 {"carte": 2, "actions": ids[2:]}],
+                            "combats_mutualisables": [{"actions": ids[2:], "quantité": 1}],
+                            "actions_detail": {ident: {"carte": 1 if i < 2 else 2,
+                                                       "position": [0 if i < 2 else 2, 0]}
+                                               for i, ident in enumerate(ids)}},
+                "lecture": reading,
+            }],
+        }
+
+    def test_generated_review_rejects_bad_evidence_without_silent_fallback(self):
+        for corruption in ("bounds", "anchor", "missing", "reordered", "foreign", "map",
+                           "halt", "group", "pickup_group", "certified"):
+            plan = self._generated_fixture()
+            block = plan["blocs_actions_ordonnes"][0]
+            line = block["lecture"][1]["manual_sections"]["now"][0]
+            if corruption == "bounds":
+                block["derniere_fiche"] = 4
+            elif corruption == "anchor":
+                plan["etapes"][1]["succes_donjons"] = [{"avant": 0, "nom": "Défi", "note": "Condition"}]
+            elif corruption == "missing":
+                line["native_action_ids"].pop()
+            elif corruption == "reordered":
+                line["native_action_ids"].reverse()
+            elif corruption == "foreign":
+                line["native_action_ids"][0] = "999:prise"
+            elif corruption == "map":
+                block["actions"]["actions_detail"]["102:objectif:302"]["carte"] = 3
+            elif corruption == "halt":
+                block["actions"]["haltes_calculees"][1]["carte"] = 3
+            elif corruption == "group":
+                block["actions"]["combats_mutualisables"] = []
+            elif corruption == "pickup_group":
+                rows = block["lecture"][0]["manual_sections"]["now"]
+                rows[0]["native_action_ids"].extend(rows.pop()["native_action_ids"])
+            else:
+                plan["non_certifie"] = False
+            before = copy.deepcopy(plan)
+            with self.subTest(corruption=corruption), self.assertRaises(ValueError):
+                generated_route_review_cards(plan)
+            self.assertEqual(plan, before)
+            if corruption != "certified":
+                self.assertEqual(len(generated_route_review_cards(plan, reference=True)), 4)
+
+    def test_native_review_ids_survive_reflow_and_reject_invalid_rows(self):
+        cards = generated_route_review_cards(self._generated_fixture())
+        blocks = review_candidate_reading_blocks(cards)
+        self.assertTrue(any("native_action_ids" in entry for entry in blocks))
+        for bad in ([], ["0:prise"], ["101:objectif:0"], ["101:prise", "101:prise"], "101:prise"):
+            card = {"manual_review_only": True, "source_step_id": "bad",
+                    "manual_sections": {"now": [{"kind": "action", "text": "Action",
+                                                 "native_action_ids": bad}]}}
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                review_candidate_reading_blocks([card])
 
     def test_last_page_is_balanced_instead_of_one_line(self):
         blocks = tuple({

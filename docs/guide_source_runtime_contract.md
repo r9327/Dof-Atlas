@@ -305,6 +305,26 @@ a full original source export.
 - Locked progress navigation, preparation status and other manual states
   remain scoped to the source Guide's own progress identity.
 
+## Generated-route review boundary (#458 / #464)
+
+The offline generator keeps its separate `succes` and `dofus` editorial
+plans and `native_action_ids` on proven reading rows. The shared reading
+projection `generated_route_review_cards` accepts only an explicit
+`non_certifie: true` plan. It replaces only the exact disjoint reference
+ranges of proven action blocks, preserves the other instructions and
+their dungeon-achievement anchors, and exposes the proven map/coordinates
+from native action evidence. A caller may explicitly request the original
+reference route; a damaged block never silently becomes a successful
+optimized review. The adaptive page projection retains each native ID in
+order, including every distinct objective of a grouped combat. Preparation,
+conditions and other context do not acquire native objective IDs.
+
+These are developer review cards and presentation identities, not a
+runtime service, player-progress keys, a certificate or a live catalogue
+entry. The shared reader must remain read-only until the generated route's
+conditions, identities, fallback and native progression have been qualified.
+No existing authorized source route or its source-first invariants change.
+
 ## Exact trust boundary
 
 The authorizer is injected by **trusted application composition**, not by a
