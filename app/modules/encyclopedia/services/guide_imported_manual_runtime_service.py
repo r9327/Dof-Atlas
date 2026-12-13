@@ -178,9 +178,50 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             raise ValueError("Unknown source stage for objective")
         source = card["manual_runtime_metadata"]["source_step"]
         for action in source["actions"]:
-            if action["action_id"] == action_id:
+            if (str(action["action_id"]) == action_id
+                    and action.get("kind") != "prepare"):
                 return source_route_blocks(action.get("rich_blocks", []), card)
         raise ValueError("Unknown source action for objective")
+
+    def _source_checklist_objective(self, stage: str, action_id: str, item_id: str) -> str:
+        """Resolve only a displayed, ordinary checkbox of this canonical route."""
+        if not isinstance(action_id, str) or not isinstance(item_id, str):
+            raise ValueError("Source checklist requires canonical string IDs")
+        for _, block in self._source_objective_blocks(stage, action_id):
+            if block["type"] != "checklist_item" or block["item"]["id"] != item_id:
+                continue
+            if source_monster_target(block["item"]) is None:
+                # The suffix is disjoint from the numeric monster identity.
+                # Original IDs cannot contain colons; no page/row index is used.
+                return f"{stage}:{action_id}:{item_id}:check"
+        raise ValueError("Unknown source checklist objective")
+
+    def source_checklist_checked(
+        self, character: str, stage: str, action_id: str, item_id: str,
+    ) -> bool:
+        objective = self._source_checklist_objective(stage, action_id, item_id)
+        # A source-authored checked flag is evidence, not the player's state.
+        return self.guide_progress.source_objective_count(
+            character, self.progress_id, objective,
+        ) == 1
+
+    def set_source_checklist_checked(
+        self, character: str, stage: str, action_id: str, item_id: str,
+        checked: bool, *, expected: bool,
+    ) -> bool:
+        if self._retired:
+            return False
+        character = require_character_key(character)
+        if type(checked) is not bool or type(expected) is not bool:
+            raise ValueError("Source checklist requires boolean states")
+        objective = self._source_checklist_objective(stage, action_id, item_id)
+        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
+                or not self.can_write_progress()):
+            return False
+        return self.guide_progress.set_source_objective_count(
+            character, self.progress_id, objective,
+            int(checked), required=1, expected=int(expected),
+        )
 
     def _source_monster_objective(self, stage: str, action_id: str, item_id: str) -> tuple[str, int]:
         for _, block in self._source_objective_blocks(stage, action_id):

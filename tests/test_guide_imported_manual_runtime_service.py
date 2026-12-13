@@ -44,6 +44,34 @@ def _source_route(guide_id: str = "fictional-route") -> dict:
     })
 
 
+def _checklist_route(guide_id: str = "fictional-checklist") -> dict:
+    def step(step_id: str) -> dict:
+        return {
+            "source_step_id": step_id, "title": "Étape fictive",
+            "preparation_block_indexes": [2],
+            "actions": [{
+                "action_id": 17, "kind": "talk", "text": "Parler au PNJ fictif",
+                "rich_blocks": [
+                    {"type": "paragraph", "runs": [{"text": "Parler au PNJ fictif"}]},
+                    {"type": "checklist", "items": [
+                        {"id": "talk", "text": "Choisir la réponse", "checked": True},
+                        {"id": "next", "text": "Reparler au PNJ", "checked": False},
+                        {"id": "monster", "text": "2 Monstre fictif", "checked": False,
+                         "runs": [{"text": "2 "}, {"text": "Monstre fictif",
+                                  "role": "monster", "entity_id": 731}]},
+                    ]},
+                    {"type": "checklist", "items": [
+                        {"id": "prep", "text": "Préparer un objet", "checked": False},
+                    ]},
+                ],
+            }],
+        }
+    return project_authorized_guide({
+        "guide_id": guide_id, "title": "Guide fictif",
+        "steps": [step("first"), step("second")],
+    })
+
+
 class ImportedSourceRuntimeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -62,6 +90,112 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
             lambda guide_id, projected: projected["id"] == guide_id,
         )
         return service
+
+    def test_source_checklist_persists_without_completing_a_quest_or_sheet(self):
+        route = _checklist_route()
+        service = self._runtime(route)
+        stage = service.cards[0]["manual_stage_id"]
+        key = (stage, "17", "talk")
+        # An authored checked flag must not pre-complete a player's action.
+        self.assertFalse(service.source_checklist_checked("character:1", *key))
+        self.assertTrue(service.set_source_checklist_checked(
+            "character:1", *key, True, expected=False,
+        ))
+        self.assertFalse(service.source_checklist_checked("character:2", *key))
+        self.assertFalse(service.source_checklist_checked(
+            "character:1", service.cards[1]["manual_stage_id"], "17", "talk",
+        ))
+        other = self._runtime(_checklist_route("other-checklist"))
+        self.assertFalse(other.source_checklist_checked(
+            "character:1", other.cards[0]["manual_stage_id"], "17", "talk",
+        ))
+        self.assertEqual(service.route_sheet_progress("character:1"), (0, 2))
+        self.assertFalse(self.guide_progress.manual_steps("character:1", service.progress_id))
+        route["steps"].reverse()
+        for index, card in enumerate(route["steps"], 1):
+            card["index"] = index
+        reloaded = ImportedSourceManualRuntimeService(
+            self.others, self.others, GuideProgressService(self.progress_path), route=route,
+        )
+        self.assertEqual(reloaded.cards[1]["manual_stage_id"], stage)
+        self.assertTrue(reloaded.source_checklist_checked("character:1", *key))
+        reloaded.set_authorization_guard(lambda *_: True)
+        self.assertTrue(reloaded.set_source_checklist_checked(
+            "character:1", *key, False, expected=True,
+        ))
+        self.assertFalse(service.source_checklist_checked("character:1", *key))
+
+    def test_source_checklist_compare_and_swap_preserves_other_objectives(self):
+        route = _checklist_route()
+        service = self._runtime(route)
+        other = ImportedSourceManualRuntimeService(
+            self.others, self.others, GuideProgressService(self.progress_path), route=route,
+        )
+        other.set_authorization_guard(lambda *_: True)
+        stage = service.cards[0]["manual_stage_id"]
+        key = (stage, "17", "talk")
+        self.assertFalse(other.source_checklist_checked("character:1", *key))
+        self.assertTrue(service.set_source_checklist_checked(
+            "character:1", *key, True, expected=False,
+        ))
+        self.assertFalse(other.set_source_checklist_checked(
+            "character:1", *key, False, expected=False,
+        ))
+        self.assertTrue(other.set_source_checklist_checked(
+            "character:1", stage, "17", "next", True, expected=False,
+        ))
+        self.assertTrue(service.set_source_monster_count(
+            "character:1", stage, "17", "monster", 2, expected=0,
+        ))
+        self.assertTrue(service.source_checklist_checked("character:1", *key))
+        self.assertTrue(service.source_checklist_checked(
+            "character:1", stage, "17", "next",
+        ))
+        self.assertEqual(other.source_monster_count(
+            "character:1", stage, "17", "monster",
+        ), 2)
+
+    def test_source_checklist_rejects_untrusted_or_non_route_writes(self):
+        route = _checklist_route()
+        stage = route["steps"][0]["manual_stage_id"]
+        key = (stage, "17", "talk")
+        service = ImportedSourceManualRuntimeService(
+            self.others, self.others, self.guide_progress, route=route,
+        )
+        self.assertFalse(service.set_source_checklist_checked(
+            "character:1", *key, True, expected=False,
+        ))
+        allowed = {"value": True}
+        service.set_authorization_guard(lambda *_: allowed["value"])
+        for bad in ((stage, "17", "prep"), (stage, "17", "monster"),
+                    (stage, "17", "missing"), (stage, "foreign", "talk"),
+                    ("source:other:first", "17", "talk")):
+            with self.subTest(key=bad), self.assertRaises(ValueError):
+                service.set_source_checklist_checked(
+                    "character:1", *bad, True, expected=False,
+                )
+        with self.assertRaises(ValueError):
+            service.set_source_checklist_checked("character:1", *key, 1, expected=False)
+        self.assertFalse(self.progress_path.exists())
+        self.assertTrue(service.set_source_checklist_checked(
+            "character:1", *key, True, expected=False,
+        ))
+        before = self.progress_path.read_bytes()
+        allowed["value"] = False
+        self.assertFalse(service.set_source_checklist_checked(
+            "character:1", *key, False, expected=True,
+        ))
+        service.retire()
+        self.assertFalse(service.set_source_checklist_checked(
+            "character:1", *key, False, expected=True,
+        ))
+        self.assertEqual(self.progress_path.read_bytes(), before)
+        route["steps"][0]["hard_runtime_gates"] = [{"quest_id": 123}]
+        blocked = self._runtime(route)
+        self.assertFalse(blocked.set_source_checklist_checked(
+            "character:2", *key, True, expected=False,
+        ))
+        self.assertEqual(self.progress_path.read_bytes(), before)
 
     def test_selected_source_never_loads_the_generated_v5_or_optimized_route(self):
         route = _source_route()
