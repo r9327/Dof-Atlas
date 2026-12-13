@@ -116,6 +116,23 @@ compatible avec le graphe des prérequis, visites de cartes, combats
 mutualisables, stock et accès. Les inconnues doivent rester explicites.
 Ne pas comparer directement des totaux de parcours de périmètres différents.
 
+**Comparaison ciblée du départ :** [Guidactik (17 février 2026)](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
+distingue un rush XP pouvant renoncer à des prérequis Dofus et un parcours
+complet. Atlas Rush conserve les prérequis nécessaires aux Dofus : les deux
+objectifs ne sont pas interchangeables. [DPLN, partie 3](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p3.html)
+propose de coordonner les étapes Cawotte avec le tour du monde pour éviter
+un passage de donjon supplémentaire ; à vérifier via les objectifs actifs
+et l'accès au donjon, pas par rapprochement de noms. Le [tutoriel Premiers pas](https://www.dofuspourlesnoobs.com/premiers-pas.html)
+distingue les personnages antérieurs à la 3.6 du nouveau tutoriel : ne pas
+transposer les introductions historiques au client local sans recoupement.
+Aucune durée de rush, coordonnée ou nouvelle condition n'est importée.
+
+La lecture Markdown expose la zone de référence et les niveaux déjà présents
+dans les fiches ; niveau requis et indicatif restent distincts, sans répétition
+s'ils coïncident. Un bloc mutualisé affiche sa zone commune et son niveau minimum
+de scénario. Une métadonnée absente n'est pas inventée. Ces indications
+restent informatives et ne créent aucune action ou contrainte supplémentaire.
+
 Mutualisation UI/code : la projection des blocs dans `review_cards` est commune
 à la lecture Markdown et aux cartes d'aperçu. Ne pas créer un second moteur
 de préparation ou de rendu ; pour l'intégration future, conserver les

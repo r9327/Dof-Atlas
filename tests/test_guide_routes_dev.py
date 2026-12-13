@@ -1562,6 +1562,33 @@ class ReferenceOrderTests(unittest.TestCase):
 
 
 class RouteMarkdownTests(unittest.TestCase):
+    def test_readable_route_displays_only_existing_zone_and_level_context(self):
+        from copy import deepcopy
+
+        route=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
+        for mode in ("succes","dofus"):
+            with self.subTest(profile=mode):
+                plan=dict(profil=mode,etapes=[
+                    dict(quete=1,nom="Première",zone="Zone [A]",niveau_requis=10,
+                         niveau_indicatif=20,actions_locales=["Parler"]),
+                    dict(quete=2,nom="Seconde",zone="Zone B",niveau_requis=30,
+                         niveau_indicatif=30,actions_locales=["Avancer"]),
+                    dict(quete=3,nom="Troisième",niveau_indicatif=40,
+                         actions_locales=["Rendre"]),
+                    dict(quete=4,nom="Inconnue",actions_locales=["Consulter le journal"]),
+                ])
+                before=deepcopy(plan)
+                text=route(plan)
+                self.assertIn("Zone de référence : Zone \\[A\\]. Niveau requis : 10. Niveau indicatif : 20.",text)
+                self.assertIn("Zone de référence : Zone B. Niveau requis : 30.",text)
+                self.assertNotIn("Niveau indicatif : 30",text)
+                self.assertIn("Niveau indicatif : 40.",text)
+                self.assertEqual(text.count("Niveau requis :"),2)
+                self.assertEqual(text.count("Zone de référence :"),2)
+                self.assertNotIn("Niveau",text.split("## Fiche 4 — Inconnue")[1])
+                self.assertEqual(text.count("- [ ]"),4)
+                self.assertEqual(plan,before)
+
     def test_readable_route_replaces_only_the_proven_block(self):
         from copy import deepcopy
         route=run_path(str(ENGINE/"generer-guides-atlas.py"))["route_markdown"]
@@ -1576,6 +1603,8 @@ class RouteMarkdownTests(unittest.TestCase):
         before=deepcopy(plan)
         result=route(plan)
         self.assertIn("Fiches 1–2 — parcours mutualisé",result)
+        self.assertIn("Zone de référence : Zone. Niveau minimum du scénario : 1.",result)
+        self.assertEqual(result.count("Zone de référence : Zone."),1)
         self.assertIn("4 → 2 visites",result)
         self.assertIn("2 revisites évitées",result)
         self.assertEqual(result.count("Prendre « Première »"),1)

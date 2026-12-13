@@ -120,11 +120,17 @@ def route_markdown(plan):
          "dans l’aperçu correspondant.",""]
     i=1
     while i<=len(rows):
-        if block:=by_start.get(i):
-            end=block["derniere_fiche"]
-            out.extend([f"## Fiches {i}–{end} — parcours mutualisé","",
-                        f"Niveau minimum du scénario : {block['niveau_minimum_du_scénario']}."
-                        + (" Abonnement requis." if block["abonnement_requis"] else ""),""])
+        card=rows[i-1]
+        block=by_start.get(i)
+        end=block["derniere_fiche"] if block else i
+        context=[]
+        if (zone:=card.get("zone")) and all(r.get("zone")==zone for r in rows[i-1:end]):
+            context.append(f"Zone de référence : {clean(zone)}.")
+        if block:
+            context.append(f"Niveau minimum du scénario : {block['niveau_minimum_du_scénario']}.")
+            if block["abonnement_requis"]:
+                context.append("Abonnement requis.")
+            out.extend([f"## Fiches {i}–{end} — parcours mutualisé",""," ".join(context),""])
             if visits:=block["actions"].get("visites"):
                 out.extend([f"{visits['avant']['total']} → {visits['retenues']['total']} visites de cartes d’action ; "
                             f"{visits['revisites_évitées']} revisites évitées (raccord inclus).",""])
@@ -146,8 +152,15 @@ def route_markdown(plan):
                 out.append("")
             i=end+1
             continue
-        card=rows[i-1]
         out.extend([f"## Fiche {i} — {clean(card['nom'])}",""])
+        required=card.get("niveau_requis")
+        indicative=card.get("niveau_indicatif")
+        if type(required) is int and required>0:
+            context.append(f"Niveau requis : {required}.")
+        if type(indicative) is int and indicative>0 and indicative!=required:
+            context.append(f"Niveau indicatif : {indicative}.")
+        if context:
+            out.extend([" ".join(context),""])
         if pres:=card.get("prealables_affichables"):
             out.append("**Prérequis**")
             out.extend(f"- {clean(line)}" for line in pres)
