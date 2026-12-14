@@ -8,6 +8,7 @@ A=run_path(str(ROOT/"compiler-bilan-parcours.py"))
 C=run_path(str(ROOT/"compiler-variantes-classe.py"))
 V=run_path(str(ROOT/"verifier-relais-de-classe.py"))
 O=run_path(str(ROOT/"ordonner-conditions.py"))
+W=run_path(str(ROOT/"indexer-sorties-cartes.py"))
 
 class ParcoursBilan(unittest.TestCase):
     @classmethod
@@ -92,9 +93,13 @@ class ParcoursBilan(unittest.TestCase):
         _,changes=C["project"](p,self.n,self.j,V["PARSE"],self.labels)
         self.assertEqual([x["quête"] for x in changes],[1960])
 
+class HistoricalCoverage(unittest.TestCase):
     def test_graph_coverage_has_unmeasured_denominator(self):
-        p=dict(etapes=[{}, {}, {}, {}, {}])
-        r=A["walking_coverage"](p,dict(transferts_total=4,même_carte=1,transferts_candidats_dans_le_sous_graphe=[{}]))
+        p=dict(etapes=[dict(quete=q) for q in (10,20,30,40,50)])
+        native={10:((1,),(1,)),20:((2,),(3,)),30:((3,),(4,)),
+                40:((5,),None),50:((6,),(6,))}
+        trips=W["profile_trips"]({1:[dict(destination=2)]},{"succes":p},native,lambda n,q:n[q])
+        r=A["walking_coverage"](p,trips["succes"])
         self.assertEqual(r["hors_mesure_cardinale"],2)
         self.assertTrue(r["distance_optimale_globale_non_démontrée"])
 
