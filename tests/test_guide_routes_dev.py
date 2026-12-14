@@ -17,6 +17,37 @@ PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choic
 
 
 class GuideRoutesDevTests(unittest.TestCase):
+    def test_rush_reward_chain_uses_only_level_hints_before_its_anchor(self):
+        engine = run_path(str(ENGINE / "compiler-recompenses-dofus.py"))
+        maps = {1: {"subAreaId": 10, "worldMap": 1},
+                2: {"subAreaId": 20, "worldMap": 1}}
+
+        def card(q, level, point, **criteria):
+            return {"quete": q, "niveau_indicatif": level,
+                    "depart_canon": {"map_id": point}, **criteria}
+
+        base = [card(1, 10, 2), card(2, 60, 1), card(3, 30, 1)]
+        chain = {"chaîne": [4, 5], "nom": "Récompense témoin",
+                 "fiches": {4: card(4, 40, 1), 5: card(5, 60, 1, prerequis=[4])}}
+        for rows, level, expected, anchor in (
+                (base, 1, [1, 2, 4, 5, 3], 3),
+                (base, 60, [1, 4, 5, 2, 3], 2),
+                (base[:2], 1, [1, 2], None),
+                ([base[0], base[1] | {"prerequis": [5]}, base[2]], 1, [1, 2, 3], None),
+                ([card(1, 999, 2), base[1]], 1, [1, 2], None),
+                ([card(1, None, 2), base[1]], 1, [1, 2], None)):
+            with self.subTest(level=level, anchor=anchor, rows=rows):
+                plan, admitted, report = engine["anchor_chains"](rows, {7: chain}, maps, level=level)
+                self.assertEqual([r["quete"] for r in plan], expected)
+                if anchor is None:
+                    self.assertFalse(admitted)
+                    self.assertIn(7, report["différées"])
+                else:
+                    self.assertEqual(set(admitted), {4, 5})
+                    self.assertEqual(report["insérées"][0]["quête_repère"], anchor)
+                    engine["check_groups"]({"etapes": plan, "blocs_de_récompense": report["insérées"]})
+        self.assertEqual([r["quete"] for r in base], [1, 2, 3])
+
     def test_reference_scope_replays_the_same_native_dependencies_for_both_profiles(self):
         from copy import deepcopy
         import json

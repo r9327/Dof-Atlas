@@ -150,7 +150,15 @@ def anchor_chains(base, chains, maps, *, level=1, eligible=lambda _q: True):
     plan=list(base)
     if len({r["quete"] for r in base})!=len(base):
         raise ValueError("Fiches en double avant l’insertion")
-    original={r["quete"] for r in base}
+    # The insertion is before the anchor. Its own hint and any newly
+    # inserted chain must not raise the level used to select that gap.
+    level_before={}
+    previous_level=level
+    for row in base:
+        level_before[row["quete"]]=previous_level
+        hint=row.get("niveau_indicatif")
+        if type(hint) is int and 1<=hint<=200:
+            previous_level=max(previous_level,hint)
     done, admitted, pending=[],{},{}
     packed_gaps=set()
 
@@ -171,14 +179,13 @@ def anchor_chains(base, chains, maps, *, level=1, eligible=lambda _q: True):
             pending[pid]="monde ou zone de départ non confirmé"
             continue
         need=max(rows[q]["niveau_indicatif"] for q in qs)
-        reached=level
         first_consumer=next((i for i,r in enumerate(plan) if set(qs)&(
             set(r.get("ordre_avant",())) | set(r.get("prerequis",())))),len(plan))
         for i, row in enumerate(plan):
             current=row["quete"]
-            reached=max(reached,row.get("niveau_indicatif") or 0)
             there=map_of(row)
-            if (not i or i>first_consumer or reached<need or current not in original or current in packed_gaps
+            if (not i or i>first_consumer or current not in level_before or level_before[current]<need
+                    or current in packed_gaps
                     or there.get("worldMap")!=world or there.get("subAreaId")!=area):
                 continue
             additions=[dict(rows[q]) for q in qs]

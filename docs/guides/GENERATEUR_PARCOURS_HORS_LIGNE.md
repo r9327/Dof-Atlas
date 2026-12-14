@@ -29,6 +29,13 @@ sans attribuer un gain universel à une branche de classe, même composée.
 Un résultat inconnu n'est pas une récompense nulle. Ces contrôles ne prouvent
 ni la vitesse de montée en niveau, ni un optimum global.
 
+Pour insérer une chaîne de récompense dans Rush, le moteur compare ses
+niveaux indicatifs au niveau de départ et aux seuls repères valides des
+fiches d'origine placées avant le point d'insertion. Le niveau de la fiche
+suivante et celui d'une chaîne ajoutée ne comptent pas dans ce repère.
+Si le premier départ compatible se trouve après une fiche qui dépend de la
+chaîne, l'insertion est différée. Ce tri reste indicatif.
+
 ## Ordonnancement réel et comparaison des stratégies
 
 La cible n'est pas un classement de quêtes : c'est un parcours d'actions
