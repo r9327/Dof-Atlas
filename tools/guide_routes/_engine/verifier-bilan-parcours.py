@@ -347,6 +347,21 @@ def verify_walking_legs(trip,native,exits,endpoints):
             raise ValueError(f"Liaison cardinale non reproductible : {a} → {b}")
 
 
+def verify_phase_geography(receipt,catalogue,geo,reports):
+    """Check the native geography and both archived profile proofs for v2."""
+    if receipt.get("version_rapport",1)==1:
+        return  # Historical snapshots may precede the current geography compiler.
+    key="repères_de_parcours_par_phase"
+    expected={"stats":geo["stats"],"quêtes":{str(q):row for q,row in geo["quêtes"].items()},
+              "profils":reports}
+    summary={"catalogue":geo["stats"],"profils":{
+        mode:r["stats"] | {"relais_à_confirmer":len(r["relais_à_confirmer"])}
+        for mode,r in reports.items()}}
+    if (set(reports)!={"succes","dofus"} or catalogue.get(key)!=expected
+            or receipt.get(key)!=summary):
+        raise ValueError("Repères de parcours par phase non reproductibles")
+
+
 def verify(snapshot):
     if not __debug__:
         raise RuntimeError("Le bilan exige Python sans optimisation (-O) : contrôles actifs")
@@ -397,6 +412,7 @@ def verify(snapshot):
     early=run_path(str(ROOT/"compiler-lot-depart.py"))
     engine_class=run_path(str(ROOT/"compiler-variantes-classe.py"))
     _,with_bridge=v["G"]["prepare_profiles"](geo,plans,v["PARSE"])
+    phase_reports={}
     for mode,plan in plans.items():
         rows=plan["etapes"]
         rank={row["quete"]:i for i,row in enumerate(rows)}
@@ -440,6 +456,7 @@ def verify(snapshot):
         # Separate the coverage of in-quest legs from the old frozen
         # between-card metrics: they have different endpoints and totals.
         interior=geo_analyze(geo,plan)
+        phase_reports[mode]=interior
         results.update(liens_d_ordre_vérifiés=edges, scénarios_structurels_de_classe=scenarios,
                        lot_incarnam_astrub_wabbits=early["audit"](plan,n,geo,journal,routes),
                        variantes_affichées_en_mémoire=variants,
@@ -448,6 +465,7 @@ def verify(snapshot):
                        validation_en_jeu=False)
         assert not results["obligations_identifiées_absentes"]  # Known checkpoint, not a universal SLA.
         assert not results["écarts_de_checklist_non_expliqués"]
+    verify_phase_geography(s,d,geo,phase_reports)
     pipeline=run_path(str(ROOT/"verifier-passages-atlas-ensembles.py"))["audit"]
     flags={k:True for k in inspect.signature(pipeline).parameters if k.startswith("include_")}
     full=pipeline(snapshot,**flags)

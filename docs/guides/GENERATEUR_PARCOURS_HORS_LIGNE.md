@@ -738,6 +738,11 @@ reste distinct : l'existence des arcs ne prouve pas à elle seule son ancre.
 Ces contrôles ne redécodent pas les bundles et ne prouvent pas l'accès serveur.
 Le bilan refuse Python en mode optimisé (-O) afin de conserver les assertions
 des contrôles historiques exécutés par le rejeu.
+Pour le rapport v2, les repères de parcours par phase sont recalculés à
+partir du catalogue natif et des deux parcours. Le bilan compare aussi les
+détails archivés (cartes des objectifs, liaisons internes et relais) et les
+compteurs du reçu ; une altération des détails ne passe pas avec des
+compteurs identiques. Les anciens rapports v1 restent inspectables.
 
 ## Mesure de départ et limites
 

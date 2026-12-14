@@ -247,6 +247,71 @@ class GuideRoutesDevTests(unittest.TestCase):
                 "transferts_total": 0, "même_carte": 0,
                 "transferts_candidats_dans_le_sous_graphe": []})["hors_mesure_cardinale"], 0)
 
+    def test_phase_geography_replays_native_catalogue_and_both_profiles(self):
+        from copy import deepcopy
+        import json
+
+        engine=run_path(str(ENGINE/"compiler-connaissance-parcours.py"))
+        paths=run_path(str(ENGINE/"indexer-sorties-cartes.py"))
+        verify=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["verify_phase_geography"]
+        native=dict(
+            quests={7:dict(stepIds=[10,11],startPosition=[dict(mapId=100,npcId=5)]),
+                    8:dict(stepIds=[12],startPosition=[dict(mapId=102,npcId=5)])},
+            queststeps={10:dict(questId=7,objectiveIds=[21]),11:dict(questId=7,objectiveIds=[22]),
+                        12:dict(questId=8,objectiveIds=[23])},
+            questobjectives={o:dict(stepId=s,mapId=m,typeId=1,parameters=dict(parameter0=5))
+                             for o,s,m in ((21,10,100),(22,11,102),(23,12,105))},
+            mapsinformation={i:dict(posX=x,posY=0,worldMap=w)
+                             for i,x,w in ((100,0,1),(102,2,1),(105,2,2),(110,1,1))},
+            npcs={5:{}})
+        journal={"quêtes":{7:dict(journal_relié=True,objectifs=[21,22]),
+                           8:dict(journal_relié=True,objectifs=[23])},
+                 "objectifs_expliqués":{o:dict(type=1,genre="dialogue",entités=dict(pnj=5))
+                                        for o in (21,22,23)}}
+        geo=engine["compile_all"](native,journal,lambda r,k:r.get(k,()))
+        analyze=engine["create_analyzer"](native,{100:[dict(destination=110)],
+                                                 110:[dict(destination=102)]},paths["paths"])
+        plans={m:dict(etapes=[dict(quete=q) for q in order])
+               for m,order in {"succes":[7,8],"dofus":[8]}.items()}
+        reports={m:analyze(geo,p) for m,p in plans.items()}
+        key="repères_de_parcours_par_phase"
+        archive=json.loads(json.dumps({key:geo | {"profils":reports}}))
+        receipt={"version_rapport":2,key:{"catalogue":deepcopy(geo["stats"]),"profils":{
+            m:r["stats"] | {"relais_à_confirmer":len(r["relais_à_confirmer"])}
+            for m,r in reports.items()}}}
+        before=deepcopy((native,journal,plans,geo,reports,archive,receipt))
+        verify(receipt,archive,geo,reports)
+        verify({}, {}, geo, reports)
+        self.assertEqual(reports["succes"]["stats"]["marche_candidate"],1)
+        self.assertEqual(len(reports["succes"]["relais_à_confirmer"]),1)
+        self.assertEqual(len(reports["dofus"]["relais_à_confirmer"]),0)
+        # Detailed paths must match even when counters are unmodified.
+        corrupted=deepcopy(archive)
+        leg=next(x for x in corrupted[key]["profils"]["succes"]["liaisons_internes"]
+                 if x["état"]=="marche_candidate")
+        leg["cartes"]=[100,102]
+        with self.assertRaises(ValueError):
+            verify(receipt,corrupted,geo,reports)
+        for mode in reports:
+            a,r=deepcopy((archive,receipt))
+            a[key]["profils"][mode]["stats"]["inventé"]=1
+            r[key]["profils"][mode]["inventé"]=1
+            with self.assertRaises(ValueError):
+                verify(r,a,geo,reports)
+            r=deepcopy(receipt)
+            r[key]["profils"][mode]["relais_à_confirmer"]+=1
+            with self.assertRaises(ValueError):
+                verify(r,archive,geo,reports)
+        corrupted=deepcopy(archive)
+        corrupted[key]["quêtes"]["7"]["phases"][0]["carte_unique"]=102
+        with self.assertRaises(ValueError):
+            verify(receipt,corrupted,geo,reports)
+        for a,r in (({},receipt),(archive,{"version_rapport":2}),
+                    ({key:archive[key] | {"profils":{"succes":reports["succes"]}}},receipt)):
+            with self.assertRaises(ValueError):
+                verify(r,a,geo,reports)
+        self.assertEqual((native,journal,plans,geo,reports,archive,receipt),before)
+
     def test_snapshot_without_cardinal_index_preserves_unknown_transfers(self):
         from copy import deepcopy
 
