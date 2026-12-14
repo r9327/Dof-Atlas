@@ -211,12 +211,41 @@ class GuideRoutesDevTests(unittest.TestCase):
             self.assertTrue(result["stats"]["niveau_en_jeu_non_démontré"])
 
     def test_bookkeeping_does_not_count_unknown_transfers_as_zero(self):
-        plan = {"etapes": [{"quete": q} for q in range(5)]}
-        stats = {"transferts_total": 4, "même_carte": 1,
-                 "transferts_candidats_dans_le_sous_graphe": [{"cartes": [1, 2]}]}
-        r = C["walking_coverage"](plan, stats)
-        self.assertEqual(r["hors_mesure_cardinale"], 2)
-        self.assertTrue(r["distance_optimale_globale_non_démontrée"])
+        from copy import deepcopy
+
+        paths = run_path(str(ENGINE / "indexer-sorties-cartes.py"))
+        plans = {mode: {"etapes": [{"quete": q} for q in (10, 20, 30, 40, 50)]}
+                 for mode in ("succes", "dofus")}
+        native = {10: ((1,), (1,)), 20: ((2,), (3,)), 30: ((3,), (4,)),
+                  40: ((5,), None), 50: ((6,), (6,))}
+        trips = paths["profile_trips"]({1: [{"destination": 2}]}, plans, native,
+                                      lambda n, q: n[q])
+        for mode, plan in plans.items():
+            stats = trips[mode]
+            before = deepcopy((plan, stats))
+            self.assertEqual(C["walking_coverage"](plan, stats), dict(
+                entre_fiches=4, carte_de_départ_du_suivant_identique_au_rendu=1,
+                liaisons_cardinales_candidates=1, hors_mesure_cardinale=2,
+                distance_optimale_globale_non_démontrée=True))
+            field = "transferts_candidats_dans_le_sous_graphe"
+            leg, = stats[field]
+            for change in (
+                {field: [leg, deepcopy(leg)]},
+                {field: [leg | {"quête_suivante": 30}]},
+                {field: [leg | {"quête_précédente": 20, "quête_suivante": 10}]},
+                {field: [leg | {"quête_précédente": True}]},
+                {field: [{"cartes": [1, 2]}]},
+                {"même_carte": -1}, {"même_carte": True}, {"même_carte": 1.0},
+                {"même_carte": 4}, {"transferts_total": 4.0}, {"transferts_total": 5},
+                {field: {"duplicate": leg}},
+            ):
+                with self.subTest(mode=mode, change=change), self.assertRaises(ValueError):
+                    C["walking_coverage"](plan, stats | change)
+            self.assertEqual((plan, stats), before)
+        for rows in ([], [{"quete": 10}]):
+            self.assertEqual(C["walking_coverage"]({"etapes": rows}, {
+                "transferts_total": 0, "même_carte": 0,
+                "transferts_candidats_dans_le_sous_graphe": []})["hors_mesure_cardinale"], 0)
 
     def test_compact_receipt_keeps_complete_proofs_and_checks_references(self):
         from copy import deepcopy

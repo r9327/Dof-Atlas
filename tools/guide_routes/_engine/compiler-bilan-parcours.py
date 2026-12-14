@@ -360,11 +360,24 @@ def progression_audit(plan, native, conditions, reports):
 
 
 def walking_coverage(plan, data):
-    """Do not count unavailable links as zero or certify a partial graph."""
-    total=max(0,len(plan["etapes"])-1)
-    assert total==data["transferts_total"]
+    """Count distinct adjacent transfers, never unavailable or duplicated legs."""
+    order=[row["quete"] for row in plan["etapes"]]
+    total=max(0,len(order)-1)
     local=data["même_carte"]
-    measured=len(data["transferts_candidats_dans_le_sous_graphe"])
+    legs=data["transferts_candidats_dans_le_sous_graphe"]
+    if (type(data["transferts_total"]) is not int or data["transferts_total"]!=total
+            or type(local) is not int or local<0 or not isinstance(legs,list)
+            or len(set(order))!=len(order)):
+        raise ValueError("Nombre ou ordre incohérent de liaisons")
+    adjacent=set(zip(order,order[1:]))
+    seen=set()
+    for leg in legs:
+        pair=(leg.get("quête_précédente"),leg.get("quête_suivante")) if isinstance(leg,dict) else ()
+        if (len(pair)!=2 or any(type(q) is not int for q in pair)
+                or pair not in adjacent or pair in seen):
+            raise ValueError("Liaison cardinale absente de l'ordre ou dupliquée")
+        seen.add(pair)
+    measured=len(seen)
     if total < local+measured:
         raise ValueError("Nombre incohérent de liaisons")
     return dict(entre_fiches=total, carte_de_départ_du_suivant_identique_au_rendu=local,

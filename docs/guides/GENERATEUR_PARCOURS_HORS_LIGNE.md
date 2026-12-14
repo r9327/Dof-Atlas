@@ -709,6 +709,14 @@ Elle attend aussi le dossier de référence et les reçus de contrôle listés
 dans `REGRESSION_INPUTS`. Les preuves ou données d'origine restent des
 entrées locales autorisées ; la commande n'écrit pas dans ces dossiers.
 
+Le bilan des liaisons entre fiches vérifie les identités de chaque transition
+cardinale archivée : elle doit relier deux quêtes adjacentes dans le bon
+sens et ne peut compter qu'une fois. Les compteurs doivent être des entiers
+non négatifs et respecter le nombre total de transitions. Une liaison
+dupliquée, étrangère ou un compteur incohérent est refusé, même si les
+empreintes concordent. Les transitions non mesurées restent inconnues ;
+les sorties historiques valides conservent leurs résultats.
+
 ## Mesure de départ et limites
 
 Sur l'instantané PC 3.8.2.5 testé : 784 fiches Ultime et 563 Rush, 3 245 liens
