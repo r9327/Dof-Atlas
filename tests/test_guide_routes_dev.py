@@ -514,18 +514,95 @@ class GuideRoutesDevTests(unittest.TestCase):
         manifest=engine["MANIFEST"]
         with tempfile.TemporaryDirectory() as raw:
             folder=Path(raw)
+            maps={i:dict(worldMap=1,posX=i,posY=0) for i in (1,2)}
+            links=engine["build_links"]({1:{"right":(2,[13])},2:{"left":(1,[0])}},maps)
             payload={"manifest":manifest,"bundles":{},"cartes_examinées":2,
-                     "sorties_par_données_cartes":{"1":[{"destination":2}],"2":[]}}
+                     "sorties_par_données_cartes":links}
             content=json.dumps(payload).encode()
             name="passages-cartes-combinés.json"
             (folder/name).write_bytes(content)
             (folder/"SHA256SUMS").write_text(f"{sha256(content).hexdigest()}  {name}\n",encoding="utf-8")
             fn=engine["import_index"]
             with patch.dict(fn.__globals__,{"profile_trips":unittest.mock.Mock(side_effect=AssertionError)}):
-                index=fn(folder,{"mapsinformation":{1:{},2:{}}},{"sha256_manifeste":manifest})
+                index=fn(folder,{"mapsinformation":maps},{"sha256_manifeste":manifest})
             self.assertNotIn("profils",index)
-            self.assertEqual(index["transitions"],1)
-            self.assertEqual(index["sorties"][1],[{"destination":2}])
+            self.assertEqual(index["transitions"],2)
+            self.assertEqual(index["sorties"],links)
+            # Even a new matching file hash cannot make a one-way edge valid.
+            payload["sorties_par_données_cartes"]={1:links[1]}
+            content=json.dumps(payload).encode()
+            (folder/name).write_bytes(content)
+            (folder/"SHA256SUMS").write_text(f"{sha256(content).hexdigest()}  {name}\n",encoding="utf-8")
+            with self.assertRaisesRegex(ValueError,"non réciproque"):
+                fn(folder,{"mapsinformation":maps},{"sha256_manifeste":manifest})
+
+    def test_cardinal_graph_and_native_trip_replay_refuse_inconsistent_evidence(self):
+        from copy import deepcopy
+
+        engine=run_path(str(ENGINE/"indexer-sorties-cartes.py"))
+        verify=run_path(str(ENGINE/"verifier-bilan-parcours.py"))["verify_walking_legs"]
+        endpoints=run_path(str(ENGINE/"extraire-reperes-quetes.py"))["extract_endpoints"]
+        maps={i:dict(worldMap=1,posX=i,posY=0) for i in (1,2,3)}
+        links=engine["build_links"]({
+            1:{"right":(2,[13])},2:{"left":(1,[0]),"right":(3,[13])},3:{"left":(2,[0])}},maps)
+        native=dict(mapsinformation=maps,npcs={1:{}},quests={
+            10:dict(startPosition=[dict(mapId=1,npcId=1)],stepIds=[100]),
+            20:dict(startPosition=[dict(mapId=2,npcId=1)],stepIds=[200])},
+            queststeps={100:dict(questId=10,objectiveIds=[101]),200:dict(questId=20,objectiveIds=[201])},
+            questobjectives={101:dict(id=101,stepId=100,typeId=1,mapId=1,parameters=dict(parameter0=1)),
+                             201:dict(id=201,stepId=200,typeId=1,mapId=2,parameters=dict(parameter0=1))})
+        original=deepcopy((links,native))
+        engine["validate_links"](links,maps)
+        engine["validate_links"]({},maps)
+        for changes in (
+            lambda g:g[2].pop(0),lambda g:g[1][0].update(destination=3),
+            lambda g:g[1][0].update(monde=True),lambda g:g[1][0].update(cellules=[0]),
+            lambda g:g[1][0].update(cellules_réciproques=[14]),
+            lambda g:g[1][0].update(cellules=[13,13]),lambda g:g[1].append(g[1][0]),
+            lambda g:g[1][0].update(sortie=[]),lambda g:g[1][0].update(destination=[]),
+            lambda g:g[1][0].update(cellules=[True]),lambda g:g[1][0].update(cellules=[]),
+            lambda g:g.update({4:[]}),
+        ):
+            bad=deepcopy(links)
+            changes(bad)
+            with self.subTest(graph=bad), self.assertRaises(ValueError):
+                engine["validate_links"](bad,maps)
+        for key,value in (("worldMap",2),("posX",99),("posY",1)):
+            bad=deepcopy(maps)
+            bad[2][key]=value
+            with self.subTest(map_field=key), self.assertRaises(ValueError):
+                engine["validate_links"](links,bad)
+        plans={m:dict(etapes=[dict(quete=q) for q in (10,20)]) for m in ("succes","dofus")}
+        trips=engine["profile_trips"](links,plans,native,endpoints)
+        exits={a:{edge["destination"] for edge in edges} for a,edges in links.items()}
+        field="transferts_candidats_dans_le_sous_graphe"
+        for mode,trip in trips.items():
+            C["walking_coverage"](plans[mode],trip)
+            verify(trip,native,exits,endpoints)
+            leg,=trip[field]
+            for path,count in (([2,3],1),([3,2],1),([1,2,1,2],3),([1,3,2],2),
+                               ([1,2],True),([1,2],0),([True,2],1),([],0)):
+                with self.subTest(mode=mode,path=path,count=count), self.assertRaises(ValueError):
+                    verify({field:[leg | dict(cartes=path,changements=count)]},native,exits,endpoints)
+            # Historical returns may have independent source proof not present
+            # in the raw native endpoint extractor. The pickup remains mandatory.
+            unknown=deepcopy(native)
+            unknown["questobjectives"][101]["typeId"]=9
+            verify(trip,unknown,exits,endpoints)
+            unknown["quests"][20]["startPosition"]=[]
+            with self.assertRaises(ValueError):
+                verify(trip,unknown,exits,endpoints)
+        self.assertEqual((links,native),original)
+
+    def test_snapshot_replay_refuses_python_optimization_before_reading_sources(self):
+        import subprocess
+        import sys
+
+        script='import sys; from pathlib import Path; from runpy import run_path; run_path(sys.argv[1])["verify"](Path("absent-snapshot"))'
+        result=subprocess.run([sys.executable,"-O","-c",script,str(ENGINE/"verifier-bilan-parcours.py")],
+                              capture_output=True,text=True,encoding="utf-8",check=False)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("Le bilan exige Python sans optimisation",result.stderr)
 
     def test_class_projection_audit_replays_legacy_and_projected_exports(self):
         from copy import deepcopy

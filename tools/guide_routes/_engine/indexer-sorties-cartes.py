@@ -76,6 +76,42 @@ def build_links(exits,maps):
     return dict(linked)
 
 
+def validate_links(links,maps):
+    """Check the archived reciprocal cardinal graph without decoding bundles again."""
+    indexed={}
+    def cells(values,side):
+        return (isinstance(values,list) and bool(values)
+                and all(type(i) is int and 0<=i<560 and RULES[side][2](i) for i in values)
+                and len(set(values))==len(values))
+    for origin,edges in links.items():
+        if type(origin) is not int or origin<=0 or origin not in maps or not isinstance(edges,list):
+            raise ValueError(f"Origine cardinale invalide : {origin}")
+        a=maps[origin]
+        for edge in edges:
+            if not isinstance(edge,dict):
+                raise ValueError(f"Sortie cardinale invalide : {origin}")
+            dest,side=edge.get("destination"),edge.get("sortie")
+            if (type(dest) is not int or dest<=0 or dest==origin or dest not in maps
+                    or not isinstance(side,str) or side not in RULES or (origin,side) in indexed):
+                raise ValueError(f"Destination ou direction cardinale invalide : {origin}")
+            b=maps[dest]
+            reverse,_,_,delta=RULES[side]
+            world=a.get("worldMap")
+            if (type(world) is not int or world<=0 or type(b.get("worldMap")) is not int
+                    or b["worldMap"]!=world or type(edge.get("monde")) is not int or edge["monde"]!=world
+                    or not all(type(row.get(k)) is int for row in (a,b) for k in ("posX","posY"))
+                    or (b["posX"]-a["posX"],b["posY"]-a["posY"])!=delta
+                    or not cells(edge.get("cellules"),side)
+                    or not cells(edge.get("cellules_réciproques"),reverse)):
+                raise ValueError(f"Preuve de sortie cardinale incohérente : {origin} → {dest}")
+            indexed[origin,side]=edge
+    for (origin,side),edge in indexed.items():
+        back=indexed.get((edge["destination"],RULES[side][0]),{})
+        if (back.get("destination")!=origin or back.get("cellules")!=edge["cellules_réciproques"]
+                or back.get("cellules_réciproques")!=edge["cellules"]):
+            raise ValueError(f"Sortie cardinale non réciproque : {origin}")
+
+
 def paths(links,start):
     parents={start:None}
     todo=deque([start])
@@ -170,9 +206,8 @@ def import_index(folder, native, source):
             mid=int(mid)
             if mid in links or mid not in native["mapsinformation"]:
                 raise ValueError("Carte absente ou répétée")
-            if any(edge["destination"] not in native["mapsinformation"] for edge in edges):
-                raise ValueError("Destination de sortie hors catalogue")
             links[mid]=edges
+    validate_links(links,native["mapsinformation"])
     return dict(extraits_de_cartes=stats,bundles=bundles,cartes_avec_sorties=len(links),transitions=sum(map(len,links.values())),
                 statut="sous-graphe des sorties cardinales PC ; ne décrit ni les portes ni les conditions du serveur",
                 sorties=links)

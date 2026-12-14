@@ -331,7 +331,25 @@ def archived_walking_profiles(receipt, catalogue, plans):
     return details
 
 
+def verify_walking_legs(trip,native,exits,endpoints):
+    """Bind every archived path to its known native endpoints and directed edges."""
+    for record in trip["transferts_candidats_dans_le_sous_graphe"]:
+        a,b=record["quête_précédente"],record["quête_suivante"]
+        path=record.get("cartes")
+        take,_=endpoints(native,b)
+        _,finish=endpoints(native,a)
+        if (not isinstance(path,list) or len(path)<2
+                or any(type(mid) is not int or mid<=0 for mid in path)
+                or len(set(path))!=len(path) or type(record.get("changements")) is not int
+                or record["changements"]!=len(path)-1 or not take or path[-1]!=take[0]
+                or (finish is not None and path[0]!=finish[0])
+                or any(y not in exits.get(x,()) for x,y in zip(path,path[1:]))):
+            raise ValueError(f"Liaison cardinale non reproductible : {a} → {b}")
+
+
 def verify(snapshot):
+    if not __debug__:
+        raise RuntimeError("Le bilan exige Python sans optimisation (-O) : contrôles actifs")
     started=monotonic()
     s=LOAD(snapshot/"rapport.json")
     hashes=output_hashes(snapshot,s)
@@ -345,6 +363,7 @@ def verify(snapshot):
             if "lecture_actions_natives" in s else None)
     linker=run_path(str(ROOT/"indexer-sorties-cartes.py"))
     routes=ids(d.get("déplacements_client",{}).get("sorties",{}))
+    linker["validate_links"](routes,n["mapsinformation"])
     leg=action_engine["cardinal_legs"](n,routes,linker["paths"])
     readings=verify_action_exports(snapshot,s,plans,action_engine["review_cards"],render,v["VIEW"],
                                   native=n,action_engine=action_engine,walking_leg=leg)
@@ -374,6 +393,7 @@ def verify(snapshot):
     geo_analyzer=run_path(str(ROOT/"compiler-connaissance-parcours.py"))
     geo_analyze=geo_analyzer["create_analyzer"](n,routes,linker["paths"])
     exits={a:{b["destination"] for b in edges} for a,edges in routes.items()}
+    endpoints=run_path(str(ROOT/"extraire-reperes-quetes.py"))["extract_endpoints"]
     early=run_path(str(ROOT/"compiler-lot-depart.py"))
     engine_class=run_path(str(ROOT/"compiler-variantes-classe.py"))
     _,with_bridge=v["G"]["prepare_profiles"](geo,plans,v["PARSE"])
@@ -414,12 +434,9 @@ def verify(snapshot):
             assert started_quests==completed_quests
             scenarios[klass]=len(completed_quests)
         trip=walking_profiles.get(mode)
-        if trip is not None:
-            for x in trip["transferts_candidats_dans_le_sous_graphe"]:
-                assert rank[x["quête_suivante"]]==rank[x["quête_précédente"]]+1
-                assert len(x["cartes"])>1 and x["changements"]==len(x["cartes"])-1
-                assert all(b in exits[a] for a,b in zip(x["cartes"],x["cartes"][1:]))
         wcoverage=cc["walking_coverage"](plan,trip)
+        if trip is not None:
+            verify_walking_legs(trip,n,exits,endpoints)
         # Separate the coverage of in-quest legs from the old frozen
         # between-card metrics: they have different endpoints and totals.
         interior=geo_analyze(geo,plan)

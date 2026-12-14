@@ -722,6 +722,14 @@ catalogue : toutes les transitions entre fiches sont hors mesure, sans
 preuve de même carte ni de marche. Une archive présente d'un seul côté,
 sans graphe ou sans les deux profils est refusée, et les preuves détaillées
 historiques doivent correspondre au rapport. Il ne régénère aucun trajet.
+L'import et le rejeu recoupent aussi les directions, mondes, coordonnées
+adjacentes, cellules de bord et sorties réciproques du graphe archivé.
+Un chemin doit rejoindre la prise native et partir du rendu natif lorsque
+celui-ci est directement localisé. Un rendu recoupé par une autre source
+reste distinct : l'existence des arcs ne prouve pas à elle seule son ancre.
+Ces contrôles ne redécodent pas les bundles et ne prouvent pas l'accès serveur.
+Le bilan refuse Python en mode optimisé (-O) afin de conserver les assertions
+des contrôles historiques exécutés par le rejeu.
 
 ## Mesure de départ et limites
 
