@@ -299,6 +299,19 @@ def verify_action_exports(snapshot, receipt, plans, project, render, reader, *, 
     return reports
 
 
+def verify_reference_scope(receipt, catalogue, plans, native, conditions, compare):
+    key = "comparaison_périmètre_de_référence"
+    if key not in receipt and key not in catalogue:
+        return None  # Older snapshots did not archive the reference order.
+    archive = catalogue.get(key) or {}
+    proof = compare(archive.get("ordre_éditorial"), plans, native, conditions)
+    reference = receipt.get("sources", {}).get("ordre_de_référence", {})
+    if (archive != proof or receipt.get(key) != proof["stats"]
+            or reference.get("quêtes_uniques") != len(proof["ordre_éditorial"])):
+        raise ValueError("Comparaison du périmètre de référence non reproductible")
+    return proof
+
+
 def verify(snapshot):
     started=monotonic()
     s=LOAD(snapshot/"rapport.json")
@@ -330,6 +343,7 @@ def verify(snapshot):
     journal={k:ids(d["journal_compilé_depuis_le_client"][k]) for k in ("quêtes","objectifs_expliqués")}
     w=d["fenêtres_de_lancement_temporelles"]
     cond=d["conditions_de_lancement_compilées"]
+    reference_scope=verify_reference_scope(s,d,plans,n,ids(cond["quêtes"]),cc["reference_scope"])
     gaps=official["explain_gaps"](overlap,n,{**cond,"quêtes":ids(cond["quêtes"])},journal,
                                   {**w,"fenêtres":ids(w["fenêtres"])})
     scope=ids(d["dofus_récompensés_par_le_client"])
@@ -420,9 +434,12 @@ def verify(snapshot):
         assert result[mode]["rejeu_du_moteur"]["deux_passages_identiques"]
     assert full["empreintes_des_sorties_intactes"] and not full["guides_régénérés"]
     assert all(sha256((snapshot/k).read_bytes()).hexdigest()==v for k,v in hashes.items())
-    return dict(client=d["source"]["client"], profils=result, couverture_de_checklist=ref["stats"],
+    report=dict(client=d["source"]["client"], profils=result, couverture_de_checklist=ref["stats"],
                 sorties_intactes=len(hashes), guides_régénérés=0,
                 secondes_en_local=round(monotonic()-started,2), certifié_en_jeu=False)
+    if reference_scope is not None:
+        report["comparaison_périmètre_de_référence"]=reference_scope
+    return report
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)

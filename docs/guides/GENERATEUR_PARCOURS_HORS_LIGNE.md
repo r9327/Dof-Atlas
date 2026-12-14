@@ -257,6 +257,47 @@ rendu ou validation**. Par exemple 1607 (Aventure miniature) et 153
 (Le maître des clefs) sont inversés entre les deux références. Aucun
 ordre de mention n'est transformé en prérequis natif.
 
+#### Recoupement avec le client installé le 14 décembre 2026
+
+Lecture seule de DOFUS PC 3.8.4.8. Les six tables consultées (quêtes,
+étapes, objectifs, objets, donjons et succès) concordent en taille et
+SHA-1 avec le manifeste Cytrus local. Périmètre du blob
+`703355ce3306f67d31a30598803707b84e60e45b` : 1 123 quêtes obligatoires
+uniques après exclusion des IDs événementiels explicites, toutes retrouvées
+dans le client. Sur 800 liens obligatoires de fin de quête entre deux IDs
+du périmètre, trois sont inversés dans la trame (2516 → 2517, 2518 → 2519
+et 2518 → 2535). 333 critères contiennent une alternative ou un atome sans
+interprétation dans ce relevé limité aux six tables. Les liens
+supplémentaires des guides spécialisés et les conditions de succès
+appartiennent à des périmètres différents.
+
+- La [progression DPLN](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p2.html)
+  propose de coordonner deux quêtes du Boostache. Les objectifs natifs
+  4148 et 5527 visent tous deux le monstre 2975 en donjon. Seul 4148 donne
+  une carte exacte. La quête 897 exige la fin de 2003, le niveau 30 et
+  l'abonnement. Un boss commun ne suffit donc pas pour proposer cette fenêtre.
+- La [partie 4 de DPLN](https://www.dofuspourlesnoobs.com/guide-de-progression-dofus3-p4.html)
+  recommande de préparer les objectifs de l'Abraknyde Ancestral. La quête
+  1620 exige la fin de 1619. Ses trois remises d'une unité (16200, 16227,
+  16201) précèdent l'objectif 9566. Il vise le même boss et la même carte
+  que 597, mais porte une consigne native distincte. La salle du donjon
+  9 a un niveau minimal documenté de 80. Ces données ne prouvent ni un
+  stock déjà acquis ni un passage unique.
+- [Guidactik](https://guidactik.com/dofus/guide-de-progression-pour-rush-xp-sur-dofus-unity/)
+  place « Dans la gueule du Milimilou » dans le départ Incarnam. Le client
+  indique un niveau indicatif de 8 et exige la fin de 1634 pour lancer
+  1635. Le niveau du personnage au lancement dépend du trajet joué.
+
+Le bilan `comparaison_périmètre_de_référence` réutilise les critères natifs
+compilés. Il archive l'ordre éditorial, identifie les critères à relire et
+rapporte les liens inversés et prérequis absents dans chaque profil sur
+ce périmètre. Le bilan de rejeu recalcule ce diagnostic sans modifier les
+sorties. Les alternatives restent hors des liens obligatoires et un ID
+hors profil n'est pas automatiquement une quête omise. Les instantanés
+antérieurs restent lisibles. Le recoupement 3.8.4.8 ne remplace pas l'export
+verrouillé PC 3.8.2.5 nécessaire à la génération et à la comparaison des
+deux parcours effectivement produits.
+
 Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
 
 - **Wa Wobot :** 835 (fin du Cawotte) rang 306, 1431 (Tour du monde)
@@ -525,7 +566,9 @@ partager un même combat si les trois preuves de paire concordent sur le boss,
 la carte, l'instance exacte, les clés, les prises et les prérequis.
 Les conditions de lancement complexes, objets spéciaux et modes de donjon
 différents ne sont pas assimilés. Un objectif demandant plusieurs exemplaires
-du boss est refusé faute de preuve de la composition du groupe.
+du boss est refusé faute de preuve de la composition du groupe. Chaque
+objectif doit encore correspondre au boss, à la salle exacte et aux
+paramètres du combat dans le journal compilé au moment du regroupement.
 Les dialogues et découvertes préalables recoupés à la carte d'entrée
 sont rappelés dans l'ordre du journal de chaque quête, uniquement si
 l'objectif correspondant est actif. Une divergence de titre, de type,
@@ -584,6 +627,11 @@ py -3.13 -m tools.guide_routes generer --inputs <sources-locales> --stable <expo
 py -3.13 -m tools.guide_routes regressions --inputs <sources-locales>
 py -3.13 -m unittest discover -s tests -p test_guide_routes_dev.py -v
 ```
+
+Les préparations de stock et l'affectation de récompenses réutilisent
+le même contrôle de secteur. Un libellé de zone identique ne suffit pas
+si une carte documentée se trouve ailleurs ou si les coordonnées
+contredisent ce secteur.
 
 Le bilan relit les deux exports et leurs empreintes, rejoue les contrôles en
 mémoire et ne régénère rien. L'inventaire des empreintes doit couvrir les deux

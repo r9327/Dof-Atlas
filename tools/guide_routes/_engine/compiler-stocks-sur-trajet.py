@@ -62,15 +62,15 @@ def _area_by_map(n,mid):
 
 
 def same_zone(n,c,card,zone,area,coords):
-    """Allow a missing source zone only with native region and local waypoints."""
-    if card.get("zone"):
-        return card["zone"]==zone
-    if norm(n["areas"].get(area,{}).get("nom",""))!=norm(zone):
+    """Require native region evidence even when a card has an editorial zone."""
+    label=card.get("zone")
+    expected=label or n["areas"].get(area,{}).get("nom","")
+    if norm(expected)!=norm(zone):
         return False
     known=[f.get("carte") for i in c["quêtes"][card["quete"]]["objectifs"]
            if (f:=c["objectifs_expliqués"].get(i,{})).get("carte")]
     pins=set().union(*(P["P"]["_pos"](l) for l in card["actions_locales"]))
-    return bool(known and pins and pins<=coords and all(_area_by_map(n,m)==area for m in known))
+    return bool(known and (label or pins) and pins<=coords and all(_area_by_map(n,m)==area for m in known))
 
 
 def _actual_uses(n,c,q,recipes,items):

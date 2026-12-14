@@ -284,6 +284,14 @@ def build(native, baseline, compiled, candidates, profile, array, fr, *, cardina
                 break
             head=ids.index(oid)
             found=compiled["objectifs_expliqués"]
+            objective=found.get(oid,{})
+            target=objective.get("entités",{})
+            if (objective.get("genre")!="combat" or objective.get("carte")!=fight["carte"]
+                    or target.get("monstre")!=fight["monstre"] or target.get("donjon") is not True
+                    or target.get("un_seul_combat") is not True or type(target.get("quantite")) is not int
+                    or target["quantite"]!=1 or any(target.get(k) for k in ("consigne","altération","idole"))):
+                category="objectif de combat partagé non recoupé"
+                break
             preparations=preparation_anchors(found,ids[:head],mid,entrance,interiors)
             if preparations is None:
                 category="une action préalable demande une autre visite"

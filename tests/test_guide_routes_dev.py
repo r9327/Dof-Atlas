@@ -17,6 +17,67 @@ PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choic
 
 
 class GuideRoutesDevTests(unittest.TestCase):
+    def test_reference_scope_replays_the_same_native_dependencies_for_both_profiles(self):
+        from copy import deepcopy
+        import json
+
+        raw = {1: "Qf=2&(Qf=3|Qf=5)", 2: "", 3: "Qf=2", 5: "", 6: "Qf=2"}
+        native = dict(quests={q: dict(startCriterion=rule) for q, rule in raw.items()},
+                      items={}, achievements={}, queststeps={}, questobjectives={})
+        compiler = run_path(str(ENGINE / "compiler-prerequis-global.py"))
+        required = run_path(str(ENGINE / "extraire-recompenses-parcours.py"))["required"]
+        conditions = compiler["compile_conditions"](
+            dict(tables=native, index={"succès_réductibles_à_des_quêtes": {}}), required)["quêtes"]
+        conditions[6]["critère_natif"] = "Qf=5"
+        plans = {m: {"etapes": [dict(quete=q) for q in seq]}
+                 for m, seq in {"succes": [2, 1, 3, 5, 6, 9], "dofus": [1, 2, 9]}.items()}
+        scope = C["reference_scope"]
+        proof = scope([1, 2, 3, 5, 6, 4], plans, native, conditions)
+        key = "comparaison_périmètre_de_référence"
+        receipt = {"sources": {"ordre_de_référence": {"quêtes_uniques": 6}}, key: proof["stats"]}
+        archived = json.loads(json.dumps({key: proof}))
+        snapshot_before = deepcopy(archived)
+        verify = run_path(str(ENGINE / "verifier-bilan-parcours.py"))["verify_reference_scope"]
+        self.assertEqual(proof["inversions_éditoriales"], [[2, 1]])
+        self.assertEqual(proof["quêtes_absentes_client"], [4])
+        self.assertEqual(proof["critères_à_revoir"], [1, 6])
+        self.assertEqual(proof["stats"]["liens_natifs_comparables"], 2)
+        self.assertEqual(proof["stats"]["succes"]["liens_comparables"], 2)
+        self.assertEqual(proof["profils"]["succes"]["liens_inversés"], [])
+        self.assertEqual(proof["profils"]["dofus"],
+                         dict(quêtes_du_périmètre_absentes=[3, 5, 6], liens_inversés=[[2, 1]], prérequis_absents=[]))
+        missing = scope(proof["ordre_éditorial"], {"dofus": {"etapes": [dict(quete=1)]}}, native, conditions)
+        self.assertEqual(missing["profils"]["dofus"]["prérequis_absents"], [[2, 1]])
+        self.assertEqual(verify(receipt, archived, plans, native, conditions, scope), proof)
+        self.assertEqual(archived, snapshot_before)
+        self.assertIsNone(verify({}, {}, plans, native, conditions, scope))
+        with self.assertRaises(ValueError):
+            verify(receipt, {}, plans, native, conditions, scope)
+        with self.assertRaises(ValueError):
+            verify({}, archived, plans, native, conditions, scope)
+        with self.assertRaises(ValueError):
+            verify(receipt, archived, {"dofus": plans["dofus"]}, native, conditions, scope)
+        with self.assertRaises(ValueError):
+            scope([1, 1], plans, native, conditions)
+
+    def test_stock_windows_require_native_region_even_with_matching_editorial_labels(self):
+        stocks = run_path(str(ENGINE / "compiler-stocks-sur-trajet.py"))
+        native = dict(mapsinformation={21: {"subAreaId": 10}, 22: {"subAreaId": 20}},
+                      subareas={10: {"areaId": 1}, 20: {"areaId": 2}},
+                      areas={1: {"nom": "Zone témoin"}})
+        compiled = {"quêtes": {1: {"objectifs": [101, 102]}},
+                    "objectifs_expliqués": {101: {"carte": 21}, 102: {"carte": 22}}}
+        card = dict(quete=1, zone="Zone témoin", actions_locales=["[1,2] Parlez au gardien."])
+        same = stocks["same_zone"]
+        coords = {(1, 2)}
+        self.assertFalse(same(native, compiled, card, "Zone témoin", 1, coords))
+        compiled["objectifs_expliqués"][102]["carte"] = 21
+        self.assertTrue(same(native, compiled, card, "Zone témoin", 1, coords))
+        self.assertFalse(same(native, compiled, card, "Zone témoin", 1, {(2, 1)}))
+        self.assertTrue(same(native, compiled, card | {"zone": None}, "Zone témoin", 1, coords))
+        compiled["objectifs_expliqués"].clear()
+        self.assertFalse(same(native, compiled, card, "Zone témoin", 1, coords))
+
     def test_final_progression_audit_distinguishes_levels_dependencies_and_dungeons(self):
         from copy import deepcopy
         import json
@@ -2264,6 +2325,20 @@ class VisitObjectiveTests(unittest.TestCase):
 
 
 class DungeonGroupTests(unittest.TestCase):
+    def test_shared_dungeon_rejects_a_candidate_drifted_from_the_active_objective(self):
+        for mode in ("succes", "dofus"):
+            for drift in ({"carte": 32}, {"genre": "dialogue"}, {"monstre": 80},
+                          {"donjon": False}, {"quantite": 2}, {"consigne": "condition particulière"}):
+                with self.subTest(mode=mode, drift=drift):
+                    plan,native,baseline,compiled,candidates,fr=self.combat_fixture()
+                    plan["profil"]=mode
+                    objective=compiled["objectifs_expliqués"][101]
+                    (objective if drift.keys() & {"carte","genre"} else objective["entités"]).update(drift)
+                    result=DUNGEON["build"](native,baseline,compiled,candidates,plan,lambda r,k:r.get(k,[]),fr)
+                    self.assertEqual(len(result["alternatives"]),1)
+                    self.assertEqual([x["quête"] for x in result["alternatives"][0]["quêtes"]],[2,3])
+                    self.assertEqual(result["non_regroupés"],{"objectif de combat partagé non recoupé":2})
+
     def pair(self,a,b,dungeon=7,room=31):
         return dict(donjon=dungeon,titre="Donjon",boss="Boss",monstre=8,
                     carte_entrée=21,position_entrée=[1,2],carte_boss=room,
@@ -2336,7 +2411,8 @@ class DungeonGroupTests(unittest.TestCase):
                       objectifs_expliqués={})
         for q in quests:
             compiled["objectifs_expliqués"][100+q]=dict(genre="combat",carte=31,titre="Vaincre Boss",
-                                                       entités=dict(monstre=8,donjon=True))
+                                                       entités=dict(monstre=8,donjon=True,
+                                                                    quantite=1,un_seul_combat=True))
             compiled["objectifs_expliqués"][200+q]=dict(genre="dialogue",carte=32,titre="Parler au Gardien",
                                                        entités=dict(pnj=9,nom_pnj="Gardien"))
         plan=dict(profil="succes",etapes=[dict(quete=q,nom=f"Quête {q}",

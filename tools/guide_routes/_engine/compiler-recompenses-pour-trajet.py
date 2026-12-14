@@ -122,10 +122,7 @@ def project(plan,n,c,parse,recipes,*,max_gap=10,include_crafts=False):
         window=max(max_gap,14) if craft_window else max_gap
 
         def in_zone(q,area):
-            card=cards[q]
-            if card.get("zone"):
-                return zone_key(card["zone"])==zone
-            return P["same_zone"](n,c,card,zone_labels[zone],area,coords[area])
+            return P["same_zone"](n,c,cards[q],zone_labels[zone],area,coords[area])
 
         for i,b in enumerate(needs):
             end=rank[b["quête"]]

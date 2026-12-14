@@ -866,6 +866,11 @@ def build(atlas, stable, level=1, *, comparer=None):
         statut=reference_guide.get("completeness_status"), quêtes_uniques=len(reference_order),
         sha256=sha256(reference_path.read_bytes()).hexdigest() if reference_guide else None,
         ordre_certifié=False)
+    if reference_order:
+        scope=cover["reference_scope"](list(reference_order),plans,knowledge["tables"],
+                                       compiled_conditions["quêtes"])
+        knowledge["comparaison_périmètre_de_référence"]=scope
+        receipt["comparaison_périmètre_de_référence"]=scope["stats"]
     for mode,plan in plans.items():
         stats=opt["reference_stats"](plan["etapes"],reference_order)
         plan["comparaison_ordre_de_référence"]=stats

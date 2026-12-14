@@ -198,6 +198,51 @@ def reconcile(reference, overlap, gaps, reward_scope, plans, n, journal, emitter
     return out
 
 
+def reference_scope(order, plans, native, conditions):
+    """Compare the same quest IDs and mandatory native links in each route."""
+    if not isinstance(order, list) or any(type(q) is not int or q <= 0 for q in order):
+        raise ValueError("Identifiants de référence invalides")
+    editorial_rank = {q: i for i, q in enumerate(order)}
+    if len(editorial_rank) != len(order):
+        raise ValueError("Identifiants de référence dupliqués")
+    quests = native["quests"]
+    common = [q for q in order if q in quests]
+    absent = [q for q in order if q not in quests]
+    links, unknown = set(), []
+    for q in common:
+        record = conditions.get(q)
+        if record is None or record.get("critère_natif") != (quests[q].get("startCriterion") or ""):
+            unknown.append(q)
+            continue
+        if record.get("conditions_non_interprétées") or record.get("alternatives_non_tranchées"):
+            unknown.append(q)
+        for gate in record["conditions_expliquées"]:
+            if gate["type"] not in {"fin_de_quête", "nombre_de_fins"}:
+                continue
+            parent = gate["quête"]
+            if parent in editorial_rank and parent in quests:
+                links.add((parent, q))
+    ordered_links = sorted(links)
+    inversions = [[p, q] for p, q in ordered_links if editorial_rank[p] >= editorial_rank[q]]
+    stats = dict(quêtes_de_référence=len(order), quêtes_communes_client=len(common),
+                 quêtes_absentes_client=len(absent), critères_à_revoir=len(unknown),
+                 liens_natifs_comparables=len(links), inversions_éditoriales=len(inversions))
+    profiles = {}
+    for mode, plan in plans.items():
+        rank = {row["quete"]: i for i, row in enumerate(plan["etapes"])}
+        missing = [q for q in common if q not in rank]
+        comparable = [(p, q) for p, q in ordered_links if p in rank and q in rank]
+        missing_parents = [[p, q] for p, q in ordered_links if p not in rank and q in rank]
+        reversed_links = [[p, q] for p, q in comparable if rank[p] >= rank[q]]
+        profiles[mode] = dict(quêtes_du_périmètre_absentes=missing, liens_inversés=reversed_links,
+                              prérequis_absents=missing_parents)
+        stats[mode] = dict(quêtes_du_périmètre_présentes=len(common)-len(missing),
+                           liens_comparables=len(comparable), liens_inversés=len(reversed_links),
+                           prérequis_absents=len(missing_parents))
+    return dict(ordre_éditorial=order, quêtes_absentes_client=absent, critères_à_revoir=unknown,
+                inversions_éditoriales=inversions, profils=profiles, stats=stats)
+
+
 def progression_audit(plan, native, conditions, reports):
     """Document level gates and late low-level cards; never simulate gained XP."""
     rows=plan["etapes"]
