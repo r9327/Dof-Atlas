@@ -363,12 +363,16 @@ def walking_coverage(plan, data):
     """Count distinct adjacent transfers, never unavailable or duplicated legs."""
     order=[row["quete"] for row in plan["etapes"]]
     total=max(0,len(order)-1)
-    local=data["même_carte"]
-    legs=data["transferts_candidats_dans_le_sous_graphe"]
-    if (type(data["transferts_total"]) is not int or data["transferts_total"]!=total
-            or type(local) is not int or local<0 or not isinstance(legs,list)
-            or len(set(order))!=len(order)):
-        raise ValueError("Nombre ou ordre incohérent de liaisons")
+    if len(set(order))!=len(order):
+        raise ValueError("Ordre incohérent de liaisons")
+    if data is None:
+        local,legs=0,[]  # No archived index: no measured transitions.
+    else:
+        local=data["même_carte"]
+        legs=data["transferts_candidats_dans_le_sous_graphe"]
+        if (type(data["transferts_total"]) is not int or data["transferts_total"]!=total
+                or type(local) is not int or local<0 or not isinstance(legs,list)):
+            raise ValueError("Nombre incohérent de liaisons")
     adjacent=set(zip(order,order[1:]))
     seen=set()
     for leg in legs:

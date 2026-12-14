@@ -716,6 +716,12 @@ non négatifs et respecter le nombre total de transitions. Une liaison
 dupliquée, étrangère ou un compteur incohérent est refusé, même si les
 empreintes concordent. Les transitions non mesurées restent inconnues ;
 les sorties historiques valides conservent leurs résultats.
+Lorsque l'index cardinal est absent à la génération, aucun déplacement
+n'est archivé. Le bilan accepte cette absence dans le rapport **et** le
+catalogue : toutes les transitions entre fiches sont hors mesure, sans
+preuve de même carte ni de marche. Une archive présente d'un seul côté,
+sans graphe ou sans les deux profils est refusée, et les preuves détaillées
+historiques doivent correspondre au rapport. Il ne régénère aucun trajet.
 
 ## Mesure de départ et limites
 

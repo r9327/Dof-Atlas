@@ -247,6 +247,45 @@ class GuideRoutesDevTests(unittest.TestCase):
                 "transferts_total": 0, "même_carte": 0,
                 "transferts_candidats_dans_le_sous_graphe": []})["hors_mesure_cardinale"], 0)
 
+    def test_snapshot_without_cardinal_index_preserves_unknown_transfers(self):
+        from copy import deepcopy
+
+        paths = run_path(str(ENGINE / "indexer-sorties-cartes.py"))
+        read_profiles = run_path(str(ENGINE / "verifier-bilan-parcours.py"))["archived_walking_profiles"]
+        plans = {m: {"etapes": [{"quete": q} for q in (10, 20, 30)]}
+                 for m in ("succes", "dofus")}
+        native = {10: ((1,), (1,)), 20: ((2,), (3,)), 30: ((3,), (4,))}
+        trips = paths["profile_trips"]({1: [{"destination": 2}]}, plans, native,
+                                      lambda n, q: n[q])
+        key = "déplacements_client"
+        archive = {key: {"sorties": {"1": [{"destination": 2}]}, "profils": trips}}
+        legacy = {key: {"profils": deepcopy(trips)}}
+        current = {"version_rapport": 2, key: {"profils": {
+            m: C["detail_summary"](trip, (key, "profils", m)) for m, trip in trips.items()}}}
+        before = deepcopy((legacy, current, archive, plans))
+        absent = read_profiles({}, {}, plans)
+        self.assertEqual(absent, {})
+        for mode, plan in plans.items():
+            missing = C["walking_coverage"](plan, absent.get(mode))
+            self.assertEqual(missing["hors_mesure_cardinale"], 2)
+            self.assertEqual(missing["liaisons_cardinales_candidates"], 0)
+            self.assertEqual(missing["carte_de_départ_du_suivant_identique_au_rendu"], 0)
+            self.assertTrue(missing["distance_optimale_globale_non_démontrée"])
+            for receipt in (legacy, current):
+                stored = read_profiles(receipt, archive, plans)
+                self.assertEqual(C["walking_coverage"](plan, stored[mode])["hors_mesure_cardinale"], 0)
+        self.assertEqual((legacy, current, archive, plans), before)
+        for receipt, catalogue in (
+            (legacy, {}), ({}, archive), (current, {}), ({key: None}, archive),
+            (legacy, {key: None}), (legacy, {key: {"profils": trips}}),
+            ({key: {"profils": {"succes": trips["succes"]}}}, archive),
+            (legacy, {key: {"sorties": {}, "profils": {"succes": trips["succes"]}}}),
+            (legacy, {key: {"sorties": {}, "profils": trips | {"dofus": None}}}),
+            ({key: {"profils": trips | {"succes": trips["succes"] | {"même_carte": 0}}}}, archive),
+        ):
+            with self.subTest(receipt=receipt, catalogue=catalogue), self.assertRaises(ValueError):
+                read_profiles(receipt, catalogue, plans)
+
     def test_compact_receipt_keeps_complete_proofs_and_checks_references(self):
         from copy import deepcopy
         import json

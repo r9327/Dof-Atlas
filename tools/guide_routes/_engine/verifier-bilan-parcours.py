@@ -312,6 +312,25 @@ def verify_reference_scope(receipt, catalogue, plans, native, conditions, compar
     return proof
 
 
+def archived_walking_profiles(receipt, catalogue, plans):
+    """Missing index is allowed; a partial archive is not an absent index."""
+    key="déplacements_client"
+    if key not in receipt and key not in catalogue:
+        return {}
+    stored,reported=catalogue.get(key),receipt.get(key)
+    if (not isinstance(stored,dict) or not isinstance(reported,dict)
+            or not isinstance(stored.get("sorties"),dict)):
+        raise ValueError("Archive des déplacements incomplète")
+    details,summary=stored.get("profils"),reported.get("profils")
+    if (not isinstance(details,dict) or not isinstance(summary,dict)
+            or set(details)!=set(plans) or set(summary)!=set(plans)
+            or any(not isinstance(trip,dict) for trip in details.values())):
+        raise ValueError("Profils des déplacements incomplets")
+    if receipt.get("version_rapport",1)==1 and summary!=details:
+        raise ValueError("Déplacements historiques différents du catalogue")
+    return details
+
+
 def verify(snapshot):
     started=monotonic()
     s=LOAD(snapshot/"rapport.json")
@@ -319,6 +338,7 @@ def verify(snapshot):
     v=run_path(str(ROOT/"verifier-relais-de-classe.py"))
     d,n,geo,plans=v["load"](snapshot)
     cc=run_path(str(ROOT/"compiler-bilan-parcours.py"))
+    walking_profiles=archived_walking_profiles(s,d,plans)
     cc["verify_compact_receipt"](s,d)
     action_engine=run_path(str(ROOT/"optimiser-actions-quetes.py"))
     render=(run_path(str(ROOT/"generer-guides-atlas.py"))["route_markdown"]
@@ -393,11 +413,12 @@ def verify(snapshot):
                     completed_quests.add(q)
             assert started_quests==completed_quests
             scenarios[klass]=len(completed_quests)
-        trip=d["déplacements_client"]["profils"][mode]
-        for x in trip["transferts_candidats_dans_le_sous_graphe"]:
-            assert rank[x["quête_suivante"]]==rank[x["quête_précédente"]]+1
-            assert len(x["cartes"])>1 and x["changements"]==len(x["cartes"])-1
-            assert all(b in exits[a] for a,b in zip(x["cartes"],x["cartes"][1:]))
+        trip=walking_profiles.get(mode)
+        if trip is not None:
+            for x in trip["transferts_candidats_dans_le_sous_graphe"]:
+                assert rank[x["quête_suivante"]]==rank[x["quête_précédente"]]+1
+                assert len(x["cartes"])>1 and x["changements"]==len(x["cartes"])-1
+                assert all(b in exits[a] for a,b in zip(x["cartes"],x["cartes"][1:]))
         wcoverage=cc["walking_coverage"](plan,trip)
         # Separate the coverage of in-quest legs from the old frozen
         # between-card metrics: they have different endpoints and totals.
