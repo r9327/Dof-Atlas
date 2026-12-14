@@ -35,9 +35,11 @@ fiches d'origine placées avant le point d'insertion. Le niveau de la fiche
 suivante et celui d'une chaîne ajoutée ne comptent pas dans ce repère.
 Si le premier départ compatible se trouve après une fiche qui dépend de la
 chaîne, l'insertion est différée. Le moteur vérifie aussi le bloc et les
-repères de niveau dans l'ordre éditorial projeté. Si la priorité d'une
-autre fiche déplace le seul repère de niveau après le bloc, il essaie un
-départ compatible plus tard ou diffère la chaîne. Ce tri reste indicatif.
+repères de niveau après application des conditions natives communes aux
+branches de lancement et du tri éditorial. La projection travaille sur
+des copies des fiches. Si un préalable natif ou une priorité éditoriale
+déplace le seul repère de niveau après le bloc, le moteur essaie un départ
+compatible plus tard ou diffère la chaîne. Ce tri reste indicatif.
 
 ## Ordonnancement réel et comparaison des stratégies
 
@@ -818,3 +820,29 @@ viennent du dépôt source et des fichiers locaux documentés ci-dessus.
    [GROUTE-006](https://github.com/r9327/Dof-Atlas/issues/460). Les tests du
    moteur portent sur des cas contrôlés. Le nombre de raccords natifs
    réellement disponibles et leur gain éventuel restent à mesurer.
+
+### Recoupement des 30 raccords sur le client installé
+
+Le client PC 3.8.4.8 fournit un deuxième contrôle en lecture seule. La
+taille et le SHA-1 des tables `quests`, `queststeps`, `questobjectives`,
+`mapsinformation` et `npcs` concordent avec le manifeste Cytrus local.
+Le relevé utilise l'extracteur natif d'ancres directes et exige le
+`Qf` du prédécesseur dans toutes les branches du critère de prise.
+
+| Lot | Candidats éditoriaux | Même carte et PNJ directs | Même carte, PNJ et fin du prédécesseur |
+| --- | ---: | ---: | ---: |
+| Argenté | 20 | 14 | 14 |
+| Cawotte | 10 | 8 | 7 |
+| Ensemble | 30 | 22 | 21 |
+
+Pour `834 → 835`, la carte `99746310` et le PNJ `640` concordent. La prise
+de `835` exige `Qf=834&Qf=843`. Pour `828 → 830`, les ancres concordent mais
+le critère de `830` exige `Qf=829`. Garder ce dernier cas hors des relais
+automatiques fondés sur le rendu de `828`. Les huit cas sans paire d'ancres
+directes restent à recouper, dont six rendus Argenté de type 9 qui demandent
+un témoin indépendant et deux raccords Cawotte dont l'objectif final est
+de type 0.
+
+Ces résultats orientent l'ordre des vérifications. La présence dans chaque
+profil, l'offre effective du PNJ et la recette des 30 raccords exigent
+toujours les nouveaux exports et le client sous verrou.

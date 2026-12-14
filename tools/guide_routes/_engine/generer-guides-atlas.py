@@ -2,7 +2,7 @@
 """Extract local Atlas sources and build independent Ultime and Rush previews."""
 from argparse import ArgumentParser
 from hashlib import sha1, sha256
-from functools import lru_cache
+from functools import lru_cache, partial
 import gzip
 import re
 from pathlib import Path
@@ -65,6 +65,15 @@ def initial(opt, guides, quests, hints, rules, mode, start, direct, reference=No
     p["nom"] = "Guide Ultime · aperçu" if mode == "succes" else "Rush Dofus · aperçu"
     p["avis_reperes"] = {}
     return p
+
+
+def order_launches(rows, apply_native_order, display_order, *, speculative=False):
+    """Apply the same native edges and editorial sort to previews and final cards."""
+    if speculative:
+        # The native pass replaces ordre_avant on each affected card.
+        rows = [row.copy() for row in rows]
+    notes = apply_native_order(rows)
+    return display_order(rows), notes
 
 
 def check(plan, opt, quests, rules, native_quests, criteria):
@@ -421,11 +430,17 @@ def build(atlas, stable, level=1, *, comparer=None):
         condition_engine["normalized_choices"],excluded=lambda q: q in events)
     reward_scope=reward_reference["récompenses"]
     knowledge["dofus_récompensés_par_le_client"]=reward_scope
+    def native_launch_order(rows):
+        return condition_engine["preserve_common_launch_order"](
+            rows, compiled_conditions["quêtes"], local_quests)
+
+    arrange_launches = partial(order_launches, apply_native_order=native_launch_order,
+                               display_order=preview["_conditions"]["display_order"])
     rush_plan=plans["dofus"]
     rush_plan["etapes"],rush_journal,reward_merge=reward_engine["anchor_chains"](
         rush_plan["etapes"],reward_reference["chaînes"],d["mapsinformation"],level=level,
         eligible=lambda q: bool(catalogue["localized_journal"](journal.get(q))),
-        display_order=preview["_conditions"]["display_order"])
+        display_order=lambda rows: arrange_launches(rows, speculative=True)[0])
     rush_plan["blocs_de_récompense"]=reward_merge["insérées"]
     for block in reward_merge["insérées"]:
         pid=block["progression"]
@@ -524,9 +539,7 @@ def build(atlas, stable, level=1, *, comparer=None):
 
     for mode in MODES:
         p = plans[mode]
-        native_choice_order=condition_engine["preserve_common_launch_order"](
-            p["etapes"],compiled_conditions["quêtes"],local_quests)
-        p["etapes"] = preview["_conditions"]["display_order"](p["etapes"])
+        p["etapes"], native_choice_order = arrange_launches(p["etapes"])
         ids = {r["quete"] for r in p["etapes"]}
         rank = {r["quete"]: i for i, r in enumerate(p["etapes"], 1)}
         bonus = {}

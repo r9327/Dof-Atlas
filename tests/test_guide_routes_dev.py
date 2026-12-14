@@ -185,6 +185,55 @@ class GuideRoutesDevTests(unittest.TestCase):
                     reward["check_groups"]({"etapes": ordered, "blocs_de_récompense": report["insérées"]})
         self.assertEqual((base, chain), sources)
 
+    def test_rush_reward_chain_projects_native_launch_dependencies_before_placement(self):
+        from copy import deepcopy
+        from functools import partial
+
+        reward = run_path(str(ENGINE / "compiler-recompenses-dofus.py"))
+        criteria = run_path(str(ENGINE / "compiler-prerequis-global.py"))
+        display_order = run_path(str(ENGINE / "ordonner-conditions.py"))["display_order"]
+        order_launches = run_path(str(ENGINE / "generer-guides-atlas.py"))["order_launches"]
+        raw = {40: {"startCriterion": "(Qa=99&PG=1)|(Qf=99&PG=2)"},
+               99: {"startCriterion": ""}}
+        required = run_path(str(ENGINE / "extraire-recompenses-parcours.py"))["required"]
+        native = dict(quests=raw, queststeps={}, questobjectives={}, items={}, achievements={})
+        knowledge = dict(tables=native, index={"succès_réductibles_à_des_quêtes": {}})
+        compiled = criteria["compile_conditions"](knowledge, required)["quêtes"]
+        apply_native = partial(criteria["preserve_common_launch_order"], records=compiled, baseline=raw)
+        arrange = partial(order_launches, apply_native_order=apply_native, display_order=display_order)
+
+        def card(q, level, map_id, parents=()):
+            return dict(quete=q, niveau_indicatif=level, depart_canon={"map_id": map_id},
+                        prerequis=list(parents), ordre_avant=[], conditions_a_verifier=[])
+
+        maps = {1: dict(subAreaId=10, worldMap=1), 2: dict(subAreaId=20, worldMap=1)}
+        base = [card(40, 100, 2), card(11, 10, 1), card(99, 10, 2)]
+        chain = dict(chaîne=[21, 22], nom="Récompense témoin",
+                     fiches={21: card(21, 80, 1), 22: card(22, 80, 1, (21,))})
+        sources = deepcopy((base, chain))
+
+        old_plan, _, old_report = reward["anchor_chains"](base, {7: chain}, maps, display_order=display_order)
+        old_order, old_notes = arrange(old_plan, speculative=True)
+        self.assertEqual([row["quete"] for row in old_order], [21, 22, 11, 99, 40])
+        self.assertEqual(old_notes, {40: [99]})
+        reward["check_groups"]({"etapes": old_order, "blocs_de_récompense": old_report["insérées"]})
+
+        def project(rows):
+            return arrange(rows, speculative=True)[0]
+
+        _, rejected, report = reward["anchor_chains"](base, {7: chain}, maps, display_order=project)
+        self.assertEqual(rejected, {})
+        self.assertIn(7, report["différées"])
+        placed, admitted, report = reward["anchor_chains"](
+            [*base, card(31, 10, 1)], {7: chain}, maps, display_order=project)
+        self.assertEqual((base, chain), sources)
+        self.assertEqual(set(admitted), {21, 22})
+        self.assertEqual(report["insérées"][0]["quête_repère"], 31)
+        final, notes = arrange(placed)
+        self.assertEqual(notes, {40: [99]})
+        self.assertEqual([row["quete"] for row in final], [11, 99, 40, 21, 22, 31])
+        reward["check_groups"]({"etapes": final, "blocs_de_récompense": report["insérées"]})
+
     def test_reference_scope_replays_the_same_native_dependencies_for_both_profiles(self):
         from copy import deepcopy
         import json
