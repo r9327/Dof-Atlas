@@ -101,7 +101,7 @@ def reader_checks(plan,rows):
 
 def audit(snapshot, *, include_start_pickups=False, include_phase_pickups=False, include_post_return=False, include_dungeon_modes=False, include_inventory_alternatives=False, include_threshold_preparations=False,include_mixed_stops=False,include_farm_zones=False,include_craft_stops=False,include_intermediate_stops=False,include_dual_npc_stops=False,include_loot_exit_stops=False,include_dungeon_room_markers=False,include_zone_stocks=False,include_serial_hunts=False,include_reward_stocks=False,include_craft_reward_stocks=False,include_missing_handovers=False,include_role_replies=False,include_missing_dialogues=False,include_repeated_dialogue_stops=False,include_address_checks=False,observe_projection=None):
     receipt=json.loads((snapshot/"rapport.json").read_bytes())
-    with gzip.open(snapshot/"catalogue-jeu.json.gz","rt") as source:
+    with gzip.open(snapshot/"catalogue-jeu.json.gz","rt", encoding="utf-8") as source:
         r=json.load(source)
     raw={name:{int(i):v for i,v in t.items()} for name,t in r["tables"].items()}
     report=r["journal_compilé_depuis_le_client"]
@@ -225,7 +225,7 @@ if __name__=="__main__":
     cli.add_argument("reçu",type=Path)
     p=cli.parse_args()
     facts=audit(p.catalogue)
-    p.reçu.write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n")
+    p.reçu.write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
     for mode,r in facts["profils"].items():
         print(mode,{k:v for k,v in r.items() if k not in ("annotations","preuves")})
         print({k:len(v.get("passages",v.get("rappels_posés",v.get("rappels",v.get("rappels_locaux",[])))))

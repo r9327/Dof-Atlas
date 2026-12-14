@@ -34,7 +34,10 @@ niveaux indicatifs au niveau de départ et aux seuls repères valides des
 fiches d'origine placées avant le point d'insertion. Le niveau de la fiche
 suivante et celui d'une chaîne ajoutée ne comptent pas dans ce repère.
 Si le premier départ compatible se trouve après une fiche qui dépend de la
-chaîne, l'insertion est différée. Ce tri reste indicatif.
+chaîne, l'insertion est différée. Le moteur vérifie aussi le bloc et les
+repères de niveau dans l'ordre éditorial projeté. Si la priorité d'une
+autre fiche déplace le seul repère de niveau après le bloc, il essaie un
+départ compatible plus tard ou diffère la chaîne. Ce tri reste indicatif.
 
 ## Ordonnancement réel et comparaison des stratégies
 
@@ -749,6 +752,13 @@ adjacentes, cellules de bord et sorties réciproques du graphe archivé.
 Un chemin doit rejoindre la prise native et partir du rendu natif lorsque
 celui-ci est directement localisé. Un rendu recoupé par une autre source
 reste distinct : l'existence des arcs ne prouve pas à elle seule son ancre.
+Le nombre de raccords sur une même carte doit couvrir tous ceux que les
+ancres natives prouvent. Un raccord supplémentaire exige une prise connue
+et un rendu sans ancre native directe, sans chemin cardinal déjà archivé
+pour cette transition. Cette borne laisse la place aux témoins historiques
+de rendu, sans considérer une prise inconnue comme un raccord.
+Les catalogues compressés, index et reçus JSON utilisent explicitement
+UTF-8, y compris si Python suit l'encodage local de Windows.
 Ces contrôles ne redécodent pas les bundles et ne prouvent pas l'accès serveur.
 Le bilan refuse Python en mode optimisé (-O) afin de conserver les assertions
 des contrôles historiques exécutés par le rejeu.
@@ -786,3 +796,25 @@ empreinte après rejeu.
 conditions non décodées, les traversées spéciales et la recette manuelle
 Windows/DOFUS Unity restent à vérifier. Pas de certification FULL ni de
 permission de mettre un guide en production.
+
+## Reprise du lot prioritaire de la PR #458
+
+Le périmètre à recetter en premier comprend les 30 raccords Argenté et Cawotte.
+La liste de reprise est dans l'[audit éditorial](https://github.com/r9327/Dof-Atlas/pull/458#issuecomment-7701081809).
+Le client installé relevé le 14 décembre 2026 est en 3.8.4.8. La génération
+et le rejeu intégral restent à exécuter avec l'export PC 3.8.2.5 sous verrou,
+les sources locales autorisées et les reçus de référence. Le dépôt
+`Dof-Atlas-App` contient l'export runtime Atlas. Les entrées du générateur
+viennent du dépôt source et des fichiers locaux documentés ci-dessus.
+
+1. Générer Ultime et Rush au HEAD de la PR avec `generer`, puis contrôler
+   leurs sorties avec `bilan` et exécuter `regressions`.
+2. Pour chaque raccord prioritaire, vérifier la présence des deux quêtes
+   dans le profil, la carte exacte, le PNJ, les autres conditions et l'offre
+   du journal. Contrôler notamment la fin de 843 avant la prise de 835 après
+   le rendu de 834. Comparer les fenêtres sur ces sorties avant toute
+   modification de la fenêtre par défaut.
+3. Consigner la recette Windows/DOFUS Unity au SHA exact dans le suivi
+   [GROUTE-006](https://github.com/r9327/Dof-Atlas/issues/460). Les tests du
+   moteur portent sur des cas contrôlés. Le nombre de raccords natifs
+   réellement disponibles et leur gain éventuel restent à mesurer.

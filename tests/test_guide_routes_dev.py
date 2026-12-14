@@ -153,6 +153,38 @@ class GuideRoutesDevTests(unittest.TestCase):
                     engine["check_groups"]({"etapes": plan, "blocs_de_récompense": report["insérées"]})
         self.assertEqual([r["quete"] for r in base], [1, 2, 3])
 
+    def test_rush_reward_chain_defers_or_uses_later_slot_after_editorial_order(self):
+        from copy import deepcopy
+
+        reward = run_path(str(ENGINE / "compiler-recompenses-dofus.py"))
+        display_order = run_path(str(ENGINE / "ordonner-conditions.py"))["display_order"]
+
+        def card(q, level, map_id, parents=()):
+            return dict(quete=q, niveau_indicatif=level, depart_canon={"map_id": map_id},
+                        prerequis=list(parents), ordre_avant=[], conditions_a_verifier=[])
+
+        maps = {1: dict(subAreaId=10, worldMap=1), 2: dict(subAreaId=20, worldMap=1)}
+        base = [card(1484, 100, 2), card(11, 10, 1), card(1618, 120, 2)]
+        chain = dict(chaîne=[21, 22], nom="Récompense témoin",
+                     fiches={21: card(21, 80, 1), 22: card(22, 80, 1, (21,))})
+        sources = deepcopy((base, chain))
+        for later in ([], [card(31, 10, 1)]):
+            with self.subTest(later=bool(later)):
+                rows = [*base, *later]
+                plan, added, report = reward["anchor_chains"](
+                    rows, {7: chain}, maps, display_order=display_order)
+                if not later:
+                    self.assertEqual(plan, rows)
+                    self.assertEqual(added, {})
+                    self.assertIn("après l’ordre éditorial", report["différées"][7])
+                else:
+                    self.assertEqual(set(added), {21, 22})
+                    self.assertEqual(report["insérées"][0]["quête_repère"], 31)
+                    ordered = display_order(plan)
+                    self.assertEqual([row["quete"] for row in ordered], [11, 1484, 1618, 21, 22, 31])
+                    reward["check_groups"]({"etapes": ordered, "blocs_de_récompense": report["insérées"]})
+        self.assertEqual((base, chain), sources)
+
     def test_reference_scope_replays_the_same_native_dependencies_for_both_profiles(self):
         from copy import deepcopy
         import json
@@ -806,20 +838,33 @@ class GuideRoutesDevTests(unittest.TestCase):
         field="transferts_candidats_dans_le_sous_graphe"
         for mode,trip in trips.items():
             C["walking_coverage"](plans[mode],trip)
-            verify(trip,native,exits,endpoints)
+            plan = plans[mode]
+            verify(plan,trip,native,exits,endpoints)
             leg,=trip[field]
+            with self.assertRaisesRegex(ValueError, "même carte"):
+                verify(plan,trip | {field: [], "même_carte": 1},native,exits,endpoints)
+            same_map = deepcopy(native)
+            same_map["questobjectives"][101]["mapId"] = 2
+            local_trip = engine["profile_trips"](links,{mode:plan},same_map,endpoints)[mode]
+            self.assertEqual(local_trip["même_carte"], 1)
+            verify(plan,local_trip,same_map,exits,endpoints)
+            with self.assertRaisesRegex(ValueError, "même carte"):
+                verify(plan,local_trip | {"même_carte": 0},same_map,exits,endpoints)
             for path,count in (([2,3],1),([3,2],1),([1,2,1,2],3),([1,3,2],2),
                                ([1,2],True),([1,2],0),([True,2],1),([],0)):
                 with self.subTest(mode=mode,path=path,count=count), self.assertRaises(ValueError):
-                    verify({field:[leg | dict(cartes=path,changements=count)]},native,exits,endpoints)
+                    verify(plan,trip | {field:[leg | dict(cartes=path,changements=count)]},native,exits,endpoints)
             # Historical returns may have independent source proof not present
             # in the raw native endpoint extractor. The pickup remains mandatory.
             unknown=deepcopy(native)
             unknown["questobjectives"][101]["typeId"]=9
-            verify(trip,unknown,exits,endpoints)
+            verify(plan,trip,unknown,exits,endpoints)
+            verify(plan,local_trip,unknown,exits,endpoints)
             unknown["quests"][20]["startPosition"]=[]
             with self.assertRaises(ValueError):
-                verify(trip,unknown,exits,endpoints)
+                verify(plan,trip,unknown,exits,endpoints)
+            with self.assertRaisesRegex(ValueError, "même carte"):
+                verify(plan,local_trip,unknown,exits,endpoints)
         self.assertEqual((links,native),original)
 
     def test_snapshot_replay_refuses_python_optimization_before_reading_sources(self):
@@ -827,10 +872,38 @@ class GuideRoutesDevTests(unittest.TestCase):
         import sys
 
         script='import sys; from pathlib import Path; from runpy import run_path; run_path(sys.argv[1])["verify"](Path("absent-snapshot"))'
-        result=subprocess.run([sys.executable,"-O","-c",script,str(ENGINE/"verifier-bilan-parcours.py")],
+        result=subprocess.run([sys.executable,"-E","-X","utf8","-O","-c",script,
+                               str(ENGINE/"verifier-bilan-parcours.py")],
                               capture_output=True,text=True,encoding="utf-8",check=False)
         self.assertNotEqual(result.returncode,0)
         self.assertIn("Le bilan exige Python sans optimisation",result.stderr)
+
+    def test_snapshot_loads_utf8_catalogue_with_locale_encoding(self):
+        import gzip
+        import json
+        import subprocess
+        import sys
+
+        script = (
+            'import sys; from pathlib import Path; from runpy import run_path; '
+            'run_path(sys.argv[1])["load"](Path(sys.argv[2]))'
+        )
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            (root / "rapport.json").write_text('{"sorties_sha256": {}}', encoding="utf-8")
+            (root / "editorial").mkdir()
+            for mode in ("succes", "dofus"):
+                (root / "editorial" / f"{mode}.json").write_text("{}", encoding="utf-8")
+            catalogue = {"tables": {"quests": {}, "mapsinformation": {}},
+                         "journal_compilé_depuis_le_client": {"quêtes": {}, "objectifs_expliqués": {}}}
+            payload = json.dumps(catalogue, ensure_ascii=False).encode("utf-8")
+            (root / "catalogue-jeu.json.gz").write_bytes(gzip.compress(payload))
+            result = subprocess.run(
+                [sys.executable, "-E", "-X", "utf8=0", "-c", script,
+                 str(ENGINE / "verifier-relais-de-classe.py"), str(root)],
+                capture_output=True, check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_class_projection_audit_replays_legacy_and_projected_exports(self):
         from copy import deepcopy

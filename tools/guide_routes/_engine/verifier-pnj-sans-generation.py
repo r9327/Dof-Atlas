@@ -30,7 +30,7 @@ def audit(snapshot, lock):
     api=run_path(str(ROOT/"compiler-passages-pnj.py"))
     array=run_path(str(ROOT/"extraire-recompenses-parcours.py"))["array"]
     parse=run_path(str(ROOT/"compiler-prerequis-global.py"))["normalized_choices"]
-    with gzip.open(snapshot/"catalogue-jeu.json.gz","rt") as source:
+    with gzip.open(snapshot/"catalogue-jeu.json.gz","rt", encoding="utf-8") as source:
         r=json.load(source)
     raw={name:{int(k):v for k,v in rows.items()} for name,rows in r["tables"].items()}
     report=r["journal_compilé_depuis_le_client"]
@@ -66,7 +66,7 @@ if __name__=="__main__":
         cli.add_argument(key,type=Path)
     p=cli.parse_args()
     facts=audit(p.catalogue,json.loads(p.verrou.read_bytes()))
-    p.reçu.write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n")
+    p.reçu.write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
     print(facts["catalogue"])
     for mode,r in facts["profils"].items():
         print(mode,len(r["prises_au_passage"]),len(r["rendus_potentiels"]),r["à_revoir"])

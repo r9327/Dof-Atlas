@@ -331,13 +331,18 @@ def archived_walking_profiles(receipt, catalogue, plans):
     return details
 
 
-def verify_walking_legs(trip,native,exits,endpoints):
-    """Bind every archived path to its known native endpoints and directed edges."""
+def verify_walking_legs(plan, trip, native, exits, endpoints):
+    """Bound same-map counts and match each archived path to known native anchors."""
+    order = [row["quete"] for row in plan["etapes"]]
+    anchors = {q: endpoints(native, q) for q in order}
+    local = possible_local = 0
+    walked = set()
     for record in trip["transferts_candidats_dans_le_sous_graphe"]:
         a,b=record["quête_précédente"],record["quête_suivante"]
         path=record.get("cartes")
-        take,_=endpoints(native,b)
-        _,finish=endpoints(native,a)
+        walked.add((a, b))
+        take, _ = anchors[b]
+        _, finish = anchors[a]
         if (not isinstance(path,list) or len(path)<2
                 or any(type(mid) is not int or mid<=0 for mid in path)
                 or len(set(path))!=len(path) or type(record.get("changements")) is not int
@@ -345,6 +350,16 @@ def verify_walking_legs(trip,native,exits,endpoints):
                 or (finish is not None and path[0]!=finish[0])
                 or any(y not in exits.get(x,()) for x,y in zip(path,path[1:]))):
             raise ValueError(f"Liaison cardinale non reproductible : {a} → {b}")
+    for a, b in zip(order, order[1:]):
+        take, _ = anchors[b]
+        _, finish = anchors[a]
+        if take and finish and take[0] == finish[0]:
+            local += 1
+        elif take and finish is None and (a, b) not in walked:
+            # Generation can have an independent return witness unavailable here.
+            possible_local += 1
+    if not local <= trip["même_carte"] <= local + possible_local:
+        raise ValueError("Nombre de raccords sur la même carte non reproductible")
 
 
 def verify_phase_geography(receipt,catalogue,geo,reports):
@@ -452,7 +467,7 @@ def verify(snapshot):
         trip=walking_profiles.get(mode)
         wcoverage=cc["walking_coverage"](plan,trip)
         if trip is not None:
-            verify_walking_legs(trip,n,exits,endpoints)
+            verify_walking_legs(plan,trip,n,exits,endpoints)
         # Separate the coverage of in-quest legs from the old frozen
         # between-card metrics: they have different endpoints and totals.
         interior=geo_analyze(geo,plan)
@@ -503,7 +518,7 @@ if __name__=="__main__":
     cli.add_argument("rapport",type=Path)
     p=cli.parse_args()
     facts=verify(p.snapshot)
-    p.rapport.write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n")
+    p.rapport.write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
     for mode,f in facts["profils"].items():
         print(mode,f["fiches"],"fiches",f["liens_d_ordre_vérifiés"],"liens d'ordre",
               len(f["scénarios_structurels_de_classe"]),"variantes de classe",

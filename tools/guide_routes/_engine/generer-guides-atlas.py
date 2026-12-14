@@ -424,7 +424,8 @@ def build(atlas, stable, level=1, *, comparer=None):
     rush_plan=plans["dofus"]
     rush_plan["etapes"],rush_journal,reward_merge=reward_engine["anchor_chains"](
         rush_plan["etapes"],reward_reference["chaînes"],d["mapsinformation"],level=level,
-        eligible=lambda q: bool(catalogue["localized_journal"](journal.get(q))))
+        eligible=lambda q: bool(catalogue["localized_journal"](journal.get(q))),
+        display_order=preview["_conditions"]["display_order"])
     rush_plan["blocs_de_récompense"]=reward_merge["insérées"]
     for block in reward_merge["insérées"]:
         pid=block["progression"]

@@ -182,7 +182,7 @@ def import_index(folder, native, source):
     if not inputs:
         return None
     stamps={}
-    for line in (folder/"SHA256SUMS").read_text().splitlines():
+    for line in (folder/"SHA256SUMS").read_text(encoding="utf-8").splitlines():
         digest,name=line.split("  ",1)
         if name in stamps:
             raise ValueError("Empreinte de carte dupliquée")
@@ -257,7 +257,7 @@ def main():
            cartes_examinées=len(exits),cartes_reconnues_du_catalogue=len(maps.keys()&exits.keys()),
            cartes_avec_passage_candidat=len(links),transitions=sum(map(len,links.values())),
            sorties_par_données_cartes=links)
-    arg.sortie.write_text(json.dumps(r,ensure_ascii=False,indent=2)+"\n")
+    arg.sortie.write_text(json.dumps(r,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
     print({k:v for k,v in r.items() if k!="sorties_par_données_cartes"})
 
 

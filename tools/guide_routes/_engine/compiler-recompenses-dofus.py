@@ -145,22 +145,31 @@ def read_chains(reference, native, conditions, journal, pure, parse, *, excluded
     return dict(récompenses=scopes,chaînes=chains)
 
 
-def anchor_chains(base, chains, maps, *, level=1, eligible=lambda _q: True):
+def anchor_chains(base, chains, maps, *, level=1, eligible=lambda _q: True, display_order=None):
     """Merge a whole absent chain only before a pre-existing, same-area departure."""
     plan=list(base)
     if len({r["quete"] for r in base})!=len(base):
         raise ValueError("Fiches en double avant l’insertion")
     # The insertion is before the anchor. Its own hint and any newly
     # inserted chain must not raise the level used to select that gap.
-    level_before={}
-    previous_level=level
+    hints = {}
     for row in base:
-        level_before[row["quete"]]=previous_level
-        hint=row.get("niveau_indicatif")
-        if type(hint) is int and 1<=hint<=200:
-            previous_level=max(previous_level,hint)
+        hint = row.get("niveau_indicatif")
+        if type(hint) is int and 1 <= hint <= 200:
+            hints[row["quete"]] = hint
+
+    def levels_before(ids):
+        result = {}
+        previous = level
+        for q in ids:
+            result[q] = previous
+            previous = max(previous, hints.get(q, level))
+        return result
+
+    level_before = levels_before(row["quete"] for row in base)
     done, admitted, pending=[],{},{}
     packed_gaps=set()
+    accepted_groups = []
 
     def map_of(row):
         return maps.get((row.get("depart_canon") or {}).get("map_id"),{})
@@ -181,6 +190,7 @@ def anchor_chains(base, chains, maps, *, level=1, eligible=lambda _q: True):
         need=max(rows[q]["niveau_indicatif"] for q in qs)
         first_consumer=next((i for i,r in enumerate(plan) if set(qs)&(
             set(r.get("ordre_avant",())) | set(r.get("prerequis",())))),len(plan))
+        rejected_by_display = False
         for i, row in enumerate(plan):
             current=row["quete"]
             there=map_of(row)
@@ -189,14 +199,31 @@ def anchor_chains(base, chains, maps, *, level=1, eligible=lambda _q: True):
                     or there.get("worldMap")!=world or there.get("subAreaId")!=area):
                 continue
             additions=[dict(rows[q]) for q in qs]
+            group = ([*qs, current], need)
+            if display_order is not None:
+                # The actual editorial priorities can move the level witness
+                # even when the inserted chain stays attached to its anchor.
+                ordered = display_order([*plan[:i], *additions, *plan[i:]])
+                ids = [card["quete"] for card in ordered]
+                ranks = {q: rank for rank, q in enumerate(ids)}
+                projected_levels = levels_before(ids)
+                if any(
+                    projected_levels[span[0]] < minimum
+                    or ids[ranks[span[0]]:ranks[span[0]] + len(span)] != span
+                    for span, minimum in (*accepted_groups, group)
+                ):
+                    rejected_by_display = True
+                    continue
             plan[i:i]=additions
+            accepted_groups.append(group)
             packed_gaps.add(current)
             admitted.update(zip(qs,additions))
             done.append(dict(progression=pid,dofus=found["nom"],quête_repère=current,ordre=qs,sous_zone=area,
                              repère="même sous-zone au départ ; retour et coût non prouvés"))
             break
         else:
-            pending[pid]="pas de départ de même sous-zone dans la fenêtre utile"
+            pending[pid] = ("repère de niveau ou regroupement perdu après l’ordre éditorial" if rejected_by_display
+                            else "pas de départ de même sous-zone dans la fenêtre utile")
     return plan, admitted, dict(insérées=done,différées=pending)
 
 

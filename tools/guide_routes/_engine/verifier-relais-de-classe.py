@@ -18,7 +18,7 @@ def load(snapshot):
     receipt = json.loads((snapshot / "rapport.json").read_bytes())
     for name, h in receipt["sorties_sha256"].items():
         assert sha256((snapshot / name).read_bytes()).hexdigest() == h, name
-    with gzip.open(snapshot / "catalogue-jeu.json.gz", "rt") as source:
+    with gzip.open(snapshot / "catalogue-jeu.json.gz", "rt", encoding="utf-8") as source:
         doc = json.load(source)
     raw = {name: {int(k): v for k, v in t.items()} for name, t in doc["tables"].items()}
     report = doc["journal_compilé_depuis_le_client"]
@@ -71,7 +71,7 @@ if __name__ == "__main__":
     cli.add_argument("reçu", type=Path)
     args = cli.parse_args()
     facts = audit(args.snapshot)
-    args.reçu.write_text(json.dumps(facts, ensure_ascii=False, indent=2) + "\n")
+    args.reçu.write_text(json.dumps(facts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print({k: v for k, v in facts.items() if k != "résultats"})
     for mode, v in facts["résultats"].items():
         print(mode, v["variantes_gaz"], v["profils_avec_options"], v["patt"])
