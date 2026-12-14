@@ -305,6 +305,20 @@ antérieurs restent lisibles. Le recoupement 3.8.4.8 ne remplace pas l'export
 verrouillé PC 3.8.2.5 nécessaire à la génération et à la comparaison des
 deux parcours effectivement produits.
 
+#### Fenêtre de relais après rendu — préparation de la recette
+
+Sur les 49 raccords éditoriaux listés dans la
+[revue du 14 décembre](https://github.com/r9327/Dof-Atlas/pull/458#issuecomment-7701081809),
+22 ont un écart de rang brut inférieur ou égal à neuf et 27 le dépassent
+(31/49 à 24, 44/49 à 64 et 49/49 à 200 ; maximum 187).
+Ces rangs de la trame ne sont pas ceux des deux parcours générés.
+Le paramètre de recherche du moteur de relais après rendu reste neuf
+par défaut ; la régression synthétique exerce aussi une fenêtre explicite
+de 200, les écarts 9/10/187, les prérequis, cartes exactes, offres du PNJ,
+doublons, ancres de succès et la conservation des fiches des deux profils.
+Aucune extension de la fenêtre en génération réelle ni économie de trajet
+n'est déduite avant le rejeu natif. Le test ne remplace pas GROUTE-006.
+
 Points P0 de comparaison réelle à résoudre sur les deux futurs exports :
 
 - **Wa Wobot :** 835 (fin du Cawotte) rang 306, 1431 (Tour du monde)

@@ -17,6 +17,111 @@ PARSE = run_path(str(ENGINE / "compiler-prerequis-global.py"))["normalized_choic
 
 
 class GuideRoutesDevTests(unittest.TestCase):
+    def test_post_return_long_window_retains_native_guards(self):
+        from copy import deepcopy
+
+        relay = run_path(str(ENGINE / "compiler-relais-apres-rendu.py"))
+        geography = run_path(str(ENGINE / "compiler-connaissance-parcours.py"))
+        pnj = relay["RETURN"]["PNJ"]
+        array = lambda row, key: row.get(key, ())
+        native = dict(
+            quests={q: dict(nom=name, stepIds=[10+q], startPosition=[dict(mapId=mid, npcId=npc)],
+                            startCriterion="Qf=1&PL>=20&PZ=1" if q == 2 else "")
+                    for q, name, mid, npc in ((1, "Préalable témoin", 200, 11),
+                                              (2, "Suite témoin", 100, 12),
+                                              (3, "Étape intercalaire", 200, 13))},
+            queststeps={10+q: dict(questId=q, objectiveIds=[100+q], rewardsIds=[900+q])
+                        for q in (1, 2, 3)},
+            questobjectives={100+q: dict(stepId=10+q, mapId=mid, typeId=1,
+                                        parameters=dict(parameter0=npc, dungeonOnly=0, numParams=1))
+                             for q, mid, npc in ((1, 100, 11), (2, 100, 12), (3, 200, 13))},
+            mapsinformation={100: dict(posX=0, posY=0, worldMap=1),
+                             101: dict(posX=0, posY=0, worldMap=2),
+                             200: dict(posX=1, posY=0, worldMap=1)},
+            npcs={11: dict(nom="Gardien"), 12: dict(nom="Archiviste"), 13: dict(nom="Témoin")},
+            achievements={}, items={})
+        journal = {"quêtes": {q: dict(journal_relié=True, objectifs=[100+q]) for q in (1, 2, 3)},
+                   "objectifs_expliqués": {100+q: dict(type=1, genre="dialogue", carte=mid,
+                       titre="Parler à " + native["npcs"][npc]["nom"], entités=dict(pnj=npc))
+                       for q, mid, npc in ((1, 100, 11), (2, 100, 12), (3, 200, 13))}}
+
+        def evidence(raw, *, corrupt_return=False):
+            old = deepcopy(dict(quests=raw["quests"], quest_steps=raw["queststeps"],
+                                quest_objectives=raw["questobjectives"]))
+            if corrupt_return:
+                old["quest_objectives"][101]["mapId"] = 101
+            return (geography["compile_all"](raw, journal, array),
+                    pnj["witness"](raw, journal, old, array, PARSE, excluded=lambda q: False))
+
+        def plan(mode, gap):
+            return dict(profil=mode, etapes=[
+                dict(quete=1, nom="Préalable témoin", actions_locales=["Parlez à Gardien [0, 0].", "Fin."],
+                     succes_donjons=[dict(avant=1, succès=99)]),
+                dict(quete=3, nom="Étape intercalaire", actions_locales=["Continuer [1, 0]."]),
+                *(dict(quete=1000+i, nom=f"Fiche {i}", actions_locales=["Continuer."])
+                  for i in range(gap-2)),
+                dict(quete=2, nom="Suite témoin", prerequis=[1],
+                     actions_locales=["Départ déclaré : Archiviste · [0, 0]", "Faire les objectifs."])])
+
+        def project(p, raw=native, *, wide=True, corrupt_return=False):
+            geo, witness = evidence(raw, corrupt_return=corrupt_return)
+            before = deepcopy((p, raw, journal, geo, witness))
+            result = relay["project"](p, raw, journal, geo, witness, PARSE,
+                                      **({"width": 200} if wide else {}))
+            self.assertEqual((p, raw, journal, geo, witness), before)
+            return result
+
+        for mode in ("succes", "dofus"):
+            for gap in (9, 10, 187):
+                with self.subTest(mode=mode, gap=gap):
+                    p = plan(mode, gap)
+                    default_rows, default = project(p, wide=False)
+                    self.assertEqual(bool(default["relais"]), gap <= 9)
+                    if gap > 9:
+                        self.assertEqual(default_rows, p["etapes"])
+                    rows, proof = project(p)
+                    placed, = proof["relais"]
+                    entry, = placed["prises"]
+                    self.assertEqual((placed["source"], entry["cible"], entry["fiche"],
+                                      entry["carte"], entry["pnj_de_rendu"], entry["pnj_de_prise"]),
+                                     (1, 2, gap+1, 100, 11, 12))
+                    self.assertEqual(rows[1:], p["etapes"][1:])
+                    self.assertEqual(rows[0]["actions_locales"],
+                                     [p["etapes"][0]["actions_locales"][0], placed["texte"], "Fin."])
+                    self.assertEqual(rows[0]["succes_donjons"], [dict(avant=2, succès=99)])
+                    replay, _ = project(p | {"etapes": rows})
+                    self.assertEqual(replay, rows)
+                    state = dict(accès_confirmé=True, carte=100, pnj=12, quêtes_terminées=[1],
+                                 prises_disponibles=[2], niveau=20, abonné=True)
+                    self.assertTrue(relay["ready"](entry, state))
+                    for edit in (dict(carte=101), dict(pnj=11), dict(niveau=19), dict(abonné=False),
+                                 dict(accès_confirmé=False), dict(quêtes_terminées=[]),
+                                 dict(prises_disponibles=[]), dict(quêtes_actives=[2])):
+                        self.assertFalse(relay["ready"](entry, state | edit), edit)
+
+            p = plan(mode, 187)
+            for name in ("late_dependency", "protected_host", "already_noted", "absent_target",
+                         "other_map", "no_intervening_stop", "ambiguous_criterion", "unwitnessed_return"):
+                with self.subTest(mode=mode, case=name):
+                    candidate, raw = deepcopy((p, native))
+                    if name == "late_dependency":
+                        candidate["etapes"][-1]["prerequis"].append(3)
+                    elif name == "protected_host":
+                        candidate["etapes"][0]["bloc_actif"] = True
+                    elif name == "already_noted":
+                        candidate["etapes"][2]["actions_locales"].append("Prends « Suite témoin ».")
+                    elif name == "absent_target":
+                        candidate["etapes"].pop()
+                    elif name == "other_map":
+                        raw["quests"][2]["startPosition"][0]["mapId"] = 101
+                    elif name == "no_intervening_stop":
+                        raw["quests"][3]["startPosition"][0]["mapId"] = 100
+                    elif name == "ambiguous_criterion":
+                        raw["quests"][2]["startCriterion"] = "Qf=1|Qf=3"
+                    rows, proof = project(candidate, raw, corrupt_return=name == "unwitnessed_return")
+                    self.assertFalse(proof["relais"])
+                    self.assertEqual(rows, candidate["etapes"])
+
     def test_rush_reward_chain_uses_only_level_hints_before_its_anchor(self):
         engine = run_path(str(ENGINE / "compiler-recompenses-dofus.py"))
         maps = {1: {"subAreaId": 10, "worldMap": 1},
