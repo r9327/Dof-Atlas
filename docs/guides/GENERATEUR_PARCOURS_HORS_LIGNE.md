@@ -691,6 +691,14 @@ formats de parcours ont des consommateurs distincts (audit, lecteur,
 lecture linéaire) et restent conservés. Les références aux guides spécialisés
 sont indexées une seule fois pour les deux sélections finales ; les trajets
 cardinaux par profil ne sont calculés qu'après leur réordonnancement.
+Le calcul final regroupe les demandes des deux profils par carte de départ,
+réutilise une seule lecture des extrémités natives par quête et ne garde pas
+en mémoire tous les arbres de navigation. Les chemins retenus et leur ordre
+restent identiques ; les raccords absents restent hors mesure. Sur une chaîne
+synthétique de 2 400 cartes et 350 quêtes parcourues dans les deux sens,
+le pic d'allocations Python mesuré par tracemalloc est passé de 24,896 à
+0,502 Mio (Python 3.13.5, même processus et même résultat). La mesure ne
+représente pas la RAM totale, la génération native ni le temps gagné en jeu.
 La génération exige un export local compatible (manifeste, bundles et langue française, notamment
 UnityPy pour les bundles). Elle consulte les sources quêtes, succès et guides
 que l'opérateur a installées et peut utiliser avec autorisation. En absence de

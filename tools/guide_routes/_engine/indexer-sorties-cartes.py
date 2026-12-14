@@ -139,38 +139,40 @@ def profile_trips(links, profiles, native, endpoints):
     from functools import lru_cache
 
     @lru_cache(maxsize=None)
-    def arrival(q):
-        return endpoints(native,q)[0]
-
-    @lru_cache(maxsize=None)
-    def departure(q):
-        return endpoints(native,q)[1]
-
-    @lru_cache(maxsize=None)
-    def route_from(start):
-        return paths(links,start)
+    def anchors(q):
+        return endpoints(native,q)
 
     result={}
+    pending=defaultdict(list)
+    field="transferts_candidats_dans_le_sous_graphe"
     for mode,plan in profiles.items():
         order=[card["quete"] for card in plan["etapes"]]
         legs=[]
         local=0
         for a,b in zip(order,order[1:]):
-            frm,to=departure(a),arrival(b)
+            frm,to=anchors(a)[1],anchors(b)[0]
             if not frm or not to:
                 continue
             if frm[0]==to[0]:
                 local+=1
                 continue
-            seen=route_from(frm[0])
-            if to[0] not in seen:
+            pending[frm[0]].append((legs,len(legs),a,b,to[0]))
+            legs.append(None)
+        result[mode]=dict(transferts_total=max(0,len(order)-1),même_carte=local)
+        result[mode][field]=legs
+    # One traversal per distinct origin across both profiles, but do not
+    # retain all origin trees: only the requested paths survive each traversal.
+    for start,requests in pending.items():
+        seen=paths(links,start)
+        for legs,i,a,b,finish in requests:
+            if finish not in seen:
                 continue
-            path=[to[0]]
+            path=[finish]
             while seen[path[-1]] is not None:
                 path.append(seen[path[-1]])
-            legs.append(dict(quête_précédente=a,quête_suivante=b,cartes=path[::-1],changements=len(path)-1))
-        result[mode]=dict(transferts_total=max(0,len(order)-1),même_carte=local,
-                          transferts_candidats_dans_le_sous_graphe=legs)
+            legs[i]=dict(quête_précédente=a,quête_suivante=b,cartes=path[::-1],changements=len(path)-1)
+    for profile in result.values():
+        profile[field]=[leg for leg in profile[field] if leg is not None]
     return result
 
 

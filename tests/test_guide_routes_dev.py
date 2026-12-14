@@ -536,6 +536,64 @@ class GuideRoutesDevTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"non réciproque"):
                 fn(folder,{"mapsinformation":maps},{"sha256_manifeste":manifest})
 
+    def test_cardinal_profiles_share_walks_without_retaining_all_search_trees(self):
+        from collections import Counter
+        from copy import deepcopy
+        from unittest.mock import patch
+        from weakref import ref
+
+        engine=run_path(str(ENGINE/"indexer-sorties-cartes.py"))
+        links={1:[dict(destination=2),dict(destination=3)],2:[dict(destination=4)],
+               3:[dict(destination=4)],4:[dict(destination=1)],5:[]}
+        native={10:((1,1),(1,1)),20:((4,1),(4,1)),30:((4,1),(1,1)),
+                40:((5,1),(1,1)),50:(None,(3,1)),60:((2,1),None),70:((2,1),(1,1))}
+        orders={"succes":(10,20,30,40,50,60,70),"dofus":(40,20,10,30,70,50,60),
+                "vide":(),"unique":(10,)}
+        plans={m:dict(etapes=[dict(quete=q) for q in seq]) for m,seq in orders.items()}
+        original=deepcopy((links,native,plans))
+        field="transferts_candidats_dans_le_sous_graphe"
+        expected={}
+        for mode,order in orders.items():
+            local,legs=0,[]
+            for a,b in zip(order,order[1:]):
+                frm,to=native[a][1],native[b][0]
+                if not frm or not to:
+                    continue
+                if frm[0]==to[0]:
+                    local+=1
+                    continue
+                path=engine["route"](links,frm[0],to[0])
+                if path is not None:
+                    legs.append(dict(quête_précédente=a,quête_suivante=b,cartes=path,changements=len(path)-1))
+            expected[mode]=dict(transferts_total=max(0,len(order)-1),même_carte=local)
+            expected[mode][field]=legs
+        self.assertEqual(expected["succes"][field][0]["cartes"],[1,2,4])
+        calls,walks,trees=Counter(),Counter(),[]
+        original_paths=engine["paths"]
+
+        class Tree(dict):
+            pass
+
+        def endpoints(data,q):
+            calls[q]+=1
+            return data[q]
+
+        def walk(graph,start):
+            self.assertLessEqual(sum(tree() is not None for tree in trees),1)
+            walks[start]+=1
+            found=Tree(original_paths(graph,start))
+            trees.append(ref(found))
+            return found
+
+        fn=engine["profile_trips"]
+        with patch.dict(fn.__globals__,{"paths":walk}):
+            actual=fn(links,plans,native,endpoints)
+        self.assertEqual(actual,expected)
+        self.assertEqual(calls,Counter({q:1 for q in native}))
+        self.assertEqual(walks,Counter({1:1,3:1,4:1}))
+        self.assertTrue(all(tree() is None for tree in trees))
+        self.assertEqual((links,native,plans),original)
+
     def test_cardinal_graph_and_native_trip_replay_refuse_inconsistent_evidence(self):
         from copy import deepcopy
 
