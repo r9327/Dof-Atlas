@@ -114,6 +114,20 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("--preferred-only --safe-only --ready-only", canonical)
         self.assertIn("native_routes_executed_by_selection=false", canonical)
 
+    def test_startup_guides_do_not_require_duplicate_preflight(self) -> None:
+        for path in ("AI_CONTEXT.md", "ROAD_IA.md",
+                     "tools/skills/dofus-atlas-tools/SKILL.md",
+                     ".agents/skills/codebase-navigation/SKILL.md",
+                     ".agents/skills/evidence-driven-validation/SKILL.md"):
+            with self.subTest(path=path):
+                content = _committed_text(path)
+                self.assertIn("--compact --startup", content)
+                self.assertNotIn("py -3.13 -m tools.ai_context status", content)
+                self.assertNotIn("tools.agent_task_profiles --task structural", content)
+        skill = _committed_text("tools/skills/dofus-atlas-tools/SKILL.md")
+        self.assertIn("--preferred-only --safe-only --ready-only", skill)
+        self.assertIn("TOOL_SPEC", skill)
+
     def test_oss_docs_do_not_require_manual_enable_on_normal_check(self) -> None:
         docs = _committed_text("docs/doctor-oss-routing.md")
         self.assertIn("agent check --run-tests", docs)

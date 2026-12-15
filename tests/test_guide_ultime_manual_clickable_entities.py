@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import quote
 
 from app.modules.encyclopedia.views.guide_ultime_manual_view import GuideUltimeManualCard
@@ -62,10 +62,11 @@ class GuideUltimeManualClickableEntityTests(unittest.TestCase):
             "Bière du Chabrulé",
         )
 
-    def test_refused_travel_copies_command_before_showing_copied_tooltip(self) -> None:
+    def test_coordinate_copies_command_even_when_a_travel_callback_is_available(self) -> None:
+        dispatch = Mock(return_value=True)
         card = SimpleNamespace(
             _copy_text_for_link=GuideUltimeManualCard._copy_text_for_link,
-            travel_command_callback=lambda value: False,
+            travel_command_callback=dispatch,
         )
         module = "app.modules.encyclopedia.views.guide_ultime_manual_view"
         with (
@@ -76,46 +77,8 @@ class GuideUltimeManualClickableEntityTests(unittest.TestCase):
         ):
             GuideUltimeManualCard._copy_link_target(card, "travel-copy:5,-6")
             clipboard.return_value.setText.assert_called_once_with("/travel 5,-6")
-            self.assertEqual(tooltip.call_args.args[1], "Commande copiée")
-
-    def test_travel_callback_error_copies_command_instead_of_losing_it(self) -> None:
-        def failed_send(_command: str) -> bool:
-            raise RuntimeError("Verified capture unavailable")
-
-        card = SimpleNamespace(
-            _copy_text_for_link=GuideUltimeManualCard._copy_text_for_link,
-            travel_command_callback=failed_send,
-        )
-        module = "app.modules.encyclopedia.views.guide_ultime_manual_view"
-        with (
-            patch(f"{module}.QApplication.clipboard") as clipboard,
-            patch(f"{module}.QToolTip.showText") as tooltip,
-            patch(f"{module}.QCursor.pos"),
-            patch(f"{module}.QTimer.singleShot"),
-            patch(f"{module}._LOGGER.exception") as logger,
-        ):
-            GuideUltimeManualCard._copy_link_target(card, "travel-copy:5,-6")
-            clipboard.return_value.setText.assert_called_once_with("/travel 5,-6")
-            self.assertEqual(tooltip.call_args.args[1], "Commande copiée")
-            logger.assert_called_once()
-
-    def test_successful_travel_dispatch_does_not_claim_a_clipboard_copy(self) -> None:
-        calls = []
-        card = SimpleNamespace(
-            _copy_text_for_link=GuideUltimeManualCard._copy_text_for_link,
-            travel_command_callback=lambda value: calls.append(value) or True,
-        )
-        module = "app.modules.encyclopedia.views.guide_ultime_manual_view"
-        with (
-            patch(f"{module}.QApplication.clipboard") as clipboard,
-            patch(f"{module}.QToolTip.showText") as tooltip,
-            patch(f"{module}.QCursor.pos"),
-            patch(f"{module}.QTimer.singleShot"),
-        ):
-            GuideUltimeManualCard._copy_link_target(card, "travel-copy:5,-6")
-            self.assertEqual(calls, ["/travel 5,-6"])
-            clipboard.assert_not_called()
-            self.assertEqual(tooltip.call_args.args[1], "Déplacement demandé")
+            dispatch.assert_not_called()
+            self.assertEqual(tooltip.call_args.args[1], "Copié")
 
     def test_manual_position_links_accept_spaced_coordinates(self) -> None:
         rendered = GuideUltimeManualCard._format_line_html(

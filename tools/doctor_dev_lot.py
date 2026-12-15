@@ -76,6 +76,18 @@ DIRECT_OWNERS = {
     "tools/doctor_oss_wheels.py": (
         "tests.test_doctor_oss_wheels",
     ),
+    # Reviewed synthetic developer-generator contracts on the candidate.
+    # Do not admit other tools/guide_routes sources or waive global FULL.
+    "tools/guide_routes/_engine/compiler-bilan-parcours.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/generer-guides-atlas.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/indexer-sorties-cartes.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/optimiser-actions-quetes.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/optimiser-ordre-quetes.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/optimiser-segments-cartes.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/optimiser.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/rush-rentable.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/verifier-bilan-parcours.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/verifier-passages-atlas-ensembles.py": ("tests.test_guide_routes_dev",),
 }
 
 

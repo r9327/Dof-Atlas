@@ -35,6 +35,8 @@ class Guide:
     validation_errors: tuple[str, ...] = ()
     search_text: str = ""
     raw: dict[str, object] = field(default_factory=dict)
+    # Pinned source identities only; None means no exact progress inventory.
+    source_step_ids: tuple[str, ...] | None = None
 
     @property
     def steps(self) -> tuple[GuideStep, ...]:

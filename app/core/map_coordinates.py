@@ -16,7 +16,6 @@ BRACKETED_POSITION_RE = re.compile(r"\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]")
 DOCUMENTARY_POSITION_RE = re.compile(r"\[\s*(-?\d+)\s*,\s*(-?\d+)\s*(!?)\s*\]")
 TRAVEL_URL_RE = re.compile(r"atlas-travel:(-?\d+),(-?\d+)")
 _PAIR_RE = re.compile(r"(-?\d+),(-?\d+)")
-_DIRECT_GUIDE_RE = re.compile(r"/travel (-?\d+),(-?\d+)")
 _TRAVEL_RE = re.compile(r"^/travel\s+(-?\d+)\s*,\s*(-?\d+)$", re.IGNORECASE)
 _ZAAP_COMMAND_RE = re.compile(r"^/zaap\s+(-?\d+)\s*,\s*(-?\d+)$", re.IGNORECASE)
 _GUIDE_SEQUENCE_RE = re.compile(
@@ -95,11 +94,6 @@ def travel_command_from_link(value: object, *, manual: bool = False) -> str | No
         match = TRAVEL_URL_RE.fullmatch(text)
     return travel_command_from_pair(*match.groups()) if match is not None else None
 
-
-def normalize_direct_guide_travel(value: object) -> str | None:
-    """Strict UI command: a source hint can never authorize a Zaap sequence."""
-    match = _DIRECT_GUIDE_RE.fullmatch(str(value or "").strip())
-    return travel_command_from_pair(*match.groups()) if match is not None else None
 
 
 def normalize_guide_travel_command(value: str) -> str | None:

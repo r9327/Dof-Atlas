@@ -9,13 +9,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from app.modules.encyclopedia.services.guide_ganymede_continuous_plan import (
-    _reviewed_start_travel,
     canonical_map_positions_from_doduda,
     project_ganymede_continuous_plan,
-)
-from app.modules.encyclopedia.services.adventure_route_engine import RouteAction, RouteLocation
-from app.modules.encyclopedia.services.guide_route_planner import (
-    GuideTravelPlan, TravelMode,
 )
 from tools.audit_ganymede_stage_needs import audit_stage_needs
 
@@ -56,8 +51,9 @@ class GanymedeContinuousPlanTests(unittest.TestCase):
                     sum(len(x["action_rows"]) for x in stages),
                     plan["source_action_count"],
                 )
+                self.assertNotIn("runtime_verified_travel_plans", plan)
                 self.assertTrue(all(
-                    x["verified_travel_plan"] is None
+                    "verified_travel_plan" not in x
                     and not x["automatic_completion_allowed"]
                     and len(x["pending_character_keys"]) == 1
                     and all(not a["canonical_objective_verified"]
@@ -73,78 +69,6 @@ class GanymedeContinuousPlanTests(unittest.TestCase):
                 actions_total += plan["source_action_count"]
         self.assertEqual(total, 1694)
         self.assertEqual(actions_total, 6166)
-
-    @staticmethod
-    def _canonical_quest_start(quest_id=835, x=5, y=-18, map_id=123):
-        return RouteAction(
-            f"quest:{quest_id}:start", quest_id, "Prendre la quête", "start",
-            location=RouteLocation(map_id=map_id, x=x, y=y),
-            activates_quest=True, requires_active_quest=False,
-        )
-
-    @staticmethod
-    def _signed_candidate_step():
-        return {
-            "source_action_candidates": [
-                {"kind": "quest_start", "quest_id": 835},
-            ],
-            "source_coordinates_mentioned": [[5, -18]],
-        }
-
-    def test_reviewed_canonical_start_can_produce_exact_direct_travel(self):
-        travel = _reviewed_start_travel(
-            self._signed_candidate_step(), self._canonical_quest_start(),
-            ["character:1", "character:2"], {123: (5, -18)},
-        )
-        self.assertEqual(travel.to_chat_command(), "/travel 5,-18")
-        self.assertEqual(travel.participant_keys, ("character:1", "character:2"))
-        self.assertIn("quest-start:835:map:123", travel.evidence)
-        self.assertEqual(travel.to_payload()["destination"]["map_id"], 123)
-
-    def test_reviewed_start_rejects_ambiguous_or_fabricated_coordinates(self):
-        step = self._signed_candidate_step()
-        action = self._canonical_quest_start()
-        variants = [
-            (step, self._canonical_quest_start(quest_id=836)),
-            (step, self._canonical_quest_start(x=6)),
-            (step, self._canonical_quest_start(map_id=0)),
-            (step, self._canonical_quest_start(x=-(2**31))),
-            (dict(step, source_coordinates_mentioned=[[5, -18], [6, -18]]), action),
-            (dict(step, source_action_candidates=[
-                {"kind": "quest_start", "quest_id": 835},
-                {"kind": "move", "label": "Another destination"},
-            ]), action),
-            (dict(step, source_action_candidates=[
-                {"kind": "quest_start", "quest_id": 835},
-                {"kind": "quest_start", "quest_id": 836},
-            ]), action),
-        ]
-        for source, candidate in variants:
-            with self.subTest(source=source, action=candidate), self.assertRaises(ValueError):
-                _reviewed_start_travel(
-                    source, candidate, ["character:1"], {123: (5, -18)},
-                )
-
-    def test_quest_start_needs_an_independent_canonical_map_record(self):
-        step = self._signed_candidate_step()
-        action = self._canonical_quest_start()
-        invalid = (
-            {}, {999: (5, -18)}, {123: (5, -19)},
-            {123: [5, -18]}, {123: (True, -18)},
-            {123: (-(2**31), -18)}, {123: ("5", -18)},
-        )
-        for positions in invalid:
-            with self.subTest(positions=positions), self.assertRaisesRegex(
-                ValueError, "Atlas map record"
-            ):
-                _reviewed_start_travel(step, action, ["character:1"], positions)
-
-    def test_real_source_binding_needs_explicit_map_registry(self):
-        action = self._canonical_quest_start()
-        with self.assertRaisesRegex(ValueError, "Atlas map records"):
-            self.build(reviewed_start_action_bindings={
-                "ganymede_2205_step_0001": action,
-            })
 
     def test_canonical_map_registry_uses_strict_doduda_id_and_coordinates(self):
         raw_maps = {
@@ -168,142 +92,6 @@ class GanymedeContinuousPlanTests(unittest.TestCase):
         for key in (0, -1, True, "123"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 canonical_map_positions_from_doduda(raw_maps, (key,))
-
-    def test_empty_or_nonstring_travel_evidence_is_not_a_verified_plan(self):
-        for evidence in ("", None, "   ", 123):
-            with self.subTest(evidence=evidence), self.assertRaisesRegex(
-                ValueError, "requires explicit evidence"
-            ):
-                GuideTravelPlan(
-                    TravelMode.DIRECT, RouteLocation(x=5, y=-18),
-                    ("character:1",), evidence=evidence,
-                )
-
-    def test_reviewed_bindings_refuse_reused_actions_and_empty_participants(self):
-        action = self._canonical_quest_start()
-        with self.assertRaisesRegex(ValueError, "multiple source steps"):
-            self.build(reviewed_start_action_bindings={
-                "ganymede_2205_step_0001": action,
-                "ganymede_2205_step_0002": action,
-            })
-        with self.assertRaisesRegex(ValueError, "explicit participants"):
-            self.build(characters=(), reviewed_start_action_bindings={
-                "ganymede_2205_step_0001": action,
-            })
-        with self.assertRaisesRegex(ValueError, "canonical RouteAction"):
-            self.build(reviewed_start_action_bindings={
-                "ganymede_2205_step_0001": {"action_id": "quest:835:start"},
-            })
-        with self.assertRaisesRegex(ValueError, "Verified travel"):
-            self.build(verified_stage_travel=42)
-
-    def test_reviewed_start_never_infers_from_real_unreviewed_cawotte_step(self):
-        # Stage 55 has an interaction and a quest start; the observed map
-        # alone cannot prove which action is the destination.
-        action = self._canonical_quest_start(quest_id=845, x=22, y=-10)
-        with self.assertRaisesRegex(ValueError, "ambiguous"):
-            self.build(
-                reviewed_start_action_bindings={
-                    "ganymede_2205_step_0055": action,
-                },
-                canonical_map_positions={123: (22, -10)},
-            )
-        with self.assertRaisesRegex(ValueError, "unknown signed step"):
-            self.build(reviewed_start_action_bindings={
-                "ganymede_999_step_0001": action,
-            })
-
-    def test_runtime_travel_overlay_is_step_and_character_scoped(self):
-        first_id = "ganymede_2205_step_0001"
-        travel = GuideTravelPlan(
-            TravelMode.DIRECT, RouteLocation(x=5, y=-18),
-            ("character:1",), evidence="atlas:validated-canonical-action:quest-835",
-        )
-        projected = self.build(verified_stage_travel={first_id: travel})
-        overlay = projected["runtime_verified_travel_plans"]
-        self.assertEqual(list(overlay), [first_id])
-        self.assertEqual(overlay[first_id]["atlas_guide_id"], "dofus_cawotte")
-        self.assertEqual(overlay[first_id]["source_step_id"], first_id)
-        self.assertEqual(
-            overlay[first_id]["source_payload_sha256"],
-            projected["source_payload_sha256"],
-        )
-        self.assertEqual(overlay[first_id]["participant_keys"], ["character:1"])
-        self.assertEqual(overlay[first_id]["destination"]["x"], 5)
-        self.assertEqual(overlay[first_id]["destination"]["y"], -18)
-        self.assertIs(projected["stages"][0]["verified_travel_plan"], overlay[first_id])
-        self.assertIsNone(projected["stages"][1]["verified_travel_plan"])
-        self.assertFalse(projected["auto_completion_allowed"])
-
-    def test_runtime_travel_rejects_foreign_steps_and_unscoped_plans(self):
-        direct = GuideTravelPlan(
-            TravelMode.DIRECT, RouteLocation(x=1, y=2), ("character:1",),
-            evidence="atlas:validated-canonical-action",
-        )
-        unproven = GuideTravelPlan(
-            TravelMode.DIRECT, RouteLocation(x=1, y=2), ("character:1",),
-        )
-        wrong_member = GuideTravelPlan(
-            TravelMode.DIRECT, RouteLocation(x=1, y=2), ("character:2",),
-            evidence="atlas:validated-canonical-action",
-        )
-        first = "ganymede_2205_step_0001"
-        for plan in (
-            {"ganymede_999_step_0001": direct},
-            {first: unproven},
-            {first: wrong_member},
-            {first: {"mode": "direct", "destination": {"x": 1, "y": 2}}},
-        ):
-            with self.subTest(plan=plan), self.assertRaises(ValueError):
-                self.build(verified_stage_travel=plan)
-        with self.assertRaises(ValueError):
-            self.build(characters=(), verified_stage_travel={first: direct})
-
-    def test_completed_character_disables_stale_whole_team_travel_plan(self):
-        first_id = "ganymede_2205_step_0001"
-        team = ("character:1", "character:2")
-        travel = GuideTravelPlan(
-            TravelMode.DIRECT, RouteLocation(x=5, y=-18),
-            team, evidence="atlas:validated-canonical-action",
-        )
-        baseline = self.build(characters=team, verified_stage_travel={first_id: travel})
-        self.assertIn(first_id, baseline["runtime_verified_travel_plans"])
-        partly_done = self.build(
-            characters=team,
-            verified_stage_travel={first_id: travel},
-            completed_source_steps={"character:1": {first_id}},
-        )
-        self.assertNotIn(first_id, partly_done["runtime_verified_travel_plans"])
-        self.assertIsNone(partly_done["stages"][0]["verified_travel_plan"])
-        self.assertEqual(partly_done["stages"][0]["pending_character_keys"],
-                         ["character:2"])
-        all_done = self.build(
-            characters=team,
-            verified_stage_travel={first_id: travel},
-            completed_source_steps={
-                "character:1": {first_id}, "character:2": {first_id},
-            },
-        )
-        self.assertNotIn(first_id, all_done["runtime_verified_travel_plans"])
-        self.assertFalse(all_done["auto_completion_allowed"])
-
-    def test_runtime_zaap_overlay_preserves_two_command_contract(self):
-        step_id = "ganymede_2205_step_0001"
-        travel = GuideTravelPlan(
-            TravelMode.ZAAP_THEN_TRAVEL,
-            RouteLocation(x=5, y=-18), ("character:1",),
-            world="Monde des Douze",
-            zaap=RouteLocation(x=-32, y=-56),
-            evidence="atlas:verified-zaap-route",
-        )
-        overlay = self.build(verified_stage_travel={step_id: travel})[
-            "runtime_verified_travel_plans"
-        ][step_id]
-        self.assertEqual(overlay["mode"], "zaap_then_travel")
-        self.assertEqual(overlay["zaap"]["x"], -32)
-        self.assertEqual(overlay["zaap"]["y"], -56)
-        self.assertEqual(overlay["world"], "Monde des Douze")
-        self.assertEqual(overlay["participant_keys"], ["character:1"])
 
     def test_actual_stage_uses_first_unfinished_for_selected_characters(self):
         baseline = self.build()
@@ -334,7 +122,7 @@ class GanymedeContinuousPlanTests(unittest.TestCase):
         self.assertTrue(both["stages"][0]["all_selected_participants_completed"])
         self.assertEqual(both["stages"][0]["pending_character_keys"], [])
 
-    def test_zero_and_five_participants_do_not_invent_progress_or_travel(self):
+    def test_zero_and_five_participants_do_not_invent_progress(self):
         empty = self.build(characters=())
         self.assertEqual(empty["actual_step_id"], None)
         self.assertTrue(all(not s["all_selected_participants_completed"]

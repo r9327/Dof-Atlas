@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStyledItemDelegate,
     QSizePolicy,
+    QSlider,
     QSpinBox,
     QToolButton,
     QVBoxLayout,
@@ -844,7 +845,7 @@ class AtlasGuideProgressDonut(QWidget):
 
 
 class AtlasGuideParticipantPortrait(QToolButton):
-    """Real class portrait button with a compact individual progress ring."""
+    """Portrait de personnage, progression globale et état de la fiche affichée."""
 
     def __init__(
         self,
@@ -858,12 +859,34 @@ class AtlasGuideParticipantPortrait(QToolButton):
         self.progress = None if progress is None else max(0, min(100, int(progress)))
         self.progress_checked = 0
         self.progress_total = 0
+        self._step_completed = False
+        self._participant_tooltip = ""
         box = UNITY_CONTROL_SIZES_PX["guide_portrait_button"]
         configure_unity_tool_button(
             self, object_name="GuideParticipantPortrait", box=(box, box),
             icon_size=UNITY_CONTROL_SIZES_PX["guide_portrait_icon"], pointing=True,
         )
         self.setCheckable(True)
+
+    @property
+    def step_completed(self) -> bool:
+        return self._step_completed
+
+    def set_step_completed(self, completed: bool) -> None:
+        if completed != self._step_completed:
+            self._step_completed = completed
+            self._sync_step_description()
+            self.update()
+
+    def set_participant_tooltip(self, tooltip: str) -> None:
+        if tooltip != self._participant_tooltip:
+            self._participant_tooltip = tooltip
+            self._sync_step_description()
+
+    def _sync_step_description(self) -> None:
+        status = "Étape affichée validée" if self._step_completed else ""
+        self.setAccessibleDescription(status)
+        self.setToolTip(" · ".join(filter(None, (self._participant_tooltip, status))))
 
     def set_percent(self, progress: int | None) -> None:
         normalized = None if progress is None else max(0, min(100, int(progress)))
@@ -899,6 +922,17 @@ class AtlasGuideParticipantPortrait(QToolButton):
                 90 * 16,
                 -round(360 * 16 * self.progress / 100),
             )
+        if self._step_completed:
+            # Keep the badge inside the button, in the lower-right portrait corner.
+            painter.translate(self.width() - 13, self.height() - 13)
+            painter.setBrush(QColor(PALETTE["GUIDE_MANUAL_NAV_SURFACE"]))
+            painter.setPen(QPen(QColor(PALETTE["GUIDE_TOGGLE_BORDER"]), 1))
+            painter.drawEllipse(QRectF(0, 0, 11, 11))
+            pen = QPen(QColor(PALETTE["GREEN"]), 1.5)
+            pen.setCapStyle(Qt.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(2.7, 5.7), QPointF(4.7, 7.5))
+            painter.drawLine(QPointF(4.7, 7.5), QPointF(8.3, 3.6))
 
 
 def _paint_disabled_tool_icon(button: QToolButton, *, smooth: bool = False) -> None:
@@ -1320,9 +1354,10 @@ class AtlasGuideReadingHeader(QFrame):
         return True
 
     def set_optional_sections(
-        self, sections: list[tuple[str, str, list[QWidget]]], *, preserve_open: bool = False,
+        self, sections: list[tuple[str, str, list[QWidget] | Callable[[], list[QWidget]]]],
+        *, preserve_open: bool = False,
     ) -> None:
-        """Shared independent header drawers. Empty content owns no command."""
+        """Shared header drawers; known nonempty providers hydrate only on first open."""
         opened = {
             name for name, button in self.optional_section_buttons.items()
             if preserve_open and button.isChecked()
@@ -1355,8 +1390,10 @@ class AtlasGuideReadingHeader(QFrame):
             body = QVBoxLayout(content)
             body.setContentsMargins(0, 0, 0, 0)
             body.setSpacing(UNITY_LAYOUT_SIZES_PX["guide_metric_row_spacing"])
-            for row in rows:
-                body.addWidget(row)
+            pending = [rows] if callable(rows) else []
+            if not pending:
+                for row in rows:
+                    body.addWidget(row)
             panel.setWidget(content)
             panel.setFixedHeight(min(
                 UNITY_GUIDE_READING_METRICS_PX["normal_drawer_max_height"],
@@ -1364,7 +1401,18 @@ class AtlasGuideReadingHeader(QFrame):
             ))
             drawers.addWidget(panel, 1, Qt.AlignTop)
 
-            def sync(checked: bool, control=button, drawer=panel, label=name) -> None:
+            def sync(checked: bool, control=button, drawer=panel, label=name,
+                     providers=pending, layout=body) -> None:
+                if checked and providers:
+                    # Each drawer captures its own one-shot provider. Empty
+                    # collapsed panels do not allocate rows or render text.
+                    provider = providers.pop()
+                    for row in provider():
+                        layout.addWidget(row)
+                    drawer.setFixedHeight(min(
+                        UNITY_GUIDE_READING_METRICS_PX["normal_drawer_max_height"],
+                        max(UNITY_SIZES_PX["control_compact"], layout.sizeHint().height()),
+                    ))
                 control.setIcon(atlas_guide_arrow_icon("up" if checked else "down"))
                 control.setToolTip(("Masquer " if checked else "Afficher ") + label)
                 drawer.setVisible(checked)
@@ -1818,10 +1866,13 @@ def exec_transient_dialog(dialog: QDialog) -> int:
 
 
 class AtlasImagePopup(QDialog):
-    """Shared nonmodal image zoom for all document/Guide previews."""
+    """Shared image popup, with optional scrollable original-pixel zoom."""
 
-    def __init__(self, source: QPixmap, parent: QWidget, *, title: str = "") -> None:
-        super().__init__(parent, Qt.Popup)
+    def __init__(
+        self, source: QPixmap, parent: QWidget, *, title: str = "",
+        interactive_zoom: bool = False,
+    ) -> None:
+        super().__init__(parent, Qt.Dialog if interactive_zoom else Qt.Popup)
         self.setObjectName("AtlasDialog")
         self.setWindowTitle(title or "Image de solution")
         metrics = UNITY_GUIDE_READING_METRICS_PX
@@ -1850,9 +1901,37 @@ class AtlasImagePopup(QDialog):
             max(1, max_height - inset),
             Qt.KeepAspectRatio,
         )
-        image.setPixmap(source.scaled(target, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        root.addWidget(image)
-        self.resize(target.width() + margin * 2, target.height() + margin * 2)
+        if interactive_zoom:
+            scroll = QScrollArea(self)
+            scroll.setWidgetResizable(False)
+            scroll.setWidget(image)
+            root.addWidget(scroll, 1)
+            zoom = QSlider(Qt.Horizontal, self)
+            zoom.setObjectName("GuideSourceImageZoomSlider")
+            zoom.setRange(25, 300)
+            zoom.setSingleStep(10)
+            zoom.setPageStep(25)
+            zoom.setValue(100)
+            zoom.setAccessibleName("Zoom de l'illustration")
+            zoom.setToolTip("Zoom de 25 % à 300 %")
+
+            def draw(percent: int) -> None:
+                size = QSize(
+                    max(1, source.width() * percent // 100),
+                    max(1, source.height() * percent // 100),
+                )
+                pixmap = source.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                image.setPixmap(pixmap)
+                image.resize(pixmap.size())
+
+            zoom.valueChanged.connect(draw)
+            draw(100)
+            root.addWidget(zoom)
+            self.resize(max_width, max_height)
+        else:
+            image.setPixmap(source.scaled(target, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            root.addWidget(image)
+            self.resize(target.width() + margin * 2, target.height() + margin * 2)
         center = parent.mapToGlobal(parent.rect().center())
         x = center.x() - self.width() // 2
         y = center.y() - self.height() // 2

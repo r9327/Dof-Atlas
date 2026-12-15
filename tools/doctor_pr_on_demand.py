@@ -19,8 +19,10 @@ from typing import Any, Callable
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 COMMENT = re.compile(r"/atlas (doctor|graphify|tools|audit|ponytail|oss|bench (?:quick|runtime|memory|preload|8|full))(?: ([0-9a-fA-F]{40}))?\Z")
+PLAN_COMMENT = re.compile(r"/atlas doctor-plan ([0-9a-fA-F]{40}) (.+)\Z")
+PLAN_PATH = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]{0,199}\Z")
 LOT_COMMENT = re.compile(r"/atlas doctor-lot ([0-9a-fA-F]{40}) ([0-9a-fA-F]{40})\Z")
-MODES = frozenset({"doctor", "doctor-lot", "graphify", "tools", "audit", "ponytail", "oss",
+MODES = frozenset({"doctor", "doctor-lot", "doctor-plan", "graphify", "tools", "audit", "ponytail", "oss",
                    "bench-quick", "bench-runtime", "bench-memory",
                    "bench-preload", "bench-8", "bench-full"})
 TRUSTED_ROLES = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -28,6 +30,33 @@ TRUSTED_ROLES = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 
 class RequestRejected(ValueError):
     """An untrusted, stale or malformed on-demand request."""
+
+
+def plan_parameters(event_name: str, event: dict[str, Any]) -> tuple[list[str], bool]:
+    """Accept bounded literal repository paths, never arbitrary CLI options."""
+    if event_name == "issue_comment":
+        body = str((event.get("comment") or {}).get("body", "")).strip()
+        match = PLAN_COMMENT.fullmatch(body)
+        if not match:
+            return [], False
+        paths = match.group(2).split()
+        structural = bool(paths and paths[0] == "--structural")
+        if structural:
+            paths = paths[1:]
+    else:
+        inputs = event.get("inputs") or {}
+        paths = str(inputs.get("plan_paths") or "").split()
+        flag = inputs.get("plan_structural", False)
+        if flag not in (True, False, "true", "false", ""):
+            raise RequestRejected("Invalid plan structural flag")
+        structural = flag is True or flag == "true"
+    if not 1 <= len(paths) <= 16 or len(set(paths)) != len(paths):
+        raise RequestRejected("Plan requires 1–16 distinct repository-relative paths")
+    if any(not PLAN_PATH.fullmatch(path)
+           or any(part in {"", ".", ".."} for part in path.split("/"))
+           for path in paths):
+        raise RequestRejected("Invalid literal plan path")
+    return paths, structural
 
 
 def parse_request(event_name: str, event: dict[str, Any]) -> tuple[int, str, str]:
@@ -41,13 +70,17 @@ def parse_request(event_name: str, event: dict[str, Any]) -> tuple[int, str, str
             raise RequestRejected("Only repository collaborators can request diagnostics")
         body = str(comment.get("body", "")).strip()
         lot = LOT_COMMENT.fullmatch(body)
-        match = COMMENT.fullmatch(body) if lot is None else None
-        if not lot and not match:
+        plan = PLAN_COMMENT.fullmatch(body) if lot is None else None
+        match = COMMENT.fullmatch(body) if lot is None and plan is None else None
+        if not lot and not plan and not match:
             raise RequestRejected("Unknown /atlas command or invalid 40-hex SHA")
         number = issue.get("number")
         if lot is not None:
             mode = "doctor-lot"
             lot_base, expected = lot.group(1).lower(), lot.group(2).lower()
+        elif plan is not None:
+            mode = "doctor-plan"
+            expected = plan.group(1).lower()
         else:
             mode = match.group(1).replace("bench ", "bench-")
             expected = (match.group(2) or "").lower()
@@ -76,6 +109,14 @@ def parse_request(event_name: str, event: dict[str, Any]) -> tuple[int, str, str
             raise RequestRejected("Development lot cannot be empty")
     elif lot_base:
         raise RequestRejected("Lot base is allowed only for doctor-lot")
+    if mode == "doctor-plan":
+        if not expected:
+            raise RequestRejected("Plan requires exact HEAD SHA")
+        plan_parameters(event_name, event)
+    elif event_name == "workflow_dispatch":
+        inputs = event.get("inputs") or {}
+        if inputs.get("plan_paths") or inputs.get("plan_structural") not in (None, False, "false", ""):
+            raise RequestRejected("Plan parameters are allowed only for doctor-plan")
     return number, mode, expected
 
 
@@ -95,6 +136,7 @@ def resolve(
             lot_base = LOT_COMMENT.fullmatch(body).group(1).lower()
         else:
             lot_base = str((event.get("inputs") or {}).get("lot_base_sha")).strip().lower()
+    plan_paths, plan_structural = plan_parameters(event_name, event) if mode == "doctor-plan" else ([], False)
     pr = fetch_pr(number)
     if pr.get("state") != "open":
         raise RequestRejected("The PR must be open (Draft is accepted)")
@@ -118,6 +160,8 @@ def resolve(
         "candidate_sha": head_sha,
         "base_sha": base_sha,
         "lot_base_sha": lot_base,
+        "plan_paths": plan_paths,
+        "plan_structural": plan_structural,
         "draft": bool(pr.get("draft")),
         "request_event": event_name,
         "certified": False,
@@ -166,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
                 ("lot_base_sha", "lot_base_sha"),
             ):
                 stream.write(f"{name}={report[key]}\n")
+            stream.write("plan_paths_json=" + json.dumps(report["plan_paths"], separators=(",", ":")) + "\n")
+            stream.write("plan_structural=" + json.dumps(report["plan_structural"]) + "\n")
         print(f"PR #{report['pr_number']} {report['mode']} on {report['candidate_sha']}")
         return 0
     except (RequestRejected, KeyError, OSError, ValueError, urllib.error.URLError) as exc:

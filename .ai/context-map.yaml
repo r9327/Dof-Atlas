@@ -2,6 +2,8 @@ schema_version: 2
 
 rule_defaults:
   - AGENTS.md
+  - AI_ENTRYPOINT.md
+  - docs/AI_AGENT_RULES.md
   - DEVELOPMENT_GUARDRAILS.md
   - ZERO_TRUST_RULES.md
 
@@ -157,6 +159,7 @@ scopes:
       - tests.test_guide_ultime_manual_prerequisites
       - tests.test_guide_ultime_final_coverage_catalog
       - tests.test_guide_ultime_manual_ui_navigation
+      - tests.test_guide_routes_dev
 
   encyclopedia_bestiary:
     kind: feature
@@ -319,6 +322,7 @@ scopes:
       - tools/atlas_integrity.py
       - tools/atlas_integrity_policy.json
       - tools/atlas_doctor.py
+      - tools/doctor_dev_lot.py
       - tools/graphify.py
     test_entries:
       - tests.test_agent_tool
@@ -342,5 +346,7 @@ scopes:
       - tests.test_phase_certification_guardrails
       - tests.test_atlas_doctor
       - tests.test_atlas_doctor_agent_protocol
+      - tests.test_doctor_pr_on_demand
+      - tests.test_doctor_dev_lot
       - tests.test_atlas_doctor_graphify
       - tests.test_ai_workflow_skills

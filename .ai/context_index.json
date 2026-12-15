@@ -2,7 +2,7 @@
   "entries": {
     ".agents": {
       "mode": "040000",
-      "sha": "e20c3281fb8199fc820a45b600831819ed7fa324",
+      "sha": "a613e6371a592c4692e4c9beeb865f12cd1f2552",
       "type": "tree"
     },
     ".codex": {
@@ -12,7 +12,7 @@
     },
     ".cursor": {
       "mode": "040000",
-      "sha": "162101ed7fb7f31a0cf44aa07df7d9d36a4adb86",
+      "sha": "bf8b4dd9e30ccdb29e53510ea8f1be09f3ff49cc",
       "type": "tree"
     },
     ".gitattributes": {
@@ -27,7 +27,7 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "315e53447459015f7d7e7a8d2d2450418c08fc8f",
+      "sha": "8f53c30441f8f96e503bb7bb541a43d2815534df",
       "type": "tree"
     },
     ".gitignore": {
@@ -42,27 +42,27 @@
     },
     "AGENTS.md": {
       "mode": "100644",
-      "sha": "3526281b25ee15e556df9f186ad612795a2ccf17",
+      "sha": "0016143995bd3eb3fc8a15badf58e030d1c26a75",
       "type": "blob"
     },
     "AI_CONTEXT.md": {
       "mode": "100644",
-      "sha": "957e8fbb658d331f0fc1604c49771a2ea75a66d6",
+      "sha": "ca3a6e8d8cbeaa176ed75d2efcbed48876b4614b",
       "type": "blob"
     },
     "AI_ENTRYPOINT.md": {
       "mode": "100644",
-      "sha": "b697fab431c7edc861c859fd4580cd72c2ab0268",
+      "sha": "21faf2e0547ac60918ec620b9232df722a2eb874",
       "type": "blob"
     },
     "CLAUDE.md": {
       "mode": "100644",
-      "sha": "81c0b216ee5c04a818c6037ffcbf515d2da256d3",
+      "sha": "ebfbbb859582710bfa1329c46dc013ac5c6c5549",
       "type": "blob"
     },
     "DEVELOPMENT_GUARDRAILS.md": {
       "mode": "100644",
-      "sha": "39c4bdfaee0d29728e2abfc1069a0426a42ff73f",
+      "sha": "78d85efafc523266d695d95dba6f08bf65c05b3c",
       "type": "blob"
     },
     "DOCTOR_ADAPTIVE_CERTIFICATION.md": {
@@ -107,7 +107,7 @@
     },
     "ROAD_IA.md": {
       "mode": "100644",
-      "sha": "7bec21d161e3680967f120d3a17313ed4f7d5a71",
+      "sha": "bb4c9c33be5883ee632ac7068c8f7b80525ce5ef",
       "type": "blob"
     },
     "ZERO_TRUST_RULES.md": {
@@ -117,7 +117,7 @@
     },
     "app": {
       "mode": "040000",
-      "sha": "95fd0eee499f02873db62a64abae294d5db9dc19",
+      "sha": "b15968d24fc62fecc51c62cb43a56462379edd08",
       "type": "tree"
     },
     "data": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "ec3dff5db309999551d71bab245306f9c596c86e",
+      "sha": "0b7d05964cc19ba358343264d24e38197f5c6ae0",
       "type": "tree"
     },
     "launch.py": {
@@ -142,7 +142,7 @@
     },
     "main.py": {
       "mode": "100644",
-      "sha": "0ee7e35cf3bd6576b8f4472a351b5494d0932b26",
+      "sha": "0c42274fb83781cba9acb09fe18017c0962a92d6",
       "type": "blob"
     },
     "requirements-pyside.txt": {
@@ -162,12 +162,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "10f5aff45b0d2929f4bd0d357e9e367a6175c846",
+      "sha": "39e3a0d013d8235d71559d9aab1f6fd3973c893f",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "fe2f6270abfe2394757329246015a15163525a6d",
+      "sha": "af97bb0d32f64bdcf31ec57393c15e1a245a560f",
       "type": "tree"
     }
   },

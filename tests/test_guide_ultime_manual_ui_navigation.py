@@ -7,16 +7,22 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QFrame,
+    QGridLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QSizePolicy,
     QToolButton,
     QProgressBar,
 )
+
+from shiboken6 import isValid
+from tests.helpers import drain_qt_deferred_deletes
 
 from app.modules.encyclopedia.views.guide_ultime_manual_view import (
     GuideUltimeManualCard,
@@ -26,6 +32,21 @@ from app.modules.encyclopedia.views.shared_manual_guide_view import (
     SharedGuideManualCard,
     SharedGuideManualView,
 )
+
+
+class GuideUltimeManualProgressIdentityTests(unittest.TestCase):
+    def test_manual_runtime_has_the_existing_canonical_preparation_key(self):
+        from app.modules.encyclopedia.services.guide_ultime_generated_service import (
+            GUIDE_ULTIME_PROGRESS_ID,
+        )
+        from app.modules.encyclopedia.services.guide_ultime_manual_runtime_service import (
+            GuideUltimeManualRuntimeService,
+        )
+
+        self.assertEqual(
+            GuideUltimeManualRuntimeService.progress_id,
+            GUIDE_ULTIME_PROGRESS_ID,
+        )
 
 
 class _FakeManualUiService:
@@ -172,9 +193,6 @@ class _FakeParticipantService:
     def selected_keys(self):
         return tuple(self.selected)
 
-    def available_travel_characters(self):
-        return self.available_characters()
-
     def save_selected_keys(self, values):
         self.selected = list(values)
         return tuple(self.selected)
@@ -185,12 +203,23 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
 
+    def setUp(self) -> None:
+        self.addCleanup(drain_qt_deferred_deletes)
+
+    @staticmethod
+    def _dispose_view(view: SharedGuideManualView) -> None:
+        if isValid(view):
+            view.close()
+            view.deleteLater()
+            QCoreApplication.sendPostedEvents(view, QEvent.DeferredDelete)
+
     def _view(self) -> tuple[_FakeManualUiService, SharedGuideManualView]:
         service = _FakeManualUiService()
         view = SharedGuideManualView(
             service, character_key="character:1", participant_service=_FakeParticipantService(),
         )
         view.resize(560, 320)
+        self.addCleanup(self._dispose_view, view)
         view.show()
         QApplication.processEvents()
         return service, view
@@ -252,7 +281,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
                 UNITY_LAYOUT_SIZES_PX["guide_header_outer_spacing"],
             )
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_progress_header_is_compact_and_page_is_in_bottom_navigation(self) -> None:
         _service, view = self._view()
@@ -272,7 +301,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertIsNone(view.findChild(QLabel, "GuideSheetMeta"))
             self.assertEqual(view.nav_page_label.text(), "1/2")
         finally:
-            view.close()
+            self._dispose_view(view)
 
 
     def test_shared_guide_navigation_uses_universal_atlas_buttons(self) -> None:
@@ -305,12 +334,12 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.prev_button.text(), "Précédent")
             self.assertEqual(view.next_button.text(), "Suivant")
         finally:
-            view.close()
+            self._dispose_view(view)
 
 
     def test_participant_portrait_sizes_are_shared_with_dev_ui(self) -> None:
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
-        from app.modules.encyclopedia.views.shared_manual_guide_view import _ParticipantPortraitButton
+        from app.ui.components import AtlasGuideParticipantPortrait as _ParticipantPortraitButton
 
         portrait = _ParticipantPortraitButton("character:demo", progress=25)
         try:
@@ -350,7 +379,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
                             )
             self.assertEqual(view.preparation_filter.currentText(), "Tout")
         finally:
-            view.close()
+            self._dispose_view(view)
 
 
     def test_narrow_layout_preserves_named_actions(self) -> None:
@@ -383,7 +412,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             )
             self.assertEqual(view._metric_caption_labels["Préparation"].text(), "Préparation")
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_obsolete_route_lock_is_removed_but_page_navigation_still_works(self) -> None:
         _service, view = self._view()
@@ -394,8 +423,9 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.view_index, 1)
             view.navigate_relative(-1)
             self.assertEqual(view.view_index, 0)
+            self.assertEqual(view.page_jump.value(), 1)
         finally:
-            view.close()
+            self._dispose_view(view)
 
 
     def test_manual_ui_omits_obsolete_success_destination_and_breadcrumb_blocks(self) -> None:
@@ -409,7 +439,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.guide_button.accessibleName(), "Fiche actuelle ou catalogue des guides")
             self.assertEqual(view.guide_title_label.text(), "Guide Succès")
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_first_sheet_starts_with_a_clear_legend(self) -> None:
         _service, view = self._view()
@@ -427,17 +457,15 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             current_sheet = view.cards_layout.itemAt(0).widget()
             self.assertIsNone(current_sheet.findChild(QFrame, "GuideManualLegendCard"))
         finally:
-            view.close()
+            self._dispose_view(view)
 
-    def test_participants_are_persistent_and_coordinate_launches_once(self) -> None:
+    def test_participants_are_persistent_and_coordinate_only_copies(self) -> None:
         service = _FakeManualUiService()
         participants = _FakeParticipantService()
-        calls: list[tuple[str, tuple[str, ...]]] = []
         view = SharedGuideManualView(
             service,
             character_key="character:1",
             participant_service=participants,
-            travel_callback=lambda command, keys: calls.append((command, keys)),
         )
         try:
             self.assertEqual(view.participants_button.text(), "")
@@ -458,42 +486,20 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             )
 
             current_sheet = view.cards_layout.itemAt(0).widget()
+            QApplication.clipboard().setText("before")
             current_sheet._copy_link_target("travel-copy:1,-1")
-            self.assertEqual(
-                calls,
-                [("/travel 1,-1", ("character:1",))],
-            )
+            self.assertEqual(QApplication.clipboard().text(), "/travel 1,-1")
+            portraits[1].click()
+            self.assertEqual(participants.selected_keys(), ("character:1",))
+            current_sheet = view.cards_layout.itemAt(0).widget()
+            QApplication.clipboard().setText("before")
+            current_sheet._copy_link_target("travel-copy:1,-1")
+            self.assertEqual(QApplication.clipboard().text(), "/travel 1,-1")
             legend = current_sheet.findChild(QFrame, "GuideManualLegendCard")
             texts = [label.text() for label in legend.findChildren(QLabel)]
-            self.assertTrue(any("participants sélectionnés" in text for text in texts))
+            self.assertTrue(any("copie /travel x,y" in text for text in texts))
         finally:
-            view.close()
-
-    def test_travel_refuses_unverified_offline_or_empty_recipients(self) -> None:
-        service = _FakeManualUiService()
-        participants = _FakeParticipantService()
-        sends: list[tuple[str, tuple[str, ...]]] = []
-        view = SharedGuideManualView(
-            service,
-            character_key="character:1",
-            participant_service=participants,
-            travel_callback=lambda command, keys: sends.append((command, keys)),
-        )
-        try:
-            participants.selected = ["character:2", "character:999"]
-            self.assertFalse(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(sends, [])
-            self.assertEqual(QApplication.clipboard().text(), "/travel 4,-8")
-
-            participants.selected = ["character:1", "character:2", "character:999"]
-            self.assertTrue(view._launch_travel_command("/travel 4,-8"))
-            self.assertEqual(sends, [("/travel 4,-8", ("character:1",))])
-
-            self.assertFalse(view._launch_travel_command("/zaap 4,-8"))
-            self.assertEqual(sends, [("/travel 4,-8", ("character:1",))])
-            self.assertEqual(QApplication.clipboard().text(), "/zaap 4,-8")
-        finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_global_and_preparation_drawers_remain_open_during_page_navigation(self) -> None:
         service, view = self._view()
@@ -526,7 +532,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.view_index, 0)
             self.assertTrue(view.preparation_panel.isVisible())
         finally:
-            view.close()
+            self._dispose_view(view)
 
 
     def test_previous_next_and_validation_share_the_bottom_navigation_row(self) -> None:
@@ -542,7 +548,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertIs(view.prev_button.parentWidget(), nav)
             self.assertIs(view.next_button.parentWidget(), nav)
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_quest_combat_names_quantities_and_shared_check_state_are_rendered(self) -> None:
         service = _FakeManualUiService()
@@ -581,6 +587,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             card.page_check.deleteLater()
             card.close()
+            card.deleteLater()
 
     def test_inline_quest_overlay_is_deduplicated_per_quest_and_sheet(self) -> None:
         service = _FakeManualUiService()
@@ -601,6 +608,191 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             card.page_check.deleteLater()
             card.close()
+            card.deleteLater()
+
+    def test_source_quest_link_is_unique_even_when_multiple_actions_reference_it(self) -> None:
+        service = _FakeManualUiService()
+        service.quest_provider = _FakeQuestProvider()
+        card_data = dict(service.cards[0])
+        card_data.update({
+            "manual_source": True,
+            "source_step_id": "SOURCE-STEP-1",
+            "manual_stage_id": "SOURCE-DEDUPE",
+            "manual_quest_ids": [42],
+            "manual_runtime_metadata": {
+                "source_step": {
+                    "actions": [
+                        {"quest_ids": [42]},
+                        {"quest_ids": [42]},
+                    ],
+                },
+            },
+            "manual_sections": {
+                "now": [
+                    {
+                        "kind": "action", "position": "[1,2]",
+                        "text": "Première action.",
+                        "source_action": {"quest_ids": [42]},
+                    },
+                    {
+                        "kind": "action", "position": "[2,2]",
+                        "text": "Deuxième action.",
+                        "source_action": {"quest_ids": [42]},
+                    },
+                ],
+            },
+        })
+        card = SharedGuideManualCard(service, "character:1", card_data, 0)
+        try:
+            buttons = card.findChildren(QToolButton, "GuideManualQuestInlineButton")
+            self.assertEqual(len(buttons), 1)
+            self.assertEqual(buttons[0].toolTip(), "Combat test")
+            # Both source actions retain their informative hover tooltip;
+            # neither adds a duplicate navigation target.
+            quest_tooltips = [
+                label for label in card.findChildren(QLabel)
+                if label.toolTip() == "Quête : Combat test"
+            ]
+            self.assertEqual(len(quest_tooltips), 2)
+        finally:
+            card.page_check.deleteLater()
+            card.close()
+            card.deleteLater()
+
+    def test_typed_bestiary_links_use_names_without_extra_buttons(self) -> None:
+        service = _FakeManualUiService()
+        card_data = dict(service.cards[0])
+        card_data.update({
+            "manual_source": True,
+            "source_step_id": "SOURCE-BESTIARY",
+            "manual_stage_id": "SOURCE-BESTIARY",
+            "manual_quest_ids": [],
+            "manual_sections": {
+                "now": [
+                    {
+                        "kind": "combat",
+                        "position": "",
+                        "text": "Affronter Bouftou et Boss test.",
+                        "source_action": {
+                            "monsters": [
+                                {"name": "Bouftou", "quantity": 2, "monster_id": 123},
+                                {"name": "Boss test", "quantity": 1, "boss_id": 456},
+                            ],
+                        },
+                    },
+                    {
+                        "kind": "combat",
+                        "position": "",
+                        "text": "Affronter Monstre inconnu.",
+                        "source_action": {
+                            "monsters": [{"name": "Monstre inconnu", "quantity": 1}],
+                        },
+                    },
+                ],
+            },
+        })
+        card = SharedGuideManualCard(service, "character:1", card_data, 0)
+        try:
+            labels = card.findChildren(QLabel, "GuideManualCombatInlineText")
+            linked = [label for label in labels if "atlas-entity:" in label.text()]
+            self.assertEqual(len(linked), 1)
+            self.assertIn('href="atlas-entity:monster:123"', linked[0].text())
+            self.assertIn('href="atlas-entity:boss:456"', linked[0].text())
+            self.assertNotIn("atlas-entity:", labels[1].text())
+            self.assertFalse(card.findChildren(QToolButton, "GuideManualQuestInlineButton"))
+            requested: list[tuple[str, int]] = []
+            card.entityRequested.connect(lambda kind, game_id: requested.append((kind, game_id)))
+            linked[0].linkActivated.emit("atlas-entity:monster:123")
+            linked[0].linkActivated.emit("atlas-entity:boss:456")
+            self.assertEqual(requested, [("monster", 123), ("boss", 456)])
+            linked[0].linkActivated.emit("atlas-entity:monster:0")
+            self.assertEqual(len(requested), 2)
+        finally:
+            card.page_check.deleteLater()
+            card.close()
+            card.deleteLater()
+
+    def test_source_equipment_color_preserves_item_copy_action(self) -> None:
+        from app.ui.theme import GUIDE_ENTITY_LINK_COLORS
+
+        service = _FakeManualUiService()
+        card_data = dict(service.cards[0])
+        card_data.update({
+            "manual_source": True,
+            "source_step_id": "SOURCE-EQUIPMENT",
+            "manual_stage_id": "SOURCE-EQUIPMENT",
+            "manual_resource_names": ["Bottes", "Ortie"],
+            "manual_sections": {
+                "now": [{
+                    "kind": "action", "position": "",
+                    "text": "Prendre Bottes et Ortie.",
+                    "source_action": {
+                        "items": [
+                            {"name": "Bottes", "quantity": 1,
+                             "item_id": 234, "item_type": "equipment"},
+                            {"name": "Ortie", "quantity": 1,
+                             "item_id": 235, "item_type": "resource"},
+                        ],
+                    },
+                }],
+            },
+        })
+        card = SharedGuideManualCard(service, "character:1", card_data, 0)
+        try:
+            labels = [
+                label for label in card.findChildren(QLabel)
+                if 'href="item-copy:Bottes"' in label.text()
+                and label.objectName() != "GuideManualSourceActionDetail"
+            ]
+            self.assertEqual(len(labels), 1)
+            markup = labels[0].text()
+            details = card.findChildren(QLabel, "GuideManualSourceActionDetail")
+            self.assertEqual(len(details), 1)
+            self.assertIn(f'color:{GUIDE_ENTITY_LINK_COLORS["equipment"]}', details[0].text())
+            self.assertIn(f'color:{GUIDE_ENTITY_LINK_COLORS["equipment"]}', markup)
+            self.assertIn(f'color:{GUIDE_ENTITY_LINK_COLORS["item"]}', markup)
+            QApplication.clipboard().setText("before")
+            labels[0].linkActivated.emit("item-copy:Bottes")
+            self.assertEqual(QApplication.clipboard().text(), "Bottes")
+        finally:
+            card.page_check.deleteLater()
+            card.close()
+            card.deleteLater()
+
+    def test_inline_entity_colors_are_distinct_and_share_unity_theme(self) -> None:
+        from app.ui.entity_link_roles import GUIDE_ENTITY_LINK_ROLES
+        from app.ui.theme import GUIDE_ENTITY_LINK_COLORS, PALETTE
+
+        for category, role in GUIDE_ENTITY_LINK_ROLES.items():
+            self.assertEqual(GUIDE_ENTITY_LINK_COLORS[category], PALETTE[role])
+        categories = ("monster", "boss", "item", "equipment", "npc", "position")
+        self.assertEqual(len({GUIDE_ENTITY_LINK_COLORS[k] for k in categories}), len(categories))
+
+        markup = GuideUltimeManualCard._format_line_html(
+            "", "",
+            "Affronter Bouftou et Boss test avec Bottes et Ortie, puis parler à PNJ Exemple en [1,2].",
+            ["PNJ Exemple"], ["Bottes", "Ortie"],
+            entity_links=(("Bouftou", "monster", 123), ("Boss test", "boss", 456)),
+            item_kinds=(("Bottes", "equipment"), ("Ortie", "item")),
+        )
+        expected = {
+            "monster": 'href="atlas-entity:monster:123"',
+            "boss": 'href="atlas-entity:boss:456"',
+            "equipment": 'href="item-copy:Bottes"',
+            "item": 'href="item-copy:Ortie"',
+            "position": 'href="travel-copy:1,2"',
+        }
+        for category, href in expected.items():
+            with self.subTest(category=category):
+                self.assertIn(href, markup)
+                self.assertIn(f'color:{GUIDE_ENTITY_LINK_COLORS[category]}', markup)
+        self.assertIn(f'color:{GUIDE_ENTITY_LINK_COLORS["npc"]}', markup)
+        # An item without explicit equipment metadata must stay an ordinary item.
+        fallback = GuideUltimeManualCard._format_line_html(
+            "", "", "Équiper Bottes.", [], ["Bottes"],
+        )
+        self.assertIn(f'color:{GUIDE_ENTITY_LINK_COLORS["item"]}', fallback)
+        self.assertNotIn(f'color:{GUIDE_ENTITY_LINK_COLORS["equipment"]}', fallback)
 
     def test_contiguous_actions_at_exact_same_map_share_visual_group_only(self) -> None:
         service = _FakeManualUiService()
@@ -617,8 +809,11 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(len(groups), 1)
             grouped_rows = groups[0].findChildren(QFrame, "GuideManualLineRow")
             self.assertEqual(len(grouped_rows), 2)
+            # A row contains a separate clickable coordinate label and
+            # its action label; never infer text from the first child only.
             row_texts = [
-                unescape(row.findChild(QLabel).text()) for row in grouped_rows
+                " ".join(unescape(label.text()) for label in row.findChildren(QLabel))
+                for row in grouped_rows
             ]
             self.assertIn("Parler au PNJ", row_texts[0])
             self.assertIn("Prendre l'objet", row_texts[1])
@@ -629,6 +824,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
         finally:
             card.page_check.deleteLater()
             card.close()
+            card.deleteLater()
 
     def test_prepare_block_drops_only_exact_actions_already_done_now(self) -> None:
         duplicate_prepare = {
@@ -676,7 +872,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             QApplication.processEvents()
             self.assertEqual(returned, [True])
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_existing_guide_inline_links_share_universal_styles_and_copy(self) -> None:
         from app.ui.entity_link_roles import ENTITY_LINK_COLOR_ROLES
@@ -732,7 +928,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.nav_page_label.text(), "2/2")
             self.assertEqual(bar.value(), bar.minimum())
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_external_progress_follows_active_sheet_and_resets_scroll(self) -> None:
         service, view = self._view()
@@ -754,7 +950,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.progress_donut._percent, 50)
             self.assertEqual(view.nav_page_label.text(), "2/2")
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_actual_uses_first_incomplete_sheet_across_selected_participants(self) -> None:
         service = _FakeManualUiService()
@@ -775,7 +971,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.active_index, 0)
             self.assertEqual(view.view_index, 0)
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_shared_summary_replaces_legacy_widgets_and_retains_navigation(self) -> None:
         _service, view = self._view()
@@ -815,7 +1011,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertFalse(header.summary_button.isChecked())
             self.assertFalse(summary.isVisible())
         finally:
-            view.close()
+            self._dispose_view(view)
 
 
     def test_preparation_aggregates_exact_participant_needs_and_keeps_stones_in_typed_filters(self) -> None:
@@ -889,7 +1085,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
                     f"{expected} missing from {filter_key}: {displayed!r}",
                 )
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_ready_state_is_per_identity_when_a_participant_is_added(self) -> None:
         service = _FakeManualUiService()
@@ -928,7 +1124,7 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             QApplication.processEvents()
             self.assertFalse(view.findChild(QCheckBox, "GuidePreparationReady").isChecked())
         finally:
-            view.close()
+            self._dispose_view(view)
 
     def test_external_progress_does_not_yank_user_back_from_history(self) -> None:
         service, view = self._view()
@@ -945,7 +1141,45 @@ class GuideUltimeManualUiNavigationTests(unittest.TestCase):
             self.assertEqual(view.active_index, 0)
             self.assertEqual(view.view_index, 1)
         finally:
-            view.close()
+            self._dispose_view(view)
+
+
+    def test_preparation_drawer_stays_open_during_page_selection(self) -> None:
+        _service, view = self._view()
+        try:
+            _service.cards[0]["a_preparer"] = [{"name": "Potion fictive", "quantity": 1}]
+            view.global_details_button.click()
+            view.preparation_button.click()
+            QApplication.processEvents()
+            self.assertTrue(view.preparation_panel.isVisible())
+            view.page_jump.setValue(2)
+            self.assertEqual(view.view_index, 1)
+            self.assertTrue(view.preparation_panel.isVisible())
+            view.page_jump.setValue(1)
+            self.assertEqual(view.view_index, 0)
+            self.assertTrue(view.preparation_panel.isVisible())
+        finally:
+            self._dispose_view(view)
+
+    def test_canonical_sommaire_is_lazy_and_navigates_to_selected_sheet(self) -> None:
+        service, view = self._view()
+        try:
+            self.assertIsNone(view.findChild(QFrame, "GuideSummaryPanel"))
+            self.assertIsNone(view.findChild(QProgressBar, "GuideManualProgress"))
+            self.assertFalse(hasattr(view, "summary_list"))
+            self.assertTrue(view.reading_header.summary_button.isEnabled())
+            summary = view.reading_header.summary_panel
+            self.assertEqual(summary.count(), 0)
+            view.global_details_button.setChecked(True)
+            view.reading_header.summary_button.setChecked(True)
+            self.assertEqual(summary.count(), len(service.cards))
+            self.assertTrue(summary.item(0).text().startswith("1. "))
+            self.assertGreaterEqual(summary.count(), 2)
+            summary.setCurrentRow(1)
+            self.assertEqual(view.view_index, 1)
+            self.assertEqual(view.page_jump.value(), 2)
+        finally:
+            self._dispose_view(view)
 
 
 if __name__ == "__main__":

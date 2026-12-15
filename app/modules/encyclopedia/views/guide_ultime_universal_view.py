@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from PySide6.QtCore import QEvent, Qt, Signal
@@ -26,12 +25,11 @@ from app.modules.encyclopedia.views.guide_ultime_walkthrough_card import (
 from app.core.numbers import optional_int
 from app.core.map_coordinates import (
     BRACKETED_POSITION_RE, normalize_coordinate_pair,
-    normalize_direct_guide_travel, travel_command_from_pair,
+    travel_command_from_pair,
 )
 from app.ui.components import AtlasBreadcrumb, AtlasButton, AtlasComboBox, AtlasPageNavigator, configure_unity_scroll_area, set_unity_widget_property, set_unity_progress_counts
 
 
-_LOGGER = logging.getLogger(__name__)
 TRAVEL_COORD_RE = BRACKETED_POSITION_RE
 
 _GENERIC_GATE_TOKENS = (
@@ -370,14 +368,12 @@ class GuideUltimeUniversalView(GuideUltimeGeneratedView):
         *args,
         quest_provider: Any = None,
         quest_graph: Any = None,
-        travel_callback=None,
         participant_service=None,
         **kwargs,
     ) -> None:
         self.quest_provider = quest_provider
         self.walkthrough = QuestWalkthroughIndex(quest_provider, quest_graph)
         self.order_combo: AtlasComboBox | None = None
-        self.travel_callback = travel_callback
         if participant_service is None:
             from app.services.guide_participant_service import GuideParticipantService
 
@@ -387,46 +383,6 @@ class GuideUltimeUniversalView(GuideUltimeGeneratedView):
 
     def selected_participant_keys(self) -> tuple[str, ...]:
         return tuple(self.participant_service.selected_keys())
-
-    def _launch_travel_command(self, command: str) -> bool:
-        # A saved selection is not evidence that an identity is still connected.
-        # Only direct, structurally valid /travel commands reach the launcher.
-        # Zaaps require independently verified routing; never infer one here.
-        raw = str(command or "").strip()
-        normalized = normalize_direct_guide_travel(raw)
-        callback = self.travel_callback
-        if not callable(callback) or normalized is None:
-            QApplication.clipboard().setText(raw)
-            return False
-
-        try:
-            from app.services.guide_participant_service import connected_travel_recipients
-
-            available = self.participant_service.available_travel_characters
-            recipients = connected_travel_recipients(
-                available(), self.selected_participant_keys(),
-            )
-        except Exception:
-            _LOGGER.exception("Lecture des personnages connectés impossible")
-            QApplication.clipboard().setText(normalized)
-            return False
-        if not recipients:
-            QApplication.clipboard().setText(normalized)
-            return False
-        try:
-            result = callback(normalized, recipients)
-        except Exception:
-            # Never lose a valid travel instruction if the capture/runtime
-            # vanishes between the connection check and actual dispatch.
-            _LOGGER.exception("Envoi de la commande de voyage impossible")
-            QApplication.clipboard().setText(normalized)
-            return False
-        if result is False:
-            # None is the legacy fire-and-forget callback contract; only an
-            # explicit False indicates the launcher refused the request.
-            QApplication.clipboard().setText(normalized)
-            return False
-        return True
 
     def _build_ui(self) -> None:
         self.filter_mode = "Tout"
@@ -641,11 +597,7 @@ class GuideUltimeUniversalView(GuideUltimeGeneratedView):
                 continue
             label.setProperty("travelCommand", command)
             label.setCursor(Qt.PointingHandCursor)
-            label.setToolTip(
-                f"Cliquer pour déplacer les participants : {command}"
-                if callable(self.travel_callback)
-                else f"Cliquer pour copier {command}"
-            )
+            label.setToolTip(f"Cliquer pour copier {command}")
             if not bool(label.property("travelEventFilterInstalled")):
                 label.installEventFilter(self)
                 label.setProperty("travelEventFilterInstalled", True)
@@ -660,12 +612,8 @@ class GuideUltimeUniversalView(GuideUltimeGeneratedView):
         ):
             command = str(watched.property("travelCommand") or "").strip()
             if command:
-                launched = self._launch_travel_command(command)
-                watched.setToolTip(
-                    f"Déplacement demandé : {command}"
-                    if launched
-                    else f"Copié : {command}"
-                )
+                QApplication.clipboard().setText(command)
+                watched.setToolTip(f"Copié : {command}")
                 event.accept()
                 return True
         return super().eventFilter(watched, event)

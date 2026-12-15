@@ -4,6 +4,7 @@ import argparse
 from importlib import metadata
 import json
 import subprocess
+from statistics import median
 from pathlib import Path
 from typing import Iterable
 
@@ -17,6 +18,12 @@ QUALITY_ROOT_FILES = frozenset(
         ".gitignore",
         "AGENTS.md",
         "AI_CONTEXT.md",
+        "AI_ENTRYPOINT.md",
+        "docs/AI_AGENT_RULES.md",
+        "docs/AI_READING_P0.md",
+        "docs/doctor-on-demand-pr.md",
+        "CLAUDE.md",
+        ".cursor/rules/atlas-doctor.mdc",
         "DEVELOPMENT_GUARDRAILS.md",
         "GITHUB_PROTECTION.md",
         "PERFORMANCE_GUARDRAILS.md",
@@ -183,8 +190,12 @@ def classify_path(path: str) -> str:
 
 
 def recommended_context(paths: Iterable[str]) -> list[str]:
+    """Navigation inventory, not the mandatory reading queue; Doctor owns rule selection."""
     domains = {classify_path(path) for path in paths}
-    documents = ["AGENTS.md", "AI_CONTEXT.md", "DEVELOPMENT_GUARDRAILS.md"]
+    documents = [
+        "AGENTS.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+        "DEVELOPMENT_GUARDRAILS.md",
+    ]
     if domains & {"ui", "runtime", "encyclopedia", "guide"}:
         documents.append("PERFORMANCE_GUARDRAILS.md")
     if "guide" in domains:
@@ -277,20 +288,13 @@ def _changed_paths(root: Path) -> list[str]:
     return sorted(paths)
 
 
-def _committed_changed_paths(root: Path, base_ref: str) -> list[str]:
-    output = _git(root, "diff", "--name-only", f"{base_ref}...HEAD")
+def _committed_changed_paths(root: Path, base_sha: str, head_sha: str) -> list[str]:
+    output = _git(root, "diff", "--name-only", f"{base_sha}...{head_sha}")
     return [line for line in output.splitlines() if line.strip()]
 
 
 def drift_report(root: Path, paths: Iterable[str] | None = None) -> dict[str, object]:
-    inspected = list(paths) if paths is not None else _changed_paths(root)
-    unclassified = [path for path in inspected if classify_path(path) == "repository"]
-    index_current = check_index(root)
-    return {
-        "status": "BLOCKED" if not index_current else ("WARN" if unclassified else "PASS"),
-        "index_current": index_current,
-        "unclassified_changes": unclassified,
-    }
+    return startup_context(root, head="HEAD", paths=paths)
 
 
 def handoff_payload(
@@ -303,19 +307,44 @@ def handoff_payload(
     blockers: Iterable[str] = (),
     next_action: str = "",
 ) -> dict[str, object]:
-    changed_files = _committed_changed_paths(root, base_ref)
+    head_sha = _git(root, "rev-parse", "HEAD")
+    base_sha = _git(root, "rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
+    changed_files = _committed_changed_paths(root, base_sha, head_sha)
+    working_tree = _git(root, "status", "--short").splitlines()
     return {
         "branch": _git(root, "branch", "--show-current"),
-        "sha": _git(root, "rev-parse", "HEAD"),
+        "sha": head_sha,
         "base_ref": base_ref,
+        "base_sha": base_sha,
         "objective": objective.strip(),
         "changed_files": changed_files,
-        "working_tree": _git(root, "status", "--short").splitlines(),
+        "working_tree": working_tree,
+        "context_index_current": check_index(root, ref=head_sha),
         "verified": [item for item in verified if item.strip()],
         "tests_run": [item for item in tests_run if item.strip()],
         "blockers": [item for item in blockers if item.strip()],
         "next_action": next_action.strip(),
         "suggested_tests": recommended_tests(root, changed_files),
+    }
+
+
+def compare_handoff(current: dict[str, object], previous: object) -> dict[str, object]:
+    """Compare Git context, without importing evidence from a previous handoff."""
+    reasons = []
+    if not isinstance(previous, dict):
+        reasons.append("PREVIOUS_CONTEXT_UNAVAILABLE")
+    else:
+        for field in ("branch", "sha", "base_sha", "objective", "changed_files"):
+            if field not in previous or previous[field] != current[field]:
+                reasons.append(f"CHANGED_OR_UNKNOWN:{field}")
+        if previous.get("working_tree") != [] or current["working_tree"] != []:
+            reasons.append("CLEAN_WORKTREE_REQUIRED")
+        if previous.get("context_index_current") is not True or current["context_index_current"] is not True:
+            reasons.append("CURRENT_INDEX_REQUIRED")
+    return {
+        "status": "REPLAN_REQUIRED" if reasons else "SAME_CLEAN_GIT_CONTEXT",
+        "reasons": reasons,
+        "previous_evidence_reused": False,
     }
 
 
@@ -325,7 +354,7 @@ def render_handoff(payload: dict[str, object]) -> str:
         "",
         f"- Branch: `{payload['branch']}`",
         f"- SHA: `{payload['sha']}`",
-        f"- Base: `{payload['base_ref']}`",
+        f"- Base: `{payload['base_ref']}` (`{payload.get('base_sha', 'unavailable')}`)",
         f"- Objective: {payload['objective'] or 'not specified'}",
         "",
         "## Changed files",
@@ -357,8 +386,20 @@ def render_handoff(payload: dict[str, object]) -> str:
     suggested_tests = payload["suggested_tests"]
     if suggested_tests:
         lines.extend(["", "## Suggested targeted tests", *[f"- `{item}`" for item in suggested_tests]])
+    if comparison := payload.get("comparison"):
+        lines.extend(["", f"- Previous Git context: `{comparison['status']}`"])
+        lines.extend(f"  - `{reason}`" for reason in comparison["reasons"])
 
     return "\n".join(lines) + "\n"
+
+
+def startup_context(root: Path, *, head: str, paths: Iterable[str] | None = None) -> dict[str, object]:
+    """Context owner's lightweight preflight; Doctor owns navigation/tests."""
+    inspected = _changed_paths(root) if paths is None else list(paths)
+    current = check_index(root, ref=head)
+    unknown = sorted({path for path in inspected if classify_path(path) == "repository"})
+    return {"index_current": current, "unclassified_changes": unknown,
+            "status": "BLOCKED" if not current else "WARN" if unknown else "PASS"}
 
 
 def _status_payload(root: Path) -> dict[str, object]:
@@ -366,6 +407,7 @@ def _status_payload(root: Path) -> dict[str, object]:
     domains: dict[str, list[str]] = {}
     for path in paths:
         domains.setdefault(classify_path(path), []).append(path)
+    context = drift_report(root, paths)
     return {
         "branch": _git(root, "branch", "--show-current"),
         "head": _git(root, "rev-parse", "HEAD"),
@@ -373,10 +415,11 @@ def _status_payload(root: Path) -> dict[str, object]:
         "changed_paths": paths,
         "domains": domains,
         "recommended_context": recommended_context(paths),
+        "reading_authority": "Doctor rule_receipt; this list is navigation only",
         "recommended_tests": recommended_tests(root, paths),
         "canonical_anchors": recommended_canonical_paths(root, paths),
-        "drift": drift_report(root, paths),
-        "committed_index_current": check_index(root),
+        "drift": context,
+        "committed_index_current": context["index_current"],
     }
 
 
@@ -397,7 +440,7 @@ def _print_status(payload: dict[str, object]) -> None:
                 print(f"    - {path}")
             if len(domain_paths) > 8:
                 print(f"    - ... +{len(domain_paths) - 8}")
-    print("read/review:")
+    print("Navigation only (use Doctor rule_receipt for required reading):")
     for document in payload["recommended_context"]:
         print(f"  - {document}")
     if payload["canonical_anchors"]:
@@ -413,6 +456,141 @@ def _print_status(payload: dict[str, object]) -> None:
         print("architecture/context drift warnings:")
         for path in drift["unclassified_changes"]:
             print(f"  - no context route: {path}")
+
+
+READING_KINDS = frozenset({"bootstrap", "user", "document", "tool_call", "tool_result", "assistant"})
+
+
+def measure_reading_trace(trace: object) -> dict[str, object]:
+    """Count captured session payloads, including repetitions, before the first patch.
+
+    This is an observation aid, not proof of hidden provider context or an
+    authorization to edit. Never copy payload text into the summary.
+    """
+    if not isinstance(trace, dict) or trace.get("schema_version") != 1:
+        raise ValueError("Reading trace schema_version 1 required")
+    sha = trace.get("candidate_sha")
+    if (not isinstance(sha, str) or len(sha) != 40
+            or any(c not in "0123456789abcdef" for c in sha)):
+        raise ValueError("Exact candidate SHA required")
+    for field in ("scenario", "variant", "environment"):
+        value = trace.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value) > 160:
+            raise ValueError(f"Missing or invalid {field}")
+    events = trace.get("events")
+    if not isinstance(events, list) or not events:
+        raise ValueError("Ordered captured events required")
+    totals = {kind: {"count": 0, "characters": 0, "utf8_bytes": 0}
+              for kind in sorted(READING_KINDS)}
+    previous_ms = -1
+    first_patch_ms = None
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("Invalid trace event")
+        at = event.get("elapsed_ms")
+        if type(at) is not int or at < 0 or at < previous_ms:
+            raise ValueError("Trace elapsed_ms must be nonnegative and monotonic")
+        previous_ms = at
+        kind = event.get("kind")
+        if kind == "first_patch":
+            first_patch_ms = at
+            break
+        if not isinstance(kind, str) or kind not in READING_KINDS:
+            raise ValueError("Unknown trace event kind")
+        text = event.get("text")
+        if not isinstance(text, str):
+            raise ValueError("Exact observed payload text required")
+        row = totals[kind]
+        row["count"] += 1
+        row["characters"] += len(text)
+        row["utf8_bytes"] += len(text.encode("utf-8"))
+    bootstrap = totals["bootstrap"]["characters"]
+    observed = sum(row["count"] for row in totals.values())
+    if not observed:
+        raise ValueError("No payload observed before patch")
+    return {
+        "schema_version": 1,
+        "candidate_sha": sha,
+        "scenario": trace["scenario"],
+        "variant": trace["variant"],
+        "environment": trace["environment"],
+        "status": "OBSERVED_TO_FIRST_PATCH" if first_patch_ms is not None else "PARTIAL_NO_PATCH",
+        "first_patch_elapsed_ms": first_patch_ms,
+        "payloads": observed,
+        "characters": sum(row["characters"] for row in totals.values()),
+        "utf8_bytes": sum(row["utf8_bytes"] for row in totals.values()),
+        "tool_calls": totals["tool_call"]["count"],
+        "by_kind": totals,
+        "bootstrap_budget": {"target_characters": 3000, "alert_characters": 5000,
+                             "observed_characters": bootstrap,
+                             "observed": bool(totals["bootstrap"]["count"]),
+                             "alert": bootstrap > 5000 if totals["bootstrap"]["count"] else None},
+        "provider_tokens": "NOT_MEASURED",
+        "coverage": "OBSERVED_PAYLOADS_ONLY",
+        "limits": "Repeated payloads counted separately. Hidden injection, provider envelopes and unrecorded reads are not measured; no claim of rule application or certification.",
+    }
+
+
+def compare_reading_traces(traces: Iterable[object]) -> dict[str, object]:
+    """Describe matched, explicitly captured A/B repetitions; no qualification."""
+    groups = {}
+    seen = set()
+    for trace in traces:
+        row = measure_reading_trace(trace)
+        capture_id = trace.get("capture_id")
+        task_key = trace.get("task_key")
+        if (not isinstance(capture_id, str) or not capture_id.strip() or len(capture_id) > 160
+                or not isinstance(task_key, str) or not task_key.strip() or len(task_key) > 160
+                or capture_id in seen or row["variant"] not in {"A", "B"}):
+            raise ValueError("Distinct capture_id, matched task_key and A/B variant required")
+        seen.add(capture_id)
+        key = (row["scenario"], row["environment"], task_key)
+        groups.setdefault(key, {"A": [], "B": []})[row["variant"]].append(row)
+    if not groups:
+        raise ValueError("At least one trace required")
+    fields = ("characters", "utf8_bytes", "tool_calls", "first_patch_elapsed_ms")
+
+    def summarize(rows):
+        shas = {row["candidate_sha"] for row in rows}
+        if len(shas) > 1:
+            raise ValueError("One exact candidate SHA per variant required")
+        complete = [row for row in rows if row["status"] == "OBSERVED_TO_FIRST_PATCH"]
+        metrics = {}
+        for field in fields:
+            values = [row[field] for row in complete]
+            if values:
+                metrics[field] = {"median": median(values), "min": min(values), "max": max(values)}
+        return {"candidate_sha": next(iter(shas), None), "samples": len(rows),
+                "complete_samples": len(complete), "partial_samples": len(rows) - len(complete),
+                "metrics": metrics,
+                "observations": [{key: row[key] for key in ("status", *fields, "bootstrap_budget")}
+                                 for row in rows]}
+
+    comparisons = []
+    for (scenario, environment, task_key), variants in sorted(groups.items()):
+        a, b = summarize(variants["A"]), summarize(variants["B"])
+        matched = bool(a["candidate_sha"] and b["candidate_sha"]
+                       and a["candidate_sha"] != b["candidate_sha"])
+        enough = matched and all(v["complete_samples"] >= 3 and not v["partial_samples"]
+                                 for v in (a, b))
+        differences = {}
+        if enough:
+            for field in fields:
+                baseline = a["metrics"][field]["median"]
+                candidate = b["metrics"][field]["median"]
+                differences[field] = {"absolute": candidate - baseline,
+                                      "percent": round((candidate - baseline) * 100 / baseline, 2)
+                                      if baseline else None}
+        comparisons.append({"scenario": scenario, "environment": environment, "task_key": task_key,
+                            "status": "DESCRIPTIVE_COMPARISON" if enough else (
+                                "INSUFFICIENT_COMPLETE_SAMPLES" if matched else "UNMATCHED_VARIANTS"),
+                            "A": a, "B": b, "median_difference_B_minus_A": differences})
+    return {"schema_version": 1, "comparisons": comparisons,
+            "provider_tokens": "NOT_MEASURED", "coverage": "OBSERVED_PAYLOADS_ONLY",
+            "qualification": "NOT_VERIFIED",
+            "limits": ("Capture IDs and task keys are declarations, not proof of independence, "
+                       "coverage, equivalent task quality or first-patch validity. "
+                       "Three complete repetitions permit descriptive medians/ranges only.")}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -443,7 +621,12 @@ def main(argv: list[str] | None = None) -> int:
     handoff_parser.add_argument("--test", dest="tests_run", action="append", default=[])
     handoff_parser.add_argument("--blocker", action="append", default=[])
     handoff_parser.add_argument("--next", dest="next_action", default="")
+    handoff_parser.add_argument("--against", type=Path, help="Compare Git context with a saved JSON handoff.")
     handoff_parser.add_argument("--json", action="store_true")
+
+    reading_parser = subparsers.add_parser("reading-budget", help="Measure observed payloads before the first patch; local trace only.")
+    reading_parser.add_argument("--trace", type=Path, required=True, action="append",
+                                help="Repeat for matched A/B traces (capture_id and task_key required).")
 
     args = parser.parse_args(argv)
     root = ROOT.resolve()
@@ -461,6 +644,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "domains": {path: classify_path(path) for path in args.paths},
             "recommended_context": recommended_context(args.paths),
+            "reading_authority": "Doctor rule_receipt; this list is navigation only",
             "canonical_anchors": recommended_canonical_paths(root, args.paths),
             "recommended_tests": recommended_tests(root, args.paths),
         }
@@ -469,7 +653,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             for path, domain in payload["domains"].items():
                 print(f"{domain}: {path}")
-            print("read/review:")
+            print("Navigation only (use Doctor rule_receipt for required reading):")
             for document in payload["recommended_context"]:
                 print(f"  - {document}")
             if payload["canonical_anchors"]:
@@ -503,6 +687,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"warning: no context route: {path}")
         return 1 if payload["status"] == "BLOCKED" else 0
 
+    if command == "reading-budget":
+        try:
+            traces = [json.loads(path.read_text(encoding="utf-8-sig")) for path in args.trace]
+            report = measure_reading_trace(traces[0]) if len(traces) == 1 else compare_reading_traces(traces)
+        except (OSError, ValueError, UnicodeError):
+            parser.error("Invalid or unavailable reading trace; no measurement produced")
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+
     if command == "handoff":
         payload = handoff_payload(
             root,
@@ -513,11 +706,17 @@ def main(argv: list[str] | None = None) -> int:
             blockers=args.blocker,
             next_action=args.next_action,
         )
+        if args.against:
+            try:
+                previous = json.loads(args.against.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                previous = None
+            payload["comparison"] = compare_handoff(payload, previous)
         if args.json:
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             print(render_handoff(payload), end="")
-        return 0
+        return int(payload.get("comparison", {}).get("status") == "REPLAN_REQUIRED")
 
     parser.error(f"unsupported command: {command}")
     return 2

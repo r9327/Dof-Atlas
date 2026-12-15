@@ -5,6 +5,8 @@ working_set:
   - app/cartography/
   - app/services/maps/
   - app/ui/map_canvas_widget.py
+  - app/core/map_coordinates.py
+  - tests/test_core_map_coordinates.py
 shared_dependencies:
   - shared_ui
 context_entries:

@@ -24,6 +24,8 @@ _MACRO_MODULES = (
 
 def _bare_runtime() -> AtlasRuntime:
     runtime = AtlasRuntime.__new__(AtlasRuntime)
+    runtime._callback_bridge = None
+    runtime.active_callback = Mock()
     runtime._macro_init_lock = threading.RLock()
     runtime._switch_character = None
     runtime._switch_click = None
@@ -94,8 +96,8 @@ def test_emergency_stop_does_not_materialize_unused_macros(monkeypatch) -> None:
     events: list[tuple[str, object]] = []
 
     class FakeMacroLock:
-        def request_stop(self, reason: str) -> None:
-            events.append(("stop", reason))
+        def request_stop(self, reason: str, *, latch: bool = False) -> None:
+            events.append(("stop", (reason, latch)))
 
     class FakeInputState:
         def reset_armed(self) -> None:
@@ -123,8 +125,9 @@ def test_emergency_stop_does_not_materialize_unused_macros(monkeypatch) -> None:
     assert runtime._switch_click is None
     assert runtime._direction is None
     assert all(name not in sys.modules for name in _MACRO_MODULES)
-    assert ("stop", "test") in events
+    assert ("stop", ("test", True)) in events
     assert ("release", None) in events
+    runtime.active_callback.assert_called_once_with(False)
 
 
 def test_emergency_stop_resets_only_materialized_macros(monkeypatch) -> None:
@@ -140,7 +143,7 @@ def test_emergency_stop_resets_only_materialized_macros(monkeypatch) -> None:
             resets.append("direction")
 
     class NoopMacroLock:
-        def request_stop(self, _reason: str) -> None:
+        def request_stop(self, _reason: str, *, latch: bool = False) -> None:
             pass
 
     class NoopInputState:

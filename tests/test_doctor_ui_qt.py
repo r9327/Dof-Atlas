@@ -91,7 +91,7 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_position_and_zaap_preserve_one_logical_action(self):
+    def test_coordinate_link_preserves_one_logical_action(self):
         from PySide6.QtWidgets import QHBoxLayout, QLabel
         from tools.atlas_doctor_lib.doctor_ui_qt import mounted_action_line_html
 
@@ -99,26 +99,20 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
         row = QFrame(sheet)
         row.setObjectName("GuideManualLineRow")
         layout = QHBoxLayout(row)
-        coordinate = QLabel("• <a href='travel-copy:1,2'><b>[1,2]</b></a>", row)
+        coordinate = QLabel('• <a href="travel-copy:1,2"><b>[1,2]</b></a>', row)
         coordinate.setObjectName("GuideManualPositionCopy")
-        icon = QToolButton(row)
-        icon.setObjectName("GuideManualZaapShortcut")
         action = QLabel("— Parler au PNJ fictif", row)
         layout.addWidget(coordinate)
-        layout.addWidget(icon)
         layout.addWidget(action)
         self.assertEqual(
             mounted_action_line_html(sheet),
-            ["• <a href='travel-copy:1,2'><b>[1,2]</b></a> — Parler au PNJ fictif"],
+            ['• <a href="travel-copy:1,2"><b>[1,2]</b></a> — Parler au PNJ fictif'],
         )
-        # Without the required visible shortcut, two disconnected labels must
-        # not be laundered into one oracle PASS.
-        icon.setParent(None)
+        coordinate.setText("• [1,2]")
         self.assertEqual(
             mounted_action_line_html(sheet),
             [coordinate.text(), action.text()],
         )
-        icon.deleteLater()
         sheet.deleteLater()
 
     def test_plain_rows_and_duplicate_position_stay_fail_closed(self):
@@ -143,9 +137,6 @@ class GuideLogicalRowOracleTests(unittest.TestCase):
             item = QLabel(text, paired)
             item.setObjectName(name)
             layout.addWidget(item)
-        shortcut = QToolButton(paired)
-        shortcut.setObjectName("GuideManualZaapShortcut")
-        layout.addWidget(shortcut)
         self.assertEqual(
             mounted_action_line_html(sheet),
             [
@@ -356,7 +347,8 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         from PySide6.QtWidgets import QHBoxLayout, QLabel
         from PySide6.QtCore import QRect
 
-        sheet = self.view.findChild(QFrame, "GuideManualSheet")
+        # The selected sheet owns the bottom scroll content.
+        sheet = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
         for index in range(45):
             line = QFrame()
             line.setObjectName("GuideManualLineRow")
@@ -372,6 +364,13 @@ class DoctorUiQtFaultTests(unittest.TestCase):
         self.assertEqual(healthy["status"], "PASS", healthy)
         self.assertGreater(healthy["scroll_max"], 0)
         self.assertEqual(healthy["scroll_position"], healthy["scroll_max"])
+        self.assertEqual(
+            healthy["mounted_stage_ids"],
+            [self.service.cards[0]["manual_stage_id"]],
+        )
+        self.assertEqual(
+            healthy["bottom_stage_id"], self.service.cards[0]["manual_stage_id"],
+        )
         self.assertGreater(healthy["visible_line_rows"], 0)
         self.assertGreater(healthy["visible_line_text_labels"], 0)
         self.assertIn("GuideBottomAction",
@@ -969,6 +968,90 @@ class DoctorUiQtFaultTests(unittest.TestCase):
             page.close()
             page.deleteLater()
             settle()
+
+
+    def test_bottom_scroll_rejects_missing_or_duplicate_sheet(self):
+        from PySide6.QtWidgets import QVBoxLayout
+
+        current = self.service.cards[0]
+        last = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
+        last.hide()
+        settle()
+        missing = bottom_guide_observations(self.view, self.view, current)
+        self.assertEqual(missing["status"], "BLOCKED", missing)
+        self.assertEqual(missing["reason"], "MISSING_REAL_GUIDE_SHEET")
+        last.show()
+        duplicate = QFrame(self.view.content)
+        duplicate.setObjectName("GuideManualSheet")
+        duplicate.card = current
+        duplicate.setLayout(QVBoxLayout())
+        self.view.cards_layout.addWidget(duplicate)
+        duplicate.show()
+        settle()
+        observed = bottom_guide_observations(self.view, self.view, current)
+        self.assertEqual(observed["status"], "FAIL", observed)
+        self.assertEqual(observed["reason"], "BOTTOM_STAGE_CHANGED")
+        duplicate.deleteLater()
+        settle()
+
+    def test_bottom_oracle_detects_changed_source_action_order(self):
+        last = self.view.findChildren(QFrame, "GuideManualSheet")[-1]
+        last.card["manual_source_action_order"] = ["authored-one"]
+        rows = last.findChildren(QFrame, "GuideManualLineRow")
+        self.assertEqual(len(rows), 1)
+        rows[0].setProperty("sourceActionId", "authored-one")
+        healthy = bottom_guide_observations(
+            self.view, self.view, self.service.cards[0],
+        )
+        self.assertEqual(healthy["status"], "PASS", healthy)
+        rows[0].setProperty("sourceActionId", "substituted")
+        broken = bottom_guide_observations(
+            self.view, self.view, self.service.cards[0],
+        )
+        self.assertEqual(broken["status"], "FAIL", broken)
+        self.assertEqual(broken["reason"], "SOURCE_ACTION_ORDER_CHANGED")
+        self.assertEqual(len(broken["source_order_mismatches"]), 1)
+
+    def test_indexed_global_and_preparation_disclosures_keep_nested_state(self):
+        # No replaced Route/Sommaire/lock controls can accidentally satisfy
+        # the Doctor's current Guide UI acceptance contract.
+        self.assertFalse(hasattr(self.view, "route_lock_check"))
+        self.assertFalse(hasattr(self.view, "summary_button"))
+        self.service.cards[0]["a_preparer"] = [{"name": "Potion fictive", "quantity": 1}]
+        global_toggle = self.view.global_details_button
+        preparation = self.view.preparation_button
+        self.assertFalse(self.view.global_details_panel.isVisibleTo(self.view))
+        first = click_target(self.view, global_toggle)
+        self.assertTrue(first["accessible"], first)
+        self.assertTrue(self.view.global_details_panel.isVisibleTo(self.view))
+        nested = click_target(self.view, preparation)
+        self.assertTrue(nested["accessible"], nested)
+        self.assertTrue(self.view.preparation_panel.isVisibleTo(self.view))
+        self.assertTrue(click_target(self.view, global_toggle)["accessible"])
+        self.assertFalse(self.view.global_details_panel.isVisibleTo(self.view))
+        self.assertTrue(preparation.isChecked())
+        self.assertTrue(click_target(self.view, global_toggle)["accessible"])
+        self.assertTrue(self.view.preparation_panel.isVisibleTo(self.view))
+
+    def test_collision_overlay_and_hidden_scroll_are_detectable_without_route_lock(self):
+        overlay = QPushButton("Occluding overlay", self.view)
+        overlay.setGeometry(self.view.next_button.geometry())
+        # Map from the nested nav parent into the top-level view.
+        overlay.move(self.view.next_button.mapTo(self.view, self.view.next_button.rect().topLeft()))
+        overlay.show()
+        overlay.raise_()
+        settle()
+        self.assertFalse(click_target(self.view, self.view.next_button)["accessible"])
+        self.assertIn("GuideManualNextButton", geometry_observations(self.view, self.view)["inaccessible"])
+        overlay.deleteLater()
+        settle()
+        self.view.content.setMinimumWidth(2000)
+        settle()
+        self.assertTrue(geometry_observations(self.view, self.view)["horizontal_overflow"])
+        # Route's clickable scrubber/lock were deliberately deleted, not hidden.
+        # The validator must not probe UI that no longer exists in any Guide.
+        self.assertFalse(hasattr(self.view, "settings_button"))
+        self.assertFalse(hasattr(self.view, "route_lock_check"))
 
 
 if __name__ == "__main__":

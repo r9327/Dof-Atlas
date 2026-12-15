@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPushButton,
     QProgressBar,
     QToolButton,
     QToolTip,
@@ -87,20 +88,6 @@ class _QuestShortcutButton(QToolButton):
             )
 
 
-class GuideManualProgressBar(QProgressBar):
-    """Completion bar that also acts as a route scrubber without mutating progress."""
-
-    navigationRequested = Signal(float)
-
-    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
-        if event.button() == Qt.LeftButton and self.width() > 0:
-            ratio = max(0.0, min(1.0, float(event.position().x()) / float(self.width())))
-            self.navigationRequested.emit(ratio)
-            event.accept()
-            return
-        super().mousePressEvent(event)
-
-
 class GuideUltimeManualCard(QFrame):
     """Logic/helper base for the single shared Guide manual card renderer.
 
@@ -111,6 +98,7 @@ class GuideUltimeManualCard(QFrame):
     """
 
     questRequested = Signal(int, str, int)
+    entityRequested = Signal(str, int)
 
     def __new__(cls, *args, **kwargs):
         if cls is GuideUltimeManualCard:
@@ -154,13 +142,8 @@ class GuideUltimeManualCard(QFrame):
         )
         layout.addWidget(details)
 
-        travel_action = (
-            "déplace les participants sélectionnés"
-            if callable(getattr(self, "travel_command_callback", None))
-            else "copie la commande /travel x,y"
-        )
         rows = (
-            f"Coordonnée en gras : cliquer {travel_action}.",
+            "Cliquer sur une coordonnée en gras copie /travel x,y.",
             "Objet en vert : cliquer copie son nom. PNJ en jaune : interlocuteur à trouver.",
             "Case de combat : objectif partagé avec l’onglet Quêtes, avec monstre et quantité.",
             "Validation : automatique quand Atlas dispose de la preuve, manuelle seulement en secours.",
@@ -226,7 +209,9 @@ class GuideUltimeManualCard(QFrame):
         value = " ".join(str(position or "").split()).strip()
         match = _COORD_RE.search(value)
         if match:
-            return f"{int(match.group(1))},{int(match.group(2))}"
+            normalized = normalize_coordinate_pair(*match.groups())
+            if normalized is not None:
+                return normalized
         return value.casefold()
 
     @staticmethod
@@ -305,6 +290,8 @@ class GuideUltimeManualCard(QFrame):
         if quest_ids is None:
             quest_ids = self._quest_ids_for_row(row)
         for quest_id in quest_ids:
+            # Even if several source actions refer to the same Quest,
+            # keep a single shortcut per Quest on the current sheet.
             if int(quest_id) in self._shown_quest_ids:
                 continue
             name = names.get(int(quest_id))
@@ -466,7 +453,11 @@ class GuideUltimeManualCard(QFrame):
         ]
         provider = getattr(service, "quest_provider", None)
         evidence = getattr(provider, "guide_evidence", None)
-        if callable(evidence):
+        # Imported source resources are exhaustive; do not hydrate unrelated
+        # legacy Quest evidence or add items absent from the source route.
+        if callable(evidence) and not (
+            card.get("manual_source") is True and "source_step_id" in card
+        ):
             for raw in card.get("manual_quest_ids", []) or []:
                 try:
                     payload = evidence(int(raw))
@@ -491,7 +482,7 @@ class GuideUltimeManualCard(QFrame):
     def _set_clickable_text(self, label: QLabel, rendered: str) -> None:
         label.setTextFormat(Qt.RichText)
         label.setText(rendered)
-        label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.LinksAccessibleByMouse)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
         label.setOpenExternalLinks(False)
         label.linkActivated.connect(self._copy_link_target)
 
@@ -508,24 +499,6 @@ class GuideUltimeManualCard(QFrame):
     def _copy_link_target(self, href: str) -> None:
         value = self._copy_text_for_link(href)
         if not value:
-            return
-        travel_callback = getattr(self, "travel_command_callback", None)
-        if value.startswith("/travel ") and callable(travel_callback):
-            try:
-                launched = bool(travel_callback(value))
-            except Exception:
-                _LOGGER.exception("Envoi de la commande de voyage impossible")
-                launched = False
-            if not launched:
-                # The network may be offline or the selection unverified.
-                # "Commande copiée" must reflect an actual clipboard write.
-                QApplication.clipboard().setText(value)
-            QToolTip.showText(
-                QCursor.pos(),
-                "Déplacement demandé" if launched else "Commande copiée",
-                self,
-            )
-            QTimer.singleShot(800, QToolTip.hideText)
             return
         QApplication.clipboard().setText(value)
         QToolTip.showText(QCursor.pos(), "Copié", self)
@@ -614,10 +587,20 @@ class GuideUltimeManualCard(QFrame):
         text: str,
         npc_names: list[str],
         resource_names: list[str],
+        *,
+        entity_links: tuple[tuple[str, str, int], ...] = (),
+        item_kinds: tuple[tuple[str, str], ...] = (),
     ) -> str:
         prefix_text = str(prefix or "")
         plain = prefix_text + (f"{position} — " if position else "") + str(text or "")
         spans: list[tuple[int, int, str, str]] = []
+        # Only the authored item type, never a guess from its name, can
+        # change the resource color to the equipment color.
+        item_kind_by_name = {
+            normalize_text(name): kind
+            for name, kind in item_kinds
+            if isinstance(name, str) and kind in {"item", "equipment"}
+        }
 
         def add_span(start: int, end: int, kind: str, payload: str = "") -> None:
             if start >= end:
@@ -635,6 +618,16 @@ class GuideUltimeManualCard(QFrame):
             # Invalid, missing or oversized locations remain documentary text.
             if coordinates is not None:
                 add_span(match.start(), match.end(), "position", coordinates)
+        # Only verified, explicitly typed monster/boss IDs become links.
+        # A plain monster name in guide prose is not authoritative identity.
+        for name, entity_kind, entity_id in entity_links:
+            if (not isinstance(name, str) or not name.strip()
+                    or entity_kind not in {"monster", "boss"}
+                    or type(entity_id) is not int or entity_id <= 0):
+                continue
+            pattern = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.IGNORECASE)
+            for match in pattern.finditer(plain):
+                add_span(match.start(), match.end(), "entity", f"{entity_kind}:{entity_id}")
         for name in sorted({value for value in npc_names if value}, key=len, reverse=True):
             pattern = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.IGNORECASE)
             for match in pattern.finditer(plain):
@@ -656,19 +649,22 @@ class GuideUltimeManualCard(QFrame):
             value = plain[start:end]
             if kind == "npc":
                 rendered.append(entity_text_markup(value, "npc", PALETTE))
-            elif kind == "resource":
+            elif kind == "entity":
+                entity_type = payload.split(":", 1)[0]
                 rendered.append(entity_link_markup(
-                    value, "item", f"item-copy:{quote(payload, safe='')}", PALETTE,
+                    value, entity_type, f"atlas-entity:{payload}", PALETTE,
                 ))
             elif kind == "documentary_position":
                 rendered.append(f"<b>{html.escape(value)}</b>")
+            elif kind == "resource":
+                category = item_kind_by_name.get(normalize_text(payload), "item")
+                rendered.append(entity_link_markup(
+                    value, category, f"item-copy:{quote(payload, safe='')}", PALETTE,
+                ))
             else:
-                # Every actionable map coordinate is bold in the shared Guide,
-                # while its existing Unity link colour and copy/travel action
-                # stay unchanged. One formatter covers all roadbook sheets.
-                rendered.append("<b>" + entity_link_markup(
+                rendered.append(entity_link_markup(
                     value, "position", f"travel-copy:{payload}", PALETTE,
-                ) + "</b>")
+                ))
             cursor = end
         rendered.append(html.escape(plain[cursor:]))
         return "".join(rendered)
@@ -722,7 +718,7 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
             return
         page = max(1, min(total, int(self.view_index) + 1))
         self.nav_page_label.setText(f"Page {page} / {total}")
-        self.route_progress_label.setText(f"{percent} %")
+        self.global_progress_label.setText(f"{percent} %")
 
     def _show_index(self, index: int) -> None:
         if not self.service.cards:
@@ -730,15 +726,6 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         self.view_index = max(0, min(len(self.service.cards) - 1, int(index)))
         self._refresh_header()
         self._render_window(reset_scroll=True)
-
-    def _jump_from_progress(self, ratio: float) -> None:
-        if self.route_lock_check.isChecked():
-            return
-        total = len(self.service.cards)
-        if total <= 0:
-            return
-        index = int(round(max(0.0, min(1.0, float(ratio))) * max(0, total - 1)))
-        self._show_index(index)
 
     def navigate_relative(self, delta: int) -> None:
         if not self.service.cards:
@@ -831,7 +818,7 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         bar = self.scroll.verticalScrollBar()
         bar.setValue(bar.minimum())
         QTimer.singleShot(
-            0,
+            0, self.scroll,
             lambda: self.scroll.verticalScrollBar().setValue(
                 self.scroll.verticalScrollBar().minimum()
             ),

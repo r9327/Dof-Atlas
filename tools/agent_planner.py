@@ -284,6 +284,11 @@ def build_plan(
     ])
     execution_tests = _execution_tests(root, normalized, tests, report, depth["level"])
     mode_argument = depth["integrity_mode"].casefold()
+    rules = list(impact.get("rules", []))
+    if structural:
+        rules.append("GRAPHIFY.md")
+    if depth["level"] == "HARD":
+        rules.append("PHASE_CERTIFICATION.md")
 
     return {
         "schema_version": _SCHEMA_VERSION,
@@ -297,6 +302,7 @@ def build_plan(
         "integrity_mode": depth["integrity_mode"],
         "paths": normalized,
         "scopes": list(impact.get("scopes", [])),
+        "rule_scopes": list(impact.get("rule_scopes", [])),
         "ownership": {
             "review_required": ownership_review_required,
             "unowned_paths": unowned,
@@ -328,7 +334,7 @@ def build_plan(
         "unsafe_recommended_tools": unsafe_tools,
         "non_automated_recommended_tools": non_automated_tools,
         "missing_validation_tools": missing_validation_tools,
-        "rules": list(impact.get("rules", [])),
+        "rules": _unique(rules),
         "canonical_entries": list(impact.get("canonical_entries", [])),
         "context_entries": list(impact.get("context_entries", [])),
         "working_set": list(impact.get("working_set", [])),

@@ -241,16 +241,13 @@ class GuideLibraryHomeTests(unittest.TestCase):
                     self.assertTrue(all(isinstance(card.graphicsEffect(), QGraphicsDropShadowEffect)
                                         for card in view.featured_cards.values()))
                     self.assertEqual(view.library_category, "dofus")
-                    self.assertEqual(
-                        view.library_categories.topLevelItem(0).data(0, Qt.UserRole),
-                        "dofus",
-                    )
-                    self.assertEqual(
-                        view.library_categories.topLevelItem(
-                            view.library_categories.topLevelItemCount() - 1
-                        ).data(0, Qt.UserRole),
-                        "events",
-                    )
+                    category_order = [
+                        item.data(0, Qt.UserRole)
+                        for i in range(view.library_categories.topLevelItemCount())
+                        if (item := view.library_categories.topLevelItem(i)).data(0, Qt.UserRole)
+                    ]
+                    self.assertEqual(category_order[0], "dofus")
+                    self.assertEqual(category_order[-1], "events")
                     # Responsive layout follows the actual LEFT width; cards
                     # stay compact whether two fit alongside or must stack.
                     expected = (QBoxLayout.LeftToRight
@@ -286,7 +283,10 @@ class GuideLibraryHomeTests(unittest.TestCase):
                     self.assertEqual(view.library_category, "dimensions")
                     requested.clear()
                     # Catalogued-only references must not enter the playable tree.
-                    self.assertEqual(dimensions.childCount(), 0)
+                    self.assertFalse(any(
+                        dimensions.child(i).data(0, Qt.UserRole + 1)
+                        for i in range(dimensions.childCount())
+                    ))
                     view._activate_library_item(dimensions, 0)
                     self.assertEqual(requested, [])
                     view.refresh_home()

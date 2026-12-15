@@ -23,6 +23,33 @@ def read_json_resilient(path: Path, default: Any) -> Any:
     return read_json_validated(path, default, _guide_progress_schema_error)
 
 
+def _preparation_resource_key(value: object) -> str:
+    """Accept stable item IDs or the existing hashed-name fallback only."""
+    if not isinstance(value, str) or len(value) > 128:
+        raise ValueError("preparation resource requires a stable item key")
+    if value.startswith("item:"):
+        suffix = value.removeprefix("item:")
+        if suffix.isdigit() and int(suffix) > 0 and str(int(suffix)) == suffix:
+            return value
+    if value.startswith("name:"):
+        digest = value.removeprefix("name:")
+        if len(digest) == 16 and all(ch in "0123456789abcdef" for ch in digest):
+            return value
+    raise ValueError("preparation resource must use item:<id> or name:<digest>")
+
+
+def _preparation_guide_id(value: object) -> str:
+    if not isinstance(value, str) or not value.strip() or len(value) > 180:
+        raise ValueError("preparation requires a stable guide ID")
+    return value
+
+
+def _source_objective_key(value: object) -> str:
+    if not isinstance(value, str) or not value or len(value) > 512:
+        raise ValueError("Source objective requires a bounded stable key")
+    return value
+
+
 class GuideProgressService(CoordinatedProgressReader):
     def __init__(self, path: Path = GUIDE_PROGRESS_FILE) -> None:
         self.path = Path(path)
@@ -64,6 +91,158 @@ class GuideProgressService(CoordinatedProgressReader):
 
     def is_manual_step_completed(self, character_key: str, guide_id: str, step_id: str) -> bool:
         return str(step_id) in self._manual_steps_snapshot(character_key, guide_id)
+
+    def preparation_quantity(
+        self, character_key: str, guide_id: str, resource_key: str,
+    ) -> int:
+        """Read one explicit quantity; absent state is zero, not network stock."""
+        key = require_character_key(character_key)
+        guide = _preparation_guide_id(guide_id)
+        resource = _preparation_resource_key(resource_key)
+        self._ensure_fresh()
+        return self._read_preparation_counts_map(key).get(guide, {}).get(resource, 0)
+
+    def preparation_quantities_for_characters(
+        self, character_keys, guide_id: str,
+    ) -> dict[str, dict[str, int]]:
+        """Detached manual preparation amounts from one current reader snapshot."""
+        keys = tuple(require_character_key(key) for key in character_keys)
+        guide = _preparation_guide_id(guide_id)
+        self._ensure_fresh()
+        payload = self.progress
+        return {
+            key: dict(read_progress_mapping(
+                read_progress_character(payload, key), "preparation_counts",
+            ).get(guide, {}))
+            for key in keys
+        }
+
+    def set_preparation_quantity(
+        self, character_key: str, guide_id: str, resource_key: str,
+        quantity: int, *, required: int, expected_quantity: int | None = None,
+    ) -> bool:
+        """Persist one character's manual amount via the shared atomic batch."""
+        key = require_character_key(character_key)
+        expected = {key: expected_quantity} if expected_quantity is not None else None
+        return self.set_preparation_quantities_for_characters(
+            guide_id, resource_key, {key: quantity}, {key: required},
+            expected_quantities=expected,
+        )
+
+    def set_preparation_quantities_for_characters(
+        self, guide_id: str, resource_key: str,
+        quantities: dict[str, int], required_by_character: dict[str, int],
+        *, expected_quantities: dict[str, int] | None = None,
+    ) -> bool:
+        """One compare-and-swap disk transaction for a selected Guide team.
+
+        Caller verifies source authorization. Never deduce actual stock from
+        a character's network session or from another character's inventory.
+        """
+        guide = _preparation_guide_id(guide_id)
+        resource = _preparation_resource_key(resource_key)
+        if not isinstance(quantities, dict) or not quantities:
+            return False
+        if not isinstance(required_by_character, dict):
+            raise ValueError("required preparation amounts must be a character map")
+        keys = tuple(require_character_key(value) for value in quantities)
+        if (len(set(keys)) != len(keys) or
+                set(keys) != set(required_by_character)):
+            raise ValueError("preparation character set does not match requirements")
+        if expected_quantities is not None and (
+            not isinstance(expected_quantities, dict)
+            or set(expected_quantities) != set(keys)
+        ):
+            raise ValueError("expected preparation states must match participants")
+        for key in keys:
+            amount = quantities[key]
+            maximum = required_by_character[key]
+            if (type(maximum) is not int or maximum < 0 or
+                    type(amount) is not int or not 0 <= amount <= maximum):
+                raise ValueError("preparation quantity outside required bounds")
+            if expected_quantities is not None and (
+                type(expected_quantities[key]) is not int
+                or expected_quantities[key] < 0
+            ):
+                raise ValueError("invalid expected preparation quantity")
+        with self._coordinator.lock:
+            self.progress = self._load()
+            current = {
+                key: self._read_preparation_counts_map(key).get(guide, {}).get(resource, 0)
+                for key in keys
+            }
+            if expected_quantities is not None and current != expected_quantities:
+                self._accept_snapshot_locked(changed=False)
+                raise RuntimeError("Preparation changed since reading; reload before editing")
+            if all(current[key] == quantities[key] for key in keys):
+                self._accept_snapshot_locked(changed=False)
+                return False
+            for key in keys:
+                if current[key] == quantities[key]:
+                    continue
+                character = mutable_progress_character(self.progress, key)
+                counts = mutable_progress_mapping(character, "preparation_counts")
+                by_guide = mutable_progress_mapping(counts, guide)
+                amount = quantities[key]
+                if amount:
+                    by_guide[resource] = amount
+                else:
+                    by_guide.pop(resource, None)
+                    if not by_guide:
+                        counts.pop(guide, None)
+                    if not counts:
+                        character.pop("preparation_counts", None)
+            self._save_unlocked()
+            self._accept_snapshot_locked(changed=True)
+            return True
+
+    def _read_preparation_counts_map(
+        self, character_key: str,
+    ) -> dict[str, dict[str, int]]:
+        character = read_progress_character(self.progress, character_key)
+        return read_progress_mapping(character, "preparation_counts")
+
+    def source_objective_count(self, character_key: str, guide_id: str, objective_key: str) -> int:
+        character = require_character_key(character_key)
+        guide = _preparation_guide_id(guide_id)
+        objective = _source_objective_key(objective_key)
+        self._ensure_fresh()
+        return self._source_objective_counts(character, guide).get(objective, 0)
+
+    def set_source_objective_count(
+        self, character_key: str, guide_id: str, objective_key: str,
+        amount: int, *, required: int, expected: int,
+    ) -> bool:
+        character = require_character_key(character_key)
+        guide = _preparation_guide_id(guide_id)
+        objective = _source_objective_key(objective_key)
+        if (type(required) is not int or type(amount) is not int
+                or type(expected) is not int or expected < 0 or not 0 <= amount <= required):
+            raise ValueError("Source objective count outside required bounds")
+        with self._coordinator.lock:
+            self.progress = self._load()
+            current = self._source_objective_counts(character, guide).get(objective, 0)
+            if current != expected or current == amount:
+                self._accept_snapshot_locked(changed=False)
+                return False
+            owner = mutable_progress_character(self.progress, character)
+            guides = mutable_progress_mapping(owner, "source_objective_counts")
+            counts = mutable_progress_mapping(guides, guide)
+            if amount:
+                counts[objective] = amount
+            else:
+                counts.pop(objective, None)
+                if not counts:
+                    guides.pop(guide, None)
+                if not guides:
+                    owner.pop("source_objective_counts", None)
+            self._save_unlocked()
+            self._accept_snapshot_locked(changed=True)
+            return True
+
+    def _source_objective_counts(self, character: str, guide: str) -> dict[str, int]:
+        owner = read_progress_character(self.progress, character)
+        return read_progress_mapping(owner, "source_objective_counts").get(guide, {})
 
     def set_manual_steps_for_characters(
         self, character_keys, guide_id: str, step_id: str, completed: bool,
@@ -131,6 +310,12 @@ class GuideProgressService(CoordinatedProgressReader):
             self._save_unlocked()
             self._accept_snapshot_locked(changed=True)
 
+    def _validate_write_snapshot(self) -> None:
+        super()._validate_write_snapshot()
+        invalid = _guide_progress_schema_error(self.progress)
+        if invalid is not None:
+            raise ValueError(invalid)
+
     def _save_unlocked(self) -> None:
         self._persist_progress_snapshot_locked(
             lambda: write_json_atomic(self.path, self.progress),
@@ -158,4 +343,38 @@ def _guide_progress_schema_error(payload: Any) -> str | None:
         error = progress_mapping_values_error("manual_steps", manual_steps, value_type=list)
         if error is not None:
             return error
+        counts = character.get("preparation_counts", {})
+        if not isinstance(counts, dict):
+            return f"characters[{character_key!r}].preparation_counts doit être un objet"
+        for guide_id, resources in counts.items():
+            try:
+                _preparation_guide_id(guide_id)
+            except ValueError:
+                return f"preparation_counts: guide ID invalide {guide_id!r}"
+            if not isinstance(resources, dict):
+                return f"preparation_counts[{guide_id!r}] doit être un objet"
+            for resource, quantity in resources.items():
+                try:
+                    _preparation_resource_key(resource)
+                except ValueError:
+                    return f"preparation_counts: ressource invalide {resource!r}"
+                if type(quantity) is not int or quantity < 0:
+                    return f"preparation_counts[{guide_id!r}][{resource!r}] est invalide"
+        objective_guides = character.get("source_objective_counts", {})
+        if not isinstance(objective_guides, dict):
+            return "source_objective_counts doit être un objet"
+        for guide_id, objectives in objective_guides.items():
+            try:
+                _preparation_guide_id(guide_id)
+            except ValueError:
+                return f"source_objective_counts: guide ID invalide {guide_id!r}"
+            if not isinstance(objectives, dict):
+                return f"source_objective_counts[{guide_id!r}] doit être un objet"
+            for key, quantity in objectives.items():
+                try:
+                    _source_objective_key(key)
+                except ValueError:
+                    return f"source_objective_counts: objectif invalide {key!r}"
+                if type(quantity) is not int or quantity < 0:
+                    return f"source_objective_counts[{guide_id!r}][{key!r}] est invalide"
     return None

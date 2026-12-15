@@ -22,6 +22,8 @@ working_set:
   - tests/test_unity_skin.py
   - tools/dev_ui_snapshot.py
   - tests/test_components.py
+  - app/ui/entity_link_roles.py
+  - tests/test_guide_style_single_source.py
 shared_dependencies: []
 context_entries:
   - main.py

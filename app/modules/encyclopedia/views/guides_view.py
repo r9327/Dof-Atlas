@@ -5,7 +5,7 @@ import re
 import logging
 import time
 import weakref
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
@@ -36,7 +36,9 @@ from app.ui.guide_glyphs import atlas_icon
 from app.core.character_identity import is_character_key
 from app.core.file_stamp import mtime_ctime_size_stamp_or_zero
 from app.core.map_coordinates import BRACKETED_POSITION_RE as TRAVEL_COORD_RE
-from app.core.map_coordinates import DOCUMENTARY_POSITION_RE, travel_command_from_link
+from app.core.map_coordinates import (
+    DOCUMENTARY_POSITION_RE, travel_command_from_link,
+)
 from app.modules.encyclopedia.models import Guide, GuideChapter, GuidePart, GuideSeries, GuideStep
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.services import (
@@ -161,7 +163,6 @@ def item_row(*args, **kwargs):
 
 
 Navigator = Callable[..., bool]
-TravelLauncher = Callable[[str, tuple[str, ...]], bool | None]
 LOGGER = logging.getLogger("dofus_atlas.encyclopedia.images")
 
 GUIDE_ULTIME_LEGACY_ID = "guide_complet"
@@ -1158,7 +1159,6 @@ class GuidesView(QWidget):
         profile_path: Path | None = None,
         client_index_path: Path | None = None,
         navigate_callback: Navigator | None = None,
-        launch_travel_callback: TravelLauncher | None = None,
         character_key: str = "",
         graph: QuestGraphService | None = None,
         initial_progress_by_guide: dict[str, tuple[int, int, str]] | None = None,
@@ -1188,7 +1188,6 @@ class GuidesView(QWidget):
         self.guide_progress_service = guide_progress_service or GuideProgressService(guide_progress_path)
         self.quest_progress_service = QuestProgressService(quest_progress_path)
         self.link_service = LinkService(navigate_callback)
-        self.launch_travel_callback = launch_travel_callback
         from app.services.guide_participant_service import GuideParticipantService
 
         self.guide_participant_service = GuideParticipantService(
@@ -1775,14 +1774,9 @@ class GuidesView(QWidget):
             self.guide_progress_service,
             keys,
             available_characters=characters,
-            available_characters_provider=self.guide_participant_service.available_travel_characters,
             guide_title=guide.title, image_path=guide.image_path,
         )
         panel.selectedCharactersChanged.connect(self._remember_continuous_characters)
-        # Keep verified route actions usable as copy-only instructions when
-        # an Atlas runtime launcher is unavailable. The panel itself still
-        # requires an exact verified plan and live participant identities.
-        panel.travelRequested.connect(self._dispatch_continuous_route_travel)
         self.center_layout.addWidget(panel)
         self._continuous_route_panel = panel
         # The source reader now owns the real shared title and progress header.
@@ -1790,51 +1784,6 @@ class GuidesView(QWidget):
         self.detail_header.hide()
         self.detail_header_progress.setVisible(False)
         self.detail_header_done_button.setVisible(False)
-
-    def _dispatch_continuous_route_travel(
-        self, command: str, character_keys: tuple[str, ...],
-    ) -> None:
-        # Qt signal slots discard return values. Route Guide travel through
-        # the same refusal contract as the manual/universal Guide buttons.
-        callback = self.launch_travel_callback
-        if not callable(callback):
-            QApplication.clipboard().setText(command)
-            self.status_callback(
-                "Déplacement indisponible : commande copiée dans le presse-papiers.",
-            )
-            return
-        try:
-            accepted = callback(command, character_keys)
-        except Exception:
-            logging.getLogger(__name__).exception(
-                "Envoi du voyage du Guide continu impossible",
-            )
-            accepted = False
-        if accepted is False:
-            QApplication.clipboard().setText(command)
-            self.status_callback(
-                "Déplacement refusé : commande copiée dans le presse-papiers.",
-            )
-
-    def refresh_connection_state(self) -> None:
-        """Refresh only the visible reader's connection-dependent controls."""
-        panel = self._continuous_route_panel
-        if panel is not None and isValid(panel) and panel.isVisible():
-            panel.refresh_connection_state()
-
-    def apply_continuous_travel_projection(
-        self, projection: Mapping[str, object],
-    ) -> bool:
-        """Apply a matching verified planner projection to the visible guide."""
-        panel = self._continuous_route_panel
-        if panel is None or not isValid(panel):
-            return False
-        current = self.current_guide()
-        if (current is None or current.id != panel.navigation.guide_id
-                or not isinstance(projection, Mapping)):
-            panel.set_verified_travel_plans({})
-            return False
-        return panel.apply_projected_runtime_plan(projection)
 
     def _remember_continuous_characters(
         self, character_keys: tuple[str, ...],
@@ -3323,7 +3272,6 @@ class GuidesView(QWidget):
             character_key=self.current_character_key,
             quest_provider=self.quest_provider,
             quest_graph=getattr(self, "graph", None),
-            travel_callback=self.launch_travel_callback,
             participant_service=self.guide_participant_service,
         )
         view.navigate_entity = self.link_service.navigate_to_entity

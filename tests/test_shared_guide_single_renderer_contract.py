@@ -28,6 +28,19 @@ def _class_methods(path: Path, class_name: str) -> set[str]:
 
 
 class SharedGuideSingleRendererContractTests(unittest.TestCase):
+    def test_shared_reader_has_one_resize_handler_and_shell_inherits_navigation(self) -> None:
+        tree = ast.parse(SHARED.read_text(encoding="utf-8"))
+        reader = next(node for node in tree.body
+                      if isinstance(node, ast.ClassDef) and node.name == "SharedGuideManualView")
+        methods = [node.name for node in reader.body if isinstance(node, ast.FunctionDef)]
+        self.assertEqual(methods.count("resizeEvent"), 1)
+        shell_methods = _class_methods(VIEWS / "ganymede_guide_shell.py", "GanymedeGuideShell")
+        self.assertNotIn("navigate_relative", shell_methods)
+        self.assertNotIn("resizeEvent", shell_methods)
+        self.assertNotIn("showEvent", shell_methods)
+        self.assertNotIn("_refit_review_cards", shell_methods)
+        self.assertIn("AtlasImagePopup(", SHARED.read_text(encoding="utf-8"))
+
     def test_only_shared_guide_classes_own_visual_composition(self) -> None:
         legacy_view = _class_methods(LEGACY, "GuideUltimeManualView")
         legacy_card = _class_methods(LEGACY, "GuideUltimeManualCard")
@@ -122,3 +135,33 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
             assert "dofus_sylvestre" not in source, path
             assert "lanyel" not in source, path
             assert "sylvestre" not in source, path
+
+
+    def test_every_manual_and_imported_source_constructs_the_same_shared_view(self) -> None:
+        source = ROUTER.read_text(encoding="utf-8")
+        assert 'CATALOG_MANUAL_GUIDE_IDS = frozenset({"dofus_sylvestre"})' in source
+        # Guide Succès, catalogue optimisé et every authorized imported source
+        # use the exact same renderer; an extra UI implementation is forbidden.
+        guides = (VIEWS / "guides_view.py").read_text(encoding="utf-8")
+        assert guides.count("view = SharedGuideManualView(") == 1
+        assert "SharedGuideManualView(" not in source
+        assert source.count("self._build_manual_route_reader(service)") == 2
+        assert "ensure_imported_source_manual_view" in source
+        assert "ImportedSourceManualRuntimeService" in source
+        assert "GuideUltimeManualRuntimeService(" in guides
+        assert "GuideCatalogManualRuntimeService(" in source
+
+    def test_all_authored_source_pages_share_one_to_one_universal_policy(self) -> None:
+        """No Cawotte-specific page composition or author-specific styling."""
+        shared = SHARED.read_text(encoding="utf-8")
+        shell = (VIEWS / "ganymede_guide_shell.py").read_text(encoding="utf-8")
+        stylesheet = (ROOT / "app/ui/theme.py").read_text(encoding="utf-8")
+        assert "return range(begin, min(total, begin + 1))" in shared
+        assert 'card.get("manual_review_only") is True' in shared
+        assert "self._configure_imported_sheet_layout(widget, card)" in shared
+        assert "widget.page_check.hide()" in shared
+        assert 'self._continuous_source' in shared
+        assert "GuideManualSourceReadingSection" not in shell
+        assert "QFrame#GuideManualSheet" not in shell
+        assert "#GuideManualSheet" in stylesheet
+        assert "GuideManualSourceReadingSection" not in stylesheet

@@ -1,8 +1,8 @@
 """Project the exact signed Ganymède cutover route into per-character stages.
 
 The public Ganymède stage order is authoritative for manual step tracking.
-Source action references and coordinates are *not* proof of quest completion,
-possessed resources, eligible Zaaps, or executable travel. No auto-checks.
+Source action references and coordinates are *not* proof of quest completion
+or possessed resources. No auto-checks.
 """
 from __future__ import annotations
 
@@ -26,8 +26,6 @@ from app.modules.encyclopedia.services.guide_ganymede_preparation import (
 from app.modules.encyclopedia.services.guide_route_naming import (
     title_for_ganymede_step,
 )
-from app.modules.encyclopedia.services.adventure_route_engine import RouteAction
-from app.modules.encyclopedia.services.guide_route_planner import GuideTravelPlan, TravelMode
 
 
 def _quest_link_by_id(
@@ -71,8 +69,7 @@ def canonical_map_positions_from_doduda(
     """Resolve only requested map IDs from the already-loaded Atlas snapshot.
 
     AdventureRouteAdapter.raw_maps comes from Doduda maps_information.json.
-    Unavailable, malformed or sentinel map positions are deliberately omitted;
-    they can never become travel proof through this helper.
+    Unavailable, malformed or sentinel positions are omitted from map review.
     """
     if not isinstance(raw_maps, Mapping):
         raise ValueError("Canonical game map records must be a mapping")
@@ -94,70 +91,6 @@ def canonical_map_positions_from_doduda(
     return result
 
 
-def _reviewed_start_travel(
-    step: Mapping[str, object],
-    action: RouteAction,
-    participant_keys: list[str],
-    canonical_map_positions: Mapping[int, tuple[int, int]],
-) -> GuideTravelPlan:
-    """Check an explicitly reviewed source-to-canonical binding before travel.
-
-    This only verifies a direct location, not the quest completion or Zaap
-    eligibility. A Ganymède quest ID or observed coordinate alone cannot
-    produce a command: the caller must supply the independently mapped Atlas
-    start action, and both sources must agree without ambiguity. The map ID
-    must also exist in an independent Atlas map-information snapshot.
-    """
-    if not isinstance(action, RouteAction):
-        raise ValueError("Reviewed binding must provide a canonical RouteAction")
-    candidates = step.get("source_action_candidates")
-    if not isinstance(candidates, list) or not candidates:
-        raise ValueError("Reviewed source step has no structured actions")
-    starts = [
-        row for row in candidates
-        if isinstance(row, Mapping) and row.get("kind") == "quest_start"
-    ]
-    passive = {"prepare_object", "optional_preparation", "optional_drop"}
-    if (len(starts) != 1
-            or any(not isinstance(row, Mapping)
-                   or row.get("kind") not in passive | {"quest_start"}
-                   for row in candidates)):
-        raise ValueError("Source step has ambiguous destinations or actions")
-    quest_id = starts[0].get("quest_id")
-    if (type(quest_id) is not int or quest_id <= 0
-            or action.quest_id != quest_id
-            or action.action_id != f"quest:{quest_id}:start"
-            or action.kind != "start"
-            or action.activates_quest is not True
-            or action.requires_active_quest is not False):
-        raise ValueError("Canonical quest start does not match source action")
-    observed = step.get("source_coordinates_mentioned")
-    location = action.location
-    if (not isinstance(observed, list) or len(observed) != 1
-            or not isinstance(observed[0], list) or len(observed[0]) != 2
-            or any(type(v) is not int for v in observed[0])
-            or type(location.map_id) is not int or location.map_id <= 0
-            or type(location.x) is not int or type(location.y) is not int
-            or -(2**31) in (location.x, location.y)
-            or abs(location.x) > 10000 or abs(location.y) > 10000
-            or observed[0] != [location.x, location.y]):
-        raise ValueError("Canonical map coordinates do not corroborate source")
-    # The route adapter may supply an action with a map ID but without a
-    # resolved maps_information record. A positive map ID alone is not proof.
-    if not isinstance(canonical_map_positions, Mapping):
-        raise ValueError("Atlas map registry must be explicitly supplied")
-    atlas_position = canonical_map_positions.get(location.map_id)
-    if (not isinstance(atlas_position, tuple) or len(atlas_position) != 2
-            or any(type(coord) is not int for coord in atlas_position)
-            or -(2**31) in atlas_position
-            or atlas_position != (location.x, location.y)):
-        raise ValueError("Atlas map record does not corroborate quest start")
-    return GuideTravelPlan(
-        TravelMode.DIRECT, location, tuple(participant_keys),
-        evidence=f"atlas:reviewed-quest-start:{quest_id}:map:{location.map_id}",
-    )
-
-
 def project_ganymede_continuous_plan(
     guides_dir: Path,
     audited_needs: Mapping[str, object],
@@ -168,17 +101,12 @@ def project_ganymede_continuous_plan(
     known_owned_items: Mapping[str, Mapping[int, int]] | None = None,
     french_label_evidence: Mapping[str, object] | None = None,
     quest_provider: object | None = None,
-    verified_stage_travel: Mapping[str, GuideTravelPlan] | None = None,
-    reviewed_start_action_bindings: Mapping[str, RouteAction] | None = None,
-    canonical_map_positions: Mapping[int, tuple[int, int]] | None = None,
 ) -> dict[str, object]:
     """Join all signed source steps and audited needs without losing empty stages.
 
     `completed_source_steps` is *manual*, scoped by stable character key to
     step IDs for this one guide. It cannot certify linked quests or items.
-    Positions are observational hints only. An optional, independent Atlas
-    planner overlay may carry typed travel commands; source JSON cannot enable
-    game input and no coordinates or eligibility are inferred here.
+    The projection retains source coordinates for display.
     """
     source = prepare_ganymede_plan_input(
         audited_needs, character_keys,
@@ -218,34 +146,6 @@ def project_ganymede_continuous_plan(
     ):
         raise ValueError("Manual progress must belong to a selected character")
     valid_ids = {step["id"] for step in steps}
-    start_bindings = (reviewed_start_action_bindings
-                      if reviewed_start_action_bindings is not None else {})
-    if (not isinstance(start_bindings, Mapping)
-            or any(step_id not in valid_ids for step_id in start_bindings)):
-        raise ValueError("Reviewed start binding refers to an unknown signed step")
-    if start_bindings and not selected:
-        raise ValueError("Reviewed start bindings need explicit participants")
-    if any(not isinstance(action, RouteAction) for action in start_bindings.values()):
-        raise ValueError("Reviewed binding must be a canonical RouteAction")
-    action_ids = [action.action_id for action in start_bindings.values()]
-    if len(action_ids) != len(set(action_ids)):
-        raise ValueError("One canonical start action cannot bind multiple source steps")
-    if start_bindings and not isinstance(canonical_map_positions, Mapping):
-        raise ValueError("Reviewed start bindings need Atlas map records")
-    travel_by_step = verified_stage_travel if verified_stage_travel is not None else {}
-    if (not isinstance(travel_by_step, Mapping)
-            or any(step_id not in valid_ids for step_id in travel_by_step)):
-        raise ValueError("Verified travel must reference a signed source step")
-    if set(travel_by_step) & set(start_bindings):
-        raise ValueError("Ambiguous direct travel and reviewed start binding")
-    # Do not turn an unbound or stale planner export into a source route command.
-    for step_id, travel in travel_by_step.items():
-        if (not isinstance(travel, GuideTravelPlan)
-                or tuple(travel.participant_keys) != tuple(selected)
-                or not isinstance(travel.evidence, str)
-                or not travel.evidence.strip()
-                or travel.evidence == "exact_destination_coordinates"):
-            raise ValueError("Verified travel needs an explicit scoped Atlas plan")
     marks: dict[str, frozenset[str]] = {}
     for key in selected:
         values = manual_marks.get(key, ())
@@ -278,7 +178,6 @@ def project_ganymede_continuous_plan(
     labels = _localized_labels(french_label_evidence)
     quest_names: dict[int, str | None] = {}
     stages = []
-    runtime_travel_plans: dict[str, dict[str, object]] = {}
     covered = set()
     for number, step in enumerate(steps, 1):
         sid = f"ganymede_{guide_id}_step_{number:04d}"
@@ -404,30 +303,6 @@ def project_ganymede_continuous_plan(
         ) for p in positions):
             raise ValueError("Invalid observed Ganymède coordinates")
         title = title_for_ganymede_step(step["title"], number)
-        travel = travel_by_step.get(sid)
-        if travel is not None and tuple(pending) != tuple(selected):
-            # A plan prepared for the entire original team is no longer valid
-            # after one participant completes this step. Never move someone
-            # who has already checked this source stage.
-            travel = None
-        if sid in start_bindings and pending:
-            if len(pending) != len(selected):
-                # Completed characters must not be dragged back to a stage
-                # needed by only a subset of the selected team.
-                travel = None
-            else:
-                travel = _reviewed_start_travel(
-                    step, start_bindings[sid], pending, canonical_map_positions,
-                )
-        if travel is not None:
-            # This is a transient result from the canonical planner, not a
-            # property read from (or written back into) the source JSON.
-            runtime_travel_plans[sid] = {
-                "atlas_guide_id": atlas_guide_id,
-                "source_step_id": sid,
-                "source_payload_sha256": record["payload_sha256"],
-                **travel.to_payload(),
-            }
         stages.append({
             "id": sid,
             "source_step_number": number,
@@ -436,7 +311,6 @@ def project_ganymede_continuous_plan(
             "short_title": title.text,
             "title_review_required": title.review_required,
             "source_coordinates_mentioned": positions,
-            "verified_travel_plan": runtime_travel_plans.get(sid),
             "action_rows": action_rows,
             "linked_quests": linked_quests,
             "preparation_rows": preparation_by_step.get(sid, []),
@@ -463,7 +337,6 @@ def project_ganymede_continuous_plan(
         "source_guide_id": guide_id,
         "source_payload_sha256": record["payload_sha256"],
         "selected_character_keys": selected,
-        "runtime_verified_travel_plans": runtime_travel_plans,
         "source_step_count": len(stages),
         "source_action_count": sum(len(step["action_rows"]) for step in stages),
         "audited_action_count": len(covered),

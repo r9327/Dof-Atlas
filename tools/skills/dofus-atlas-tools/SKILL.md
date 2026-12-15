@@ -11,16 +11,15 @@ This file is a routing playbook, not a second registry. The canonical machine-re
 
 ## Start here
 
-1. Read `AI_ENTRYPOINT.md`, the root `AGENTS.md` and `tools/AGENTS.md`.
-2. For non-trivial work, run `py -3.13 -m tools.ai_context status` and use the current ROAD IA scope.
-3. Discover the current tool surface from the repository itself:
+1. Start with root `AGENTS.md`; read the applicable `AI_ENTRYPOINT.md` ranges (full fallback) and `tools/AGENTS.md` for tool changes.
+2. For non-trivial work, use the current ROAD IA scope and the canonical grouped
+   Doctor `agent plan` below with --startup (context status and work card included).
+   Do not repeat their standalone commands after a current successful preflight.
+3. Discover extra tools only when needed; use the relevant catalog filter and
+   TOOL_SPEC before selecting a specialist, not an unconditional full inventory.
 
-```powershell
-py -3.13 -m tools.tool_catalog --json
-```
-
-For non-trivial coding work, use the stable Doctor agent protocol before broad
-tool discovery: `agent plan`, then `agent check`, then `agent validate`.
+The stable protocol is `agent plan`, then `agent check`, then `agent validate`.
+Read the selected exact rule ranges, full fallback when required.
 
 For automatic agent execution, prefer canonical entry points that are both safe and automation-ready:
 
@@ -41,11 +40,13 @@ py -3.13 -m tools.tool_catalog --capability validation --safe-only --json
 ```
 
 Use `--max-cost` and `--limit` when the task calls for a bounded/cheap discovery pass.
+For an explicit full tool-inventory task, `py -3.13 -m tools.tool_catalog --json`
+remains available; do not run it as a default startup step.
 
 ## Mandatory Doctor/AI execution loop
 
 When coding, **consume** the `ai_tool_workflow` object returned by
-`py -3.13 -m tools.atlas_doctor agent plan <paths> --json` before edits.
+`py -3.13 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup` before edits.
 After edits, use the same paths with `agent check --run-tests --json`,
 inspect the individual `approved_oss_execution.tools` statuses, then
 `agent validate`. If scope expands, replan.
@@ -110,6 +111,31 @@ install, import, execute, license, or qualify the detected candidates.
 - Tool inventory, consolidation or readiness analysis: use `py -3.13 -m tools.tool_audit --json` together with `tools.tool_catalog`; neither is sole proof that an apparently unused file is dead.
 - AI context/navigation: use `tools.ai_context` and the scope manifests under `.ai/scopes/` rather than inventing a parallel context index.
 - Integrity, Guide, agent/planner or other specialist work: query the catalog for the capability first, then use the selected canonical entry point and its `TOOL_SPEC`.
+
+## Staged Guide previews (Phase 0, explicit and non-active)
+
+The canonical `atlas-guide-pipeline` entry point exposes the exact-SHA
+read-only CLI, while `atlas-guide-candidate-store` remains a mutation-capable
+**library only** (no standalone CLI or automatic agent execution). Query the
+pipeline's current `TOOL_SPEC` from `tools.tool_catalog` before use.
+On-demand inspection uses the immutable candidate store: no scan at
+application startup and no automatic route import.
+
+```powershell
+py -3.13 -m tools.tool_catalog --tool tools/atlas_guide_pipeline.py --json
+py -3.13 -m tools.atlas_guide_pipeline --preview-root artifacts/guide-candidates --expected-selected <64-character-sha256> --list
+py -3.13 -m tools.atlas_guide_pipeline --preview-root artifacts/guide-candidates --expected-selected <64-character-sha256> --route-id source_guide:fictional-example
+py -3.13 -m tools.atlas_guide_pipeline --preview-root artifacts/guide-candidates --expected-selected <64-character-sha256> --route-id source_guide:fictional-example --stage-id source:fictional-example:step-1
+```
+
+An explicit pinned selection is mandatory. Unknown IDs, stale pointers,
+tampering and absent stores block the read; a candidate is always
+`NOT_CERTIFIED` and `runtime_activation=false`. This is tooling for
+synthetic previews and independent verification, **not** an authorization to
+publish, activate, mutate progress, or register one of the 95 real guides.
+Continue to enforce the independent witness/sequence gates before any real
+guide is staged and the full Phase 0/Graphify/Doctor/Windows rules before
+runtime integration.
 
 ## Specialist skills
 

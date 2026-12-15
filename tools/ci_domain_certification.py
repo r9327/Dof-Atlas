@@ -38,6 +38,8 @@ BASELINE_GROUPS = {
 # decision for PHASE_CERTIFICATION.md or any executable policy change.
 REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
+    "ROAD_IA.md", "docs/AI_READING_P0.md", "docs/AI_AGENT_RULES.md",
+    "DEVELOPMENT_GUARDRAILS.md",  # Reviewed canonical development instructions, not runtime.
     "GRAPHIFY.md",  # Canonical architecture/agent instruction (not runtime)
     ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
     "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md", "tools/AGENTS.md",
@@ -60,7 +62,11 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",
     ".ai/scopes/persistence_identity.yaml",
+    # Reviewed Cartography/Travel AI context manifests; no runtime owner wildcard.
+    ".ai/scopes/cartography.yaml",
+    ".ai/scopes/travel.yaml",
     "tests/test_ai_workflow_skills.py",
+    "tests/test_agent_scope_tests.py",
     ".agents/skills/codebase-navigation/SKILL.md",
     ".agents/skills/dofus-data-provenance/SKILL.md",
     ".agents/skills/evidence-driven-validation/SKILL.md",
@@ -105,6 +111,9 @@ CI_FILES = frozenset({
 DOCTOR_OSS_CONTEXT_PATHS = frozenset({
     "tools/ai_context.py",
     "tests/test_ai_context.py",
+    # Exact developer-only agent planner and its touched regression suite.
+    "tools/agent.py", "tools/agent_planner.py",
+    "tests/test_agent_planner_metadata.py",
     "tools/atlas_json_benchmark.py",
     "tests/test_atlas_json_benchmark.py",
 })
@@ -365,11 +374,133 @@ PR365_REVIEWED_DOMAIN_OWNERS = {
 }
 
 
+# Exact offline guide generator inventory reviewed in PR #458. These tools
+# read native tables and prepare local Guide projections; they neither activate
+# the reader nor publish data. Keep unknown future scripts fail-closed. The
+# local snapshot regressions remain separate from the synthetic CI contracts.
+GUIDE_ROUTE_DEV_PATHS = frozenset({
+    "tools/guide_routes/__init__.py",
+    "tools/guide_routes/__main__.py",
+    "tools/guide_routes/_engine/analyser-criteres.py",
+    "tools/guide_routes/_engine/appliquer-passages-atlas.py",
+    "tools/guide_routes/_engine/auditer-detours.py",
+    "tools/guide_routes/_engine/compiler-actions-avant-sortie.py",
+    "tools/guide_routes/_engine/compiler-alignements-atlas.py",
+    "tools/guide_routes/_engine/compiler-alternatives-inventaire.py",
+    "tools/guide_routes/_engine/compiler-arrets-mixtes.py",
+    "tools/guide_routes/_engine/compiler-ateliers-partages.py",
+    "tools/guide_routes/_engine/compiler-bilan-parcours.py",
+    "tools/guide_routes/_engine/compiler-blocs-actifs.py",
+    "tools/guide_routes/_engine/compiler-briefings-combat.py",
+    "tools/guide_routes/_engine/compiler-calendrier-almanax.py",
+    "tools/guide_routes/_engine/compiler-chasses-en-serie.py",
+    "tools/guide_routes/_engine/compiler-collectes-combats.py",
+    "tools/guide_routes/_engine/compiler-combats-conditionnels.py",
+    "tools/guide_routes/_engine/compiler-conditions-combat-atlas.py",
+    "tools/guide_routes/_engine/compiler-conditions-croisees.py",
+    "tools/guide_routes/_engine/compiler-connaissance-parcours.py",
+    "tools/guide_routes/_engine/compiler-fenetres-lancement.py",
+    "tools/guide_routes/_engine/compiler-journal-global.py",
+    "tools/guide_routes/_engine/compiler-lot-depart.py",
+    "tools/guide_routes/_engine/compiler-lots-de-succes.py",
+    "tools/guide_routes/_engine/compiler-mecanismes-atlas.py",
+    "tools/guide_routes/_engine/compiler-modes-donjon.py",
+    "tools/guide_routes/_engine/compiler-passages-combats.py",
+    "tools/guide_routes/_engine/compiler-passages-pnj.py",
+    "tools/guide_routes/_engine/compiler-pauses-du-journal.py",
+    "tools/guide_routes/_engine/compiler-preparatifs-passages.py",
+    "tools/guide_routes/_engine/compiler-preparatifs-seuil.py",
+    "tools/guide_routes/_engine/compiler-prerequis-global.py",
+    "tools/guide_routes/_engine/compiler-prises-au-depart.py",
+    "tools/guide_routes/_engine/compiler-prises-au-seuil.py",
+    "tools/guide_routes/_engine/compiler-prises-en-phase.py",
+    "tools/guide_routes/_engine/compiler-progressions-dofus.py",
+    "tools/guide_routes/_engine/compiler-raccourcis-atlas.py",
+    "tools/guide_routes/_engine/compiler-recettes-atlas.py",
+    "tools/guide_routes/_engine/compiler-recherches-sur-place.py",
+    "tools/guide_routes/_engine/compiler-recompenses-dofus.py",
+    "tools/guide_routes/_engine/compiler-recompenses-pour-trajet.py",
+    "tools/guide_routes/_engine/compiler-referentiels-natifs.py",
+    "tools/guide_routes/_engine/compiler-relais-apres-rendu.py",
+    "tools/guide_routes/_engine/compiler-relais-de-classe.py",
+    "tools/guide_routes/_engine/compiler-remises-intermediaires.py",
+    "tools/guide_routes/_engine/compiler-rendus-pnj.py",
+    "tools/guide_routes/_engine/compiler-reperes-de-passage.py",
+    "tools/guide_routes/_engine/compiler-reperes-donjons.py",
+    "tools/guide_routes/_engine/compiler-revisites-donjon.py",
+    "tools/guide_routes/_engine/compiler-stocks-sur-trajet.py",
+    "tools/guide_routes/_engine/compiler-variantes-classe.py",
+    "tools/guide_routes/_engine/compiler-visites-deux-pnj.py",
+    "tools/guide_routes/_engine/compiler-zones-farm.py",
+    "tools/guide_routes/_engine/completer-objectifs-succes.py",
+    "tools/guide_routes/_engine/etendre-succes.py",
+    "tools/guide_routes/_engine/extraire-catalogue-parcours.py",
+    "tools/guide_routes/_engine/extraire-familles-quetes.py",
+    "tools/guide_routes/_engine/extraire-manifeste-conditions.py",
+    "tools/guide_routes/_engine/extraire-phases-parcours.py",
+    "tools/guide_routes/_engine/extraire-recompenses-parcours.py",
+    "tools/guide_routes/_engine/extraire-reperes-quetes.py",
+    "tools/guide_routes/_engine/filtrer-succes-statiques.py",
+    "tools/guide_routes/_engine/finaliser-parcours.py",
+    "tools/guide_routes/_engine/generer-checklist-zones.py",
+    "tools/guide_routes/_engine/generer-guides-atlas.py",
+    "tools/guide_routes/_engine/indexer-connaissance-atlas.py",
+    "tools/guide_routes/_engine/indexer-sorties-cartes.py",
+    "tools/guide_routes/_engine/integrer-source-aventure.py",
+    "tools/guide_routes/_engine/lier-idoles-combats.py",
+    "tools/guide_routes/_engine/mesurer-detours-relais.py",
+    "tools/guide_routes/_engine/optimiser-actions-quetes.py",
+    "tools/guide_routes/_engine/optimiser-ordre-quetes.py",
+    "tools/guide_routes/_engine/optimiser-segments-cartes.py",
+    "tools/guide_routes/_engine/optimiser.py",
+    "tools/guide_routes/_engine/ordonner-conditions.py",
+    "tools/guide_routes/_engine/ordonner-quatre-volontes.py",
+    "tools/guide_routes/_engine/preparer-apercu.py",
+    "tools/guide_routes/_engine/rattacher-succes-donjons.py",
+    "tools/guide_routes/_engine/recouper-adresses-pnj.py",
+    "tools/guide_routes/_engine/recouper-dialogues-en-serie.py",
+    "tools/guide_routes/_engine/recouper-dialogues-sans-carte.py",
+    "tools/guide_routes/_engine/recouper-fins-scriptes.py",
+    "tools/guide_routes/_engine/recouper-premiere-phase.py",
+    "tools/guide_routes/_engine/recouper-premiere-visite.py",
+    "tools/guide_routes/_engine/recouper-relais-interieurs.py",
+    "tools/guide_routes/_engine/recouper-remises-sans-carte.py",
+    "tools/guide_routes/_engine/recouper-reperes-fenetres.py",
+    "tools/guide_routes/_engine/recouper-reperes-pnj.py",
+    "tools/guide_routes/_engine/rush-rentable.py",
+    "tools/guide_routes/_engine/sequencer-parents-sylvestre.py",
+    "tools/guide_routes/_engine/test_adresses_pnj.py",
+    "tools/guide_routes/_engine/test_bilan_parcours.py",
+    "tools/guide_routes/_engine/test_compiler_connaissance_parcours.py",
+    "tools/guide_routes/_engine/test_compiler_prises_au_depart.py",
+    "tools/guide_routes/_engine/test_compiler_relais_de_classe.py",
+    "tools/guide_routes/_engine/test_dialogues_en_serie.py",
+    "tools/guide_routes/_engine/test_dialogues_sans_carte.py",
+    "tools/guide_routes/_engine/test_mesurer_detours_relais.py",
+    "tools/guide_routes/_engine/test_premiers_arrets_relais.py",
+    "tools/guide_routes/_engine/test_prises_au_seuil.py",
+    "tools/guide_routes/_engine/test_relais_interieurs.py",
+    "tools/guide_routes/_engine/test_remises_sans_carte.py",
+    "tools/guide_routes/_engine/test_reperes_donjons.py",
+    "tools/guide_routes/_engine/verifier-bilan-parcours.py",
+    "tools/guide_routes/_engine/verifier-detours-relais.py",
+    "tools/guide_routes/_engine/verifier-etat-combat.py",
+    "tools/guide_routes/_engine/verifier-lancement-personnage.py",
+    "tools/guide_routes/_engine/verifier-passages-atlas-ensembles.py",
+    "tools/guide_routes/_engine/verifier-pnj-sans-generation.py",
+    "tools/guide_routes/_engine/verifier-prises-au-depart.py",
+    "tools/guide_routes/_engine/verifier-relais-de-classe.py",
+    "tests/test_guide_routes_dev.py",
+})
+
+
 def owners_for(path: str) -> frozenset[str]:
     """Static, independently checked closed-world owners (not PR title hints)."""
     if (not isinstance(path, str) or not path or path.startswith("/")
             or "\\" in path or ".." in path.split("/")):
         raise ValueError("Unsafe changed path")
+    if path in GUIDE_ROUTE_DEV_PATHS:
+        return frozenset({"guides", "data"})
     if path in PR365_REVIEWED_DOMAIN_OWNERS:
         return PR365_REVIEWED_DOMAIN_OWNERS[path]
     if path in REVIEWED_CI_INSTRUCTION_PATHS:
@@ -538,8 +669,29 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"ci", "organizer"})
     if path in CRAFT_PATHS or path.startswith("app/pages/craft_"):
         return frozenset({"craft"})
+    # The independent offline source/Atlas comparator is a Guide tool, not
+    # general CI infrastructure. Exact ownership only: unrelated tools stay
+    # closed-world UNKNOWN until independently reviewed.
+    if path in {
+        "tools/atlas_guide_conformity.py",
+        "tools/atlas_guide_importer.py",
+        "tools/atlas_guide_html_capture.py",
+        "tools/atlas_guide_candidate_store.py",
+        "tools/atlas_guide_sequence_gate.py",
+        "tools/atlas_guide_pipeline.py",
+        "tools/atlas_guide_package_publisher.py",
+        "docs/guide_source_runtime_contract.md",
+        "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
+    }:
+        return frozenset({"guides"})
+    if path == "app/modules/encyclopedia/models/guide.py":
+        # Shared Guide metadata is consumed by providers, the lazy Home
+        # catalogue and the Qt reader. Retain their independent coverage.
+        return frozenset({"guides", "ui", "startup", "data"})
     if path.startswith("app/modules/encyclopedia/services/guide_"):
         return frozenset({"guides"})
+    if path == "tools/build_guide_ultime_gps_route.py":
+        return frozenset({"guides", "data"})
     if path == "app/modules/encyclopedia/views/memory_bound_encyclopedia_page.py":
         # Shared Home/lazy tab lifetime: Quest, Success, Guide and Qt startup.
         # Keep a reviewed exact path, not a broad Encyclopedia view wildcard.
@@ -585,12 +737,17 @@ def owners_for(path: str) -> frozenset[str]:
         "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
         "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py",
         "app/modules/encyclopedia/views/guide_continuous_route_panel.py",
+        "app/modules/encyclopedia/views/ganymede_guide_shell.py",
         "tests/test_guide_continuous_route_panel.py",
     }:
         # Concrete guide readers and the continuous route panel have both
         # Guide logic and Qt clients.
         # Unknown view modules remain BLOCKED; no wildcard or coverage reduction.
         return frozenset({"guides", "ui"})
+    if path == "tests/helpers.py":
+        # make_config feeds data import and Craft tests. The Qt teardown
+        # helper is shared by the Guide reader's native Qt tests.
+        return frozenset({"craft", "data", "guides", "ui"})
     if path == "app/modules/encyclopedia/views/guide_ultime_generated_view.py":
         # Concrete generated Guide Qt reader: the Guide runtime and shared
         # Unity widgets are both direct consumers. No sibling wildcard.

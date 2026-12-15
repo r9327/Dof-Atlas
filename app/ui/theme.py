@@ -3517,6 +3517,32 @@ QFrame#GuideManualWarningSection QLabel#GuideManualLine {
     border-color: @RED_DARK;
 }
 
+/* Guide objective variants also rendered in the Dev UI gallery. */
+QFrame#GuideManualCombatSection[guideObjectiveGroup="combat"],
+QFrame#GuideManualDungeonSection[guideObjectiveGroup="dungeon"] {
+    background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 @PANEL_2,stop:1 @PANEL);
+    border: 1px solid @BORDER_SOFT;
+    border-radius: @RADIUS_SM;
+}
+
+QFrame[guideObjectiveGroup="combat"] QFrame#GuideManualCombatInlineRow {
+    background: transparent;
+    border: none;
+}
+
+QCheckBox#GuideManualDungeonAchievement,
+QCheckBox#GuideManualDungeonAchievement:disabled {
+    color: @YELLOW;
+    background: transparent;
+    font-weight: 700;
+}
+
+QLabel#GuideManualSourceChecklistText,
+QSpinBox#GuideManualMonsterCount,
+QSpinBox#GuideManualMonsterCount:disabled {
+    color: @TEXT_SOFT;
+}
+
 #GuideManualSectionTitle {
     color: @GUIDE_PREPARATION_TEXT;
     font-size: @FONT_BODY;

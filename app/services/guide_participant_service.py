@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 from app.constants import (
@@ -18,24 +17,9 @@ from app.pages.quest_character_cache import cached_load_quest_characters as load
 from app.services.profile_settings_service import ProfileSettingsService
 
 
-def connected_travel_recipients(rows, selected_keys) -> tuple[str, ...]:
-    """Project a unique, currently connected roster in explicit selection order."""
-    selected = tuple(selected_keys)
-    if len(set(selected)) != len(selected) or any(not is_character_key(key) for key in selected):
-        raise ValueError("Identité de sélection ambiguë")
-    connections = {}
-    for row in rows:
-        key = getattr(row, "key", None)
-        if key not in selected:
-            continue
-        if key in connections:
-            raise ValueError("Identité de connexion ambiguë")
-        connections[key] = getattr(row, "connected", False) is True
-    return tuple(key for key in selected if connections.get(key, False))
-
 
 class GuideParticipantService:
-    """Persist explicit ID-backed Guide movement participants."""
+    """Persist explicit ID-backed Guide participants."""
 
     def __init__(
         self,
@@ -90,19 +74,6 @@ class GuideParticipantService:
                 return tuple(row for row in rows if row.key in verified)
         return ()
 
-    def available_travel_characters(self) -> tuple[QuestCharacter, ...]:
-        """Require live transport as well as the verified local window roster.
-
-        Selection and manual progression retain offline characters; only
-        automatic travel consumes this stricter read model.
-        """
-        from app.network.character_runtime_state import character_runtime_state
-
-        rows = self.available_characters()
-        connected = character_runtime_state().connected_character_keys()
-        return tuple(replace(row, connected=row.connected and row.key in connected)
-                     for row in rows)
-
     def _validated_selected_keys(self, values) -> tuple[str, ...]:
         """Single filter for selection read/write; keep offline verified IDs."""
         verified = self._verified_keys()
@@ -131,4 +102,4 @@ class GuideParticipantService:
         return selected
 
 
-__all__ = ["GuideParticipantService", "connected_travel_recipients"]
+__all__ = ["GuideParticipantService"]

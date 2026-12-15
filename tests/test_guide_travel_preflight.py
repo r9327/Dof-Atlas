@@ -8,7 +8,7 @@ from app.macros.travel import TravelMacro, normalize_guide_travel_command
 from app.macros.zaap import parse_zaap_command
 
 
-class GuideTravelPreflightTests(unittest.TestCase):
+class TravelMacroContractTests(unittest.TestCase):
     @staticmethod
     def _macro(*clients):
         runtime = SimpleNamespace(
@@ -18,41 +18,6 @@ class GuideTravelPreflightTests(unittest.TestCase):
             _spawn_macro=Mock(return_value=True),
         )
         return TravelMacro(runtime), runtime
-
-    def test_offline_team_is_refused_before_spawning(self):
-        macro, runtime = self._macro()
-        self.assertFalse(macro.run_async("/travel 3,-6", ("character:1",)))
-        runtime._spawn_macro.assert_not_called()
-        runtime._emit_status.assert_called_once()
-        self.assertIn("hors ligne", runtime._emit_status.call_args.args[0])
-
-    def test_selected_connected_character_can_launch(self):
-        client = SimpleNamespace(handle=123, character_key="character:1")
-        macro, runtime = self._macro(client)
-        with (
-            patch("app.macros.travel.is_unity_window", return_value=True),
-            patch("app.macros.travel.is_dofus_unity_process", return_value=True),
-        ):
-            self.assertTrue(macro.run_async("/travel 3,-6", ("character:1",)))
-        runtime._spawn_macro.assert_called_once()
-
-    def test_closed_dofus_window_is_refused_even_if_settings_still_list_it(self):
-        client = SimpleNamespace(handle=123, character_key="character:1")
-        macro, runtime = self._macro(client)
-        with patch("app.macros.travel.is_unity_window", return_value=False):
-            self.assertFalse(macro.run_async("/travel 3,-6", ("character:1",)))
-        runtime._spawn_macro.assert_not_called()
-        self.assertIn("aucune fenêtre", runtime._emit_status.call_args.args[0])
-
-    def test_other_unity_game_never_receives_guide_travel(self):
-        client = SimpleNamespace(handle=123, character_key="character:1")
-        macro, runtime = self._macro(client)
-        with (
-            patch("app.macros.travel.is_unity_window", return_value=True),
-            patch("app.macros.travel.is_dofus_unity_process", return_value=False),
-        ):
-            self.assertFalse(macro.run_async("/travel 3,-6", ("character:1",)))
-        runtime._spawn_macro.assert_not_called()
 
     def test_invalid_coordinates_fail_without_throwing(self):
         for text in (
@@ -74,7 +39,7 @@ class GuideTravelPreflightTests(unittest.TestCase):
         self.assertIs(normalize_guide_travel_command, map_coordinates.normalize_guide_travel_command)
         self.assertIs(parse_zaap_command, map_coordinates.parse_zaap_command)
 
-    def test_zaap_parser_shares_guide_and_travel_coordinate_rules(self):
+    def test_zaap_parser_shares_travel_coordinate_rules(self):
         self.assertEqual(parse_zaap_command("/zaap 003,-06"), (3, -6))
         for text in (
             "/zaap -2147483648,0",
@@ -109,7 +74,7 @@ class GuideTravelPreflightTests(unittest.TestCase):
         )
         return TravelMacro(runtime), runtime, restore
 
-    def test_verified_multistep_zaap_travel_dispatches_chat_to_dofus(self):
+    def test_compound_travel_dispatches_two_chat_commands(self):
         client = SimpleNamespace(handle=123, character_key="character:1")
         macro, runtime, restore = self._running_macro(client)
         with (
@@ -120,7 +85,7 @@ class GuideTravelPreflightTests(unittest.TestCase):
             patch("app.macros.travel.send_chat_command", return_value=True) as send,
         ):
             macro._run(
-                "/zaap 1,2 ; /travel 3,-6", ("character:1",),
+                "/zaap 1,2 ; /travel 3,-6",
                 settings_at_dispatch=runtime.settings,
             )
         self.assertEqual(send.call_count, 2)
@@ -129,7 +94,6 @@ class GuideTravelPreflightTests(unittest.TestCase):
             ["/zaap 1,2", "/travel 3,-6"],
         )
         restore.assert_called_once_with("Travel")
-        self.assertIn("1/1", runtime._emit_status.call_args.args[0])
 
     def test_focus_stolen_after_zaap_never_sends_following_travel(self):
         client = SimpleNamespace(handle=123, character_key="character:1")
@@ -148,12 +112,11 @@ class GuideTravelPreflightTests(unittest.TestCase):
             patch("app.macros.travel.send_chat_command", side_effect=send_once) as send,
         ):
             macro._run(
-                "/zaap 1,2 ; /travel 3,-6", ("character:1",),
+                "/zaap 1,2 ; /travel 3,-6",
                 settings_at_dispatch=runtime.settings,
             )
         send.assert_called_once()
         restore.assert_not_called()
-        self.assertIn("0/1", runtime._emit_status.call_args.args[0])
 
     def test_profile_changed_between_clients_stops_broadcast(self):
         first = SimpleNamespace(handle=123, character_key="character:1")
@@ -172,7 +135,7 @@ class GuideTravelPreflightTests(unittest.TestCase):
             patch("app.macros.travel.send_chat_command", side_effect=changed_profile) as send,
         ):
             macro._run(
-                "/travel 3,-6", ("character:1", "character:2"),
+                "/travel 3,-6",
                 settings_at_dispatch=runtime.settings,
             )
         send.assert_called_once()
@@ -185,11 +148,7 @@ class GuideTravelPreflightTests(unittest.TestCase):
                 client = SimpleNamespace(handle=123, character_key="character:1")
                 macro, runtime, restore = self._running_macro(client)
                 runtime._spawn_macro = Mock(return_value=True)
-                with (
-                    patch("app.macros.travel.is_unity_window", return_value=True),
-                    patch("app.macros.travel.is_dofus_unity_process", return_value=True),
-                ):
-                    self.assertTrue(macro.run_async("/travel 3,-6", ("character:1",)))
+                self.assertTrue(macro.run_async("/travel 3,-6"))
                 queued_worker = runtime._spawn_macro.call_args.args[1]
                 if mutation == "handle":
                     client.handle = 456
@@ -209,9 +168,8 @@ class GuideTravelPreflightTests(unittest.TestCase):
                 )
 
     def test_invalid_command_never_reports_accepted_request(self):
-        client = SimpleNamespace(handle=123, character_key="character:1")
-        macro, runtime = self._macro(client)
-        self.assertFalse(macro.run_async("/travel position inconnue", ("character:1",)))
+        macro, runtime = self._macro()
+        self.assertFalse(macro.run_async("/travel position inconnue"))
         runtime._spawn_macro.assert_not_called()
 
 

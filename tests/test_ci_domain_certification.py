@@ -385,6 +385,28 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(owners_for(".ai/scopes/mirror_unreviewed.yaml"))
         self.assertEqual(self.route([".ai/scopes/mirror_unreviewed.yaml"])["status"], "BLOCKED")
 
+    def test_cartography_and_travel_ai_scope_manifests_have_exact_ci_owner(self):
+        manifests = [
+            ".ai/scopes/cartography.yaml",
+            ".ai/scopes/travel.yaml",
+        ]
+        for path in manifests:
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"ci"}))
+                self.assertEqual(self.route([path])["status"], "READY_TO_EXECUTE")
+        plan = self.route(manifests)
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["domains"], ["ci"])
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertFalse(plan["tests_executed"])
+        self.assertFalse(plan["full_suite_executed"])
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(plan["merge_authorized"])
+        unknown = ".ai/scopes/cartography_unreviewed.yaml"
+        self.assertFalse(owners_for(unknown))
+        self.assertEqual(self.route(manifests + [unknown])["status"], "BLOCKED")
+        self.assertEqual(self.route(manifests, deleted=[manifests[0]])["status"], "BLOCKED")
+
     def test_doctor_pr_on_demand_exact_owner_and_contract(self):
         # New on-demand runner is CI-only. Unknown sibling executables stay
         # blocked until individually reviewed; the new contract test is owned.
@@ -469,6 +491,20 @@ class ModularDomainRoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(owners_for(path))
                 self.assertEqual(self.route([path])["status"], "BLOCKED")
+
+    def test_cawotte_live_source_diagnostic_is_manual_and_keeps_captures_ephemeral(self):
+        import re
+        from pathlib import Path
+        workflow = (Path(__file__).resolve().parents[1]
+                    / ".github/workflows/guides-cawotte-live-diagnostic.yml")
+        source = workflow.read_text(encoding="utf-8")
+        triggers = source.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertEqual(
+            re.findall(r"^ {2}([a-z_]+):", triggers, re.MULTILINE),
+            ["workflow_dispatch"],
+        )
+        self.assertIn('ATLAS_CAWOTTE_VISUAL: "1"', source)
+        self.assertNotIn("actions/upload-artifact", source)
 
     def test_expensive_windows_specialists_wait_for_ready_not_draft(self):
         from pathlib import Path
@@ -730,13 +766,43 @@ class ModularDomainRoutingTests(unittest.TestCase):
         # Domain ownership never relaxes the independent root-of-trust check.
         self.assertIn("PHASE_CERTIFICATION.md", critical_changed(paths))
 
+    def test_reviewed_p0_agent_reading_paths_have_exact_ci_ownership(self):
+        from tools.phase_adaptive_gate import critical_changed
+
+        paths = [
+            "DEVELOPMENT_GUARDRAILS.md", "tools/agent.py",
+            "tools/agent_planner.py", "tests/test_agent_planner_metadata.py",
+            "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
+            "tools/atlas_doctor_lib/agent_protocol.py",
+            ".github/workflows/atlas-doctor-on-demand.yml",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"ci"}))
+        plan = self.route(paths)
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["domains"], ["ci"])
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertFalse(plan["tests_executed"])
+        self.assertFalse(plan["full_suite_executed"])
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(plan["merge_authorized"])
+        self.assertIn("tools/atlas_doctor_lib/agent_protocol.py", critical_changed(paths))
+        self.assertIn(".github/workflows/atlas-doctor-on-demand.yml", critical_changed(paths))
+        for path in ("tools/agent_unreviewed.py", "tools/agent_planner_unreviewed.py",
+                     "tests/test_agent_planner_unreviewed.py", "UNREVIEWED_DEVELOPMENT_GUARDRAILS.md"):
+            with self.subTest(unknown=path):
+                self.assertFalse(owners_for(path))
+                self.assertEqual(self.route(paths + [path])["status"], "BLOCKED")
+        self.assertEqual(self.route(paths, deleted=["tools/agent.py"])["status"], "BLOCKED")
+
     def test_unreviewed_agent_policies_still_fail_closed(self):
         for path in (
             ".cursor/rules/unreviewed.mdc",
             "tools/skills/unreviewed/SKILL.md",
             "app/modules/encyclopedia/AGENTS.md",
             "NEW_AGENT_POLICY.md",
-            "DEVELOPMENT_GUARDRAILS.md",
+            "UNREVIEWED_DEVELOPMENT_GUARDRAILS.md",
         ):
             with self.subTest(path=path):
                 self.assertEqual(owners_for(path), frozenset())
@@ -1473,6 +1539,151 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY_TO_EXECUTE")
         self.assertEqual(result["unknown_paths"], [])
         self.assertFalse(owners_for("app/distribution/unreviewed_archive.py"))
+
+
+    def test_guide_metadata_model_has_exact_consumer_domains(self):
+        path = "app/modules/encyclopedia/models/guide.py"
+        self.assertEqual(owners_for(path), frozenset({"guides", "ui", "startup", "data"}))
+        plan = self.route([path])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), {"guides", "ui", "startup", "data"})
+        self.assertFalse(plan["phase_certified"])
+        self.assertEqual(self.route(["app/modules/encyclopedia/models/guide_unknown_new.py"])["status"], "BLOCKED")
+
+    def test_html_source_capture_has_exact_guide_owner_only(self):
+        tool = "tools/atlas_guide_html_capture.py"
+        test = "tests/test_atlas_guide_html_capture.py"
+        self.assertEqual(owners_for(tool), frozenset({"guides"}))
+        self.assertEqual(owners_for(test), frozenset({"guides"}))
+        plan = self.route([tool, test])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertFalse(plan["phase_certified"])
+        # Future network collectors remain UNKNOWN until independently
+        # reviewed; no tools/atlas_guide_* ownership wildcard.
+        unknown = "tools/atlas_guide_unreviewed_scraper.py"
+        self.assertEqual(owners_for(unknown), frozenset())
+        self.assertEqual(self.route([unknown])["status"], "BLOCKED")
+
+    def test_guide_conformity_tool_has_exact_guide_owner_without_wildcard(self):
+        # A new executable under tools/ must never inherit Guide ownership
+        # just because its name resembles the approved source comparator.
+        source = "tools/atlas_guide_conformity.py"
+        creator = "tools/atlas_guide_importer.py"
+        publisher = "tools/atlas_guide_candidate_store.py"
+        sequence_gate = "tools/atlas_guide_sequence_gate.py"
+        pipeline = "tools/atlas_guide_pipeline.py"
+        package = "tools/atlas_guide_package_publisher.py"
+        self.assertEqual(owners_for(source), frozenset({"guides"}))
+        self.assertEqual(owners_for(creator), frozenset({"guides"}))
+        self.assertEqual(owners_for(publisher), frozenset({"guides"}))
+        self.assertEqual(owners_for(sequence_gate), frozenset({"guides"}))
+        self.assertEqual(owners_for(pipeline), frozenset({"guides"}))
+        self.assertEqual(owners_for(package), frozenset({"guides"}))
+        plan = self.route([
+            source, creator, publisher, sequence_gate, pipeline, package,
+            "tests/test_atlas_guide_conformity.py",
+            "tests/test_atlas_guide_importer_preview.py",
+            "tests/test_atlas_guide_candidate_store.py",
+            "tests/test_atlas_guide_sequence_gate.py",
+            "tests/test_atlas_guide_pipeline.py",
+            "tests/test_atlas_guide_package_publisher.py",
+        ])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertIn("guides", plan["domains"])
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(owners_for("tools/atlas_guide_conformity_unreviewed.py"))
+
+    def test_source_entity_role_palette_test_is_owned_without_widening_unknown(self):
+        self.assertEqual(
+            owners_for("tests/test_entity_link_roles.py"),
+            frozenset({"quests", "guides", "ui"}),
+        )
+        self.assertFalse(owners_for("tests/test_entity_link_roles_unknown.py"))
+
+    def test_pr363_shared_test_helpers_have_exact_cross_domain_owners(self):
+        helper = "tests/helpers.py"
+        domains = {"craft", "data", "guides", "ui"}
+        self.assertEqual(owners_for(helper), domains)
+        plan = self.route([helper])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), domains)
+        self.assertFalse(plan["phase_certified"])
+        self.assertEqual(self.route(["tests/helpers_unknown.py"])["status"], "BLOCKED")
+
+    def test_gps_route_builder_has_exact_guide_data_ownership(self):
+        path = "tools/build_guide_ultime_gps_route.py"
+        self.assertEqual(owners_for(path), {"guides", "data"})
+        self.assertEqual(self.route([path])["status"], "READY_TO_EXECUTE")
+
+    def test_pr363_guide_shell_panel_and_glyphs_have_exact_owners(self):
+        guide_paths = (
+            "app/modules/encyclopedia/views/ganymede_guide_shell.py",
+            "app/modules/encyclopedia/views/guide_continuous_route_panel.py",
+        )
+        glyph_paths = (
+            "app/assets/themes/dofus_unity/sprites/atlas-control-down.svg",
+            "app/assets/themes/dofus_unity/sprites/atlas-control-up.svg",
+        )
+        for path in guide_paths:
+            self.assertEqual(owners_for(path), frozenset({"guides", "ui"}))
+        for path in glyph_paths:
+            self.assertEqual(owners_for(path), frozenset({"ui", "data"}))
+
+        plan = self.route([*guide_paths, *glyph_paths])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertEqual(set(plan["domains"]), {"guides", "ui", "data"})
+        self.assertFalse(plan["phase_certified"])
+
+        for path in (
+            "app/modules/encyclopedia/views/ganymede_guide_overlay.py",
+            "app/assets/themes/dofus_unity/sprites/atlas-control-external.svg",
+        ):
+            self.assertEqual(owners_for(path), frozenset())
+            self.assertEqual(self.route([path])["status"], "BLOCKED")
+
+    def test_pr458_offline_guide_generator_exact_owners(self):
+        from pathlib import Path
+        from tools.ci_domain_certification import GUIDE_ROUTE_DEV_PATHS, _module_sources
+
+        root = Path(__file__).resolve().parents[1]
+        package = root / "tools/guide_routes"
+        paths = {p.relative_to(root).as_posix() for p in package.rglob("*.py")}
+        self.assertIn("tools/guide_routes/__main__.py", paths)
+        paths.add("tests/test_guide_routes_dev.py")
+        self.assertEqual(paths, GUIDE_ROUTE_DEV_PATHS)
+        for path in sorted(paths):
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"guides", "data"}))
+        plan = self.route(sorted(paths) + [
+            ".ai/context-map.yaml", ".ai/context_index.json",
+            ".ai/scopes/encyclopedia_guide.yaml",
+            "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md",
+            "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
+        ])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertEqual(set(plan["domains"]), {"ci", "guides", "data"})
+        self.assertIn("tests.test_guide_routes_dev", _module_sources(root, "guides"))
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(plan["full_suite_executed"])
+        self.assertFalse(plan["merge_authorized"])
+        for unknown in (
+            "tools/guide_routes/unreviewed.py",
+            "tools/guide_routes/_engine/unreviewed.py",
+            "tools/guide_routes/_engine/test_unreviewed.py",
+        ):
+            with self.subTest(unknown=unknown):
+                self.assertFalse(owners_for(unknown))
+                blocked = self.route(sorted(paths) + [unknown])
+                self.assertEqual(blocked["status"], "BLOCKED")
+                self.assertEqual(blocked["unknown_paths"], [unknown])
+        removed = "tools/guide_routes/__main__.py"
+        blocked = self.route(sorted(paths), [removed])
+        self.assertEqual(blocked["status"], "BLOCKED")
+        self.assertIn("REMOVAL_OR_RENAME_REQUIRES_REVIEW", blocked["reasons"])
 
 
 if __name__ == "__main__":

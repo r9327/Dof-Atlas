@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import ai_context
+from tools import agent, ai_context
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +97,30 @@ def _context_map_lists(path: Path) -> tuple[list[str], dict[str, dict[str, list[
 
 
 class AiContextTests(unittest.TestCase):
+    def test_dependency_rules_do_not_expand_edit_ownership(self) -> None:
+        path = "app/services/maps/example.py"
+        result = agent.impact_payload(ROOT, [path])
+        self.assertIn("PERFORMANCE_GUARDRAILS.md", result["rules"])
+        self.assertEqual(result["scopes"], ["cartography"])
+        self.assertIn("shared_ui", result["rule_scopes"])
+        self.assertEqual(result["ownership"][path]["primary_scope"], "cartography")
+        self.assertNotIn("app/ui/components.py", result["working_set"])
+
+    def test_reading_contract_files_have_one_quality_owner(self) -> None:
+        paths = ["AI_ENTRYPOINT.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+                 "docs/AI_READING_P0.md", "docs/doctor-on-demand-pr.md",
+                 "tools/doctor_pr_on_demand.py", "tests/test_doctor_pr_on_demand.py",
+                 "tools/skills/dofus-atlas-tools/SKILL.md"]
+        ownership = agent.ownership_payload(ROOT, paths)
+        self.assertEqual(ownership["status"], "PASS")
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(ownership["paths"][path]["primary_scope"], "quality_ci")
+        for path in paths[:5]:
+            self.assertEqual(ai_context.classify_path(path), "quality")
+        impact = agent.impact_payload(ROOT, ["tools/doctor_pr_on_demand.py"])
+        self.assertIn("tests.test_doctor_pr_on_demand", impact["recommended_tests"])
+
     def test_route_classifies_major_project_areas(self) -> None:
         cases = {
             "app/core/character_identity.py": "core",
@@ -136,7 +160,7 @@ class AiContextTests(unittest.TestCase):
         roadmap = (ROOT / "ROAD_IA.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(roadmap.splitlines()), 160)
         self.assertEqual(roadmap.count(" — NEXT — "), 1)
-        self.assertIn("### IA-1 — NEXT —", roadmap)
+        self.assertRegex(roadmap, r"(?m)^### IA-[A-Z0-9]+ — NEXT — \S")
         self.assertIn("Maximum 160 lignes", roadmap)
         workflow = (ROOT / ".github/workflows/ai-context-ci.yml").read_text(encoding="utf-8")
         routes = json.loads((ROOT / "tools/atlas_doctor_lib/ci_routes.json").read_text(encoding="utf-8"))
@@ -148,7 +172,10 @@ class AiContextTests(unittest.TestCase):
         defaults, scopes = _context_map_lists(ROOT / ".ai/context-map.yaml")
         self.assertEqual(
             defaults,
-            ["AGENTS.md", "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md"],
+            [
+                "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
+                "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md",
+            ],
         )
 
         expected_scopes = {
@@ -355,10 +382,107 @@ class AiContextTests(unittest.TestCase):
         self.assertIn("Run full validation.", rendered)
         self.assertNotIn("full logs", rendered.casefold())
 
+    def test_handoff_comparison_requires_same_clean_git_context(self) -> None:
+        current = {
+            "branch": "feature/example", "sha": "a" * 40, "base_sha": "b" * 40,
+            "objective": "Fix example", "changed_files": ["app/example.py"],
+            "working_tree": [], "context_index_current": True,
+        }
+        same = ai_context.compare_handoff(current, {**current, "verified": ["old proof"]})
+        self.assertEqual(same["status"], "SAME_CLEAN_GIT_CONTEXT")
+        self.assertFalse(same["previous_evidence_reused"])
+        for field, value in (
+            ("sha", "c" * 40), ("base_sha", "c" * 40), ("objective", "New scope"),
+            ("working_tree", [" M AGENTS.md"]), ("context_index_current", False),
+        ):
+            with self.subTest(field=field):
+                drift = ai_context.compare_handoff(current, {**current, field: value})
+                self.assertEqual(drift["status"], "REPLAN_REQUIRED")
+                self.assertFalse(drift["previous_evidence_reused"])
+
+    def test_reading_budget_counts_repeats_and_only_before_patch(self) -> None:
+        trace = {
+            "schema_version": 1, "candidate_sha": "a" * 40,
+            "scenario": "bug", "variant": "B", "environment": "GPT High/GitHub",
+            "events": [
+                {"kind": "bootstrap", "text": "é" * 5001, "elapsed_ms": 0},
+                {"kind": "document", "text": "abc", "elapsed_ms": 2},
+                {"kind": "document", "text": "abc", "elapsed_ms": 3},
+                {"kind": "tool_call", "text": "{}", "elapsed_ms": 4},
+                {"kind": "tool_result", "text": "secret-ish", "elapsed_ms": 6},
+                {"kind": "first_patch", "elapsed_ms": 10},
+                {"kind": "document", "text": "ignored", "elapsed_ms": 11},
+            ],
+        }
+        report = ai_context.measure_reading_trace(trace)
+        self.assertEqual(report["status"], "OBSERVED_TO_FIRST_PATCH")
+        self.assertEqual(report["first_patch_elapsed_ms"], 10)
+        self.assertEqual(report["payloads"], 5)
+        self.assertEqual(report["characters"], 5019)
+        self.assertEqual(report["utf8_bytes"], 10020)
+        self.assertEqual(report["tool_calls"], 1)
+        self.assertEqual(report["by_kind"]["document"]["count"], 2)
+        self.assertTrue(report["bootstrap_budget"]["alert"])
+        self.assertEqual(report["provider_tokens"], "NOT_MEASURED")
+        self.assertNotIn("secret-ish", json.dumps(report))
+
+    def test_reading_budget_partial_and_invalid_trace(self) -> None:
+        base = {"schema_version": 1, "candidate_sha": "a" * 40,
+                "scenario": "feature", "variant": "A", "environment": "local"}
+        events = [{"kind": "document", "text": "texte", "elapsed_ms": 7}]
+        report = ai_context.measure_reading_trace({**base, "events": events})
+        self.assertEqual(report["status"], "PARTIAL_NO_PATCH")
+        self.assertIsNone(report["first_patch_elapsed_ms"])
+        self.assertIsNone(report["bootstrap_budget"]["alert"])
+        for changes in ({"candidate_sha": "HEAD"}, {"events": []},
+                        {"events": [{"kind": "document", "elapsed_ms": 1}]},
+                        {"events": [{"kind": "unknown", "text": "", "elapsed_ms": 1}]},
+                        {"events": events + [{"kind": "first_patch", "elapsed_ms": 6}]}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                ai_context.measure_reading_trace({**base, "events": events, **changes})
+
+    def test_reading_budget_comparison(self) -> None:
+        def trace(variant, number, length, *, patch=True):
+            return {
+                "schema_version": 1, "candidate_sha": ("a" if variant == "A" else "b") * 40,
+                "scenario": "bug", "environment": "GPT High/GitHub", "task_key": "same-task",
+                "variant": variant, "capture_id": f"{variant}-{number}",
+                "events": [{"kind": "document", "text": "é" * length, "elapsed_ms": 0}]
+                          + ([{"kind": "first_patch", "elapsed_ms": length}] if patch else []),
+            }
+        traces = [trace("A", i, n) for i, n in enumerate((90, 100, 110))]
+        traces += [trace("B", i, n) for i, n in enumerate((30, 40, 50))]
+        result = ai_context.compare_reading_traces(traces)
+        row = result["comparisons"][0]
+        self.assertEqual(row["status"], "DESCRIPTIVE_COMPARISON")
+        self.assertEqual(row["A"]["metrics"]["characters"], {"median": 100, "min": 90, "max": 110})
+        self.assertEqual(row["median_difference_B_minus_A"]["characters"],
+                         {"absolute": -60, "percent": -60.0})
+        self.assertIsNone(row["median_difference_B_minus_A"]["tool_calls"]["percent"])
+        self.assertEqual(result["qualification"], "NOT_VERIFIED")
+        self.assertNotIn("ééé", json.dumps(result, ensure_ascii=False))
+        fewer = ai_context.compare_reading_traces(traces[:-1])["comparisons"][0]
+        self.assertEqual(fewer["status"], "INSUFFICIENT_COMPLETE_SAMPLES")
+        self.assertEqual(fewer["median_difference_B_minus_A"], {})
+        partial = ai_context.compare_reading_traces(
+            traces[:-1] + [trace("B", 2, 50, patch=False)])["comparisons"][0]
+        self.assertEqual(partial["status"], "INSUFFICIENT_COMPLETE_SAMPLES")
+        self.assertEqual(partial["B"]["partial_samples"], 1)
+        for extra in (traces[0], {**trace("B", 4, 50), "candidate_sha": "c" * 40}):
+            with self.assertRaises(ValueError):
+                ai_context.compare_reading_traces([*traces, extra])
+        split = ai_context.compare_reading_traces(
+            traces[:3] + [{**item, "task_key": "different-task"} for item in traces[3:]])
+        self.assertTrue(all(item["status"] == "UNMATCHED_VARIANTS" for item in split["comparisons"]))
+
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)
         self.assertIn("AI_CONTEXT.md", agents)
+        contract = "docs/AI_AGENT_RULES.md"
+        self.assertIn(contract, agents)
+        self.assertIn(contract, ai_context.recommended_context([]))
+        self.assertTrue((ROOT / contract).is_file())
         hook = (ROOT / "tools/git_hook.py").read_text(encoding="utf-8")
         self.assertIn("sync_index", hook)
 

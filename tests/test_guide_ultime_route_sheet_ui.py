@@ -3,8 +3,6 @@ from __future__ import annotations
 import inspect
 import os
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -48,11 +46,10 @@ class GuideUltimeRouteSheetUITests(unittest.TestCase):
         finally:
             host.deleteLater()
 
-    def test_spaced_coordinate_is_copyable_without_inventing_a_zaap(self):
+    def test_spaced_coordinate_is_copied_in_canonical_form(self):
         app = QApplication.instance() or QApplication([])
 
         class Filter(QObject):
-            travel_callback = None
 
             @staticmethod
             def _safe_int(value):
@@ -73,9 +70,7 @@ class GuideUltimeRouteSheetUITests(unittest.TestCase):
 
     def test_reused_label_loses_stale_travel_action_on_invalid_coordinate(self):
         app = QApplication.instance() or QApplication([])
-        class Filter(QObject):
-            travel_callback = None
-        listener = Filter()
+        listener = QObject()
         label = QLabel("Position [3,-6]")
         try:
             GuideUltimeUniversalView._make_positions_copyable(listener, label)
@@ -89,142 +84,6 @@ class GuideUltimeRouteSheetUITests(unittest.TestCase):
             label.deleteLater()
             listener.deleteLater()
             app.processEvents()
-
-    def test_missing_coordinate_never_dispatches_travel_to_game(self):
-        app = QApplication.instance() or QApplication([])
-        calls = []
-        view = SimpleNamespace(
-            participant_service=SimpleNamespace(
-                available_travel_characters=lambda: (
-                    SimpleNamespace(key="character:1", connected=True),
-                ),
-            ),
-            selected_participant_keys=lambda: ("character:1",),
-            travel_callback=lambda command, keys: calls.append((command, keys)),
-        )
-        command = "/travel -2147483648,3"
-        self.assertFalse(GuideUltimeUniversalView._launch_travel_command(view, command))
-        self.assertEqual(calls, [])
-        self.assertEqual(app.clipboard().text(), command)
-        self.assertTrue(
-            GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6")
-        )
-        self.assertEqual(calls, [("/travel 3,-6", ("character:1",))])
-
-    def test_travel_dispatch_error_is_logged_and_copied(self):
-        app = QApplication.instance() or QApplication([])
-
-        def failed_send(command, keys):
-            raise RuntimeError("capture lost")
-
-        view = SimpleNamespace(
-            participant_service=SimpleNamespace(
-                available_travel_characters=lambda: (
-                    SimpleNamespace(key="character:1", connected=True),
-                ),
-            ),
-            selected_participant_keys=lambda: ("character:1",),
-            travel_callback=failed_send,
-        )
-        with patch(
-            "app.modules.encyclopedia.views.guide_ultime_universal_view._LOGGER.exception"
-        ) as logger:
-            self.assertFalse(
-                GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6")
-            )
-            self.assertEqual(app.clipboard().text(), "/travel 3,-6")
-            logger.assert_called_once()
-
-    def test_explicitly_refused_travel_is_copied_not_reported_sent(self):
-        app = QApplication.instance() or QApplication([])
-        calls = []
-        view = SimpleNamespace(
-            participant_service=SimpleNamespace(
-                available_travel_characters=lambda: (
-                    SimpleNamespace(key="character:1", connected=True),
-                ),
-            ),
-            selected_participant_keys=lambda: ("character:1",),
-            travel_callback=lambda command, keys: (
-                calls.append((command, keys)) or False
-            ),
-        )
-        self.assertFalse(
-            GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6")
-        )
-        self.assertEqual(calls, [("/travel 3,-6", ("character:1",))])
-        self.assertEqual(app.clipboard().text(), "/travel 3,-6")
-
-    def test_identity_lookup_exception_fails_closed_with_clipboard(self):
-        app = QApplication.instance() or QApplication([])
-        calls = []
-
-        def missing_registry():
-            raise OSError("verified participant registry unreadable")
-
-        view = SimpleNamespace(
-            participant_service=SimpleNamespace(
-                available_travel_characters=missing_registry,
-            ),
-            selected_participant_keys=lambda: ("character:1",),
-            travel_callback=lambda command, keys: calls.append((command, keys)),
-        )
-        with patch(
-            "app.modules.encyclopedia.views.guide_ultime_universal_view._LOGGER.exception"
-        ) as logger:
-            self.assertFalse(
-                GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6")
-            )
-            logger.assert_called_once()
-        self.assertEqual(calls, [])
-        self.assertEqual(app.clipboard().text(), "/travel 3,-6")
-
-    def test_unreasonably_long_coordinate_is_not_dispatched(self):
-        app = QApplication.instance() or QApplication([])
-        calls = []
-        view = SimpleNamespace(
-            participant_service=SimpleNamespace(
-                available_travel_characters=lambda: (
-                    SimpleNamespace(key="character:1", connected=True),
-                ),
-            ),
-            selected_participant_keys=lambda: ("character:1",),
-            travel_callback=lambda command, keys: calls.append((command, keys)),
-        )
-        for command in (
-            "/travel 2147483648,2",
-            "/travel -2147483649,2",
-            "/travel " + "9" * 5000 + ",2",
-        ):
-            with self.subTest(command_length=len(command)):
-                self.assertFalse(
-                    GuideUltimeUniversalView._launch_travel_command(view, command)
-                )
-                self.assertEqual(calls, [])
-                self.assertEqual(app.clipboard().text(), command)
-
-    def test_travel_uses_live_roster_not_saved_window_snapshot(self):
-        app = QApplication.instance() or QApplication([])
-        calls = []
-        row = SimpleNamespace(key="character:1", connected=True)
-        roster = []
-        view = SimpleNamespace(
-            participant_service=SimpleNamespace(
-                available_characters=lambda: (row,),
-                available_travel_characters=lambda: tuple(roster),
-            ),
-            selected_participant_keys=lambda: ("character:1",),
-            travel_callback=lambda command, keys: calls.append((command, keys)),
-        )
-        self.assertFalse(GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6"))
-        self.assertEqual(app.clipboard().text(), "/travel 3,-6")
-        roster.extend((row, SimpleNamespace(key="character:1", connected=False)))
-        with patch("app.modules.encyclopedia.views.guide_ultime_universal_view._LOGGER.exception"):
-            self.assertFalse(GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6"))
-        self.assertEqual(calls, [])
-        roster.pop()
-        self.assertTrue(GuideUltimeUniversalView._launch_travel_command(view, "/travel 3,-6"))
-        self.assertEqual(calls, [("/travel 3,-6", ("character:1",))])
 
     def test_route_sheet_reuses_generated_shared_progress_header(self):
         build = inspect.getsource(GuideUltimeUniversalView._build_ui)

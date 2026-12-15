@@ -669,11 +669,12 @@ class DevUiPage(QWidget):
             portrait = _ParticipantPortraitButton(
                 f"character:demo_{index}", progress=percent
             )
-            portrait.setToolTip(
+            portrait.set_participant_tooltip(
                 f"Personnage fictif {index} · progression {percent} %"
             )
             portrait.setAccessibleName(f"Personnage fictif {index}")
             portrait.setChecked(index == 1)
+            portrait.set_step_completed(index in (1, 2))
             if portrait_icon:
                 portrait.setIcon(QIcon(str(portrait_icon)))
             else:
@@ -1852,6 +1853,35 @@ class DevUiPage(QWidget):
         )
         section.addWidget(self.guide_sample_row)
 
+        # Exercise the existing controls with the same Guide roles as the live reader.
+        combat = QFrame()
+        combat.setObjectName("GuideManualCombatSection")
+        combat.setProperty("guideObjectiveGroup", "combat")
+        combat_row = QHBoxLayout(combat)
+        validated = QCheckBox()
+        validated.setObjectName("GuideManualCombatCheck")
+        validated.setAccessibleName("Valider le monstre de démonstration")
+        combat_row.addWidget(validated)
+        count = configure_unity_number_spinbox(
+            QSpinBox(), minimum=0, maximum=5, value=2,
+            object_name="GuideManualMonsterCount", suffix="/5", compact=True,
+        )
+        combat_row.addWidget(count)
+        combat_row.addWidget(QLabel("Monstre de démonstration"), 1)
+        apply_unity_panel_shadow(combat, alpha=64)
+        section.addWidget(combat)
+
+        dungeon = QFrame()
+        dungeon.setObjectName("GuideManualDungeonSection")
+        dungeon.setProperty("guideObjectiveGroup", "dungeon")
+        dungeon_rows = QVBoxLayout(dungeon)
+        for label in ("Nomade", "Duo"):
+            achievement = QCheckBox(label)
+            achievement.setObjectName("GuideManualDungeonAchievement")
+            dungeon_rows.addWidget(achievement)
+        apply_unity_panel_shadow(dungeon, alpha=64)
+        section.addWidget(dungeon)
+
         self.guide_manual_nav = AtlasGuideReadingNav()
         validation = AtlasGuideValidationButton()
         self.guide_manual_nav.validation_layout.addWidget(validation)
@@ -1889,7 +1919,7 @@ class DevUiPage(QWidget):
             ("monster", "Monstre"), ("boss", "Boss"),
             ("item", "Objet"), ("equipment", "Équipement"),
             ("npc", "PNJ"), ("position", "Position"),
-            ("quest", "Quête"),
+            ("quest", "Quête"), ("achievement", "Succès"), ("dungeon", "Donjon"),
         )):
             # Real rich-text anchors use the same formatter as the Guides.
             # Preview destinations never leave Dev UI or impersonate gameplay.

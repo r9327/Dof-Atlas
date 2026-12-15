@@ -1,6 +1,6 @@
 # Dofus Atlas — ROAD IA active
 
-Dernière mise à jour : 2 octobre 2026 (Europe/Paris)
+Dernière mise à jour : 3 décembre 2026 (Europe/Paris)
 
 ## Rôle
 
@@ -15,16 +15,16 @@ ce fichier.
 
 ## Commande de reprise
 
-Quand l’utilisateur dit `go road ia`, reprendre le seul lot marqué `NEXT` :
+Quand l’utilisateur dit `go road ia`, reprendre le seul lot `NEXT`,
+identifier ses chemins, vérifier la divergence PR et utiliser le plan groupé :
 
 ```powershell
-py -3.13 -m tools.ai_context status
-py -3.13 -m tools.agent_task_profiles --task structural --quality best --structural --json
+py -3.13 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup
 ```
 
-Lire ensuite les contrats et sources réellement concernés, construire ou
-vérifier le graphe exact-SHA si le lot est structurel, puis travailler par
-micro-lot.
+Le work card respecte la qualité explicitement demandée; --structural et
+Graphify exact-SHA seulement pour structure réelle. Lire les règles sélectionnées
+et sources concernées avant édition, puis enchaîner les micro-lots.
 
 ## États autorisés
 
@@ -64,7 +64,17 @@ jours ; un nouvel SHA invalide toute preuve précédente.
 
 ## Lots actifs
 
-### IA-1 — NEXT — Consolider les candidats d’outillage prouvés
+### IA-P0 — NEXT — Lecture IA compacte et fiable
+
+Le [lot P0](docs/AI_READING_P0.md) (#446 / #448) livre le bootstrap compact,
+le préflight groupé, les plages exactes et différentielles, le plan distant
+borné et la mesure des payloads. Clôturer les contrôles du candidat avant
+fusion; ne pas déclarer DONE avant intégration. La décision du 03/12 autorise
+uniquement la recette réelle post-intégration (#450 : AIR-004/005/007).
+C03 de #367 consomme ce socle et ses preuves sans duplication; après intégration,
+reprendre #450 sur la version réellement utilisée, puis IA-1/IA-3 selon dépendances.
+
+### IA-1 — QUEUED — Consolider les candidats d’outillage prouvés
 
 Objectif : réduire la surface des outils sans supprimer un contrat utile.
 

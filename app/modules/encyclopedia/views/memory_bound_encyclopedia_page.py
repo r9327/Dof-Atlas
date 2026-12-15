@@ -131,6 +131,11 @@ class EncyclopediaPage(BaseEncyclopediaPage):
         except (TypeError, ValueError):
             self._memory_restore_guide_quest_id = None
         self._memory_restore_guide_state = str(getattr(view, "state", "") or "")
+        # The Qt tree can survive until DeferredDelete, and external references
+        # may retain a factory-owned route even longer. Retire it synchronously.
+        release_source = getattr(view, "release_source_runtime", None)
+        if callable(release_source):
+            release_source()
         self._replace_with_lazy_slot(GUIDES_TAB, view)
         self.guides_view = None
         provider = getattr(getattr(self, "service", None), "guide_provider", None)
