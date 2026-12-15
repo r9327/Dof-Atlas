@@ -288,6 +288,80 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
                         ))
                     self.assertFalse(self.progress_path.exists())
 
+    def test_objective_contract_changes_during_callbacks_refuse_stale_writes(self):
+        for operation in ("checklist", "monster", "dungeon"):
+            for callback in ("gate", "authorize", "catalogue"):
+                if callback == "catalogue" and operation != "dungeon":
+                    continue
+                for mutation in ("hide", "remove", "target"):
+                    with self.subTest(operation=operation, callback=callback, mutation=mutation):
+                        route = _checklist_route()
+                        card = route["steps"][0]
+                        card["hard_runtime_gates"] = [{"quest_id": 123}]
+                        rich = card["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]
+                        rich.append({"type": "paragraph", "runs": [
+                            {"text": "Effectuez le donjon "},
+                            {"text": "Donjon fictif", "role": "dungeon", "entity_id": 42},
+                        ]})
+                        service = self._runtime(route)
+                        card = service.cards[0]
+                        stage = card["manual_stage_id"]
+                        actions = card["manual_runtime_metadata"]["source_step"]["actions"]
+                        rich = actions[0]["rich_blocks"]
+
+                        def change():
+                            if mutation == "hide":
+                                card["manual_preparation_block_indexes"].append(
+                                    3 if operation == "dungeon" else 1,
+                                )
+                            elif mutation == "remove":
+                                actions.clear()
+                            elif operation == "dungeon":
+                                rich[3]["runs"][1]["entity_id"] = 43
+                            elif operation == "monster":
+                                rich[1]["items"][2]["runs"][0]["text"] = "1 "
+                            else:
+                                rich[1]["items"][0]["id"] = "changed"
+
+                        def gate(*_args):
+                            if callback == "gate":
+                                change()
+                            return True
+
+                        def authorize(*_args):
+                            if callback == "authorize":
+                                change()
+                            return True
+
+                        def catalogue(_dungeon_id):
+                            if callback == "catalogue":
+                                change()
+                            return ((9, "Donjon fictif"),)
+
+                        service._gate_evaluator = gate
+                        service.set_authorization_guard(authorize)
+                        if operation == "checklist":
+                            result = service.set_source_checklist_checked(
+                                "character:1", stage, "17", "talk", True, expected=False,
+                            )
+                        elif operation == "monster":
+                            result = service.set_source_monster_count(
+                                "character:1", stage, "17", "monster", 2, expected=0,
+                            )
+                        else:
+                            from unittest.mock import Mock, patch
+                            service.achievement_progress = Mock()
+                            with patch(
+                                "app.modules.encyclopedia.services.guide_imported_manual_runtime_service."
+                                "dungeon_achievement_labels", side_effect=catalogue,
+                            ):
+                                result = service.set_source_dungeon_achievement(
+                                    "character:1", stage, "17", 42, 9, True,
+                                )
+                            service.achievement_progress.set_achievement_completed.assert_not_called()
+                        self.assertFalse(result)
+                        self.assertFalse(self.progress_path.exists())
+
     def test_page_undo_still_allowed_when_its_unchanged_gate_is_unsatisfied(self):
         route = _source_route()
         route["steps"][0]["hard_runtime_gates"] = [{"quest_id": 123}]

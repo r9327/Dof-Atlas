@@ -224,11 +224,28 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             )
         )
 
-    def _source_checklist_objective(self, stage: str, action_id: str, item_id: str) -> str:
+    def _source_objective_write_allowed(
+        self, character: str, stage: str, action_id: str, blocks: tuple,
+    ) -> bool:
+        if not self._source_stage_write_allowed(character, stage):
+            return False
+        # The detached reading blocks are the exact objective contract used
+        # before the callbacks. A stable ID alone cannot authorize an action
+        # whose target, quantity or preparation/route placement has changed.
+        try:
+            return tuple(self._source_objective_blocks(stage, action_id)) == blocks
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return False
+
+    def _source_checklist_objective(
+        self, stage: str, action_id: str, item_id: str, *, blocks=None,
+    ) -> str:
         """Resolve only a displayed, ordinary checkbox of this canonical route."""
         if not isinstance(action_id, str) or not isinstance(item_id, str):
             raise ValueError("Source checklist requires canonical string IDs")
-        for _, block in self._source_objective_blocks(stage, action_id):
+        if blocks is None:
+            blocks = self._source_objective_blocks(stage, action_id)
+        for _, block in blocks:
             if block["type"] != "checklist_item" or block["item"]["id"] != item_id:
                 continue
             if source_monster_target(block["item"]) is None:
@@ -255,16 +272,21 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         character = require_character_key(character)
         if type(checked) is not bool or type(expected) is not bool:
             raise ValueError("Source checklist requires boolean states")
-        objective = self._source_checklist_objective(stage, action_id, item_id)
-        if not self._source_stage_write_allowed(character, stage):
+        blocks = tuple(self._source_objective_blocks(stage, action_id))
+        objective = self._source_checklist_objective(stage, action_id, item_id, blocks=blocks)
+        if not self._source_objective_write_allowed(character, stage, action_id, blocks):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
             int(checked), required=1, expected=int(expected),
         )
 
-    def _source_monster_objective(self, stage: str, action_id: str, item_id: str) -> tuple[str, int]:
-        for _, block in self._source_objective_blocks(stage, action_id):
+    def _source_monster_objective(
+        self, stage: str, action_id: str, item_id: str, *, blocks=None,
+    ) -> tuple[str, int]:
+        if blocks is None:
+            blocks = self._source_objective_blocks(stage, action_id)
+        for _, block in blocks:
             if block["type"] != "checklist_item" or block["item"]["id"] != item_id:
                 continue
             target = source_monster_target(block["item"])
@@ -285,8 +307,9 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
     ) -> bool:
         if self._retired:
             return False
-        objective, required = self._source_monster_objective(stage, action_id, item_id)
-        if not self._source_stage_write_allowed(character, stage):
+        blocks = tuple(self._source_objective_blocks(stage, action_id))
+        objective, required = self._source_monster_objective(stage, action_id, item_id, blocks=blocks)
+        if not self._source_objective_write_allowed(character, stage, action_id, blocks):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
@@ -300,17 +323,15 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         if self._retired:
             return False
         character = require_character_key(character)
-        entries = (
-            block.get("item", block)
-            for _, block in self._source_objective_blocks(stage, action_id)
-        )
+        blocks = tuple(self._source_objective_blocks(stage, action_id))
+        entries = (block.get("item", block) for _, block in blocks)
         if not any(
             source_dungeon_target(entry.get("runs") or []) == dungeon_id for entry in entries
         ):
             raise ValueError("Unknown source dungeon objective")
         if not any(ident == achievement_id for ident, _ in dungeon_achievement_labels(dungeon_id)):
             raise ValueError("Achievement does not belong to this dungeon")
-        if not self._source_stage_write_allowed(character, stage):
+        if not self._source_objective_write_allowed(character, stage, action_id, blocks):
             return False
         return self.achievement_progress.set_achievement_completed(
             character, achievement_id, completed,
