@@ -898,7 +898,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
 
     def test_generated_profiles_render_in_the_real_read_only_source_page(self):
         from app.modules.encyclopedia.services.guide_source_reading_pages import (
-            generated_route_review_cards, review_candidate_reading_blocks,
+            generated_route_review_cards, native_action_review_cards, review_candidate_reading_blocks,
         )
         from app.ui.theme import PALETTE
         from tests.test_guide_source_reading_pages import OriginalReadingPagesTests
@@ -906,6 +906,16 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         for profile in ("succes", "dofus"):
             with self.subTest(profile=profile):
                 plan = OriginalReadingPagesTests._generated_fixture(profile)
+                block = plan["blocs_actions_ordonnes"][0]
+                actions = block["actions"]
+                actions["stock_à_préparer"] = True
+                actions["inventaire"] = {"stock_initial": {"50": 6}}
+                actions["actions_detail"]["101:prise"].update(
+                    objet=50, nom_objet="Ressource",
+                    contexte_source=["Contexte témoin"], préalables_affichables=["Prérequis témoin"],
+                )
+                actions["raccord_sortie"] = {"carte": 3, "position": [3, 0], "nécessaire": True}
+                block["lecture"] = list(native_action_review_cards(actions))
                 blocks = review_candidate_reading_blocks(generated_route_review_cards(plan))
                 widget = _GuideContinuousSourcePage(blocks)
                 self.addCleanup(widget.deleteLater)
@@ -915,6 +925,11 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 self.assertIn("Carte 1", markup)
                 self.assertIn("Carte 2", markup)
                 self.assertIn("Combat partagé", markup)
+                self.assertIn("6 × Ressource", markup)
+                self.assertIn("Contexte témoin", markup)
+                self.assertIn(f'<span style="color:{PALETTE["DANGER_TEXT"]};">Prérequis · Prérequis témoin', markup)
+                self.assertIn("Raccord au parcours de référence", markup)
+                self.assertIn("[3, 0]", markup)
                 self.assertNotIn("Original 101", markup)
                 self.assertFalse(widget.findChildren(QCheckBox))
                 self.assertTrue(all(not label.openExternalLinks() for label in labels))
@@ -924,6 +939,21 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                     self.assertEqual(QApplication.clipboard().text(), "/travel 2,0")
                     target.linkActivated.emit("https://example.org/quest")
                     desktop.openUrl.assert_not_called()
+                # A changed archived quantity must never reach the optimized page.
+                block["lecture"][0]["manual_sections"]["now"][1]["text"] = "1 × Ressource"
+                with self.assertRaises(ValueError):
+                    generated_route_review_cards(plan)
+                fallback_blocks = review_candidate_reading_blocks(generated_route_review_cards(
+                    plan, reference_block_starts=(101,),
+                ))
+                fallback_widget = _GuideContinuousSourcePage(fallback_blocks)
+                self.addCleanup(fallback_widget.deleteLater)
+                fallback_markup = "\n".join(label.text() for label in
+                                            fallback_widget.findChildren(QLabel, "GuideManualLine"))
+                self.assertIn("Original 101", fallback_markup)
+                self.assertIn("Original 102", fallback_markup)
+                self.assertNotIn("1 × Ressource", fallback_markup)
+                self.assertFalse(fallback_widget.findChildren(QCheckBox))
                 self.assertFalse(self.progress_path.exists())
 
     def test_source_rewards_use_existing_header_and_leave_route_in_place(self):
