@@ -268,6 +268,140 @@ class DevelopmentLotTests(unittest.TestCase):
         self.assertEqual(report["test_modules"], [])
         self.assertTrue(report["global_full_required"])
 
+    def test_guide_routes_sources_have_exact_direct_owners(self):
+        # The module lives in the candidate checkout (not necessarily main).
+        # Each reviewed generator source is a separate, exact registration.
+        names = (
+            "compiler-bilan-parcours.py",
+            "generer-guides-atlas.py",
+            "indexer-sorties-cartes.py",
+            "optimiser-actions-quetes.py",
+            "optimiser-ordre-quetes.py",
+            "optimiser-segments-cartes.py",
+            "optimiser.py",
+            "rush-rentable.py",
+            "verifier-bilan-parcours.py",
+            "verifier-passages-atlas-ensembles.py",
+        )
+        sources = [f"tools/guide_routes/_engine/{name}" for name in names]
+        owner = "tests/test_guide_routes_dev.py"
+        (self.root / owner).write_text("pass\n", encoding="utf-8")
+        for source in sources:
+            file = self.root / source
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("pass\n", encoding="utf-8")
+            with self.subTest(source=source):
+                self.paths = [source, ".ai/context_index.json"]
+                report = self.plan()
+                self.assertEqual(report["status"], "READY")
+                self.assertEqual(report["test_modules"], ["tests.test_guide_routes_dev"])
+                self.assertEqual(report["unsupported_paths"], [])
+                self.assertEqual(report["uncovered_paths"], [])
+                self.assertTrue(report["global_full_required"])
+                self.assertEqual(report["execution"]["status"], "NOT_RUN")
+                self.assertFalse(report["full_suite_executed"])
+                self.assertFalse(report["full_suite_waived"])
+                self.assertFalse(report["phase_certified"])
+                self.assertFalse(report["certified"])
+        # A combined lot, including the test change itself, runs the module once.
+        self.paths = sources + [owner, ".ai/context_index.json"]
+        grouped = self.plan()
+        self.assertEqual(grouped["status"], "READY")
+        self.assertEqual(grouped["test_modules"], ["tests.test_guide_routes_dev"])
+        self.assertTrue(grouped["global_full_required"])
+
+    def test_guide_routes_missing_or_symlink_owner_remains_review(self):
+        source = "tools/guide_routes/_engine/verifier-passages-atlas-ensembles.py"
+        self.paths = [source]
+        file = self.root / source
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("pass\n", encoding="utf-8")
+        owner = self.root / "tests/test_guide_routes_dev.py"
+        missing = self.plan()
+        self.assertEqual(missing["status"], "REVIEW")
+        self.assertEqual(missing["test_modules"], [])
+        self.assertEqual(missing["uncovered_paths"], [source])
+        owner.write_text("pass\n", encoding="utf-8")
+        # Simulate the filesystem's symlink verdict without requiring
+        # symlink-creation privilege on Windows.
+        real_is_symlink = Path.is_symlink
+        with patch.object(Path, "is_symlink", lambda path:
+                          path.name == owner.name or real_is_symlink(path)):
+            linked = self.plan()
+        self.assertEqual(linked["status"], "REVIEW")
+        self.assertEqual(linked["test_modules"], [])
+        self.assertEqual(linked["uncovered_paths"], [source])
+        self.assertTrue(linked["global_full_required"])
+
+    def test_unreviewed_guide_routes_paths_remain_blocked(self):
+        owner = "tests/test_guide_routes_dev.py"
+        (self.root / owner).write_text("pass\n", encoding="utf-8")
+        for source in (
+            "tools/guide_routes/_engine/verifier-passages-atlas-ensembles-v2.py",
+            "tools/guide_routes/_engine/unknown.py",
+            "tools/guide_routes/__main__.py",
+        ):
+            with self.subTest(source=source):
+                path = self.root / source
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("pass\n", encoding="utf-8")
+                self.paths = [source, owner]
+                report = self.plan()
+                self.assertEqual(report["status"], "BLOCKED")
+                self.assertIn(source, report["unsupported_paths"])
+                self.assertEqual(report["execution"]["status"], "NOT_RUN")
+                self.assertTrue(report["global_full_required"])
+                self.assertFalse(report["full_suite_waived"])
+
+    def test_guide_routes_cli_runs_candidate_owner_without_certification(self):
+        import json
+
+        source = "tools/guide_routes/_engine/optimiser-actions-quetes.py"
+        file = self.root / source
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("pass\n", encoding="utf-8")
+        (self.root / "tests/__init__.py").write_text("", encoding="utf-8")
+        owner = self.root / "tests/test_guide_routes_dev.py"
+        self.paths = [source]
+        output = self.root / "lot-report.json"
+        # Run the real canonical unittest subprocess against a synthetic
+        # candidate. Only Git metadata and the global scope are simulated.
+        for assertion, expected_code, status in (
+            ("self.assertEqual(1, 1)", 0, "PASS"),
+            ("self.fail('synthetic candidate failure')", 1, "FAIL"),
+        ):
+            with self.subTest(status=status):
+                owner.write_text(
+                    "import unittest\n"
+                    "class CandidateTest(unittest.TestCase):\n"
+                    "    def test_candidate(self):\n"
+                    f"        {assertion}\n",
+                    encoding="utf-8",
+                )
+                with (
+                    patch.object(doctor_dev_lot, "_git", side_effect=self.git),
+                    patch.object(doctor_dev_lot.ci_scope_gate, "changed_paths",
+                                 side_effect=self.changed_paths),
+                    patch.object(doctor_dev_lot.ci_scope_gate, "classify_diff",
+                                 side_effect=self.scope),
+                ):
+                    code = doctor_dev_lot.main([
+                        "--repo-root", str(self.root), "--lot-base", LOT_BASE,
+                        "--pr-base", PR_BASE, "--expected-sha", HEAD,
+                        "--run", "--output", str(output),
+                    ])
+                self.assertEqual(code, expected_code)
+                report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertEqual(report["candidate_sha"], HEAD)
+                self.assertEqual(report["status"], "READY")
+                self.assertEqual(report["execution"], {
+                    "status": status, "exit_code": expected_code,
+                    "executed_modules": ["tests.test_guide_routes_dev"],
+                })
+                self.assertTrue(report["global_full_required"])
+                self.assertFalse(report["full_suite_waived"])
+                self.assertFalse(report["phase_certified"])
+
     def test_unmapped_oss_tool_is_still_blocked(self):
         source = "tools/atlas_doctor_lib/unknown_oss_adapter.py"
         test = "tests/test_unknown_oss_adapter.py"

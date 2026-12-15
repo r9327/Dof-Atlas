@@ -47,6 +47,8 @@ working_set:
   - tools/ci_domain_certification.py
   - tools/doctor_pr_on_demand.py
   - tests/test_doctor_pr_on_demand.py
+  - tools/doctor_dev_lot.py
+  - tests/test_doctor_dev_lot.py
   - docs/doctor-on-demand-pr.md
   - tests/test_ci_domain_certification.py
   - tests/test_atlas_doctor_agent_protocol.py
