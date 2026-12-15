@@ -1973,6 +1973,9 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                             self.assertEqual(tuple(entry for page in pages for entry in page), reader_blocks)
                         self.assertEqual(generated_route_review_cards(editorial, reference=True),
                                          generated_route_review_cards(fallback, reference=True))
+                        self.assertEqual(
+                            generated_route_review_cards(editorial, reference_block_starts=(block["quêtes"][0],)),
+                            generated_route_review_cards(editorial, reference=True))
                         with self.assertRaisesRegex(ValueError, "inventory"):
                             generated_route_review_cards(fallback)
                         self.assertEqual(editorial,before)

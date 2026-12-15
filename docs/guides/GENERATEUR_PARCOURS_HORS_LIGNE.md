@@ -578,7 +578,12 @@ convient pas au personnage. Dans le lecteur commun de revue (#464),
 `generated_route_review_cards` exige l'inventaire explicite
 `blocs_actions_ordonnes` de l'export éditorial pour le mode optimisé,
 même si cet inventaire est vide. L'aperçu compact n'est accepté que sur
-demande explicite du parcours de référence (`reference=True`). Le test de
+demande explicite du parcours de référence (`reference=True`). Dans l'export
+éditorial, `reference_block_starts` permet aussi de retenir les fiches originales
+d'un ou plusieurs blocs, désignés par leur premier identifiant de quête. Les
+autres blocs restent optimisés et contrôlés. Les fiches originales doivent
+rester lisibles même lorsque le bloc optimisé est retenu. Aucun repli implicite
+ni changement de progression n'est introduit. Le test de
 publication synthétique des deux profils traverse désormais cette projection
 et sa pagination, sans créer de progression ni d'autorisation. Le lecteur
 recoupe aussi l'inventaire natif original, l'ordre calculé/retenu, l'ordre

@@ -215,8 +215,9 @@ class OriginalReadingPagesTests(unittest.TestCase):
             self.assertEqual(plan, original)
 
     @staticmethod
-    def _generated_fixture(profile="succes"):
-        ids = ["101:prise", "102:prise", "101:objectif:301", "102:objectif:302"]
+    def _generated_fixture(profile="succes", quest_offset=0):
+        ids = [f"{101 + quest_offset}:prise", f"{102 + quest_offset}:prise",
+               f"{101 + quest_offset}:objectif:301", f"{102 + quest_offset}:objectif:302"]
         reading = [
             {"manual_review_only": True, "manual_title": "Halte 1", "manual_sections": {
                 "now": [{"kind": "action", "text": "Prendre A", "native_action_ids": ids[:1]},
@@ -227,12 +228,13 @@ class OriginalReadingPagesTests(unittest.TestCase):
             }},
         ]
         rows = [{"quete": qid, "nom": f"Quête {qid}", "actions_locales": [f"Original {qid}"]}
-                for qid in range(100, 104)]
+                for qid in range(100 + quest_offset, 104 + quest_offset)]
         rows[-1]["succes_donjons"] = [{"avant": 0, "nom": "Défi", "note": "Condition du défi"}]
         return {
             "profil": profile, "non_certifie": True, "etapes": rows,
             "blocs_actions_ordonnes": [{
-                "premiere_fiche": 2, "derniere_fiche": 3, "quêtes": [101, 102],
+                "premiere_fiche": 2, "derniere_fiche": 3,
+                "quêtes": [101 + quest_offset, 102 + quest_offset],
                 "niveau_minimum_du_scénario": 10, "abonnement_requis": True,
                 "actions": {"gain_retenu": True, "taches_retenues": ids,
                             "taches_avant": [ids[0], ids[2], ids[1], ids[3]],
@@ -324,6 +326,54 @@ class OriginalReadingPagesTests(unittest.TestCase):
             with self.subTest(corruption=corruption), self.assertRaises(ValueError):
                 generated_route_review_cards(plan)
             self.assertEqual(len(generated_route_review_cards(plan, reference=True)), 4)
+            self.assertEqual(plan, before)
+
+    def test_generated_review_can_explicitly_fallback_one_block_without_losing_others(self):
+        for profile in ("succes", "dofus"):
+            plan = self._generated_fixture(profile)
+            second = self._generated_fixture(profile, quest_offset=100)
+            block = second["blocs_actions_ordonnes"][0]
+            block["premiere_fiche"] += len(plan["etapes"])
+            block["derniere_fiche"] += len(plan["etapes"])
+            plan["etapes"].extend(second["etapes"])
+            plan["blocs_actions_ordonnes"].append(block)
+            before = copy.deepcopy(plan)
+            cards = generated_route_review_cards(plan, reference_block_starts=(101,))
+            entries = review_candidate_reading_blocks(cards)
+            self.assertEqual([ident for entry in entries for ident in entry.get("native_action_ids", ())],
+                             block["actions"]["taches_retenues"])
+            rendered = [run["text"] for entry in entries for run in entry["block"]["runs"]]
+            self.assertIn("Original 101", rendered)
+            self.assertIn("Original 102", rendered)
+            self.assertNotIn("Original 201", rendered)
+            self.assertNotIn("Original 202", rendered)
+            self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"] for card in cards))
+            self.assertEqual(generated_route_review_cards(plan, reference_block_starts=(101, 201)),
+                             generated_route_review_cards(plan, reference=True))
+            for invalid in ((102,), (101, 101), ("101",), (True,), "101", None):
+                with self.subTest(profile=profile, invalid=invalid), self.assertRaises(ValueError):
+                    generated_route_review_cards(plan, reference_block_starts=invalid)
+            with self.assertRaises(ValueError):
+                generated_route_review_cards(plan, reference=True, reference_block_starts=(101,))
+            self.assertEqual(plan, before)
+            plan["blocs_actions_ordonnes"][0]["actions"] = None
+            self.assertEqual(generated_route_review_cards(plan, reference_block_starts=(101,)), cards)
+            with self.assertRaises(ValueError):
+                generated_route_review_cards(plan)
+            plan["blocs_actions_ordonnes"][1]["actions"] = None
+            with self.assertRaises(ValueError):
+                generated_route_review_cards(plan, reference_block_starts=(101,))
+
+    def test_generated_optimized_review_requires_readable_original_fallback(self):
+        for field, invalid in (("nom", ""), ("actions_locales", []),
+                               ("prealables_affichables", "not a list"),
+                               ("succes_donjons", False)):
+            plan = self._generated_fixture()
+            plan["etapes"][1][field] = invalid
+            before = copy.deepcopy(plan)
+            for options in ({}, {"reference": True}, {"reference_block_starts": (101,)}):
+                with self.subTest(field=field, options=options), self.assertRaises(ValueError):
+                    generated_route_review_cards(plan, **options)
             self.assertEqual(plan, before)
 
     def test_native_review_ids_survive_reflow_and_reject_invalid_rows(self):

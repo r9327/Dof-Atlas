@@ -183,16 +183,24 @@ def _native_review_ids(row: dict[str, Any]) -> tuple[str, ...]:
 
 def generated_route_review_cards(
     plan: dict[str, Any], *, reference: bool = False,
+    reference_block_starts: tuple[int, ...] = (),
 ) -> tuple[dict[str, Any], ...]:
     """Project a local Ultime/Rush export, never a playable route.
 
     The generator owns the route calculation. Read the proven blocks in place
-    of their original quest sheets, or explicitly request the original route.
+    of their original quest sheets, or explicitly request the original route
+    or selected blocks by their first quest ID. Never fall back implicitly.
     Native identities remain evidence only; no progress keys are assigned.
     """
     if (not isinstance(plan, dict) or plan.get("non_certifie") is not True
             or plan.get("profil") not in {"succes", "dofus"} or type(reference) is not bool):
         raise ValueError("Expected an uncertified generated route")
+    if (not isinstance(reference_block_starts, (list, tuple))
+            or any(type(value) is not int or value <= 0 for value in reference_block_starts)
+            or len(set(reference_block_starts)) != len(reference_block_starts)
+            or (reference and reference_block_starts)):
+        raise ValueError("Invalid generated reference block selection")
+    selected_reference = frozenset(reference_block_starts)
     profile = plan["profil"]
     rows = plan.get("etapes")
     if not isinstance(rows, list) or not rows:
@@ -226,11 +234,18 @@ def generated_route_review_cards(
         actions = row.get("actions_locales")
         if not isinstance(actions, list) or not actions:
             raise ValueError("Missing original generated instructions")
+        prerequisites = row.get("prealables_affichables")
+        achievements = row.get("succes_donjons")
+        if prerequisites is None:
+            prerequisites = ()
+        if achievements is None:
+            achievements = ()
+        if not isinstance(prerequisites, (list, tuple)) or not isinstance(achievements, (list, tuple)):
+            raise ValueError("Invalid original generated prerequisites or achievements")
         lines = [{"kind": "note", "text": title}]
-        lines.extend({"kind": "warning", "text": text(value)}
-                     for value in (row.get("prealables_affichables") or ()))
+        lines.extend({"kind": "warning", "text": text(value)} for value in prerequisites)
         markers = {}
-        for marker in (row.get("succes_donjons") or ()):
+        for marker in achievements:
             if not isinstance(marker, dict):
                 raise ValueError("Invalid generated achievement marker")
             anchor = marker.get("avant")
@@ -268,6 +283,8 @@ def generated_route_review_cards(
             raise ValueError("Generated action block does not match reference sheets")
         by_start[start] = block
         last = end
+    if not selected_reference <= {block["quêtes"][0] for block in by_start.values()}:
+        raise ValueError("Unknown generated reference block selection")
 
     result = []
     index = 1
@@ -276,6 +293,12 @@ def generated_route_review_cards(
         if block is None:
             result.append(reference_card(rows[index - 1]))
             index += 1
+            continue
+        # Even an optimized block must retain a readable original fallback.
+        fallback_cards = tuple(reference_card(row) for row in rows[index - 1:block["derniere_fiche"]])
+        if block["quêtes"][0] in selected_reference:
+            result.extend(fallback_cards)
+            index = block["derniere_fiche"] + 1
             continue
         actions = block.get("actions")
         if not isinstance(actions, dict) or actions.get("gain_retenu") is not True:

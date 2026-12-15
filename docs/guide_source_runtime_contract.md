@@ -319,7 +319,11 @@ projection `generated_route_review_cards` accepts only an explicit
 ranges of proven action blocks, preserves the other instructions and
 their dungeon-achievement anchors, and exposes the proven map/coordinates
 from native action evidence. A caller may explicitly request the original
-reference route; a damaged block never silently becomes a successful
+reference route, or select individual blocks in the editorial export via
+`reference_block_starts`, identified by their first quest IDs. Unknown,
+duplicate and invalid selections are rejected; the other blocks must still
+pass the optimized review checks. Even an optimized block must keep readable
+original instructions. A damaged block never silently becomes a successful
 optimized review. Optimized review requires the explicit
 `blocs_actions_ordonnes` inventory of the editorial export (an empty list
 is valid). The compact reference export has no such inventory and is
