@@ -896,6 +896,36 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         card._copy_link_target("item-copy:Objet%20fictif")
         self.assertEqual(QApplication.clipboard().text(), "Objet fictif")
 
+    def test_generated_profiles_render_in_the_real_read_only_source_page(self):
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            generated_route_review_cards, review_candidate_reading_blocks,
+        )
+        from app.ui.theme import PALETTE
+        from tests.test_guide_source_reading_pages import OriginalReadingPagesTests
+
+        for profile in ("succes", "dofus"):
+            with self.subTest(profile=profile):
+                plan = OriginalReadingPagesTests._generated_fixture(profile)
+                blocks = review_candidate_reading_blocks(generated_route_review_cards(plan))
+                widget = _GuideContinuousSourcePage(blocks)
+                self.addCleanup(widget.deleteLater)
+                labels = widget.findChildren(QLabel, "GuideManualLine")
+                markup = "\n".join(label.text() for label in labels)
+                self.assertIn(f'<span style="color:{PALETTE["DANGER_TEXT"]};">Bloc conditionnel', markup)
+                self.assertIn("Carte 1", markup)
+                self.assertIn("Carte 2", markup)
+                self.assertIn("Combat partagé", markup)
+                self.assertNotIn("Original 101", markup)
+                self.assertFalse(widget.findChildren(QCheckBox))
+                self.assertTrue(all(not label.openExternalLinks() for label in labels))
+                target = next(label for label in labels if 'href="travel-copy:2,0"' in label.text())
+                with patch("app.modules.encyclopedia.views.shared_manual_guide_view.QDesktopServices") as desktop:
+                    target.linkActivated.emit("travel-copy:2,0")
+                    self.assertEqual(QApplication.clipboard().text(), "/travel 2,0")
+                    target.linkActivated.emit("https://example.org/quest")
+                    desktop.openUrl.assert_not_called()
+                self.assertFalse(self.progress_path.exists())
+
     def test_source_rewards_use_existing_header_and_leave_route_in_place(self):
         from tools.atlas_guide_html_capture import extract_saved_html
         page = """<article id="step-1"><h2>Step 1 [1,1]</h2>

@@ -188,6 +188,8 @@ class OriginalReadingPagesTests(unittest.TestCase):
             self.assertEqual([identity for entry in blocks
                               for identity in entry.get("native_action_ids", ())], sequence)
             self.assertIn("niveau minimum 10", text)
+            self.assertTrue(any(run["role"] == "warning" and "niveau minimum 10" in run["text"]
+                                for entry in blocks for run in entry["block"]["runs"]))
             self.assertIn("Abonnement requis", text)
             self.assertIn("parcours de référence", text)
             self.assertIn("Prendre A", text)
@@ -233,6 +235,8 @@ class OriginalReadingPagesTests(unittest.TestCase):
                 "premiere_fiche": 2, "derniere_fiche": 3, "quêtes": [101, 102],
                 "niveau_minimum_du_scénario": 10, "abonnement_requis": True,
                 "actions": {"gain_retenu": True, "taches_retenues": ids,
+                            "taches_avant": [ids[0], ids[2], ids[1], ids[3]],
+                            "taches_calculees": list(ids),
                             "haltes_calculees": [{"carte": 1, "actions": ids[:2]},
                                                  {"carte": 2, "actions": ids[2:]}],
                             "combats_mutualisables": [{"actions": ids[2:], "quantité": 1}],
@@ -291,6 +295,36 @@ class OriginalReadingPagesTests(unittest.TestCase):
                     generated_route_review_cards(plan)
             plan["blocs_actions_ordonnes"] = []
             self.assertEqual(generated_route_review_cards(plan), reference)
+
+    def test_generated_review_rechecks_original_inventory_and_native_chain_order(self):
+        for corruption in ("missing_original", "deleted_action", "chain_order",
+                           "calculated_order", "fake_position", "unknown_row_kind"):
+            plan = self._generated_fixture()
+            block = plan["blocs_actions_ordonnes"][0]
+            actions = block["actions"]
+            rows = block["lecture"][0]["manual_sections"]["now"]
+            if corruption == "missing_original":
+                del actions["taches_avant"]
+            elif corruption == "deleted_action":
+                removed = actions["taches_retenues"].pop(0)
+                actions["taches_calculees"].pop(0)
+                del actions["actions_detail"][removed]
+                actions["haltes_calculees"][0]["actions"].pop(0)
+                rows.pop(0)
+            elif corruption == "chain_order":
+                original = actions["taches_avant"]
+                original[0], original[1] = original[1], original[0]
+            elif corruption == "calculated_order":
+                actions["taches_calculees"].reverse()
+            elif corruption == "fake_position":
+                rows[0]["position"] = "[99,99]"
+            else:
+                rows.insert(0, {"kind": "unknown", "text": "Instruction non reconnue"})
+            before = copy.deepcopy(plan)
+            with self.subTest(corruption=corruption), self.assertRaises(ValueError):
+                generated_route_review_cards(plan)
+            self.assertEqual(len(generated_route_review_cards(plan, reference=True)), 4)
+            self.assertEqual(plan, before)
 
     def test_native_review_ids_survive_reflow_and_reject_invalid_rows(self):
         cards = generated_route_review_cards(self._generated_fixture())

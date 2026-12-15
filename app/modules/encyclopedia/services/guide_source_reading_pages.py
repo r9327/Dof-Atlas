@@ -281,6 +281,19 @@ def generated_route_review_cards(
         if not isinstance(actions, dict) or actions.get("gain_retenu") is not True:
             raise ValueError("Generated action block has no proven selection")
         sequence = _native_review_ids({"kind": "action", "native_action_ids": actions.get("taches_retenues")})
+        original = _native_review_ids({"kind": "action", "native_action_ids": actions.get("taches_avant")})
+        if set(original) != set(sequence) or actions.get("taches_calculees") != list(sequence):
+            raise ValueError("Generated block changes the original native action inventory")
+        # This is a structural consumer check, not a second route solver.
+        # Interleaving quests must preserve the order within each native chain.
+        original_ranks = {identity: rank for rank, identity in enumerate(original)}
+        last_rank_by_quest: dict[str, int] = {}
+        for identity in sequence:
+            quest = identity.split(":", 1)[0]
+            rank = original_ranks[identity]
+            if rank <= last_rank_by_quest.get(quest, -1):
+                raise ValueError("Generated block changes a native quest action order")
+            last_rank_by_quest[quest] = rank
         evidence = actions.get("actions_detail")
         if (not isinstance(evidence, dict) or set(sequence) != set(evidence)
                 or {int(value.split(":")[0]) for value in sequence} != set(block["quêtes"])):
@@ -323,7 +336,11 @@ def generated_route_review_cards(
             lines = copy.deepcopy(lines)
             ids = []
             for line in lines:
-                if not isinstance(line, dict):
+                if (not isinstance(line, dict)
+                        or line.get("kind") not in ("action", "note", "warning")
+                        or set(line) - {"kind", "text", "native_action_ids"}):
+                    # Only the checked native halt evidence may supply a
+                    # structured position to this projection.
                     raise ValueError("Invalid generated reading row")
                 text(line.get("text"))
                 native = _native_review_ids(line)
@@ -405,7 +422,8 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
                     "href": "travel-copy:" + target,
                 })
                 runs.append({"text": " · ", "role": "plain"})
-            runs.append({"text": text, "role": "plain"})
+            role = "warning" if row.get("kind") == "warning" else "plain"
+            runs.append({"text": text, "role": role})
             entry = {
                 "source_index": source_index,
                 "source_step_id": str(card["source_step_id"]),

@@ -580,8 +580,12 @@ convient pas au personnage. Dans le lecteur commun de revue (#464),
 même si cet inventaire est vide. L'aperçu compact n'est accepté que sur
 demande explicite du parcours de référence (`reference=True`). Le test de
 publication synthétique des deux profils traverse désormais cette projection
-et sa pagination, sans créer de progression ni d'autorisation. Les sorties sont écrites atomiquement et
-leurs empreintes figurent dans le rapport. Le lecteur de production,
+et sa pagination, sans créer de progression ni d'autorisation. Le lecteur
+recoupe aussi l'inventaire natif original, l'ordre calculé/retenu, l'ordre
+interne à chaque quête et les haltes avant d'afficher les avertissements
+et coordonnées avec le rendu Qt partagé. Ces contrôles structurels ne
+remplacent pas le rejeu natif du générateur. Les sorties sont écrites
+atomiquement et leurs empreintes figurent dans le rapport. Le lecteur de production,
 ses données et sa progression restent inchangés ; aucune certification
 en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, combats de
 donjon ou conditionnels, objectifs non localisés, conditions de classe et

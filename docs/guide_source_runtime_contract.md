@@ -323,9 +323,14 @@ reference route; a damaged block never silently becomes a successful
 optimized review. Optimized review requires the explicit
 `blocs_actions_ordonnes` inventory of the editorial export (an empty list
 is valid). The compact reference export has no such inventory and is
-accepted only with `reference=True`. The adaptive page projection retains each native ID in
-order, including every distinct objective of a grouped combat. Preparation,
-conditions and other context do not acquire native objective IDs.
+accepted only with `reference=True`. The adaptive page projection retains each
+native ID in order, including every distinct objective of a grouped combat.
+It rechecks the original/retained/calculated action inventory and the relative
+order within every quest. Archived reading rows accept only the generator's
+typed action, note or warning fields; structured coordinates come from the
+checked native halt, not an arbitrary extra row field. Preparation, conditions
+and other context do not acquire native objective IDs. Warnings use the
+canonical source warning palette in the real read-only Qt page.
 
 These are developer review cards and presentation identities, not a
 runtime service, player-progress keys, a certificate or a live catalogue
