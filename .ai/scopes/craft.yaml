@@ -6,6 +6,8 @@ working_set:
   - app/craft_preload.py
   - tests/test_craft_fixes.py
   - tests/test_craft_leveling_offline.py
+  - tests/test_craft_preload.py
+  - tests/test_craft_page.py
 shared_dependencies:
   - dofus_data
   - shared_ui
