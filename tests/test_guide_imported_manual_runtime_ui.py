@@ -914,6 +914,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                     objet=50, nom_objet="Ressource",
                     contexte_source=["Contexte témoin"], préalables_affichables=["Prérequis témoin"],
                 )
+                actions["actions_detail"]["101:objectif:301"]["contexte_source"] = ["Contexte combat A"]
+                actions["actions_detail"]["102:objectif:302"]["contexte_source"] = ["Contexte combat B"]
                 actions["raccord_sortie"] = {"carte": 3, "position": [3, 0], "nécessaire": True}
                 block["lecture"] = list(native_action_review_cards(actions))
                 blocks = review_candidate_reading_blocks(generated_route_review_cards(plan))
@@ -925,6 +927,9 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 self.assertIn("Carte 1", markup)
                 self.assertIn("Carte 2", markup)
                 self.assertIn("Combat partagé", markup)
+                self.assertIn("au moins 2", markup)
+                self.assertLess(markup.index("Contexte combat A"), markup.index("Contexte combat B"))
+                self.assertLess(markup.index("Contexte combat B"), markup.index("Combat commun possible"))
                 self.assertIn("6 × Ressource", markup)
                 self.assertIn("Contexte témoin", markup)
                 self.assertIn(f'<span style="color:{PALETTE["DANGER_TEXT"]};">Prérequis · Prérequis témoin', markup)

@@ -2231,9 +2231,11 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                 invalid["actions"]["combats_mutualisables"]=[]
             with self.subTest(corruption=corruption),self.assertRaises(ValueError):
                 audit["replay_native_block"](plan,invalid,native,ACTIONS,names)
-        for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence"):
+        for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence",
+                           "quantity", "monster", "map", "quest_order", "missing_live_check"):
             invalid=deepcopy(block["actions"])
-            ids=invalid["combats_mutualisables"][0]["actions"]
+            group=invalid["combats_mutualisables"][0]
+            ids=group["actions"]
             if corruption=="reordered":
                 ids.reverse()
             elif corruption=="foreign":
@@ -2242,8 +2244,18 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                 ids.append(invalid["taches_retenues"][-1])
             elif corruption=="missing_evidence":
                 invalid["actions_detail"].pop(ids[0])
-            else:
+            elif corruption=="extra_evidence":
                 invalid["actions_detail"]["999:prise"]=deepcopy(invalid["actions_detail"][ids[0]])
+            elif corruption=="quantity":
+                group["quantité"]-=1
+            elif corruption=="monster":
+                group["monstre"]+=1
+            elif corruption=="map":
+                group["carte"]+=1
+            elif corruption=="quest_order":
+                group["quêtes"].reverse()
+            else:
+                group.pop("validation_en_jeu_requise")
             with self.subTest(corruption=corruption), self.assertRaises(ValueError):
                 ACTIONS["review_cards"](invalid)
         data["monsters"][60]["isQuestMonster"]=True

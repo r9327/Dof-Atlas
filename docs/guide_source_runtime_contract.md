@@ -333,6 +333,13 @@ It rechecks the original/retained/calculated action inventory and the relative
 order within every quest. The generator and reader share one pure presentation
 function: archived cards must exactly replay their action labels, preparation,
 context, grouped combats and exit connection from the supplied native evidence.
+Shared combat groups must describe distinct quests and contiguous native
+combat objectives (type 6), on the same map, for the same monster. The
+group's quantity is the maximum of the original required amounts, not a sum
+or arbitrary count. An explicit in-game validation requirement is mandatory.
+The reader rejects contradictory, duplicated or foreign group identities,
+and keeps each member's authored context before the shared combat line
+without adding progress identities to context rows.
 This verifies presentation fidelity, not independent source certification.
 Archived reading rows accept only the generator's
 typed action, note or warning fields; structured coordinates come from the
