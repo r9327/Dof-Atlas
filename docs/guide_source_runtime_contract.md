@@ -317,7 +317,10 @@ ranges of proven action blocks, preserves the other instructions and
 their dungeon-achievement anchors, and exposes the proven map/coordinates
 from native action evidence. A caller may explicitly request the original
 reference route; a damaged block never silently becomes a successful
-optimized review. The adaptive page projection retains each native ID in
+optimized review. Optimized review requires the explicit
+`blocs_actions_ordonnes` inventory of the editorial export (an empty list
+is valid). The compact reference export has no such inventory and is
+accepted only with `reference=True`. The adaptive page projection retains each native ID in
 order, including every distinct objective of a grouped combat. Preparation,
 conditions and other context do not acquire native objective IDs.
 

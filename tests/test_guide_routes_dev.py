@@ -1909,6 +1909,9 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
     def test_published_action_blocks_preserve_native_ids_and_original_fallback(self):
         from copy import deepcopy
         import json
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            generated_route_review_cards, paginate_authored_blocks, review_candidate_reading_blocks,
+        )
 
         plans = {}
         for mode in ("succes", "dofus"):
@@ -1955,6 +1958,25 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         self.assertEqual(projected, expected)
                         self.assertEqual(projected, block["actions"]["taches_retenues"])
                         before=deepcopy(editorial)
+                        fallback_before=deepcopy(fallback)
+                        reader_cards=generated_route_review_cards(editorial)
+                        reader_blocks=review_candidate_reading_blocks(reader_cards)
+                        self.assertEqual([ident for entry in reader_blocks
+                                          for ident in entry.get("native_action_ids", ())], expected)
+                        self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"]
+                                            and not card["hard_runtime_gates"] for card in reader_cards))
+                        self.assertIn("6 × Ressource", str(reader_blocks))
+                        self.assertTrue(any("niveau minimum" in run["text"]
+                                            for entry in reader_blocks for run in entry["block"]["runs"]))
+                        for width in (24, 80, 120):
+                            pages=paginate_authored_blocks(reader_blocks, chars_per_line=width)
+                            self.assertEqual(tuple(entry for page in pages for entry in page), reader_blocks)
+                        self.assertEqual(generated_route_review_cards(editorial, reference=True),
+                                         generated_route_review_cards(fallback, reference=True))
+                        with self.assertRaisesRegex(ValueError, "inventory"):
+                            generated_route_review_cards(fallback)
+                        self.assertEqual(editorial,before)
+                        self.assertEqual(fallback,fallback_before)
                         self.assertEqual(replay(editorial,ACTIONS["review_cards"]),dict(
                             blocs_rejoués=1,blocs_sans_identités=0,actions_natives_rejouées=len(expected)))
                         self.assertEqual(editorial,before)

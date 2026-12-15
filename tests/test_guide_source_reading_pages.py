@@ -277,6 +277,21 @@ class OriginalReadingPagesTests(unittest.TestCase):
             if corruption != "certified":
                 self.assertEqual(len(generated_route_review_cards(plan, reference=True)), 4)
 
+    def test_optimized_review_requires_explicit_block_inventory(self):
+        for profile in ("succes", "dofus"):
+            plan = self._generated_fixture(profile)
+            reference = generated_route_review_cards(plan, reference=True)
+            plan.pop("blocs_actions_ordonnes")
+            with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, "inventory"):
+                generated_route_review_cards(plan)
+            self.assertEqual(generated_route_review_cards(plan, reference=True), reference)
+            for invalid in (None, {}, "", False):
+                plan["blocs_actions_ordonnes"] = invalid
+                with self.subTest(profile=profile, invalid=invalid), self.assertRaises(ValueError):
+                    generated_route_review_cards(plan)
+            plan["blocs_actions_ordonnes"] = []
+            self.assertEqual(generated_route_review_cards(plan), reference)
+
     def test_native_review_ids_survive_reflow_and_reject_invalid_rows(self):
         cards = generated_route_review_cards(self._generated_fixture())
         blocks = review_candidate_reading_blocks(cards)

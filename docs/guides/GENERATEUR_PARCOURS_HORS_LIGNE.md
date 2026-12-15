@@ -574,7 +574,13 @@ Les prérequis et le contexte sont des lignes informatives, pas des cases
 d'actions à cocher. Les anciens blocs sans cette projection gardent
 l'affichage historique. Le parcours
 original reste disponible dans `apercu/` si le bloc conditionnel ne
-convient pas au personnage. Les sorties sont écrites atomiquement et
+convient pas au personnage. Dans le lecteur commun de revue (#464),
+`generated_route_review_cards` exige l'inventaire explicite
+`blocs_actions_ordonnes` de l'export éditorial pour le mode optimisé,
+même si cet inventaire est vide. L'aperçu compact n'est accepté que sur
+demande explicite du parcours de référence (`reference=True`). Le test de
+publication synthétique des deux profils traverse désormais cette projection
+et sa pagination, sans créer de progression ni d'autorisation. Les sorties sont écrites atomiquement et
 leurs empreintes figurent dans le rapport. Le lecteur de production,
 ses données et sa progression restent inchangés ; aucune certification
 en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, combats de

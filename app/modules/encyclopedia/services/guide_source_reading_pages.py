@@ -250,9 +250,12 @@ def generated_route_review_cards(
     if reference:
         return tuple(reference_card(row) for row in rows)
 
-    blocks = plan.get("blocs_actions_ordonnes", ())
+    # The compact reference export intentionally has no action inventory.
+    # An explicitly empty inventory is a valid editorial result; an absent
+    # inventory cannot establish that the generator found no optimized blocks.
+    blocks = plan.get("blocs_actions_ordonnes")
     if not isinstance(blocks, (list, tuple)):
-        raise ValueError("Invalid generated action blocks")
+        raise ValueError("Missing or invalid generated action block inventory")
     by_start = {}
     last = 0
     for block in blocks:
