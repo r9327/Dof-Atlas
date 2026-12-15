@@ -1644,6 +1644,47 @@ class ModularDomainRoutingTests(unittest.TestCase):
             self.assertEqual(owners_for(path), frozenset())
             self.assertEqual(self.route([path])["status"], "BLOCKED")
 
+    def test_pr458_offline_guide_generator_exact_owners(self):
+        from pathlib import Path
+        from tools.ci_domain_certification import GUIDE_ROUTE_DEV_PATHS, _module_sources
+
+        root = Path(__file__).resolve().parents[1]
+        package = root / "tools/guide_routes"
+        paths = {p.relative_to(root).as_posix() for p in package.rglob("*.py")}
+        self.assertIn("tools/guide_routes/__main__.py", paths)
+        paths.add("tests/test_guide_routes_dev.py")
+        self.assertEqual(paths, GUIDE_ROUTE_DEV_PATHS)
+        for path in sorted(paths):
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"guides", "data"}))
+        plan = self.route(sorted(paths) + [
+            ".ai/context-map.yaml", ".ai/context_index.json",
+            ".ai/scopes/encyclopedia_guide.yaml",
+            "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md",
+            "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
+        ])
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(plan["unknown_paths"], [])
+        self.assertEqual(set(plan["domains"]), {"ci", "guides", "data"})
+        self.assertIn("tests.test_guide_routes_dev", _module_sources(root, "guides"))
+        self.assertFalse(plan["phase_certified"])
+        self.assertFalse(plan["full_suite_executed"])
+        self.assertFalse(plan["merge_authorized"])
+        for unknown in (
+            "tools/guide_routes/unreviewed.py",
+            "tools/guide_routes/_engine/unreviewed.py",
+            "tools/guide_routes/_engine/test_unreviewed.py",
+        ):
+            with self.subTest(unknown=unknown):
+                self.assertFalse(owners_for(unknown))
+                blocked = self.route(sorted(paths) + [unknown])
+                self.assertEqual(blocked["status"], "BLOCKED")
+                self.assertEqual(blocked["unknown_paths"], [unknown])
+        removed = "tools/guide_routes/__main__.py"
+        blocked = self.route(sorted(paths), [removed])
+        self.assertEqual(blocked["status"], "BLOCKED")
+        self.assertIn("REMOVAL_OR_RENAME_REQUIRES_REVIEW", blocked["reasons"])
+
 
 if __name__ == "__main__":
     unittest.main()
