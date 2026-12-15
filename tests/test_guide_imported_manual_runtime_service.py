@@ -208,6 +208,47 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
             )
         self.assertFalse(self.progress_path.exists())
 
+    def test_review_only_stage_blocks_direct_completion_and_undo(self):
+        service = self._runtime(_checklist_route())
+        card, other = service.cards
+        stage = card["manual_stage_id"]
+        service.set_page_checked("character:1", card, 0, True)
+        before = self.progress_path.read_bytes()
+        card["manual_review_only"] = True
+        for checked in (False, True):
+            service.set_manual_checked("character:1", stage, checked)
+            service.set_page_checked("character:2", card, 0, checked)
+        self.assertEqual(self.progress_path.read_bytes(), before)
+        self.assertTrue(service.page_checked("character:1", card))
+        self.assertFalse(service.page_checked("character:2", card))
+        service.set_page_checked("character:2", other, 1, True)
+        self.assertTrue(service.page_checked("character:2", other))
+
+    def test_stage_becoming_review_only_during_authorization_cannot_write(self):
+        for operation in ("page", "checklist", "monster"):
+            with self.subTest(operation=operation):
+                service = self._runtime(_checklist_route())
+                card = service.cards[0]
+                stage = card["manual_stage_id"]
+
+                def authorize(*_args):
+                    card["manual_review_only"] = True
+                    return True
+
+                service.set_authorization_guard(authorize)
+                if operation == "page":
+                    service.set_page_checked("character:1", card, 0, True)
+                elif operation == "checklist":
+                    self.assertFalse(service.set_source_checklist_checked(
+                        "character:1", stage, "17", "talk", True, expected=False,
+                    ))
+                else:
+                    self.assertFalse(service.set_source_monster_count(
+                        "character:1", stage, "17", "monster", 1, expected=0,
+                    ))
+                self.assertTrue(card["manual_review_only"])
+                self.assertFalse(self.progress_path.exists())
+
     def test_selected_source_never_loads_the_generated_v5_or_optimized_route(self):
         route = _source_route()
         service = self._runtime(route)

@@ -3314,6 +3314,9 @@ class SharedGuideManualView(GuideUltimeManualView):
         ):
             self._render_window()
             return
+        if card.get("manual_review_only") is True:
+            self._render_window()
+            return
         self.service.reload_progress()
         statuses = self._validation_status(card, index)
         if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
@@ -3352,6 +3355,11 @@ class SharedGuideManualView(GuideUltimeManualView):
             or index != self.view_index or index >= len(self.service.cards)
             or self.service.cards[index] is not card
         ):
+            self._render_window()
+            return
+        # A queued validation or an authorization callback may have made
+        # this very same card read-only without changing its object identity.
+        if card.get("manual_review_only") is True:
             self._render_window()
             return
         try:

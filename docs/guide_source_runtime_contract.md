@@ -303,7 +303,10 @@ a full original source export.
   A missing, failing or unqualified evaluator is not success.
 - Both the manual progress setter and the shared multi-character validation
   button recheck runtime authorization on each write. Revocation must not
-  leave a stale clickable page able to mutate progress.
+  leave a stale clickable page able to mutate progress. A review-only stage
+  rejects both completion and undo, including a queued team click or a stage
+  that becomes read-only during the final authorization callback. Objective
+  writers also recheck the review-only flag after authorization.
 - Locked progress navigation, preparation status and other manual states
   remain scoped to the source Guide's own progress identity.
 

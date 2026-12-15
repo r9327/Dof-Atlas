@@ -160,13 +160,17 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             # Header and preparation have scoped UI keys; other writes must
             # target a canonical step of this exact imported source guide.
             raise ValueError("Unknown or foreign source progress key")
-        # Both the page button and the shared UI call this public writer.
-        # A direct write must never bypass the canonical per-guide gate.
-        if checked and key in self._known_stage_ids and self.manual_order_choice_blocking(
-            character_key, self._canonical_cards[key],
+        card = self._canonical_cards.get(key)
+        # Review-only stages cannot be completed OR undone, even through the
+        # direct writer. Recheck after the external authorization callback.
+        if card is not None and card.get("manual_review_only") is True:
+            return
+        if checked and card is not None and self.manual_order_choice_blocking(
+            character_key, card,
         ):
             return
-        if not self.can_write_progress():
+        if (not self.can_write_progress()
+                or (card is not None and card.get("manual_review_only") is True)):
             return
         self.guide_progress.set_manual_step_completed(
             character_key, self.progress_id, key, bool(checked),
@@ -182,6 +186,14 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
                     and action.get("kind") != "prepare"):
                 return source_route_blocks(action.get("rich_blocks", []), card)
         raise ValueError("Unknown source action for objective")
+
+    def _source_objective_write_allowed(self, character: str, stage: str) -> bool:
+        card = self._canonical_cards[stage]
+        return (
+            not self.manual_order_choice_blocking(character, card)
+            and self.can_write_progress()
+            and card.get("manual_review_only") is not True
+        )
 
     def _source_checklist_objective(self, stage: str, action_id: str, item_id: str) -> str:
         """Resolve only a displayed, ordinary checkbox of this canonical route."""
@@ -215,8 +227,7 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         if type(checked) is not bool or type(expected) is not bool:
             raise ValueError("Source checklist requires boolean states")
         objective = self._source_checklist_objective(stage, action_id, item_id)
-        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
-                or not self.can_write_progress()):
+        if not self._source_objective_write_allowed(character, stage):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
@@ -246,8 +257,7 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         if self._retired:
             return False
         objective, required = self._source_monster_objective(stage, action_id, item_id)
-        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
-                or not self.can_write_progress()):
+        if not self._source_objective_write_allowed(character, stage):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
@@ -271,8 +281,7 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             raise ValueError("Unknown source dungeon objective")
         if not any(ident == achievement_id for ident, _ in dungeon_achievement_labels(dungeon_id)):
             raise ValueError("Achievement does not belong to this dungeon")
-        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
-                or not self.can_write_progress()):
+        if not self._source_objective_write_allowed(character, stage):
             return False
         return self.achievement_progress.set_achievement_completed(
             character, achievement_id, completed,
