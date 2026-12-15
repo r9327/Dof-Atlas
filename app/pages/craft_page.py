@@ -251,6 +251,27 @@ class ItemSetDialog(AtlasDialog):
         self.accept()
 
 
+def _resolve_leveling_item(craft: dict[str, Any], find_by_name) -> dict[str, Any] | None:
+    """Keep recipe result identity, without fuzzy fallback for identified items."""
+    if "ankama_id" not in craft:
+        # Legacy editorial and harvest rows carry names rather than native IDs.
+        return find_by_name(craft.get("name", ""))
+    ident = craft["ankama_id"]
+    if type(ident) is not int or ident <= 0:
+        return None
+    try:
+        item = local_data_cache.get_item(ident)
+    except Exception as exc:
+        LOGGER.debug("Objet leveling %s indisponible : %s", ident, exc)
+        return None
+    # The compatibility adapter can also resolve an internal SQLite row ID.
+    # It must not be accepted as evidence for a different Ankama identity.
+    if (not isinstance(item, dict) or type(item.get("ankama_id")) is not int
+            or item["ankama_id"] != ident or item_id(item) != ident):
+        return None
+    return item
+
+
 class LevelingDialog(AtlasDialog):
     def __init__(self, job_name: str, guide: dict[str, Any], find_item_callback, add_craft_callback, parent: QWidget | None = None):
         super().__init__(parent, density="compact")
@@ -286,7 +307,7 @@ class LevelingDialog(AtlasDialog):
             rows.addWidget(empty)
         for entry in entries:
             craft = entry.get("craft") or {}
-            item = self.find_item_callback(craft.get("name", ""))
+            item = _resolve_leveling_item(craft, self.find_item_callback)
             row = QFrame()
             row.setObjectName("ListRow")
             layout = QHBoxLayout(row)
@@ -324,6 +345,9 @@ class LevelingDialog(AtlasDialog):
                 )
             else:
                 add.clicked.connect(lambda _checked=False, target=craft: self.add_craft_callback(target))
+                if "ankama_id" in craft and item is None:
+                    add.setEnabled(False)
+                    add.setToolTip("Résultat exact de la recette indisponible dans le catalogue local.")
             layout.addWidget(add)
             rows.addWidget(row)
         rows.addStretch(1)
@@ -1432,7 +1456,7 @@ class CraftPage(QWidget):
         exec_transient_dialog(dialog)
 
     def add_leveling_craft(self, craft: dict[str, Any]) -> None:
-        item = self.find_item_by_name((craft or {}).get("name", ""))
+        item = _resolve_leveling_item(craft or {}, self.find_item_by_name)
         if not item or item_id(item) is None:
             self.status_callback(f"Objet introuvable en base locale: {(craft or {}).get('name', 'Objet leveling')}")
             return
