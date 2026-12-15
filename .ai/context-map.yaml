@@ -159,6 +159,7 @@ scopes:
       - tests.test_guide_ultime_manual_prerequisites
       - tests.test_guide_ultime_final_coverage_catalog
       - tests.test_guide_ultime_manual_ui_navigation
+      - tests.test_guide_routes_dev
 
   encyclopedia_bestiary:
     kind: feature
