@@ -515,6 +515,175 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertTrue(self.view.select_guide(self.service.guide_id))
         self.assertIs(self.view.stack.currentWidget(), reader)
 
+    def test_source_checklist_widgets_persist_and_reject_stale_writes(self):
+        from tests.test_guide_imported_manual_runtime_service import _checklist_route
+
+        route = _checklist_route()
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        self.approved = True
+        service.set_authorization_guard(lambda *_: self.approved)
+
+        def card_for(character, runtime=service):
+            card = SharedGuideManualCard(runtime, character, runtime.cards[0], 0)
+            self.addCleanup(card.deleteLater)
+            return card
+
+        first = card_for("character:1")
+        stale = card_for("character:1")
+        second = card_for("character:2")
+        def boxes(card):
+            return card.findChildren(QCheckBox, "GuideManualSourceChecklist")
+
+        checks = boxes(first)
+        self.assertEqual(len(checks), 2)
+        self.assertEqual([box.accessibleName() for box in checks], [
+            "Choisir la réponse", "Reparler au PNJ",
+        ])
+        self.assertTrue(all(not box.isChecked() for box in checks))
+        self.assertEqual(len(first.findChildren(QCheckBox, "GuideManualCombatCheck")), 1)
+        self.assertEqual(len(first.findChildren(QLabel, "GuideManualSourceChecklistText")), 2)
+        checks[0].click()
+        self.assertTrue(checks[0].isChecked())
+        self.assertFalse(boxes(second)[0].isChecked())
+        # Both views started from False. The stale attempt to check it
+        # cannot change other state and must reread the saved value.
+        boxes(stale)[0].click()
+        self.assertTrue(boxes(stale)[0].isChecked())
+        self.assertEqual(service.route_sheet_progress("character:1"), (0, 2))
+
+        reopened = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress,
+            GuideProgressService(self.progress_path), route=route,
+        )
+        reopened.set_authorization_guard(lambda *_: self.approved)
+        opened = card_for("character:1", reopened)
+        self.assertTrue(boxes(opened)[0].isChecked())
+        self.assertFalse(boxes(opened)[1].isChecked())
+        boxes(opened)[1].click()
+        self.assertTrue(boxes(opened)[1].isChecked())
+        before = self.progress_path.read_bytes()
+        self.approved = False
+        boxes(opened)[0].click()
+        self.assertTrue(boxes(opened)[0].isChecked())
+        self.assertEqual(self.progress_path.read_bytes(), before)
+        self.assertFalse(boxes(card_for("character:1")))
+        self.assertFalse(self.quest_progress.is_quest_completed("character:1", 123))
+
+    def test_stale_source_objective_controls_restore_state_and_refuse_changed_targets(self):
+        for operation in ("checklist", "monster", "dungeon"):
+            for timing in ("before", "during", "rekey"):
+                with self.subTest(operation=operation, timing=timing):
+                    document = {
+                        "guide_id": "stale-objectives", "title": "Guide fictif",
+                        "steps": [{
+                            "source_step_id": "one", "title": "Objectifs fictifs",
+                            "actions": [{
+                                "action_id": "a", "kind": "dungeon",
+                                "text": "Effectuez le donjon Donjon fictif",
+                                "rich_blocks": [
+                                    {"type": "paragraph", "runs": [
+                                        {"text": "Effectuez le donjon "},
+                                        {"text": "Donjon fictif", "role": "dungeon", "entity_id": 42},
+                                    ]},
+                                    {"type": "checklist", "items": [
+                                        {"id": "talk", "text": "Parler au PNJ", "checked": False},
+                                        {"id": "monster", "text": "2 Monstre fictif", "checked": False,
+                                         "runs": [{"text": "2 "}, {"text": "Monstre fictif",
+                                                  "role": "monster", "entity_id": 731}]},
+                                    ]},
+                                ],
+                            }],
+                        }],
+                    }
+                    if timing == "rekey":
+                        from copy import deepcopy
+                        second = deepcopy(document["steps"][0])
+                        second["source_step_id"] = "two"
+                        document["steps"].append(second)
+                    route = project_authorized_guide(document)
+                    service = ImportedSourceManualRuntimeService(
+                        self.quest_progress, self.achievement_progress, self.progress, route=route,
+                    )
+                    service.set_authorization_guard(lambda *_: True)
+                    card = service.cards[0]
+                    rich = card["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]
+
+                    def change():
+                        if operation == "checklist":
+                            rich[1]["items"][0]["id"] = "different"
+                        elif operation == "monster":
+                            # Same action/item ID, different native monster.
+                            rich[1]["items"][1]["runs"][1]["entity_id"] = 732
+                        else:
+                            rich[0]["runs"][1]["entity_id"] = 43
+
+                    labels = ((9, "Donjon fictif"),)
+                    with (
+                        patch("app.modules.encyclopedia.views.shared_manual_guide_view."
+                              "dungeon_achievement_labels", return_value=labels),
+                        patch("app.modules.encyclopedia.services.guide_imported_manual_runtime_service."
+                              "dungeon_achievement_labels", return_value=labels),
+                    ):
+                        widget = SharedGuideManualCard(service, "character:1", card, 0)
+                        self.addCleanup(widget.deleteLater)
+                        names = {"checklist": "GuideManualSourceChecklist",
+                                 "monster": "GuideManualCombatCheck",
+                                 "dungeon": "GuideManualDungeonAchievement"}
+                        check = widget.findChild(QCheckBox, names[operation])
+                        self.assertIsNotNone(check)
+                        self.assertTrue(check.isEnabled())
+                        self.assertFalse(check.isChecked())
+                        if timing == "before":
+                            change()
+                        elif timing == "rekey":
+                            card["manual_stage_id"] = service.cards[1]["manual_stage_id"]
+                        else:
+                            def authorize(*_args):
+                                change()
+                                return True
+                            service.set_authorization_guard(authorize)
+                        check.click()
+                        self.assertFalse(check.isChecked())
+                        self.assertFalse(check.isEnabled())
+                        self.assertIn("rouvrez la fiche", check.toolTip())
+                        if operation == "monster":
+                            count = widget.findChild(QSpinBox, "GuideManualMonsterCount")
+                            self.assertEqual(count.value(), 0)
+                            self.assertFalse(count.isEnabled())
+                        self.assertFalse(self.progress_path.exists())
+                        self.assertFalse(self.achievement_progress.is_achievement_completed(
+                            "character:1", 9,
+                        ))
+
+    def test_source_checklist_widgets_keep_explicit_preparation_read_only(self):
+        route = project_authorized_guide({
+            "guide_id": "explicit-preparation", "title": "Guide fictif",
+            "steps": [{
+                "source_step_id": "one", "title": "Préparation",
+                "actions": [{
+                    "action_id": "prepare", "kind": "prepare", "text": "Préparer un objet",
+                    "items": [{"name": "Objet fictif", "quantity": 1}],
+                    "rich_blocks": [
+                        {"type": "paragraph", "runs": [{"text": "Préparer un objet"}]},
+                        {"type": "checklist", "items": [{
+                            "id": "material", "text": "Vérifier le stock", "checked": False,
+                        }]},
+                    ],
+                }],
+            }],
+        })
+        service = ImportedSourceManualRuntimeService(
+            self.quest_progress, self.achievement_progress, self.progress, route=route,
+        )
+        service.set_authorization_guard(lambda *_: True)
+        card = SharedGuideManualCard(service, "character:1", service.cards[0], 0)
+        self.addCleanup(card.deleteLater)
+        self.assertFalse(card.findChildren(QCheckBox, "GuideManualSourceChecklist"))
+        self.assertEqual(len(card.findChildren(QLabel, "GuideManualSourceChecklistText")), 1)
+        self.assertFalse(self.progress_path.exists())
+
     def test_source_combat_and_dungeon_controls_use_character_progress(self):
         title = "Effectuez le donjon Donjon fictif"
         route = project_authorized_guide({
@@ -683,8 +852,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             service, "character:1", service.cards[0], 0,
         )
         self.addCleanup(widget.deleteLater)
-        # One source checklist item is readable text only, never a second
-        # checkbox competing with the Guide's single page-validation control.
+        # Without authorization, the original source checklist remains text
+        # rather than gaining a player-progress control.
         self.assertIsNone(widget.findChild(QCheckBox, "GuideManualSourceChecklist"))
         source_lines = widget.findChildren(QLabel, "GuideManualSourceChecklistText")
         self.assertEqual(len(source_lines), 1)
@@ -812,6 +981,71 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertEqual(QApplication.clipboard().text(), "/travel 7,-8")
         card._copy_link_target("item-copy:Objet%20fictif")
         self.assertEqual(QApplication.clipboard().text(), "Objet fictif")
+
+    def test_generated_profiles_render_in_the_real_read_only_source_page(self):
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            generated_route_review_cards, native_action_review_cards, review_candidate_reading_blocks,
+        )
+        from app.ui.theme import PALETTE
+        from tests.test_guide_source_reading_pages import OriginalReadingPagesTests
+
+        for profile in ("succes", "dofus"):
+            with self.subTest(profile=profile):
+                plan = OriginalReadingPagesTests._generated_fixture(profile)
+                block = plan["blocs_actions_ordonnes"][0]
+                actions = block["actions"]
+                actions["stock_à_préparer"] = True
+                actions["inventaire"] = {"stock_initial": {"50": 6}}
+                actions["actions_detail"]["101:prise"].update(
+                    objet=50, nom_objet="Ressource",
+                    contexte_source=["Contexte témoin"], préalables_affichables=["Prérequis témoin"],
+                )
+                actions["actions_detail"]["101:objectif:301"]["contexte_source"] = ["Contexte combat A"]
+                actions["actions_detail"]["102:objectif:302"]["contexte_source"] = ["Contexte combat B"]
+                actions["raccord_sortie"] = {"carte": 3, "position": [3, 0], "nécessaire": True}
+                block["lecture"] = list(native_action_review_cards(actions))
+                blocks = review_candidate_reading_blocks(generated_route_review_cards(plan))
+                widget = _GuideContinuousSourcePage(blocks)
+                self.addCleanup(widget.deleteLater)
+                labels = widget.findChildren(QLabel, "GuideManualLine")
+                markup = "\n".join(label.text() for label in labels)
+                self.assertIn(f'<span style="color:{PALETTE["DANGER_TEXT"]};">Bloc conditionnel', markup)
+                self.assertIn("Carte 1", markup)
+                self.assertIn("Carte 2", markup)
+                self.assertIn("Combat partagé", markup)
+                self.assertIn("au moins 2", markup)
+                self.assertLess(markup.index("Contexte combat A"), markup.index("Contexte combat B"))
+                self.assertLess(markup.index("Contexte combat B"), markup.index("Combat commun possible"))
+                self.assertIn("6 × Ressource", markup)
+                self.assertIn("Contexte témoin", markup)
+                self.assertIn(f'<span style="color:{PALETTE["DANGER_TEXT"]};">Prérequis · Prérequis témoin', markup)
+                self.assertIn("Raccord au parcours de référence", markup)
+                self.assertIn("[3, 0]", markup)
+                self.assertNotIn("Original 101", markup)
+                self.assertFalse(widget.findChildren(QCheckBox))
+                self.assertTrue(all(not label.openExternalLinks() for label in labels))
+                target = next(label for label in labels if 'href="travel-copy:2,0"' in label.text())
+                with patch("app.modules.encyclopedia.views.shared_manual_guide_view.QDesktopServices") as desktop:
+                    target.linkActivated.emit("travel-copy:2,0")
+                    self.assertEqual(QApplication.clipboard().text(), "/travel 2,0")
+                    target.linkActivated.emit("https://example.org/quest")
+                    desktop.openUrl.assert_not_called()
+                # A changed archived quantity must never reach the optimized page.
+                block["lecture"][0]["manual_sections"]["now"][1]["text"] = "1 × Ressource"
+                with self.assertRaises(ValueError):
+                    generated_route_review_cards(plan)
+                fallback_blocks = review_candidate_reading_blocks(generated_route_review_cards(
+                    plan, reference_block_starts=(101,),
+                ))
+                fallback_widget = _GuideContinuousSourcePage(fallback_blocks)
+                self.addCleanup(fallback_widget.deleteLater)
+                fallback_markup = "\n".join(label.text() for label in
+                                            fallback_widget.findChildren(QLabel, "GuideManualLine"))
+                self.assertIn("Original 101", fallback_markup)
+                self.assertIn("Original 102", fallback_markup)
+                self.assertNotIn("1 × Ressource", fallback_markup)
+                self.assertFalse(fallback_widget.findChildren(QCheckBox))
+                self.assertFalse(self.progress_path.exists())
 
     def test_source_rewards_use_existing_header_and_leave_route_in_place(self):
         from tools.atlas_guide_html_capture import extract_saved_html
@@ -1610,6 +1844,99 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertTrue(evaluated)
         self.assertEqual(selected, ["character:2"])
         self.assertFalse(self.progress_path.exists())
+
+    def test_queued_source_validation_cannot_write_a_review_only_card(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        self.view.guide_participant_service.save_selected_keys(("character:1",))
+        reader = self.view.stack.currentWidget()
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        self.assertTrue(reader.validation_layout.itemAt(0).widget().isEnabled())
+        card["manual_review_only"] = True
+        with patch.object(self.progress, "set_manual_steps_for_characters") as writer:
+            reader._page_toggled_for_participants(
+                card, 0, True, expected_keys=("character:1",),
+            )
+            writer.assert_not_called()
+        self.assertFalse(self.progress_path.exists())
+
+    def test_source_validation_rejects_review_only_transition_inside_authorizer(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        self.view.guide_participant_service.save_selected_keys(("character:1",))
+        reader = self.view.stack.currentWidget()
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        real_status = reader._validation_status
+        evaluated = False
+
+        def status(*args):
+            nonlocal evaluated
+            result = real_status(*args)
+            evaluated = True
+            return result
+
+        def authorize():
+            if evaluated:
+                card["manual_review_only"] = True
+            return True
+
+        with patch.object(reader, "_validation_status", side_effect=status), patch.object(
+            self.service, "can_write_progress", side_effect=authorize,
+        ), patch.object(self.progress, "set_manual_steps_for_characters") as writer:
+            reader._page_toggled_for_participants(
+                card, 0, True, expected_keys=("character:1",),
+            )
+            writer.assert_not_called()
+        self.assertTrue(evaluated)
+        self.assertTrue(card["manual_review_only"])
+        self.assertFalse(self.progress_path.exists())
+
+    def test_team_validation_rejects_gate_changes_during_evaluation_or_authorization(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        self.view.guide_participant_service.save_selected_keys(("character:1", "character:2"))
+        reader = self.view.stack.currentWidget()
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        real_status = reader._validation_status
+        for change in ("added", "modified", "evaluator", "status"):
+            with self.subTest(change=change):
+                card["hard_runtime_gates"] = [] if change == "added" else [{"quest_id": 123}]
+                self.service._gate_evaluator = lambda *_: True
+                evaluated = False
+
+                def status(*args):
+                    nonlocal evaluated
+                    result = real_status(*args)
+                    evaluated = True
+                    if change == "status":
+                        card["hard_runtime_gates"][0]["quest_id"] = 456
+                    return result
+
+                def authorize():
+                    if evaluated:
+                        if change == "added":
+                            card["hard_runtime_gates"] = [{"quest_id": 456}]
+                        elif change == "modified":
+                            card["hard_runtime_gates"][0]["quest_id"] = 456
+                        elif change == "evaluator":
+                            self.service._gate_evaluator = lambda *_: False
+                    return True
+
+                with patch.object(reader, "_validation_status", side_effect=status), patch.object(
+                    self.service, "can_write_progress", side_effect=authorize,
+                ), patch.object(self.progress, "set_manual_steps_for_characters") as writer:
+                    reader._page_toggled_for_participants(
+                        card, 0, True, expected_keys=("character:1", "character:2"),
+                    )
+                    writer.assert_not_called()
+                self.assertTrue(evaluated)
+                self.assertFalse(self.progress_path.exists())
 
     def test_source_preparation_ready_respects_revocation_and_atomic_team_progress(self):
         self.approved = True

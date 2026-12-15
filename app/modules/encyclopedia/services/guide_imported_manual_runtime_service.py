@@ -160,13 +160,12 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             # Header and preparation have scoped UI keys; other writes must
             # target a canonical step of this exact imported source guide.
             raise ValueError("Unknown or foreign source progress key")
-        # Both the page button and the shared UI call this public writer.
-        # A direct write must never bypass the canonical per-guide gate.
-        if checked and key in self._known_stage_ids and self.manual_order_choice_blocking(
-            character_key, self._canonical_cards[key],
-        ):
-            return
-        if not self.can_write_progress():
+        if key in self._canonical_cards:
+            if not self._source_stage_write_allowed(
+                character_key, key, require_gates=bool(checked),
+            ):
+                return
+        elif not self.can_write_progress():
             return
         self.guide_progress.set_manual_step_completed(
             character_key, self.progress_id, key, bool(checked),
@@ -174,16 +173,130 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
 
     def _source_objective_blocks(self, stage: str, action_id: str):
         card = self._canonical_cards.get(stage)
-        if card is None:
-            raise ValueError("Unknown source stage for objective")
+        if card is None or card.get("manual_review_only") is True:
+            raise ValueError("Unknown or review-only source stage for objective")
         source = card["manual_runtime_metadata"]["source_step"]
         for action in source["actions"]:
-            if action["action_id"] == action_id:
+            if (str(action["action_id"]) == action_id
+                    and action.get("kind") != "prepare"):
                 return source_route_blocks(action.get("rich_blocks", []), card)
         raise ValueError("Unknown source action for objective")
 
-    def _source_monster_objective(self, stage: str, action_id: str, item_id: str) -> tuple[str, int]:
-        for _, block in self._source_objective_blocks(stage, action_id):
+    def source_stage_write_snapshot(self, stage: str) -> tuple:
+        """Capture the exact gate contract before any per-character evaluation."""
+        card = self._canonical_cards[stage]
+        return (
+            self.guide_id, self.route, card, self._gate_evaluator,
+            copy.deepcopy(card.get("hard_runtime_gates")),
+        )
+
+    def source_stage_write_snapshot_current(
+        self, stage: str, snapshot: tuple, *, require_gates: bool = True,
+    ) -> bool:
+        """After authorization, refuse stale evaluations (including team clicks)."""
+        guide_id, route, card, evaluator, gates = snapshot
+        return (
+            not self._retired
+            and self.route is route
+            and self.guide_id == self.progress_id == guide_id
+            and self._canonical_cards.get(stage) is card
+            and card.get("manual_stage_id") == stage
+            and card.get("manual_review_only") is not True
+            and (not require_gates or (
+                self._gate_evaluator is evaluator
+                and card.get("hard_runtime_gates") == gates
+            ))
+        )
+
+    def _source_stage_write_allowed(
+        self, character: str, stage: str, *, require_gates: bool = True,
+    ) -> bool:
+        card = self._canonical_cards[stage]
+        if card.get("manual_review_only") is True:
+            return False
+        snapshot = self.source_stage_write_snapshot(stage)
+        if require_gates and self.manual_order_choice_blocking(character, card):
+            return False
+        return (
+            self.can_write_progress()
+            and self.source_stage_write_snapshot_current(
+                stage, snapshot, require_gates=require_gates,
+            )
+        )
+
+    def _source_objective_write_allowed(
+        self, character: str, stage: str, action_id: str, blocks: tuple,
+    ) -> bool:
+        if not self._source_stage_write_allowed(character, stage):
+            return False
+        return self.source_objective_snapshot_current(stage, action_id, blocks)
+
+    def source_objective_snapshot_current(
+        self, stage: str, action_id: str, blocks: tuple,
+    ) -> bool:
+        """Check rendered source blocks, not authorization or saved progress."""
+        if self._retired:
+            return False
+        # A stable ID alone cannot authorize a changed target, quantity
+        # or preparation/route placement. The reader uses the same check.
+        try:
+            return (
+                self._canonical_cards[stage]["manual_stage_id"] == stage
+                and tuple(self._source_objective_blocks(stage, action_id)) == blocks
+            )
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return False
+
+    def _source_checklist_objective(
+        self, stage: str, action_id: str, item_id: str, *, blocks=None,
+    ) -> str:
+        """Resolve only a displayed, ordinary checkbox of this canonical route."""
+        if not isinstance(action_id, str) or not isinstance(item_id, str):
+            raise ValueError("Source checklist requires canonical string IDs")
+        if blocks is None:
+            blocks = self._source_objective_blocks(stage, action_id)
+        for _, block in blocks:
+            if block["type"] != "checklist_item" or block["item"]["id"] != item_id:
+                continue
+            if source_monster_target(block["item"]) is None:
+                # The suffix is disjoint from the numeric monster identity.
+                # Original IDs cannot contain colons; no page/row index is used.
+                return f"{stage}:{action_id}:{item_id}:check"
+        raise ValueError("Unknown source checklist objective")
+
+    def source_checklist_checked(
+        self, character: str, stage: str, action_id: str, item_id: str,
+    ) -> bool:
+        objective = self._source_checklist_objective(stage, action_id, item_id)
+        # A source-authored checked flag is evidence, not the player's state.
+        return self.guide_progress.source_objective_count(
+            character, self.progress_id, objective,
+        ) == 1
+
+    def set_source_checklist_checked(
+        self, character: str, stage: str, action_id: str, item_id: str,
+        checked: bool, *, expected: bool,
+    ) -> bool:
+        if self._retired:
+            return False
+        character = require_character_key(character)
+        if type(checked) is not bool or type(expected) is not bool:
+            raise ValueError("Source checklist requires boolean states")
+        blocks = tuple(self._source_objective_blocks(stage, action_id))
+        objective = self._source_checklist_objective(stage, action_id, item_id, blocks=blocks)
+        if not self._source_objective_write_allowed(character, stage, action_id, blocks):
+            return False
+        return self.guide_progress.set_source_objective_count(
+            character, self.progress_id, objective,
+            int(checked), required=1, expected=int(expected),
+        )
+
+    def _source_monster_objective(
+        self, stage: str, action_id: str, item_id: str, *, blocks=None,
+    ) -> tuple[str, int]:
+        if blocks is None:
+            blocks = self._source_objective_blocks(stage, action_id)
+        for _, block in blocks:
             if block["type"] != "checklist_item" or block["item"]["id"] != item_id:
                 continue
             target = source_monster_target(block["item"])
@@ -204,9 +317,9 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
     ) -> bool:
         if self._retired:
             return False
-        objective, required = self._source_monster_objective(stage, action_id, item_id)
-        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
-                or not self.can_write_progress()):
+        blocks = tuple(self._source_objective_blocks(stage, action_id))
+        objective, required = self._source_monster_objective(stage, action_id, item_id, blocks=blocks)
+        if not self._source_objective_write_allowed(character, stage, action_id, blocks):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
@@ -220,18 +333,15 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         if self._retired:
             return False
         character = require_character_key(character)
-        entries = (
-            block.get("item", block)
-            for _, block in self._source_objective_blocks(stage, action_id)
-        )
+        blocks = tuple(self._source_objective_blocks(stage, action_id))
+        entries = (block.get("item", block) for _, block in blocks)
         if not any(
             source_dungeon_target(entry.get("runs") or []) == dungeon_id for entry in entries
         ):
             raise ValueError("Unknown source dungeon objective")
         if not any(ident == achievement_id for ident, _ in dungeon_achievement_labels(dungeon_id)):
             raise ValueError("Achievement does not belong to this dungeon")
-        if (self.manual_order_choice_blocking(character, self._canonical_cards[stage])
-                or not self.can_write_progress()):
+        if not self._source_objective_write_allowed(character, stage, action_id, blocks):
             return False
         return self.achievement_progress.set_achievement_completed(
             character, achievement_id, completed,

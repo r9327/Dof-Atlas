@@ -1909,6 +1909,9 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
     def test_published_action_blocks_preserve_native_ids_and_original_fallback(self):
         from copy import deepcopy
         import json
+        from app.modules.encyclopedia.services.guide_source_reading_pages import (
+            generated_route_review_cards, paginate_authored_blocks, review_candidate_reading_blocks,
+        )
 
         plans = {}
         for mode in ("succes", "dofus"):
@@ -1955,10 +1958,33 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         self.assertEqual(projected, expected)
                         self.assertEqual(projected, block["actions"]["taches_retenues"])
                         before=deepcopy(editorial)
+                        fallback_before=deepcopy(fallback)
+                        reader_cards=generated_route_review_cards(editorial)
+                        reader_blocks=review_candidate_reading_blocks(reader_cards)
+                        self.assertEqual([ident for entry in reader_blocks
+                                          for ident in entry.get("native_action_ids", ())], expected)
+                        self.assertTrue(all(card["manual_review_only"] and not card["manual_quest_ids"]
+                                            and not card["hard_runtime_gates"] for card in reader_cards))
+                        self.assertIn("6 × Ressource", str(reader_blocks))
+                        self.assertTrue(any("niveau minimum" in run["text"]
+                                            for entry in reader_blocks for run in entry["block"]["runs"]))
+                        for width in (24, 80, 120):
+                            pages=paginate_authored_blocks(reader_blocks, chars_per_line=width)
+                            self.assertEqual(tuple(entry for page in pages for entry in page), reader_blocks)
+                        self.assertEqual(generated_route_review_cards(editorial, reference=True),
+                                         generated_route_review_cards(fallback, reference=True))
+                        self.assertEqual(
+                            generated_route_review_cards(editorial, reference_block_starts=(block["quêtes"][0],)),
+                            generated_route_review_cards(editorial, reference=True))
+                        with self.assertRaisesRegex(ValueError, "inventory"):
+                            generated_route_review_cards(fallback)
+                        self.assertEqual(editorial,before)
+                        self.assertEqual(fallback,fallback_before)
                         self.assertEqual(replay(editorial,ACTIONS["review_cards"]),dict(
                             blocs_rejoués=1,blocs_sans_identités=0,actions_natives_rejouées=len(expected)))
                         self.assertEqual(editorial,before)
-                        for corruption in ("missing","foreign","duplicate","text","gate","original","empty","note"):
+                        for corruption in ("missing","foreign","duplicate","text","gate","original","empty","note",
+                                           "stock","missing_stock","extra_action"):
                             broken=deepcopy(editorial)
                             saved=broken["blocs_actions_ordonnes"][0]
                             native_rows=[row for card in saved["lecture"] for row in card["manual_sections"]["now"]
@@ -1980,8 +2006,19 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                                 saved["lecture"]=[]
                             elif corruption=="note":
                                 saved["lecture"][0]["manual_sections"]["now"][0]["native_action_ids"]=["101:prise"]
+                            elif corruption=="stock":
+                                saved["lecture"][0]["manual_sections"]["now"][1]["text"]="1 × Ressource"
+                            elif corruption=="missing_stock":
+                                saved["lecture"].pop(0)
+                            elif corruption=="extra_action":
+                                saved["lecture"][1]["manual_sections"]["now"].append(
+                                    {"kind":"action","text":"Action ajoutée"})
                             with self.subTest(corruption=corruption),self.assertRaises(ValueError):
                                 replay(broken,ACTIONS["review_cards"])
+                            with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                                generated_route_review_cards(broken)
+                            self.assertEqual(generated_route_review_cards(broken, reference=True),
+                                             generated_route_review_cards(editorial, reference=True))
                         legacy=deepcopy(editorial)
                         for card in legacy["blocs_actions_ordonnes"][0]["lecture"]:
                             for row in card["manual_sections"]["now"]:
@@ -2194,9 +2231,11 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                 invalid["actions"]["combats_mutualisables"]=[]
             with self.subTest(corruption=corruption),self.assertRaises(ValueError):
                 audit["replay_native_block"](plan,invalid,native,ACTIONS,names)
-        for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence"):
+        for corruption in ("reordered", "foreign", "cross_stop", "missing_evidence", "extra_evidence",
+                           "quantity", "monster", "map", "quest_order", "missing_live_check"):
             invalid=deepcopy(block["actions"])
-            ids=invalid["combats_mutualisables"][0]["actions"]
+            group=invalid["combats_mutualisables"][0]
+            ids=group["actions"]
             if corruption=="reordered":
                 ids.reverse()
             elif corruption=="foreign":
@@ -2205,8 +2244,18 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                 ids.append(invalid["taches_retenues"][-1])
             elif corruption=="missing_evidence":
                 invalid["actions_detail"].pop(ids[0])
-            else:
+            elif corruption=="extra_evidence":
                 invalid["actions_detail"]["999:prise"]=deepcopy(invalid["actions_detail"][ids[0]])
+            elif corruption=="quantity":
+                group["quantité"]-=1
+            elif corruption=="monster":
+                group["monstre"]+=1
+            elif corruption=="map":
+                group["carte"]+=1
+            elif corruption=="quest_order":
+                group["quêtes"].reverse()
+            else:
+                group.pop("validation_en_jeu_requise")
             with self.subTest(corruption=corruption), self.assertRaises(ValueError):
                 ACTIONS["review_cards"](invalid)
         data["monsters"][60]["isQuestMonster"]=True
