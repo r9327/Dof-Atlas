@@ -338,6 +338,8 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
                                 change()
                             return ((9, "Donjon fictif"),)
 
+                        snapshot = tuple(service._source_objective_blocks(stage, "17"))
+                        self.assertTrue(service.source_objective_snapshot_current(stage, "17", snapshot))
                         service._gate_evaluator = gate
                         service.set_authorization_guard(authorize)
                         if operation == "checklist":
@@ -360,6 +362,7 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
                                 )
                             service.achievement_progress.set_achievement_completed.assert_not_called()
                         self.assertFalse(result)
+                        self.assertFalse(service.source_objective_snapshot_current(stage, "17", snapshot))
                         self.assertFalse(self.progress_path.exists())
 
     def test_page_undo_still_allowed_when_its_unchanged_gate_is_unsatisfied(self):

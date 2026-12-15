@@ -571,6 +571,84 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertFalse(boxes(card_for("character:1")))
         self.assertFalse(self.quest_progress.is_quest_completed("character:1", 123))
 
+    def test_stale_source_objective_controls_restore_state_and_refuse_changed_targets(self):
+        for operation in ("checklist", "monster", "dungeon"):
+            for timing in ("before", "during"):
+                with self.subTest(operation=operation, timing=timing):
+                    route = project_authorized_guide({
+                        "guide_id": "stale-objectives", "title": "Guide fictif",
+                        "steps": [{
+                            "source_step_id": "one", "title": "Objectifs fictifs",
+                            "actions": [{
+                                "action_id": "a", "kind": "dungeon",
+                                "text": "Effectuez le donjon Donjon fictif",
+                                "rich_blocks": [
+                                    {"type": "paragraph", "runs": [
+                                        {"text": "Effectuez le donjon "},
+                                        {"text": "Donjon fictif", "role": "dungeon", "entity_id": 42},
+                                    ]},
+                                    {"type": "checklist", "items": [
+                                        {"id": "talk", "text": "Parler au PNJ", "checked": False},
+                                        {"id": "monster", "text": "2 Monstre fictif", "checked": False,
+                                         "runs": [{"text": "2 "}, {"text": "Monstre fictif",
+                                                  "role": "monster", "entity_id": 731}]},
+                                    ]},
+                                ],
+                            }],
+                        }],
+                    })
+                    service = ImportedSourceManualRuntimeService(
+                        self.quest_progress, self.achievement_progress, self.progress, route=route,
+                    )
+                    service.set_authorization_guard(lambda *_: True)
+                    card = service.cards[0]
+                    rich = card["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]
+
+                    def change():
+                        if operation == "checklist":
+                            rich[1]["items"][0]["id"] = "different"
+                        elif operation == "monster":
+                            # Same action/item ID, different native monster.
+                            rich[1]["items"][1]["runs"][1]["entity_id"] = 732
+                        else:
+                            rich[0]["runs"][1]["entity_id"] = 43
+
+                    labels = ((9, "Donjon fictif"),)
+                    with (
+                        patch("app.modules.encyclopedia.views.shared_manual_guide_view."
+                              "dungeon_achievement_labels", return_value=labels),
+                        patch("app.modules.encyclopedia.services.guide_imported_manual_runtime_service."
+                              "dungeon_achievement_labels", return_value=labels),
+                    ):
+                        widget = SharedGuideManualCard(service, "character:1", card, 0)
+                        self.addCleanup(widget.deleteLater)
+                        names = {"checklist": "GuideManualSourceChecklist",
+                                 "monster": "GuideManualCombatCheck",
+                                 "dungeon": "GuideManualDungeonAchievement"}
+                        check = widget.findChild(QCheckBox, names[operation])
+                        self.assertIsNotNone(check)
+                        self.assertTrue(check.isEnabled())
+                        self.assertFalse(check.isChecked())
+                        if timing == "before":
+                            change()
+                        else:
+                            def authorize(*_args):
+                                change()
+                                return True
+                            service.set_authorization_guard(authorize)
+                        check.click()
+                        self.assertFalse(check.isChecked())
+                        self.assertFalse(check.isEnabled())
+                        self.assertIn("rouvrez la fiche", check.toolTip())
+                        if operation == "monster":
+                            count = widget.findChild(QSpinBox, "GuideManualMonsterCount")
+                            self.assertEqual(count.value(), 0)
+                            self.assertFalse(count.isEnabled())
+                        self.assertFalse(self.progress_path.exists())
+                        self.assertFalse(self.achievement_progress.is_achievement_completed(
+                            "character:1", 9,
+                        ))
+
     def test_source_checklist_widgets_keep_explicit_preparation_read_only(self):
         route = project_authorized_guide({
             "guide_id": "explicit-preparation", "title": "Guide fictif",

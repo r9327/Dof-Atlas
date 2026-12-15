@@ -229,11 +229,21 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
     ) -> bool:
         if not self._source_stage_write_allowed(character, stage):
             return False
-        # The detached reading blocks are the exact objective contract used
-        # before the callbacks. A stable ID alone cannot authorize an action
-        # whose target, quantity or preparation/route placement has changed.
+        return self.source_objective_snapshot_current(stage, action_id, blocks)
+
+    def source_objective_snapshot_current(
+        self, stage: str, action_id: str, blocks: tuple,
+    ) -> bool:
+        """Check rendered source blocks, not authorization or saved progress."""
+        if self._retired:
+            return False
+        # A stable ID alone cannot authorize a changed target, quantity
+        # or preparation/route placement. The reader uses the same check.
         try:
-            return tuple(self._source_objective_blocks(stage, action_id)) == blocks
+            return (
+                self._canonical_cards[stage]["manual_stage_id"] == stage
+                and tuple(self._source_objective_blocks(stage, action_id)) == blocks
+            )
         except (ValueError, KeyError, TypeError, AttributeError):
             return False
 

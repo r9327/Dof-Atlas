@@ -199,7 +199,13 @@ def _source_objectives_layout(layout: QVBoxLayout, *, dungeon: bool = False) -> 
     return content
 
 
-def _source_monster_control(layout, item, *, read_count=None, write_count=None) -> bool:
+def _disable_stale_source_objective(*controls) -> None:
+    for control in controls:
+        control.setEnabled(False)
+        control.setToolTip("Objectif modifié : rouvrez la fiche pour actualiser les commandes.")
+
+
+def _source_monster_control(layout, item, *, read_count=None, write_count=None, is_current=None) -> bool:
     target = source_monster_target(item)
     if target is None:
         return False
@@ -243,8 +249,17 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None) 
     def save(amount: int) -> None:
         nonlocal saved
         if write_count is not None:
-            write_count(amount, saved)
-            saved = read_count()
+            try:
+                if is_current is None or is_current():
+                    write_count(amount, saved)
+                    if is_current is None or is_current():
+                        saved = read_count()
+                        refresh()
+                        return
+            except (ValueError, KeyError, TypeError):
+                # The source contract may have disappeared during a callback.
+                pass
+            _disable_stale_source_objective(check, count)
         refresh()
 
     check.setEnabled(write_count is not None)
@@ -257,6 +272,7 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None) 
 
 def _source_dungeon_checks(
     layout, dungeon_id: int, runs: list[dict[str, Any]], *, completed=None, update=None,
+    is_current=None,
 ) -> None:
     achievements = dungeon_achievement_labels(dungeon_id)
     if not achievements:
@@ -284,7 +300,15 @@ def _source_dungeon_checks(
         check.setEnabled(update is not None)
         if update is not None:
             def save(value, aid=achievement_id, box=check):
-                update(dungeon_id, aid, value)
+                try:
+                    current = is_current is None or is_current()
+                    if current:
+                        update(dungeon_id, aid, value)
+                        current = is_current is None or is_current()
+                    if not current:
+                        _disable_stale_source_objective(box)
+                except (ValueError, KeyError, TypeError):
+                    _disable_stale_source_objective(box)
                 with QSignalBlocker(box):
                     box.setChecked(completed(aid))
             check.toggled.connect(save)
@@ -411,6 +435,9 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         self._combat_targets: list[dict[str, Any]] = []
         self._rendered_combat_keys: set[tuple[int, int]] = set()
         self._combat_evidence_cache: dict[tuple[int, int], tuple[str, str]] = {}
+        # Reuse the detached reading blocks of the mounted sheet. No second
+        # route or progress cache is retained beyond this widget.
+        self._source_objective_snapshots: dict[str, tuple] = {}
         self._last_route_position_key = ""
         # Source steps form one continuous reading surface. Their identities
         # stay on each Qt sheet for Doctor, navigation and persistence.
@@ -848,6 +875,14 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             self._source_objectives_editable = cached
         return cached
 
+    def _source_objective_is_current(self, action_id: str) -> bool:
+        checker = getattr(self.service, "source_objective_snapshot_current", None)
+        blocks = self._source_objective_snapshots.get(action_id)
+        return bool(
+            blocks is not None and callable(checker)
+            and checker(self.card["manual_stage_id"], action_id, blocks)
+        )
+
     def _add_source_monster(
         self, layout: QVBoxLayout, item: dict[str, Any], action_id: str,
     ) -> bool:
@@ -859,12 +894,15 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         args = (character, stage, action_id, item["id"])
         can_read = is_character_key(character) and callable(getattr(service, "source_monster_count", None))
         can_write = can_read and self._can_edit_source_objectives()
+        can_read = can_read and self._source_objective_is_current(action_id)
+        can_write = can_write and can_read
         return _source_monster_control(
             layout, item,
             read_count=(lambda: service.source_monster_count(*args)) if can_read else None,
             write_count=(
                 lambda value, expected: service.set_source_monster_count(*args, value, expected=expected)
             ) if can_write else None,
+            is_current=lambda: self._source_objective_is_current(action_id),
         )
 
     def _add_source_dungeon(
@@ -880,6 +918,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         can_write = (
             can_read and callable(getattr(service, "set_source_dungeon_achievement", None))
             and self._can_edit_source_objectives()
+            and self._source_objective_is_current(action_id)
         )
         _source_dungeon_checks(
             layout, dungeon_id, runs,
@@ -889,6 +928,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                     character, self.card["manual_stage_id"], action_id, did, aid, checked,
                 )
             ) if can_write else None,
+            is_current=lambda: self._source_objective_is_current(action_id),
         )
 
     def _add_source_checklist(
@@ -898,7 +938,8 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         service = self.service
         read = getattr(service, "source_checklist_checked", None)
         write = getattr(service, "set_source_checklist_checked", None)
-        if not (callable(read) and callable(write) and self._can_edit_source_objectives()):
+        if not (callable(read) and callable(write) and self._can_edit_source_objectives()
+                and self._source_objective_is_current(action_id)):
             # Unapproved routes and review pages remain readable, not playable.
             layout.addWidget(label)
             return
@@ -919,8 +960,17 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             nonlocal saved
             # The service rechecks route authorization, hard gates and the
             # expected persisted value even if this widget is stale.
-            write(*args, checked, expected=saved)
-            saved = read(*args)
+            try:
+                current = self._source_objective_is_current(action_id)
+                if current:
+                    write(*args, checked, expected=saved)
+                    current = self._source_objective_is_current(action_id)
+                if current:
+                    saved = read(*args)
+                else:
+                    _disable_stale_source_objective(check)
+            except (ValueError, KeyError, TypeError):
+                _disable_stale_source_objective(check)
             with QSignalBlocker(check):
                 check.setChecked(saved)
 
@@ -1048,8 +1098,10 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 if isinstance(source_action_data, dict) else None
             )
             source_rich = rich_original
+            source_entries = ()
             if isinstance(rich_original, list):
-                source_rich = [block for _, block in source_route_blocks(rich_original, self.card)]
+                source_entries = tuple(source_route_blocks(rich_original, self.card))
+                source_rich = [block for _, block in source_entries]
                 if not source_rich:
                     # The sheet can consist exclusively of prerequisites.
                     # Keep them in Prérequis, not as an empty selectable row.
@@ -1233,6 +1285,8 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 action_id = str(row.get("source_action_id") or "")
                 first_visible_is_text = source_rich[0]["type"] in {"paragraph", "heading"}
                 allow_objectives = not review_only and section_key != "prepare"
+                if allow_objectives:
+                    self._source_objective_snapshots[action_id] = source_entries
                 if first_visible_is_text and allow_objectives:
                     self._add_source_dungeon(target_layout, source_rich[0]["runs"], action_id)
                 followups = source_rich[1:] if first_visible_is_text else source_rich
