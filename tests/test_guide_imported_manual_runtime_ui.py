@@ -33,7 +33,7 @@ from app.modules.encyclopedia.views.manual_route_guides_view import (
     ManualRouteGuidesView,
 )
 from app.modules.encyclopedia.views.shared_manual_guide_view import (
-    SharedGuideManualCard, SharedGuideManualView, _PreparationNeed,
+    SharedGuideManualCard, SharedGuideManualView, _GuideContinuousSourcePage, _PreparationNeed,
 )
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
     project_authorized_guide,
@@ -749,6 +749,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
             {"text": "Succès fictif", "role": "achievement", "entity_id": 44},
             {"text": "Référence non identifiée", "role": "quest",
              "href": "https://example.org/quest"},
+            {"text": "Guide prérequis fictif", "role": "plain",
+             "href": "https://ganymede-app.com/guides/3?page=1&stepsPerPage=1"},
         ]
         from copy import deepcopy
         before = deepcopy(runs)
@@ -756,7 +758,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         for href in ("travel-copy:-5,2", "item-copy:Objet%20fictif",
                      "atlas-entity:monster:44", "atlas-entity:boss:45",
                      "atlas-entity:quest:44", "atlas-entity:achievement:44",
-                     "https://example.org/quest", "https://example.org/map"):
+                     "travel-copy:2,3"):
             self.assertIn(f'href="{href}"', markup)
         color = PALETTE[GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES["source-blue"]]
         self.assertIn(f'href="travel-copy:6,-7" style="color:{color};', markup)
@@ -765,8 +767,10 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertIn(f'<span style="color:{warning_color};">Attention en ', markup)
         self.assertIn(f'href="travel-copy:7,-8" style="color:{warning_color};', markup)
         self.assertNotIn("travel-copy:2147483648,0", markup)
-        self.assertIn(f'href="https://example.org/map" style="color:{color};', markup)
-        self.assertNotIn("travel-copy:2,3", markup)
+        self.assertIn(f'href="travel-copy:2,3" style="color:{color};', markup)
+        self.assertIn("Guide prérequis fictif", markup)
+        self.assertIn("Référence non identifiée", markup)
+        self.assertNotIn('href="https://', markup)
         self.assertNotIn("travel-copy:-2147483648,0", markup)
         self.assertIn("<b>Donjon fictif</b>", markup)
         self.assertNotIn("atlas-entity:dungeon:", markup)
@@ -787,6 +791,11 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         entities, quests = [], []
         card.entityRequested.connect(lambda *args: entities.append(args))
         card.questRequested.connect(lambda *args: quests.append(args))
+        with patch("app.modules.encyclopedia.views.shared_manual_guide_view.QDesktopServices") as desktop:
+            for href in ("https://ganymede-app.com/guides/3", "https://example.org/quest"):
+                card._copy_link_target(href)
+                _GuideContinuousSourcePage._open_source_link(href)
+            desktop.openUrl.assert_not_called()
         card._copy_link_target("atlas-entity:monster:44")
         card._copy_link_target("atlas-entity:boss:45")
         card._copy_link_target("atlas-entity:quest:44")
@@ -1035,7 +1044,7 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         )
         self.addCleanup(widget.deleteLater)
         # Checklists now own a distinct transparent Dev UI selector.
-        # Their real source links must still be visible/clickable in the same sheet.
+        # The source label remains visible, but does not open a website.
         text = "\\n".join(
             child.text() for child in widget.findChildren(QLabel)
             if child.objectName() in {
@@ -1047,7 +1056,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                 f'<span style="color:{PALETTE[palette_key]};">Rôle {role}</span>',
                 text,
             )
-        self.assertIn('href="https://example.org/object/2"', text)
+        self.assertIn("Objet lié fictif", text)
+        self.assertNotIn('href="https://example.org/object/2"', text)
         self.assertIn(f'color:{PALETTE["GREEN"]}', text)
         checks = widget.findChildren(QCheckBox, "GuideManualSourceChecklist")
         self.assertFalse(checks)

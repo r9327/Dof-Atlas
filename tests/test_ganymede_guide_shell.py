@@ -421,9 +421,17 @@ class GanymedeGuideShellTests(unittest.TestCase):
         self.assertFalse(hasattr(shell.service, "guide_progress"))
         labels = shell.findChildren(QLabel, "GuideManualLine")
         self.assertTrue(any('href="travel-copy:1,2"' in label.text() for label in labels))
-        self.assertTrue(any('href="https://example.org/quest/827"' in label.text()
-                            for label in labels))
+        quest_label = next((label for label in labels if "Quête fictive" in label.text()), None)
+        self.assertIsNotNone(quest_label)
+        self.assertFalse(quest_label.openExternalLinks())
+        self.assertFalse(any('href="https://' in label.text() for label in labels))
         self.assertFalse(any("atlas-entity:quest:827" in label.text() for label in labels))
+        source = shell.service.cards[0]["manual_runtime_metadata"]["source_step"]
+        self.assertEqual(source["actions"][0]["rich_blocks"][1]["runs"][0]["href"],
+                         "https://example.org/quest/827")
+        with patch("app.modules.encyclopedia.views.shared_manual_guide_view.QDesktopServices") as desktop:
+            quest_label.linkActivated.emit("https://example.org/quest/827")
+            desktop.openUrl.assert_not_called()
         self.assertIsNotNone(shell.findChild(QLabel, "GuideManualSourceChecklistText"))
         image = shell.findChild(QLabel, "GuideManualSourceImage")
         self.assertIsNotNone(image)
