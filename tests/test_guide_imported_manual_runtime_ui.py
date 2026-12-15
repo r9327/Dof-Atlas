@@ -573,9 +573,9 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
 
     def test_stale_source_objective_controls_restore_state_and_refuse_changed_targets(self):
         for operation in ("checklist", "monster", "dungeon"):
-            for timing in ("before", "during"):
+            for timing in ("before", "during", "rekey"):
                 with self.subTest(operation=operation, timing=timing):
-                    route = project_authorized_guide({
+                    document = {
                         "guide_id": "stale-objectives", "title": "Guide fictif",
                         "steps": [{
                             "source_step_id": "one", "title": "Objectifs fictifs",
@@ -596,7 +596,13 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                                 ],
                             }],
                         }],
-                    })
+                    }
+                    if timing == "rekey":
+                        from copy import deepcopy
+                        second = deepcopy(document["steps"][0])
+                        second["source_step_id"] = "two"
+                        document["steps"].append(second)
+                    route = project_authorized_guide(document)
                     service = ImportedSourceManualRuntimeService(
                         self.quest_progress, self.achievement_progress, self.progress, route=route,
                     )
@@ -631,6 +637,8 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
                         self.assertFalse(check.isChecked())
                         if timing == "before":
                             change()
+                        elif timing == "rekey":
+                            card["manual_stage_id"] = service.cards[1]["manual_stage_id"]
                         else:
                             def authorize(*_args):
                                 change()

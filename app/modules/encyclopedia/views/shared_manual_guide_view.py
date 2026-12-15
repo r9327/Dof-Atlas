@@ -403,6 +403,8 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         self.service = service
         self.character_key = character_key
         self.card = card
+        # A mounted control must never be redirected to another source stage.
+        self._source_stage_id = card.get("manual_stage_id")
         self.index = index
         self._quest_rows = self._canonical_quest_rows()
         self._quest_row_names_by_id = dict(self._quest_rows)
@@ -880,7 +882,9 @@ class SharedGuideManualCard(GuideUltimeManualCard):
         blocks = self._source_objective_snapshots.get(action_id)
         return bool(
             blocks is not None and callable(checker)
-            and checker(self.card["manual_stage_id"], action_id, blocks)
+            and isinstance(self._source_stage_id, str)
+            and self.card.get("manual_stage_id") == self._source_stage_id
+            and checker(self._source_stage_id, action_id, blocks)
         )
 
     def _add_source_monster(
@@ -888,7 +892,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
     ) -> bool:
         if source_monster_target(item) is None:
             return False
-        stage = str(self.card["manual_stage_id"])
+        stage = self._source_stage_id
         character = self.character_key
         service = self.service
         args = (character, stage, action_id, item["id"])
@@ -913,6 +917,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             return
         character = self.character_key
         service = self.service
+        stage = self._source_stage_id
         progress = getattr(service, "achievement_progress", None)
         can_read = is_character_key(character) and callable(getattr(progress, "is_achievement_completed", None))
         can_write = (
@@ -925,7 +930,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             completed=(lambda aid: progress.is_achievement_completed(character, aid)) if can_read else None,
             update=(
                 lambda did, aid, checked: service.set_source_dungeon_achievement(
-                    character, self.card["manual_stage_id"], action_id, did, aid, checked,
+                    character, stage, action_id, did, aid, checked,
                 )
             ) if can_write else None,
             is_current=lambda: self._source_objective_is_current(action_id),
@@ -943,7 +948,7 @@ class SharedGuideManualCard(GuideUltimeManualCard):
             # Unapproved routes and review pages remain readable, not playable.
             layout.addWidget(label)
             return
-        args = (self.character_key, str(self.card["manual_stage_id"]), action_id, item["id"])
+        args = (self.character_key, self._source_stage_id, action_id, item["id"])
         saved = read(*args)
         row = QFrame()
         row.setObjectName("GuideManualLineRow")
