@@ -330,7 +330,11 @@ is valid). The compact reference export has no such inventory and is
 accepted only with `reference=True`. The adaptive page projection retains each
 native ID in order, including every distinct objective of a grouped combat.
 It rechecks the original/retained/calculated action inventory and the relative
-order within every quest. Archived reading rows accept only the generator's
+order within every quest. The generator and reader share one pure presentation
+function: archived cards must exactly replay their action labels, preparation,
+context, grouped combats and exit connection from the supplied native evidence.
+This verifies presentation fidelity, not independent source certification.
+Archived reading rows accept only the generator's
 typed action, note or warning fields; structured coordinates come from the
 checked native halt, not an arbitrary extra row field. Preparation, conditions
 and other context do not acquire native objective IDs. Warnings use the

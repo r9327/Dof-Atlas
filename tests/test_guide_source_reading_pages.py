@@ -5,6 +5,7 @@ import unittest
 from app.modules.encyclopedia.services.guide_source_reading_pages import (
     authored_reading_blocks,
     generated_route_review_cards,
+    native_action_review_cards,
     paginate_authored_blocks,
     review_candidate_reading_blocks,
     source_dungeon_target,
@@ -218,36 +219,87 @@ class OriginalReadingPagesTests(unittest.TestCase):
     def _generated_fixture(profile="succes", quest_offset=0):
         ids = [f"{101 + quest_offset}:prise", f"{102 + quest_offset}:prise",
                f"{101 + quest_offset}:objectif:301", f"{102 + quest_offset}:objectif:302"]
-        reading = [
-            {"manual_review_only": True, "manual_title": "Halte 1", "manual_sections": {
-                "now": [{"kind": "action", "text": "Prendre A", "native_action_ids": ids[:1]},
-                        {"kind": "action", "text": "Prendre B", "native_action_ids": ids[1:2]}],
-            }},
-            {"manual_review_only": True, "manual_title": "Halte 2", "manual_sections": {
-                "now": [{"kind": "action", "text": "Combat partagé", "native_action_ids": ids[2:]}],
-            }},
-        ]
+        texts = ("Prendre A", "Prendre B", "Combat partagé A", "Combat partagé B")
         rows = [{"quete": qid, "nom": f"Quête {qid}", "actions_locales": [f"Original {qid}"]}
                 for qid in range(100 + quest_offset, 104 + quest_offset)]
         rows[-1]["succes_donjons"] = [{"avant": 0, "nom": "Défi", "note": "Condition du défi"}]
+        actions = {
+            "gain_retenu": True, "taches_retenues": ids,
+            "taches_avant": [ids[0], ids[2], ids[1], ids[3]],
+            "taches_calculees": list(ids),
+            "haltes_calculees": [{"carte": 1, "actions": ids[:2]},
+                                 {"carte": 2, "actions": ids[2:]}],
+            "combats_mutualisables": [{"actions": ids[2:], "quantité": 1}],
+            "actions_detail": {
+                ident: {"carte": 1 if i < 2 else 2, "position": [0 if i < 2 else 2, 0],
+                        "phase": "prise" if i < 2 else "objectif", "texte": texts[i]}
+                for i, ident in enumerate(ids)
+            },
+            "raccord_sortie": {"carte": 2, "position": [2, 0], "nécessaire": False},
+        }
         return {
             "profil": profile, "non_certifie": True, "etapes": rows,
             "blocs_actions_ordonnes": [{
                 "premiere_fiche": 2, "derniere_fiche": 3,
                 "quêtes": [101 + quest_offset, 102 + quest_offset],
                 "niveau_minimum_du_scénario": 10, "abonnement_requis": True,
-                "actions": {"gain_retenu": True, "taches_retenues": ids,
-                            "taches_avant": [ids[0], ids[2], ids[1], ids[3]],
-                            "taches_calculees": list(ids),
-                            "haltes_calculees": [{"carte": 1, "actions": ids[:2]},
-                                                 {"carte": 2, "actions": ids[2:]}],
-                            "combats_mutualisables": [{"actions": ids[2:], "quantité": 1}],
-                            "actions_detail": {ident: {"carte": 1 if i < 2 else 2,
-                                                       "position": [0 if i < 2 else 2, 0]}
-                                               for i, ident in enumerate(ids)}},
-                "lecture": reading,
+                "actions": actions,
+                "lecture": list(native_action_review_cards(actions)),
             }],
         }
+
+    def test_generated_review_requires_exact_archived_reading(self):
+        plan = self._generated_fixture()
+        block = plan["blocs_actions_ordonnes"][0]
+        actions = block["actions"]
+        actions["stock_à_préparer"] = True
+        actions["inventaire"] = {"stock_initial": {"50": 6}}
+        actions["actions_detail"]["101:prise"].update(
+            objet=50, nom_objet="Ressource",
+            contexte_source=["Contexte témoin"], préalables_affichables=["Prérequis témoin"],
+        )
+        actions["raccord_sortie"] = {"carte": 3, "position": [3, 0], "nécessaire": True}
+        block["lecture"] = list(native_action_review_cards(actions))
+        before = copy.deepcopy(plan)
+        rendered = str(generated_route_review_cards(plan))
+        for expected in ("6 × Ressource", "Contexte témoin", "Prérequis témoin",
+                         "Raccord au parcours de référence", "[3, 0]"):
+            self.assertIn(expected, rendered)
+        reference = generated_route_review_cards(plan, reference=True)
+        for corruption in ("action_text", "missing_stock", "stock_amount", "missing_context",
+                           "missing_prerequisite", "missing_exit", "extra_action",
+                           "wrong_combat", "invalid_evidence"):
+            broken = copy.deepcopy(plan)
+            saved = broken["blocs_actions_ordonnes"][0]
+            reading = saved["lecture"]
+            halt_rows = reading[1]["manual_sections"]["now"]
+            if corruption == "action_text":
+                halt_rows[2]["text"] = "Autre action"
+            elif corruption == "missing_stock":
+                reading.pop(0)
+            elif corruption == "stock_amount":
+                reading[0]["manual_sections"]["now"][1]["text"] = "1 × Ressource"
+            elif corruption == "missing_context":
+                halt_rows.pop(0)
+            elif corruption == "missing_prerequisite":
+                halt_rows.pop(1)
+            elif corruption == "missing_exit":
+                reading.pop()
+            elif corruption == "extra_action":
+                halt_rows.append({"kind": "action", "text": "Action ajoutée"})
+            elif corruption == "wrong_combat":
+                reading[2]["manual_sections"]["now"][0]["text"] = "Autre combat"
+            else:
+                saved["actions"]["raccord_sortie"] = {}
+            snapshot = copy.deepcopy(broken)
+            with self.subTest(corruption=corruption):
+                with self.assertRaises(ValueError):
+                    generated_route_review_cards(broken)
+                self.assertEqual(generated_route_review_cards(broken, reference=True), reference)
+                self.assertEqual(generated_route_review_cards(
+                    broken, reference_block_starts=(101,)), reference)
+                self.assertEqual(broken, snapshot)
+        self.assertEqual(plan, before)
 
     def test_generated_review_rejects_bad_evidence_without_silent_fallback(self):
         for corruption in ("bounds", "anchor", "missing", "reordered", "foreign", "map",

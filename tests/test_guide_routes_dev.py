@@ -1983,7 +1983,8 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                         self.assertEqual(replay(editorial,ACTIONS["review_cards"]),dict(
                             blocs_rejoués=1,blocs_sans_identités=0,actions_natives_rejouées=len(expected)))
                         self.assertEqual(editorial,before)
-                        for corruption in ("missing","foreign","duplicate","text","gate","original","empty","note"):
+                        for corruption in ("missing","foreign","duplicate","text","gate","original","empty","note",
+                                           "stock","missing_stock","extra_action"):
                             broken=deepcopy(editorial)
                             saved=broken["blocs_actions_ordonnes"][0]
                             native_rows=[row for card in saved["lecture"] for row in card["manual_sections"]["now"]
@@ -2005,8 +2006,19 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
                                 saved["lecture"]=[]
                             elif corruption=="note":
                                 saved["lecture"][0]["manual_sections"]["now"][0]["native_action_ids"]=["101:prise"]
+                            elif corruption=="stock":
+                                saved["lecture"][0]["manual_sections"]["now"][1]["text"]="1 × Ressource"
+                            elif corruption=="missing_stock":
+                                saved["lecture"].pop(0)
+                            elif corruption=="extra_action":
+                                saved["lecture"][1]["manual_sections"]["now"].append(
+                                    {"kind":"action","text":"Action ajoutée"})
                             with self.subTest(corruption=corruption),self.assertRaises(ValueError):
                                 replay(broken,ACTIONS["review_cards"])
+                            with self.subTest(corruption=corruption),self.assertRaises(ValueError):
+                                generated_route_review_cards(broken)
+                            self.assertEqual(generated_route_review_cards(broken, reference=True),
+                                             generated_route_review_cards(editorial, reference=True))
                         legacy=deepcopy(editorial)
                         for card in legacy["blocs_actions_ordonnes"][0]["lecture"]:
                             for row in card["manual_sections"]["now"]:

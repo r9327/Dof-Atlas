@@ -588,8 +588,11 @@ publication synthétique des deux profils traverse désormais cette projection
 et sa pagination, sans créer de progression ni d'autorisation. Le lecteur
 recoupe aussi l'inventaire natif original, l'ordre calculé/retenu, l'ordre
 interne à chaque quête et les haltes avant d'afficher les avertissements
-et coordonnées avec le rendu Qt partagé. Ces contrôles structurels ne
-remplacent pas le rejeu natif du générateur. Les sorties sont écrites
+et coordonnées avec le rendu Qt partagé. Le générateur et le lecteur utilisent
+une même fonction de présentation pure : la lecture archivée doit reproduire
+exactement les libellés, le stock, le contexte, les combats groupés et le
+raccord de sortie à partir des preuves fournies. Ces contrôles ne remplacent
+pas le rejeu natif du générateur ni la certification des sources. Les sorties sont écrites
 atomiquement et leurs empreintes figurent dans le rapport. Le lecteur de production,
 ses données et sa progression restent inchangés ; aucune certification
 en jeu n'est attribuée. Les objets de quête, acquisitions non simulées, combats de
