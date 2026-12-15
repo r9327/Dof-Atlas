@@ -160,17 +160,12 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             # Header and preparation have scoped UI keys; other writes must
             # target a canonical step of this exact imported source guide.
             raise ValueError("Unknown or foreign source progress key")
-        card = self._canonical_cards.get(key)
-        # Review-only stages cannot be completed OR undone, even through the
-        # direct writer. Recheck after the external authorization callback.
-        if card is not None and card.get("manual_review_only") is True:
-            return
-        if checked and card is not None and self.manual_order_choice_blocking(
-            character_key, card,
-        ):
-            return
-        if (not self.can_write_progress()
-                or (card is not None and card.get("manual_review_only") is True)):
+        if key in self._canonical_cards:
+            if not self._source_stage_write_allowed(
+                character_key, key, require_gates=bool(checked),
+            ):
+                return
+        elif not self.can_write_progress():
             return
         self.guide_progress.set_manual_step_completed(
             character_key, self.progress_id, key, bool(checked),
@@ -187,12 +182,30 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
                 return source_route_blocks(action.get("rich_blocks", []), card)
         raise ValueError("Unknown source action for objective")
 
-    def _source_objective_write_allowed(self, character: str, stage: str) -> bool:
+    def _source_stage_write_allowed(
+        self, character: str, stage: str, *, require_gates: bool = True,
+    ) -> bool:
         card = self._canonical_cards[stage]
+        if card.get("manual_review_only") is True:
+            return False
+        # Both checks can invoke external callbacks. Reject a changed gate
+        # contract rather than persisting a result of an obsolete evaluation.
+        guide_id, route = self.guide_id, self.route
+        evaluator = self._gate_evaluator
+        gates = copy.deepcopy(card.get("hard_runtime_gates"))
+        if require_gates and self.manual_order_choice_blocking(character, card):
+            return False
         return (
-            not self.manual_order_choice_blocking(character, card)
-            and self.can_write_progress()
+            self.can_write_progress()
+            and self.route is route
+            and self.guide_id == self.progress_id == guide_id
+            and self._canonical_cards.get(stage) is card
+            and card.get("manual_stage_id") == stage
             and card.get("manual_review_only") is not True
+            and (not require_gates or (
+                self._gate_evaluator is evaluator
+                and card.get("hard_runtime_gates") == gates
+            ))
         )
 
     def _source_checklist_objective(self, stage: str, action_id: str, item_id: str) -> str:
@@ -227,7 +240,7 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         if type(checked) is not bool or type(expected) is not bool:
             raise ValueError("Source checklist requires boolean states")
         objective = self._source_checklist_objective(stage, action_id, item_id)
-        if not self._source_objective_write_allowed(character, stage):
+        if not self._source_stage_write_allowed(character, stage):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
@@ -257,7 +270,7 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         if self._retired:
             return False
         objective, required = self._source_monster_objective(stage, action_id, item_id)
-        if not self._source_objective_write_allowed(character, stage):
+        if not self._source_stage_write_allowed(character, stage):
             return False
         return self.guide_progress.set_source_objective_count(
             character, self.progress_id, objective,
@@ -281,7 +294,7 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             raise ValueError("Unknown source dungeon objective")
         if not any(ident == achievement_id for ident, _ in dungeon_achievement_labels(dungeon_id)):
             raise ValueError("Achievement does not belong to this dungeon")
-        if not self._source_objective_write_allowed(character, stage):
+        if not self._source_stage_write_allowed(character, stage):
             return False
         return self.achievement_progress.set_achievement_completed(
             character, achievement_id, completed,

@@ -249,6 +249,57 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
                 self.assertTrue(card["manual_review_only"])
                 self.assertFalse(self.progress_path.exists())
 
+    def test_gate_contract_changed_during_callbacks_refuses_stale_writes(self):
+        for operation in ("page", "checklist", "monster"):
+            for change in ("added", "modified", "evaluator", "gate_callback"):
+                with self.subTest(operation=operation, change=change):
+                    route = _checklist_route()
+                    if change != "added":
+                        route["steps"][0]["hard_runtime_gates"] = [{"quest_id": 123}]
+                    service = self._runtime(route)
+                    card = service.cards[0]
+                    stage = card["manual_stage_id"]
+
+                    def evaluate(*_args):
+                        if change == "gate_callback":
+                            card["hard_runtime_gates"][0]["quest_id"] = 456
+                        return True
+
+                    def authorize(*_args):
+                        if change == "added":
+                            card["hard_runtime_gates"] = [{"quest_id": 456}]
+                        elif change == "modified":
+                            card["hard_runtime_gates"][0]["quest_id"] = 456
+                        elif change == "evaluator":
+                            service._gate_evaluator = lambda *_: False
+                        return True
+
+                    service._gate_evaluator = evaluate
+                    service.set_authorization_guard(authorize)
+                    if operation == "page":
+                        service.set_page_checked("character:1", card, 0, True)
+                    elif operation == "checklist":
+                        self.assertFalse(service.set_source_checklist_checked(
+                            "character:1", stage, "17", "talk", True, expected=False,
+                        ))
+                    else:
+                        self.assertFalse(service.set_source_monster_count(
+                            "character:1", stage, "17", "monster", 1, expected=0,
+                        ))
+                    self.assertFalse(self.progress_path.exists())
+
+    def test_page_undo_still_allowed_when_its_unchanged_gate_is_unsatisfied(self):
+        route = _source_route()
+        route["steps"][0]["hard_runtime_gates"] = [{"quest_id": 123}]
+        service = self._runtime(route)
+        card = service.cards[0]
+        service._gate_evaluator = lambda *_: True
+        service.set_page_checked("character:1", card, 0, True)
+        self.assertTrue(service.page_checked("character:1", card))
+        service._gate_evaluator = lambda *_: False
+        service.set_page_checked("character:1", card, 0, False)
+        self.assertFalse(service.page_checked("character:1", card))
+
     def test_selected_source_never_loads_the_generated_v5_or_optimized_route(self):
         route = _source_route()
         service = self._runtime(route)
