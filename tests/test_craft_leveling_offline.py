@@ -34,6 +34,9 @@ class OfflineLevelingTests(unittest.TestCase):
             database = Path(root) / "craft.sqlite"
             with closing(sqlite3.connect(database)) as con:
                 con.executescript("""
+                    CREATE TABLE items (id INTEGER PRIMARY KEY, ankama_id INTEGER UNIQUE);
+                    INSERT INTO items VALUES
+                        (1, 1001), (2, 1002), (3, 1003), (4, 1004), (5, 1005), (6, 1006);
                     CREATE TABLE recipes (
                         id INTEGER PRIMARY KEY, level INTEGER,
                         job_name TEXT, result_name_fr TEXT, result_ankama_id INTEGER

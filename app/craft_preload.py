@@ -69,6 +69,10 @@ def build_local_leveling_suggestions(
                   AND r.result_name_fr <> ''
                   AND typeof(r.result_ankama_id) = 'integer'
                   AND r.result_ankama_id > 0
+                  AND EXISTS (
+                      SELECT 1 FROM items AS i
+                      WHERE i.ankama_id = r.result_ankama_id
+                  )
                 GROUP BY r.id, r.level, r.result_name_fr, r.result_ankama_id
                 ORDER BY r.level, ingredient_count, r.result_name_fr, r.result_ankama_id
                 """,

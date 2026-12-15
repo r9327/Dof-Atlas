@@ -300,6 +300,12 @@ class CraftFixesTests(unittest.TestCase):
             add.assert_called_once_with(exact, 1)
             self.assertEqual([call.args for call in lookup.call_args_list], [(42,), (42,)])
             fuzzy.assert_not_called()
+            # Even a valid button can outlive a catalogue replacement.
+            lookup.return_value = homonym
+            add.reset_mock()
+            button.click()
+            add.assert_not_called()
+            fuzzy.assert_not_called()
             for wrong in (homonym, None, {"id": 42, "name": craft["name"]}):
                 with self.subTest(wrong=wrong):
                     lookup.return_value = wrong
