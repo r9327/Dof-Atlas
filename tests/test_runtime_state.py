@@ -103,6 +103,41 @@ class RuntimeStopOwnerTests(unittest.TestCase):
             self.assertFalse(runtime.mirror_armed)
             self.assertIs(runtime.settings, changed)
 
+    def test_reload_preserves_active_synthetic_guard_with_or_without_clients(self):
+        from types import SimpleNamespace
+        from app.core.macro_lock import MacroLock
+        from app.input.input_state import SyntheticInputGuard
+
+        initial = _mirror_settings()
+        for refreshed in (replace(initial), replace(initial, clients=())):
+            with self.subTest(clients=bool(refreshed.clients)):
+                runtime = _runtime()
+                runtime._settings_lock = threading.RLock()
+                runtime._settings = initial
+                runtime._mirror_armed = True
+                runtime._mirror_arm_epoch = 1
+                runtime._running = True
+                runtime._admin_ok = True
+                runtime.registry = Mock()
+                runtime.registry.register_hotkeys.return_value = SimpleNamespace(errors=[])
+                runtime.synthetic_guard = SyntheticInputGuard(runtime.logger)
+                runtime.input_state = Mock()
+                runtime.macro_lock = MacroLock(Mock())
+                runtime._pending_physical_switch = None
+                runtime.synthetic_guard.begin(0)
+                with (
+                    patch("app.core.runtime_state.load_settings", return_value=refreshed),
+                    patch("app.core.runtime_state.set_debug_logging"),
+                    patch("app.core.runtime_state.build_runtime_hotkey_actions", return_value=[]),
+                    patch("app.core.runtime_state.audit_client_admin_rights",
+                          return_value=SimpleNamespace(ok=True)),
+                ):
+                    runtime.reload_hotkeys()
+                runtime.input_state.reset_armed.assert_called_once()
+                self.assertTrue(runtime.synthetic_guard.is_synthetic_window())
+                runtime.synthetic_guard.end(0)
+                self.assertFalse(runtime.synthetic_guard.is_synthetic_window())
+
     def test_reload_does_not_rearm_mirror_after_concurrent_stop_epoch_change(self):
         from types import SimpleNamespace
         from app.core.macro_lock import MacroLock

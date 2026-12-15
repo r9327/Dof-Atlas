@@ -461,6 +461,8 @@ class AtlasRuntime:
         # A harmless refresh (including Zaap/Auto-groupe launch) must not
         # silently turn off an explicitly activated Mirror. A changed roster,
         # favorite, mode or any runtime binding still invalidates consent.
+        # Reload may occur while a worker owns the synthetic-input guard.
+        # Only worker cleanup or emergency Stop may reset that protection.
         previous_settings = self.__dict__.get("_settings")
         was_armed = getattr(self, "_mirror_armed", False) is True
         arm_epoch = self.__dict__.get("_mirror_arm_epoch", 0)
@@ -473,7 +475,6 @@ class AtlasRuntime:
             # importing/constructing the Win32 hook backends merely to wait.
             self._runtime_bindings_available = False
             self._admin_ok = True
-            self.synthetic_guard.reset()
             self.input_state.reset_armed()
             self._emit_active(False)
             self._emit_status("Runtime Python en attente: aucune session Unity detectee.")
@@ -483,7 +484,6 @@ class AtlasRuntime:
         report = self.registry.register_hotkeys(build_runtime_hotkey_actions(self.settings))
         admin_audit = audit_client_admin_rights((client.handle for client in self.settings.clients), self.logger)
         self._admin_ok = admin_audit.ok
-        self.synthetic_guard.reset()
         self.input_state.reset_armed()
         if (was_armed and previous_settings is not None
                 # Speed/debug changes do not revoke explicit Mirror arming
