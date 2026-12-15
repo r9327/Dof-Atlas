@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 from app import local_data_cache
 from app.core.item_artwork import item_with_artwork
 from app.core.file_stamp import mtime_ctime_size_stamp
-from app.core.numbers import clamp_int32, optional_int
+from app.core.numbers import INT32_MAX, clamp_int32, exact_native_integer, optional_int
 from app.core.json_store import InvalidPersistentJsonError
 from app.core.craft_selection import (
     selection_item_row, resolve_selection, selection_editor_maximum,
@@ -251,6 +251,34 @@ class ItemSetDialog(AtlasDialog):
         self.accept()
 
 
+def _leveling_quantity(craft: dict[str, Any]) -> int | None:
+    raw = craft.get("quantity")
+    # Historic rows can omit the quantity or store an integer as text.
+    # An explicit invalid amount must never silently become one item.
+    return exact_native_integer(1 if raw is None else raw, INT32_MAX)
+
+
+def _resolve_leveling_item(craft: dict[str, Any], find_by_name) -> dict[str, Any] | None:
+    """Keep recipe result identity, without fuzzy fallback for identified items."""
+    if "ankama_id" not in craft:
+        # Legacy editorial and harvest rows carry names rather than native IDs.
+        return find_by_name(craft.get("name", ""))
+    ident = craft["ankama_id"]
+    if type(ident) is not int or ident <= 0:
+        return None
+    try:
+        item = local_data_cache.get_item(ident)
+    except Exception as exc:
+        LOGGER.debug("Objet leveling %s indisponible : %s", ident, exc)
+        return None
+    # The compatibility adapter can also resolve an internal SQLite row ID.
+    # It must not be accepted as evidence for a different Ankama identity.
+    if (not isinstance(item, dict) or type(item.get("ankama_id")) is not int
+            or item["ankama_id"] != ident or item_id(item) != ident):
+        return None
+    return item
+
+
 class LevelingDialog(AtlasDialog):
     def __init__(self, job_name: str, guide: dict[str, Any], find_item_callback, add_craft_callback, parent: QWidget | None = None):
         super().__init__(parent, density="compact")
@@ -286,7 +314,7 @@ class LevelingDialog(AtlasDialog):
             rows.addWidget(empty)
         for entry in entries:
             craft = entry.get("craft") or {}
-            item = self.find_item_callback(craft.get("name", ""))
+            item = _resolve_leveling_item(craft, self.find_item_callback)
             row = QFrame()
             row.setObjectName("ListRow")
             layout = QHBoxLayout(row)
@@ -304,9 +332,10 @@ class LevelingDialog(AtlasDialog):
             level.setFixedWidth(CRAFT_GEOMETRY["leveling_level_badge_width"])
             level.setAlignment(Qt.AlignCenter)
             layout.addWidget(level)
+            quantity = _leveling_quantity(craft)
             recipe = QLabel(
                 f"Récolter : {craft.get('name', '')}" if harvest
-                else f"{craft.get('quantity', 1)} x {craft.get('name', '')}"
+                else f"{quantity if quantity is not None else '?'} x {craft.get('name', '')}"
             )
             recipe.setObjectName("CompactLabel")
             recipe.setWordWrap(False)
@@ -324,6 +353,12 @@ class LevelingDialog(AtlasDialog):
                 )
             else:
                 add.clicked.connect(lambda _checked=False, target=craft: self.add_craft_callback(target))
+                if quantity is None:
+                    add.setEnabled(False)
+                    add.setToolTip("Quantité de recette invalide.")
+                elif "ankama_id" in craft and item is None:
+                    add.setEnabled(False)
+                    add.setToolTip("Résultat exact de la recette indisponible dans le catalogue local.")
             layout.addWidget(add)
             rows.addWidget(row)
         rows.addStretch(1)
@@ -1432,11 +1467,16 @@ class CraftPage(QWidget):
         exec_transient_dialog(dialog)
 
     def add_leveling_craft(self, craft: dict[str, Any]) -> None:
-        item = self.find_item_by_name((craft or {}).get("name", ""))
-        if not item or item_id(item) is None:
-            self.status_callback(f"Objet introuvable en base locale: {(craft or {}).get('name', 'Objet leveling')}")
+        craft = craft or {}
+        quantity = _leveling_quantity(craft)
+        if quantity is None:
+            self.status_callback(f"Quantité leveling invalide : {craft.get('name', 'Objet leveling')}")
             return
-        self.add_item(item, int((craft or {}).get("quantity") or 1))
+        item = _resolve_leveling_item(craft, self.find_item_by_name)
+        if not item or item_id(item) is None:
+            self.status_callback(f"Objet introuvable en base locale: {craft.get('name', 'Objet leveling')}")
+            return
+        self.add_item(item, quantity)
 
     def show_route(self, job_name: str, item: dict[str, Any]) -> None:
         dialog = RouteDialog(canonical_job_name(job_name), item, self)

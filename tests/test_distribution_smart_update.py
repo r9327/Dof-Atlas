@@ -51,10 +51,11 @@ def multipart_fixture(root: Path):
 
 
 class ReuseInstallerTests(unittest.TestCase):
-    def _package(self, root: Path, sha: str, version: str, *, change: bytes):
+    def _package(self, root: Path, sha: str, version: str, *, change: bytes,
+                 entrypoint: bytes = b"MZ-unchanged-release-entrypoint"):
         app = root / "frozen"
         app.mkdir(exist_ok=True)
-        (app / "AtlasApp.exe").write_bytes(b"MZ-unchanged-release-entrypoint")
+        (app / "AtlasApp.exe").write_bytes(entrypoint)
         (app / "same.dat").write_bytes(b"unchanged immutable reference bytes" * 100)
         (app / "changed.dat").write_bytes(change)
         archive, manifest_path = package_release(
@@ -292,18 +293,21 @@ class ReuseInstallerTests(unittest.TestCase):
     def test_pending_rollback_is_idempotent_and_restores_metadata(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            first, original = self._package(root, "a" * 40, "v1", change=b"old")
+            first, original = self._package(root, "a" * 40, "v1", change=b"old", entrypoint=b"MZ-old")
             runtime = root / "runtime"
             install_release(runtime, first, original)
             mark_healthy(runtime)
             old = read_state(runtime)
-            second, newer = self._package(root, "b" * 40, "v2", change=b"new")
+            second, newer = self._package(root, "b" * 40, "v2", change=b"new", entrypoint=b"MZ-new release")
             install_release(runtime, second, newer)
             self.assertTrue(rollback_pending(runtime))
             rolled_back = read_state(runtime)
             self.assertFalse(rolled_back["pending"])
             self.assertEqual(rolled_back["active"], old["active"])
             self.assertEqual(rolled_back["source_sha"], old["source_sha"])
+            self.assertEqual(rolled_back["entrypoint_size"], old["entrypoint_size"])
+            self.assertEqual(rolled_back["entrypoint_sha256"], old["entrypoint_sha256"])
+            self.assertEqual(install.active_executable(runtime).read_bytes(), b"MZ-old")
             self.assertEqual(rolled_back["blocked_source_sha"], newer.source_sha)
             self.assertFalse(rollback_pending(runtime))
             self.assertEqual(read_state(runtime), rolled_back)

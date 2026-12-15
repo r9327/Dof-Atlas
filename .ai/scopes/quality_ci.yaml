@@ -2,6 +2,7 @@ schema_version: 1
 scope: quality_ci
 kind: shared_infrastructure
 working_set:
+  - docs/audit-remediation/2026-11-13/post-fusion-gpt-checklist.md
   - AGENTS.md
   - AI_ENTRYPOINT.md
   - AI_CONTEXT.md

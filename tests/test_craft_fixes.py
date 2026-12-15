@@ -275,6 +275,54 @@ class CraftFixesTests(unittest.TestCase):
         dialog.return_value.exec.assert_called_once()
         warning.assert_not_called()
 
+    def test_identified_leveling_recipe_uses_exact_item_in_dialog_and_selection(self):
+        from app.pages.craft_page import LevelingDialog
+        from app.ui.components import AtlasButton
+
+        page = self.make_page()
+        craft = {"name": "Épée homonyme", "quantity": 1, "ankama_id": 42}
+        guide = {"source": "atlas-local", "kind": "craft", "entries": [
+            {"level_range": "Niv. 20+", "craft": craft},
+        ]}
+        exact = {"id": 5, "id_dofus": 42, "ankama_id": 42, "name": craft["name"]}
+        homonym = {"id": 42, "id_dofus": 7, "ankama_id": 7, "name": craft["name"]}
+        with (
+            patch.object(page, "find_item_by_name", return_value=homonym) as fuzzy,
+            patch.object(page, "add_item") as add,
+            patch("app.pages.craft_page.local_data_cache.get_item", return_value=exact) as lookup,
+        ):
+            dialog = LevelingDialog("Forgeron", guide, page.find_item_by_name,
+                                    page.add_leveling_craft, page)
+            self.addCleanup(dialog.deleteLater)
+            button, = [b for b in dialog.findChildren(AtlasButton) if b.text() == "+"]
+            self.assertTrue(button.isEnabled())
+            button.click()
+            add.assert_called_once_with(exact, 1)
+            self.assertEqual([call.args for call in lookup.call_args_list], [(42,), (42,)])
+            fuzzy.assert_not_called()
+            # Even a valid button can outlive a catalogue replacement.
+            lookup.return_value = homonym
+            add.reset_mock()
+            button.click()
+            add.assert_not_called()
+            fuzzy.assert_not_called()
+            for wrong in (homonym, None, {"id": 42, "name": craft["name"]}):
+                with self.subTest(wrong=wrong):
+                    lookup.return_value = wrong
+                    add.reset_mock()
+                    blocked = LevelingDialog("Forgeron", guide, page.find_item_by_name,
+                                             page.add_leveling_craft, page)
+                    self.addCleanup(blocked.deleteLater)
+                    button, = [b for b in blocked.findChildren(AtlasButton) if b.text() == "+"]
+                    self.assertFalse(button.isEnabled())
+                    page.add_leveling_craft(craft)
+                    add.assert_not_called()
+                    fuzzy.assert_not_called()
+            add.reset_mock()
+            page.add_leveling_craft({"name": craft["name"], "quantity": 2})
+            fuzzy.assert_called_once_with(craft["name"])
+            add.assert_called_once_with(homonym, 2)
+
     def test_existing_curated_guide_keeps_priority_over_generated_suggestions(self):
         page = self.make_page()
         official = {"entries": [{"craft": {"name": "Épée"} }]}
