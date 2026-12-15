@@ -210,14 +210,38 @@ def native_action_review_cards(result,*,inventory_only=False,prefix_only=False):
             *(line(f"{qty} × {labels[item]}") for item,qty in
               sorted(stock_by_id.items(),key=lambda entry:int(entry[0])))]))
     combat_groups=result.get("combats_mutualisables",())
-    groups={g["actions"][0]:g for g in combat_groups}
-    covered={a for g in groups.values() for a in g["actions"][1:]}
     step_seq=[ident for stop in result["haltes_calculees"] for ident in stop["actions"]]
     if (step_seq!=result["taches_retenues"] or len(set(step_seq))!=len(step_seq)
             or set(step_seq)!=set(evidence)):
         raise ValueError("Étapes à afficher différentes du calcul retenu")
-    if len(groups)!=len(combat_groups) or not set(groups)<=set(step_seq):
-        raise ValueError("Combat mutualisé hors calcul retenu")
+    if not isinstance(combat_groups,(list,tuple)):
+        raise ValueError("Inventaire de combats mutualisés invalide")
+    groups={}
+    grouped=set()
+    for group in combat_groups:
+        if not isinstance(group,dict):
+            raise ValueError("Combat mutualisé invalide")
+        ids=_native_review_ids({"kind":"action","native_action_ids":group.get("actions")})
+        if (len(ids)<2 or any(":objectif:" not in ident for ident in ids)
+                or not set(ids)<=set(evidence) or grouped.intersection(ids)):
+            raise ValueError("Combat mutualisé hors calcul retenu ou répété")
+        quests=[int(ident.split(":",1)[0]) for ident in ids]
+        facts=[evidence[ident] for ident in ids]
+        if (len(set(quests))!=len(quests) or group.get("quêtes")!=quests
+                or group.get("validation_en_jeu_requise") is not True
+                or any(type(group.get(key)) is not int or group[key]<=0
+                       for key in ("carte","monstre","quantité"))
+                or any(not isinstance(fact,dict) or fact.get("phase")!="objectif"
+                       or type(fact.get("type")) is not int or fact["type"]!=6
+                       or any(type(fact.get(key)) is not int or fact[key]<=0
+                              for key in ("carte","monstre","quantite"))
+                       or fact["carte"]!=group["carte"] or fact["monstre"]!=group["monstre"]
+                       for fact in facts)
+                or group["quantité"]!=max(fact["quantite"] for fact in facts)):
+            raise ValueError("Combat mutualisé différent des objectifs natifs")
+        groups[ids[0]]=group
+        grouped.update(ids)
+    covered=grouped-set(groups)
     # Preserve exact map identity in the human-readable route when distinct
     # maps have identical displayed coordinates.
     locations = {}
@@ -239,6 +263,11 @@ def native_action_review_cards(result,*,inventory_only=False,prefix_only=False):
                 ids=group["actions"]
                 if len(ids)<2 or ids!=stop["actions"][offset:offset+len(ids)]:
                     raise ValueError("Combat mutualisé hors ordre ou halte")
+                # Context attached to either objective remains visible before
+                # their common combat; it is not itself a progress identity.
+                for member in ids:
+                    rows.extend(line(f"Contexte · {context}","note")
+                                for context in evidence[member].get("contexte_source",()))
                 targets=" ; ".join(evidence[a]["texte"] for a in ids)
                 rows.append(line(f"Combat commun possible · Vérifie que tous ces objectifs sont actifs : {targets}. "
                                  f"Prévois au moins {group['quantité']} du monstre requis dans un seul combat. "

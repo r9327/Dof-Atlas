@@ -229,10 +229,15 @@ class OriginalReadingPagesTests(unittest.TestCase):
             "taches_calculees": list(ids),
             "haltes_calculees": [{"carte": 1, "actions": ids[:2]},
                                  {"carte": 2, "actions": ids[2:]}],
-            "combats_mutualisables": [{"actions": ids[2:], "quantité": 1}],
+            "combats_mutualisables": [{
+                "actions": ids[2:], "quantité": 2, "carte": 2, "monstre": 60,
+                "quêtes": [101 + quest_offset, 102 + quest_offset],
+                "validation_en_jeu_requise": True,
+            }],
             "actions_detail": {
                 ident: {"carte": 1 if i < 2 else 2, "position": [0 if i < 2 else 2, 0],
-                        "phase": "prise" if i < 2 else "objectif", "texte": texts[i]}
+                        "phase": "prise" if i < 2 else "objectif", "texte": texts[i],
+                        **({"type": 6, "monstre": 60, "quantite": i - 1} if i >= 2 else {})}
                 for i, ident in enumerate(ids)
             },
             "raccord_sortie": {"carte": 2, "position": [2, 0], "nécessaire": False},
@@ -247,6 +252,47 @@ class OriginalReadingPagesTests(unittest.TestCase):
                 "lecture": list(native_action_review_cards(actions)),
             }],
         }
+
+    def test_shared_combat_review_checks_native_facts_and_preserves_context(self):
+        for profile in ("succes", "dofus"):
+            plan = self._generated_fixture(profile)
+            block = plan["blocs_actions_ordonnes"][0]
+            actions = block["actions"]
+            group = actions["combats_mutualisables"][0]
+            first, second = group["actions"]
+            actions["actions_detail"][first]["contexte_source"] = ["Contexte A"]
+            actions["actions_detail"][second]["contexte_source"] = ["Contexte B"]
+            block["lecture"] = list(native_action_review_cards(actions))
+            before = copy.deepcopy(plan)
+            rows = block["lecture"][1]["manual_sections"]["now"]
+            self.assertEqual([row["text"] for row in rows[:2]],
+                             ["Contexte · Contexte A", "Contexte · Contexte B"])
+            self.assertNotIn("native_action_ids", rows[0])
+            self.assertNotIn("native_action_ids", rows[1])
+            self.assertEqual(rows[2]["native_action_ids"], [first, second])
+            self.assertIn("au moins 2", rows[2]["text"])
+            self.assertIn("Contexte B", str(generated_route_review_cards(plan)))
+            self.assertEqual(plan, before)
+            fallback = generated_route_review_cards(plan, reference=True)
+            for field, value in (("quantité", 1), ("quantité", True), ("monstre", 61),
+                                 ("carte", 3), ("quêtes", [102, 101]),
+                                 ("validation_en_jeu_requise", False)):
+                with self.subTest(profile=profile, field=field, value=value):
+                    broken = copy.deepcopy(plan)
+                    saved = broken["blocs_actions_ordonnes"][0]
+                    saved["actions"]["combats_mutualisables"][0][field] = value
+                    with self.assertRaises(ValueError):
+                        native_action_review_cards(saved["actions"])
+                    with self.assertRaises(ValueError):
+                        generated_route_review_cards(broken)
+                    self.assertEqual(generated_route_review_cards(broken, reference=True), fallback)
+            for field, value in (("type", 2), ("phase", "rendu"), ("monstre", 61),
+                                 ("quantite", 0), ("quantite", True)):
+                with self.subTest(profile=profile, field=field, value=value):
+                    broken = copy.deepcopy(actions)
+                    broken["actions_detail"][second][field] = value
+                    with self.assertRaises(ValueError):
+                        native_action_review_cards(broken)
 
     def test_generated_review_requires_exact_archived_reading(self):
         plan = self._generated_fixture()
