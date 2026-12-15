@@ -3318,6 +3318,13 @@ class SharedGuideManualView(GuideUltimeManualView):
             self._render_window()
             return
         self.service.reload_progress()
+        stage_snapshot = getattr(service, "source_stage_write_snapshot", None)
+        stage_current = getattr(service, "source_stage_write_snapshot_current", None)
+        source_stage = None
+        snapshot = None
+        if callable(stage_snapshot) and callable(stage_current):
+            source_stage = service.page_key(card, index)
+            snapshot = stage_snapshot(source_stage)
         statuses = self._validation_status(card, index)
         if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
             self._render_window()
@@ -3357,9 +3364,12 @@ class SharedGuideManualView(GuideUltimeManualView):
         ):
             self._render_window()
             return
-        # A queued validation or an authorization callback may have made
-        # this very same card read-only without changing its object identity.
-        if card.get("manual_review_only") is True:
+        # A callback may change the gate contract without replacing the
+        # visible card. Every team status must still refer to the same gates.
+        if (card.get("manual_review_only") is True
+                or (source_stage is not None and not stage_current(
+                    source_stage, snapshot, require_gates=checked,
+                ))):
             self._render_window()
             return
         try:

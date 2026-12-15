@@ -182,21 +182,21 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
                 return source_route_blocks(action.get("rich_blocks", []), card)
         raise ValueError("Unknown source action for objective")
 
-    def _source_stage_write_allowed(
-        self, character: str, stage: str, *, require_gates: bool = True,
-    ) -> bool:
+    def source_stage_write_snapshot(self, stage: str) -> tuple:
+        """Capture the exact gate contract before any per-character evaluation."""
         card = self._canonical_cards[stage]
-        if card.get("manual_review_only") is True:
-            return False
-        # Both checks can invoke external callbacks. Reject a changed gate
-        # contract rather than persisting a result of an obsolete evaluation.
-        guide_id, route = self.guide_id, self.route
-        evaluator = self._gate_evaluator
-        gates = copy.deepcopy(card.get("hard_runtime_gates"))
-        if require_gates and self.manual_order_choice_blocking(character, card):
-            return False
         return (
-            self.can_write_progress()
+            self.guide_id, self.route, card, self._gate_evaluator,
+            copy.deepcopy(card.get("hard_runtime_gates")),
+        )
+
+    def source_stage_write_snapshot_current(
+        self, stage: str, snapshot: tuple, *, require_gates: bool = True,
+    ) -> bool:
+        """After authorization, refuse stale evaluations (including team clicks)."""
+        guide_id, route, card, evaluator, gates = snapshot
+        return (
+            not self._retired
             and self.route is route
             and self.guide_id == self.progress_id == guide_id
             and self._canonical_cards.get(stage) is card
@@ -206,6 +206,22 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
                 self._gate_evaluator is evaluator
                 and card.get("hard_runtime_gates") == gates
             ))
+        )
+
+    def _source_stage_write_allowed(
+        self, character: str, stage: str, *, require_gates: bool = True,
+    ) -> bool:
+        card = self._canonical_cards[stage]
+        if card.get("manual_review_only") is True:
+            return False
+        snapshot = self.source_stage_write_snapshot(stage)
+        if require_gates and self.manual_order_choice_blocking(character, card):
+            return False
+        return (
+            self.can_write_progress()
+            and self.source_stage_write_snapshot_current(
+                stage, snapshot, require_gates=require_gates,
+            )
         )
 
     def _source_checklist_objective(self, stage: str, action_id: str, item_id: str) -> str:

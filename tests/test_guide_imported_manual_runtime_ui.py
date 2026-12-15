@@ -1804,6 +1804,49 @@ class ImportedSourceRouterQtTests(unittest.TestCase):
         self.assertTrue(card["manual_review_only"])
         self.assertFalse(self.progress_path.exists())
 
+    def test_team_validation_rejects_gate_changes_during_evaluation_or_authorization(self):
+        self.approved = True
+        self.assertTrue(self.view.select_guide(self.service.guide_id))
+        self.view.guide_participant_service.save_selected_keys(("character:1", "character:2"))
+        reader = self.view.stack.currentWidget()
+        reader.refresh(reset_to_active=True)
+        reader._show_index(0)
+        card = self.service.cards[0]
+        real_status = reader._validation_status
+        for change in ("added", "modified", "evaluator", "status"):
+            with self.subTest(change=change):
+                card["hard_runtime_gates"] = [] if change == "added" else [{"quest_id": 123}]
+                self.service._gate_evaluator = lambda *_: True
+                evaluated = False
+
+                def status(*args):
+                    nonlocal evaluated
+                    result = real_status(*args)
+                    evaluated = True
+                    if change == "status":
+                        card["hard_runtime_gates"][0]["quest_id"] = 456
+                    return result
+
+                def authorize():
+                    if evaluated:
+                        if change == "added":
+                            card["hard_runtime_gates"] = [{"quest_id": 456}]
+                        elif change == "modified":
+                            card["hard_runtime_gates"][0]["quest_id"] = 456
+                        elif change == "evaluator":
+                            self.service._gate_evaluator = lambda *_: False
+                    return True
+
+                with patch.object(reader, "_validation_status", side_effect=status), patch.object(
+                    self.service, "can_write_progress", side_effect=authorize,
+                ), patch.object(self.progress, "set_manual_steps_for_characters") as writer:
+                    reader._page_toggled_for_participants(
+                        card, 0, True, expected_keys=("character:1", "character:2"),
+                    )
+                    writer.assert_not_called()
+                self.assertTrue(evaluated)
+                self.assertFalse(self.progress_path.exists())
+
     def test_source_preparation_ready_respects_revocation_and_atomic_team_progress(self):
         self.approved = True
         self.assertTrue(self.view.select_guide(self.service.guide_id))
