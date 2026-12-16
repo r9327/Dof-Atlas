@@ -22,11 +22,14 @@ class OrganizerStandaloneTests(unittest.TestCase):
         window.runtime._admin_ok = True
         window.runtime.macro_lock.active_label = ""
         window.runtime.macro_lock.emergency_latched = False
+        window.runtime.macro_lock.should_stop.return_value = False
+        window.runtime.settings.switch_character_enabled = True
         window.runtime.mirror_armed = False
         for name in (
             "sessions_changed", "reload_runtime", "stop_runtime", "update_runtime_badge",
             "_switch_character", "next_character", "previous_character", "_launch",
             "launch_auto_group", "launch_zaap", "launch_travel", "toggle_mirror", "shutdown",
+            "activate_radial_client",
         ):
             setattr(window, name, MethodType(getattr(OrganizerWindow, name), window))
         return window
@@ -40,9 +43,58 @@ class OrganizerStandaloneTests(unittest.TestCase):
                     activate = getattr(window.runtime.switch_character, f"activate_{direction}")
                     activate.return_value = accepted
                     getattr(window, method)()
-                    activate.assert_called_once_with()
+                    activate.assert_called_once_with(expected_profile=window.runtime.settings)
                     self.assertEqual(window.set_status.called, not accepted)
                     window.page.refresh_sessions_and_export.assert_not_called()
+
+    def test_radial_game_selection_uses_canonical_worker_and_exact_source(self):
+        window = self.controller()
+        profile = window.runtime.settings
+        profile.clients = [SimpleNamespace(index=1, handle=101),
+                           SimpleNamespace(index=2, handle=202)]
+        activate = window.runtime.switch_character.activate_by_index
+        activate.return_value = True
+        self.assertTrue(window.activate_radial_client(202, 999))
+        activate.assert_called_once_with(
+            2, expected_profile=profile, expected_handle=202, expected_source_hwnd=999,
+        )
+        activate.reset_mock()
+        self.assertFalse(window.activate_radial_client(303, 999))
+        window.runtime.mirror_armed = True
+        self.assertFalse(window.activate_radial_client(202, 999))
+        window.runtime.mirror_armed = False
+        window.runtime.macro_lock.emergency_latched = True
+        self.assertFalse(window.activate_radial_client(202, 999))
+        activate.assert_not_called()
+
+    def test_ui_navigation_refuses_stopped_unauthorized_or_disabled_runtime(self):
+        for reason in ("running", "admin", "emergency", "reconfiguration", "disabled"):
+            with self.subTest(reason=reason):
+                window = self.controller()
+                if reason == "running":
+                    window.runtime._running = False
+                elif reason == "admin":
+                    window.runtime._admin_ok = False
+                elif reason == "emergency":
+                    window.runtime.macro_lock.emergency_latched = True
+                elif reason == "reconfiguration":
+                    window.runtime.macro_lock.should_stop.return_value = True
+                else:
+                    window.runtime.settings.switch_character_enabled = False
+                window.next_character()
+                window.previous_character()
+                window.runtime.switch_character.activate_next.assert_not_called()
+                window.runtime.switch_character.activate_previous.assert_not_called()
+                self.assertEqual(window.set_status.call_count, 2)
+
+    def test_quick_actions_refuse_emergency_without_refresh(self):
+        window = self.controller()
+        window.runtime.macro_lock.emergency_latched = True
+        self.assertFalse(window.launch_travel("/travel 1,2"))
+        self.assertFalse(window.launch_auto_group([{"name": "Friend"}]))
+        window.page.refresh_sessions_and_export.assert_not_called()
+        window.runtime.launch_travel.assert_not_called()
+        window.runtime.launch_auto_group.assert_not_called()
 
     def test_mirror_and_busy_worker_reject_order_changes_before_scanning(self):
         for count in (2, 4, 6, 8):

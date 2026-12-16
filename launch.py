@@ -38,7 +38,7 @@ class OrganizerWindow(QMainWindow):
         self._reconfiguring = False
         self.roster: tuple[tuple[int, str, int, int], ...] = ()
         self.setWindowTitle("Organizer")
-        self.resize(1200, 580)
+        self.resize(1200, 540)
         self.setMinimumSize(420, 400)
         surface = UnityBackdrop()
         layout = QVBoxLayout(surface)
@@ -53,6 +53,7 @@ class OrganizerWindow(QMainWindow):
             next_character_callback=self.next_character,
             previous_character_callback=self.previous_character,
             mirror_arm_callback=self.toggle_mirror,
+            radial_activate_callback=self.activate_radial_client,
         )
         layout.addWidget(self.page)
         self.setCentralWidget(surface)
@@ -114,18 +115,26 @@ class OrganizerWindow(QMainWindow):
     def stop_runtime(self, temporary: bool = False) -> None:
         if self.runtime is not None:
             self._reconfiguring = temporary
+            if temporary:
+                self.runtime.macro_lock.pause_for_reconfiguration()
             reason = "reconfiguration Organizer" if temporary else "bouton stop"
             self.runtime.emergency_stop(reason, latch=not temporary)
 
     def _launch(self, action: str, *args, **kwargs) -> bool:
-        if self.closing or (self.runtime is not None and self.runtime.macro_lock.active_label):
+        if self.closing:
+            return False
+        runtime = self.runtime
+        if runtime is not None and (
+            runtime.macro_lock.emergency_latched or runtime.macro_lock.active_label
+        ):
             return False
         if not self.reload_runtime() or self.closing:
             return False
         runtime = self.runtime
-        return runtime is not None and bool(
-            getattr(runtime, action)(*args, refresh_settings=not runtime._running, **kwargs)
-        )
+        if (runtime is None or not runtime._running or not runtime._admin_ok
+                or runtime.macro_lock.emergency_latched):
+            return False
+        return bool(getattr(runtime, action)(*args, refresh_settings=False, **kwargs))
 
     def launch_auto_group(self, entries: list[dict[str, object]]) -> bool:
         return self._launch("launch_auto_group", entries)
@@ -144,17 +153,44 @@ class OrganizerWindow(QMainWindow):
         runtime = self.runtime
         direction = "précédent" if previous else "suivant"
         if runtime is not None:
+            if (not runtime._running or not runtime._admin_ok
+                    or runtime.macro_lock.emergency_latched or runtime.macro_lock.should_stop()):
+                self.set_status(f"Personnage {direction} indisponible : scripts arrêtés ou en reconfiguration.")
+                return
             if runtime.mirror_armed:
                 self.set_status("Arrêter Miroir avant de changer de personnage.")
                 return
             if runtime.macro_lock.active_label:
                 self.set_status(f"Personnage {direction} indisponible : macro déjà en cours.")
                 return
+            profile = runtime.settings
+            if not profile.switch_character_enabled:
+                self.set_status(f"Personnage {direction} indisponible : Switch Personnage désactivé.")
+                return
             switch = runtime.switch_character
             activate = switch.activate_previous if previous else switch.activate_next
-            if activate():
+            if activate(expected_profile=profile):
                 return
         self.set_status(f"Personnage {direction} : aucune autre fenêtre DOFUS activable.")
+
+    def activate_radial_client(self, handle: int, origin: int) -> bool:
+        """Use the same exclusive, verified activation worker as shortcuts."""
+        runtime = self.runtime
+        if (self.closing or runtime is None or not runtime._running or not runtime._admin_ok
+                or runtime.mirror_armed or runtime.macro_lock.active_label
+                or runtime.macro_lock.emergency_latched or runtime.macro_lock.should_stop()
+                or type(handle) is not int or handle <= 0
+                or type(origin) is not int or origin <= 0):
+            return False
+        profile = runtime.settings
+        matches = [client for client in profile.clients
+                   if type(client.handle) is int and client.handle == handle]
+        if len(matches) != 1:
+            return False
+        return bool(runtime.switch_character.activate_by_index(
+            matches[0].index, expected_profile=profile,
+            expected_handle=handle, expected_source_hwnd=origin,
+        ))
 
     def next_character(self) -> None:
         self._switch_character(previous=False)

@@ -53,6 +53,49 @@ class OrganizerTopmostCleanupTests(unittest.TestCase):
         )
         return logger
 
+    def test_foreground_exception_does_not_skip_final_topmost_fallback(self):
+        modules = _topmost_modules(lambda *_: None)
+        modules["win32gui"].SetForegroundWindow.side_effect = [OSError("refus"), None]
+        self._activate(modules)
+        self.assertEqual(
+            [c.args[1] for c in modules["win32gui"].SetWindowPos.call_args_list],
+            [0, -1, -2],
+        )
+        self.assertEqual(modules["win32gui"].SetForegroundWindow.call_count, 2)
+
+    def test_instant_direct_focus_skips_thread_attachment_and_zorder(self):
+        modules = _topmost_modules(lambda *_: None)
+        with (
+            patch.object(focus.os, "name", "nt"),
+            patch.dict("sys.modules", modules),
+            patch.object(focus, "is_unity_window", return_value=True),
+            patch.object(focus, "foreground_window", side_effect=[999, 101, 101]),
+        ):
+            self.assertTrue(focus.activate_window(
+                101, 0, 1, 0, Mock(), "Instantané", prefer_direct=True,
+            ))
+        modules["win32gui"].SetForegroundWindow.assert_called_once_with(101)
+        modules["win32process"].AttachThreadInput.assert_not_called()
+        modules["win32gui"].SetWindowPos.assert_not_called()
+
+    def test_instant_direct_refusal_keeps_bounded_native_fallback(self):
+        modules = _topmost_modules(lambda *_: None)
+        modules["win32gui"].SetForegroundWindow.side_effect = [OSError("refus"), None, None]
+        with (
+            patch.object(focus.os, "name", "nt"),
+            patch.dict("sys.modules", modules),
+            patch.object(focus, "is_unity_window", return_value=True),
+            patch.object(focus, "foreground_window", return_value=999),
+        ):
+            self.assertFalse(focus.activate_window(
+                101, 0, 1, 0, Mock(), "Instantané", prefer_direct=True,
+            ))
+        self.assertEqual(modules["win32gui"].SetForegroundWindow.call_count, 3)
+        self.assertEqual(
+            [c.args[1] for c in modules["win32gui"].SetWindowPos.call_args_list],
+            [0, -1, -2],
+        )
+
     def test_topmost_refusal_still_attempts_notopmost(self):
         def setter(hwnd, zorder, *_args):
             if zorder == -1:

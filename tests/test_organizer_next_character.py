@@ -280,6 +280,30 @@ class NextCharacterTests(unittest.TestCase):
                 AtlasRuntime._handle_hotkey(runtime, "next_character", {})
                 runtime.switch_character.activate_next.assert_not_called()
 
+    def test_radial_worker_refuses_replaced_handle_or_lost_origin(self):
+        runtime = Mock()
+        profile = settings(2)
+        runtime.settings = profile
+        runtime.macro_lock.should_stop.return_value = False
+        runtime._spawn_macro.return_value = True
+        macro = SwitchCharacterMacro(runtime)
+        with patch("app.macros.switch_character.foreground_window", return_value=999):
+            self.assertFalse(macro.activate_by_index(
+                1, expected_profile=profile, expected_handle=202, expected_source_hwnd=999,
+            ))
+        runtime._spawn_macro.assert_not_called()
+        with (
+            patch("app.macros.switch_character.foreground_window", side_effect=[999, 888]),
+            patch("app.macros.switch_character.is_unity_window", return_value=True),
+            patch("app.macros.switch_character.is_dofus_unity_process", return_value=True),
+            patch("app.macros.switch_character.activate_window") as focus,
+        ):
+            self.assertTrue(macro.activate_by_index(
+                1, expected_profile=profile, expected_handle=101, expected_source_hwnd=999,
+            ))
+            runtime._spawn_macro.call_args.args[1]()
+            focus.assert_not_called()
+
     def test_direct_activation_ignores_corrupt_numeric_slot_aliases_2_to_8(self):
         for count in (2, 4, 6, 8):
             with self.subTest(clients=count):

@@ -541,63 +541,69 @@ class AtlasRuntime:
             self.settings = load_settings()
         return bool(self.auto_group.run_async(invite_entries))
 
-    def emergency_stop(self, reason: str = "stop urgence", *, latch: bool = True) -> None:
-        self._mirror_armed = False
-        self._mirror_arm_epoch = self.__dict__.get("_mirror_arm_epoch", 0) + 1
-        self.macro_lock.request_stop(reason, latch=latch)
-        self._pending_physical_switch = None
-        failures: list[str] = []
+    def emergency_stop(self, reason: str = "stop urgence", *, latch: bool = True) -> bool:
+        # Relancer and new workers must not race native key/pointer releases.
+        self.macro_lock.begin_temporary_stop()
+        try:
+            self._mirror_armed = False
+            self._mirror_arm_epoch = self.__dict__.get("_mirror_arm_epoch", 0) + 1
+            self.macro_lock.request_stop(reason, latch=latch)
+            self._pending_physical_switch = None
+            failures: list[str] = []
 
-        def cleanup(label: str, action: Callable[[], object]) -> None:
-            try:
-                result = action()
-                if result is False:
-                    # SendInput helpers attempt *all* releases but can report
-                    # partial delivery without raising. Do not claim success.
+            def cleanup(label: str, action: Callable[[], object]) -> None:
+                try:
+                    result = action()
+                    if result is False:
+                        # SendInput helpers attempt *all* releases but can report
+                        # partial delivery without raising. Do not claim success.
+                        failures.append(label)
+                        try:
+                            self.logger.warning(
+                                "Stop urgence: relachement refuse step=%s", label,
+                            )
+                        except Exception:
+                            pass
+                except Exception:
                     failures.append(label)
                     try:
-                        self.logger.warning(
-                            "Stop urgence: relachement refuse step=%s", label,
+                        self.logger.exception(
+                            "Stop urgence: nettoyage incomplet step=%s", label,
                         )
                     except Exception:
+                        # Diagnostics must never prevent another release attempt.
                         pass
-            except Exception:
-                failures.append(label)
-                try:
-                    self.logger.exception(
-                        "Stop urgence: nettoyage incomplet step=%s", label,
-                    )
-                except Exception:
-                    # Diagnostics must never prevent another release attempt.
-                    pass
 
-        cleanup("input_state", self.input_state.reset_armed)
-        cleanup("pointer", self.input_state.clear_mouse_block)
-        cleanup("synthetic", self.synthetic_guard.reset)
-        with self._macro_init_lock:
-            switch_click = self._switch_click
-            direction = self._direction
-        if switch_click is not None:
-            cleanup("switch_click", switch_click.reset)
-        if direction is not None:
-            cleanup("direction", direction.release_virtual_inputs)
-        cleanup("common_inputs", release_common_inputs)
-        try:
-            if failures:
-                self.logger.warning(
-                    "Stop urgence Python: nettoyage incomplet steps=%s",
-                    ",".join(failures),
-                )
-            else:
-                self.logger.warning("Stop urgence Python: etats internes remis a zero.")
-        except Exception:
-            pass
-        if latch:
-            self._emit_active(False)
-        self._emit_status(
-            "Stop urgence: interruption demandée, relâchements à vérifier."
-            if failures else "Stop urgence: macros Python arretees."
-        )
+            cleanup("input_state", self.input_state.reset_armed)
+            cleanup("pointer", self.input_state.clear_mouse_block)
+            cleanup("synthetic", self.synthetic_guard.reset)
+            with self._macro_init_lock:
+                switch_click = self._switch_click
+                direction = self._direction
+            if switch_click is not None:
+                cleanup("switch_click", switch_click.reset)
+            if direction is not None:
+                cleanup("direction", direction.release_virtual_inputs)
+            cleanup("common_inputs", release_common_inputs)
+            try:
+                if failures:
+                    self.logger.warning(
+                        "Stop urgence Python: nettoyage incomplet steps=%s",
+                        ",".join(failures),
+                    )
+                else:
+                    self.logger.warning("Stop urgence Python: etats internes remis a zero.")
+            except Exception:
+                pass
+            if latch:
+                self._emit_active(False)
+            self._emit_status(
+                "Stop urgence: interruption demandée, relâchements à vérifier."
+                if failures else "Stop urgence: macros Python arretees."
+            )
+            return not failures
+        finally:
+            self.macro_lock.end_temporary_stop()
 
     def _spawn_macro(self, label: str, target: Callable[[], None]) -> bool:
         # Reservation and generation capture must be one atomic step. A
@@ -658,20 +664,25 @@ class AtlasRuntime:
             self._emit_status("Miroir indisponible : sélectionner le mode Miroir.")
             return False
         if self._mirror_armed:
-            self._mirror_armed = False
-            self.emergency_stop("Miroir désactivé", latch=False)
+            # Keep admission closed until every release has completed.
+            self.macro_lock.begin_temporary_stop()
+            released = False
+            try:
+                self._mirror_armed = False
+                released = self.emergency_stop("Miroir désactivé", latch=False) is not False
+            finally:
+                self.macro_lock.end_temporary_stop(resume=released)
             self._emit_active(bool(self._running and self._admin_ok))
-            self._emit_status("Miroir désactivé : entrées non recopiées.")
+            if released:
+                self._emit_status("Miroir désactivé : entrées non recopiées.")
             return False
         if (not self._running or not self._admin_ok
                 or getattr(self, "_runtime_bindings_available", True) is False
                 or self.macro_lock.emergency_latched):
             self._emit_status("Miroir indisponible : runtime arrêté, sans sessions ou Stop urgence actif.")
             return False
-        if not self.macro_lock.resume_after_stop():
-            self._emit_status("Miroir indisponible : macro précédente encore active.")
-            return False
         settings = self.settings
+        arm_epoch = self.__dict__.get("_mirror_arm_epoch", 0)
         clients = getattr(settings, "clients", None)
         if not isinstance(clients, (list, tuple)):
             self._emit_status("Miroir indisponible : liste des personnages illisible.")
@@ -687,8 +698,17 @@ class AtlasRuntime:
             # windows: the actual sender would reject this roster immediately.
             self._emit_status("Miroir indisponible : 2 à 8 fenêtres uniques et un favori valides requis.")
             return False
-        self._mirror_arm_epoch = self.__dict__.get("_mirror_arm_epoch", 0) + 1
+        if (self.settings is not settings
+                or self.__dict__.get("_mirror_arm_epoch", 0) != arm_epoch
+                or not self.macro_lock.resume_if_idle()):
+            self._emit_status("Miroir indisponible : macro, reconfiguration ou Stop urgence actif.")
+            return False
+        self._mirror_arm_epoch = arm_epoch + 1
         self._mirror_armed = True
+        if (self.macro_lock.should_stop() or self.settings is not settings
+                or self.__dict__.get("_mirror_arm_epoch", 0) != arm_epoch + 1):
+            self._mirror_armed = False
+            return False
         self._emit_active(True)
         self._emit_status("Miroir activé à la demande : arrêter avec le raccourci ou le bouton.")
         return True

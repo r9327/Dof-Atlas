@@ -18,6 +18,8 @@ class SwitchCharacterMacro:
     def activate_by_index(
         self, client_index: int, *, expected_profile: object | None = None,
         expected_context: tuple[object, object] | None = None,
+        expected_handle: int | None = None,
+        expected_source_hwnd: int | None = None,
     ) -> bool:
         settings = self.runtime.settings
         if settings is None:
@@ -70,6 +72,16 @@ class SwitchCharacterMacro:
             )
             return False
 
+        if expected_handle is not None and (
+            type(expected_handle) is not int or target.handle != expected_handle
+        ):
+            return False
+        if expected_source_hwnd is not None and (
+            type(expected_source_hwnd) is not int or expected_source_hwnd <= 0
+            or foreground_window() != expected_source_hwnd
+        ):
+            return False
+
         # Freeze the actual HWND/index pair accepted by the native hotkey.
         # Organizer may mutate an existing client object in place without
         # replacing its container, so comparing it to itself is not a guard.
@@ -109,9 +121,11 @@ class SwitchCharacterMacro:
                 return
             # Native identity checks may release the GIL. Abort before ANY
             # focus change if a newer profile replaced this queued activation.
-            if not target_is_current() or self.runtime.macro_lock.should_stop():
+            if (not target_is_current() or self.runtime.macro_lock.should_stop()
+                    or (expected_source_hwnd is not None
+                        and foreground_window() != expected_source_hwnd)):
                 self.runtime.logger.info(
-                    "Activation client annulée: profil ou Stop changé après contrôle natif.",
+                    "Activation client annulée: profil, focus ou Stop changé après contrôle natif.",
                 )
                 return
             if activate_window(
@@ -121,9 +135,13 @@ class SwitchCharacterMacro:
                 settings.timings.activate_retry_ms,
                 self.runtime.logger,
                 "Activation client",
+                prefer_direct=getattr(settings, "script_speed", "") == "instantane",
+                skip_settle_if_active=True,
                 should_stop=lambda: (
                     self.runtime.macro_lock.should_stop()
                     or not target_is_current()
+                    or (expected_source_hwnd is not None
+                        and foreground_window() not in (expected_source_hwnd, target_handle))
                 ),
             ):
                 # Activation success is not enough: the slot may have been
@@ -475,6 +493,8 @@ class SwitchCharacterMacro:
             timings.activate_retry_ms,
             self.runtime.logger,
             f"{action_label} retour",
+            prefer_direct=getattr(settings, "script_speed", "") == "instantane",
+            skip_settle_if_active=True,
             should_stop=lambda: (
                 self.runtime.macro_lock.should_stop()
                 or context_changed()

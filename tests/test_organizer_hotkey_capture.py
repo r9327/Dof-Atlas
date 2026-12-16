@@ -43,6 +43,33 @@ class OrganizerHotkeyCaptureTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_removing_slot_binding_reloads_runtime_immediately(self) -> None:
+        widget = _CaptureWidget()
+        try:
+            key = client_slot_hotkey_key(7)
+            widget.profiles[key] = "F6"
+            widget.remove_client_hotkey(7)
+            self.assertNotIn(key, widget.profiles)
+            widget.save_profiles.assert_called_once()
+            widget.export_client_index.assert_called_once()
+            widget.reload_runtime_callback.assert_called_once_with()
+            widget.render_sessions.assert_called_once()
+        finally:
+            widget.close()
+            widget.deleteLater()
+
+    def test_debug_refresh_is_not_an_emergency_resume(self) -> None:
+        from app.constants import KEY_DEBUG_MODE
+
+        owner = SimpleNamespace(
+            profiles={KEY_DEBUG_MODE: False}, save_profiles=Mock(),
+            export_client_index=Mock(), update_debug_button=Mock(),
+            reload_runtime_callback=Mock(), status_callback=Mock(),
+        )
+        OrganizerHotkeysMixin.toggle_debug_mode(owner)
+        self.assertTrue(owner.profiles[KEY_DEBUG_MODE])
+        owner.reload_runtime_callback.assert_called_once_with()
+
     def test_client_capture_rejects_invalid_slot_without_rebinding_another_character(self) -> None:
         for bad_slot in (None, True, False, -1, 8, 1.9, "1", object()):
             with self.subTest(slot=repr(bad_slot)):

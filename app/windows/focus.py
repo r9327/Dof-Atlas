@@ -18,6 +18,7 @@ def activate_window(
     action_label: str,
     should_stop: Callable[[], bool] | None = None,
     *, skip_settle_if_active: bool = False, own_window: bool = False,
+    prefer_direct: bool = False,
 ) -> bool:
     if os.name != "nt" or not hwnd:
         return False
@@ -157,6 +158,32 @@ def activate_window(
             return False
         return foreground_window() == hwnd
 
+    # Instantané can avoid cross-thread attachment and z-order changes when
+    # Windows grants direct foreground activation. Refusal keeps the full
+    # bounded fallback below; no native success is assumed.
+    if prefer_direct:
+        if should_stop is not None and should_stop():
+            return False
+        try:
+            iconic = win32gui.IsIconic(hwnd)
+        except Exception:
+            iconic = True
+        if not iconic:
+            if should_stop is not None and should_stop():
+                return False
+            try:
+                win32gui.SetForegroundWindow(hwnd)
+            except Exception as exc:
+                logger.debug("%s activation directe refusée: %s", action_label, exc)
+            if should_stop is not None and should_stop():
+                return False
+            if foreground_window() == hwnd:
+                if settle_ms > 0 and wait_ms(settle_ms, should_stop):
+                    return False
+                if should_stop is not None and should_stop():
+                    return False
+                return foreground_window() == hwnd
+
     for attempt in range(attempt_count):
         if should_stop is not None and should_stop():
             logger.info(
@@ -239,7 +266,15 @@ def activate_window(
                     exc,
                 )
 
-            win32gui.SetForegroundWindow(hwnd)
+            try:
+                win32gui.SetForegroundWindow(hwnd)
+            except Exception as exc:
+                # A normal Windows focus refusal must not skip the final
+                # bounded TOPMOST fallback.
+                logger.debug(
+                    "%s activation SetForegroundWindow refusée tentative=%s error=%s",
+                    action_label, attempt + 1, exc,
+                )
 
             # A cancelled action must not issue an additional SetFocus after
             # SetForegroundWindow yields to another desktop thread.

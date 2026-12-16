@@ -19,3 +19,13 @@ La branche Organizer part de `65462e5e163a132003e0dee0772be39caac8a836`. Graphif
 ## Simplification de l’interface autonome
 
 Le panneau Zaap n’est plus construit au démarrage : les huit slots occupent toute la largeur. Les anciens helpers, données utilisateur et contrats de tests Zaap ne sont pas supprimés avant une revue Graphify au SHA courant. Le retour radial vers Organizer annonce un refus de focus Windows au lieu d’un succès non confirmé. La reprise d’un arrêt temporaire de reconfiguration attend la fin du bail courant et ne désarme jamais le Stop urgence. Les états visuels Sélection et Debug suivent le profil persisté. Les preuves Windows natives restent à établir.
+
+## Correctifs de stabilité et latence — candidat suivant
+
+- Une reconfiguration suspend l’admission des nouveaux baux avant l’arrêt temporaire et jusqu’à publication du profil. Miroir ne peut pas lever ce verrou ni le Stop urgence ; seul Relancer peut lever l’arrêt d’urgence. Debug ne force plus ce relancement.
+- Les boutons de navigation vérifient les autorisations du runtime et transmettent le profil accepté au moteur de switch. La suppression d’un raccourci de slot recharge immédiatement les hooks ; les actions rapides refusent un Stop actif avant de scanner. Relancer conserve le message d’échec éventuel.
+- Un refus Win32 de `SetForegroundWindow` ne court-circuite plus le dernier recours de focus, partagé avec le centre radial. Instantané tente une activation directe vérifiée avant le chemin avec attachement des threads pour Switch Personnage, Switch Clique, Switch clic x2, Switch Déplacement, Miroir, Trajet et Auto-groupe, ainsi que le retour favori ; les délais de fiabilité des clics et du chat sont inchangés.
+- Des régressions ciblées couvrent les barrières de reconfiguration, le refus de focus, l’activation directe simulée et les autorisations UI. Les performances et l’activation native avec DOFUS restent à mesurer sur Windows réel. L’audit Graphify au SHA courant et la suppression des dépendances Zaap ne sont pas déclarés réalisés.
+
+- Les relâchements natifs sont protégés par une barrière d’admission, y compris pendant Stop et le désarmement Miroir. Après un désarmement normal, la navigation reprend dès la fin du bail annulé, sans lever un Stop urgence ni une reconfiguration concurrente.
+- Les secteurs radiaux de jeu utilisent désormais le même worker d’activation exclusive que les raccourcis, avec HWND et origine du geste vérifiés. Le centre Organizer reste accessible sans fenêtre de jeu, après un geste explicite. La fenêtre initiale est moins haute (1200 × 540 px logiques) sans réduire les boutons ni les slots. Un scan qui a déjà notifié le shell n’effectue plus deux rechargements successifs.

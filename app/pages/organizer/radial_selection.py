@@ -99,7 +99,7 @@ def radial_display_label(session: Mapping[str, Any]) -> str:
 
 
 def slice_count(characters: Collection[object]) -> int:
-    """No padding to eight slots; zero means the popup must stay closed."""
+    """No padding to eight slots; zero means no character sectors."""
     return min(len(characters), 8)
 
 

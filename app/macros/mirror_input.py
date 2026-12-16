@@ -431,6 +431,7 @@ class MirrorInputMacro:
                         hwnd, timings.switch_background_pre_click_ms,
                         timings.activate_attempts, timings.activate_retry_ms,
                         runtime.logger, "Miroir " + kind,
+                        prefer_direct=getattr(profile_at_start, "script_speed", "") == "instantane",
                         skip_settle_if_active=(index == 0 and hwnd == source),
                         should_stop=lambda: (
                             runtime.macro_lock.should_stop()

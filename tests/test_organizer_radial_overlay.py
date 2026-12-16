@@ -200,6 +200,22 @@ class OrganizerRadialOverlayTests(unittest.TestCase):
             overlay.hide()
             overlay.deleteLater()
 
+    def test_center_can_restore_organizer_without_any_game_participant(self):
+        from PySide6.QtCore import QPoint
+
+        overlay = OrganizerRadialOverlay()
+        try:
+            self.assertTrue(overlay.open_for([]))
+            center = overlay.geometry().center()
+            overlay._start_cursor = center + QPoint(100, 0)
+            with patch("app.pages.organizer.radial_overlay.QCursor") as cursor:
+                cursor.pos.return_value = center
+                overlay.track_cursor()
+            self.assertEqual(overlay.finish([]), 0)
+        finally:
+            overlay.hide()
+            overlay.deleteLater()
+
     def test_center_without_explicit_movement_never_opens_atlas(self):
         overlay = OrganizerRadialOverlay()
         rows = [{"nom": "Panda", "hwnd": 101}]
@@ -585,7 +601,7 @@ class OrganizerRadialRosterTests(unittest.TestCase):
                 self.assertTrue(OrganizerPage._radial_can_open(page))
             page.sessions = []
             with patch("app.windows.unity_windows.foreground_window", return_value=999):
-                self.assertFalse(OrganizerPage._radial_can_open(page))
+                self.assertTrue(OrganizerPage._radial_can_open(page))
         finally:
             overlay.deleteLater()
 

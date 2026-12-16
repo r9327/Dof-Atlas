@@ -99,6 +99,7 @@ class OrganizerPage(
         next_character_callback=None,
         previous_character_callback=None,
         mirror_arm_callback=None,
+        radial_activate_callback=None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("organizerPage")
@@ -111,6 +112,7 @@ class OrganizerPage(
         self.next_character_callback = next_character_callback
         self.previous_character_callback = previous_character_callback
         self.mirror_arm_callback = mirror_arm_callback
+        self.radial_activate_callback = radial_activate_callback
         self._last_notified_session_signature: tuple[tuple[int, str, int, int], ...] | None = None
         self._sessions_render_dirty = False
         self.release_retry_index = 0
@@ -399,8 +401,8 @@ class OrganizerPage(
         # The targets, by contrast, must still be verified Organizer sessions.
         if type(hwnd) is not int or hwnd <= 0:
             return False
-        if not any(session_is_detected(row) for row in getattr(self, "sessions", [])):
-            return False
+        # The central Organizer action remains useful with no game sessions.
+        # Only the game sectors depend on the verified roster.
         overlay = getattr(self, "_radial_overlay", None)
         if isinstance(overlay, QWidget) and overlay.isVisible():
             # Do not activate a game after Alt+Tab or focus theft while held.
@@ -439,17 +441,10 @@ class OrganizerPage(
         if not any(session_hwnd(row) == handle and session_is_detected(row)
                    for row in getattr(self, "sessions", [])):
             return
-        from app.windows.unity_windows import is_unity_window
-        if not is_unity_window(handle):
-            return
-        from app.core.logger import get_runtime_logger
-        from app.windows.focus import activate_window
-        result = activate_window(
-            handle, 0, 2, 60, get_runtime_logger(),
-            "Sélection personnage",
-        )
-        if not result:
-            self.status_callback("Sélection personnage : fenêtre indisponible.")
+        callback = getattr(self, "radial_activate_callback", None)
+        if (not callable(callback) or type(origin) is not int or origin <= 0
+                or not callback(handle, origin)):
+            self.status_callback("Sélection personnage : scripts arrêtés, occupés ou fenêtre indisponible.")
 
     def _start_session_runtime(self) -> None:
         self.window_event_refresh_timer = QTimer(self)

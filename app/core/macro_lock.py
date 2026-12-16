@@ -23,6 +23,8 @@ class MacroLock:
         self._worker_generation = threading.local()
         self.stop_event = threading.Event()
         self._emergency_latched = False
+        self._reconfiguration_pending = False
+        self._temporary_stops = 0
         self._resume_when_idle = False
 
     @property
@@ -75,9 +77,10 @@ class MacroLock:
     def try_begin_generation(self, label: str) -> int | None:
         """Atomically reserve a macro worker and return its exact lease ID."""
         with self._lock:
-            if self._lease is not None or self._emergency_latched:
+            if (self._lease is not None or self._emergency_latched
+                    or self._reconfiguration_pending or self._temporary_stops):
                 try:
-                    self._logger.debug("%s ignore: macro occupée ou Stop urgence verrouillé active=%s", label, self._lease.label if self._lease else "")
+                    self._logger.debug("%s ignore: macro occupée, reconfiguration ou Stop urgence verrouillé active=%s", label, self._lease.label if self._lease else "")
                 except Exception:
                     # A faulty diagnostic sink must not escape admission.
                     pass
@@ -148,7 +151,8 @@ class MacroLock:
                     pass
             finally:
                 self._lease = None
-                if self._resume_when_idle and not self._emergency_latched:
+                if (self._resume_when_idle and not self._emergency_latched
+                        and not self._reconfiguration_pending and not self._temporary_stops):
                     self.stop_event.clear()
                 self._resume_when_idle = False
             try:
@@ -178,12 +182,55 @@ class MacroLock:
             # rethrow into a physical hotkey hook.
             pass
 
-    def resume_after_stop(self) -> bool:
-        """Explicit Relancer only: never resurrect an interrupted live worker."""
+    def pause_for_reconfiguration(self) -> None:
+        """Block new leases until the replacement settings are published."""
+        self.stop_event.set()
         with self._lock:
+            self._reconfiguration_pending = True
+            self._resume_when_idle = False
+            self.stop_event.set()
+
+    def begin_temporary_stop(self) -> None:
+        """Keep admission closed throughout native input cleanup."""
+        self.stop_event.set()
+        with self._lock:
+            self._temporary_stops += 1
+            self._resume_when_idle = False
+            self.stop_event.set()
+
+    def end_temporary_stop(self, *, resume: bool = False) -> bool:
+        """Release one cleanup barrier without overriding Stop or reconfiguration."""
+        with self._lock:
+            if not self._temporary_stops:
+                return False
+            self._temporary_stops -= 1
+            if (not resume or self._temporary_stops or self._emergency_latched
+                    or self._reconfiguration_pending):
+                return False
             if self._lease is not None:
+                self._resume_when_idle = True
+                return False
+            self._resume_when_idle = False
+            self.stop_event.clear()
+            return True
+
+    def resume_if_idle(self) -> bool:
+        """Explicit Mirror rearm cannot clear an emergency or a profile barrier."""
+        with self._lock:
+            if (self._lease is not None or self._emergency_latched
+                    or self._reconfiguration_pending or self._temporary_stops):
+                return False
+            self._resume_when_idle = False
+            self.stop_event.clear()
+            return True
+
+    def resume_after_stop(self) -> bool:
+        """Explicit Relancer only: never resurrect a worker or interrupt cleanup."""
+        with self._lock:
+            if self._lease is not None or self._temporary_stops:
                 return False
             self._emergency_latched = False
+            self._reconfiguration_pending = False
             self._resume_when_idle = False
             self.stop_event.clear()
             return True
@@ -196,6 +243,9 @@ class MacroLock:
         """
         with self._lock:
             if self._emergency_latched:
+                return False
+            self._reconfiguration_pending = False
+            if self._temporary_stops:
                 return False
             if not self.stop_event.is_set():
                 return True

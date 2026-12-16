@@ -249,10 +249,10 @@ class CharacterSessionsMixin:
             if session_is_detected(session)
         )
 
-    def notify_sessions_changed(self) -> None:
+    def notify_sessions_changed(self) -> bool:
         signature = self.session_identity_signature()
         if signature == self._last_notified_session_signature:
-            return
+            return False
         self._last_notified_session_signature = signature
         # The radial picker reuses this existing changed-roster event.
         sync_radial = getattr(self, "sync_radial_participants", None)
@@ -260,6 +260,8 @@ class CharacterSessionsMixin:
             sync_radial()
         if callable(self.sessions_changed_callback):
             self.sessions_changed_callback()
+            return True
+        return False
 
     def load_last_sessions(self) -> list[dict[str, Any]]:
         return []
@@ -491,12 +493,14 @@ class CharacterSessionsMixin:
         self.export_client_index()
         self.request_sessions_render()
         self.sync_event_watcher_sessions()
-        self.notify_sessions_changed()
+        notified = self.notify_sessions_changed()
         self.begin_release_identity_retries()
         detected_count = self.detected_session_count()
         if detected_count:
             self.status_callback(f"{detected_count} session(s) Unity détectée(s).")
-            self.reload_runtime_callback()
+            # The standalone shell already reloaded on the changed roster.
+            if notified is not True:
+                self.reload_runtime_callback()
         else:
             self.status_callback("Aucune session Unity détectée.")
 
@@ -504,10 +508,13 @@ class CharacterSessionsMixin:
         if os.name != "nt":
             return
         previous_count = self.detected_session_count()
+        previous_signature = self._last_notified_session_signature
         scanned = self.refresh_sessions_and_export(render=True)
         if scanned:
             self.status_callback(f"{self.detected_session_count()} session(s) Unity détectée(s) au lancement.")
-            self.reload_runtime_callback()
+            if (not callable(self.sessions_changed_callback)
+                    or self._last_notified_session_signature == previous_signature):
+                self.reload_runtime_callback()
         self.begin_release_identity_retries()
         if not scanned and previous_count:
             self.status_callback(f"{previous_count} session(s) conservee(s) depuis le dernier scan.")
@@ -590,7 +597,9 @@ class CharacterSessionsMixin:
     def reload_runtime(self) -> None:
         self.capture_target = None
         self.refresh_sessions_and_export(render=True)
-        invoke_compatible_callback(self.reload_runtime_callback, True)
+        if invoke_compatible_callback(self.reload_runtime_callback, True) is False:
+            # Keep the canonical runtime refusal visible.
+            return
         detected_count = self.detected_session_count()
         if detected_count:
             self.status_callback(f"Raccourcis Python recharges: {detected_count} session(s) Unity.")

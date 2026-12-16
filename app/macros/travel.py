@@ -143,6 +143,7 @@ class TravelMacro:
                         timings.activate_retry_ms,
                         self.runtime.logger,
                         "Travel",
+                        prefer_direct=getattr(settings, "script_speed", "") == "instantane",
                         should_stop=lambda: (
                             self.runtime.macro_lock.should_stop()
                             or context_changed()

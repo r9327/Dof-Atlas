@@ -208,6 +208,7 @@ class DirectionMacro:
                         timings.activate_retry_ms,
                         self.runtime.logger,
                         "Switch deplacement",
+                        prefer_direct=getattr(settings_at_start, "script_speed", "") == "instantane",
                         skip_settle_if_active=(
                             index == 0 and target_hwnd == source
                         ),

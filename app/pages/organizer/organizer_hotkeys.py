@@ -16,6 +16,7 @@ from app.constants import (
     KEY_PREVIOUS_CHARACTER_HOTKEY,
     KEY_MIRROR_TOGGLE_HOTKEY,
     KEY_STOP_SCRIPT_HOTKEY,
+    KEY_SWITCH_CHARACTER,
     KEY_SWITCH_CLICK,
     KEY_SWITCH_DOUBLE_CLICK,
     KEY_SWITCH_MOVEMENT,
@@ -85,7 +86,7 @@ class OrganizerHotkeysMixin:
             self.switch_double_click.setChecked(False)
             self.begin_capture("double_click")
             return
-        self.set_profile_bool(key, not profile_bool(self.profiles, key, False))
+        self.set_profile_bool(key, not profile_bool(self.profiles, key, key == KEY_SWITCH_CHARACTER))
 
     def set_profile_bool(self, key: str, value: bool) -> None:
         radial_key = self.hotkey_label(KEY_RADIAL_HOTKEY)
@@ -97,6 +98,8 @@ class OrganizerHotkeysMixin:
             )
             self.update_switch_buttons()
             return
+        if callable(getattr(self, "stop_runtime_callback", None)):
+            invoke_compatible_callback(self.stop_runtime_callback, True)
         self.profiles[key] = bool(value)
         self.save_profiles(self.profiles)
         self.export_client_index()
@@ -111,7 +114,8 @@ class OrganizerHotkeysMixin:
         self.save_profiles(self.profiles)
         self.export_client_index()
         self.update_debug_button()
-        invoke_compatible_callback(self.reload_runtime_callback, True)
+        # Debug changes logging; only Relancer may release Stop urgence.
+        self.reload_runtime_callback()
         self.status_callback(
             "Debug actif: logs runtime detailles."
             if enabled
@@ -197,9 +201,12 @@ class OrganizerHotkeysMixin:
             self.status_callback("Stop urgence indisponible.")
 
     def remove_client_hotkey(self, slot_index: int) -> None:
+        if type(slot_index) is not int or not 0 <= slot_index < SESSION_SLOT_COUNT:
+            return
         self.profiles.pop(client_slot_hotkey_key(slot_index), None)
         self.save_profiles(self.profiles)
         self.export_client_index()
+        self.reload_runtime_callback()
         self.render_sessions()
         self.status_callback(f"Raccourci supprimé pour personnage {slot_index + 1}.")
 

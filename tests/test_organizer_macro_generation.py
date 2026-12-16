@@ -37,7 +37,8 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
                 self.assertTrue(runtime._mirror_armed)
                 self.assertFalse(AtlasRuntime.toggle_mirror(runtime))
                 self.assertFalse(runtime._mirror_armed)
-                self.assertTrue(runtime.macro_lock.should_stop())
+                # A normal disarm no longer strands next/previous navigation.
+                self.assertFalse(runtime.macro_lock.should_stop())
                 self.assertTrue(AtlasRuntime.toggle_mirror(runtime))
                 self.assertTrue(runtime._mirror_armed)
                 runtime.macro_lock.request_stop("urgence", latch=True)
@@ -161,6 +162,64 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
                 lock.end("Switch Clique", generation=generation)
                 self.assertEqual(lock.should_stop(), emergency)
                 self.assertEqual(lock.emergency_latched, emergency)
+
+    def test_temporary_cleanup_blocks_relaunch_and_reopens_only_after_owner_exits(self):
+        for active in (False, True):
+            with self.subTest(active=active):
+                lock = MacroLock(Mock())
+                generation = lock.try_begin_generation("Miroir") if active else None
+                lock.begin_temporary_stop()
+                lock.begin_temporary_stop()
+                lock.request_stop("désarmement")
+                self.assertIsNone(lock.try_begin_generation("Direction"))
+                self.assertFalse(lock.resume_after_stop())
+                self.assertFalse(lock.end_temporary_stop())
+                self.assertIsNone(lock.try_begin_generation("Direction"))
+                self.assertEqual(lock.end_temporary_stop(resume=True), not active)
+                if generation is not None:
+                    self.assertTrue(lock.should_stop())
+                    lock.end("Miroir", generation=generation)
+                self.assertFalse(lock.should_stop())
+                self.assertIs(type(lock.try_begin_generation("Direction")), int)
+
+    def test_cleanup_resume_never_overrides_reconfiguration_or_emergency(self):
+        for emergency in (False, True):
+            with self.subTest(emergency=emergency):
+                lock = MacroLock(Mock())
+                lock.begin_temporary_stop()
+                lock.pause_for_reconfiguration()
+                lock.request_stop("Stop" if emergency else "profil", latch=emergency)
+                self.assertFalse(lock.end_temporary_stop(resume=True))
+                self.assertTrue(lock.should_stop())
+                self.assertEqual(lock.resume_after_reconfiguration(), not emergency)
+                self.assertEqual(lock.should_stop(), emergency)
+
+    def test_reconfiguration_barrier_blocks_new_admission_until_profile_is_published(self):
+        for active in (False, True):
+            with self.subTest(active=active):
+                lock = MacroLock(Mock())
+                generation = lock.try_begin_generation("Switch Clique") if active else None
+                lock.pause_for_reconfiguration()
+                lock.request_stop("changement profil")
+                self.assertIsNone(lock.try_begin_generation("Direction"))
+                self.assertFalse(lock.resume_if_idle())
+                if generation is not None:
+                    lock.end("Switch Clique", generation=generation)
+                self.assertIsNone(lock.try_begin_generation("Direction"))
+                self.assertTrue(lock.resume_after_reconfiguration())
+                self.assertFalse(lock.should_stop())
+                self.assertIs(type(lock.try_begin_generation("Direction")), int)
+
+    def test_mirror_rearm_never_clears_an_emergency_or_reconfiguration(self):
+        lock = MacroLock(Mock())
+        lock.pause_for_reconfiguration()
+        self.assertFalse(lock.resume_if_idle())
+        lock.request_stop("urgence", latch=True)
+        self.assertFalse(lock.resume_after_reconfiguration())
+        self.assertFalse(lock.resume_if_idle())
+        self.assertTrue(lock.emergency_latched)
+        self.assertTrue(lock.resume_after_stop())
+        self.assertTrue(lock.resume_if_idle())
 
     def test_macro_lock_state_survives_failed_logger_during_admission_stop_cleanup(self):
         for accounts in (2, 4, 6, 8):
