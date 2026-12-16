@@ -111,6 +111,27 @@ class OrganizerLayoutTests(unittest.TestCase):
                 self.assertFalse(page.switch_click.isChecked())
                 self.assertFalse(page.profiles[KEY_SWITCH_CLICK])
 
+    def test_toggle_buttons_expose_persisted_checked_state(self):
+        from app.constants import KEY_RADIAL_ENABLED, KEY_DEBUG_MODE, KEY_SWITCH_MOVEMENT
+        from PySide6.QtTest import QTest
+
+        with tempfile.TemporaryDirectory() as directory:
+            with self.organizer_page(Path(directory)) as page:
+                for button, key in (
+                    (page.radial_select_button, KEY_RADIAL_ENABLED),
+                    (page.debug_button, KEY_DEBUG_MODE),
+                    (page.switch_movement, KEY_SWITCH_MOVEMENT),
+                ):
+                    with self.subTest(key=key):
+                        initial = bool(page.profiles[key])
+                        self.assertEqual(button.isChecked(), initial)
+                        QTest.mouseClick(button, Qt.LeftButton, pos=QPoint(16, 12))
+                        self.assertEqual(button.isChecked(), not initial)
+                        saved = json.loads((Path(directory) / "client_profiles.json").read_text(encoding="utf-8"))
+                        self.assertEqual(saved[key], not initial)
+                        QTest.mouseClick(button, Qt.LeftButton, pos=QPoint(16, 12))
+                        self.assertEqual(button.isChecked(), initial)
+
     def test_organizer_duplicate_scanner_windows_never_hide_eighth_client(self):
         from unittest.mock import Mock
         from app.pages.organizer.character_sessions import CharacterSessionsMixin
@@ -668,20 +689,13 @@ class OrganizerLayoutTests(unittest.TestCase):
                 self.assertEqual(len(page.sessions), 8)
 
 
-    def test_zaap_legacy_position_controls_are_hidden_without_losing_destination_ui(self):
+    def test_organizer_does_not_mount_zaap_ui(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.organizer_page(Path(temporary)) as page:
-                self.assertFalse(page.zaap.show_position_controls)
-                for control in (
-                    page.zaap.position_label,
-                    page.zaap.position_wrapper,
-                    page.zaap.lock_button,
-                    page.zaap.calibrate_button,
-                ):
-                    self.assertTrue(control.isHidden())
-                self.assertTrue(page.zaap.search_input.isVisible())
-                self.assertIsNotNone(page.zaap.suggestion_popup)
-                self.assertTrue(page.zaap.show_favorites)
+                self.assertFalse(hasattr(page, "zaap"))
+                self.assertFalse(hasattr(page, "zaap_panel"))
+                self.assertFalse(hasattr(page, "zaap_scroll"))
+                self.assertEqual(len(page.session_slot_widgets), 8)
 
     def test_mirror_requires_explicit_arm_and_navigation_buttons_share_row(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -728,86 +742,17 @@ class OrganizerLayoutTests(unittest.TestCase):
                 self.assertEqual(page.previous_character.height(), page.next_character.height())
                 self.assertTrue(page.mirror_arm_button.isHidden())
 
-    def test_zaap_matches_one_top_module_without_changing_eight_slots(self):
+    def test_characters_use_full_lower_row_without_zaap(self):
         with tempfile.TemporaryDirectory() as temporary:
             with self.organizer_page(Path(temporary)) as page:
-                page.resize(1380, 900)
-                self.app.processEvents()
-                self.assertEqual(page.bottom_panels_row.count(), 2)
-                self.assertIs(page.bottom_panels_row.itemAt(0).widget(), page.sessions_panel)
-                self.assertIs(page.bottom_panels_row.itemAt(1).widget(), page.zaap_panel)
-                self.assertEqual(len(page.session_slot_widgets), 8)
-                self.assertEqual(page.zaap_panel.height(), page.sessions_panel.height())
-                self.assertGreater(page.zaap_panel.x(), page.sessions_panel.x())
-                self.assertTrue(page.zaap.zaap_label.isHidden())
-                self.assertEqual(page.zaap.search_input.minimumWidth(), 90)
-                self.assertTrue(page.zaap.search_input.isVisible())
-                self.assertTrue(page.zaap.show_favorites)
-                self.assertTrue(page.zaap.compact_favorites)
-                self.assertEqual(page.zaap.compact_favorite_columns, 2)
-                self.assertEqual(page.zaap.favorite_capacity(), 8)
-                self.assertEqual(page.zaap_scroll.horizontalScrollBar().maximum(), 0)
-                self.assertFalse(hasattr(page.sessions_panel, "expand_button"))
-                self.assertAlmostEqual(
-                    page.sessions_panel.width() / page.zaap_panel.width(),
-                    2.0, delta=0.12,
-                )
-
-                page.resize(1000, 740)
-                self.app.processEvents()
-                self.assertEqual(len(page.session_slot_widgets), 8)
-                self.assertEqual(page.zaap_scroll.horizontalScrollBar().maximum(), 0)
-                # In this standalone widget, Qt may retain a stale minimum
-                # width from its initial 900px size. The *real* 1000px
-                # AtlasWindow capture enforces zero horizontal overflow.
-
-    def test_organizer_zaap_favorites_are_two_by_two_even_after_resize(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            with self.organizer_page(Path(temporary)) as page:
-                rows = [
-                    {"name": f"Zaap {index}", "label": f"Zaap {index}",
-                     "x": index, "y": index}
-                    for index in range(1, 9)
-                ]
-                page.zaap.zaaps = rows
-                page.zaap.favorite_names = [row["name"] for row in rows]
                 for width in (1380, 1000):
                     with self.subTest(width=width):
                         page.resize(width, 900)
                         self.app.processEvents()
-                        page.zaap.refresh_favorite_chips()
-                        self.app.processEvents()
-                        self.assertEqual(len(page.zaap.favorite_buttons), 8)
-                        from app.ui.components import (
-                            AtlasButton, BUTTON_OBJECT_NAMES,
-                        )
-                        for button in page.zaap.favorite_buttons:
-                            self.assertIsInstance(button, AtlasButton)
-                            self.assertEqual(
-                                button.objectName(),
-                                BUTTON_OBJECT_NAMES["zaap_favorite"],
-                            )
-                            self.assertEqual(button.styleSheet(), "")
-                        self.assertEqual(page.zaap._favorite_columns, 2)
-                        chips = [button.parentWidget()
-                                 for button in page.zaap.favorite_buttons]
-                        self.assertEqual(len({chip.width() for chip in chips}), 1)
-                        self.assertIs(
-                            page.zaap.favorites_layout.itemAtPosition(0, 0).widget(),
-                            page.zaap.favorites_label,
-                        )
-                        # In the standalone page, the Zaap viewport may be
-                        # off-screen after shrink and retain zero geometry.
-                        # Grid coordinates verify hierarchy here; the real
-                        # AtlasWindow screenshot checks rendered pixel order.
-                        for index, chip in enumerate(chips):
-                            self.assertIs(
-                                page.zaap.favorites_layout.itemAtPosition(
-                                    1 + index // 2, index % 2
-                                ).widget(),
-                                chip,
-                            )
-                        self.assertEqual(page.zaap_scroll.horizontalScrollBar().maximum(), 0)
+                        self.assertEqual(page.bottom_panels_row.count(), 1)
+                        self.assertIs(page.bottom_panels_row.itemAt(0).widget(), page.sessions_panel)
+                        self.assertEqual(len(page.session_slot_widgets), 8)
+                        self.assertFalse(hasattr(page.sessions_panel, "expand_button"))
 
     def test_organizer_mode_and_pie_icons_share_the_same_white_tint(self):
         from app.pages.organizer.organizer_ui import _organizer_action_icon
@@ -903,7 +848,7 @@ class OrganizerLayoutTests(unittest.TestCase):
                 self.assertIn("rgba(", css)
                 for panel in (
                     page.macro_panel, page.quick_actions_panel,
-                    page.controls_panel, page.sessions_panel, page.zaap_panel,
+                    page.controls_panel, page.sessions_panel,
                 ):
                     self.assertIsInstance(panel, OrganizerGlassCard)
                 self.assertIsInstance(page.radial_select_button, OrganizerGlassButton)
@@ -925,7 +870,6 @@ class OrganizerLayoutTests(unittest.TestCase):
                 self.assertNotIn("#829FC3", css)
 
     def test_all_shortcut_badges_share_exact_geometry_and_unity_style(self):
-        from app.pages.organizer.organizer_ui import OrganizerZaapWidget
         from app.ui.unity_skin import UNITY_PALETTE
 
         with tempfile.TemporaryDirectory() as temporary:
@@ -959,7 +903,6 @@ class OrganizerLayoutTests(unittest.TestCase):
                 style = atlas_stylesheet()
                 self.assertIn(UNITY_PALETTE["PANEL_HOVER"], style)
                 self.assertIn(UNITY_PALETTE["BORDER_STRONG"], style)
-                self.assertIsInstance(page.zaap, OrganizerZaapWidget)
 
     def test_organizer_portrait_black_border_is_transparent(self):
         from PySide6.QtGui import QColor, QImage
@@ -1001,16 +944,6 @@ class OrganizerLayoutTests(unittest.TestCase):
                         self.assertFalse(indicators[0].pixmap().isNull())
                         self.assertEqual(indicators[0].focusPolicy(), Qt.NoFocus)
                         self.assertTrue(indicators[0].testAttribute(Qt.WA_TransparentForMouseEvents))
-                page.zaap.zaaps = [
-                    {"name": "Astrub", "label": "Astrub", "x": 0, "y": -21},
-                    {"name": "Bonta", "label": "Bonta", "x": -31, "y": -55},
-                ]
-                page.zaap.favorite_names = ["Astrub", "Bonta"]
-                page.zaap.refresh_favorite_chips()
-                self.assertEqual(len(page.zaap.favorite_star_buttons), 2)
-                for star in page.zaap.favorite_star_buttons:
-                    self.assertEqual(star.text(), "")
-                    self.assertFalse(star.icon().isNull())
 
     def test_primary_star_tracks_first_occupied_slot_without_ghost_column(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -1212,7 +1145,7 @@ widget.close()
                     self.assertLess(header.height(), panel.height())
                 self.assertTrue(all(
                     panel.graphicsEffect() is not None for panel in
-                    (*page._organizer_panels, page.zaap_panel, page.sessions_panel)
+                    (*page._organizer_panels, page.sessions_panel)
                 ))
                 self.assertEqual(page.macro_panel.height(), 146)
                 self.assertEqual(page.quick_actions_panel.height(), 146)

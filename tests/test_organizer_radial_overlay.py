@@ -305,6 +305,24 @@ class OrganizerRadialOverlayTests(unittest.TestCase):
             own_window=True, skip_settle_if_active=True,
         )
 
+    def test_center_reports_native_activation_failure_without_claiming_success(self):
+        page = Mock()
+        parent = page.window.return_value
+        parent.isMinimized.return_value = False
+        parent.winId.return_value = 456
+        page._radial_origin_hwnd = 101
+        with (
+            patch.dict("os.environ", {"QT_QPA_PLATFORM": "windows"}),
+            patch("app.pages.organizer_page.os.name", "nt"),
+            patch("app.windows.unity_windows.foreground_window", return_value=101),
+            patch("app.core.logger.get_runtime_logger", return_value=Mock()),
+            patch("app.windows.focus.activate_window", return_value=False),
+        ):
+            OrganizerPage._activate_radial_handle(page, 0)
+        page.status_callback.assert_called_once_with(
+            "Organizer : activation au premier plan refusée par Windows."
+        )
+
     def test_wheel_controller_dispatches_center_sentinel_just_once(self):
         overlay = _Overlay(selection=0)
         pressed = [True]

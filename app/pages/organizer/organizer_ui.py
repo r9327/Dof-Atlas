@@ -37,7 +37,7 @@ from app.constants import (
 )
 from app.core.profile_settings import profile_bool
 from app.core.text import clean_auto_group_name
-from app.storage import ZaapWidget, short_label
+from app.storage import short_label
 from app.core.file_stamp import mtime_ctime_size_stamp
 from app.ui.splash_image import clear_connected_dark_background
 from app.ui.components import clear_unity_widget_layout, refresh_unity_widget_style, set_unity_widget_object_name, set_unity_widget_property, configure_unity_scroll_area
@@ -235,18 +235,6 @@ def _organizer_action_icon(kind: str) -> QIcon:
 def _organizer_card_shadow(panel: QFrame) -> None:
     """One shared Unity shadow on static cards, not a private Organizer effect."""
     apply_unity_panel_shadow(panel)
-
-
-class OrganizerZaapWidget(ZaapWidget):
-    """Use painted, DPI-safe favorite stars only in Organizer."""
-
-    def refresh_favorite_chips(self) -> None:
-        super().refresh_favorite_chips()
-        for star in self.favorite_star_buttons:
-            star.setText("")
-            star.setIcon(_organizer_favorite_icon(True))
-            star.setIconSize(QSize(15, 15))
-            star.setAccessibleName(star.toolTip())
 
 
 class CharacterSlotName(QWidget):
@@ -546,19 +534,7 @@ class OrganizerModeSwitch(QFrame):
 
 
 class OrganizerUiMixin:
-    def build_organizer_ui(self, status_callback, launch_zaap_callback) -> None:
-        # The active /zaap sender uses the destination command directly.
-        # Keep legacy calibration data readable but hide its obsolete
-        # position/lock/calibrate widgets on the Organizer page.
-        self.zaap = OrganizerZaapWidget(
-            status_callback, launch_zaap_callback, None,
-            show_position_controls=False,
-            compact_favorites=True,
-            compact_favorite_columns=2,
-        )
-        self.zaap.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.zaap.setObjectName("OrganizerZaapContent")
-
+    def build_organizer_ui(self) -> None:
         # Organizer scrolls its own content; Atlas navigation stays fixed.
         self.organizer_scroll = configure_unity_scroll_area(
             QScrollArea(self), borderless=True, vertical_policy=Qt.ScrollBarAsNeeded,
@@ -1009,46 +985,14 @@ class OrganizerUiMixin:
         self.sessions_content = self.sessions_panel.content
         self.sessions_grid = self.sessions_panel.grid
 
-        # Characters span two top modules, Zaap spans one (2:1); heights match.
-        # Both panels share the same height; the eight slots stay permanent.
-        self.zaap_panel = OrganizerGlassCard()
-        self.zaap_panel.setObjectName("card")
-        self.zaap_panel.setMinimumWidth(220)
-        self.zaap_panel.setFixedHeight(self.sessions_panel.calculated_height())
-        self.zaap_panel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        zaap_layout = QVBoxLayout(self.zaap_panel)
-        zaap_layout.setContentsMargins(CARD_PADDING, CARD_PADDING, CARD_PADDING, CARD_PADDING)
-        zaap_layout.setSpacing(CARD_SPACING)
-        zaap_title = QLabel("Zaap")
-        zaap_title.setObjectName("cardTitle")
-        zaap_title.setFixedHeight(20)
-        zaap_layout.addLayout(make_card_header(zaap_title))
-
-        # The title already says Zaap; a second 46px label would leave
-        # almost no room to search in the narrow right-hand sidebar.
-        self.zaap.zaap_label.hide()
-        self.zaap.search_input.setMinimumWidth(90)
-        self.zaap.setMinimumWidth(0)
-        self.zaap.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        self.zaap_scroll = configure_unity_scroll_area(
-            QScrollArea(self.zaap_panel), borderless=True,
-            vertical_policy=Qt.ScrollBarAsNeeded,
-        )
-        self.zaap_scroll.setObjectName("OrganizerZaapScroll")
-        self.zaap_scroll.setMinimumWidth(0)
-        self.zaap_scroll.viewport().setObjectName("OrganizerZaapViewport")
-        self.zaap_scroll.setWidget(self.zaap)
-        zaap_layout.addWidget(self.zaap_scroll, 1)
-
+        # The eight character slots use the full width; no Zaap widget is mounted.
         self.bottom_panels_row = QHBoxLayout()
         self.bottom_panels_row.setContentsMargins(0, 0, 0, 0)
-        self.bottom_panels_row.setSpacing(8)
-        self.bottom_panels_row.addWidget(self.sessions_panel, 2, Qt.AlignTop)
-        self.bottom_panels_row.addWidget(self.zaap_panel, 1, Qt.AlignTop)
+        self.bottom_panels_row.addWidget(self.sessions_panel, 1, Qt.AlignTop)
         root.addLayout(self.bottom_panels_row)
         for panel in (
             self.macro_panel, self.quick_actions_panel, self.controls_panel,
-            self.sessions_panel, self.zaap_panel,
+            self.sessions_panel,
         ):
             _organizer_card_shadow(panel)
         root.addStretch(1)
@@ -1197,6 +1141,8 @@ class OrganizerUiMixin:
         )
         self.radial_clear.setVisible(bool(radial_hotkey))
         radial_active = profile_bool(self.profiles, KEY_RADIAL_ENABLED, True)
+        self.radial_select_button.setCheckable(True)
+        self.radial_select_button.setChecked(radial_active)
         self.radial_select_button.setObjectName(
             "primaryButton" if radial_active else "secondaryButton"
         )
@@ -1231,6 +1177,8 @@ class OrganizerUiMixin:
 
     def update_debug_button(self) -> None:
         enabled = profile_bool(self.profiles, KEY_DEBUG_MODE, False)
+        self.debug_button.setCheckable(True)
+        self.debug_button.setChecked(enabled)
         self.debug_button.setObjectName("primaryButton" if enabled else "secondaryButton")
         self.debug_button.setToolTip(
             "Debug actif: logs runtime detailles" if enabled else "Debug inactif: logs runtime allegees"

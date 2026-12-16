@@ -107,7 +107,6 @@ class OrganizerPage(
         self.stop_runtime_callback = stop_runtime_callback
         self.launch_auto_group_callback = launch_auto_group_callback
         self.launch_travel_callback = launch_travel_callback
-        self.launch_zaap_callback = launch_zaap_callback
         self.sessions_changed_callback = sessions_changed_callback
         self.next_character_callback = next_character_callback
         self.previous_character_callback = previous_character_callback
@@ -149,7 +148,7 @@ class OrganizerPage(
         self.sessions_placeholder: QWidget | None = None
         self.setFocusPolicy(Qt.StrongFocus)
 
-        self.build_organizer_ui(status_callback, launch_zaap_callback)
+        self.build_organizer_ui()
         self._connect_actions()
         self.update_switch_buttons()
         self.update_macro_mode_buttons()
@@ -429,10 +428,12 @@ class OrganizerPage(
                     from app.core.logger import get_runtime_logger
                     from app.windows.focus import activate_window
 
-                    activate_window(
+                    if not activate_window(
                         int(window.winId()), 0, 2, 15, get_runtime_logger(),
                         "Afficher Organizer", own_window=True, skip_settle_if_active=True,
-                    )
+                    ):
+                        self.status_callback("Organizer : activation au premier plan refusée par Windows.")
+                        return
                 self.status_callback("Organizer affiché.")
             return
         if not any(session_hwnd(row) == handle and session_is_detected(row)

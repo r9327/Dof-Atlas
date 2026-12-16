@@ -135,6 +135,33 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
         lock.end("Miroir", generation=first)
         self.assertIs(type(lock.try_begin_generation("Miroir")), int)
 
+    def test_reconfiguration_resumes_idle_navigation_but_never_emergency_stop(self):
+        lock = MacroLock(Mock())
+        lock.request_stop("changement vitesse")
+        self.assertTrue(lock.should_stop())
+        self.assertTrue(lock.resume_after_reconfiguration())
+        self.assertFalse(lock.should_stop())
+        lock.request_stop("urgence", latch=True)
+        self.assertFalse(lock.resume_after_reconfiguration())
+        self.assertTrue(lock.should_stop())
+        self.assertTrue(lock.emergency_latched)
+
+    def test_reconfiguration_waits_for_exact_worker_and_new_emergency_wins(self):
+        for emergency in (False, True):
+            with self.subTest(emergency=emergency):
+                lock = MacroLock(Mock())
+                generation = lock.try_begin_generation("Switch Clique")
+                lock.request_stop("changement profil")
+                self.assertFalse(lock.resume_after_reconfiguration())
+                self.assertTrue(lock.should_stop())
+                lock.end("Switch Clique", generation=generation + 1)
+                self.assertTrue(lock.should_stop())
+                if emergency:
+                    lock.request_stop("urgence", latch=True)
+                lock.end("Switch Clique", generation=generation)
+                self.assertEqual(lock.should_stop(), emergency)
+                self.assertEqual(lock.emergency_latched, emergency)
+
     def test_macro_lock_state_survives_failed_logger_during_admission_stop_cleanup(self):
         for accounts in (2, 4, 6, 8):
             with self.subTest(accounts=accounts):

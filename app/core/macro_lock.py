@@ -23,6 +23,7 @@ class MacroLock:
         self._worker_generation = threading.local()
         self.stop_event = threading.Event()
         self._emergency_latched = False
+        self._resume_when_idle = False
 
     @property
     def active_label(self) -> str:
@@ -82,6 +83,7 @@ class MacroLock:
                     pass
                 return None
             self.stop_event.clear()
+            self._resume_when_idle = False
             self._generation += 1
             self._lease = MacroLease(
                 label=label, started_at=time.monotonic(),
@@ -146,6 +148,9 @@ class MacroLock:
                     pass
             finally:
                 self._lease = None
+                if self._resume_when_idle and not self._emergency_latched:
+                    self.stop_event.clear()
+                self._resume_when_idle = False
             try:
                 self._logger.info("Macro fin: action=%s elapsed_ms=%s", label or active, elapsed)
             except Exception:
@@ -162,6 +167,7 @@ class MacroLock:
             # under the same lock used by admission so Stop always wins that
             # overlap. A genuinely NEW admission after Stop may clear it.
             self.stop_event.set()
+            self._resume_when_idle = False
             if latch:
                 self._emergency_latched = True
             active = self._lease.label if self._lease else ""
@@ -178,6 +184,25 @@ class MacroLock:
             if self._lease is not None:
                 return False
             self._emergency_latched = False
+            self._resume_when_idle = False
+            self.stop_event.clear()
+            return True
+
+    def resume_after_reconfiguration(self) -> bool:
+        """Resume a temporary configuration stop, never an emergency stop.
+
+        A cancelling worker keeps its stop signal until its exact lease ends.
+        A subsequent explicit Stop invalidates any deferred resume.
+        """
+        with self._lock:
+            if self._emergency_latched:
+                return False
+            if not self.stop_event.is_set():
+                return True
+            if self._lease is not None:
+                self._resume_when_idle = True
+                return False
+            self._resume_when_idle = False
             self.stop_event.clear()
             return True
 

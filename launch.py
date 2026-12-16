@@ -35,6 +35,7 @@ class OrganizerWindow(QMainWindow):
         self.runtime: AtlasRuntime | None = None
         self.closing = False
         self.refreshing = False
+        self._reconfiguring = False
         self.roster: tuple[tuple[int, str, int, int], ...] = ()
         self.setWindowTitle("Organizer")
         self.resize(1200, 580)
@@ -105,10 +106,14 @@ class OrganizerWindow(QMainWindow):
             runtime.reload_hotkeys(force_restart)
         else:
             runtime.start()
+        if getattr(self, "_reconfiguring", False):
+            self._reconfiguring = False
+            runtime.macro_lock.resume_after_reconfiguration()
         return True
 
     def stop_runtime(self, temporary: bool = False) -> None:
         if self.runtime is not None:
+            self._reconfiguring = temporary
             reason = "reconfiguration Organizer" if temporary else "bouton stop"
             self.runtime.emergency_stop(reason, latch=not temporary)
 
@@ -261,7 +266,7 @@ def _run(user_root: Path, import_root: Path | None, *, smoke: bool) -> int:
             from app.core.runtime_state import AtlasRuntime
             from app.pages.organizer.common import class_icon_candidates
 
-            if ("Lexend" not in fonts or not window.page.zaap.zaaps or app.windowIcon().isNull()
+            if ("Lexend" not in fonts or app.windowIcon().isNull()
                     or not any(icon.is_file() for icon in class_icon_candidates("cra"))):
                 window.close()
                 return 3

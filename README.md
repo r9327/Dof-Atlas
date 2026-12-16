@@ -1,6 +1,6 @@
 # Organizer
 
-Organizer est une application Windows pour piloter jusqu’à huit fenêtres DOFUS Unity. Elle conserve l’ordre et les raccourcis des slots, le favori, la sélection radiale, les actions suivant et précédent, les macros et leur vitesse, Miroir avec armement explicite, l’auto-groupe, les trajets et la recherche et les favoris Zaap.
+Organizer est une application Windows pour piloter jusqu’à huit fenêtres DOFUS Unity. Elle conserve l’ordre et les raccourcis des slots, le favori, la sélection radiale, les actions suivant et précédent, les macros et leur vitesse, Miroir avec armement explicite, l’auto-groupe et les trajets.
 
 ## Installation et lancement
 
@@ -29,7 +29,7 @@ Les fichiers copiés contiennent le profil et l’ordre des personnages, les rac
 
 ## Architecture
 
-`launch.py` est le point d’entrée. Il monte les cinq modules de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. Le catalogue Zaap d’origine est fourni comme données locales. L’application fonctionne sans service réseau annexe.
+`launch.py` est le point d’entrée. Il monte les quatre panneaux de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. Le panneau Zaap n’est plus monté ; les anciens fichiers et contrats de compatibilité sont conservés provisoirement en attendant une revue Graphify dédiée. L’application fonctionne sans service réseau annexe.
 
 ## Build, tests et déploiement
 
@@ -48,6 +48,6 @@ Le [compte rendu d’extraction](docs/organizer/extraction.md) documente la revu
 
 ## Recette Windows et feuille de route
 
-Valider sur DOFUS Unity la détection et la réorganisation, les raccourcis, le sélecteur radial, l’auto-groupe, les Zaaps, Miroir et l’arrêt d’urgence avec 1, 2, 4, 6 et 8 fenêtres. Inclure les pertes de focus, le changement de favori et les échelles DPI utilisées. Les tests hors écran vérifient les contrats Qt et Win32 simulés. La réception des entrées en jeu et la latence nécessitent cette recette native.
+Valider sur DOFUS Unity la détection et la réorganisation, les raccourcis, le sélecteur radial, l’auto-groupe, Miroir et l’arrêt d’urgence avec 1, 2, 4, 6 et 8 fenêtres. Inclure les pertes de focus, le changement de favori et les échelles DPI utilisées. Les tests hors écran vérifient les contrats Qt et Win32 simulés. La réception des entrées en jeu et la latence nécessitent cette recette native.
 
 [Lexend amont](https://github.com/google/fonts/tree/e2332cf862ac3145c0ee5f24f04f4c1819b2410b/ofl/lexend) est livré avec sa [licence SIL OFL](app/assets/themes/dofus_unity/fonts/OFL.txt). Aucune licence racine n’est publiée. DOFUS et les marques associées appartiennent à leurs titulaires. Organizer est un projet indépendant.
