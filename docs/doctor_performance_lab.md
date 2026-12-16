@@ -334,13 +334,62 @@ Le Doctor-lot 49850579111 est BLOCKED sur le propriétaire exécutable
 `tools/benchmark_phase8_memory.py` non autorisé dans le sélecteur main ;
 les tests distants de ce lot sont NOT_RUN. Ne pas contourner le registre.
 
+### Intégrité de la preuve et qualification OPTV (#466)
+
+Le validateur existant `tools/phase8_memory_tolerance.py` refuse désormais
+un pic arbre inférieur à l'une des observations publiées (sampler, maximum
+parent, maximum checkpoint ou RSS/high-water de chaque étape disponible).
+Les observations invalides ne peuvent pas rendre le contrôle vert.
+L'API du validateur, le workflow, la marge historique de 5 % et les
+budgets Phase 8 restent inchangés.
+
+Sources vérifiées sur `3c14298f04cd36cb1b00bb87ee3d331b65d94c1b` :
+
+- **OPTV-018** : `tools/atlas_perf_attribution.py`, SpanAttributor,
+  QtStallStackSampler et compteurs I/O ; traces locales de développement
+  activées par les sondes existantes. OpenTelemetry backend non applicable
+  au runtime desktop offline ; la sélection OSS Doctor le rejette.
+  Pas de SDK ou de collecte distante ajoutés. Coût d'instrumentation à
+  distinguer des mesures normales, surcoût natif non mesuré.
+- **OPTV-030** : `tools/atlas_doctor_lib/runtime_benchmark.py` et
+  `optimization_report.py` conservent effectifs, quantiles descriptifs et
+  refus des environnements incompatibles. Les sondes Windows offscreen
+  prouvent des parcours mesurés, pas le rendu desktop ni l'EXE utilisable.
+  Pas de télémétrie continue distribuée ; preuve native NOT_RUN.
+- **OPTV-031** : `tools/doctor_quick_app_probe.py` vérifie l'affinité
+  à un cœur ; `tools/atlas_doctor_lib/parallel_app.py` isole huit
+  processus Atlas. Ni ces simulations ni le runner CI ne constituent un
+  PC modeste réel ou huit comptes DOFUS. Les essais réseau lent du
+  launcher relèvent du propriétaire distribution (#285 / V4-35).
+  Aucun essai natif ou coût utilisateur certifié.
+- **OPTV-038** : consolidation et contrôle des preuves RAM implémentés ;
+  A/B, profil matériel réel, CPU capacité machine, quantiles répétés,
+  disque/I/O, EXE et charge DOFUS restent à établir avant certification.
+
+### Inventaire maître et continuité
+
+Le [plan #367 figé pour la revue](https://github.com/r9327/Dof-Atlas/blob/318473b9aee43b006c05c368155fd768a5a126aa/docs/performance/opti-v3-global-2026-11-04.md)
+contient les 31 règles web, 36 OPT, 50 RAM et 20 constats D367.
+Les quatre inventaires ont été retrouvés et leurs effectifs vérifiés ;
+leurs statuts historiques ne sont pas transférés comme des PASS.
+La comparaison des 36 issues V4 ouvertes avec les exigences machine de
+#366 retrouve 43/43 IDs, chacun une fois comme propriétaire principal,
+avec type et description identiques. Les 25 critères à 4/4 sont maintenus
+par V4-36 (#502 / #539). Les dépendances V4 des contrats forment un graphe
+sans cycle. La réévaluation de chaque preuve reste chez son propriétaire ;
+aucun registre parallèle ni fermeture de #367.
+
 ### Prochaine action, sans refonte
-Réconcilier les 31 règles web, 36 OPT, 50 RAM et 20 constats dans le plan
-canonique #367, sans les réécrire ici. Les preuves OPTV-018/030/031/038
-seront reliées au contrat #466 et au maître #366. Les autres lots apportent
-leurs preuves locales selon impact.
+
+Qualifier la machine Windows de référence et le jeu de données apparié,
+les budgets ouverts par module/disque/I/O et la recette du vrai EXE ;
+exécuter les contrats ciblés sur le candidat, puis les campagnes et la
+certification requises. V4-02 et V4-03 restent dépendants de V4-01.
 
 **État :** diagnostic mémoire de développement exécuté sur le SHA indiqué ;
-benchmark exhaustif actualisé, ses tests et sa campagne restent NOT_RUN.
-Baseline A/B, recette native Windows/DOFUS et certification NOT_RUN.
+benchmark exhaustif actualisé, deux tests de son calcul exécutés isolément
+avec succès (extraits Python, pas une exécution du module Qt).
+Tests de dépôt, validation du nouveau validateur et campagne exhaustive
+restent NOT_RUN à ce point. Baseline A/B, recette native Windows/DOFUS
+et certification NOT_RUN.
 Aucun gain runtime ni exigence déclarée DONE.

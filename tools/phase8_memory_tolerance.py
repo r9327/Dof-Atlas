@@ -59,8 +59,33 @@ def require_peak_tree_rss(metrics: Mapping[str, object], *, preload_mb: float) -
         raise ValueError("Missing peak process-tree RSS evidence")
     peak = require_memory_observation(metrics["peak_tree_rss_mb"],
                                       label="peak_tree_rss_mb", positive=True)
-    if not isfinite(preload_mb) or preload_mb <= 0:
-        raise ValueError("Invalid preload RSS reference")
-    if peak < preload_mb:
+    preload = require_memory_observation(preload_mb, label="preload RSS reference", positive=True)
+    if peak < preload:
         raise ValueError("Peak process-tree RSS is below the observed preload RSS")
+
+    # Every independent observation is a lower bound, never an additive peak.
+    def check_bound(raw: object, label: str, *, positive: bool = False) -> None:
+        observed = require_memory_observation(raw, label=label, positive=positive)
+        if peak < observed:
+            raise ValueError(f"Peak process-tree RSS is below the observed {label}")
+
+    for key in ("peak_process_rss_mb", "sampler_tree_peak_rss_mb",
+                "checkpoint_tree_peak_rss_mb"):
+        if key in metrics:
+            check_bound(metrics[key], key)
+
+    stages = metrics.get("stages", [])
+    if not isinstance(stages, list):
+        raise ValueError("Invalid memory stages evidence")
+    for index, stage in enumerate(stages):
+        if not isinstance(stage, Mapping):
+            raise ValueError(f"Invalid memory stage: {index}")
+        for key in ("tree_rss_mb", "process_rss_mb", "process_peak_rss_mb"):
+            raw = stage.get(key)
+            # Parent high-water can be unavailable on non-Windows diagnostics.
+            if key == "process_peak_rss_mb" and raw is None:
+                continue
+            if key == "process_rss_mb" and key not in stage:
+                continue
+            check_bound(raw, f"stages[{index}].{key}", positive=True)
     return peak

@@ -52,6 +52,50 @@ class Phase8MemoryToleranceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             require_peak_tree_rss({"peak_tree_rss_mb": 200.0}, preload_mb=float("nan"))
 
+    def test_peak_covers_all_independent_observations(self):
+        metrics = {
+            "peak_tree_rss_mb": 260.0,
+            "peak_process_rss_mb": 260.0,
+            "sampler_tree_peak_rss_mb": 210.0,
+            "checkpoint_tree_peak_rss_mb": 240.0,
+            "stages": [
+                {"tree_rss_mb": 240.0, "process_rss_mb": 120.0,
+                 "process_peak_rss_mb": 125.0, "child_rss_mb": 120.0},
+                {"tree_rss_mb": 150.0, "process_rss_mb": 150.0,
+                 "process_peak_rss_mb": 260.0},
+            ],
+        }
+        self.assertEqual(require_peak_tree_rss(metrics, preload_mb=95.0), 260.0)
+
+    def test_peak_below_any_observation_is_rejected(self):
+        for evidence in (
+            {"peak_process_rss_mb": 201.0},
+            {"sampler_tree_peak_rss_mb": 201.0},
+            {"checkpoint_tree_peak_rss_mb": 201.0},
+            {"stages": [{"tree_rss_mb": 201.0}]},
+            {"stages": [{"tree_rss_mb": 190.0, "process_rss_mb": 201.0}]},
+            {"stages": [{"tree_rss_mb": 190.0, "process_peak_rss_mb": 201.0}]},
+        ):
+            with self.subTest(evidence=evidence), self.assertRaises(ValueError):
+                require_peak_tree_rss(
+                    {"peak_tree_rss_mb": 200.0, **evidence}, preload_mb=95.0)
+
+    def test_invalid_additional_memory_observations_are_not_coerced(self):
+        for evidence in (
+            {"sampler_tree_peak_rss_mb": "100"},
+            {"checkpoint_tree_peak_rss_mb": float("nan")},
+            {"stages": None}, {"stages": [{}]}, {"stages": [True]},
+            {"stages": [{"tree_rss_mb": 0.0}]},
+            {"stages": [{"tree_rss_mb": 120.0, "process_peak_rss_mb": True}]},
+        ):
+            with self.subTest(evidence=evidence), self.assertRaises(ValueError):
+                require_peak_tree_rss(
+                    {"peak_tree_rss_mb": 200.0, **evidence}, preload_mb=95.0)
+        self.assertEqual(require_peak_tree_rss({
+            "peak_tree_rss_mb": 200.0,
+            "stages": [{"tree_rss_mb": 120.0, "process_peak_rss_mb": None}],
+        }, preload_mb=95.0), 200.0)
+
     def test_required_memory_evidence_rejects_coercion_and_missing_values(self):
         self.assertEqual(require_memory_observation(0.0, label="retained"), 0.0)
         self.assertEqual(require_memory_observation(95.0, label="preload", positive=True), 95.0)
