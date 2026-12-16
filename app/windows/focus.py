@@ -266,6 +266,13 @@ def activate_window(
                     exc,
                 )
 
+            if should_stop is not None and should_stop():
+                logger.info(
+                    "%s activation stoppee apres SetActiveWindow hwnd=%s",
+                    action_label, hwnd,
+                )
+                return False
+
             try:
                 win32gui.SetForegroundWindow(hwnd)
             except Exception as exc:

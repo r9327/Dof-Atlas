@@ -464,8 +464,14 @@ class AtlasRuntime:
         previous_settings = self.__dict__.get("_settings")
         was_armed = getattr(self, "_mirror_armed", False) is True
         arm_epoch = self.__dict__.get("_mirror_arm_epoch", 0)
-        self._mirror_armed = False
         refreshed_settings = load_settings()
+        if (not force_restart and previous_settings is not None
+                and previous_settings == refreshed_settings
+                and self.macro_lock.active_label):
+            # A harmless scan must not replace the exact profile captured
+            # by a live worker, rearm hooks, or reset its synthetic guard.
+            return
+        self._mirror_armed = False
         self.settings = refreshed_settings
         set_debug_logging(self.settings.debug_enabled)
         if not self.settings.clients:
@@ -595,7 +601,11 @@ class AtlasRuntime:
                     self.logger.warning("Stop urgence Python: etats internes remis a zero.")
             except Exception:
                 pass
-            if latch:
+            if failures and not latch:
+                # Incomplete native cleanup is not a successful temporary
+                # stop. A profile publication must not silently reopen it.
+                self.macro_lock.request_stop("nettoyage incomplet", latch=True)
+            if latch or failures:
                 self._emit_active(False)
             self._emit_status(
                 "Stop urgence: interruption demandée, relâchements à vérifier."

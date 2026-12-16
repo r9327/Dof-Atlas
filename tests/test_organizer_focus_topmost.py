@@ -159,6 +159,21 @@ class OrganizerTopmostCleanupTests(unittest.TestCase):
             "Miroir", 101,
         )
 
+    def test_stop_during_setactivewindow_does_not_call_setforeground(self):
+        stopped = [False]
+        modules = _topmost_modules(lambda *_: None)
+
+        def activate(hwnd):
+            stopped[0] = True
+
+        modules["win32gui"].SetActiveWindow.side_effect = activate
+        logger = self._activate(modules, should_stop=lambda: stopped[0])
+        modules["win32gui"].SetForegroundWindow.assert_not_called()
+        modules["win32gui"].SetFocus.assert_not_called()
+        logger.info.assert_any_call(
+            "%s activation stoppee apres SetActiveWindow hwnd=%s", "Miroir", 101,
+        )
+
     def test_stop_during_setforeground_does_not_call_setfocus(self):
         stopped = [False]
         modules = _topmost_modules(lambda *_: None)

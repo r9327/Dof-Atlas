@@ -252,7 +252,8 @@ class OrganizerFocusPreflightTests(unittest.TestCase):
             "win32api": SimpleNamespace(GetCurrentThreadId=Mock(return_value=1)),
             "win32process": process,
         }
-        stops = iter((False, False, False, False, False, False, False, True))
+        stopped = [False]
+        win32gui.SetFocus.side_effect = lambda _hwnd: stopped.__setitem__(0, True)
         logger = Mock()
         with (
             patch.object(focus.os, "name", "nt"),
@@ -262,7 +263,7 @@ class OrganizerFocusPreflightTests(unittest.TestCase):
         ):
             self.assertFalse(focus.activate_window(
                 101, 0, 1, 0, logger, "Miroir",
-                should_stop=lambda: next(stops),
+                should_stop=lambda: stopped[0],
             ))
         # Standard SetWindowPos already happened; neither TOPMOST pass ran.
         win32gui.SetWindowPos.assert_called_once()
@@ -297,18 +298,27 @@ class OrganizerFocusPreflightTests(unittest.TestCase):
                 AttachThreadInput=Mock(return_value=True),
             ),
         }
-        stops = iter((False, False, False, False, False, False, False, True))
+        stopped = [False]
+        foregrounds = iter((999, 101, 101))
+        probes = [0]
+
+        def foreground():
+            result = next(foregrounds)
+            probes[0] += 1
+            if probes[0] == 3:
+                stopped[0] = True
+            return result
         logger = Mock()
         with (
             patch.object(focus.os, "name", "nt"),
             patch.dict("sys.modules", modules),
             patch.object(focus, "is_unity_window", return_value=True),
             patch.object(focus, "foreground_window",
-                         side_effect=[999, 101, 101]),
+                         side_effect=foreground),
         ):
             self.assertFalse(focus.activate_window(
                 101, 0, 1, 0, logger, "Miroir",
-                should_stop=lambda: next(stops),
+                should_stop=lambda: stopped[0],
             ))
         win32gui.SetForegroundWindow.assert_called_once_with(101)
         logger.info.assert_any_call(

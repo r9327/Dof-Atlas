@@ -194,6 +194,44 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
                 self.assertEqual(lock.resume_after_reconfiguration(), not emergency)
                 self.assertEqual(lock.should_stop(), emergency)
 
+    def test_deferred_reconfiguration_resume_survives_either_cleanup_order(self):
+        for active in (False, True):
+            for worker_first in (False, True):
+                for emergency in (False, True):
+                    with self.subTest(active=active, worker_first=worker_first, emergency=emergency):
+                        lock = MacroLock(Mock())
+                        generation = lock.try_begin_generation("Miroir") if active else None
+                        lock.pause_for_reconfiguration()
+                        lock.begin_temporary_stop()
+                        lock.begin_temporary_stop()
+                        self.assertFalse(lock.resume_after_reconfiguration())
+                        self.assertTrue(lock.should_stop())
+                        if emergency:
+                            lock.request_stop("urgence", latch=True)
+                        if active and worker_first:
+                            lock.end("Miroir", generation=generation)
+                            self.assertTrue(lock.should_stop())
+                        self.assertFalse(lock.end_temporary_stop())
+                        self.assertIsNone(lock.try_begin_generation("Direction"))
+                        self.assertEqual(lock.end_temporary_stop(),
+                                         not emergency and (not active or worker_first))
+                        if active and not worker_first:
+                            self.assertTrue(lock.should_stop())
+                            lock.end("Miroir", generation=generation)
+                        self.assertEqual(lock.should_stop(), emergency)
+                        self.assertEqual(lock.emergency_latched, emergency)
+                        if not emergency:
+                            self.assertIs(type(lock.try_begin_generation("Direction")), int)
+
+    def test_nested_cleanup_resume_request_is_not_lost_before_outer_exit(self):
+        lock = MacroLock(Mock())
+        lock.begin_temporary_stop()
+        lock.begin_temporary_stop()
+        self.assertFalse(lock.end_temporary_stop(resume=True))
+        self.assertTrue(lock.should_stop())
+        self.assertTrue(lock.end_temporary_stop())
+        self.assertFalse(lock.should_stop())
+
     def test_reconfiguration_barrier_blocks_new_admission_until_profile_is_published(self):
         for active in (False, True):
             with self.subTest(active=active):

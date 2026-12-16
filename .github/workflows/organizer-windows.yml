@@ -43,3 +43,70 @@ jobs:
           name: Organizer-Windows-x64
           path: dist/Organizer
           if-no-files-found: error
+
+  graphify-review:
+    # Development-only evidence, separate from the portable Windows build.
+    if: github.ref == 'refs/heads/codex/organizer-standalone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract exact-SHA AST graph
+        run: |
+          python -m pip install graphifyy==0.9.72
+          graphify extract . --code-only --no-cluster
+          git rev-parse HEAD > graphify-out/source-sha.txt
+          git ls-files > graphify-out/tracked-paths.txt
+          git grep -Il -i zaap -- '*.py' '*.json' '*.md' '*.yml' '*.ini' > graphify-out/zaap-text-paths.txt || test "$?" -eq 1
+      - name: Summarize cross-file Zaap relationships
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          out = Path("graphify-out")
+          graph = json.loads((out / "graph.json").read_text(encoding="utf-8"))
+          nodes = {node["id"]: node for node in graph["nodes"]}
+          edges = graph["edges"]
+          assert nodes and edges, "Empty graph"
+          def source(node):
+              return str(node.get("source_file", "")).replace(chr(92), "/")
+          def related(node):
+              return "zaap" in (source(node) + " " + str(node.get("label", ""))).casefold()
+          relations = set()
+          for edge in edges:
+              left, right = nodes.get(edge["source"], {}), nodes.get(edge["target"], {})
+              a, b = source(left), source(right)
+              if a and b and a != b and (related(left) or related(right)):
+                  relations.add((a, str(edge.get("relation", "")), str(edge.get("confidence", "")), b))
+          lines = [
+              "SHA: " + (out / "source-sha.txt").read_text().strip(),
+              f"Graphify AST: {len(nodes)} nodes, {len(edges)} edges",
+              f"Zaap-related cross-file relationships: {len(relations)}",
+              "Relations are review candidates, not proof of dead code.",
+              *(" | ".join(item) for item in sorted(relations)),
+              "Tracked text files mentioning Zaap:",
+              (out / "zaap-text-paths.txt").read_text(),
+          ]
+          summary = "\n".join(lines)
+          (out / "zaap-review.txt").write_text(summary, encoding="utf-8")
+          print(summary)
+          PY
+      - name: Save AST audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Organizer-Graphify-AST
+          path: |
+            graphify-out/graph.json
+            graphify-out/source-sha.txt
+            graphify-out/tracked-paths.txt
+            graphify-out/zaap-text-paths.txt
+            graphify-out/zaap-review.txt
+          if-no-files-found: error

@@ -103,6 +103,16 @@ class MacroLock:
         # Legacy callers still receive an unchanged boolean contract.
         return self.try_begin_generation(label) is not None
 
+    def _finish_resume_locked(self) -> bool:
+        """Consume a deferred resume only after the last safety gate opens."""
+        if (not self._resume_when_idle or self._lease is not None
+                or self._emergency_latched or self._reconfiguration_pending
+                or self._temporary_stops):
+            return False
+        self._resume_when_idle = False
+        self.stop_event.clear()
+        return True
+
     def end(
         self, label: str | None = None, *, generation: int | None = None,
         on_owner_end: Callable[[], None] | None = None,
@@ -151,10 +161,7 @@ class MacroLock:
                     pass
             finally:
                 self._lease = None
-                if (self._resume_when_idle and not self._emergency_latched
-                        and not self._reconfiguration_pending and not self._temporary_stops):
-                    self.stop_event.clear()
-                self._resume_when_idle = False
+                self._finish_resume_locked()
             try:
                 self._logger.info("Macro fin: action=%s elapsed_ms=%s", label or active, elapsed)
             except Exception:
@@ -204,15 +211,9 @@ class MacroLock:
             if not self._temporary_stops:
                 return False
             self._temporary_stops -= 1
-            if (not resume or self._temporary_stops or self._emergency_latched
-                    or self._reconfiguration_pending):
-                return False
-            if self._lease is not None:
+            if resume and not self._emergency_latched and not self._reconfiguration_pending:
                 self._resume_when_idle = True
-                return False
-            self._resume_when_idle = False
-            self.stop_event.clear()
-            return True
+            return self._finish_resume_locked()
 
     def resume_if_idle(self) -> bool:
         """Explicit Mirror rearm cannot clear an emergency or a profile barrier."""
@@ -245,16 +246,12 @@ class MacroLock:
             if self._emergency_latched:
                 return False
             self._reconfiguration_pending = False
-            if self._temporary_stops:
-                return False
-            if not self.stop_event.is_set():
+            if not self.stop_event.is_set() and not self._temporary_stops:
                 return True
-            if self._lease is not None:
-                self._resume_when_idle = True
-                return False
-            self._resume_when_idle = False
-            self.stop_event.clear()
-            return True
+            # Cleanup and worker completion can happen in either order.
+            # Neither may discard the resume requested by the publisher.
+            self._resume_when_idle = True
+            return self._finish_resume_locked()
 
     def should_stop(self) -> bool:
         if self.stop_event.is_set():

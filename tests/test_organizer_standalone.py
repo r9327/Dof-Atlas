@@ -18,6 +18,7 @@ class OrganizerStandaloneTests(unittest.TestCase):
             closing=False, refreshing=False, roster=(),
             runtime=Mock(), page=Mock(), set_status=Mock(),
         )
+        window.page.session_identity_signature.return_value = ()
         window.runtime._running = True
         window.runtime._admin_ok = True
         window.runtime.macro_lock.active_label = ""
@@ -86,6 +87,41 @@ class OrganizerStandaloneTests(unittest.TestCase):
                 window.runtime.switch_character.activate_next.assert_not_called()
                 window.runtime.switch_character.activate_previous.assert_not_called()
                 self.assertEqual(window.set_status.call_count, 2)
+
+    def test_roster_change_cancels_worker_before_reloading_destinations(self):
+        for refresh in (False, True):
+            with self.subTest(refresh=refresh):
+                window = self.controller()
+                window.roster = ((1, "Old", 101, 1),)
+                window.page.session_identity_signature.return_value = ((1, "New", 202, 2),)
+                order = []
+                window.runtime.macro_lock.pause_for_reconfiguration.side_effect = (
+                    lambda: order.append("pause")
+                )
+                window.runtime.emergency_stop.side_effect = lambda *_a, **_kw: order.append("stop")
+                window.runtime.reload_hotkeys.side_effect = lambda *_a: order.append("reload")
+                window.runtime.macro_lock.resume_after_reconfiguration.side_effect = (
+                    lambda: order.append("resume")
+                )
+                if refresh:
+                    self.assertTrue(window.reload_runtime())
+                else:
+                    window.sessions_changed()
+                self.assertEqual(order, ["pause", "stop", "reload", "resume"])
+                self.assertEqual(window.roster, ((1, "New", 202, 2),))
+                window.runtime.emergency_stop.assert_called_once_with(
+                    "reconfiguration Organizer", latch=False,
+                )
+                self.assertFalse(window._reconfiguring)
+
+    def test_quick_actions_refuse_temporary_stop_before_scan(self):
+        window = self.controller()
+        window.runtime.macro_lock.should_stop.return_value = True
+        self.assertFalse(window.launch_travel("/travel 1,2"))
+        self.assertFalse(window.launch_auto_group([{"name": "Friend"}]))
+        window.page.refresh_sessions_and_export.assert_not_called()
+        window.runtime.launch_travel.assert_not_called()
+        window.runtime.launch_auto_group.assert_not_called()
 
     def test_quick_actions_refuse_emergency_without_refresh(self):
         window = self.controller()

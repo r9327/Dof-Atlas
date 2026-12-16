@@ -73,6 +73,41 @@ class RuntimeStopOwnerTests(unittest.TestCase):
             self.assertFalse(runtime.mirror_armed)
             self.assertIs(runtime.settings, changed)
 
+    def test_noop_reload_during_worker_preserves_profile_and_input_guards(self):
+        from types import SimpleNamespace
+        from app.core.macro_lock import MacroLock
+
+        runtime = _runtime()
+        runtime._settings_lock = threading.RLock()
+        profile = SimpleNamespace(macro_mode="mirror", debug_enabled=False, clients=(101, 202))
+        runtime._settings = profile
+        runtime._mirror_armed = True
+        runtime.registry = Mock()
+        runtime.macro_lock = MacroLock(Mock())
+        generation = runtime.macro_lock.try_begin_generation("Miroir")
+        with patch("app.core.runtime_state.load_settings",
+                   return_value=SimpleNamespace(**profile.__dict__)):
+            runtime.reload_hotkeys()
+        self.assertIs(runtime.settings, profile)
+        self.assertTrue(runtime.mirror_armed)
+        self.assertTrue(runtime.macro_lock.owns("Miroir", generation))
+        runtime.synthetic_guard.reset.assert_not_called()
+        runtime.input_state.reset_armed.assert_not_called()
+        runtime.registry.register_hotkeys.assert_not_called()
+
+    def test_failed_temporary_stop_cannot_be_resumed_by_profile_publication(self):
+        from app.core.macro_lock import MacroLock
+
+        runtime = _runtime()
+        runtime.macro_lock = MacroLock(Mock())
+        runtime.macro_lock.pause_for_reconfiguration()
+        with patch("app.core.runtime_state.release_common_inputs", return_value=False):
+            self.assertFalse(runtime.emergency_stop("profil", latch=False))
+        self.assertTrue(runtime.macro_lock.emergency_latched)
+        self.assertFalse(runtime.macro_lock.resume_after_reconfiguration())
+        self.assertIsNone(runtime.macro_lock.try_begin_generation("Direction"))
+        runtime._emit_active.assert_called_once_with(False)
+
     def test_reload_does_not_rearm_mirror_after_concurrent_stop_epoch_change(self):
         from types import SimpleNamespace
         from app.core.macro_lock import MacroLock

@@ -75,8 +75,14 @@ class OrganizerWindow(QMainWindow):
         signature = self.page.session_identity_signature()
         if signature == self.roster:
             return
+        runtime = self.runtime
+        if (runtime is not None and runtime._running
+                and not getattr(self, "_reconfiguring", False)):
+            # An HWND/identity change invalidates every captured destination.
+            # Cancel the old generation before replacing its runtime profile.
+            self.stop_runtime(temporary=True)
         self.roster = signature
-        if signature or self.runtime is not None:
+        if signature or runtime is not None:
             self.reload_runtime(refresh=False)
 
     def reload_runtime(self, force_restart: bool = False, *, refresh: bool = True) -> bool:
@@ -86,7 +92,13 @@ class OrganizerWindow(QMainWindow):
             self.refreshing = True
             try:
                 self.page.refresh_sessions_and_export(render=True)
-                self.roster = self.page.session_identity_signature()
+                signature = self.page.session_identity_signature()
+                runtime = self.runtime
+                if (not self.closing and signature != self.roster
+                        and runtime is not None and runtime._running
+                        and not getattr(self, "_reconfiguring", False)):
+                    self.stop_runtime(temporary=True)
+                self.roster = signature
             finally:
                 self.refreshing = False
         if self.closing:
@@ -126,13 +138,15 @@ class OrganizerWindow(QMainWindow):
         runtime = self.runtime
         if runtime is not None and (
             runtime.macro_lock.emergency_latched or runtime.macro_lock.active_label
+            or runtime.macro_lock.should_stop()
         ):
             return False
         if not self.reload_runtime() or self.closing:
             return False
         runtime = self.runtime
         if (runtime is None or not runtime._running or not runtime._admin_ok
-                or runtime.macro_lock.emergency_latched):
+                or runtime.macro_lock.emergency_latched
+                or runtime.macro_lock.should_stop()):
             return False
         return bool(getattr(runtime, action)(*args, refresh_settings=False, **kwargs))
 
