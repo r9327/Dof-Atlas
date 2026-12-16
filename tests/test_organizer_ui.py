@@ -24,12 +24,13 @@ class OrganizerUiSharedStyleTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_organizer_two_scroll_areas_share_native_qt_defaults(self):
+    def test_organizer_content_scroll_uses_native_qt_defaults(self):
         source = inspect.getsource(OrganizerUiMixin.build_organizer_ui)
-        self.assertEqual(source.count("configure_unity_scroll_area("), 2)
+        self.assertEqual(source.count("configure_unity_scroll_area("), 1)
         self.assertNotIn("setHorizontalScrollBarPolicy(", source)
         self.assertNotIn("setWidgetResizable(", source)
-        self.assertIn('setObjectName("OrganizerZaapViewport")', source)
+        self.assertIn('setObjectName("OrganizerContentViewport")', source)
+        self.assertNotIn("OrganizerZaapViewport", source)
 
     def test_speed_and_mode_share_the_same_slider_geometry(self):
         speed = OrganizerSpeedSelector(

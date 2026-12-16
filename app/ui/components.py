@@ -24,8 +24,6 @@ BUTTON_OBJECT_NAMES = {
     "secondary": "SecondaryButton",
     "selected": "ActiveButton",
     "danger": "DangerButton",
-    # Existing Zaap favorite QSS role, now selected through AtlasButton.
-    "zaap_favorite": "favoriteChipName",
 }
 
 _APPLICATION_ICON: QIcon | None = None

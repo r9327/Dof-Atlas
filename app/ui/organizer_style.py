@@ -130,25 +130,11 @@ ORGANIZER_STYLE_TEMPLATE = r"""
                 font-weight: 700;
             }
             #organizerPage QScrollArea#OrganizerContentScroll,
-            #organizerPage QScrollArea#OrganizerZaapScroll,
             #organizerPage QWidget#OrganizerContentViewport,
-            #organizerPage QWidget#OrganizerZaapViewport,
-            #organizerPage QWidget#OrganizerScrollContent,
-            #organizerPage QWidget#OrganizerZaapContent,
-            #organizerPage QWidget#ZaapFavoritesRow {
+            #organizerPage QWidget#OrganizerScrollContent {
                 background: transparent;
                 border: none;
                 border-image: none;
-            }
-            #organizerPage QWidget#favoriteChip {
-                background: @GLASS_BUTTON;
-                border: 1px solid @BORDER_CARD;
-                border-radius: 8px;
-                border-image: none;
-            }
-            #organizerPage QWidget#favoriteChip:hover {
-                background: @GLASS_HOVER;
-                border-color: @BORDER_STRONG;
             }
             #organizerPage QFrame#characterSlotEmpty,
             #organizerPage QFrame#characterSlotMissing {

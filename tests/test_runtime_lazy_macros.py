@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 import app.core.runtime_state as runtime_module
 from app.core.runtime_state import AtlasRuntime
+from app.core.macro_lock import MacroLock
 
 
 _MACRO_MODULES = (
@@ -95,10 +96,6 @@ def test_emergency_stop_does_not_materialize_unused_macros(monkeypatch) -> None:
     runtime = _bare_runtime()
     events: list[tuple[str, object]] = []
 
-    class FakeMacroLock:
-        def request_stop(self, reason: str, *, latch: bool = False) -> None:
-            events.append(("stop", (reason, latch)))
-
     class FakeInputState:
         def reset_armed(self) -> None:
             events.append(("armed", None))
@@ -110,10 +107,10 @@ def test_emergency_stop_does_not_materialize_unused_macros(monkeypatch) -> None:
         def reset(self) -> None:
             events.append(("synthetic", None))
 
-    runtime.macro_lock = FakeMacroLock()
     runtime.input_state = FakeInputState()
     runtime.synthetic_guard = FakeSyntheticGuard()
     runtime.logger = logging.getLogger("test-runtime-lazy-macros")
+    runtime.macro_lock = MacroLock(runtime.logger)
     runtime._emit_status = lambda text: events.append(("status", text))
     monkeypatch.setattr(runtime_module, "release_common_inputs", lambda: events.append(("release", None)))
 
@@ -125,7 +122,9 @@ def test_emergency_stop_does_not_materialize_unused_macros(monkeypatch) -> None:
     assert runtime._switch_click is None
     assert runtime._direction is None
     assert all(name not in sys.modules for name in _MACRO_MODULES)
-    assert ("stop", ("test", True)) in events
+    assert runtime.macro_lock.emergency_latched
+    assert runtime.macro_lock.stop_event.is_set()
+    assert runtime.macro_lock.try_begin_generation("Unexpected worker") is None
     assert ("release", None) in events
     runtime.active_callback.assert_called_once_with(False)
 
@@ -142,10 +141,6 @@ def test_emergency_stop_resets_only_materialized_macros(monkeypatch) -> None:
         def release_virtual_inputs(self) -> None:
             resets.append("direction")
 
-    class NoopMacroLock:
-        def request_stop(self, _reason: str, *, latch: bool = False) -> None:
-            pass
-
     class NoopInputState:
         def reset_armed(self) -> None:
             pass
@@ -159,16 +154,17 @@ def test_emergency_stop_resets_only_materialized_macros(monkeypatch) -> None:
 
     runtime._switch_click = FakeSwitchClick()
     runtime._direction = FakeDirection()
-    runtime.macro_lock = NoopMacroLock()
     runtime.input_state = NoopInputState()
     runtime.synthetic_guard = NoopGuard()
     runtime.logger = logging.getLogger("test-runtime-lazy-macros-materialized")
+    runtime.macro_lock = MacroLock(runtime.logger)
     runtime._emit_status = lambda _text: None
     monkeypatch.setattr(runtime_module, "release_common_inputs", lambda: None)
 
     runtime.emergency_stop("test")
 
     assert resets == ["click", "direction"]
+    assert runtime.macro_lock.emergency_latched
 
 
 

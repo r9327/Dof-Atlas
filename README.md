@@ -29,7 +29,7 @@ Les fichiers copiés contiennent le profil et l’ordre des personnages, les rac
 
 ## Architecture
 
-`launch.py` est le point d’entrée. Il monte les quatre panneaux de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. Le panneau Zaap n’est plus monté ; les anciens fichiers et contrats de compatibilité sont conservés provisoirement en attendant une revue Graphify dédiée. L’application fonctionne sans service réseau annexe.
+`launch.py` est le point d’entrée. Il monte les quatre panneaux de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. Le panneau Zaap et son ancien widget Qt ne sont plus présents. Le moteur et les contrats de données historiques restent provisoirement isolés pour leur retrait séparé. L’application fonctionne sans service réseau annexe.
 
 ## Build, tests et déploiement
 

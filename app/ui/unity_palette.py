@@ -208,7 +208,6 @@ UNITY_ORGANIZER_METRICS_PX = {
     "stop_button_height": 34,
     "mode_switch_width": 2 * _ORGANIZER_MODE_BUTTON_WIDTH + _ORGANIZER_PANEL_GUTTER,
     "mode_button_width": _ORGANIZER_MODE_BUTTON_WIDTH,
-    "zaap_panel_min_width": 220,
     "refresh_button_width": 32,
     "speed_caption_width": 52,
     "speed_legacy_width": 78,

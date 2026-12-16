@@ -26,15 +26,22 @@ jobs:
       - name: Install runtime and development tools
         run: |
           python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install ruff==0.17.6 mypy==1.19.1 pytest==9.1.1 pyinstaller==6.16.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check sources and run tests
         run: |
           python -m ruff check --select E9,F63,F7,F82 app launch.py tools tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m mypy --follow-imports=silent --ignore-missing-imports -m launch -m app.core.map_coordinates -m tools.build_organizer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m compileall -q app launch.py tools tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:ORGANIZER_USER_ROOT = Join-Path $env:RUNNER_TEMP "organizer-tests"
           python -m pytest -q tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python launch.py --smoke-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify the portable executable
         run: python tools/build_organizer.py
       - name: Save the portable Windows build

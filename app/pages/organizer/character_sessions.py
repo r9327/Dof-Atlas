@@ -160,7 +160,9 @@ class CharacterSessionsMixin:
             remove_keys=removals,
             default=default_profiles(),
         )
-        current = self.sanitize_profiles(persisted)
+        # A targeted transaction returns the sparse on-disk document.
+        # Restore UI defaults without writing unrelated keys back to disk.
+        current = self.sanitize_profiles({**default_profiles(), **persisted})
         current[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
         self.profiles = current
         self._profiles_baseline = dict(current)

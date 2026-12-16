@@ -811,7 +811,6 @@ class OrganizerLayoutTests(unittest.TestCase):
                     "QLineEdit#comboField",
                     "QFrame#OrganizerModeSwitch",
                     "QFrame#OrganizerSpeedSelector",
-                    "QWidget#favoriteChip",
                     "QFrame#card",
                 ):
                     with self.subTest(selector=selector):

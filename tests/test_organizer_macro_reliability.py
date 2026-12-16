@@ -388,7 +388,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     worker()
                 activate.assert_not_called()
                 runtime.logger.info.assert_any_call(
-                    "Activation client annulée: profil ou Stop changé après contrôle natif.",
+                    "Activation client annulée: profil, focus ou Stop changé après contrôle natif.",
                 )
 
     def test_switch_roster_cannot_return_partial_clients_after_profile_reload(self):
