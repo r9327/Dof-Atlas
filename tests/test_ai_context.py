@@ -382,6 +382,36 @@ class AiContextTests(unittest.TestCase):
         self.assertIn("Run full validation.", rendered)
         self.assertNotIn("full logs", rendered.casefold())
 
+    def test_handoff_suggests_tests_for_interrupted_work_without_reusing_evidence(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="atlas-handoff-") as directory:
+            root = Path(directory)
+            _git(root, "init")
+            _git(root, "config", "user.email", "atlas-tests@example.invalid")
+            _git(root, "config", "user.name", "Dofus Atlas Tests")
+            (root / "tests").mkdir()
+            staged = root / "tests/test_staged_contract.py"
+            unstaged = root / "tests/test_unstaged_contract.py"
+            for path in (staged, unstaged):
+                path.write_text("# baseline\n", encoding="utf-8")
+            _commit_all(root, "baseline")
+            ai_context.sync_index(root, stage=True)
+            _commit_all(root, "record index")
+            before = ai_context.handoff_payload(root, base_ref="HEAD", objective="resume")
+            self.assertEqual(before["suggested_tests"], [])
+            for path in (staged, unstaged, root / "tests/test_untracked_contract.py"):
+                path.write_text("# interrupted work\n", encoding="utf-8")
+            _git(root, "add", "tests/test_staged_contract.py")
+            after = ai_context.handoff_payload(root, base_ref="HEAD", objective="resume")
+            self.assertEqual(after["changed_files"], [])
+            self.assertEqual(after["suggested_tests"], [
+                "tests.test_staged_contract", "tests.test_unstaged_contract",
+                "tests.test_untracked_contract",
+            ])
+            self.assertEqual(after["tests_run"], [])
+            resume = ai_context.compare_handoff(after, before)
+            self.assertIn("CLEAN_WORKTREE_REQUIRED", resume["reasons"])
+            self.assertFalse(resume["previous_evidence_reused"])
+
     def test_handoff_comparison_requires_same_clean_git_context(self) -> None:
         current = {
             "branch": "feature/example", "sha": "a" * 40, "base_sha": "b" * 40,

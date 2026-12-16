@@ -311,6 +311,8 @@ def handoff_payload(
     base_sha = _git(root, "rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")
     changed_files = _committed_changed_paths(root, base_sha, head_sha)
     working_tree = _git(root, "status", "--short").splitlines()
+    # Keep committed provenance separate; local changes only guide the next checks.
+    test_paths = list(dict.fromkeys([*changed_files, *(_changed_paths(root) if working_tree else [])]))
     return {
         "branch": _git(root, "branch", "--show-current"),
         "sha": head_sha,
@@ -324,7 +326,7 @@ def handoff_payload(
         "tests_run": [item for item in tests_run if item.strip()],
         "blockers": [item for item in blockers if item.strip()],
         "next_action": next_action.strip(),
-        "suggested_tests": recommended_tests(root, changed_files),
+        "suggested_tests": recommended_tests(root, test_paths),
     }
 
 
