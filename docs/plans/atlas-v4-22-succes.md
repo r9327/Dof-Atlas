@@ -1,6 +1,6 @@
 # V4-22 — Succès
 
-Contrat source : #488. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-18 (PR #520), V4-19 (PR #521), V4-20 (PR #522). Préparation / NOT_RUN.
+Contrat source : #488. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-18 (PR #520), V4-19 (PR #521), V4-20 (PR #523). Préparation / NOT_RUN.
 
 ## Points d'entrée candidats
 - `app/modules/encyclopedia/providers/achievement_provider.py`
