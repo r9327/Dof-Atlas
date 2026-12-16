@@ -51,6 +51,7 @@ working_set:
   - tools/agent_hotspots.py
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
+  - tests/test_doctor_optimization_report.py
   - tools/ci_domain_certification.py
   - tools/doctor_pr_on_demand.py
   - tests/test_doctor_pr_on_demand.py
