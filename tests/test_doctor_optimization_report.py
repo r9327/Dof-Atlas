@@ -133,6 +133,64 @@ class OptimizationReportTests(unittest.TestCase):
         doc = optimization_report(HEAD, sample(), baseline=sample(sha=OLD, status="FAIL"))
         self.assertEqual(doc["comparison"]["status"], "NOT_COMPARABLE")
 
+    def test_equal_missing_or_invalid_app_settings_are_not_comparable(self):
+        from tools.atlas_doctor_lib.optimization_report import comparable
+
+        keys = ("qt_platform", "cycles", "one_core_requested",
+                "idle_seconds_requested", "home_stabilization_wait_ms", "expected_routes")
+        for key in keys:
+            with self.subTest(missing=key):
+                before, after = sample(sha=OLD), sample()
+                del before[key], after[key]
+                self.assertFalse(comparable(after, before))
+        for key, value in (("qt_platform", ""), ("cycles", True), ("cycles", 0),
+                           ("one_core_requested", 0), ("idle_seconds_requested", -1),
+                           ("home_stabilization_wait_ms", float("inf")),
+                           ("expected_routes", []), ("expected_routes", [""])):
+            with self.subTest(invalid=key, value=value):
+                self.assertFalse(comparable(sample(**{key: value}),
+                                            sample(sha=OLD, **{key: value})))
+        self.assertFalse(comparable(sample(), sample()))
+        self.assertFalse(comparable(sample(), sample(sha="z" * 40)))
+        self.assertTrue(comparable(sample(), sample(sha=OLD)))
+
+    def test_phase8_equal_missing_environment_or_fixture_is_rejected(self):
+        from tools.atlas_doctor_lib.optimization_report import comparable_phase8_first_use
+
+        for key in ("platform", "python", "qt_qpa_platform"):
+            with self.subTest(environment=key):
+                before, after = phase8_report(OLD), phase8_report(HEAD)
+                del before["environment"][key], after["environment"][key]
+                self.assertEqual(comparable_phase8_first_use(HEAD, after, before)["status"],
+                                 "NOT_COMPARABLE")
+        for key in ("quest_id", "guide_id", "achievement_id"):
+            with self.subTest(fixture=key):
+                before, after = phase8_report(OLD), phase8_report(HEAD)
+                del before["metrics"]["deep_first_content"][key]
+                del after["metrics"]["deep_first_content"][key]
+                self.assertEqual(comparable_phase8_first_use(HEAD, after, before)["status"],
+                                 "NOT_COMPARABLE")
+        before, after = phase8_report(OLD), phase8_report(HEAD)
+        before["environment"]["qt_qpa_platform"] = after["environment"]["qt_qpa_platform"] = ""
+        self.assertEqual(comparable_phase8_first_use(HEAD, after, before)["status"],
+                         "DIRECTIONAL_ONLY")
+
+    def test_repeated_phase8_rejects_mixed_fixtures_across_valid_pairs(self):
+        from tools.atlas_doctor_lib.optimization_report import repeated_phase8_first_use
+
+        before, after = [], []
+        for i in range(3):
+            b, a = phase8_report(OLD), phase8_report(HEAD)
+            for report in (b, a):
+                report.update(run_id=str(i), runner_id="windows")
+                report["metrics"]["deep_first_content"]["quest_id"] = 18 + i
+            before.append(b)
+            after.append(a)
+        result = repeated_phase8_first_use(HEAD, before, after)
+        self.assertEqual(result["status"], "NOT_COMPARABLE")
+        self.assertIn("Mixed detail fixtures", result["reason"])
+        self.assertFalse(result["certified_gain"])
+
     def test_comparable_baseline_only_directional(self):
         doc = optimization_report(HEAD, sample(preload_ms=1000),
                                   baseline=sample(sha=OLD, preload_ms=2000))

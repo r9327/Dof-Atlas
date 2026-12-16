@@ -379,6 +379,21 @@ par V4-36 (#502 / #539). Les dépendances V4 des contrats forment un graphe
 sans cycle. La réévaluation de chaque preuve reste chez son propriétaire ;
 aucun registre parallèle ni fermeture de #367.
 
+### Comparabilité des preuves A/B
+
+Le rapport d'optimisation Doctor existant refuse désormais les couples
+aux paramètres communs absents, invalides, ou aux SHA identiques/invalides :
+plateforme Qt, cycles, affinité demandée, repos, stabilisation et routes.
+Les rapports Phase 8 exigent les trois métadonnées d'environnement
+émises par la sonde (plateforme, Python, plateforme Qt explicite) et les
+identifiants de détail Quest/Guide/Success ; une plateforme Qt vide
+explicitement enregistrée reste valide (configuration par défaut).
+Les séries répétées refusent également de mélanger des fixtures différentes
+d'une paire à l'autre. Le calcul du parcours complet reste délégué à
+`phase8_deep_comparison`. Pas de nouveau benchmark ni de nouveaux seuils ;
+les comparaisons restent directionnelles, jamais une preuve de matériel,
+charge DOFUS ou gain certifié.
+
 ### Prochaine action, sans refonte
 
 Qualifier la machine Windows de référence et le jeu de données apparié,
