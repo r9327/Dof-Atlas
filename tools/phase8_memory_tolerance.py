@@ -74,6 +74,17 @@ def require_peak_tree_rss(metrics: Mapping[str, object], *, preload_mb: float) -
         if key in metrics:
             check_bound(metrics[key], key)
 
+    for name in ("peak_process_sample", "peak_tree_sample", "checkpoint_tree_peak_sample"):
+        if name not in metrics:
+            continue
+        sample = metrics[name]
+        if not isinstance(sample, Mapping):
+            raise ValueError(f"Invalid memory sample: {name}")
+        for key in ("tree_rss_mb", "process_rss_mb", "process_peak_rss_mb"):
+            if key not in sample or (key == "process_peak_rss_mb" and sample[key] is None):
+                continue
+            check_bound(sample[key], f"{name}.{key}")
+
     stages = metrics.get("stages", [])
     if not isinstance(stages, list):
         raise ValueError("Invalid memory stages evidence")

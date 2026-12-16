@@ -80,6 +80,35 @@ class Phase8MemoryToleranceTests(unittest.TestCase):
                 require_peak_tree_rss(
                     {"peak_tree_rss_mb": 200.0, **evidence}, preload_mb=95.0)
 
+    def test_published_sample_must_not_exceed_the_reported_peak(self):
+        for name, key in (
+            ("peak_tree_sample", "tree_rss_mb"),
+            ("peak_process_sample", "process_peak_rss_mb"),
+            ("checkpoint_tree_peak_sample", "process_rss_mb"),
+        ):
+            for value in (240.0, "240", True):
+                with self.subTest(sample=name, field=key, value=value):
+                    with self.assertRaisesRegex(ValueError, name):
+                        require_peak_tree_rss({
+                            "peak_tree_rss_mb": 200.0, name: {key: value},
+                        }, preload_mb=95.0)
+
+    def test_legacy_or_unavailable_sample_fields_remain_compatible(self):
+        for evidence in (
+            {},
+            {"peak_process_sample": {}},
+            {"peak_tree_sample": {"tree_rss_mb": 200.0, "process_peak_rss_mb": None}},
+            {"checkpoint_tree_peak_sample": {"tree_rss_mb": 150.0}},
+        ):
+            with self.subTest(evidence=evidence):
+                self.assertEqual(require_peak_tree_rss({
+                    "peak_tree_rss_mb": 200.0, **evidence,
+                }, preload_mb=95.0), 200.0)
+        with self.assertRaisesRegex(ValueError, "peak_tree_sample"):
+            require_peak_tree_rss({
+                "peak_tree_rss_mb": 200.0, "peak_tree_sample": [],
+            }, preload_mb=95.0)
+
     def test_invalid_additional_memory_observations_are_not_coerced(self):
         for evidence in (
             {"sampler_tree_peak_rss_mb": "100"},

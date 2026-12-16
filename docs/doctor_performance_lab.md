@@ -339,6 +339,8 @@ les tests distants de ce lot sont NOT_RUN. Ne pas contourner le registre.
 Le validateur existant `tools/phase8_memory_tolerance.py` refuse désormais
 un pic arbre inférieur à l'une des observations publiées (sampler, maximum
 parent, maximum checkpoint ou RSS/high-water de chaque étape disponible).
+Le détail des échantillons de pic est également vérifié quand il est
+publié ; son absence dans un ancien rapport n'ajoute pas de mesure.
 Les observations invalides ne peuvent pas rendre le contrôle vert.
 L'API du validateur, le workflow, la marge historique de 5 % et les
 budgets Phase 8 restent inchangés.
