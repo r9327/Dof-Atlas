@@ -10,6 +10,9 @@ import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import TYPE_CHECKING
+from time import perf_counter, process_time
+
+_PYTHON_STARTED = perf_counter()
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCloseEvent
@@ -274,6 +277,34 @@ def _prepare_user_files(user_root: Path, import_root: Path | None) -> None:
             _copy_missing(legacy_theme / theme_asset, user_root / "themes/dofus_unity" / theme_asset)
 
 
+def _schedule_smoke_metrics(window: OrganizerWindow, output: Path) -> None:
+    """Optional benchmark: no hooks, no game, no user data in the report."""
+    import json
+    import win32api
+    import win32process
+
+    def begin() -> None:
+        ready = perf_counter()
+        cpu = process_time()
+
+        def finish() -> None:
+            wall = max(perf_counter() - ready, 0.001)
+            idle_cpu = process_time() - cpu
+            memory = win32process.GetProcessMemoryInfo(win32api.GetCurrentProcess())
+            output.write_text(json.dumps({
+                "python_to_event_loop_ms": round((ready - _PYTHON_STARTED) * 1000, 3),
+                "idle_sample_ms": round(wall * 1000, 3),
+                "idle_cpu_percent_one_core": round(100 * idle_cpu / wall, 3),
+                "working_set_mib": round(memory["WorkingSetSize"] / 1024**2, 3),
+                "peak_working_set_mib": round(memory["PeakWorkingSetSize"] / 1024**2, 3),
+            }), encoding="utf-8")
+            window.close()
+
+        QTimer.singleShot(500, finish)
+
+    QTimer.singleShot(0, begin)
+
+
 def _run(user_root: Path, import_root: Path | None, *, smoke: bool) -> int:
     # The Organizer services bind paths at import time, before any user read.
     os.environ["ORGANIZER_USER_ROOT"] = str(user_root)
@@ -316,7 +347,11 @@ def _run(user_root: Path, import_root: Path | None, *, smoke: bool) -> int:
             if runtime.is_starting:
                 window.close()
                 return 4
-            QTimer.singleShot(0, window.close)
+            metrics_path = os.environ.get("ORGANIZER_SMOKE_METRICS_FILE")
+            if metrics_path:
+                _schedule_smoke_metrics(window, Path(metrics_path))
+            else:
+                QTimer.singleShot(0, window.close)
         return app.exec()
     except (OSError, ValueError) as error:
         if smoke:

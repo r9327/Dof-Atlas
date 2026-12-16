@@ -25,7 +25,7 @@ from app.constants import (
     NETWORK_CHARACTER_BINDINGS_FILE,
     PROFILE_FILE,
 )
-from app.core.file_stamp import resolved_mtime_size_stamp
+from app.core.file_stamp import resolved_file_revision
 from app.core.character_identity import iter_verified_character_bindings
 from app.services.profile_settings_service import ProfileSettingsService
 from app.core.profile_settings import default_profiles, profile_bool
@@ -73,8 +73,8 @@ class CharacterSessionsMixin:
 
     def _verified_character_rows(self) -> tuple[tuple[int, dict[str, Any]], ...]:
         path = self._network_character_bindings_file()
-        stamp = resolved_mtime_size_stamp(path)
-        if stamp == getattr(self, "_verified_character_rows_stamp", None):
+        stamp = resolved_file_revision(path)
+        if stamp[1] is not None and stamp == getattr(self, "_verified_character_rows_stamp", None):
             return getattr(self, "_verified_character_rows_cache", ())
         payload = read_json(path, {})
         result = tuple(
@@ -358,19 +358,17 @@ class CharacterSessionsMixin:
         return ""
 
     def save_session_order(self) -> None:
-        order = [
-            self.persisted_session_order_key(session)
+        # Resolve each live character token once, for both order and slots.
+        keys = [
+            self.persisted_session_order_key(session) if session_is_detected(session) else None
             for session in self.sessions
-            if session_is_detected(session)
         ]
+        order = [key for key in keys if key is not None]
         if not order:
             return
         self.character_order_service.save_labels(order)
         self.profiles[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
-        current_slots = [
-            self.persisted_session_order_key(session) if session_is_detected(session) else ""
-            for session in self.sessions[:SESSION_SLOT_COUNT]
-        ]
+        current_slots = [key or "" for key in keys[:SESSION_SLOT_COUNT]]
         current_slots += [""] * (SESSION_SLOT_COUNT - len(current_slots))
         prior = self.profiles.get(KEY_SESSION_SLOT_ASSIGNMENTS, ())
         active = {key for key in current_slots if key}
@@ -774,7 +772,6 @@ class CharacterSessionsMixin:
             self.save_profiles(self.profiles)
 
     def export_client_index(self) -> None:
-        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
         self.save_session_order()
         self.sync_primary_to_first_slot()
         primary_token = str(self.profiles.get(KEY_PRIMARY_WINDOW, ""))
@@ -838,7 +835,6 @@ class CharacterSessionsMixin:
 
         payload = {
             "version": 1,
-            "generated_at": timestamp,
             "scan_policy": "startup_and_user_interaction",
             "note": "Index de sessions Unity rafraichi au lancement et par interaction utilisateur.",
             "global_hotkeys": {
@@ -862,8 +858,18 @@ class CharacterSessionsMixin:
             "clients": clients,
         }
 
+        # These are generated indexes, not a scan heartbeat. Only skip the
+        # two writes after a successful publication of the exact same content
+        # and while BOTH files still have the published filesystem revisions.
+        json_path, ini_path = self._client_index_json(), self._client_index_ini()
+        revisions = (resolved_file_revision(json_path), resolved_file_revision(ini_path))
+        previous = getattr(self, "_published_client_index", None)
+        if all(revision is not None for _, revision in revisions) and previous == (payload, revisions):
+            return
+
+        timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
         lines = [
-            "; Genere par session_manager_pyside.py pendant un scan au lancement ou une interaction utilisateur.",
+            "; Genere par Organizer lors de la publication d'un index modifie.",
             "; Le Python scanne les fenetres Unity pour alimenter le runtime de macros Python.",
             "[meta]",
             "version=1",
@@ -900,8 +906,13 @@ class CharacterSessionsMixin:
                     "",
                 ]
             )
-        write_json(self._client_index_json(), payload)
-        write_text_atomic(self._client_index_ini(), "\n".join(lines) + "\n")
+        # Invalidate first: a partial write must force repair on the next export.
+        self._published_client_index = None
+        write_json(json_path, {**payload, "generated_at": timestamp})
+        write_text_atomic(ini_path, "\n".join(lines) + "\n")
+        self._published_client_index = (
+            payload, (resolved_file_revision(json_path), resolved_file_revision(ini_path)),
+        )
         verified = sum(bool(client["character_key"]) for client in clients)
         record_validation("organizer_sessions", detected=len(clients),
                           verified=verified, unverified=len(clients) - verified,

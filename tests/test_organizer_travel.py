@@ -83,6 +83,7 @@ class OrganizerTravelTests(unittest.TestCase):
                     self.assertEqual(commands, ["/travel -1,2"] * expected)
                     self.assertEqual(focus.call_count, expected)
                     self.assertTrue(all(call.kwargs["prefer_direct"] for call in focus.call_args_list))
+                    self.assertTrue(all(call.kwargs["skip_settle_if_active"] for call in focus.call_args_list))
                     if interrupt:
                         runtime.switch_character.restore_preferred_client.assert_not_called()
                     else:

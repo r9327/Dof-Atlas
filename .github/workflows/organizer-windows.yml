@@ -44,6 +44,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and verify the portable executable
         run: python tools/build_organizer.py
+      - name: Measure source and portable startup (offscreen, no DOFUS)
+        run: python tools/benchmark_organizer_startup.py --expected-sha ${{ github.sha }} --output organizer-startup-benchmark.json
+      - name: Save startup benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: Organizer-Startup-Benchmark
+          path: organizer-startup-benchmark.json
+          if-no-files-found: error
       - name: Save the portable Windows build
         uses: actions/upload-artifact@v4
         with:

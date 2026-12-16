@@ -44,6 +44,8 @@ $env:ORGANIZER_USER_ROOT = Join-Path $env:TEMP ('organizer-tests-' + [guid]::New
 
 La compilation produit `dist\Organizer` et vérifie le démarrage de l’exécutable. Distribuer le dossier complet, y compris `_internal`. Pour une mise à jour, fermer Organizer puis remplacer le dossier du programme. Le stockage utilisateur est indépendant du dossier d’installation.
 
+Le benchmark CI `Organizer-Startup-Benchmark` fournit dix démarrages source et dix démarrages portables, avec temps Python jusqu’à la boucle Qt, durée totale du processus (incluant 500 ms d’observation et sa fermeture), RAM du processus et CPU au repos hors écran (P50/P95/P99, rang le plus proche). Il ne mesure pas la latence DOFUS ni le CPU des hooks actifs. L’index JSON/INI est régénéré lorsque son contenu ou la révision de l’un des fichiers change ; son horodatage indique la dernière publication, pas le dernier scan.
+
 Le [compte rendu d’extraction](docs/organizer/extraction.md) documente la revue de dépendances et la transition CI.
 
 ## Recette Windows et feuille de route

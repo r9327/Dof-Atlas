@@ -118,6 +118,12 @@ class TravelMacro:
             if not focused or not valid:
                 focus_lost = True
                 return True
+            # Native identity probes can yield to profile replacement or Stop.
+            if self.runtime.macro_lock.should_stop() or context_changed():
+                return True
+            if foreground_window() != hwnd:
+                focus_lost = True
+                return True
             return False
 
         try:
@@ -146,6 +152,7 @@ class TravelMacro:
                         self.runtime.logger,
                         "Travel",
                         prefer_direct=getattr(settings, "script_speed", "") == "instantane",
+                        skip_settle_if_active=True,
                         should_stop=lambda: (
                             self.runtime.macro_lock.should_stop()
                             or context_changed()

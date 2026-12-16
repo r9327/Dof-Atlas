@@ -56,6 +56,59 @@ class OrganizerCharacterOrderTests(unittest.TestCase):
                 page.deleteLater()
                 self.app.processEvents()
 
+    def test_identical_index_export_skips_writes_and_repairs_external_changes(self):
+        from app.pages.organizer import character_sessions
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.organizer_page(root) as (page, _profile, index):
+                page.sessions = page.build_session_slots([
+                    {"nom": "Alpha - Iop", "hwnd": 101, "pid": 42},
+                ])
+                page.export_client_index()
+                ini = root / "client_index.ini"
+                initial = index.read_bytes()
+                with (
+                    patch.object(character_sessions, "write_json",
+                                 wraps=character_sessions.write_json) as write_json,
+                    patch.object(character_sessions, "write_text_atomic",
+                                 wraps=character_sessions.write_text_atomic) as write_ini,
+                ):
+                    page.export_client_index()
+                    write_json.assert_not_called()
+                    write_ini.assert_not_called()
+                    self.assertEqual(index.read_bytes(), initial)
+
+                    ini.unlink()
+                    page.export_client_index()
+                    write_json.assert_called_once()
+                    write_ini.assert_called_once()
+                    self.assertTrue(ini.is_file())
+                    write_json.reset_mock()
+                    write_ini.reset_mock()
+
+                    index.write_text("{}", encoding="utf-8")
+                    page.export_client_index()
+                    write_json.assert_called_once()
+                    write_ini.assert_called_once()
+                    self.assertEqual(json.loads(index.read_text(encoding="utf-8"))["count"], 1)
+                    write_json.reset_mock()
+                    write_ini.reset_mock()
+
+                    page.profiles[KEY_DEBUG_MODE] = True
+                    page.export_client_index()
+                    write_json.assert_called_once()
+                    write_ini.assert_called_once()
+                    self.assertTrue(json.loads(index.read_text(encoding="utf-8"))["global_hotkeys"]["debug_enabled"])
+                    write_json.reset_mock()
+                    write_ini.reset_mock()
+
+                    page.sessions = page.build_session_slots([])
+                    page.export_client_index()
+                    write_json.assert_called_once()
+                    write_ini.assert_called_once()
+                    self.assertEqual(json.loads(index.read_text(encoding="utf-8"))["clients"], [])
+
     def test_build_slots_uses_canonical_order_before_previous_visual_slots(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
