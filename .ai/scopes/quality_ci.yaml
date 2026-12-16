@@ -52,6 +52,7 @@ working_set:
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
   - tests/test_doctor_optimization_report.py
+  - tests/test_atlas_doctor_runtime_benchmark.py
   - tools/ci_domain_certification.py
   - tools/doctor_pr_on_demand.py
   - tests/test_doctor_pr_on_demand.py
