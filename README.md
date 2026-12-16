@@ -19,7 +19,7 @@ La version portable se lance avec `Organizer.exe`. Le jeu doit être ouvert pour
 
 Cliquez sur **Macro**, puis sur une commande pour l’activer ou la désactiver. Pour Switch Clique et Switch clic x2, cliquer sur la commande ouvre la saisie si aucun raccourci n’est enregistré. Le badge à droite permet de changer le raccourci. Miroir garde son activation séparée des commandes classiques.
 
-Maintenez le raccourci du camembert (F2 si vous l’avez configuré), pointez le centre, puis relâchez pour restaurer Organizer, même sans fenêtre DOFUS. Les secteurs de jeu passent par le moteur de switch avec les mêmes contrôles de destination et d’arrêt. Instantané tente d’abord une activation directe Win32, confirmée par le focus réel, puis conserve le chemin de secours borné en cas de refus. La cadence du chat et les délais de fiabilité des clics restent fixes. Désarmer Miroir rend la navigation disponible dès la fin du worker annulé ; un Stop urgence nécessite toujours Relancer.
+Maintenez le raccourci du camembert (F2 si vous l’avez configuré), pointez le centre, puis relâchez pour restaurer Organizer, même sans fenêtre DOFUS. Les secteurs de jeu passent par le moteur de switch avec les mêmes contrôles de destination et d’arrêt. Instantané tente d’abord une activation directe Win32, confirmée par le focus réel, puis conserve le chemin de secours borné en cas de refus. Le changement de personnage seul n’ajoute pas de délai de stabilisation fixe. La cadence du chat et les délais de fiabilité des clics restent fixes. Désarmer Miroir rend la navigation disponible dès la fin du worker annulé ; un Stop urgence nécessite toujours Relancer.
 
 ## Données et migration
 

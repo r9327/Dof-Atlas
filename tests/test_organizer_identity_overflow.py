@@ -46,24 +46,38 @@ class OrganizerIdentityOverflowTests(unittest.TestCase):
         ))
 
     def test_verified_roster_cache_reuses_shared_signature_and_invalidates(self):
-        from app.core.file_stamp import resolved_mtime_size_stamp
+        from app.core.file_stamp import resolved_file_revision
 
         owner = CharacterSessionsMixin()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bindings.json"
             owner.network_character_bindings_file = path
+            path.write_text("{}", encoding="utf-8")
             row = {"source": "verified_network_identity", "name": "Panda"}
             with patch(
                 "app.pages.organizer.character_sessions.read_json",
                 return_value={"characters": {"101": row}},
             ) as reader:
                 self.assertEqual(owner._verified_character_rows(), ((101, row),))
-                self.assertEqual(owner._verified_character_rows_stamp, resolved_mtime_size_stamp(path))
+                self.assertEqual(owner._verified_character_rows_stamp, resolved_file_revision(path))
                 self.assertEqual(owner._verified_character_rows(), ((101, row),))
                 reader.assert_called_once()
-                path.write_text("{}", encoding="utf-8")
+                import os
+
+                before = path.stat()
+                replacement = path.with_suffix(".tmp")
+                replacement.write_text("[]", encoding="utf-8")
+                os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+                replacement.replace(path)
                 self.assertEqual(owner._verified_character_rows(), ((101, row),))
                 self.assertEqual(reader.call_count, 2)
+                path.unlink()
+                reader.return_value = {}
+                self.assertEqual(owner._verified_character_rows(), ())
+                self.assertEqual(reader.call_count, 3)
+                path.write_text("{}", encoding="utf-8")
+                self.assertEqual(owner._verified_character_rows(), ())
+                self.assertEqual(reader.call_count, 4)
 
     def test_verified_identity_scan_skips_invalid_digit_strings(self):
         owner = CharacterSessionsMixin()

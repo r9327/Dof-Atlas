@@ -109,6 +109,27 @@ class OrganizerCharacterOrderTests(unittest.TestCase):
                     write_ini.assert_called_once()
                     self.assertEqual(json.loads(index.read_text(encoding="utf-8"))["clients"], [])
 
+    def test_unchanged_quick_action_preflight_keeps_session_widgets(self):
+        from app.pages.organizer import character_sessions
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.organizer_page(Path(temporary)) as (page, _profile, _index):
+                rows = [{"nom": "Alpha - Iop", "hwnd": 101, "pid": 42}]
+                page.sessions = page.build_session_slots(rows)
+                page.export_client_index()
+                page.render_sessions()
+                with (
+                    patch.object(character_sessions.os, "name", "nt"),
+                    patch.object(page, "_scan_unity_sessions", return_value=rows) as scan,
+                    patch.object(page, "request_sessions_render") as render,
+                ):
+                    self.assertTrue(page.refresh_sessions_and_export(render=True))
+                    scan.assert_called_once()
+                    render.assert_not_called()
+                    rows[0] = {"nom": "Alpha - Iop", "hwnd": 202, "pid": 43}
+                    self.assertTrue(page.refresh_sessions_and_export(render=True))
+                    render.assert_called_once()
+
     def test_build_slots_uses_canonical_order_before_previous_visual_slots(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -172,6 +172,8 @@ class CharacterSessionsMixin:
         self.request_sessions_render()
 
     def refresh_sessions_and_export(self, render: bool = False) -> bool:
+        previous_profiles = self.profiles
+        previous_sessions = self.sessions
         self.profiles = self.load_profiles()
         refreshed = False
         if os.name == "nt":
@@ -202,8 +204,13 @@ class CharacterSessionsMixin:
                 return False
             self.sessions = self.build_session_slots(sessions)
             refreshed = bool(valid)
-        self.export_client_index()
-        if render:
+        published = self.export_client_index()
+        # Preflight still scans and verifies its targets. Skip rebuilding
+        # eight Qt rows when the full visible state and index are unchanged.
+        if render and (published is not False
+                       or previous_profiles != self.profiles
+                       or previous_sessions != self.sessions
+                       or getattr(self, "_sessions_render_dirty", False)):
             self.request_sessions_render()
         self.sync_event_watcher_sessions()
         self.notify_sessions_changed()
@@ -771,7 +778,7 @@ class CharacterSessionsMixin:
             self.profiles[KEY_PRIMARY_WINDOW] = token
             self.save_profiles(self.profiles)
 
-    def export_client_index(self) -> None:
+    def export_client_index(self) -> bool:
         self.save_session_order()
         self.sync_primary_to_first_slot()
         primary_token = str(self.profiles.get(KEY_PRIMARY_WINDOW, ""))
@@ -865,7 +872,7 @@ class CharacterSessionsMixin:
         revisions = (resolved_file_revision(json_path), resolved_file_revision(ini_path))
         previous = getattr(self, "_published_client_index", None)
         if all(revision is not None for _, revision in revisions) and previous == (payload, revisions):
-            return
+            return False
 
         timestamp = datetime.now().astimezone().isoformat(timespec="seconds")
         lines = [
@@ -919,6 +926,7 @@ class CharacterSessionsMixin:
                           primary=any(client["primary"] for client in clients),
                           classes_verified=sum(bool(client["character_key"] and client["class_key"])
                                                for client in clients))
+        return True
 
     def resolve_client_binding(
         self,

@@ -440,6 +440,32 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                 self.assertTrue(macro.activate_by_index(1))
                 runtime._spawn_macro.assert_called_once()
 
+    def test_pure_character_switch_instant_removes_only_fixed_focus_settle(self):
+        from app.core.settings import timings_for_speed
+
+        for speed in ("normal", "rapide", "instantane"):
+            with self.subTest(speed=speed):
+                runtime = _runtime()
+                runtime.settings.script_speed = speed
+                runtime.settings.timings = timings_for_speed(speed)
+                runtime.settings.clients = [
+                    SimpleNamespace(index=1, handle=101, display_name="Alpha"),
+                ]
+                runtime._spawn_macro.return_value = True
+                self.assertTrue(SwitchCharacterMacro(runtime).activate_by_index(1))
+                worker = runtime._spawn_macro.call_args.args[1]
+                with (
+                    patch("app.macros.switch_character.is_unity_window", return_value=True),
+                    patch("app.macros.switch_character.is_dofus_unity_process", return_value=True),
+                    patch("app.macros.switch_character.activate_window", return_value=True) as activate,
+                    patch("app.macros.switch_character.foreground_window", return_value=101),
+                ):
+                    worker()
+                self.assertEqual(activate.call_args.args[1], 0 if speed == "instantane"
+                                 else runtime.settings.timings.click_focus_settle_ms)
+                self.assertEqual(activate.call_args.kwargs["prefer_direct"], speed == "instantane")
+                self.assertEqual(runtime.active_client_handle, 101)
+
     def test_switch_hotkey_cannot_publish_old_client_after_final_win32_probe(self):
         for count in (2, 4, 6, 8):
             with self.subTest(clients=count):

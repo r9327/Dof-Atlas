@@ -41,10 +41,11 @@ class OrganizerWindow(QMainWindow):
         self._reconfiguring = False
         self.roster: tuple[tuple[int, str, int, int], ...] = ()
         self.setWindowTitle("Organizer")
-        self.resize(1200, 540)
+        self.resize(1200, 520)
         self.setMinimumSize(420, 400)
         surface = UnityBackdrop()
         layout = QVBoxLayout(surface)
+        layout.setContentsMargins(0, 0, 0, 0)
         self.page = OrganizerPage(
             self.set_status,
             lambda force_restart=False: self.reload_runtime(force_restart, refresh=False),
@@ -290,14 +291,19 @@ def _schedule_smoke_metrics(window: OrganizerWindow, output: Path) -> None:
         def finish() -> None:
             wall = max(perf_counter() - ready, 0.001)
             idle_cpu = process_time() - cpu
-            memory = win32process.GetProcessMemoryInfo(win32api.GetCurrentProcess())
-            output.write_text(json.dumps({
-                "python_to_event_loop_ms": round((ready - _PYTHON_STARTED) * 1000, 3),
-                "idle_sample_ms": round(wall * 1000, 3),
-                "idle_cpu_percent_one_core": round(100 * idle_cpu / wall, 3),
-                "working_set_mib": round(memory["WorkingSetSize"] / 1024**2, 3),
-                "peak_working_set_mib": round(memory["PeakWorkingSetSize"] / 1024**2, 3),
-            }), encoding="utf-8")
+            try:
+                memory = win32process.GetProcessMemoryInfo(win32api.GetCurrentProcess())
+                output.write_text(json.dumps({
+                    "python_to_event_loop_ms": round((ready - _PYTHON_STARTED) * 1000, 3),
+                    "idle_sample_ms": round(wall * 1000, 3),
+                    "idle_cpu_percent_one_core": round(100 * idle_cpu / wall, 3),
+                    "working_set_mib": round(memory["WorkingSetSize"] / 1024**2, 3),
+                    "peak_working_set_mib": round(memory["PeakWorkingSetSize"] / 1024**2, 3),
+                }), encoding="utf-8")
+            except Exception:
+                logging.exception("Organizer startup benchmark failed")
+                QApplication.exit(5)
+                return
             window.close()
 
         QTimer.singleShot(500, finish)

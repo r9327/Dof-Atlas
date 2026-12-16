@@ -128,14 +128,17 @@ class SwitchCharacterMacro:
                     "Activation client annulée: profil, focus ou Stop changé après contrôle natif.",
                 )
                 return
+            instant = getattr(settings, "script_speed", "") == "instantane"
+            # Pure focus change: no key or click follows. Keep native
+            # confirmation and retries, not a fixed input settling delay.
             if activate_window(
                 target_handle,
-                settings.timings.click_focus_settle_ms,
+                0 if instant else settings.timings.click_focus_settle_ms,
                 settings.timings.activate_attempts,
                 settings.timings.activate_retry_ms,
                 self.runtime.logger,
                 "Activation client",
-                prefer_direct=getattr(settings, "script_speed", "") == "instantane",
+                prefer_direct=instant,
                 skip_settle_if_active=True,
                 should_stop=lambda: (
                     self.runtime.macro_lock.should_stop()
