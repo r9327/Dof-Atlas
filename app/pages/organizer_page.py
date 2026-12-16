@@ -63,7 +63,6 @@ from app.pages.organizer.radial_overlay import (
 )
 from app.pages.organizer.radial_selection import radial_roster_key, visible_characters
 from app.services.character_order_service import CharacterOrderService
-from app.services.profile_settings_service import ProfileSettingsService
 from app.storage import read_json
 from app.windows_embed import UnityWindowEventWatcher, scan_unity_sessions
 
@@ -178,41 +177,6 @@ class OrganizerPage(
         self.export_client_index()
         self.request_sessions_render()
         self._start_session_runtime()
-
-    def load_profiles(self) -> dict[str, Any]:
-        """Compatibility facade kept on OrganizerPage for callers and AST contracts."""
-
-        payload = read_json(PROFILE_FILE, default_profiles())
-        if not isinstance(payload, dict):
-            payload = default_profiles()
-        merged = default_profiles()
-        merged.update(payload)
-        cleaned = self.sanitize_profiles(merged)
-        cleaned[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
-        self._profiles_baseline = dict(cleaned)
-        return cleaned
-
-    def save_profiles(self, payload: dict[str, Any]) -> None:
-        """Persist only the Organizer delta while preserving newer shared state."""
-
-        snapshot = dict(payload)
-        snapshot[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
-        baseline = dict(getattr(self, "_profiles_baseline", {}))
-        updates = {
-            key: value
-            for key, value in snapshot.items()
-            if key not in baseline or baseline.get(key) != value
-        }
-        removals = tuple(key for key in baseline if key not in snapshot)
-        persisted, _changed = ProfileSettingsService(PROFILE_FILE).update_values(
-            updates,
-            remove_keys=removals,
-            default=default_profiles(),
-        )
-        current = self.sanitize_profiles(persisted)
-        current[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
-        self.profiles = current
-        self._profiles_baseline = dict(current)
 
     def _connect_actions(self) -> None:
         self.macro_mode_button.clicked.connect(lambda: self.set_macro_mode("macro"))

@@ -73,13 +73,18 @@ class ProfileStorageBridgeTests(unittest.TestCase):
             self.assertEqual(final[KEY_SELECTED_CHARACTER], "character:101")
 
     def test_organizer_routes_profile_snapshot_through_targeted_service_delta(self) -> None:
+        from app.pages.organizer.character_sessions import CharacterSessionsMixin
+        from app.pages.organizer_page import OrganizerPage
+
+        self.assertIs(OrganizerPage.load_profiles, CharacterSessionsMixin.load_profiles)
+        self.assertIs(OrganizerPage.save_profiles, CharacterSessionsMixin.save_profiles)
         tree = ast.parse(
-            (ROOT / "app" / "pages" / "organizer_page.py").read_text(encoding="utf-8")
+            (ROOT / "app" / "pages" / "organizer" / "character_sessions.py").read_text(encoding="utf-8")
         )
         organizer = next(
             node
             for node in tree.body
-            if isinstance(node, ast.ClassDef) and node.name == "OrganizerPage"
+            if isinstance(node, ast.ClassDef) and node.name == "CharacterSessionsMixin"
         )
         load_profiles = next(
             node
@@ -96,7 +101,7 @@ class ProfileStorageBridgeTests(unittest.TestCase):
         save_source = ast.unparse(save_profiles)
 
         self.assertIn("self._profiles_baseline = dict(cleaned)", load_source)
-        self.assertIn("ProfileSettingsService(PROFILE_FILE).update_values", save_source)
+        self.assertIn("ProfileSettingsService(self._profile_file()).update_values", save_source)
         self.assertIn("remove_keys=removals", save_source)
         self.assertNotIn("write_json(PROFILE_FILE", save_source)
 
