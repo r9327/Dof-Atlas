@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QInputDialog, QLabel, QWidget
 
 from app.constants import (
     CLIENT_INDEX_INI,
@@ -13,18 +13,18 @@ from app.constants import (
     KEY_CLICK_HOTKEY,
     KEY_DEBUG_MODE,
     KEY_DOUBLE_CLICK_HOTKEY,
+    KEY_MIRROR_TOGGLE_HOTKEY,
+    KEY_NEXT_CHARACTER_HOTKEY,
+    KEY_ORGANIZER_MACRO_MODE,
+    KEY_PREVIOUS_CHARACTER_HOTKEY,
     KEY_PRIMARY_WINDOW,
+    KEY_RADIAL_ENABLED,
+    KEY_RADIAL_EXCLUDED,
+    KEY_RADIAL_HOTKEY,
+    KEY_RADIAL_PARTICIPANTS,
     KEY_SCRIPT_SPEED,
     KEY_SESSION_ORDER,
     KEY_STOP_SCRIPT_HOTKEY,
-    KEY_RADIAL_HOTKEY,
-    KEY_RADIAL_ENABLED,
-    KEY_RADIAL_EXCLUDED,
-    KEY_NEXT_CHARACTER_HOTKEY,
-    KEY_PREVIOUS_CHARACTER_HOTKEY,
-    KEY_MIRROR_TOGGLE_HOTKEY,
-    KEY_ORGANIZER_MACRO_MODE,
-    KEY_RADIAL_PARTICIPANTS,
     KEY_SWITCH_CHARACTER,
     KEY_SWITCH_CLICK,
     KEY_SWITCH_DOUBLE_CLICK,
@@ -32,10 +32,9 @@ from app.constants import (
     KEY_TRAVEL_TEXT,
     PROFILE_FILE,
 )
-from app.services.character_order_service import CharacterOrderService
-from app.services.profile_settings_service import ProfileSettingsService
-from app.storage import clean_auto_group_name, default_profiles, normalize_key, profile_bool, read_json
-from app.windows_embed import UnityWindowEventWatcher, scan_unity_sessions
+from app.core.map_coordinates import normalize_travel_command
+from app.core.profile_settings import default_profiles, profile_bool
+from app.core.text import clean_auto_group_name, normalize_key
 from app.pages.organizer.character_sessions import CharacterSessionsMixin
 from app.pages.organizer.common import (
     BUTTON_HEIGHT,
@@ -48,9 +47,8 @@ from app.pages.organizer.common import (
     RELEASE_RETRY_DELAYS_MS,
     SESSION_SLOT_COUNT,
     WINDOW_EVENT_DEBOUNCE_MS,
-    client_slot_hotkey_key,
     class_key_from_client_index,
-    class_icon_candidates as _shared_class_icon_candidates,
+    client_slot_hotkey_key,
     dofus_class_key_from_window_name,
     empty_session_slot,
     session_hwnd,
@@ -59,11 +57,21 @@ from app.pages.organizer.common import (
     session_name,
     session_pid,
 )
+from app.pages.organizer.common import (
+    class_icon_candidates as _shared_class_icon_candidates,
+)
 from app.pages.organizer.organizer_drag_drop import OrganizerDragDropMixin
 from app.pages.organizer.organizer_hotkeys import OrganizerHotkeysMixin
 from app.pages.organizer.organizer_ui import OrganizerUiMixin
-from app.pages.organizer.radial_overlay import OrganizerRadialHoldController, OrganizerRadialOverlay
+from app.pages.organizer.radial_overlay import (
+    OrganizerRadialHoldController,
+    OrganizerRadialOverlay,
+)
 from app.pages.organizer.radial_selection import radial_roster_key, visible_characters
+from app.services.character_order_service import CharacterOrderService
+from app.services.profile_settings_service import ProfileSettingsService
+from app.storage import read_json
+from app.windows_embed import UnityWindowEventWatcher, scan_unity_sessions
 
 
 def dofus_class_key_for_character_name(value: Any) -> str | None:
@@ -108,7 +116,6 @@ class OrganizerPage(
         launch_zaap_callback=None,
         parent: QWidget | None = None,
         sessions_changed_callback=None,
-        active_session_callback=None,
         next_character_callback=None,
         previous_character_callback=None,
         mirror_arm_callback=None,
@@ -122,7 +129,6 @@ class OrganizerPage(
         self.launch_travel_callback = launch_travel_callback
         self.launch_zaap_callback = launch_zaap_callback
         self.sessions_changed_callback = sessions_changed_callback
-        self.active_session_callback = active_session_callback
         self.next_character_callback = next_character_callback
         self.previous_character_callback = previous_character_callback
         self.mirror_arm_callback = mirror_arm_callback
@@ -257,10 +263,24 @@ class OrganizerPage(
         self.switch_double_click.clicked.connect(lambda: self.toggle_profile_bool(KEY_SWITCH_DOUBLE_CLICK))
         self.switch_movement.clicked.connect(lambda: self.toggle_profile_bool(KEY_SWITCH_MOVEMENT))
         self.switch_fake.clicked.connect(self.launch_auto_group)
+        self.travel_button.clicked.connect(self.prompt_travel)
         self.script_speed_legacy.clicked.connect(lambda: self.set_script_speed("classique"))
         self.script_speed_normal.clicked.connect(lambda: self.set_script_speed("normal"))
         self.script_speed_fast.clicked.connect(lambda: self.set_script_speed("rapide"))
         self.script_speed_instant.clicked.connect(lambda: self.set_script_speed("instantane"))
+
+    def prompt_travel(self) -> None:
+        callback = self.launch_travel_callback
+        if not callable(callback):
+            return
+        position, accepted = QInputDialog.getText(self, "Trajet DOFUS", "Coordonnées x,y")
+        if not accepted:
+            return
+        command = normalize_travel_command("/travel " + position.strip())
+        if command is None:
+            self.status_callback("Coordonnées de trajet invalides.")
+        elif not callback(command):
+            self.status_callback("Trajet non lancé.")
 
     def activate_next_character(self) -> None:
         """Use the existing app runtime; the shortcut badge configures the key."""

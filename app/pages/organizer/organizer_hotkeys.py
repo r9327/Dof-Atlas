@@ -20,7 +20,8 @@ from app.constants import (
     KEY_SWITCH_DOUBLE_CLICK,
     KEY_SWITCH_MOVEMENT,
 )
-from app.storage import invoke_compatible_callback, key_sequence_to_hotkey, profile_bool
+from app.core.profile_settings import profile_bool
+from app.storage import invoke_compatible_callback, key_sequence_to_hotkey
 from app.core.settings import normalize_script_speed
 from .common import SESSION_SLOT_COUNT, client_slot_hotkey_key
 

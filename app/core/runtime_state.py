@@ -508,9 +508,11 @@ class AtlasRuntime:
         else:
             self._emit_status("Raccourcis Python recharges." if force_restart else "Runtime Python pret.")
 
-    def launch_travel(self, text: str) -> None:
+    def launch_travel(self, text: str) -> bool:
+        if self.macro_lock.emergency_latched or self.macro_lock.active_label:
+            return False
         self.settings = load_settings()
-        self.travel.run_async(text)
+        return self.travel.run_async(text)
 
     def launch_zaap(self, text: str, click_position=None, click_ratios=None) -> bool:
         if getattr(self.macro_lock, "emergency_latched", False) is True:

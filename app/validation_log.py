@@ -6,7 +6,6 @@ tokens, filesystem paths or credentials are permitted in this journal.
 from __future__ import annotations
 
 import json
-import re
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,23 +24,11 @@ _FIELDS = {
         "selected": bool, "rejected": bool, "verified": bool,
         "detected": int,
     },
-    "network_status": {
-        "running": bool, "calibrating": bool, "reason": str,
-        "mapping_present": bool, "catchup_ready": bool,
-        "completed": int, "journal_observed": int, "journal_verified": int,
-    },
-    "network_progress": {
-        "changed": int, "activated": bool,
-    },
-    "shell_characters": {
-        "known": int, "connected": int, "with_verified_class": int,
-    },
 }
-_REASON_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 
 
 def record_validation(event: str, /, **fields: object) -> None:
-    """Write changed, allowlisted status only; failure never blocks Atlas."""
+    """Write changed, allowlisted status only; logging failure does not interrupt Organizer."""
     schema = _FIELDS.get(event)
     if schema is None:
         return
@@ -50,11 +37,8 @@ def record_validation(event: str, /, **fields: object) -> None:
         raw = fields.get(key)
         if expected is bool:
             values[key] = raw is True
-        elif expected is int:
-            values[key] = min(100000, max(0, raw)) if type(raw) is int else 0
         else:
-            text = str(raw or "").lower()
-            values[key] = text if _REASON_PATTERN.fullmatch(text) else "unclassified"
+            values[key] = min(100000, max(0, raw)) if type(raw) is int else 0
     snapshot = json.dumps({"event": event, **values}, sort_keys=True, separators=(",", ":"))
     with _LOCK:
         if _LAST.get(event) == snapshot:

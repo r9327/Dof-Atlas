@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.core.map_coordinates import normalize_guide_travel_command
+from app.core.map_coordinates import normalize_travel_command
 from app.macros.input_tools import send_chat_command
 from app.macros.mirror_plan import is_dofus_unity_process
 from app.windows.focus import activate_window
@@ -17,7 +17,7 @@ class TravelMacro:
         self.runtime = runtime
 
     def run_async(self, text: str) -> bool:
-        command = normalize_guide_travel_command(text)
+        command = normalize_travel_command(text)
         if command is None:
             self.runtime._emit_status("Déplacement ignoré : commande invalide.")
             return False
@@ -48,7 +48,7 @@ class TravelMacro:
         dispatch_mode=None,
         dispatch_preferred=None,
     ) -> None:
-        command = normalize_guide_travel_command(command)
+        command = normalize_travel_command(command)
         if command is None:
             self.runtime.logger.info("Travel ignore: commande invalide.")
             return

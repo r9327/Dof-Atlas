@@ -5,7 +5,8 @@ from typing import Any
 
 from app.constants import CLIENT_INDEX_JSON, DATA_DIR
 from app.core.numbers import exact_native_integer
-from app.storage import normalize_key, read_json
+from app.core.text import normalize_key
+from app.storage import read_json
 from app.ui.unity_palette import UNITY_ORGANIZER_METRICS_PX
 
 CLASS_ICON_DIRS = (
@@ -168,3 +169,16 @@ def class_icon_path_for_window_name(value: Any) -> Path | None:
         if path.exists():
             return path
     return None
+
+
+def is_generic_dofus_client_name(value: str) -> bool:
+    """Return whether a Unity title is build metadata, not a character name."""
+
+    key = normalize_key(value)
+    if not key:
+        return False
+    tokens = [token for token in key.split("_") if token]
+    if not tokens or tokens[0] != "dofus":
+        return False
+    metadata = {"dofus", "release", "beta", "main", "client", "windows", "win64", "x64"}
+    return all(token in metadata or token.isdigit() for token in tokens)

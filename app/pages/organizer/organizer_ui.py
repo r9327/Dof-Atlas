@@ -3,7 +3,7 @@ from __future__ import annotations
 from math import cos, pi, sin
 from functools import lru_cache
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt
+from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QFrame,
@@ -35,10 +35,12 @@ from app.constants import (
     KEY_SWITCH_DOUBLE_CLICK,
     KEY_SWITCH_MOVEMENT,
 )
-from app.storage import ZaapWidget, clean_auto_group_name, profile_bool, short_label
+from app.core.profile_settings import profile_bool
+from app.core.text import clean_auto_group_name
+from app.storage import ZaapWidget, short_label
 from app.core.file_stamp import mtime_ctime_size_stamp
 from app.ui.splash_image import clear_connected_dark_background
-from app.ui.components import AtlasButton, clear_unity_widget_layout, refresh_unity_widget_style, set_unity_widget_object_name, set_unity_widget_property, configure_unity_scroll_area
+from app.ui.components import clear_unity_widget_layout, refresh_unity_widget_style, set_unity_widget_object_name, set_unity_widget_property, configure_unity_scroll_area
 from app.ui.unity_palette import UNITY_ORGANIZER_METRICS_PX, unity_painted_ui_color
 from app.ui.unity_skin import apply_unity_panel_shadow
 from .glass_material import (
@@ -593,10 +595,11 @@ class OrganizerUiMixin:
         title.setFixedHeight(28)
         header.addWidget(accent, alignment=Qt.AlignVCenter)
         header.addWidget(title, alignment=Qt.AlignVCenter)
-        self.runtime_status_dot = QLabel("●")
+        self.runtime_status_dot = QLabel()
         self.runtime_status_dot.setObjectName("RuntimeStatusDot")
-        self.runtime_status_dot.setFixedSize(14, 18)
-        self.runtime_status_dot.setAlignment(Qt.AlignCenter)
+        self.runtime_status_dot.setFixedSize(9, 9)
+        self.runtime_status_dot.setAccessibleName("Scripts arrêtés")
+        self.runtime_status_dot.setToolTip("Scripts arrêtés")
         header.addWidget(self.runtime_status_dot, alignment=Qt.AlignVCenter)
         header.addStretch(1)
         root.addLayout(header)
@@ -882,17 +885,12 @@ class OrganizerUiMixin:
             self.next_character, self.next_character_hotkey_button,
             self.next_character_clear,
         ), 1, 1)
-        # Honest placeholders: reserve the cells without advertising a
-        # non-existent action. Real actions can replace these later.
-        self.quick_placeholder_1 = OrganizerGlassButton("Action libre 1")
-        self.quick_placeholder_2 = OrganizerGlassButton("Action libre 2")
-        for placeholder in (self.quick_placeholder_1, self.quick_placeholder_2):
-            placeholder.setObjectName("secondaryButton")
-            placeholder.setFixedSize(control_size)
-            placeholder.setToolTip("Emplacement réservé : aucune action configurée")
-            placeholder.setEnabled(False)
-        quick_grid.addWidget(self.quick_placeholder_1, 2, 0)
-        quick_grid.addWidget(self.quick_placeholder_2, 2, 1)
+        self.travel_button = OrganizerGlassButton("Trajet")
+        self.travel_button.setObjectName("secondaryButton")
+        self.travel_button.setFixedSize(control_size)
+        self.travel_button.setToolTip("Lancer /travel vers des coordonnées")
+        self.travel_button.setEnabled(callable(self.launch_travel_callback))
+        quick_grid.addWidget(self.travel_button, 2, 0)
         # Vitesse stays in the canonical Controls panel, not Macro.
         speed_row = QWidget()
         speed_row.setObjectName("OrganizerTransparentHost")
@@ -1095,6 +1093,9 @@ class OrganizerUiMixin:
         status_dot = getattr(self, "runtime_status_dot", None)
         if status_dot is None or not isValid(status_dot):
             return
+        message = "Scripts actifs" if connected else "Scripts arrêtés"
+        status_dot.setAccessibleName(message)
+        status_dot.setToolTip(message)
         set_unity_widget_object_name(status_dot, "runtimeStatusActive" if connected else "runtimeStatusInactive")
 
     def restyle_button(self, button: QPushButton) -> None:

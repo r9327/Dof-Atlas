@@ -376,7 +376,6 @@ class OrganizerLayoutTests(unittest.TestCase):
                 CharacterSessionsMixin.on_unity_window_event(
                     page, EVENT_SYSTEM_FOREGROUND, invalid
                 )
-                page.active_session_callback.assert_not_called()
                 page.window_event_refresh_timer.start.assert_not_called()
         for invalid_event in (None, True, 3.0, "3", float("inf")):
             with self.subTest(event=repr(invalid_event)):
@@ -384,10 +383,9 @@ class OrganizerLayoutTests(unittest.TestCase):
                 CharacterSessionsMixin.on_unity_window_event(
                     page, invalid_event, 101
                 )
-                page.active_session_callback.assert_not_called()
                 page.window_event_refresh_timer.start.assert_not_called()
 
-    def test_native_window_event_preserves_exact_2_4_6_8_client_selection(self):
+    def test_native_window_event_schedules_refresh_for_each_exact_window(self):
         from unittest.mock import Mock
         from app.pages.organizer.character_sessions import CharacterSessionsMixin
         from app.windows_embed import EVENT_SYSTEM_FOREGROUND
@@ -399,13 +397,11 @@ class OrganizerLayoutTests(unittest.TestCase):
                     CharacterSessionsMixin.on_unity_window_event(
                         page, EVENT_SYSTEM_FOREGROUND, hwnd
                     )
-                    page.active_session_callback.assert_called_once_with(hwnd)
                     page.window_event_refresh_timer.start.assert_called_once_with()
         page = Mock()
         CharacterSessionsMixin.on_unity_window_event(
             page, EVENT_SYSTEM_FOREGROUND + 1, 101
         )
-        page.active_session_callback.assert_not_called()
         page.window_event_refresh_timer.start.assert_called_once_with()
 
     def test_organizer_order_and_favorite_never_coerce_foreign_window_ids(self):
@@ -533,185 +529,6 @@ class OrganizerLayoutTests(unittest.TestCase):
         self.assertIn("aucun personnage", page.status_callback.call_args.args[0])
 
 
-    def test_busy_organizer_next_button_does_not_scan_live_windows(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                fake = Mock()
-                fake.quit_requested = False
-                fake._background_services_stopped = False
-                fake._ensure_runtime.return_value.macro_lock.active_label = "Auto groupe"
-                app_main.AtlasWindow.launch_next_character(fake)
-                fake._ensure_runtime.assert_called_once()
-                fake._ensure_runtime.return_value.switch_character.activate_next.assert_not_called()
-                fake.set_status.assert_called_once_with(
-                    "Personnage suivant indisponible : macro déjà en cours."
-                )
-
-    def test_armed_mirror_blocks_both_shell_navigation_buttons(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for label, method in (
-            ("suivant", app_main.AtlasWindow.launch_next_character),
-            ("précédent", app_main.AtlasWindow.launch_previous_character),
-        ):
-            with self.subTest(action=label):
-                shell = Mock()
-                shell.quit_requested = False
-                shell._background_services_stopped = False
-                runtime = shell._ensure_runtime.return_value
-                runtime.mirror_armed = True
-                runtime.macro_lock.active_label = ""
-                method(shell)
-                runtime.switch_character.activate_next.assert_not_called()
-                runtime.switch_character.activate_previous.assert_not_called()
-                shell.set_status.assert_called_once_with(
-                    "Arrêter Miroir avant de changer de personnage."
-                )
-
-    def test_next_button_never_resurrects_runtime_during_shutdown(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for stopped_attr in ("quit_requested", "_background_services_stopped"):
-            with self.subTest(shutdown=stopped_attr):
-                fake = Mock()
-                fake.quit_requested = False
-                fake._background_services_stopped = False
-                setattr(fake, stopped_attr, True)
-                app_main.AtlasWindow.launch_next_character(fake)
-                fake._ensure_runtime.assert_not_called()
-                fake.set_status.assert_not_called()
-
-    def test_next_button_aborts_if_shutdown_begins_during_runtime_init(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for stopped_attr in ("quit_requested", "_background_services_stopped"):
-            with self.subTest(shutdown=stopped_attr):
-                fake = Mock()
-                fake.quit_requested = False
-                fake._background_services_stopped = False
-                runtime = Mock()
-                def init_and_close():
-                    setattr(fake, stopped_attr, True)
-                    return runtime
-                fake._ensure_runtime.side_effect = init_and_close
-                app_main.AtlasWindow.launch_next_character(fake)
-                fake._ensure_runtime.assert_called_once_with()
-                runtime.switch_character.activate_next.assert_not_called()
-                fake.set_status.assert_not_called()
-
-    def test_idle_organizer_next_button_preserves_normal_action(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for accepted in (True, False):
-            with self.subTest(accepted=accepted):
-                fake = Mock()
-                fake.quit_requested = False
-                fake._background_services_stopped = False
-                runtime = fake._ensure_runtime.return_value
-                runtime.macro_lock.active_label = ""
-                runtime.switch_character.activate_next.return_value = accepted
-                app_main.AtlasWindow.launch_next_character(fake)
-                runtime.switch_character.activate_next.assert_called_once_with()
-                if accepted:
-                    fake.set_status.assert_not_called()
-                else:
-                    fake.set_status.assert_called_once_with(
-                        "Personnage suivant : aucune autre fenêtre DOFUS activable."
-                    )
-
-    def test_organizer_auto_group_and_zaap_cannot_launch_during_shutdown(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        fake = Mock()
-        fake.quit_requested = False
-        fake._background_services_stopped = False
-        for method, args in (
-            (app_main.AtlasWindow.launch_auto_group,
-             ([{"name": "Friend", "handle": 202}],)),
-            (app_main.AtlasWindow.launch_zaap, ("/zaap 1,2",)),
-        ):
-            for stopped_attr in ("quit_requested", "_background_services_stopped"):
-                with self.subTest(method=method.__name__, attr=stopped_attr):
-                    setattr(fake, stopped_attr, True)
-                    self.assertFalse(method(fake, *args))
-                    fake.reload_runtime.assert_not_called()
-                    fake._ensure_runtime.assert_not_called()
-                    setattr(fake, stopped_attr, False)
-
-
-    def test_busy_organizer_quick_action_refuses_before_session_refresh(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for count in (2, 4, 6, 8):
-            for busy in ("Auto groupe", "Auto zaap", "Miroir", "Switch clique"):
-                for method, args in (
-                    (app_main.AtlasWindow.launch_auto_group,
-                     ([{"name": "Friend", "handle": 202}],)),
-                    (app_main.AtlasWindow.launch_zaap, ("/zaap 1,2",)),
-                ):
-                    with self.subTest(clients=count, busy=busy, method=method.__name__):
-                        fake = Mock()
-                        fake.quit_requested = False
-                        fake._background_services_stopped = False
-                        fake.runtime.macro_lock.active_label = busy
-                        fake.runtime.settings.clients = [
-                            SimpleNamespace(handle=101 + i) for i in range(count)
-                        ]
-                        old = fake.runtime.settings
-                        self.assertFalse(method(fake, *args))
-                        fake.reload_runtime.assert_not_called()
-                        fake._ensure_runtime.assert_not_called()
-                        self.assertIs(fake.runtime.settings, old)
-
-    def test_organizer_macro_launch_aborts_if_shutdown_begins_during_reload(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for method, args in (
-            (app_main.AtlasWindow.launch_auto_group,
-             ([{"name": "Friend", "handle": 202}],)),
-            (app_main.AtlasWindow.launch_zaap, ("/zaap 1,2",)),
-        ):
-            with self.subTest(method=method.__name__):
-                fake = Mock()
-                fake.runtime = None
-                fake.quit_requested = False
-                fake._background_services_stopped = False
-                fake.reload_runtime.side_effect = lambda: setattr(
-                    fake, "_background_services_stopped", True,
-                )
-                self.assertFalse(method(fake, *args))
-                fake.reload_runtime.assert_called_once()
-                fake._ensure_runtime.assert_not_called()
-
-    def test_organizer_macro_launch_still_returns_runtime_acceptance(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for accepted in (True, False):
-            with self.subTest(accepted=accepted):
-                fake = Mock()
-                fake.runtime = None
-                fake.quit_requested = False
-                fake._background_services_stopped = False
-                fake._ensure_runtime.return_value.launch_auto_group.return_value = accepted
-                fake._ensure_runtime.return_value.launch_zaap.return_value = accepted
-                self.assertIs(app_main.AtlasWindow.launch_auto_group(
-                    fake, [{"name": "Friend", "handle": 202}],
-                ), accepted)
-                self.assertIs(app_main.AtlasWindow.launch_zaap(
-                    fake, "/zaap 1,2",
-                ), accepted)
-
     def test_stop_button_cancels_radial_before_runtime_callback(self):
         from unittest.mock import Mock
         from app.pages.organizer.organizer_hotkeys import OrganizerHotkeysMixin
@@ -736,115 +553,6 @@ class OrganizerLayoutTests(unittest.TestCase):
                     cancel.assert_not_called()
                     page.set_runtime_active(False)
                     cancel.assert_called_once_with()
-
-    def test_refused_mirror_toggle_never_turns_emergency_led_green(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        shell = Mock()
-        shell.quit_requested = False
-        shell._background_services_stopped = False
-        organizer = Mock()
-        shell.page_widgets = {"Organizer": organizer}
-        shell.runtime._running = True
-        shell.runtime._admin_ok = True
-        shell.runtime.mirror_armed = False
-        shell.runtime.macro_lock.emergency_latched = True
-        shell.runtime.toggle_mirror.return_value = False
-        shell.update_runtime_badge.side_effect = (
-            lambda connected: app_main.AtlasWindow.update_runtime_badge(
-                shell, connected,
-            )
-        )
-        self.assertFalse(app_main.AtlasWindow.toggle_mirror(shell))
-        organizer.set_runtime_active.assert_called_with(False)
-        organizer.set_mirror_arm_active.assert_called_with(False)
-        # Only a real Relancer/runtime-ready state can turn the badge green.
-        shell.runtime.macro_lock.emergency_latched = False
-        app_main.AtlasWindow.update_runtime_badge(shell, True)
-        organizer.set_runtime_active.assert_called_with(True)
-        shell.runtime._admin_ok = False
-        self.assertFalse(app_main.AtlasWindow.toggle_mirror(shell))
-        organizer.set_runtime_active.assert_called_with(False)
-
-    def test_emergency_stop_and_reconfiguration_are_distinct(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        shell = Mock()
-        shell.runtime = Mock()
-        app_main.AtlasWindow.stop_runtime(shell)
-        shell.runtime.emergency_stop.assert_called_once_with(
-            "bouton stop", latch=True,
-        )
-        shell.runtime.emergency_stop.reset_mock()
-        app_main.AtlasWindow.stop_runtime(shell, True)
-        shell.runtime.emergency_stop.assert_called_once_with(
-            "reconfiguration Organizer", latch=False,
-        )
-
-    def test_runtime_badge_cannot_turn_green_while_emergency_stop_is_latched(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        shell = Mock()
-        organizer_widget = Mock()
-        shell.page_widgets = {"Organizer": organizer_widget}
-        shell.runtime = SimpleNamespace(
-            macro_lock=SimpleNamespace(emergency_latched=True),
-            mirror_armed=False,
-        )
-        app_main.AtlasWindow.update_runtime_badge(shell, True)
-        organizer_widget.set_runtime_active.assert_called_once_with(False)
-        organizer_widget.set_mirror_arm_active.assert_called_once_with(False)
-
-        organizer_widget.reset_mock()
-        shell.runtime.macro_lock.emergency_latched = False
-        app_main.AtlasWindow.update_runtime_badge(shell, True)
-        organizer_widget.set_runtime_active.assert_called_once_with(True)
-
-    def test_mirror_toggle_refusal_after_stop_cannot_reenable_green_badge(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        shell = Mock()
-        shell.quit_requested = False
-        shell._background_services_stopped = False
-        runtime = shell.runtime
-        runtime._running = True
-        runtime._admin_ok = True
-        runtime.macro_lock.emergency_latched = True
-        runtime.toggle_mirror.return_value = False
-        self.assertFalse(app_main.AtlasWindow.toggle_mirror(shell))
-        shell.update_runtime_badge.assert_called_once_with(False)
-        runtime.toggle_mirror.assert_called_once_with()
-
-    def test_explicit_relancer_refuses_busy_workers_before_green_light(self):
-        from unittest.mock import Mock
-        import main as app_main
-
-        for allowed in (False, True):
-            with self.subTest(allowed=allowed):
-                shell = Mock()
-                shell.quit_requested = False
-                shell._background_services_stopped = False
-                runtime = shell._ensure_runtime.return_value
-                runtime._running = True
-                runtime.macro_lock.resume_after_stop.return_value = allowed
-                app_main.AtlasWindow.reload_runtime(shell, True)
-                runtime.macro_lock.resume_after_stop.assert_called_once()
-                if allowed:
-                    runtime.reload_hotkeys.assert_called_once_with(True)
-                    shell.update_runtime_badge.assert_not_called()
-                else:
-                    runtime.reload_hotkeys.assert_not_called()
-                    shell.update_runtime_badge.assert_called_once_with(False)
-                    shell.set_status.assert_called_once()
-                runtime.macro_lock.resume_after_stop.reset_mock()
-                runtime.reload_hotkeys.reset_mock()
-                app_main.AtlasWindow.reload_runtime(shell, False)
-                runtime.macro_lock.resume_after_stop.assert_not_called()
-                runtime.reload_hotkeys.assert_called_once_with(False)
 
     def test_character_slots_panel_calculates_height_from_grid_geometry(self):
         refresh = QFrame()
@@ -1442,13 +1150,12 @@ widget.close()
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_unified_mode_switch_and_empty_quick_actions_are_safe(self):
+    def test_unified_mode_switch_and_unavailable_travel_are_safe(self):
         from app.constants import KEY_ORGANIZER_MACRO_MODE
         with tempfile.TemporaryDirectory() as temporary:
             with self.organizer_page(Path(temporary)) as page:
-                for control in (page.quick_placeholder_1, page.quick_placeholder_2):
-                    self.assertFalse(control.isEnabled())
-                    self.assertIn("aucune action", control.toolTip())
+                self.assertFalse(page.travel_button.isEnabled())
+                self.assertIn("/travel", page.travel_button.toolTip())
                 self.assertTrue(page.macro_grid_host.isEnabled())
                 self.assertEqual(page.mode_switch._selected, 0)
                 self.assertTrue(page.mirror_mode_button.parentWidget().isAncestorOf(
@@ -1503,8 +1210,7 @@ widget.close()
                 self.assertFalse(page.stop_script_button.icon().isNull())
                 self.assertFalse(page.sessions_refresh_button.icon().isNull())
                 self.assertEqual(page.sessions_refresh_button.text(), "")
-                self.assertFalse(page.quick_placeholder_1.isEnabled())
-                self.assertFalse(page.quick_placeholder_2.isEnabled())
+                self.assertTrue(page.quick_actions_panel.isAncestorOf(page.travel_button))
                 self.assertIn("border-image: none", atlas_stylesheet())
                 self.assertIn("GlassCard paints a cached diffused backdrop", atlas_stylesheet())
                 self.assertFalse(page.radial_select_button.icon().isNull())

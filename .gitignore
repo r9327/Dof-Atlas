@@ -1,97 +1,18 @@
-﻿# Python
 __pycache__/
 *.py[cod]
 .venv/
-venv/
-
-# IDE
-.vscode/
-.idea/
-
-# Runtime / utilisateur
-# Persistent JSON resource-lock sidecars (InterProcessResourceLock); keep them on disk.
-*.json.lock
-.env
-.env.*
-!.env.example
-!.env.sample
-!.env.template
-data/local/*.sqlite
-data/local/*.sqlite-wal
-data/local/*.sqlite-shm
-data/local/quest_progress.json
-data/local/network_character_bindings.json
-data/local/craft_selection.json
-data/encyclopedia/progress/achievement_progress.json
-data/encyclopedia/progress/guide_progress.json
-data/bootstrap_status.txt
-config/zaap_shortcuts.json
-data/client_index.ini
-data/client_index.json
-data/client_profiles.json
-logs/*.log
-logs/*.old
-logs/*.png
-logs/start_log.txt
-logs/startup_profile.jsonl
-logs/atlas_validation.jsonl
-*.tmp
-*.sqlite-wal
-*.sqlite-shm
-
-# Diagnostics et profils locaux
-*.dmp
-*.dump
-*.prof
-*.pstats
-.coverage
-coverage.xml
-htmlcov/
-
-# Données massives régénérables
-# Doduda CDN metadata created in its working directory, even with --output elsewhere.
-/manifest.json
-data/exports/
-data/raw/
-data/cache/
-# Public Craft seed rebuilt from the pinned Quest/Craft inputs during validation.
-/data/bootstrap/craft_seed.sqlite
-data/reports/
-data/archive/
-
-# Artefacts / audits / archives
-artifacts/
-*.zip
-*.tar
-*.tar.gz
-
-# Backups générés
-*.bak
-*.bak_v4
-*.before_*
-*.before*
-*_backup_*/
-
-# Rapports Encyclopédie régénérables
-data/encyclopedia/quests/enrichment_report.json
-data/encyclopedia/quests/orphan_images_report.json
-
-# Ancien dépôt Git temporaire
-.git_old_*/
-
-# Dépendances / caches Codex
-.codex_deps/
-.pytest_cache/
-.cache/
+.ruff_cache/
+.mypy_cache/
 build/
 dist/
-
-# Graphify — carte locale régénérable
-# Ne pas versionner le graphe généré : il est construit à la demande localement ou en artefact CI.
 graphify-out/
-
-# Atlas Doctor — diagnostics temporaires reconstruisibles
-.ai/runtime/
-
-# Dérivé local du fond DOFUS Unity : jamais publier sans droits.
-/app/assets/themes/dofus_unity/background_selection_clean.png
+*.zip
+*.log
+*.json.lock
+*.tmp
+*.corrupt.*
+/config/
+/logs/
+/data/client_*.json
+/data/client_index.ini
+/data/local/network_character_bindings.json

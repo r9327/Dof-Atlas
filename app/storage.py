@@ -1,87 +1,77 @@
 from __future__ import annotations
 
-from collections import OrderedDict
-from copy import deepcopy
 import difflib
 import inspect
 import os
 import re
-import subprocess
+from copy import deepcopy
 from pathlib import Path
 from threading import local
 from typing import Any, Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QCloseEvent, QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
-    QApplication,
     QAbstractItemView,
-    QCheckBox,
-    QDialog,
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
-    QLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMainWindow,
     QMenu,
-    QMessageBox,
-    QScrollArea,
+    QPushButton,
     QSizePolicy,
-    QSplashScreen,
-    QSpinBox,
-    QStackedWidget,
-    QSystemTrayIcon,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from app.constants import (
-    BOOTSTRAP_STATUS_FILE,
     KEY_DEBUG_MODE,
-    KEY_SCRIPT_SPEED,
-    KEY_SESSION_ORDER,
-    KEY_STOP_SCRIPT_HOTKEY,
-    KEY_SWITCH_CHARACTER,
-    KEY_SWITCH_CLICK,
-    KEY_SWITCH_DOUBLE_CLICK,
-    KEY_SWITCH_MOVEMENT,
-    KEY_TOPMOST,
     KEY_TRAVEL_TEXT,
     KEY_ZAAP_CLICK_LOCKED,
     KEY_ZAAP_CLICK_POSITION,
     LOGGER,
     PROFILE_FILE,
-    ROOT_DIR,
-    ROUTES_DIR,
-    ZAAPS_FILE,
     ZAAP_CLICK_POSITION_DEFAULT,
     ZAAP_CLICK_X,
     ZAAP_CLICK_Y,
     ZAAP_FAVORITES_KEY,
     ZAAP_SHORTCUTS_FILE,
+    ZAAPS_FILE,
 )
-from app.core.item_identity import item_id
-from app.core.item_artwork import item_artwork_path
-from app.core.file_stamp import mtime_ctime_size_stamp
-from app.core.profile_settings import default_profiles, profile_bool, parse_zaap_click_position
 from app.core.json_store import read_json_resilient, write_json_atomic
-from app.core.zaap_shortcuts import parse_unit_ratio, update_zaap_shortcuts_field, zaap_ratios_from_payload
-from app.core.map_coordinates import explicit_coordinate_query, declared_zaap_coordinates
-from app.core.text import clean_auto_group_name, normalize_key, strip_accents
+from app.core.map_coordinates import (
+    declared_zaap_coordinates,
+    explicit_coordinate_query,
+)
+from app.core.profile_settings import (
+    default_profiles,
+    parse_zaap_click_position,
+    profile_bool,
+)
+from app.core.text import normalize_key, strip_accents
+from app.core.zaap_shortcuts import parse_unit_ratio as parse_unit_ratio
+from app.core.zaap_shortcuts import (
+    update_zaap_shortcuts_field,
+    zaap_ratios_from_payload,
+)
 from app.services.profile_settings_service import ProfileSettingsService
 from app.ui.components import AtlasButton
+from app.windows.clicks import current_cursor_pos
 from app.windows.unity_windows import enable_dpi_awareness
-
-try:
-    from app import local_data_cache
-except Exception:
-    local_data_cache = None
-
 
 _PROFILE_READ_STATE = local()
 
@@ -111,56 +101,6 @@ def zaap_favorite_name(row: dict[str, Any]) -> str:
 def short_label(value: Any, limit: int = 10) -> str:
     text = str(value or "")
     return text if len(text) <= limit else text[: max(1, limit - 1)].rstrip() + "."
-
-
-def tile_label(value: Any, limit: int = 18) -> str:
-    text = re.sub(r"\s+", " ", str(value or "")).strip()
-    if len(text) <= 10:
-        return text
-    if len(text) <= limit:
-        words = text.split(" ")
-        if len(words) > 1:
-            middle = max(1, len(words) // 2)
-            return " ".join(words[:middle]) + "\n" + " ".join(words[middle:])
-        return text
-    words = text.split(" ")
-    if len(words) > 1:
-        first = []
-        second = []
-        for word in words:
-            target = first if sum(len(part) for part in first) + len(first) + len(word) <= limit // 2 + 3 else second
-            target.append(word)
-        if first and second:
-            return " ".join(first) + "\n" + " ".join(second)
-    half = max(1, len(text) // 2)
-    return text[:half].rstrip() + "\n" + text[half:].lstrip()
-
-
-def canonical_job_name(value: Any) -> str:
-    key = normalize_key(value)
-    aliases = {
-        "pecheur": "Pecheur",
-        "bucheron": "Bucheron",
-        "alchimiste": "Alchimiste",
-        "chasseur": "Chasseur",
-        "paysan": "Paysan",
-        "mineur": "Mineur",
-    }
-    return aliases.get(key, str(value or ""))
-
-
-def route_path_for(job_name: str, item_name: str, step: int = 1) -> Path:
-    return ROUTES_DIR / normalize_key(job_name) / f"{normalize_key(item_name or 'ressource')}_{step}.png"
-
-
-def existing_route_path(job_name: str, item_name: str, step: int = 1) -> Path | None:
-    path = route_path_for(job_name, item_name, step)
-    if path.exists():
-        return path
-    legacy = ROUTES_DIR / normalize_key(job_name) / f"{normalize_key(item_name)}.png"
-    if step == 1 and legacy.exists():
-        return legacy
-    return None
 
 
 def key_sequence_to_hotkey(key: int, modifiers: Qt.KeyboardModifiers | None = None) -> str:
@@ -607,33 +547,8 @@ def write_text_atomic(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
-def read_bootstrap_status() -> str:
-    try:
-        text = BOOTSTRAP_STATUS_FILE.read_text(encoding="utf-8").strip()
-    except Exception:
-        return "Verification des prerequis..."
-    return text or "Verification des prerequis..."
-
-
 def format_zaap_click_position(position: tuple[int, int]) -> str:
     return f"{int(position[0])},{int(position[1])}"
-
-
-def parse_size_pair(value: Any, default: tuple[int, int], minimum: tuple[int, int] = (320, 240)) -> tuple[int, int]:
-    text = str(value or "").strip()
-    match = re.search(r"(\d+)\s*[,;:xX ]\s*(\d+)", text)
-    if not match:
-        return default
-    try:
-        width = max(int(minimum[0]), int(match.group(1)))
-        height = max(int(minimum[1]), int(match.group(2)))
-        return (width, height)
-    except ValueError:
-        return default
-
-
-def format_size_pair(size: tuple[int, int]) -> str:
-    return f"{int(size[0])},{int(size[1])}"
 
 
 def read_profile_payload() -> dict[str, Any]:
@@ -778,14 +693,11 @@ def calibrate_zaap_button_from_mouse() -> dict[str, Any]:
         raise RuntimeError("Calibration disponible seulement sous Windows.")
     enable_dpi_awareness()
     try:
-        import pyautogui
         import win32gui
-    except Exception as exc:
-        raise RuntimeError("pyautogui ou pywin32 est introuvable.") from exc
+    except ImportError as exc:
+        raise RuntimeError("pywin32 est introuvable.") from exc
 
-    mouse = pyautogui.position()
-    mouse_x = int(mouse.x)
-    mouse_y = int(mouse.y)
+    mouse_x, mouse_y = current_cursor_pos()
     window = dofus_window_from_point(mouse_x, mouse_y)
     if window is None:
         raise RuntimeError("Aucune fenetre Dofus detectee sous la souris.")
@@ -834,92 +746,6 @@ def load_zaap_index(path: Path = ZAAPS_FILE) -> list[dict[str, Any]]:
         zaaps.append(item)
         seen.add(key)
     return sorted(zaaps, key=lambda entry: normalize_key(entry.get("label")))
-
-
-def local_image_path(item: dict[str, Any]) -> Path | None:
-    """Shared Craft artwork lookup, also used by export and preview."""
-    return item_artwork_path(item)
-
-
-def display_path(path: Path | None) -> str:
-    if path is None:
-        return ""
-    try:
-        return str(path.relative_to(ROOT_DIR))
-    except ValueError:
-        return str(path)
-
-
-def hidden_process_options() -> dict[str, Any]:
-    options: dict[str, Any] = {
-        "cwd": str(ROOT_DIR),
-        "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-    }
-    if os.name == "nt":
-        options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = 0
-        options["startupinfo"] = startup
-    return options
-
-
-class IconCache:
-    def __init__(self, size: int = 32, max_items: int = 1200):
-        self.size = size
-        self.max_items = max_items
-        self.cache: OrderedDict[str, QIcon] = OrderedDict()
-        self._stamps: dict[str, tuple[int, int, int]] = {}
-
-    @property
-    def order(self) -> list[str]:
-        """Compatibility view of the cache's oldest-to-newest keys."""
-        return list(self.cache)
-
-    def icon_for_item(self, item: dict[str, Any], fallback: QIcon | None = None) -> QIcon:
-        path = local_image_path(item)
-        if path is None:
-            return fallback or QIcon()
-        key = str(path)
-        stamp = mtime_ctime_size_stamp(path)
-        if stamp is None:
-            self.cache.pop(key, None)
-            self._stamps.pop(key, None)
-            return fallback or QIcon()
-        if key in self.cache:
-            if self._stamps.get(key) == stamp:
-                self.cache.move_to_end(key)
-                return QIcon(self.cache[key])
-            self.cache.pop(key, None)
-            self._stamps.pop(key, None)
-
-        # One Qt-thread thumbnail decoder/cache serves Craft, Guides and the
-        # Encyclopedia. The small local QIcon cache keeps item list scrolling
-        # cheap without maintaining a second image decoding implementation.
-        from app.modules.encyclopedia.services.image_service import (
-            ENCYCLOPEDIA_IMAGE_SERVICE,
-        )
-
-        pixmap = ENCYCLOPEDIA_IMAGE_SERVICE.load_scaled(
-            path, QSize(self.size, self.size),
-        )
-        if pixmap.isNull():
-            return fallback or QIcon()
-        icon = QIcon(pixmap)
-        if mtime_ctime_size_stamp(path) != stamp:
-            return icon
-        self.cache[key] = QIcon(icon)
-        self._stamps[key] = stamp
-        while self.cache and len(self.cache) > max(0, self.max_items):
-            old, _ = self.cache.popitem(last=False)
-            self._stamps.pop(old, None)
-        return icon
-
-    def clear(self) -> None:
-        self.cache.clear()
-        self._stamps.clear()
 
 
 def lock_icon(locked: bool) -> QIcon:

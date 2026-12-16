@@ -1,37 +1,8 @@
-# Dofus Atlas runtime lock — Windows x64 / CPython 3.13.
-# Every runtime package, including transitive dependencies, is pinned and
-# authenticated with the SHA-256 of the exact PyPI artifact used on Windows.
-# Install with: python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
-
-PySide6==6.12.0 \
-    --hash=sha256:31a8d2893f2f28ab483b1534dde0438f27af6e234593de30425cb4729052d8f8
-PySide6_Addons==6.12.0 \
-    --hash=sha256:98d8d62010da6605344cee83e5c96fb846170a1f2d924523f10f5d92078b02b0
 PySide6_Essentials==6.12.0 \
     --hash=sha256:c9a95102aa23c1f86516a30d5a9be37552d324eee7e567eb7508973f1218cb42
-PySide6_WebEngine==6.12.0.140 \
-    --hash=sha256:f9b61b1d457a591ee590a6b80515f25a3e61e2576a2a0a70566380f9d9de4ab0
-PySide6_Pdf==6.12.0.140 \
-    --hash=sha256:4971ba1a0ca15e7c29cfd808e9600aeb46b2305dad01456eb09fa3197166268e
+
 shiboken6==6.12.0 \
     --hash=sha256:a1906cb8116869178c64b6bab52623bbc8b4ceed7b30bfc3c9aa0f6e67f6438e
-Pillow==13.0.0 \
-    --hash=sha256:9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42
+
 pywin32==312; platform_system == "Windows" \
     --hash=sha256:c53e878d15a1c44788082bfe712a905433473aa38f86375b7cf8b45e3acbaaf9
-pyautogui==0.9.54; platform_system == "Windows" \
-    --hash=sha256:dd1d29e8fd118941cb193f74df57e5c6ff8e9253b99c7b04f39cfc69f3ae04b2
-pymsgbox==2.0.1; platform_system == "Windows" \
-    --hash=sha256:5de8ec19bca2ca7e6c09d39c817c83f17c75cee80275235f43a9931db699f73b
-pytweening==1.2.0; platform_system == "Windows" \
-    --hash=sha256:243318b7736698066c5f362ec5c2b6434ecf4297c3c8e7caa8abfe6af4cac71b
-pyscreeze==1.0.1; platform_system == "Windows" \
-    --hash=sha256:cf1662710f1b46aa5ff229ee23f367da9e20af4a78e6e365bee973cad0ead4be
-pygetwindow==0.0.9; platform_system == "Windows" \
-    --hash=sha256:17894355e7d2b305cd832d717708384017c1698a90ce24f6f7fbf0242dd0a688
-mouseinfo==0.1.3; platform_system == "Windows" \
-    --hash=sha256:2c62fb8885062b8e520a3cce0a297c657adcc08c60952eb05bc8256ef6f7f6e7
-pyrect==0.2.0; platform_system == "Windows" \
-    --hash=sha256:f65155f6df9b929b67caffbd57c0947c5ae5449d3b580d178074bffb47a09b78
-pyperclip==1.11.0; platform_system == "Windows" \
-    --hash=sha256:299403e9ff44581cb9ba2ffeed69c7aa96a008622ad0c46cb575ca75b5b84273

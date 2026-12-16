@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.core.json_store import read_json_resilient, write_json_atomic
-from local_dofus_data import utils
+from app.core import json_store
 
 
 class JsonStoreTests(unittest.TestCase):
@@ -56,12 +56,6 @@ class JsonStoreTests(unittest.TestCase):
                 self.assertEqual(len(backups), 2)
                 self.assertTrue(all(p.read_text(encoding="utf-8") == invalid for p in backups))
 
-    def test_legacy_numeric_import_keeps_decimal_strings_and_rejects_infinity(self) -> None:
-        self.assertEqual(utils.safe_int("4.9"), 4)
-        for raw in (float("inf"), -float("inf"), "inf", "1e9999"):
-            with self.subTest(raw=raw):
-                self.assertEqual(utils.safe_int(raw, 7), 7)
-
     def test_atomic_writer_round_trips_unicode(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "settings.json"
@@ -72,7 +66,7 @@ class JsonStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "settings.json"
             operations: list[str] = []
-            real_replace = utils.os.replace
+            real_replace = json_store.os.replace
 
             def replace(source, target) -> None:
                 operations.append("replace")
@@ -80,21 +74,21 @@ class JsonStoreTests(unittest.TestCase):
 
             with (
                 patch.object(
-                    utils,
+                    json_store,
                     "_flush_and_sync",
                     side_effect=lambda handle: (
                         handle.flush(),
                         operations.append("file_fsync"),
                     ),
                 ),
-                patch.object(utils.os, "replace", side_effect=replace),
+                patch.object(json_store.os, "replace", side_effect=replace),
                 patch.object(
-                    utils,
+                    json_store,
                     "_sync_parent_directory",
                     side_effect=lambda _directory: operations.append("directory_fsync"),
                 ),
             ):
-                utils.save_json_atomic(path, {"revision": 1})
+                write_json_atomic(path, {"revision": 1})
 
             self.assertEqual(operations, ["file_fsync", "replace", "directory_fsync"])
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"revision": 1})
@@ -104,9 +98,9 @@ class JsonStoreTests(unittest.TestCase):
             path = Path(tmp) / "settings.json"
             path.write_text('{"revision": 1}', encoding="utf-8")
 
-            with patch.object(utils, "_flush_and_sync", side_effect=OSError("fsync failed")):
+            with patch.object(json_store, "_flush_and_sync", side_effect=OSError("fsync failed")):
                 with self.assertRaisesRegex(OSError, "fsync failed"):
-                    utils.save_json_atomic(path, {"revision": 2})
+                    write_json_atomic(path, {"revision": 2})
 
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"revision": 1})
             self.assertEqual(list(Path(tmp).glob("*.tmp")), [])
@@ -116,9 +110,9 @@ class JsonStoreTests(unittest.TestCase):
             path = Path(tmp) / "settings.json"
             path.write_text('{"revision": 1}', encoding="utf-8")
 
-            with patch.object(utils.os, "replace", side_effect=OSError("replace failed")):
+            with patch.object(json_store.os, "replace", side_effect=OSError("replace failed")):
                 with self.assertRaisesRegex(OSError, "replace failed"):
-                    utils.save_json_atomic(path, {"revision": 2})
+                    write_json_atomic(path, {"revision": 2})
 
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"revision": 1})
             self.assertEqual(list(Path(tmp).glob("*.tmp")), [])
@@ -129,12 +123,12 @@ class JsonStoreTests(unittest.TestCase):
             path.write_text('{"revision": 1}', encoding="utf-8")
 
             with patch.object(
-                utils,
+                json_store,
                 "_sync_parent_directory",
                 side_effect=OSError("directory fsync failed"),
             ):
                 with self.assertRaisesRegex(OSError, "directory fsync failed"):
-                    utils.save_json_atomic(path, {"revision": 2})
+                    write_json_atomic(path, {"revision": 2})
 
             self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"revision": 2})
 

@@ -12,7 +12,6 @@ from app.constants import (
     KEY_DEBUG_MODE,
     KEY_DOUBLE_CLICK_HOTKEY,
     KEY_PRIMARY_WINDOW,
-    KEY_SCRIPT_SPEED,
     KEY_SESSION_ORDER,
     KEY_STOP_SCRIPT_HOTKEY,
     KEY_NEXT_CHARACTER_HOTKEY,
@@ -28,22 +27,19 @@ from app.constants import (
 )
 from app.core.file_stamp import resolved_mtime_size_stamp
 from app.core.character_identity import iter_verified_character_bindings
-from app.quest_catalog import is_generic_dofus_client_name
 from app.services.profile_settings_service import ProfileSettingsService
+from app.core.profile_settings import default_profiles, profile_bool
+from app.core.text import clean_auto_group_name, normalize_key
 from app.storage import (
-    clean_auto_group_name,
-    default_profiles,
     format_zaap_ratio,
     invoke_compatible_callback,
-    normalize_key,
-    profile_bool,
     read_json,
     read_zaap_button_ratios,
     read_zaap_click_position,
     write_json,
     write_text_atomic,
 )
-from app.windows_embed import EVENT_SYSTEM_FOREGROUND, scan_unity_sessions
+from app.windows_embed import scan_unity_sessions
 from app.validation_log import record_validation
 from .common import (
     RELEASE_RETRY_DELAYS_MS,
@@ -52,6 +48,7 @@ from .common import (
     client_slot_hotkey_key,
     dofus_class_key_from_window_name,
     empty_session_slot,
+    is_generic_dofus_client_name,
     session_hwnd,
     session_is_detected,
     session_is_empty,
@@ -238,8 +235,6 @@ class CharacterSessionsMixin:
                 "Organizer événement fenêtre invalide : sélection inchangée."
             )
             return
-        if event_id == EVENT_SYSTEM_FOREGROUND and callable(self.active_session_callback):
-            self.active_session_callback(hwnd)
         self.window_event_refresh_timer.start()
 
     def session_identity_signature(self) -> tuple[tuple[int, str, int, int], ...]:

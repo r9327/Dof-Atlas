@@ -3,13 +3,12 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import os
 import shutil
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
-
-from local_dofus_data.utils import save_json_atomic
-
 
 LOGGER = logging.getLogger("dofus_atlas.persistence")
 JsonValidator = Callable[[Any], str | None]
@@ -137,7 +136,7 @@ def _write_json_atomic_unchecked(path: Path, payload: Any) -> None:
 
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    save_json_atomic(target, payload)
+    _save_json_atomic(target, payload)
 
 
 def write_json_atomic(path: Path, payload: Any) -> None:
@@ -161,3 +160,43 @@ def backup_corrupt_json(path: Path) -> Path | None:
     except OSError:
         return None
     return backup
+
+
+def _save_json_atomic(path: str | Path, payload: Any) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name, suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(content)
+            handle.write("\n")
+            _flush_and_sync(handle)
+        os.replace(tmp_name, path)
+        _sync_parent_directory(path.parent)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+
+
+def _flush_and_sync(handle: Any) -> None:
+    """Make temporary-file contents durable before the atomic replacement."""
+
+    handle.flush()
+    os.fsync(handle.fileno())
+
+
+def _sync_parent_directory(directory: Path) -> None:
+    """Persist the replacement metadata where directory fsync is supported."""
+
+    if os.name == "nt":
+        # Python cannot open directory handles with os.open on Windows. The
+        # flushed temporary file and atomic os.replace still provide the
+        # strongest portable contract available through the standard library.
+        return
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    directory_fd = os.open(directory, flags)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)

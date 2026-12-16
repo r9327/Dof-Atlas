@@ -96,18 +96,18 @@ class SingleInstanceTests(unittest.TestCase):
         self.assertEqual(backend.closed, [42])
 
     def test_main_acquires_guard_before_qapplication_and_releases_in_finally(self) -> None:
-        source = (ROOT / "main.py").read_text(encoding="utf-8")
+        source = (ROOT / "launch.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         main_function = next(
             node
             for node in tree.body
-            if isinstance(node, ast.FunctionDef) and node.name == "main"
+            if isinstance(node, ast.FunctionDef) and node.name == "_run"
         )
         segment = ast.get_source_segment(source, main_function) or ""
 
-        self.assertLess(segment.index("guard.acquire()"), segment.index("QApplication(sys.argv)"))
+        self.assertLess(segment.index("instance.acquire()"), segment.index("QApplication([])"))
         self.assertIn("finally:", segment)
-        self.assertIn("guard.release()", segment)
+        self.assertIn("instance.release()", segment)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ ORGANIZER_STYLE_TEMPLATE = r"""
                 border-image: none;
             }
             /* Organizer-only alignment: every visual button state now lives
-               in the same global Unity QSS as Dev UI, Home and Guides. */
+               in the application theme. */
             #organizerPage QPushButton#primaryButton,
             #organizerPage QPushButton#secondaryButton,
             #organizerPage QPushButton#PrimaryActionButton,

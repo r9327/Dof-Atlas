@@ -1,0 +1,45 @@
+name: Organizer Windows
+
+on:
+  push:
+    branches: [main, codex/organizer-standalone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - name: Install runtime and development tools
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          python -m pip install ruff==0.17.6 mypy==1.19.1 pyinstaller==6.16.0
+      - name: Check sources and run tests
+        run: |
+          python -m ruff check --select E9,F63,F7,F82 app launch.py tools tests
+          python -m mypy --follow-imports=silent --ignore-missing-imports -m launch -m app.services.character_bindings -m tools.build_organizer
+          python -m compileall -q app launch.py tools tests
+          $env:ORGANIZER_USER_ROOT = Join-Path $env:RUNNER_TEMP "organizer-tests"
+          python -m unittest discover -s tests -q
+          python launch.py --smoke-test
+      - name: Build and verify the portable executable
+        run: python tools/build_organizer.py
+      - name: Save the portable Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Organizer-Windows-x64
+          path: dist/Organizer
+          if-no-files-found: error

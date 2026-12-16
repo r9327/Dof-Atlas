@@ -1,99 +1,47 @@
-# Dofus Atlas
+# Organizer
 
-Dofus Atlas est une application Windows en Python/PySide6 qui réunit une
-encyclopédie hors ligne, le suivi de progression, des guides et itinéraires,
-des outils de cartographie et des fonctions d’assistance au jeu.
+Organizer est une application Windows pour piloter jusqu’à huit fenêtres DOFUS Unity. Elle conserve l’ordre et les raccourcis des slots, le favori, la sélection radiale, les actions suivant et précédent, les macros et leur vitesse, Miroir avec armement explicite, l’auto-groupe, les trajets et la recherche et les favoris Zaap.
 
-> **État du projet : développement actif.** Les contrats de données, les
-> parcours Windows et la distribution évoluent encore. Une CI verte sur une
-> pull request ne remplace pas la certification du SHA finalement fusionné.
+## Installation et lancement
 
-## Fonctionnalités
-
-- encyclopédie à chargement différé : quêtes, succès, équipements et données locales ;
-- Guide Ultime structuré avec prérequis, navigation et progression persistante ;
-- cartographie, trajets et raccourcis de zaaps ;
-- gestion de personnages, équipements, artisanat et macros ;
-- capture réseau optionnelle avec séparation explicite des privilèges ;
-- Atlas Doctor et Graphify pour planifier, diagnostiquer et valider les changements.
-
-## Prérequis
-
-- Windows x64 ;
-- CPython 3.13 ;
-- les dépendances verrouillées dans `requirements-pyside.txt`.
-
-Installation assistée :
+Prérequis de développement : Windows x64, Python 3.13 et Git LFS pour récupérer les icônes du dépôt.
 
 ```powershell
-scripts\windows\Install_Dofus_Atlas.bat
-```
-
-Installation développeur :
-
-```powershell
+git lfs pull
 py -3.13 -m venv .venv
-.venv\Scripts\python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+.\.venv\Scripts\python.exe launch.py
 ```
 
-Lancez ensuite `DOFUS.bat`. Le lanceur vérifie Python et les dépendances,
-prépare les caches en arrière-plan, puis démarre l’application. Les journaux de
-démarrage sont écrits dans `logs/start_log.txt`.
+La version portable se lance avec `Organizer.exe`. Le jeu doit être ouvert pour détecter les fenêtres et exécuter les actions. Quand une session DOFUS est lancée avec des droits élevés, Windows peut refuser le pilotage depuis une application moins privilégiée.
 
-## Développer sans perdre de temps
+## Données et migration
 
-Le point d’entrée commun aux humains et aux agents IA est
-[`AI_ENTRYPOINT.md`](AI_ENTRYPOINT.md). Le cycle normal reste ciblé :
+Organizer écrit ses profils, favoris et journaux dans `%LOCALAPPDATA%\DofusOrganizer\user`. Au démarrage, il copie les fichiers disponibles depuis `%LOCALAPPDATA%\DofusAtlas\user` lorsque les fichiers de destination sont absents. Pour un checkout Atlas avec des réglages dans `data` et `config`, passer sa racine avec `--import-atlas-user-root CHEMIN`. `--user-root CHEMIN` choisit un autre dossier Organizer.
+
+Les fichiers copiés contiennent le profil et l’ordre des personnages, les raccourcis Zaap, le catalogue Zaap personnalisé et les identités de classe déjà vérifiées. Les fonds personnels nettoyés sont importés lorsqu’ils sont disponibles. Les index JSON et INI sont reconstruits à partir des fenêtres détectées. Les profils source et les journaux de progression du jeu restent dans leur dossier d’origine. Conserver une copie du dossier de données Organizer pour sauvegarder les réglages.
+
+## Architecture
+
+`launch.py` est le point d’entrée. Il monte les cinq modules de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. Le catalogue Zaap d’origine est fourni comme données locales. L’application fonctionne sans service réseau annexe.
+
+## Build, tests et déploiement
 
 ```powershell
-py -3.13 -X utf8 -m tools.atlas_doctor agent plan <chemins> --base-ref HEAD --json
-# modification bornée
-py -3.13 -X utf8 -m tools.atlas_doctor agent check <chemins> --base-ref HEAD --run-tests --json
-py -3.13 -X utf8 -m tools.atlas_doctor agent validate <chemins> --base-ref HEAD --json
+.\.venv\Scripts\python.exe -m pip install ruff==0.17.6 mypy==1.19.1 pyinstaller==6.16.0
+$env:QT_QPA_PLATFORM = 'offscreen'
+$env:ORGANIZER_USER_ROOT = Join-Path $env:TEMP ('organizer-tests-' + [guid]::NewGuid())
+.\.venv\Scripts\python.exe -m ruff check --select E9,F63,F7,F82 app launch.py tools tests
+.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+.\.venv\Scripts\python.exe tools\build_organizer.py
 ```
 
-N’exécutez pas FULL à chaque modification. Utilisez les tests ciblés et FAST
-pendant le développement ; les gates larges et la certification exacte-SHA
-restent réservées aux étapes prévues par [`PHASE_CERTIFICATION.md`](PHASE_CERTIFICATION.md).
+La compilation produit `dist\Organizer` et vérifie le démarrage de l’exécutable. Distribuer le dossier complet, y compris `_internal`. Pour une mise à jour, fermer Organizer puis remplacer le dossier du programme. Le stockage utilisateur est indépendant du dossier d’installation.
 
-Règles essentielles :
+Le [compte rendu d’extraction](docs/organizer/extraction.md) documente la revue de dépendances et la transition CI.
 
-- ne jamais masquer un échec avec `skip`, `xfail`, ignore ou seuil affaibli ;
-- ne jamais conclure qu’un fichier est mort à partir du graphe seul ;
-- protéger les données utilisateur, notamment `data/local/zaaps.json` ;
-- distinguer `PASS`, `REVIEW`, panne d’environnement et certification finale.
+## Recette Windows et feuille de route
 
-Consultez le [guide de contribution](docs/CONTRIBUTING.md) avant d’ouvrir une PR.
+Valider sur DOFUS Unity la détection et la réorganisation, les raccourcis, le sélecteur radial, l’auto-groupe, les Zaaps, Miroir et l’arrêt d’urgence avec 1, 2, 4, 6 et 8 fenêtres. Inclure les pertes de focus, le changement de favori et les échelles DPI utilisées. Les tests hors écran vérifient les contrats Qt et Win32 simulés. La réception des entrées en jeu et la latence nécessitent cette recette native.
 
-### RTK pour Codex (optionnel)
-
-`tools/install_rtk.ps1` est un utilitaire **manuel** de configuration RTK,
-non requis pour lancer Atlas, Doctor ou la CI et non destiné à une exécution
-automatique par un agent. Pour une configuration limitée au projet, sur Windows :
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/install_rtk.ps1 -Project
-```
-
-Le script installe RTK et, sauf `-SkipRipgrep`, ripgrep via `winget` **uniquement
-si ces commandes manquent**. Une installation requiert `winget` ; si les outils
-sont déjà présents, `winget` n'est pas nécessaire. L'option `-Project`
-configure Codex pour ce projet ; sans elle, `rtk init -g --codex` modifie
-la configuration globale de Codex. À utiliser seulement sur demande explicite,
-sans intégration au démarrage ni à la validation automatique.
-
-## Documentation technique
-
-- [`GRAPHIFY.md`](GRAPHIFY.md) — carte d’architecture et preuves structurelles ;
-- [`DEVELOPMENT_GUARDRAILS.md`](DEVELOPMENT_GUARDRAILS.md) — garde-fous de développement ;
-- [`PERFORMANCE_GUARDRAILS.md`](PERFORMANCE_GUARDRAILS.md) — budgets et règles de performance ;
-- [`ZERO_TRUST_RULES.md`](ZERO_TRUST_RULES.md) — règles de preuve et de sécurité ;
-- [`docs/distribution/SETUP.md`](docs/distribution/SETUP.md) — distribution Windows.
-- [`docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md`](docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md) — audit de 29 projets GitHub, raccordement dans les modules existants, exclusions et validation avant adoption.
-
-## Licence et marques
-
-Aucune licence racine n’est publiée dans ce dépôt à ce jour. La visibilité
-publique du code ne vaut donc pas autorisation générale de réutilisation ou de
-redistribution. Dofus et les marques associées appartiennent à leurs titulaires
-respectifs ; ce dépôt ne se présente pas comme un produit officiel.
+[Lexend amont](https://github.com/google/fonts/tree/e2332cf862ac3145c0ee5f24f04f4c1819b2410b/ofl/lexend) est livré avec sa [licence SIL OFL](app/assets/themes/dofus_unity/fonts/OFL.txt). Aucune licence racine n’est publiée. DOFUS et les marques associées appartiennent à leurs titulaires. Organizer est un projet indépendant.

@@ -6,7 +6,7 @@ from typing import Any
 
 from app.constants import NETWORK_CHARACTER_BINDINGS_FILE
 from app.core.file_stamp import resolved_file_revision as _file_stamp
-from app.network.character_resolver import merge_verified_binding_classes
+from app.services.character_bindings import merge_verified_binding_classes
 from app.pages import organizer_page as _organizer_page
 from app.pages.organizer.common import client_class_candidates
 
