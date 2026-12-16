@@ -128,6 +128,57 @@ class ExhaustiveGuideBenchmarkTests(unittest.TestCase):
         self.assertEqual(result["playable_passed"], 1)
         self.assertEqual(result["pending_preview_passed"], 1)
 
+    def test_logical_io_summary_uses_only_clean_playable_samples(self):
+        common = {"cycle": 1, "status": "PASS", "open_ms": 100}
+        outlier = {"read_bytes": 1000000, "write_bytes": 1000000}
+        summary = summarize_samples([
+            {**common, "guide_id": "a",
+             "open_io": {"read_bytes": 0, "write_bytes": 100},
+             "home_io": {"read_bytes": 9, "write_bytes": 0}},
+            {**common, "guide_id": "b",
+             "open_io": {"read_bytes": 120, "write_bytes": None}, "home_io": None},
+            {**common, "guide_id": "c",
+             "open_io": {"read_bytes": True, "write_bytes": 40},
+             "home_io": {"read_bytes": -1, "write_bytes": "10"}},
+            {**common, "guide_id": "profiled", "profiled": True,
+             "open_io": outlier, "home_io": outlier},
+            {**common, "guide_id": "preview", "coverage_kind": "pending_preview",
+             "open_io": outlier, "home_io": outlier},
+            {**common, "guide_id": "failure", "status": "FAIL",
+             "open_io": outlier, "home_io": outlier},
+        ])
+        evidence = summary["parent_logical_io"]
+        self.assertEqual(evidence["scope"], "SUCCESSFUL_UNPROFILED_PLAYABLE")
+        self.assertEqual(evidence["unit"], "bytes")
+        self.assertEqual(evidence["open"]["read_bytes"], {
+            "status": "INCOMPLETE", "sample_count": 2, "planned_samples": 3,
+            "observed_total_bytes": 120, "p50_bytes": 0, "p95_bytes": 120,
+            "p99_bytes": 120, "max_bytes": 120,
+        })
+        self.assertEqual(evidence["open"]["write_bytes"]["observed_total_bytes"], 140)
+        self.assertEqual(evidence["return_home"]["read_bytes"]["observed_total_bytes"], 9)
+        self.assertEqual(evidence["return_home"]["write_bytes"]["sample_count"], 1)
+        self.assertEqual(evidence["return_home"]["write_bytes"]["observed_total_bytes"], 0)
+
+    def test_logical_io_summary_distinguishes_missing_not_run_and_observed_zero(self):
+        common = {"guide_id": "a", "cycle": 1, "status": "PASS", "open_ms": 100}
+        for rows, expected_status, expected_count, expected_total in (
+            ([], "NOT_RUN", 0, None),
+            ([common], "UNAVAILABLE", 0, None),
+            ([{**common, "open_io": {"read_bytes": 0, "write_bytes": 0},
+               "home_io": {"read_bytes": 0, "write_bytes": 0}}], "OBSERVED", 1, 0),
+        ):
+            with self.subTest(status=expected_status):
+                evidence = summarize_samples(rows)["parent_logical_io"]
+                for phase in ("open", "return_home"):
+                    for counter in ("read_bytes", "write_bytes"):
+                        metric = evidence[phase][counter]
+                        self.assertEqual(metric["status"], expected_status)
+                        self.assertEqual(metric["planned_samples"], len(rows))
+                        self.assertEqual(metric["sample_count"], expected_count)
+                        self.assertEqual(metric["observed_total_bytes"], expected_total)
+                        self.assertEqual(metric["p99_bytes"], expected_total)
+
     def test_metadata_only_ganymede_does_not_count_as_runnable(self):
         rows = ganymede_inventory({"dofus_argente"}, set())
         from app.modules.encyclopedia.views.guide_library_sources import load_ganymede_listings

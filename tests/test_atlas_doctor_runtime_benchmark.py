@@ -127,6 +127,93 @@ class AtlasDoctorRuntimeBenchmarkTests(unittest.TestCase):
             },
         }
 
+    def test_idle_cpu_measures_actual_wall_time_and_machine_denominator(self):
+        from tools.atlas_doctor_lib import runtime_benchmark as doctor
+
+        app = object()
+        with (patch.object(doctor.time, "perf_counter", side_effect=[10.0, 11.25]),
+              patch.object(doctor.time, "process_time", side_effect=[2.0, 2.125]),
+              patch.object(doctor, "_pump_events") as pump):
+            result = doctor._measure_idle_cpu(app, 1.0, logical_cpu_count=8)
+        pump.assert_called_once_with(app, 1.0)
+        self.assertEqual(result["idle_cpu_sample_seconds"], 1.0)
+        self.assertEqual(result["idle_cpu_observed_seconds"], 1.25)
+        self.assertEqual(result["idle_cpu_process_seconds"], 0.125)
+        self.assertEqual(result["idle_cpu_percent_one_core"], 10.0)
+        self.assertEqual(result["idle_parent_cpu_machine_capacity_percent"], 1.25)
+
+    def test_idle_cpu_distinguishes_zero_from_unavailable(self):
+        from tools.atlas_doctor_lib import runtime_benchmark as doctor
+
+        for count, wall, cpu, expected_core, expected_capacity in (
+            (8, 1.0, 0.0, 0.0, 0.0),
+            (None, 1.0, 0.25, 25.0, None),
+            (0, 1.0, 0.25, 25.0, None),
+            (True, 1.0, 0.25, 25.0, None),
+            (8, 0.0, 0.25, None, None),
+        ):
+            with self.subTest(count=count, wall=wall, cpu=cpu):
+                with (patch.object(doctor.time, "perf_counter", side_effect=[0.0, wall]),
+                      patch.object(doctor.time, "process_time", side_effect=[0.0, cpu]),
+                      patch.object(doctor, "_pump_events")):
+                    result = doctor._measure_idle_cpu(object(), 1.0, logical_cpu_count=count)
+                self.assertEqual(result["idle_cpu_percent_one_core"], expected_core)
+                self.assertEqual(result["idle_parent_cpu_machine_capacity_percent"], expected_capacity)
+
+    def test_cpu_capacity_aggregation_rejects_mixed_or_invalid_denominators(self):
+        metric = "idle_parent_cpu_machine_capacity_percent"
+        first = self.sample(head="new", startup_ms=100, rss_mb=95)
+        second = self.sample(head="new", startup_ms=100, rss_mb=95)
+        first["environment"]["logical_cpu_count"] = 8
+        first["metrics"][metric] = 0.125
+        second["metrics"][metric] = 0.25
+        for count in (None, 4, 0, True, 8.0, "8"):
+            with self.subTest(count=count):
+                second["environment"]["logical_cpu_count"] = count
+                with self.assertRaisesRegex(ValueError, "logical_cpu_count"):
+                    aggregate_samples([first, second])
+        second["environment"]["logical_cpu_count"] = 8
+        report = aggregate_samples([first, second])
+        distribution = report["distributions"][metric]
+        self.assertEqual(distribution["unit"], "% machine capacity (parent)")
+        self.assertEqual(distribution["sample_count"], 2)
+        self.assertEqual(distribution["p50"], 0.125)
+        self.assertEqual(distribution["p95"], 0.25)
+        self.assertEqual(distribution["p99_quality"], "DESCRIPTIVE_ONLY")
+        first["environment"].pop("logical_cpu_count")
+        with self.assertRaisesRegex(ValueError, "denominator"):
+            aggregate_samples([first])
+
+    def test_cpu_capacity_comparison_preserves_legacy_shared_costs(self):
+        metric = "idle_parent_cpu_machine_capacity_percent"
+        new = self.sample(head="new", startup_ms=100, rss_mb=95)
+        old = self.sample(head="old", startup_ms=100, rss_mb=95)
+        new["environment"]["logical_cpu_count"] = 8
+        new["metrics"][metric] = 0.125
+        current = aggregate_samples([new])
+        legacy = aggregate_samples([old])
+        # An imported older report without a denominator cannot support this
+        # comparison even if it happens to contain a capacity field.
+        legacy["medians"][metric] = 0.25
+        comparison = compare_to_baseline(current, legacy)
+        metrics = {row["metric"] for row in comparison["metrics"]}
+        self.assertIn("startup_stabilized_ms", metrics)
+        self.assertNotIn(metric, metrics)
+        old["environment"]["logical_cpu_count"] = 8
+        old["metrics"][metric] = 0.25
+        baseline = aggregate_samples([old])
+        comparison = compare_to_baseline(current, baseline)
+        self.assertEqual(
+            next(row["delta_percent"] for row in comparison["metrics"] if row["metric"] == metric),
+            -50.0,
+        )
+        for count in (4, True, 0):
+            with self.subTest(count=count):
+                baseline["environment"]["logical_cpu_count"] = count
+                comparison = compare_to_baseline(current, baseline)
+                self.assertEqual(comparison["status"], "UNAVAILABLE")
+                self.assertEqual(comparison["environment_mismatches"], ["logical_cpu_count"])
+
     def test_aggregate_samples_uses_medians_and_preserves_compatibility_after(self) -> None:
         benchmark = aggregate_samples(
             [

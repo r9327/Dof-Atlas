@@ -58,6 +58,41 @@ def percentile(values: list[float], percent: float) -> float | None:
     return round(ordered[max(0, math.ceil(percent / 100 * len(ordered)) - 1)], 2)
 
 
+def _logical_io_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize existing parent logical I/O counters, never physical disk bytes."""
+    result: dict[str, Any] = {
+        "scope": "SUCCESSFUL_UNPROFILED_PLAYABLE",
+        "unit": "bytes",
+    }
+    for phase, field in (("open", "open_io"), ("return_home", "home_io")):
+        counters: dict[str, Any] = {}
+        for counter in ("read_bytes", "write_bytes"):
+            observed = [
+                values[counter] for row in rows
+                if isinstance(values := row.get(field), dict)
+                and type(values.get(counter)) is int and values[counter] >= 0
+            ]
+            count = len(observed)
+            planned = len(rows)
+            status = (
+                "NOT_RUN" if not planned else
+                "UNAVAILABLE" if not count else
+                "INCOMPLETE" if count < planned else "OBSERVED"
+            )
+            counters[counter] = {
+                "status": status,
+                "sample_count": count,
+                "planned_samples": planned,
+                "observed_total_bytes": sum(observed) if observed else None,
+                "p50_bytes": percentile(observed, 50),
+                "p95_bytes": percentile(observed, 95),
+                "p99_bytes": percentile(observed, 99),
+                "max_bytes": max(observed) if observed else None,
+            }
+        result[phase] = counters
+    return result
+
+
 def summarize_samples(rows: list[dict[str, Any]]) -> dict[str, Any]:
     completed = [row for row in rows if row["status"] == "PASS"]
     # cProfile/tracemalloc can radically increase execution time; exclude
@@ -79,6 +114,7 @@ def summarize_samples(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "open_p50_ms": percentile(times, 50),
         "open_p95_ms": percentile(times, 95),
         "open_p99_ms": percentile(times, 99),
+        "parent_logical_io": _logical_io_summary(clean),
         "slowest_guides": [
             {"guide_id": row["guide_id"], "cycle": row["cycle"], "open_ms": row["open_ms"]}
             for row in sorted(clean, key=lambda row: row["open_ms"], reverse=True)[:10]

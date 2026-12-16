@@ -363,8 +363,9 @@ Sources vérifiées sur `3c14298f04cd36cb1b00bb87ee3d331b65d94c1b` :
   launcher relèvent du propriétaire distribution (#285 / V4-35).
   Aucun essai natif ou coût utilisateur certifié.
 - **OPTV-038** : consolidation et contrôle des preuves RAM implémentés ;
-  A/B, profil matériel réel, CPU capacité machine, quantiles répétés,
-  disque/I/O, EXE et charge DOFUS restent à établir avant certification.
+  quantiles runtime, normalisation CPU parent et synthèse I/O logiques
+  Guides implémentés. A/B reproductible, profil matériel réel, CPU arbre,
+  disque physique, EXE et charge DOFUS restent à établir avant certification.
 
 ### Inventaire maître et continuité
 
@@ -415,14 +416,42 @@ incomplets.
 Les clés imbriquées représentent les moyennes/maxima de chaque processus,
 pas les observations individuelles de tous ses retours. Le suffixe JSON
 `_mb`/unité historique MB désigne ici des Mio ; `% one core` désigne la
-consommation du parent rapportée à un cœur pendant le repos échantillonné,
-pas la capacité totale machine ni l'arbre. La première peinture offscreen,
+consommation du parent rapportée à un cœur pendant le repos échantillonné.
+Le même échantillon indique maintenant la durée murale réellement observée
+(`idle_cpu_observed_seconds`), le temps CPU parent (`idle_cpu_process_seconds`)
+et le nombre de processeurs logiques déclaré par Python (`logical_cpu_count`).
+`idle_parent_cpu_machine_capacity_percent` divise la consommation du parent
+par ce nombre nominal, sans deuxième mesure. Ce n'est ni le CPU de l'arbre,
+ni une mesure de capacité physique, d'affinité, de quotas ou de charge DOFUS.
+Une valeur inconnue reste nulle ; une série refuse les dénominateurs mixtes
+ou invalides. Une comparaison avec un ancien rapport sans dénominateur
+conserve les coûts historiques communs, mais exclut le nouveau pourcentage.
+La première peinture offscreen,
 la sélection Guide suivie d'un court pump Qt et la disponibilité d'un
 onglet ne sont pas la preuve du premier résultat utile natif. Aucun
-nouveau capteur ni gain runtime ; CPU machine, disque/I/O, EXE, profils
+nouveau capteur ni gain runtime ; CPU arbre, disque physique, EXE, profils
 froid/chaud contrôlés et charge DOFUS restent à mesurer par leurs routes
 canoniques. La comparaison A/B Succès reste limitée aux métriques de
 première ouverture de sémantique inchangée.
+
+### I/O logiques des parcours Guides
+
+Le résumé JSON du banc exhaustif Guides publie `parent_logical_io` à
+partir des compteurs `open_io` et `home_io` déjà collectés : lectures et
+écritures logiques du processus parent, par ouverture et retour Home,
+pompes Qt comprises. Seuls les parcours jouables réussis non profilés
+alimentent ces distributions ; les aperçus, échecs et replays profilés
+restent séparés dans leurs données brutes. Chaque compteur expose
+l'effectif éligible, l'effectif valide, le total **observé** en octets,
+P50/P95/P99/max au rang supérieur et un statut :
+`NOT_RUN` (aucun parcours éligible), `UNAVAILABLE` (aucune mesure valide),
+`INCOMPLETE` (couverture partielle), `OBSERVED` (couverture complète).
+Zéro mesuré est distinct d'une absence ; les petits effectifs ne donnent
+que des quantiles descriptifs. Aucun nouveau capteur ni changement de
+seuil. Ces compteurs ne couvrent ni les workers, ni le débit du disque
+physique (cache, I/O réseau, etc.), ni le volume installé, caches/logs
+au repos, téléchargement ou rollback : ces mesures et leurs budgets
+restent à qualifier avec les propriétaires correspondants.
 
 ### Prochaine action, sans refonte
 
@@ -431,10 +460,13 @@ les budgets ouverts par module/disque/I/O et la recette du vrai EXE ;
 exécuter les contrats ciblés sur le candidat, puis les campagnes et la
 certification requises. V4-02 et V4-03 restent dépendants de V4-01.
 
-**État :** diagnostic mémoire de développement exécuté sur le SHA indiqué ;
-benchmark exhaustif actualisé, deux tests de son calcul exécutés isolément
-avec succès (extraits Python, pas une exécution du module Qt).
-Tests de dépôt, validation du nouveau validateur et campagne exhaustive
-restent NOT_RUN à ce point. Baseline A/B, recette native Windows/DOFUS
-et certification NOT_RUN.
-Aucun gain runtime ni exigence déclarée DONE.
+**État :** diagnostics Windows de développement exécutés sur les SHA
+historiques indiqués ci-dessus. Le [run 49864637590](https://github.com/r9327/Dof-Atlas/actions/runs/49864637590)
+sur `ab1c06179e7cd183d64fdedd25d84fe297e0a9fe` a publié trois échantillons
+runtime et 31 distributions exploitables ; leurs P95/P99 restent descriptifs.
+La comparaison Succès sur runner apparié est directionnelle, pas une
+certification. Le suivi des tests du nouveau candidat et des artefacts
+exact-SHA reste dans la PR #503. La campagne exhaustive Qt Guides,
+la recette native Windows/DOFUS et la certification complète ne sont
+pas attestées par ces diagnostics. Aucun gain runtime ni exigence
+déclarée DONE.
