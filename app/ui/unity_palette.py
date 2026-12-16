@@ -216,7 +216,7 @@ UNITY_ORGANIZER_METRICS_PX = {
     "root_margin_right": 14,
     "root_margin_bottom": 20,
     "panel_gutter": _ORGANIZER_PANEL_GUTTER,
-    # Existing visual constraints in Organizer UI; no Macro/Zaap behavior.
+    # Existing visual constraints in Organizer UI; no macro behavior.
     "control_panel_height": 146,
     "key_badge_width": 52,
     "speed_row_gap": 4,

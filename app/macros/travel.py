@@ -24,6 +24,8 @@ class TravelMacro:
         # Freeze the entire window/character roster at the user's click,
         # before the async worker can be delayed by other macro operations.
         settings_at_dispatch = self.runtime.settings
+        if settings_at_dispatch is None:
+            return False
         dispatch_roster = tuple(
             (client.character_key, client.handle)
             for client in settings_at_dispatch.clients
@@ -53,7 +55,7 @@ class TravelMacro:
             self.runtime.logger.info("Travel ignore: commande invalide.")
             return
         settings = self.runtime.settings
-        if settings_at_dispatch is not None and settings is not settings_at_dispatch:
+        if settings is None or (settings_at_dispatch is not None and settings is not settings_at_dispatch):
             self.runtime._emit_status("Déplacement annulé : profils Organizer modifiés.")
             return
         # A session or mode change during a macro must never redirect input.
@@ -87,9 +89,7 @@ class TravelMacro:
         if not clients:
             self.runtime.logger.info("Travel ignore: aucune fenetre chargee.")
             return
-        # The game accepts individual chat commands, never shell syntax.
         # Freeze HWNDs so an in-place client mutation cannot retarget input.
-        steps = tuple(part.strip() for part in command.split(" ; "))
         target_handles = tuple(client.handle for client in clients)
         if (
             not 1 <= len(target_handles) <= 8
@@ -135,6 +135,8 @@ class TravelMacro:
                     )
                     focus_lost = True
                     return
+                if self.runtime.macro_lock.should_stop() or context_changed():
+                    return
                 try:
                     activated = activate_window(
                         hwnd,
@@ -159,28 +161,25 @@ class TravelMacro:
                     focus_lost = True
                     return
                 last_hwnd = hwnd
-                for step in steps:
-                    if interrupted(hwnd):
-                        return
-                    try:
-                        accepted = send_chat_command(
-                            step,
-                            self.runtime.logger,
-                            submit_twice=True,
-                            chat_open_ms=timings.auto_group_chat_open_ms,
-                            key_step_ms=timings.auto_group_key_step_ms,
-                            paste_settle_ms=timings.auto_group_paste_settle_ms,
-                            should_stop=lambda hwnd=hwnd: interrupted(hwnd),
-                        )
-                    except Exception:
-                        self.runtime.logger.exception(
-                            "Travel interrompu : commande chat impossible.",
-                        )
-                        return
-                    if not accepted or interrupted(hwnd):
-                        # Never broadcast /travel to the remaining characters
-                        # after one uncertain or interrupted chat submission.
-                        return
+                try:
+                    accepted = send_chat_command(
+                        command,
+                        self.runtime.logger,
+                        submit_twice=True,
+                        chat_open_ms=timings.auto_group_chat_open_ms,
+                        key_step_ms=timings.auto_group_key_step_ms,
+                        paste_settle_ms=timings.auto_group_paste_settle_ms,
+                        should_stop=lambda hwnd=hwnd: interrupted(hwnd),
+                    )
+                except Exception:
+                    self.runtime.logger.exception(
+                        "Travel interrompu : commande chat impossible.",
+                    )
+                    return
+                if not accepted or interrupted(hwnd):
+                    # Never broadcast /travel to the remaining characters
+                    # after one uncertain or interrupted chat submission.
+                    return
                 sent += 1
         finally:
             # A physical focus change is user intent: don't bring DOFUS back

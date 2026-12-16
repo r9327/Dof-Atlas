@@ -92,7 +92,6 @@ class OrganizerPage(
         stop_runtime_callback=None,
         launch_auto_group_callback=None,
         launch_travel_callback=None,
-        launch_zaap_callback=None,
         parent: QWidget | None = None,
         sessions_changed_callback=None,
         next_character_callback=None,

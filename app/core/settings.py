@@ -24,33 +24,14 @@ from app.constants import (
     KEY_SWITCH_DOUBLE_CLICK,
     KEY_SWITCH_MOVEMENT,
     KEY_TRAVEL_TEXT,
-    KEY_ZAAP_CLICK_POSITION,
     PROFILE_FILE,
-    ZAAP_CLICK_X,
-    ZAAP_CLICK_Y,
 )
 from app.core.json_store import read_json_resilient
 from app.core.numbers import optional_int
 from app.core.profile_settings import (
     default_profiles,
-    parse_zaap_click_position,
     profile_bool,
-    read_zaap_button_ratios,
 )
-
-
-@dataclass(frozen=True)
-class ZaapTimings:
-    focus_settle_ms: int = 10
-    activate_attempts: int = 5
-    activate_retry_ms: int = 2
-    open_wait_ms: int = 1200
-    click_settle_ms: int = 250
-    submit_settle_ms: int = 70
-    input_click_down_ms: int = 1
-    input_double_gap_ms: int = 5
-    reliable_click_pre_ms: int = 35
-    reliable_click_post_ms: int = 25
 
 
 @dataclass(frozen=True)
@@ -105,10 +86,7 @@ class AtlasSettings:
     debug_enabled: bool
     travel_text: str
     primary_handle: int
-    zaap_click_position: tuple[int, int]
-    zaap_click_ratios: tuple[float, float] | None
     timings: MacroTimings
-    zaap_timings: ZaapTimings
     macro_mode: str = "macro"
     next_character_hotkey: str = ""
     previous_character_hotkey: str = ""
@@ -362,14 +340,6 @@ def load_settings() -> AtlasSettings:
                 if 0 < candidate <= (2**64 - 1):
                     primary_handle = candidate
 
-    zaap_position = parse_zaap_click_position(
-        profile.get(KEY_ZAAP_CLICK_POSITION),
-        (
-            int_value(global_hotkeys.get("zaap_click_x"), ZAAP_CLICK_X),
-            int_value(global_hotkeys.get("zaap_click_y"), ZAAP_CLICK_Y),
-        ),
-    )
-
     return AtlasSettings(
         clients=tuple(clients),
         switch_character_enabled=profile_bool(profile, KEY_SWITCH_CHARACTER, True)
@@ -395,10 +365,7 @@ def load_settings() -> AtlasSettings:
         or bool_value(global_hotkeys.get("debug_enabled"), False),
         travel_text="",
         primary_handle=primary_handle,
-        zaap_click_position=zaap_position,
-        zaap_click_ratios=read_zaap_button_ratios(),
         timings=timings_for_speed(speed),
-        zaap_timings=ZaapTimings(),
         macro_mode="mirror" if profile.get(KEY_ORGANIZER_MACRO_MODE) == "mirror" else "macro",
         next_character_hotkey=str(
             global_hotkeys.get("next_character_hotkey") or profile.get(KEY_NEXT_CHARACTER_HOTKEY, "")
@@ -412,8 +379,3 @@ def load_settings() -> AtlasSettings:
         radial_hotkey=str(profile.get(KEY_RADIAL_HOTKEY) or "").strip().upper(),
         radial_enabled=profile_bool(profile, KEY_RADIAL_ENABLED, True),
     )
-
-
-def assert_zaap_timings_unchanged(settings: AtlasSettings | None = None) -> bool:
-    timings = (settings or load_settings()).zaap_timings
-    return timings == ZaapTimings()

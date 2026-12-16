@@ -25,11 +25,11 @@ Maintenez le raccourci du camembert (F2 si vous l’avez configuré), pointez le
 
 Organizer écrit ses profils, favoris et journaux dans `%LOCALAPPDATA%\DofusOrganizer\user`. Au démarrage, il copie les fichiers disponibles depuis `%LOCALAPPDATA%\DofusAtlas\user` lorsque les fichiers de destination sont absents. Pour un checkout Atlas avec des réglages dans `data` et `config`, passer sa racine avec `--import-atlas-user-root CHEMIN`. `--user-root CHEMIN` choisit un autre dossier Organizer.
 
-Les fichiers copiés contiennent le profil et l’ordre des personnages, les raccourcis Zaap, le catalogue Zaap personnalisé et les identités de classe déjà vérifiées. Les fonds personnels nettoyés sont importés lorsqu’ils sont disponibles. Les index JSON et INI sont reconstruits à partir des fenêtres détectées. Les profils source et les journaux de progression du jeu restent dans leur dossier d’origine. Conserver une copie du dossier de données Organizer pour sauvegarder les réglages.
+Les fichiers copiés contiennent le profil et l’ordre des personnages, les identités de classe déjà vérifiées. Les fonds personnels nettoyés sont importés lorsqu’ils sont disponibles. Les index JSON et INI sont reconstruits à partir des fenêtres détectées. Les profils source et les journaux de progression du jeu restent dans leur dossier d’origine. Conserver une copie du dossier de données Organizer pour sauvegarder les réglages.
 
 ## Architecture
 
-`launch.py` est le point d’entrée. Il monte les quatre panneaux de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. Le panneau Zaap et son ancien widget Qt ne sont plus présents. Le moteur et les contrats de données historiques restent provisoirement isolés pour leur retrait séparé. L’application fonctionne sans service réseau annexe.
+`launch.py` est le point d’entrée. Il monte les quatre panneaux de l’interface dans une fenêtre Qt et charge le moteur Win32 à l’arrivée des sessions. `app/pages/organizer` contient les interactions, `app/core` et `app/services` les réglages et la persistance, `app/input`, `app/macros` et `app/windows` les actions et leur cycle de vie. La fonction Zaap, son catalogue, sa calibration et son moteur ont été retirés. Trajet accepte uniquement une commande `/travel x,y` explicite. Les fichiers Zaap existants des utilisateurs ne sont ni importés ni supprimés. L’application fonctionne sans service réseau annexe.
 
 ## Build, tests et déploiement
 

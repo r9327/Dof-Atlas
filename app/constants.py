@@ -16,16 +16,10 @@ LOGO_PATH = DATA_DIR / "images" / "misc" / "dofus_atlas_logo.png"
 ICON_PATH = DATA_DIR / "images" / "misc" / "dofus_atlas.ico"
 # Canonical product artwork for the taskbar and dialogs.
 APP_ICON_PATH = LOGO_PATH
-ZAAP_SHORTCUTS_FILE = CONFIG_DIR / "zaap_shortcuts.json"
-ZAAP_FAVORITES_KEY = "zaap_favorites"
-ZAAP_CLICK_X = 540
-ZAAP_CLICK_Y = 370
-ZAAP_CLICK_POSITION_DEFAULT = f"{ZAAP_CLICK_X},{ZAAP_CLICK_Y}"
 PROFILE_FILE = (USER_DATA_ROOT / "data" if USER_DATA_ROOT else DATA_DIR) / "client_profiles.json"
 CLIENT_INDEX_JSON = (USER_DATA_ROOT / "data" if USER_DATA_ROOT else DATA_DIR) / "client_index.json"
 CLIENT_INDEX_INI = (USER_DATA_ROOT / "data" if USER_DATA_ROOT else DATA_DIR) / "client_index.ini"
 NETWORK_CHARACTER_BINDINGS_FILE = LOCAL_DIR / "network_character_bindings.json"
-ZAAPS_FILE = LOCAL_DIR / "zaaps.json"
 APP_NAME = "Organizer"
 
 PYSIDE_LOG_FILE = LOG_DIR / "session_manager_pyside.log"
@@ -51,8 +45,6 @@ KEY_PREVIOUS_CHARACTER_HOTKEY = "__raccourci_personnage_precedent__"
 KEY_MIRROR_TOGGLE_HOTKEY = "__raccourci_activation_miroir__"
 KEY_RADIAL_PARTICIPANTS = "__personnages_selection_camembert__"
 KEY_TRAVEL_TEXT = "__texte_travel__"
-KEY_ZAAP_CLICK_POSITION = "__position_clic_zaap__"
-KEY_ZAAP_CLICK_LOCKED = "__position_clic_zaap_verrouillee__"
 KEY_PRIMARY_WINDOW = "__fenetre_principale__"
 KEY_SESSION_ORDER = "__ordre_personnages__"
 KEY_TOPMOST = "__fenetre_premier_plan__"

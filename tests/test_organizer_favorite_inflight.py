@@ -10,7 +10,6 @@ from unittest.mock import Mock, patch
 
 from app.macros.auto_group import AutoGroupMacro
 from app.macros.direction import DirectionMacro
-from app.macros.zaap import ZaapMacro
 
 
 def _runtime(client_count: int) -> Mock:
@@ -98,76 +97,6 @@ class OrganizerFavoriteInflightTests(unittest.TestCase):
                 runtime.switch_character.restore_preferred_client.assert_not_called()
                 self.assertIn("interrompu : 0/", runtime._emit_status.call_args.args[0])
 
-    def test_zaap_stops_following_clients_after_favorite_change(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime(count)
-                active = [101]
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def send(*_args, **_kwargs):
-                    runtime.settings.primary_handle = 999
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window", side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command", side_effect=send) as sender,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(sender.call_count, 1)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                self.assertIn("interrompu : 1/", runtime._emit_status.call_args.args[0])
-
-    def test_zaap_favorite_changed_during_focus_blocks_chat(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime(count)
-                def activate(*_args, **_kwargs):
-                    runtime.settings.primary_handle = 999
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window", return_value=101),
-                    patch("app.macros.zaap.send_chat_command", return_value=True) as sender,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                sender.assert_not_called()
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                self.assertIn("interrompu : 0/", runtime._emit_status.call_args.args[0])
-
-    def test_zaap_chat_abort_on_new_favorite_does_not_continue(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime(count)
-                active = [101]
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def refuse(*_args, **_kwargs):
-                    runtime.settings.primary_handle = 999
-                    return False
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window", side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command", side_effect=refuse) as sender,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(sender.call_count, 1)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                self.assertIn("interrompu : 0/", runtime._emit_status.call_args.args[0])
-
     def test_direction_stops_following_clients_after_favorite_change(self):
         for count in (2, 4, 6, 8):
             with self.subTest(clients=count):
@@ -242,23 +171,6 @@ class OrganizerFavoriteInflightTests(unittest.TestCase):
                     runtime.switch_character.logical_active_client.assert_not_called()
                     self.assertIn("interrompu", runtime._emit_status.call_args.args[0])
 
-    def test_zaap_queued_worker_rejects_mode_or_favorite_change(self):
-        for count in (2, 4, 6, 8):
-            for field, replacement in (("primary_handle", 999), ("macro_mode", "mirror")):
-                with self.subTest(clients=count, field=field):
-                    runtime = _runtime(count)
-                    runtime.settings.macro_mode = "macro"
-
-                    def spawn(_label, worker):
-                        setattr(runtime.settings, field, replacement)
-                        worker()
-                        return True
-
-                    runtime._spawn_macro.side_effect = spawn
-                    self.assertFalse(ZaapMacro(runtime).run_async("/zaap 1,2"))
-                    runtime.switch_character.ordered_clients_from_source.assert_not_called()
-                    self.assertIn("interrompu", runtime._emit_status.call_args.args[0])
-
     def test_direction_queued_worker_rejects_mode_or_favorite_change(self):
         for count in (2, 4, 6, 8):
             for field, replacement in (("primary_handle", 999), ("macro_mode", "mirror")):
@@ -300,32 +212,6 @@ class OrganizerFavoriteInflightTests(unittest.TestCase):
                     patch("app.macros.auto_group.send_chat_command", side_effect=send) as sender,
                 ):
                     AutoGroupMacro(runtime)._run(entries)
-                self.assertEqual(sender.call_count, 1)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                self.assertIn("interrompu : 1/", runtime._emit_status.call_args.args[0])
-
-    def test_zaap_mode_switch_aborts_remaining_clients(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime(count)
-                runtime.settings.macro_mode = "macro"
-                active = [101]
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def send(*_args, **_kwargs):
-                    runtime.settings.macro_mode = "mirror"
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window", side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command", side_effect=send) as sender,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
                 self.assertEqual(sender.call_count, 1)
                 runtime.switch_character.restore_preferred_client.assert_not_called()
                 self.assertIn("interrompu : 1/", runtime._emit_status.call_args.args[0])
@@ -382,28 +268,6 @@ class OrganizerFavoriteInflightTests(unittest.TestCase):
                     runtime.switch_character.restore_preferred_client.assert_not_called()
                     self.assertIn("interrompu", runtime._emit_status.call_args.args[0])
 
-    def test_zaap_favorite_or_mode_mutated_during_roster_lookup_aborts(self):
-        for count in (2, 4, 6, 8):
-            for field, replacement in (("primary_handle", 999), ("macro_mode", "mirror")):
-                with self.subTest(clients=count, field=field):
-                    runtime = _runtime(count)
-                    runtime.settings.macro_mode = "macro"
-
-                    def resolve_clients():
-                        setattr(runtime.settings, field, replacement)
-                        return [SimpleNamespace(handle=101 + i) for i in range(count)]
-
-                    runtime.switch_character.ordered_clients_from_source.side_effect = resolve_clients
-                    with patch(
-                        "app.macros.zaap.is_unity_window",
-                        side_effect=AssertionError("Stale roster reached Win32"),
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 1,2")
-                    runtime.switch_character.ordered_clients_from_source.assert_called_once()
-                    runtime.switch_character.restore_preferred_client.assert_not_called()
-                    self.assertIn("interrompu", runtime._emit_status.call_args.args[0])
-
-
     def test_auto_group_late_mode_change_during_cleanup_never_restores(self):
         for count in (2, 4, 6, 8):
             with self.subTest(clients=count):
@@ -435,41 +299,6 @@ class OrganizerFavoriteInflightTests(unittest.TestCase):
                 ):
                     AutoGroupMacro(runtime)._run(entries)
                 self.assertEqual(sender.call_count, count - 1)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                self.assertIn("interrompu : ", runtime._emit_status.call_args.args[0])
-
-    def test_zaap_late_mode_change_during_cleanup_never_restores(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime(count)
-                runtime.settings.macro_mode = "macro"
-                active = [101]
-                completed = [False]
-                sent_count = [0]
-
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def send(*_args, **_kwargs):
-                    sent_count[0] += 1
-                    completed[0] = sent_count[0] == count
-                    return True
-
-                def probe(_hwnd):
-                    if completed[0]:
-                        runtime.settings.macro_mode = "mirror"
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", side_effect=probe),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window", side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command", side_effect=send) as sender,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(sender.call_count, count)
                 runtime.switch_character.restore_preferred_client.assert_not_called()
                 self.assertIn("interrompu : ", runtime._emit_status.call_args.args[0])
 

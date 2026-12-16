@@ -5073,7 +5073,7 @@ class OrganizerMirrorIntegrationTests(unittest.TestCase):
     def test_queued_non_mouse_macro_preserves_native_click_without_probes(self):
         from app.input.input_state import InputState
 
-        for busy in ("Auto groupe", "Auto zaap", "Miroir"):
+        for busy in ("Auto groupe", "Travel", "Miroir"):
             with self.subTest(busy=busy):
                 runtime = self._runtime(primary=101, handles=(101, 202))
                 runtime.input_state = InputState()

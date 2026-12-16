@@ -119,7 +119,6 @@ class AtlasRuntime:
         self._mirror_arm_epoch = 0
         self._direction = None
         self._travel = None
-        self._zaap = None
         self._auto_group = None
         self.registry = ManagedHotkeyRegistry(
             self.input_state, self.logger, self._handle_hotkey,
@@ -232,20 +231,6 @@ class AtlasRuntime:
     def travel(self, value) -> None:
         with self._macro_init_lock:
             self._travel = value
-
-    @property
-    def zaap(self):
-        with self._macro_init_lock:
-            if self._zaap is None:
-                from app.macros.zaap import ZaapMacro
-
-                self._zaap = ZaapMacro(self)
-            return self._zaap
-
-    @zaap.setter
-    def zaap(self, value) -> None:
-        with self._macro_init_lock:
-            self._zaap = value
 
     @property
     def auto_group(self):
@@ -458,7 +443,7 @@ class AtlasRuntime:
             )
 
     def reload_hotkeys(self, force_restart: bool = False) -> None:
-        # A harmless refresh (including Zaap/Auto-groupe launch) must not
+        # A harmless refresh (including Trajet/Auto-groupe launch) must not
         # silently turn off an explicitly activated Mirror. A changed roster,
         # favorite, mode or any runtime binding still invalidates consent.
         previous_settings = self.__dict__.get("_settings")
@@ -520,21 +505,6 @@ class AtlasRuntime:
         if refresh_settings:
             self.settings = load_settings()
         return self.travel.run_async(text)
-
-    def launch_zaap(self, text: str, click_position=None, click_ratios=None, *, refresh_settings: bool = True) -> bool:
-        if getattr(self.macro_lock, "emergency_latched", False) is True:
-            self._emit_status("Zaap bloqué : Stop urgence actif. Cliquer sur Relancer.")
-            return False
-        # A rejected concurrent launch must not reload Organizer while the
-        # first worker is still sending actions to its captured roster.
-        if self.macro_lock.active_label:
-            self.logger.info("Auto zaap refusé: macro déjà active.")
-            return False
-        if refresh_settings:
-            self.settings = load_settings()
-        return bool(self.zaap.run_async(
-            text, click_position=click_position, click_ratios=click_ratios,
-        ))
 
     def launch_auto_group(self, invite_entries: list[dict[str, object]], *, refresh_settings: bool = True) -> bool:
         if getattr(self.macro_lock, "emergency_latched", False) is True:
@@ -1671,7 +1641,7 @@ class AtlasRuntime:
         active_macro = self.macro_lock.active_label
         if active_macro and not self.input_state.is_mouse_blocked():
             # Any prevalidating macro that does not own the pointer must leave
-            # native DOWN/UP untouched, including Zaap and Auto-groupe.
+            # native DOWN/UP untouched, including Travel and Auto-groupe.
             return False
         if active_macro:
             # The mouse hook is global. During the narrow interval between

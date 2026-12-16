@@ -31,11 +31,8 @@ from app.services.profile_settings_service import ProfileSettingsService
 from app.core.profile_settings import default_profiles, profile_bool
 from app.core.text import clean_auto_group_name, normalize_key
 from app.storage import (
-    format_zaap_ratio,
     invoke_compatible_callback,
     read_json,
-    read_zaap_button_ratios,
-    read_zaap_click_position,
     write_json,
     write_text_atomic,
 )
@@ -140,6 +137,8 @@ class CharacterSessionsMixin:
             if not str(key).startswith("__"):
                 cleaned.pop(key, None)
         cleaned.pop(KEY_TRAVEL_TEXT, None)
+        cleaned.pop("__position_clic_zaap__", None)
+        cleaned.pop("__position_clic_zaap_verrouillee__", None)
         cleaned[KEY_SESSION_ORDER] = [str(value or "").strip() for value in legacy_order]
         primary = str(cleaned.get(KEY_PRIMARY_WINDOW, "")).strip()
         cleaned[KEY_PRIMARY_WINDOW] = primary[:256]
@@ -782,9 +781,6 @@ class CharacterSessionsMixin:
         primary_label = ""
         primary_handle = 0
         used_client_bindings: set[str] = set()
-        zaap_ratios = read_zaap_button_ratios()
-        zaap_ratio_x = format_zaap_ratio(zaap_ratios[0]) if zaap_ratios else ""
-        zaap_ratio_y = format_zaap_ratio(zaap_ratios[1]) if zaap_ratios else ""
         click_enabled = profile_bool(self.profiles, KEY_SWITCH_CLICK, False)
         double_click_enabled = profile_bool(self.profiles, KEY_SWITCH_DOUBLE_CLICK, False)
         click_hotkey = str(self.profiles.get(KEY_CLICK_HOTKEY, "")).strip() if click_enabled else ""
@@ -859,10 +855,6 @@ class CharacterSessionsMixin:
                 "script_speed": script_speed,
                 "script_speed_schema": 2,
                 "debug_enabled": debug_enabled,
-                "zaap_click_x": read_zaap_click_position(self.profiles)[0],
-                "zaap_click_y": read_zaap_click_position(self.profiles)[1],
-                "zaap_click_x_ratio": zaap_ratio_x,
-                "zaap_click_y_ratio": zaap_ratio_y,
                 "primary_label": primary_label,
                 "primary_handle": primary_handle,
             },
@@ -891,10 +883,6 @@ class CharacterSessionsMixin:
             f"script_speed={script_speed}",
             "script_speed_schema=2",
             f"debug_enabled={1 if debug_enabled else 0}",
-            f"zaap_click_x={read_zaap_click_position(self.profiles)[0]}",
-            f"zaap_click_y={read_zaap_click_position(self.profiles)[1]}",
-            f"zaap_click_x_ratio={zaap_ratio_x}",
-            f"zaap_click_y_ratio={zaap_ratio_y}",
             f"primary_label={primary_label}",
             f"primary_handle={primary_handle}",
             "",

@@ -46,7 +46,6 @@ class OrganizerSpeedPresetsTests(unittest.TestCase):
             patch.object(settings, "read_json_file", return_value=index),
             patch.object(settings, "load_profile_payload",
                          return_value={KEY_SCRIPT_SPEED: "rapide"}),
-            patch.object(settings, "read_zaap_button_ratios", return_value=None),
         ):
             loaded = settings.load_settings()
         self.assertEqual(loaded.script_speed, "normal")
@@ -62,7 +61,6 @@ class OrganizerSpeedPresetsTests(unittest.TestCase):
             patch.object(settings, "read_json_file", return_value=index),
             patch.object(settings, "load_profile_payload",
                          return_value={KEY_SCRIPT_SPEED: "rapide"}),
-            patch.object(settings, "read_zaap_button_ratios", return_value=None),
         ):
             loaded = settings.load_settings()
         self.assertEqual(loaded.script_speed, "instantane")
@@ -81,39 +79,14 @@ class OrganizerSpeedPresetsTests(unittest.TestCase):
                     1,
                 )
 
-    def test_zaap_and_auto_group_consume_all_three_actual_speed_presets_in_both_modes(self):
+    def test_auto_group_consumes_all_three_actual_speed_presets_in_both_modes(self):
         from app.macros.auto_group import AutoGroupMacro
-        from app.macros.zaap import ZaapMacro
         from tests.test_organizer_macro_reliability import _runtime
 
         for mode in ("macro", "mirror"):
             for speed in ("normal", "rapide", "instantane"):
                 with self.subTest(mode=mode, speed=speed):
                     timing = settings.timings_for_speed(speed)
-                    zaap = _runtime()
-                    zaap.settings.macro_mode = mode
-                    zaap.settings.timings = timing
-                    zaap.switch_character.ordered_clients_from_source.return_value = [
-                        SimpleNamespace(handle=101)
-                    ]
-                    with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                        patch("app.macros.zaap.activate_window", return_value=True),
-                        patch("app.macros.zaap.foreground_window", return_value=101),
-                        patch("app.macros.zaap.send_chat_command", return_value=True) as send_zaap,
-                    ):
-                        ZaapMacro(zaap)._run("/zaap 1,2")
-                    send_zaap.assert_called_once()
-                    self.assertEqual(send_zaap.call_args.args[0], "/zaap 1,2")
-                    for key, value in (
-                        ("chat_open_ms", timing.auto_group_chat_open_ms),
-                        ("key_step_ms", timing.auto_group_key_step_ms),
-                        ("paste_settle_ms", timing.auto_group_paste_settle_ms),
-                    ):
-                        self.assertEqual(send_zaap.call_args.kwargs[key], value)
-                    self.assertTrue(send_zaap.call_args.kwargs["submit_twice"])
-
                     group = _runtime()
                     group.settings.macro_mode = mode
                     group.settings.timings = timing

@@ -268,8 +268,6 @@ class OrganizerHotkeyCaptureTests(unittest.TestCase):
                     }),
                     patch("app.core.settings.read_json_file",
                           return_value={"clients": []}),
-                    patch("app.core.settings.read_zaap_button_ratios",
-                          return_value=None),
                 ):
                     settings = load_settings()
                 self.assertEqual(settings.radial_hotkey, "F6")

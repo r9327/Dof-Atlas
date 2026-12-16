@@ -114,7 +114,7 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
                 lock.request_stop("bouton stop", latch=True)
                 self.assertTrue(lock.emergency_latched)
                 self.assertTrue(lock.should_stop())
-                self.assertIsNone(lock.try_begin_generation("Auto zaap"))
+                self.assertIsNone(lock.try_begin_generation("Travel"))
                 # A live worker cannot be revived while it is finishing.
                 self.assertFalse(lock.resume_after_stop())
                 self.assertTrue(lock.emergency_latched)
@@ -123,10 +123,10 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
                 self.assertTrue(lock.resume_after_stop())
                 self.assertFalse(lock.emergency_latched)
                 self.assertFalse(lock.should_stop())
-                second = lock.try_begin_generation("Auto zaap")
+                second = lock.try_begin_generation("Travel")
                 self.assertIs(type(second), int)
                 self.assertGreater(second, first)
-                lock.end("Auto zaap", generation=second)
+                lock.end("Travel", generation=second)
 
     def test_temporary_reconfiguration_stop_keeps_legacy_restart_semantics(self):
         lock = MacroLock(Mock())
@@ -300,7 +300,7 @@ class MacroGenerationOwnershipTests(unittest.TestCase):
                 self.assertIsNone(lock.snapshot_active())
 
     def test_old_identically_named_worker_cannot_unlock_new_lease(self):
-        for name in ("Miroir", "Miroir clavier", "Miroir molette", "Auto zaap"):
+        for name in ("Miroir", "Miroir clavier", "Miroir molette", "Travel"):
             with self.subTest(name=name):
                 lock = MacroLock(Mock())
                 self.assertTrue(lock.try_begin(name))

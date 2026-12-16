@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from app.core.runtime_state import AtlasRuntime
-from app.core.settings import AtlasSettings, MacroTimings, ZaapTimings
+from app.core.settings import AtlasSettings, MacroTimings
 from app.input import hotkeys as hotkeys_module
 from app.input import mouse_hooks as mouse_hooks_module
 from app.input.hook_lifecycle import stop_message_hook
@@ -31,8 +31,6 @@ class RuntimeHookLifecycleTests(unittest.TestCase):
             debug_enabled=False,
             travel_text="",
             primary_handle=0,
-            zaap_click_position=(0, 0),
-            zaap_click_ratios=None,
             timings=MacroTimings(
                 click_focus_settle_ms=0,
                 input_click_down_ms=0,
@@ -54,7 +52,6 @@ class RuntimeHookLifecycleTests(unittest.TestCase):
                 auto_group_invite_gap_ms=0,
                 movement_key_hold_ms=0,
             ),
-            zaap_timings=ZaapTimings(),
         )
 
     def test_empty_optional_stop_hotkey_is_not_an_action_or_error(self) -> None:

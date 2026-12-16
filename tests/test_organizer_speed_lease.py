@@ -64,7 +64,7 @@ class OrganizerSpeedAndLeaseTests(unittest.TestCase):
         owner.stop_runtime_callback.assert_called_once_with(True)
 
     def test_wrong_owner_cannot_release_active_macro_lease(self):
-        for current in ("Miroir clavier", "Miroir molette", "Auto zaap"):
+        for current in ("Miroir clavier", "Miroir molette", "Travel"):
             with self.subTest(current=current):
                 logger = Mock()
                 lease = MacroLock(logger)

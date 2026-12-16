@@ -17,7 +17,6 @@ class OrganizerPersistedWindowIdentityTests(unittest.TestCase):
             patch.object(settings, "read_json_file", return_value=payload),
             patch.object(settings, "load_profile_payload",
                          return_value=profile or {}),
-            patch.object(settings, "read_zaap_button_ratios", return_value=None),
         ):
             return settings.load_settings()
 

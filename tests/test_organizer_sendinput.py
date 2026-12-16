@@ -46,7 +46,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             "Commande chat non émise : première validation ENTER refusée."
         )
 
-    def test_zaap_second_enter_refusal_is_partial_not_complete(self) -> None:
+    def test_travel_second_enter_refusal_is_partial_not_complete(self) -> None:
         logger = Mock()
         with (
             patch.object(input_tools, "clipboard_text"),
@@ -55,7 +55,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key", side_effect=[True, False]) as press,
         ):
             self.assertFalse(input_tools.send_chat_command(
-                "/zaap 1,2", logger, submit_twice=True,
+                "/travel 1,2", logger, submit_twice=True,
             ))
         self.assertEqual(press.call_args_list, [call("ENTER"), call("ENTER")])
         logger.warning.assert_any_call(
@@ -76,7 +76,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             with self.assertRaisesRegex(OSError, "Clipboard non prepare"):
-                input_tools.send_chat_command("/zaap 1,2", Mock())
+                input_tools.send_chat_command("/travel 1,2", Mock())
         self.assertEqual(clipboard.OpenClipboard.call_count, 10)
         press.assert_not_called()
 
@@ -96,10 +96,10 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             with self.assertRaisesRegex(RuntimeError, "SendInput refused"):
-                input_tools.send_chat_command("/zaap 1,2", Mock())
+                input_tools.send_chat_command("/travel 1,2", Mock())
         self.assertEqual(
             clipboard.SetClipboardText.call_args_list,
-            [call("/zaap 1,2", 13), call("previous text", 13)],
+            [call("/travel 1,2", 13), call("previous text", 13)],
         )
         press.assert_not_called()
 
@@ -150,12 +150,12 @@ class OrganizerSendInputTests(unittest.TestCase):
                          return_value=True),
             patch.object(input_tools, "press_key") as press,
         ):
-            self.assertTrue(input_tools.send_chat_command("/zaap 1,2", Mock()))
+            self.assertTrue(input_tools.send_chat_command("/travel 1,2", Mock()))
         self.assertEqual(
             clipboard.SetClipboardText.call_args_list,
             [
-                call("/zaap 1,2", 13), call("user text", 13),
-                call("/zaap 1,2", 13), call("user text", 13),
+                call("/travel 1,2", 13), call("user text", 13),
+                call("/travel 1,2", 13), call("user text", 13),
             ],
         )
         self.assertEqual(clipboard.OpenClipboard.call_count, 3)
@@ -182,7 +182,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             with self.assertRaisesRegex(OSError, "Clipboard non restaure"):
-                input_tools.send_chat_command("/zaap 1,2", logger)
+                input_tools.send_chat_command("/travel 1,2", logger)
         self.assertEqual(clipboard.SetClipboardText.call_count, 2)
         self.assertEqual(clipboard.OpenClipboard.call_count, 1)
         clipboard.CloseClipboard.assert_called_once()
@@ -204,7 +204,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             with self.assertRaisesRegex(OSError, "Clipboard multi-format"):
-                input_tools.send_chat_command("/zaap 1,2", Mock())
+                input_tools.send_chat_command("/travel 1,2", Mock())
         self.assertEqual(clipboard.OpenClipboard.call_count, 1)
         clipboard.EmptyClipboard.assert_not_called()
         clipboard.SetClipboardText.assert_not_called()
@@ -231,10 +231,10 @@ class OrganizerSendInputTests(unittest.TestCase):
         logger.warning.assert_called_once()
         press.assert_not_called()
 
-    def test_zaap_types_command_without_touching_a_rich_clipboard(self) -> None:
+    def test_travel_types_command_without_touching_a_rich_clipboard(self) -> None:
         clipboard = Mock()
         clipboard.EnumClipboardFormats.side_effect = [13, 0xC001]
-        command = "/zaap 5,-18"
+        command = "/travel 5,-18"
         with (
             patch.object(input_tools.os, "name", "nt"),
             patch.dict("sys.modules", {
@@ -297,10 +297,10 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
             patch.object(input_tools, "press_hotkey") as chord,
         ):
-            self.assertFalse(input_tools.send_chat_command("/zaap 1,2", logger))
+            self.assertFalse(input_tools.send_chat_command("/travel 1,2", logger))
         press.assert_called_once_with("SPACE")
         chord.assert_not_called()
-        clipboard.SetClipboardText.assert_called_once_with("/zaap 1,2", 13)
+        clipboard.SetClipboardText.assert_called_once_with("/travel 1,2", 13)
         logger.warning.assert_any_call("Clipboard modifie pendant le chat: envoi annule.")
 
     def test_chat_never_enters_foreign_clipboard_after_paste(self) -> None:
@@ -325,7 +325,7 @@ class OrganizerSendInputTests(unittest.TestCase):
         clipboard.SetClipboardText.assert_called_once_with("/invite Friend", 13)
         logger.warning.assert_any_call("Clipboard modifie pendant le chat: envoi annule.")
 
-    def test_zaap_double_enter_aborts_when_clipboard_changes_after_first_enter(self) -> None:
+    def test_travel_double_enter_aborts_when_clipboard_changes_after_first_enter(self) -> None:
         clipboard = Mock()
         clipboard.GetClipboardData.return_value = "user before"
         clipboard.EnumClipboardFormats.side_effect = [13, 0]
@@ -342,10 +342,10 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             self.assertFalse(input_tools.send_chat_command(
-                "/zaap 1,2", Mock(), submit_twice=True,
+                "/travel 1,2", Mock(), submit_twice=True,
             ))
         press.assert_called_once_with("ENTER")
-        clipboard.SetClipboardText.assert_called_once_with("/zaap 1,2", 13)
+        clipboard.SetClipboardText.assert_called_once_with("/travel 1,2", 13)
         clipboard.EmptyClipboard.assert_called_once()
 
     def test_chat_cancels_on_unreadable_revision_without_enter(self) -> None:
@@ -414,13 +414,13 @@ class OrganizerSendInputTests(unittest.TestCase):
                     with self.assertRaisesRegex(
                         OSError, "Clipboard revision Win32 indisponible",
                     ):
-                        input_tools.send_chat_command("/zaap 1,2", logger)
+                        input_tools.send_chat_command("/travel 1,2", logger)
                 self.assertEqual(clipboard.OpenClipboard.call_count, 1)
                 clipboard.CloseClipboard.assert_called_once()
                 self.assertEqual(clipboard.EmptyClipboard.call_count, 2)
                 self.assertEqual(
                     clipboard.SetClipboardText.call_args_list,
-                    [call("/zaap 1,2", 13), call("old clipboard", 13)],
+                    [call("/travel 1,2", 13), call("old clipboard", 13)],
                 )
                 press.assert_not_called()
                 logger.warning.assert_any_call(
@@ -441,11 +441,11 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             with self.assertRaisesRegex(OSError, "Clipboard revision Win32 indisponible"):
-                input_tools.send_chat_command("/zaap 1,2", Mock())
+                input_tools.send_chat_command("/travel 1,2", Mock())
         clipboard.OpenClipboard.assert_called_once()
         clipboard.CloseClipboard.assert_called_once()
         self.assertEqual(clipboard.EmptyClipboard.call_count, 2)
-        clipboard.SetClipboardText.assert_called_once_with("/zaap 1,2", 13)
+        clipboard.SetClipboardText.assert_called_once_with("/travel 1,2", 13)
         press.assert_not_called()
 
     def test_clipboard_postwrite_repair_refusal_never_retries_or_sends(self) -> None:
@@ -549,8 +549,8 @@ class OrganizerSendInputTests(unittest.TestCase):
                          return_value=True),
             patch.object(input_tools, "press_key") as press,
         ):
-            self.assertTrue(input_tools.send_chat_command("/zaap 1,2", logger))
-        clipboard.SetClipboardText.assert_called_once_with("/zaap 1,2", 13)
+            self.assertTrue(input_tools.send_chat_command("/travel 1,2", logger))
+        clipboard.SetClipboardText.assert_called_once_with("/travel 1,2", 13)
         clipboard.EmptyClipboard.assert_called_once()
         logger.info.assert_called_once_with(
             "Clipboard utilisateur modifie pendant la macro: restauration ignoree."
@@ -574,11 +574,11 @@ class OrganizerSendInputTests(unittest.TestCase):
                          return_value=True),
             patch.object(input_tools, "press_key"),
         ):
-            self.assertTrue(input_tools.send_chat_command("/zaap 1,2", Mock()))
+            self.assertTrue(input_tools.send_chat_command("/travel 1,2", Mock()))
         self.assertEqual(clipboard.EmptyClipboard.call_count, 2)
         self.assertEqual(
             clipboard.SetClipboardText.call_args_list,
-            [call("/zaap 1,2", 13), call("old clipboard", 13)],
+            [call("/travel 1,2", 13), call("old clipboard", 13)],
         )
 
     def test_clipboard_revision_snapshot_is_taken_before_unlocking(self) -> None:
@@ -662,9 +662,9 @@ class OrganizerSendInputTests(unittest.TestCase):
                          return_value=True),
             patch.object(input_tools, "press_key") as press,
         ):
-            self.assertTrue(input_tools.send_chat_command("/zaap 1,2", Mock()))
+            self.assertTrue(input_tools.send_chat_command("/travel 1,2", Mock()))
         self.assertEqual(clipboard.EmptyClipboard.call_count, 2)
-        clipboard.SetClipboardText.assert_called_once_with("/zaap 1,2", 13)
+        clipboard.SetClipboardText.assert_called_once_with("/travel 1,2", 13)
         press.assert_called_once_with("ENTER")
 
     def test_chat_clipboard_cycles_two_four_six_eight_remain_balanced(self) -> None:
@@ -714,7 +714,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             with self.assertRaisesRegex(OSError, "Clipboard indisponible"):
-                input_tools.send_chat_command("/zaap 1,2", Mock())
+                input_tools.send_chat_command("/travel 1,2", Mock())
         press.assert_not_called()
 
 
@@ -726,7 +726,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             self.assertFalse(input_tools.send_chat_command(
-                "/zaap 1,2", logger, should_stop=lambda: True,
+                "/travel 1,2", logger, should_stop=lambda: True,
             ))
         clipboard.assert_not_called()
         paste.assert_not_called()
@@ -749,7 +749,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             delivered = input_tools.send_chat_command(
-                "/zaap 1,2", Mock(), should_stop=lambda: stopped,
+                "/travel 1,2", Mock(), should_stop=lambda: stopped,
             )
         self.assertFalse(delivered)
         press.assert_not_called()
@@ -765,7 +765,7 @@ class OrganizerSendInputTests(unittest.TestCase):
             patch.object(input_tools, "press_key") as press,
         ):
             delivered = input_tools.send_chat_command(
-                "/zaap 1,2", Mock(), submit_twice=True,
+                "/travel 1,2", Mock(), submit_twice=True,
                 should_stop=lambda: next(checks),
             )
         self.assertFalse(delivered)

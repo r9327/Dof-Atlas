@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
 from app.core import runtime_state
-from app.core.settings import AtlasSettings, ZaapTimings, timings_for_speed
+from app.core.settings import AtlasSettings, timings_for_speed
 
 
 class ControlledHook:
@@ -46,10 +46,7 @@ def _settings() -> AtlasSettings:
         debug_enabled=False,
         travel_text="",
         primary_handle=0,
-        zaap_click_position=(0, 0),
-        zaap_click_ratios=None,
         timings=timings_for_speed("normal"),
-        zaap_timings=ZaapTimings(),
     )
 
 

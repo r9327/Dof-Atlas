@@ -19,7 +19,6 @@ _MACRO_MODULES = (
     "app.macros.switch_character",
     "app.macros.switch_click",
     "app.macros.travel",
-    "app.macros.zaap",
 )
 
 
@@ -32,7 +31,6 @@ def _bare_runtime() -> AtlasRuntime:
     runtime._switch_click = None
     runtime._direction = None
     runtime._travel = None
-    runtime._zaap = None
     runtime._auto_group = None
     return runtime
 
@@ -47,7 +45,6 @@ names = (
     'app.macros.switch_character',
     'app.macros.switch_click',
     'app.macros.travel',
-    'app.macros.zaap',
 )
 loaded = [name for name in names if name in sys.modules]
 raise SystemExit(0 if not loaded else 3)
@@ -183,9 +180,9 @@ class MacroWorkerStartupTests(unittest.TestCase):
         fake_thread = Mock()
         fake_thread.start.side_effect = RuntimeError("thread unavailable")
         with patch.object(runtime_module.threading, "Thread", return_value=fake_thread):
-            self.assertFalse(runtime._spawn_macro("Auto zaap", lambda: None))
-        runtime.macro_lock.end.assert_called_once_with("Auto zaap", generation=42)
-        runtime._emit_status.assert_called_once_with("Auto zaap: lancement impossible.")
+            self.assertFalse(runtime._spawn_macro("Travel", lambda: None))
+        runtime.macro_lock.end.assert_called_once_with("Travel", generation=42)
+        runtime._emit_status.assert_called_once_with("Travel: lancement impossible.")
         self.assertEqual(runtime._threads, [])
 
     def test_thread_construction_failure_releases_exclusive_lease(self) -> None:

@@ -412,7 +412,7 @@ class OrganizerFocusPreflightTests(unittest.TestCase):
                     patch.object(focus, "wait_ms") as wait,
                 ):
                     self.assertTrue(focus.activate_window(
-                        101, 43, 3, 10, Mock(), "Auto zaap",
+                        101, 43, 3, 10, Mock(), "Travel",
                         skip_settle_if_active=True,
                     ))
                 wait.assert_not_called()

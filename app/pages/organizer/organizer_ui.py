@@ -985,7 +985,7 @@ class OrganizerUiMixin:
         self.sessions_content = self.sessions_panel.content
         self.sessions_grid = self.sessions_panel.grid
 
-        # The eight character slots use the full width; no Zaap widget is mounted.
+        # The eight character slots use the full width.
         self.bottom_panels_row = QHBoxLayout()
         self.bottom_panels_row.setContentsMargins(0, 0, 0, 0)
         self.bottom_panels_row.addWidget(self.sessions_panel, 1, Qt.AlignTop)

@@ -492,7 +492,7 @@ class NextCharacterTests(unittest.TestCase):
 
     def test_busy_hotkey_next_character_skips_roster_scanning_2_to_8(self):
         for count in (2, 4, 6, 8):
-            for busy in ("Switch clique", "Auto zaap", "Auto groupe", "Miroir"):
+            for busy in ("Switch clique", "Travel", "Auto groupe", "Miroir"):
                 with self.subTest(clients=count, busy=busy):
                     runtime = Mock()
                     runtime._running = True

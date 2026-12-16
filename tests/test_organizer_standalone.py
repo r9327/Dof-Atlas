@@ -29,7 +29,7 @@ class OrganizerStandaloneTests(unittest.TestCase):
         for name in (
             "sessions_changed", "reload_runtime", "stop_runtime", "update_runtime_badge",
             "_switch_character", "next_character", "previous_character", "_launch",
-            "launch_auto_group", "launch_zaap", "launch_travel", "toggle_mirror", "shutdown",
+            "launch_auto_group", "launch_travel", "toggle_mirror", "shutdown",
             "activate_radial_client",
         ):
             setattr(window, name, MethodType(getattr(OrganizerWindow, name), window))
@@ -150,15 +150,15 @@ class OrganizerStandaloneTests(unittest.TestCase):
 
     def test_quick_actions_refuse_while_busy_before_refresh(self):
         for count in (2, 4, 6, 8):
-            for label in ("Auto groupe", "Auto zaap", "Miroir", "Switch clique"):
+            for label in ("Auto groupe", "Travel", "Miroir", "Switch clique"):
                 with self.subTest(clients=count, label=label):
                     window = self.controller()
                     window.runtime.settings.clients = [Mock() for _ in range(count)]
                     window.runtime.macro_lock.active_label = label
-                    self.assertFalse(window.launch_zaap("/zaap 1,2"))
+                    self.assertFalse(window.launch_travel("/travel 1,2"))
                     self.assertFalse(window.launch_auto_group([{"name": "Friend"}]))
                     window.page.refresh_sessions_and_export.assert_not_called()
-                    window.runtime.launch_zaap.assert_not_called()
+                    window.runtime.launch_travel.assert_not_called()
                     window.runtime.launch_auto_group.assert_not_called()
 
     def test_shutdown_refuses_new_work_even_during_refresh(self):
@@ -167,11 +167,11 @@ class OrganizerStandaloneTests(unittest.TestCase):
                 window = self.controller()
                 window.closing = closing_at_start
                 window.page.refresh_sessions_and_export.side_effect = lambda **_: window.shutdown()
-                self.assertFalse(window.launch_zaap("/zaap 1,2"))
+                self.assertFalse(window.launch_travel("/travel 1,2"))
                 self.assertFalse(window.launch_auto_group([{"name": "Friend"}]))
                 window.next_character()
                 window.previous_character()
-                window.runtime.launch_zaap.assert_not_called()
+                window.runtime.launch_travel.assert_not_called()
                 window.runtime.launch_auto_group.assert_not_called()
                 window.runtime.switch_character.activate_next.assert_not_called()
                 window.runtime.switch_character.activate_previous.assert_not_called()
@@ -187,12 +187,12 @@ class OrganizerStandaloneTests(unittest.TestCase):
         for accepted in (True, False):
             with self.subTest(accepted=accepted):
                 window = self.controller()
-                window.runtime.launch_zaap.return_value = accepted
+                window.runtime.launch_travel.return_value = accepted
                 window.runtime.launch_auto_group.return_value = accepted
-                self.assertIs(window.launch_zaap("/zaap 1,2"), accepted)
+                self.assertIs(window.launch_travel("/travel 1,2"), accepted)
                 self.assertIs(window.launch_auto_group([{"name": "Friend"}]), accepted)
-                window.runtime.launch_zaap.assert_called_once_with(
-                    "/zaap 1,2", click_position=None, click_ratios=None, refresh_settings=False,
+                window.runtime.launch_travel.assert_called_once_with(
+                    "/travel 1,2", refresh_settings=False,
                 )
                 window.runtime.launch_auto_group.assert_called_once_with([{"name": "Friend"}], refresh_settings=False)
 
@@ -276,18 +276,16 @@ class OrganizerStandaloneTests(unittest.TestCase):
                 source = legacy / relative
                 source.parent.mkdir(parents=True, exist_ok=True)
                 source.write_text(json.dumps(value), encoding="utf-8")
-            seed = local / "seed.json"
-            seed.write_text('{"zaaps":[]}', encoding="utf-8")
-            _prepare_user_files(target, legacy, seed)
+            _prepare_user_files(target, legacy)
             for relative, value in data.items():
                 destination = target / relative
-                if relative.endswith(("client_index.json", "quest_progress.json")):
+                if relative.endswith(("client_index.json", "quest_progress.json", "zaap_shortcuts.json", "zaaps.json")):
                     self.assertFalse(destination.exists())
                 else:
                     self.assertEqual(json.loads(destination.read_text(encoding="utf-8")), value)
             profile = target / "data/client_profiles.json"
             profile.write_text('{"setting":"organizer"}', encoding="utf-8")
-            _prepare_user_files(target, legacy, seed)
+            _prepare_user_files(target, legacy)
             self.assertEqual(json.loads(profile.read_text(encoding="utf-8")), {"setting": "organizer"})
             for relative, value in data.items():
                 self.assertEqual(json.loads((legacy / relative).read_text(encoding="utf-8")), value)

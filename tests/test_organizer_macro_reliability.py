@@ -7,7 +7,6 @@ from unittest.mock import Mock, patch
 from app.macros.auto_group import AutoGroupMacro
 from app.macros.switch_character import SwitchCharacterMacro
 from app.macros.direction import DirectionMacro
-from app.macros.zaap import ZaapMacro
 
 
 def _runtime() -> Mock:
@@ -1043,42 +1042,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     "(réception DOFUS non vérifiée)."
                 )
 
-    def test_profile_reload_during_zaap_activation_cancels_chat_2_to_8(self) -> None:
-        for count in (2, 4, 6, 8):
-            with self.subTest(count=count):
-                runtime = _runtime()
-                runtime.settings.primary_handle = 101
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=101 + i) for i in range(count)
-                ]
-
-                def activate_and_reload(_hwnd, *_args, **kwargs):
-                    original = runtime.settings
-                    replacement = Mock()
-                    replacement.primary_handle = original.primary_handle
-                    replacement.timings = original.timings
-                    runtime.settings = replacement
-                    self.assertTrue(kwargs["should_stop"]())
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window",
-                          side_effect=activate_and_reload) as activate,
-                    patch("app.macros.zaap.foreground_window") as foreground,
-                    patch("app.macros.zaap.send_chat_command") as send,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                activate.assert_called_once()
-                foreground.assert_not_called()
-                send.assert_not_called()
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime._emit_status.assert_called_once_with(
-                    f"Auto zaap interrompu : 0/{count} commandes émises "
-                    "(réception DOFUS non vérifiée)."
-                )
-
     def test_profile_reload_during_direction_activation_skips_keys_2_to_8(self) -> None:
         for count in (2, 4, 6, 8):
             with self.subTest(count=count):
@@ -1489,8 +1452,8 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
 
         for count in (2, 4, 6, 8):
             for busy in ("Miroir clavier", "Miroir molette", "Switch clique",
-                         "Auto zaap", "Auto groupe"):
-                for action in ("zaap", "auto_group"):
+                         "Travel", "Auto groupe"):
+                for action in ("auto_group",):
                     with self.subTest(clients=count, busy=busy, action=action):
                         runtime = _runtime()
                         runtime.settings.clients = [
@@ -1499,18 +1462,12 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         runtime.macro_lock.active_label = busy
                         captured = runtime.settings
                         with patch("app.core.runtime_state.load_settings") as load:
-                            if action == "zaap":
-                                result = AtlasRuntime.launch_zaap(
-                                    runtime, "/zaap 1,2",
-                                )
-                            else:
-                                result = AtlasRuntime.launch_auto_group(
-                                    runtime, [{"name": "Friend", "handle": 202}],
-                                )
+                            result = AtlasRuntime.launch_auto_group(
+                                runtime, [{"name": "Friend", "handle": 202}],
+                            )
                         self.assertFalse(result)
                         load.assert_not_called()
                         self.assertIs(runtime.settings, captured)
-                        runtime.zaap.run_async.assert_not_called()
                         runtime.auto_group.run_async.assert_not_called()
                         runtime._spawn_macro.assert_not_called()
 
@@ -1518,7 +1475,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         from app.core.runtime_state import AtlasRuntime
 
         for count in (2, 4, 6, 8):
-            for action in ("zaap", "auto_group"):
+            for action in ("auto_group",):
                 with self.subTest(clients=count, action=action):
                     runtime = _runtime()
                     runtime.macro_lock.active_label = ""
@@ -1526,23 +1483,13 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     loaded.clients = [
                         SimpleNamespace(handle=101 + i) for i in range(count)
                     ]
-                    runtime.zaap.run_async.return_value = True
                     runtime.auto_group.run_async.return_value = True
                     with patch("app.core.runtime_state.load_settings",
                                return_value=loaded) as load:
-                        if action == "zaap":
-                            self.assertTrue(AtlasRuntime.launch_zaap(
-                                runtime, "/zaap 1,2",
-                            ))
-                            runtime.zaap.run_async.assert_called_once_with(
-                                "/zaap 1,2", click_position=None,
-                                click_ratios=None,
-                            )
-                        else:
-                            self.assertTrue(AtlasRuntime.launch_auto_group(
-                                runtime, [{"name": "Friend", "handle": 202}],
-                            ))
-                            runtime.auto_group.run_async.assert_called_once()
+                        self.assertTrue(AtlasRuntime.launch_auto_group(
+                            runtime, [{"name": "Friend", "handle": 202}],
+                        ))
+                        runtime.auto_group.run_async.assert_called_once()
                     load.assert_called_once_with()
                     self.assertIs(runtime.settings, loaded)
 
@@ -1966,30 +1913,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
             "interrompu", 0, 1, 2, 101,
         )
 
-    def test_zaap_rejects_duplicate_or_oversized_clients_before_any_focus(self) -> None:
-        for bad_handles in (
-            tuple(range(101, 110)),
-            (101, 202, 202),
-            (101, 202.0),
-            (101, True),
-            (101, 2**64),
-        ):
-            with self.subTest(handles=bad_handles):
-                runtime = _runtime()
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=hwnd) for hwnd in bad_handles
-                ]
-                with (
-                    patch("app.macros.zaap.activate_window") as focus,
-                    patch("app.macros.zaap.send_chat_command") as chat,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                focus.assert_not_called()
-                chat.assert_not_called()
-                runtime._emit_status.assert_called_once_with(
-                    "Auto zaap non lancé : clients Organizer invalides."
-                )
-
     def test_direction_rejects_duplicate_or_oversized_clients_before_keypress(self) -> None:
         for bad_handles in (
             tuple(range(101, 110)),
@@ -2040,392 +1963,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         runtime._spawn_macro.return_value = True
         self.assertTrue(DirectionMacro(runtime).run_async("HOME"))
         runtime._spawn_macro.assert_called_once()
-
-    def test_zaap_invalid_command_cannot_claim_worker_started(self) -> None:
-        runtime = _runtime()
-        self.assertFalse(ZaapMacro(runtime).run_async("/zaap not-allowed"))
-        runtime._spawn_macro.assert_not_called()
-
-    def test_zaap_busy_worker_rejection_is_propagated(self) -> None:
-        runtime = _runtime()
-        runtime._spawn_macro.return_value = False
-        self.assertFalse(ZaapMacro(runtime).run_async("/zaap 1,2"))
-        runtime._spawn_macro.assert_called_once()
-
-    def test_focus_probe_failure_or_recovery_never_sends_to_later_clients(self) -> None:
-        # Validate pre-send, mid-command, and rejected-chat focus probes.
-        # A transient focus theft must remain latched even if focus returns.
-        for count in (2, 4, 6, 8):
-            for stage in ("before_chat", "during_chat", "after_refusal", "focus_returns"):
-                with self.subTest(clients=count, stage=stage):
-                    runtime = Mock()
-                    runtime.settings.primary_handle = 101
-                    runtime.settings.macro_mode = "macro"
-                    runtime.macro_lock.should_stop.return_value = False
-                    runtime.switch_character.ordered_clients_from_source.return_value = [
-                        SimpleNamespace(handle=101 + i) for i in range(count)
-                    ]
-                    reads = [0]
-
-                    def foreground() -> int:
-                        reads[0] += 1
-                        if stage == "before_chat" or (
-                            stage in ("during_chat", "after_refusal")
-                            and reads[0] >= 2
-                        ):
-                            raise OSError("GetForegroundWindow failed")
-                        if stage == "focus_returns" and reads[0] == 2:
-                            return 999
-                        return 101
-
-                    def chat(_command, _logger, **kwargs) -> bool:
-                        if stage in ("during_chat", "focus_returns"):
-                            self.assertTrue(kwargs["should_stop"]())
-                        return False
-
-                    with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                        patch("app.macros.zaap.activate_window", return_value=True) as activate,
-                        patch("app.macros.zaap.foreground_window", side_effect=foreground),
-                        patch("app.macros.zaap.send_chat_command", side_effect=chat) as send,
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 1,2")
-
-                    activate.assert_called_once()
-                    self.assertEqual(send.call_count, 0 if stage == "before_chat" else 1)
-                    runtime.switch_character.restore_preferred_client.assert_not_called()
-                    runtime._emit_status.assert_called_once_with(
-                        f"Auto zaap interrompu : 0/{count} commandes émises "
-                        "(réception DOFUS non vérifiée)."
-                    )
-                    if stage == "focus_returns":
-                        self.assertEqual(reads[0], 3)
-                    if stage in ("before_chat", "during_chat", "after_refusal"):
-                        runtime.logger.exception.assert_any_call(
-                            "Auto zaap interrompu: focus Windows illisible hwnd=%s.", 101,
-                        )
-
-
-    def test_transient_focus_loss_after_sender_accepts_never_reaches_next_client(self) -> None:
-        # A late accepted=True from the native sender does not undo a
-        # should_stop() observation that focus was stolen, then restored.
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = Mock()
-                runtime.settings.primary_handle = 101
-                runtime.settings.macro_mode = "macro"
-                runtime.macro_lock.should_stop.return_value = False
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=101 + i) for i in range(count)
-                ]
-                foreground = [101]
-
-                def late_success(_command, _logger, **kwargs) -> bool:
-                    foreground[0] = 999
-                    self.assertTrue(kwargs["should_stop"]())
-                    # Window reactivates before the sender returns, but the
-                    # previous loss must remain latched for the whole run.
-                    foreground[0] = 101
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", return_value=True) as activate,
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: foreground[0]),
-                    patch("app.macros.zaap.send_chat_command", side_effect=late_success) as send,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-
-                activate.assert_called_once()
-                send.assert_called_once()
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime._emit_status.assert_called_once_with(
-                    f"Auto zaap interrompu : 1/{count} commandes émises "
-                    "(réception DOFUS non vérifiée)."
-                )
-                runtime.logger.warning.assert_any_call(
-                    "Auto zaap interrompu: focus perdu pendant le chat hwnd=%s.", 101,
-                )
-
-    def test_focus_stolen_between_clients_never_activates_next_window(self) -> None:
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = Mock()
-                runtime.settings.primary_handle = 101
-                runtime.settings.macro_mode = "macro"
-                runtime.macro_lock.should_stop.return_value = False
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=101 + i) for i in range(count)
-                ]
-                focused = [101]
-
-                def activate(hwnd, *_args, **_kwargs) -> bool:
-                    focused[0] = hwnd
-                    return True
-
-                def chat(_command, _logger, **_kwargs) -> bool:
-                    # Physical user switches to a non-DOFUS window between
-                    # commands. The remaining 1..7 clients must be untouched.
-                    focused[0] = 999
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate) as focus,
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: focused[0]),
-                    patch("app.macros.zaap.send_chat_command", side_effect=chat) as send,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-
-                focus.assert_called_once()
-                send.assert_called_once()
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime._emit_status.assert_called_once_with(
-                    f"Auto zaap interrompu : 1/{count} commandes émises "
-                    "(réception DOFUS non vérifiée)."
-                )
-                runtime.logger.warning.assert_any_call(
-                    "Auto zaap interrompu: focus utilisateur changé entre clients."
-                )
-
-    def test_zaap_activation_exception_never_replays_or_refocuses_2_to_8(self) -> None:
-        # Native activation may fail after changing the foreground. Neither
-        # a stale chat command nor an automatic favorite restoration is safe.
-        for count in (2, 4, 6, 8):
-            for failing_index in (0, 1):
-                with self.subTest(count=count, failing_index=failing_index):
-                    runtime = _runtime()
-                    runtime.switch_character.ordered_clients_from_source.return_value = [
-                        SimpleNamespace(handle=101 + index)
-                        for index in range(count)
-                    ]
-                    focused = [101]
-
-                    def activate(hwnd, *_args, **_kwargs):
-                        if hwnd == 101 + failing_index:
-                            raise OSError("native activation failed")
-                        focused[0] = hwnd
-                        return True
-
-                    with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                        patch("app.macros.zaap.activate_window",
-                              side_effect=activate) as focus,
-                        patch("app.macros.zaap.foreground_window",
-                              side_effect=lambda: focused[0]),
-                        patch("app.macros.zaap.send_chat_command",
-                              return_value=True) as chat,
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 1,2")
-                    self.assertEqual(focus.call_count, failing_index + 1)
-                    self.assertEqual(chat.call_count, failing_index)
-                    runtime.switch_character.restore_preferred_client.assert_not_called()
-                    runtime.logger.exception.assert_any_call(
-                        "Auto zaap: exception pendant activation hwnd=%s.",
-                        101 + failing_index,
-                    )
-                    runtime._emit_status.assert_called_once_with(
-                        f"Auto zaap interrompu : {failing_index}/{count} commandes émises "
-                        "(réception DOFUS non vérifiée)."
-                    )
-
-    def test_zaap_worker_reports_emitted_commands_for_2_4_6_8(self) -> None:
-        for count in (2, 4, 6, 8):
-            with self.subTest(count=count):
-                runtime = _runtime()
-                clients = [
-                    SimpleNamespace(handle=101 + index)
-                    for index in range(count)
-                ]
-                runtime.switch_character.ordered_clients_from_source.return_value = clients
-                focus = [101]
-                def activation(hwnd, *_args, **_kwargs):
-                    focus[0] = hwnd
-                    return True
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activation),
-                    patch("app.macros.zaap.foreground_window", side_effect=lambda: focus[0]),
-                    patch("app.macros.zaap.send_chat_command", return_value=True),
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                runtime._emit_status.assert_called_once_with(
-                    f"Auto zaap termine : {count}/{count} commandes émises "
-                    "(réception DOFUS non vérifiée)."
-                )
-
-    def test_zaap_worker_reports_partial_failure_with_real_counts(self) -> None:
-        runtime = _runtime()
-        runtime.switch_character.ordered_clients_from_source.return_value = [
-            SimpleNamespace(handle=101), SimpleNamespace(handle=202),
-        ]
-        focus = [101]
-        def activation(hwnd, *_args, **_kwargs):
-            focus[0] = hwnd
-            return True
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", side_effect=activation),
-            patch("app.macros.zaap.foreground_window", side_effect=lambda: focus[0]),
-            patch("app.macros.zaap.send_chat_command", side_effect=[True, False]),
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        runtime._emit_status.assert_called_once_with(
-            "Auto zaap partiel : 1/2 commandes émises "
-            "(réception DOFUS non vérifiée)."
-        )
-
-    def test_zaap_worker_reports_no_clients_as_ignored(self) -> None:
-        runtime = _runtime()
-        runtime.switch_character.ordered_clients_from_source.return_value = []
-        ZaapMacro(runtime)._run("/zaap 1,2")
-        runtime._emit_status.assert_called_once_with(
-            "Auto zaap ignoré : aucune fenêtre DOFUS disponible."
-        )
-
-    def test_zaap_no_focus_steal_after_last_chat_on_2_4_6_8_clients(self) -> None:
-        for count in (2, 4, 6, 8):
-            with self.subTest(count=count):
-                runtime = _runtime()
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=101 + index)
-                    for index in range(count)
-                ]
-                active = [101]
-                sent = [0]
-
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def send(*_args, **_kwargs):
-                    sent[0] += 1
-                    if sent[0] == count:
-                        active[0] = 999
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command",
-                          side_effect=send) as chat,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(chat.call_count, count)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime.logger.info.assert_any_call(
-                    "Auto zaap: retour favori ignoré, focus utilisateur changé."
-                )
-                runtime.logger.info.assert_any_call(
-                    "Auto zaap %s: envoyes=%s/%s", "termine", count, count,
-                )
-
-    def test_zaap_cleanup_foreground_error_never_forces_favorite(self) -> None:
-        runtime = _runtime()
-        runtime.switch_character.ordered_clients_from_source.return_value = [
-            SimpleNamespace(handle=101),
-        ]
-        active = [101]
-        calls = [0]
-
-        def foreground():
-            calls[0] += 1
-            if calls[0] > 1:
-                raise OSError("GetForegroundWindow failed")
-            return active[0]
-
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", side_effect=foreground),
-            patch("app.macros.zaap.send_chat_command",
-                  return_value=True) as chat,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        chat.assert_called_once()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.exception.assert_any_call(
-            "Auto zaap: focus illisible avant retour au favori."
-        )
-
-    def test_zaap_does_not_restore_new_favorite_selected_mid_broadcast(self) -> None:
-        for count in (2, 4, 6, 8):
-            with self.subTest(count=count):
-                runtime = _runtime()
-                runtime.settings.primary_handle = 101
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=101 + index)
-                    for index in range(count)
-                ]
-                active = [101]
-                sent = [0]
-
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def chat(*_args, **_kwargs):
-                    sent[0] += 1
-                    if sent[0] == count:
-                        runtime.settings.primary_handle = 999
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command",
-                          side_effect=chat) as send,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(send.call_count, count)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime.logger.info.assert_any_call(
-                    "Auto zaap: retour favori ignoré, favori changé."
-                )
-                runtime.logger.info.assert_any_call(
-                    "Auto zaap %s: envoyes=%s/%s", "interrompu", count, count,
-                )
-
-    def test_zaap_mid_command_focus_loss_aborts_following_clients(self) -> None:
-        runtime = _runtime()
-        focus = [101]
-
-        def fake_chat(_command, _logger, **kwargs):
-            self.assertFalse(kwargs["should_stop"]())
-            focus[0] = 999
-            self.assertTrue(kwargs["should_stop"]())
-            return False
-
-        with (
-            patch("app.macros.zaap.foreground_window",
-                  side_effect=lambda: focus[0]),
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.send_chat_command",
-                  side_effect=fake_chat) as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        send.assert_called_once()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2,
-        )
 
     def test_direction_with_no_clients_reports_ignored(self) -> None:
         runtime = _runtime()
@@ -3248,70 +2785,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         ))
         runtime._spawn_macro.assert_not_called()
 
-    def test_invalid_zaap_does_not_start_or_reserve_macro(self) -> None:
-        runtime = _runtime()
-        self.assertFalse(ZaapMacro(runtime).run_async("/zaap fake"))
-        self.assertFalse(ZaapMacro(runtime).run_async("/zaap 1,2 ; /travel 3,4"))
-        runtime._spawn_macro.assert_not_called()
-
-    def test_zaap_rejects_out_of_range_and_huge_coordinates(self) -> None:
-        from app.macros.zaap import parse_zaap_command
-        huge = "9" * 5000
-        self.assertIsNone(parse_zaap_command("/zaap " + huge + ",1"))
-        self.assertIsNone(parse_zaap_command("/zaap 2147483648,1"))
-        self.assertIsNone(parse_zaap_command("/zaap -2147483648,1"))
-        self.assertEqual(parse_zaap_command("/zaap -2147483647,2147483647"),
-                         (-2147483647, 2147483647))
-        runtime = _runtime()
-        self.assertFalse(ZaapMacro(runtime).run_async("/zaap " + huge + ",1"))
-        runtime._spawn_macro.assert_not_called()
-
-    def test_valid_zaap_still_uses_existing_macro_runner(self) -> None:
-        runtime = _runtime()
-        runtime._spawn_macro.return_value = True
-        self.assertTrue(ZaapMacro(runtime).run_async("/ZAAP -5,12"))
-        self.assertEqual(runtime._spawn_macro.call_count, 1)
-        self.assertEqual(runtime._spawn_macro.call_args.args[0], "Auto zaap")
-
-    def test_zaap_restores_favorite_after_chat_failure(self) -> None:
-        runtime = _runtime()
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", return_value=101),
-            patch("app.macros.zaap.send_chat_command", side_effect=RuntimeError("chat failed")),
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        runtime.switch_character.restore_preferred_client.assert_called_once_with("Auto zaap")
-        self.assertIn("partiel", runtime._emit_status.call_args.args[0])
-        runtime.logger.exception.assert_any_call(
-            "Auto zaap interrompu: commande chat impossible."
-        )
-
-    def test_zaap_never_refocuses_after_emergency_stop(self) -> None:
-        runtime = _runtime()
-        stopped = False
-
-        def should_stop() -> bool:
-            return stopped
-
-        def stop_during_chat(*_args, **_kwargs) -> bool:
-            nonlocal stopped
-            stopped = True
-            return False
-
-        runtime.macro_lock.should_stop.side_effect = should_stop
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", return_value=101),
-            patch("app.macros.zaap.send_chat_command", side_effect=stop_during_chat),
-        ):
-            ZaapMacro(runtime)._run("/zaap -5,12")
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-
     def test_direction_rejects_focus_stolen_during_native_process_check(self) -> None:
         runtime = _runtime()
         runtime.settings.client_by_handle.return_value = object()
@@ -3409,42 +2882,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     "interrompu", 0, 1, 1, 101,
                 )
 
-    def test_zaap_rejects_focus_change_or_stop_during_final_probe(self) -> None:
-        for change in ("focus", "stop"):
-            with self.subTest(change=change):
-                runtime = _runtime()
-                active = [101]
-                stopped = [False]
-                probes = [0]
-                runtime.macro_lock.should_stop.side_effect = lambda: stopped[0]
-
-                def process_probe(_hwnd):
-                    probes[0] += 1
-                    if probes[0] == 2:
-                        if change == "focus":
-                            active[0] = 999
-                        else:
-                            stopped[0] = True
-                    return True
-
-                with (
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.is_unity_window",
-                          return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process",
-                          side_effect=process_probe),
-                    patch("app.macros.zaap.activate_window",
-                          return_value=True),
-                    patch("app.macros.zaap.send_chat_command") as chat,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                chat.assert_not_called()
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime.logger.info.assert_any_call(
-                    "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2,
-                )
-
     def test_auto_group_failed_chat_probe_cannot_hide_stolen_focus(self) -> None:
         runtime = _runtime()
         runtime.switch_character.logical_active_client.return_value = (
@@ -3478,33 +2915,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         runtime.logger.info.assert_any_call(
             "Auto groupe %s: envoyes=%s/%s candidats=%s sender=%s",
             "interrompu", 0, 1, 2, 101,
-        )
-
-    def test_zaap_failed_chat_probe_cannot_hide_stolen_focus(self) -> None:
-        runtime = _runtime()
-        active = [101]
-        probes = [0]
-
-        def probe(_hwnd):
-            probes[0] += 1
-            if probes[0] == 3:
-                active[0] = 999
-            return True
-
-        with (
-            patch("app.macros.zaap.foreground_window",
-                  side_effect=lambda: active[0]),
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", side_effect=probe),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.send_chat_command",
-                  return_value=False) as chat,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        chat.assert_called_once()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2,
         )
 
     def test_direction_reports_partial_when_client_activation_fails(self) -> None:
@@ -3721,38 +3131,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         ):
             DirectionMacro(runtime)._run("HOME")
         runtime.switch_character.restore_preferred_client.assert_not_called()
-
-    def test_zaap_never_sends_chat_when_focus_was_stolen(self) -> None:
-        runtime = _runtime()
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", return_value=999),
-            patch("app.macros.zaap.send_chat_command") as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        send.assert_not_called()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2
-        )
-
-    def test_zaap_partial_delivery_is_not_reported_complete(self) -> None:
-        runtime = _runtime()
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            # After first send, the first client must still own foreground
-            # BEFORE we activate the second: this is a nominal partial send.
-            patch("app.macros.zaap.foreground_window",
-                  side_effect=[101, 101, 202, 202, 202]),
-            patch("app.macros.zaap.send_chat_command", side_effect=[True, False]),
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        runtime.logger.info.assert_any_call("Auto zaap %s: envoyes=%s/%s", "partiel", 1, 2)
-
 
     def test_switch_character_rejects_invalid_index_without_worker(self) -> None:
         runtime = _runtime()
@@ -4268,28 +3646,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         )
 
 
-    def test_zaap_failed_chat_with_stolen_focus_aborts_other_windows(self) -> None:
-        runtime = _runtime()
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", side_effect=[101, 999]),
-            patch("app.macros.zaap.send_chat_command", return_value=False) as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        send.assert_called_once()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.warning.assert_any_call(
-            "Auto zaap interrompu: focus ou identité DOFUS perdus après échec du chat hwnd=%s",
-            101,
-        )
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2,
-        )
-
-
-
     def test_auto_group_rejects_sender_process_swap_before_invitation(self) -> None:
         runtime = _runtime()
         runtime.switch_character.logical_active_client.return_value = SimpleNamespace(
@@ -4431,63 +3787,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
             "Switch deplacement %s: envoyes=%s/%s", "interrompu", 0, 2,
         )
 
-    def test_zaap_rejects_foreign_window_after_focus_activation(self) -> None:
-        runtime = _runtime()
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process",
-                  side_effect=[True, False]),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", return_value=101),
-            patch("app.macros.zaap.send_chat_command") as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        send.assert_not_called()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2,
-        )
-
-    def test_zaap_aborts_after_first_client_if_second_is_not_dofus(self) -> None:
-        runtime = _runtime()
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process",
-                  side_effect=[True, True, False]),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            patch("app.macros.zaap.foreground_window", return_value=101),
-            patch("app.macros.zaap.send_chat_command", return_value=True) as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        send.assert_called_once()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 1, 2,
-        )
-
-
-
-    def test_zaap_stop_before_first_client_skips_process_probe_and_restore(self) -> None:
-        runtime = _runtime()
-        runtime.macro_lock.should_stop.return_value = True
-        with (
-            patch("app.macros.zaap.is_unity_window") as unity,
-            patch("app.macros.zaap.is_dofus_unity_process") as identity,
-            patch("app.macros.zaap.activate_window") as activate,
-            patch("app.macros.zaap.send_chat_command") as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        unity.assert_not_called()
-        identity.assert_not_called()
-        activate.assert_not_called()
-        send.assert_not_called()
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 0, 2,
-        )
-
-
-
     def test_auto_group_stop_between_identity_check_and_restore(self) -> None:
         runtime = _runtime()
         runtime.settings.timings.auto_group_invite_gap_ms = 0
@@ -4513,32 +3812,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
             "interrompu", 1, 1, 1, 101,
         )
 
-    def test_zaap_stop_between_identity_check_and_restore(self) -> None:
-        runtime = _runtime()
-        runtime.macro_lock.should_stop.return_value = False
-        emitted = [0]
-
-        def stop_after_last_chat(*_args, **_kwargs):
-            emitted[0] += 1
-            if emitted[0] == 2:
-                runtime.macro_lock.should_stop.return_value = True
-            return True
-        with (
-            patch("app.macros.zaap.is_unity_window", return_value=True),
-            patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-            patch("app.macros.zaap.activate_window", return_value=True),
-            # First client's focus is rechecked before activating second.
-            patch("app.macros.zaap.foreground_window", side_effect=[101, 101, 202]),
-            patch("app.macros.zaap.send_chat_command", side_effect=stop_after_last_chat) as send,
-        ):
-            ZaapMacro(runtime)._run("/zaap 1,2")
-        self.assertEqual(send.call_count, 2)
-        runtime.switch_character.restore_preferred_client.assert_not_called()
-        runtime.logger.info.assert_any_call(
-            "Auto zaap %s: envoyes=%s/%s", "interrompu", 2, 2,
-        )
-
-
     def test_direction_no_successful_activation_cannot_restore_favorite_2_to_8(self) -> None:
         # An activation refusal must not steal the user's focus merely
         # because a valid DOFUS source was present at dispatch time.
@@ -4561,29 +3834,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                 runtime.switch_character.restore_preferred_client.assert_not_called()
                 runtime.logger.info.assert_any_call(
                     "Switch deplacement %s: envoyes=%s/%s", "partiel", 0, count,
-                )
-
-    def test_zaap_no_successful_activation_cannot_restore_favorite_2_to_8(self) -> None:
-        # Refused focus does not authorize a gratuitous preferred-client
-        # activation after the attempted /zaap broadcast.
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime()
-                runtime.switch_character.ordered_clients_from_source.return_value = [
-                    SimpleNamespace(handle=101 + i) for i in range(count)
-                ]
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                    patch("app.macros.zaap.activate_window", return_value=False),
-                    patch("app.macros.zaap.send_chat_command") as send,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                send.assert_not_called()
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime._emit_status.assert_called_once_with(
-                    f"Auto zaap partiel : 0/{count} commandes émises "
-                    "(réception DOFUS non vérifiée)."
                 )
 
     def test_direction_empty_roster_never_restores_or_emits(self) -> None:
@@ -4624,49 +3874,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     "Switch deplacement annulé: profil Organizer remplacé avant dispatch.",
                 )
 
-
-    def test_zaap_in_place_hwnd_change_never_sends_or_restores_2_to_8(self):
-        for count in (2, 4, 6, 8):
-            for phase in ("activate", "chat"):
-                with self.subTest(clients=count, phase=phase):
-                    runtime = _runtime()
-                    clients = [
-                        SimpleNamespace(handle=101 + index) for index in range(count)
-                    ]
-                    runtime.switch_character.ordered_clients_from_source.return_value = clients
-                    runtime.macro_lock.should_stop.return_value = False
-                    runtime.settings.primary_handle = 101
-                    calls = []
-
-                    def activate(*_args, **_kwargs):
-                        if phase == "activate":
-                            clients[0].handle = 999
-                        return True
-
-                    def chat(command, logger, **kwargs):
-                        calls.append(command)
-                        clients[0].handle = 999
-                        self.assertTrue(kwargs["should_stop"]())
-                        return False
-
-                    with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                        patch("app.macros.zaap.activate_window",
-                              side_effect=activate) as focus,
-                        patch("app.macros.zaap.foreground_window", return_value=101),
-                        patch("app.macros.zaap.send_chat_command",
-                              side_effect=chat) as send,
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 1,2")
-                    focus.assert_called_once()
-                    self.assertEqual(send.call_count, int(phase == "chat"))
-                    self.assertEqual(calls, ["/zaap 1,2"] if phase == "chat" else [])
-                    runtime.switch_character.restore_preferred_client.assert_not_called()
-                    runtime._emit_status.assert_called_once_with(
-                        f"Auto zaap interrompu : 0/{count} commandes émises "
-                        "(réception DOFUS non vérifiée)."
-                    )
 
     def test_direction_in_place_hwnd_change_prevents_keypress_2_to_8(self):
         for count in (2, 4, 6, 8):
@@ -4748,7 +3955,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
 
     def test_successful_send_then_hwnd_reassignment_stays_interrupted_2_to_8(self):
         for count in (2, 4, 6, 8):
-            for kind in ("zaap", "auto_group", "direction"):
+            for kind in ("auto_group", "direction"):
                 with self.subTest(clients=count, macro=kind):
                     runtime = _runtime()
                     runtime.macro_lock.should_stop.return_value = False
@@ -4775,13 +3982,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         sender.handle = 999
 
                     with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process", return_value=True),
-                        patch("app.macros.zaap.activate_window",
-                              return_value=True) as zaap_focus,
-                        patch("app.macros.zaap.foreground_window", return_value=101),
-                        patch("app.macros.zaap.send_chat_command",
-                              side_effect=chat) as zaap_send,
                         patch("app.macros.auto_group.is_unity_window", return_value=True),
                         patch("app.macros.auto_group.is_dofus_unity_process",
                               return_value=True),
@@ -4800,15 +4000,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                               return_value=101),
                         patch("app.macros.direction.press_key", side_effect=key) as key_send,
                     ):
-                        if kind == "zaap":
-                            ZaapMacro(runtime)._run("/zaap 1,2")
-                            zaap_focus.assert_called_once()
-                            zaap_send.assert_called_once()
-                            runtime._emit_status.assert_called_once_with(
-                                f"Auto zaap interrompu : 1/{count} commandes émises "
-                                "(réception DOFUS non vérifiée)."
-                            )
-                        elif kind == "auto_group":
+                        if kind == "auto_group":
                             AutoGroupMacro(runtime)._run([
                                 {"name": f"Friend{i}", "handle": 101 + i}
                                 for i in range(1, count)
@@ -4833,7 +4025,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
 
     def test_frozen_roster_stops_on_failed_activation_with_mutated_hwnd(self):
         for count in (2, 4, 6, 8):
-            for kind in ("zaap", "direction"):
+            for kind in ("direction",):
                 with self.subTest(clients=count, kind=kind):
                     runtime = _runtime()
                     clients = [
@@ -4848,48 +4040,29 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         clients[0].handle = 999
                         return False
 
-                    if kind == "zaap":
-                        with (
-                            patch("app.macros.zaap.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.zaap.is_dofus_unity_process",
-                                  return_value=True),
-                            patch("app.macros.zaap.activate_window",
-                                  side_effect=activate) as focus,
-                            patch("app.macros.zaap.foreground_window",
-                                  return_value=101),
-                            patch("app.macros.zaap.send_chat_command") as chat,
-                        ):
-                            ZaapMacro(runtime)._run("/zaap 1,2")
-                        chat.assert_not_called()
-                        runtime._emit_status.assert_called_once_with(
-                            f"Auto zaap interrompu : 0/{count} commandes émises "
-                            "(réception DOFUS non vérifiée)."
-                        )
-                    else:
-                        with (
-                            patch("app.macros.direction.foreground_window",
-                                  return_value=101),
-                            patch("app.macros.direction.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.direction.is_dofus_unity_process",
-                                  return_value=True),
-                            patch("app.macros.direction.activate_window",
-                                  side_effect=activate) as focus,
-                            patch("app.macros.direction.press_key") as press,
-                        ):
-                            DirectionMacro(runtime)._run("HOME")
-                        press.assert_not_called()
-                        runtime.logger.info.assert_any_call(
-                            "Switch deplacement %s: envoyes=%s/%s",
-                            "interrompu", 0, count,
-                        )
+                    with (
+                        patch("app.macros.direction.foreground_window",
+                              return_value=101),
+                        patch("app.macros.direction.is_unity_window",
+                              return_value=True),
+                        patch("app.macros.direction.is_dofus_unity_process",
+                              return_value=True),
+                        patch("app.macros.direction.activate_window",
+                              side_effect=activate) as focus,
+                        patch("app.macros.direction.press_key") as press,
+                    ):
+                        DirectionMacro(runtime)._run("HOME")
+                    press.assert_not_called()
+                    runtime.logger.info.assert_any_call(
+                        "Switch deplacement %s: envoyes=%s/%s",
+                        "interrompu", 0, count,
+                    )
                     focus.assert_called_once()
                     runtime.switch_character.restore_preferred_client.assert_not_called()
 
     def test_frozen_roster_stops_if_previous_client_mutates_during_next_focus(self):
         for count in (2, 4, 6, 8):
-            for kind in ("zaap", "direction"):
+            for kind in ("direction",):
                 with self.subTest(clients=count, kind=kind):
                     runtime = _runtime()
                     clients = [
@@ -4907,49 +4080,29 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                             clients[0].handle = 999
                         return True
 
-                    if kind == "zaap":
-                        with (
-                            patch("app.macros.zaap.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.zaap.is_dofus_unity_process",
-                                  return_value=True),
-                            patch("app.macros.zaap.activate_window",
-                                  side_effect=activate),
-                            patch("app.macros.zaap.foreground_window",
-                                  side_effect=lambda: activations[-1]),
-                            patch("app.macros.zaap.send_chat_command",
-                                  return_value=True) as chat,
-                        ):
-                            ZaapMacro(runtime)._run("/zaap 1,2")
-                        chat.assert_called_once()
-                        runtime._emit_status.assert_called_once_with(
-                            f"Auto zaap interrompu : 1/{count} commandes émises "
-                            "(réception DOFUS non vérifiée)."
-                        )
-                    else:
-                        with (
-                            patch("app.macros.direction.foreground_window",
-                                  side_effect=lambda: activations[-1] if activations else 101),
-                            patch("app.macros.direction.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.direction.is_dofus_unity_process",
-                                  return_value=True),
-                            patch("app.macros.direction.activate_window",
-                                  side_effect=activate),
-                            patch("app.macros.direction.press_key") as press,
-                        ):
-                            DirectionMacro(runtime)._run("HOME")
-                        press.assert_called_once()
-                        runtime.logger.info.assert_any_call(
-                            "Switch deplacement %s: envoyes=%s/%s",
-                            "interrompu", 1, count,
-                        )
+                    with (
+                        patch("app.macros.direction.foreground_window",
+                              side_effect=lambda: activations[-1] if activations else 101),
+                        patch("app.macros.direction.is_unity_window",
+                              return_value=True),
+                        patch("app.macros.direction.is_dofus_unity_process",
+                              return_value=True),
+                        patch("app.macros.direction.activate_window",
+                              side_effect=activate),
+                        patch("app.macros.direction.press_key") as press,
+                    ):
+                        DirectionMacro(runtime)._run("HOME")
+                    press.assert_called_once()
+                    runtime.logger.info.assert_any_call(
+                        "Switch deplacement %s: envoyes=%s/%s",
+                        "interrompu", 1, count,
+                    )
                     self.assertEqual(activations, [101, 102])
                     runtime.switch_character.restore_preferred_client.assert_not_called()
 
     def test_frozen_roster_still_skips_only_genuine_unavailable_target(self):
         for count in (2, 4, 6, 8):
-            for kind in ("zaap", "direction"):
+            for kind in ("direction",):
                 with self.subTest(clients=count, kind=kind):
                     runtime = _runtime()
                     clients = [
@@ -4965,41 +4118,25 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         activated.append(hwnd)
                         return hwnd != 101
 
-                    if kind == "zaap":
-                        with (
-                            patch("app.macros.zaap.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.zaap.is_dofus_unity_process",
-                                  return_value=True),
-                            patch("app.macros.zaap.activate_window",
-                                  side_effect=activate),
-                            patch("app.macros.zaap.foreground_window",
-                                  side_effect=lambda: activated[-1]),
-                            patch("app.macros.zaap.send_chat_command",
-                                  return_value=True) as chat,
-                        ):
-                            ZaapMacro(runtime)._run("/zaap 1,2")
-                        self.assertEqual(chat.call_count, count - 1)
-                    else:
-                        with (
-                            patch("app.macros.direction.foreground_window",
-                                  side_effect=lambda: activated[-1] if activated else 101),
-                            patch("app.macros.direction.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.direction.is_dofus_unity_process",
-                                  return_value=True),
-                            patch("app.macros.direction.activate_window",
-                                  side_effect=activate),
-                            patch("app.macros.direction.press_key") as press,
-                        ):
-                            DirectionMacro(runtime)._run("HOME")
-                        self.assertEqual(press.call_count, count - 1)
+                    with (
+                        patch("app.macros.direction.foreground_window",
+                              side_effect=lambda: activated[-1] if activated else 101),
+                        patch("app.macros.direction.is_unity_window",
+                              return_value=True),
+                        patch("app.macros.direction.is_dofus_unity_process",
+                              return_value=True),
+                        patch("app.macros.direction.activate_window",
+                              side_effect=activate),
+                        patch("app.macros.direction.press_key") as press,
+                    ):
+                        DirectionMacro(runtime)._run("HOME")
+                    self.assertEqual(press.call_count, count - 1)
                     self.assertEqual(activated, [101 + i for i in range(count)])
 
 
     def test_activation_failure_from_stop_or_reload_never_continues_fanout(self):
         for count in (2, 4, 6, 8):
-            for kind in ("zaap", "direction"):
+            for kind in ("direction",):
                 for reason in ("stop", "reload"):
                     with self.subTest(clients=count, kind=kind, reason=reason):
                         runtime = _runtime()
@@ -5022,46 +4159,29 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                                 runtime.settings = new
                             return False
 
-                        if kind == "zaap":
-                            with (
-                                patch("app.macros.zaap.is_unity_window",
-                                      return_value=True),
-                                patch("app.macros.zaap.is_dofus_unity_process",
-                                      return_value=True),
-                                patch("app.macros.zaap.activate_window",
-                                      side_effect=activation) as focus,
-                                patch("app.macros.zaap.send_chat_command") as chat,
-                            ):
-                                ZaapMacro(runtime)._run("/zaap 1,2")
-                            chat.assert_not_called()
-                            runtime._emit_status.assert_called_once_with(
-                                f"Auto zaap interrompu : 0/{count} commandes émises "
-                                "(réception DOFUS non vérifiée)."
-                            )
-                        else:
-                            with (
-                                patch("app.macros.direction.foreground_window",
-                                      return_value=101),
-                                patch("app.macros.direction.is_unity_window",
-                                      return_value=True),
-                                patch("app.macros.direction.is_dofus_unity_process",
-                                      return_value=True),
-                                patch("app.macros.direction.activate_window",
-                                      side_effect=activation) as focus,
-                                patch("app.macros.direction.press_key") as key,
-                            ):
-                                DirectionMacro(runtime)._run("HOME")
-                            key.assert_not_called()
-                            runtime.logger.info.assert_any_call(
-                                "Switch deplacement %s: envoyes=%s/%s",
-                                "interrompu", 0, count,
-                            )
+                        with (
+                            patch("app.macros.direction.foreground_window",
+                                  return_value=101),
+                            patch("app.macros.direction.is_unity_window",
+                                  return_value=True),
+                            patch("app.macros.direction.is_dofus_unity_process",
+                                  return_value=True),
+                            patch("app.macros.direction.activate_window",
+                                  side_effect=activation) as focus,
+                            patch("app.macros.direction.press_key") as key,
+                        ):
+                            DirectionMacro(runtime)._run("HOME")
+                        key.assert_not_called()
+                        runtime.logger.info.assert_any_call(
+                            "Switch deplacement %s: envoyes=%s/%s",
+                            "interrompu", 0, count,
+                        )
                         focus.assert_called_once()
                         runtime.switch_character.restore_preferred_client.assert_not_called()
 
     def test_process_probe_roster_mutation_blocks_activation_before_focus(self):
         for count in (2, 4, 6, 8):
-            for kind in ("zaap", "direction"):
+            for kind in ("direction",):
                 with self.subTest(clients=count, kind=kind):
                     runtime = _runtime()
                     clients = [
@@ -5077,40 +4197,24 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         clients[-1].handle = 999
                         return True
 
-                    if kind == "zaap":
-                        with (
-                            patch("app.macros.zaap.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.zaap.is_dofus_unity_process",
-                                  side_effect=process),
-                            patch("app.macros.zaap.activate_window") as focus,
-                            patch("app.macros.zaap.send_chat_command") as chat,
-                        ):
-                            ZaapMacro(runtime)._run("/zaap 1,2")
-                        chat.assert_not_called()
-                        runtime._emit_status.assert_called_once_with(
-                            f"Auto zaap interrompu : 0/{count} commandes émises "
-                            "(réception DOFUS non vérifiée)."
-                        )
-                    else:
-                        with (
-                            patch("app.macros.direction.foreground_window",
-                                  return_value=101),
-                            patch("app.macros.direction.is_unity_window",
-                                  return_value=True),
-                            patch("app.macros.direction.is_dofus_unity_process",
-                                  side_effect=process),
-                            patch("app.macros.direction.activate_window") as focus,
-                            patch("app.macros.direction.press_key") as key,
-                        ):
-                            DirectionMacro(runtime)._run("HOME")
-                        key.assert_not_called()
-                        # The profile changes DURING the source process
-                        # probe. Direction rejects before its try/finally
-                        # sender loop, so there is no emission summary yet.
-                        runtime.logger.info.assert_any_call(
-                            "Switch deplacement ignore: fenetre active non Unity."
-                        )
+                    with (
+                        patch("app.macros.direction.foreground_window",
+                              return_value=101),
+                        patch("app.macros.direction.is_unity_window",
+                              return_value=True),
+                        patch("app.macros.direction.is_dofus_unity_process",
+                              side_effect=process),
+                        patch("app.macros.direction.activate_window") as focus,
+                        patch("app.macros.direction.press_key") as key,
+                    ):
+                        DirectionMacro(runtime)._run("HOME")
+                    key.assert_not_called()
+                    # The profile changes DURING the source process
+                    # probe. Direction rejects before its try/finally
+                    # sender loop, so there is no emission summary yet.
+                    runtime.logger.info.assert_any_call(
+                        "Switch deplacement ignore: fenetre active non Unity."
+                    )
                     focus.assert_not_called()
                     runtime.switch_character.restore_preferred_client.assert_not_called()
 
@@ -5118,7 +4222,7 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
         # A queued action belongs to the generation at its hotkey dispatch,
         # even if Organizer rebuilds the same visible HWND roster.
         for count in (2, 4, 6, 8):
-            for kind in ("direction", "zaap", "auto_group"):
+            for kind in ("direction", "auto_group"):
                 with self.subTest(clients=count, kind=kind):
                     runtime = _runtime()
                     runtime._spawn_macro.return_value = True
@@ -5127,8 +4231,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     ]
                     if kind == "direction":
                         started = DirectionMacro(runtime).run_async("HOME")
-                    elif kind == "zaap":
-                        started = ZaapMacro(runtime).run_async("/zaap 1,2")
                     else:
                         started = AutoGroupMacro(runtime).run_async([
                             {"name": "Friend", "handle": 102},
@@ -5145,8 +4247,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         patch("app.macros.direction.foreground_window") as d_focus,
                         patch("app.macros.direction.activate_window") as d_activate,
                         patch("app.macros.direction.press_key") as d_key,
-                        patch("app.macros.zaap.activate_window") as z_activate,
-                        patch("app.macros.zaap.send_chat_command") as z_chat,
                         patch("app.macros.auto_group.activate_window") as g_activate,
                         patch("app.macros.auto_group.send_chat_command") as g_chat,
                     ):
@@ -5154,8 +4254,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     d_focus.assert_not_called()
                     d_activate.assert_not_called()
                     d_key.assert_not_called()
-                    z_activate.assert_not_called()
-                    z_chat.assert_not_called()
                     g_activate.assert_not_called()
                     g_chat.assert_not_called()
                     runtime.switch_character.logical_active_client.assert_not_called()
@@ -5164,10 +4262,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     if kind == "direction":
                         runtime.logger.info.assert_any_call(
                             "Switch deplacement annulé: profil Organizer remplacé avant worker.",
-                        )
-                    elif kind == "zaap":
-                        runtime._emit_status.assert_called_once_with(
-                            "Auto zaap interrompu : profil Organizer modifié.",
                         )
                     else:
                         runtime._emit_status.assert_called_once_with(
@@ -5428,45 +4522,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     "Switch deplacement %s: envoyes=%s/%s", "interrompu", count, count,
                 )
 
-    def test_zaap_native_cleanup_mutation_never_restores_2_to_8(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime()
-                runtime.settings.primary_handle = 101
-                runtime.settings.macro_mode = "macro"
-                clients = [SimpleNamespace(handle=101 + i) for i in range(count)]
-                runtime.switch_character.ordered_clients_from_source.return_value = clients
-                active = [101]
-                probes = []
-
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def probe(hwnd):
-                    probes.append(hwnd)
-                    if len(probes) == 2 * count + 1:
-                        self.assertEqual(hwnd, clients[-1].handle)
-                        clients[0].handle = 999
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process",
-                          side_effect=probe),
-                    patch("app.macros.zaap.activate_window", side_effect=activate),
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command",
-                          return_value=True) as send,
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(send.call_count, count)
-                self.assertEqual(len(probes), 2 * count + 1)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                self.assertIn("interrompu", runtime._emit_status.call_args.args[0])
-
-
     def test_auto_group_last_invite_favorite_change_is_interrupted_2_to_8(self):
         for count in (2, 4, 6, 8):
             with self.subTest(clients=count):
@@ -5546,49 +4601,9 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                     "interrompu", count, count,
                 )
 
-    def test_zaap_last_command_favorite_change_is_interrupted_2_to_8(self):
-        for count in (2, 4, 6, 8):
-            with self.subTest(clients=count):
-                runtime = _runtime()
-                runtime.settings.primary_handle = 101
-                runtime.settings.macro_mode = "macro"
-                clients = [SimpleNamespace(handle=101 + i) for i in range(count)]
-                runtime.switch_character.ordered_clients_from_source.return_value = clients
-                active = [101]
-                sent = []
-
-                def activate(hwnd, *_args, **_kwargs):
-                    active[0] = hwnd
-                    return True
-
-                def chat(*_args, **_kwargs):
-                    sent.append(True)
-                    if len(sent) == count:
-                        runtime.settings.primary_handle = 101 + count - 1
-                    return True
-
-                with (
-                    patch("app.macros.zaap.is_unity_window", return_value=True),
-                    patch("app.macros.zaap.is_dofus_unity_process",
-                          return_value=True),
-                    patch("app.macros.zaap.activate_window",
-                          side_effect=activate),
-                    patch("app.macros.zaap.foreground_window",
-                          side_effect=lambda: active[0]),
-                    patch("app.macros.zaap.send_chat_command",
-                          side_effect=chat),
-                ):
-                    ZaapMacro(runtime)._run("/zaap 1,2")
-                self.assertEqual(len(sent), count)
-                runtime.switch_character.restore_preferred_client.assert_not_called()
-                runtime.logger.info.assert_any_call(
-                    "Auto zaap %s: envoyes=%s/%s", "interrompu", count, count,
-                )
-
-
     def test_existing_macro_dispatch_rejects_inplace_or_replaced_profile_during_admission(self):
         for count in (2, 4, 6, 8):
-            for action in ("group", "direction", "zaap"):
+            for action in ("group", "direction"):
                 for mutation in ("favorite", "mode", "replace"):
                     with self.subTest(clients=count, action=action, mutation=mutation):
                         runtime = _runtime()
@@ -5622,14 +4637,12 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                             accepted = DirectionMacro(runtime).run_async(
                                 "HOME", expected_profile=original,
                             )
-                        else:
-                            accepted = ZaapMacro(runtime).run_async("/zaap 1,2")
                         self.assertFalse(accepted)
                         self.assertEqual(len(queued), 1)
 
     def test_existing_macro_dispatch_accepts_unchanged_profile_2_to_8(self):
         for count in (2, 4, 6, 8):
-            for action in ("group", "direction", "zaap"):
+            for action in ("group", "direction"):
                 with self.subTest(clients=count, action=action):
                     runtime = _runtime()
                     runtime.settings = SimpleNamespace(
@@ -5646,15 +4659,13 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         accepted = DirectionMacro(runtime).run_async(
                             "HOME", expected_profile=runtime.settings,
                         )
-                    else:
-                        accepted = ZaapMacro(runtime).run_async("/zaap 1,2")
                     self.assertTrue(accepted)
                     runtime._spawn_macro.assert_called_once()
 
 
     def test_existing_macro_admission_stop_is_not_reported_accepted_2_to_8(self):
         for count in (2, 4, 6, 8):
-            for action in ("group", "direction", "zaap"):
+            for action in ("group", "direction"):
                 with self.subTest(clients=count, action=action):
                     runtime = _runtime()
                     runtime.settings = SimpleNamespace(
@@ -5676,8 +4687,6 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
                         accepted = DirectionMacro(runtime).run_async(
                             "HOME", expected_profile=runtime.settings,
                         )
-                    else:
-                        accepted = ZaapMacro(runtime).run_async("/zaap 1,2")
                     self.assertFalse(accepted)
                     runtime._spawn_macro.assert_called_once()
 
@@ -5884,69 +4893,9 @@ class OrganizerMacroReliabilityTests(unittest.TestCase):
 
 
 
-    def test_zaap_logs_focus_chat_and_total_latency_for_2_4_6_8(self):
-        for count in (2, 4, 6, 8):
-            for fail_last in (False, True):
-                with self.subTest(count=count, fail_last=fail_last):
-                    runtime = _runtime()
-                    runtime.settings.primary_handle = 101
-                    runtime.settings.macro_mode = "macro"
-                    handles = tuple(range(101, 101 + count))
-                    runtime.switch_character.ordered_clients_from_source.return_value = [
-                        SimpleNamespace(handle=handle) for handle in handles
-                    ]
-                    active = [handles[0]]
-                    sent = [0]
-
-                    def focus(hwnd, *_args, **_kwargs):
-                        active[0] = hwnd
-                        return True
-
-                    def send(_command, *_args, **_kwargs):
-                        sent[0] += 1
-                        return not (fail_last and sent[0] == count)
-
-                    with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process",
-                              return_value=True),
-                        patch("app.macros.zaap.activate_window",
-                              side_effect=focus),
-                        patch("app.macros.zaap.foreground_window",
-                              side_effect=lambda: active[0]),
-                        patch("app.macros.zaap.send_chat_command",
-                              side_effect=send),
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 10,20")
-                    self.assertEqual(sent[0], count)
-                    matches = [
-                        call for call in runtime.logger.info.call_args_list
-                        if call.args and call.args[0].startswith(
-                            "Auto zaap mesures: activation="
-                        )
-                    ]
-                    self.assertEqual(len(matches), 1)
-                    data = matches[0].args
-                    self.assertEqual(data[1:3], (count, count))
-                    self.assertEqual(data[3]["n"], count)
-                    self.assertEqual(data[4:6], (count, count))
-                    self.assertEqual(data[6]["n"], count)
-                    for quantiles in (data[3], data[6]):
-                        for percentile in ("p50", "p95", "p99"):
-                            self.assertGreaterEqual(quantiles[percentile], 0.0)
-                    self.assertGreaterEqual(data[7], 0.0)
-                    self.assertIn(
-                        "partiel" if fail_last else "termine",
-                        runtime._emit_status.call_args.args[0],
-                    )
-
-
-
-
 class OrganizerDetachedProfileTests(unittest.TestCase):
     def test_macro_entrypoints_refuse_profile_detached_during_reload(self):
         for name, run in (
-            ("Zaap", lambda runtime: ZaapMacro(runtime).run_async("/zaap 10,20")),
             ("Auto-groupe", lambda runtime: AutoGroupMacro(runtime).run_async([
                 {"name": "Personnage"},
             ])),
@@ -6008,43 +4957,6 @@ class OrganizerDetachedProfileTests(unittest.TestCase):
                 )
                 self.assertEqual(press.call_count, count)
 
-    def test_zaap_first_foreground_skips_settle_only_on_source_2_4_6_8(self):
-        for count in (2, 4, 6, 8):
-            for initial_focus in (101, 999):
-                with self.subTest(count=count, initial_focus=initial_focus):
-                    runtime = _runtime()
-                    handles = tuple(range(101, 101 + count))
-                    runtime.settings.timings.travel_focus_settle_ms = 43
-                    runtime.switch_character.ordered_clients_from_source.return_value = [
-                        SimpleNamespace(handle=hwnd) for hwnd in handles
-                    ]
-                    current = [initial_focus]
-                    settle_values = []
-                    def focus(hwnd, settle_ms, *_args, **_kwargs):
-                        settle_values.append(settle_ms)
-                        current[0] = hwnd
-                        return True
-                    with (
-                        patch("app.macros.zaap.foreground_window",
-                              side_effect=lambda: current[0]),
-                        patch("app.macros.zaap.is_unity_window",
-                              return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process",
-                              return_value=True),
-                        patch("app.macros.zaap.activate_window",
-                              side_effect=focus) as focus_mock,
-                        patch("app.macros.zaap.send_chat_command",
-                              return_value=True) as send,
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 10,20")
-                    self.assertEqual(settle_values, [43] * count)
-                    self.assertEqual(send.call_count, count)
-                    self.assertEqual(
-                        [call.kwargs["skip_settle_if_active"]
-                         for call in focus_mock.call_args_list],
-                        [True] + [False] * (count - 1),
-                    )
-
     def test_auto_group_source_skips_settle_if_already_active_2_4_6_8(self):
         for count in (2, 4, 6, 8):
             for initial_focus in (101, 999):
@@ -6084,48 +4996,9 @@ class OrganizerDetachedProfileTests(unittest.TestCase):
 
 
 
-    def test_zaap_chat_rejection_stops_later_clients_2_4_6_8(self):
-        for count in (2, 4, 6, 8):
-            for failing_at in (1, 2):
-                with self.subTest(count=count, failing_at=failing_at):
-                    runtime = _runtime()
-                    handles = tuple(range(101, 101 + count))
-                    runtime.switch_character.ordered_clients_from_source.return_value = [
-                        SimpleNamespace(handle=hwnd) for hwnd in handles
-                    ]
-                    active = [handles[0]]
-                    calls = []
-                    def focus(hwnd, *_args, **_kwargs):
-                        active[0] = hwnd
-                        return True
-                    def send(_command, *_args, **_kwargs):
-                        calls.append(active[0])
-                        return len(calls) != failing_at
-                    with (
-                        patch("app.macros.zaap.is_unity_window", return_value=True),
-                        patch("app.macros.zaap.is_dofus_unity_process",
-                              return_value=True),
-                        patch("app.macros.zaap.activate_window", side_effect=focus),
-                        patch("app.macros.zaap.foreground_window",
-                              side_effect=lambda: active[0]),
-                        patch("app.macros.zaap.send_chat_command", side_effect=send),
-                    ):
-                        ZaapMacro(runtime)._run("/zaap 10,20")
-                    self.assertEqual(calls, list(handles[:failing_at]))
-                    runtime.logger.warning.assert_any_call(
-                        "Auto zaap: commande non émise, arrêt après %s/%s clients.",
-                        failing_at - 1, count,
-                    )
-                    runtime._emit_status.assert_called_once_with(
-                        f"Auto zaap partiel : {failing_at - 1}/{count} commandes émises "
-                        "(réception DOFUS non vérifiée)."
-                    )
-
-
-
     def test_chat_sender_exception_stops_fanout_2_4_6_8(self):
         for count in (2, 4, 6, 8):
-            for macro_kind in ("zaap", "auto_group"):
+            for macro_kind in ("auto_group",):
                 failures = (1,) if macro_kind == "auto_group" and count == 2 else (1, 2)
                 for failing_at in failures:
                     with self.subTest(
@@ -6162,18 +5035,14 @@ class OrganizerDetachedProfileTests(unittest.TestCase):
                             patch(f"app.macros.{macro_kind}.send_chat_command",
                                   side_effect=send),
                         ):
-                            if macro_kind == "zaap":
-                                ZaapMacro(runtime)._run("/zaap 10,20")
-                                expected_total = count
-                            else:
-                                AutoGroupMacro(runtime)._run([
-                                    {"name": f"Friend{i}", "handle": 101 + i}
-                                    for i in range(1, count)
-                                ])
-                                expected_total = count - 1
+                            AutoGroupMacro(runtime)._run([
+                                {"name": f"Friend{i}", "handle": 101 + i}
+                                for i in range(1, count)
+                            ])
+                            expected_total = count - 1
                         self.assertEqual(len(calls), failing_at)
                         runtime.switch_character.restore_preferred_client.assert_called_once_with(
-                            "Auto zaap" if macro_kind == "zaap" else "Auto groupe"
+                            "Auto groupe"
                         )
                         status = runtime._emit_status.call_args.args[0]
                         self.assertIn("partiel", status)
@@ -6181,9 +5050,7 @@ class OrganizerDetachedProfileTests(unittest.TestCase):
                             f"{failing_at - 1}/{expected_total}", status,
                         )
                         runtime.logger.exception.assert_any_call(
-                            ("Auto zaap interrompu: commande chat impossible."
-                             if macro_kind == "zaap" else
-                             "Auto groupe interrompu: commande chat impossible.")
+                            "Auto groupe interrompu: commande chat impossible."
                         )
 
     def test_auto_group_rejected_chat_never_attempts_later_invites_2_4_6_8(self):

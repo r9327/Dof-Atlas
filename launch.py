@@ -48,7 +48,6 @@ class OrganizerWindow(QMainWindow):
             self.stop_runtime,
             self.launch_auto_group,
             self.launch_travel,
-            self.launch_zaap,
             sessions_changed_callback=self.sessions_changed,
             next_character_callback=self.next_character,
             previous_character_callback=self.previous_character,
@@ -156,11 +155,6 @@ class OrganizerWindow(QMainWindow):
     def launch_travel(self, text: str) -> bool:
         return self._launch("launch_travel", text)
 
-    def launch_zaap(self, text: str, click_position=None, click_ratios=None) -> bool:
-        return self._launch(
-            "launch_zaap", text, click_position=click_position, click_ratios=click_ratios,
-        )
-
     def _switch_character(self, *, previous: bool) -> None:
         if self.closing:
             return
@@ -266,12 +260,10 @@ def _copy_missing(source: Path, target: Path) -> None:
 
 
 
-def _prepare_user_files(user_root: Path, import_root: Path | None, zaap_seed: Path) -> None:
+def _prepare_user_files(user_root: Path, import_root: Path | None) -> None:
     if import_root is not None:
         for relative in (
             "data/client_profiles.json",
-            "config/zaap_shortcuts.json",
-            "data/local/zaaps.json",
             "data/local/network_character_bindings.json",
         ):
             _copy_missing(import_root / relative, user_root / relative)
@@ -280,13 +272,12 @@ def _prepare_user_files(user_root: Path, import_root: Path | None, zaap_seed: Pa
 
         for theme_asset in PERSONAL_THEME_FILES:
             _copy_missing(legacy_theme / theme_asset, user_root / "themes/dofus_unity" / theme_asset)
-    _copy_missing(zaap_seed, user_root / "data/local/zaaps.json")
 
 
 def _run(user_root: Path, import_root: Path | None, *, smoke: bool) -> int:
     # The Organizer services bind paths at import time, before any user read.
     os.environ["ORGANIZER_USER_ROOT"] = str(user_root)
-    from app.constants import DATA_DIR, LOGGER, log_uncaught_exception
+    from app.constants import LOGGER, log_uncaught_exception
     from app.logging_setup import configure_logging
     from app.ui.components import atlas_application_icon
     from app.ui.theme import atlas_stylesheet
@@ -305,7 +296,7 @@ def _run(user_root: Path, import_root: Path | None, *, smoke: bool) -> int:
         app.setApplicationName("Organizer")
         configure_logging()
         sys.excepthook = log_uncaught_exception
-        _prepare_user_files(user_root, import_root, DATA_DIR / "local" / "zaaps.json")
+        _prepare_user_files(user_root, import_root)
         fonts = register_unity_fonts()
         app.setWindowIcon(atlas_application_icon())
         app.setStyleSheet(atlas_stylesheet())

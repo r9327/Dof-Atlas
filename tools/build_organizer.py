@@ -15,7 +15,6 @@ def main() -> None:
     if sys.platform != "win32":
         raise SystemExit("La compilation d’Organizer cible Windows.")
     assets = (
-        "data/local/zaaps.json",
         "app/assets/themes/dofus_unity/fonts",
         "data/images/classes",
         "data/images/misc/dofus_atlas_logo.png",
