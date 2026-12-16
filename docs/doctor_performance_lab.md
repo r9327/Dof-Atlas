@@ -224,3 +224,83 @@ restent explicitement `NOT_RUN` jusqu'à vérification dédiée.
 
 Ce rapport sert à prioriser des optimisations à partir de faits, il ne
 modifie pas les seuils Phase 8 ni les verdicts Doctor/Graphify/CI.
+
+
+## Atlas V4 — référence initiale de métrologie (V4-01, #466)
+
+Cette section fixe un point de départ documentaire, **pas une nouvelle
+certification ni une mesure P95**. Contrat maître #366, travaux historiques
+#367 (C01/C04). Aucun changement de seuil Phase 8 ni de contrôle de fusion.
+Le registre des exigences et les preuves restent chez leurs propriétaires.
+
+### Observations existantes, 16 décembre 2026
+
+SHA mesuré `65462e5e163a132003e0dee0772be39caac8a836`, [run Windows 49616719831](https://github.com/r9327/Dof-Atlas/actions/runs/49616719831),
+Python 3.13.17, Qt offscreen. Artefacts `phase8-preload-benchmark-49616719831-1`
+(`after.json`, `before.json`, `comparison.json`) et
+`phase8-memory-49616719831-1` (`memory.json`, warmup froid/chaud).
+Les deux sondes ont des protocoles distincts : ne pas agréger leurs RSS
+ou temps comme s'ils étaient une seule série.
+
+| Mesure (preload, après) | Observation ms |
+|---|---:|
+| Première peinture | 175,07 |
+| Fin du preload depuis constructeur | 26 499,57 |
+| Ouverture Quêtes après preload | 105,97 |
+| Ouverture Succès après preload | 46,75 |
+| Ouverture Guide après preload | 109,11 |
+| Ouverture Craft après preload | 31,65 |
+| Ouverture Équipement après preload | 5,22 |
+| Premier détail Quête (ID 18) | 4 930,12 |
+| Premier détail Succès (ID 20) | 5 392,88 |
+| Premier détail Guide (alignement_bonta) | 118,25 |
+
+La comparaison du run a pour base `a8f83334f34b98c2e381aa3a98e28c3e58fa5b70`.
+Détail Quête : 4 251,87 → 4 930,12 ms ; détail Succès : 5 336,93 →
+5 392,88 ms. Une observation ne prouve ni régression durable ni cause unique.
+La compilation rich_quest_steps (2 913,22 ms) et le sous-processus de détail
+Succès (5 206,823 ms) sont des pistes à confirmer par A/B V4-23.
+La peinture à 175 ms ne prouve pas une première action utile ni le démarrage
+du vrai EXE sous charge DOFUS.
+
+### Protocole candidat à figer avant les optimisations
+
+- Baseline et candidat : mêmes OS, CPU, RAM, stockage, DPI, versions
+  Python/Qt/EXE, fixtures et empreintes des données, nombre de processus
+  Atlas, charge DOFUS, énergie/affinité, scénario, options et stabilisation.
+  Capturer les métadonnées effectivement disponibles ; ne pas inventer le
+  matériel du runner. Séparer EXE natif, source et offscreen.
+- Froid = processus neuf et état de cache explicitement préparé ; chaud =
+  réutilisation déclarée du cache. Ne jamais purger les profils utilisateur.
+  Séparer peinture, action acceptée, premier résultat utile et fin preload.
+- Réutiliser `atlas_doctor perf --app`, `perf --deep`, Phase 8 et
+  `optimization-report`; pas de deuxième sampler. Conserver effectifs,
+  échantillons, P50/P95/P99/max, convention CPU (% capacité totale),
+  I/O, RSS arbre et snapshots, high-water et phase des pics. P99 non
+  probant si effectif trop faible ; les profils instrumentés restent séparés.
+- Comparer chaque module intégré/isolé sur parcours identiques, puis 10/20/50
+  cycles Home et stress prolongé. Vérifier annulation et libération réelle ;
+  un delta RSS positif seul ne prouve pas une fuite. Mesurer aussi taille
+  installée, caches/logs/temp/versions, espace temporaire et update NTFS/ReFS
+  via les propriétaires de distribution ; ne pas compter DOFUS dans l'arbre Atlas.
+- Cibles normatives de #366 : clic 50 ms, onglet 100 ms, Home 150 ms,
+  recherche 200 ms, chaud 300 ms, froid 1 s (lourd justifié 2 s), EXE
+  froid → Home utilisable 3 s (P95), Home ≤70 Mio, pic arbre ≤180 Mio,
+  CPU repos <0,5 %, zéro gel >100 ms ou fuite confirmée. Ne pas modifier
+  les seuils existants pour rendre un candidat vert. Les budgets spécifiques
+  disque/I/O et la machine modeste de référence restent à fixer avant A/B.
+
+### Prochaine action, sans refonte
+
+Comparer le delta unique #367 (benchmark mémoire et tests associés)
+avec `tools/benchmark_phase8_memory.py` actuel ; reprendre seulement les
+incréments encore utiles et leurs tests. Vérifier que le pic déclaré ne peut
+être inférieur à un échantillon, conserver la provenance et la couverture.
+Réconcilier les 31 règles web, 36 OPT, 50 RAM et 20 constats dans le plan
+canonique #367, sans les réécrire ici. Les preuves OPTV-018/030/031/038
+seront reliées au contrat #466 et au maître #366. Les autres lots apportent
+leurs preuves locales selon impact.
+
+**État :** observations historiques vérifiées dans les artefacts ; nouvelle
+campagne, comparaison de code C04, tests du candidat et recette native
+Windows/DOFUS NOT_RUN. Aucun gain runtime ni exigence déclarée DONE.
