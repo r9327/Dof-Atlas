@@ -28,11 +28,11 @@ Les fichiers copiés contiennent le profil et l’ordre des personnages, les rac
 ## Build, tests et déploiement
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ruff==0.17.6 mypy==1.19.1 pyinstaller==6.16.0
+.\.venv\Scripts\python.exe -m pip install ruff==0.17.6 mypy==1.19.1 pytest==9.1.1 pyinstaller==6.16.0
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:ORGANIZER_USER_ROOT = Join-Path $env:TEMP ('organizer-tests-' + [guid]::NewGuid())
 .\.venv\Scripts\python.exe -m ruff check --select E9,F63,F7,F82 app launch.py tools tests
-.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+.\.venv\Scripts\python.exe -m pytest -q tests
 .\.venv\Scripts\python.exe tools\build_organizer.py
 ```
 

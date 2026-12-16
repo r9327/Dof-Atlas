@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
@@ -41,8 +40,6 @@ from app.pages.organizer.common import (
     CARD_PADDING,
     CARD_SPACING,
     CHARACTER_SLOT_HEIGHT,
-    CLASS_ICON_DIRS,
-    CLASS_ICON_EXTENSIONS,
     DOFUS_CLASS_DEFINITIONS,
     RELEASE_RETRY_DELAYS_MS,
     SESSION_SLOT_COUNT,
@@ -56,9 +53,6 @@ from app.pages.organizer.common import (
     session_is_empty,
     session_name,
     session_pid,
-)
-from app.pages.organizer.common import (
-    class_icon_candidates as _shared_class_icon_candidates,
 )
 from app.pages.organizer.organizer_drag_drop import OrganizerDragDropMixin
 from app.pages.organizer.organizer_hotkeys import OrganizerHotkeysMixin
@@ -79,20 +73,6 @@ def dofus_class_key_for_character_name(value: Any) -> str | None:
     if not normalize_key(value):
         return None
     return class_key_from_client_index(value, read_json(CLIENT_INDEX_JSON, {"clients": []}))
-
-
-def class_icon_candidates(class_key: str) -> list[Path]:
-    """Compatibility entry point; keep its overridable asset directories."""
-    return _shared_class_icon_candidates(
-        class_key, directories=CLASS_ICON_DIRS, extensions=CLASS_ICON_EXTENSIONS,
-    )
-
-
-def class_icon_path_for_window_name(value: Any) -> Path | None:
-    class_key = dofus_class_key_from_window_name(value) or dofus_class_key_for_character_name(value)
-    if not class_key:
-        return None
-    return next((path for path in class_icon_candidates(class_key) if path.exists()), None)
 
 
 class OrganizerPage(
@@ -505,16 +485,12 @@ __all__ = [
     "CARD_PADDING",
     "CARD_SPACING",
     "CHARACTER_SLOT_HEIGHT",
-    "CLASS_ICON_DIRS",
-    "CLASS_ICON_EXTENSIONS",
     "DOFUS_CLASS_DEFINITIONS",
     "client_slot_hotkey_key",
     "clean_auto_group_name",
     "default_profiles",
     "dofus_class_key_from_window_name",
     "dofus_class_key_for_character_name",
-    "class_icon_candidates",
-    "class_icon_path_for_window_name",
     "empty_session_slot",
     "scan_unity_sessions",
     "session_name",

@@ -67,10 +67,18 @@ def normalize_travel_command(value: str) -> str | None:
     return f"/zaap {zaap} ; {destination}" if zaap is not None and destination is not None else None
 
 
+def _validated_coordinates(match: re.Match[str] | None) -> tuple[int, int] | None:
+    if match is None:
+        return None
+    canonical = normalize_coordinate_pair(*match.groups())
+    if canonical is None:
+        return None
+    x, y = canonical.split(",")
+    return int(x), int(y)
+
+
 def parse_zaap_command(value: str) -> tuple[int, int] | None:
-    match = _ZAAP_COMMAND_RE.fullmatch(str(value or "").strip())
-    canonical = normalize_coordinate_pair(*match.groups()) if match is not None else None
-    return tuple(map(int, canonical.split(","))) if canonical is not None else None
+    return _validated_coordinates(_ZAAP_COMMAND_RE.fullmatch(str(value or "").strip()))
 
 
 def explicit_coordinate_query(value: object) -> tuple[int, int] | None:
@@ -79,10 +87,7 @@ def explicit_coordinate_query(value: object) -> tuple[int, int] | None:
     match = BRACKETED_POSITION_RE.fullmatch(text) or re.fullmatch(
         r"(-?\d+)(?:\s*,\s*|\s+)(-?\d+)", text,
     )
-    if match is None:
-        return None
-    canonical = normalize_coordinate_pair(*match.groups())
-    return tuple(map(int, canonical.split(","))) if canonical is not None else None
+    return _validated_coordinates(match)
 
 
 def declared_zaap_coordinates(row: object) -> tuple[int, int] | None:

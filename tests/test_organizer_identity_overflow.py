@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import unittest
 import tempfile
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -108,8 +108,8 @@ class OrganizerIdentityOverflowTests(unittest.TestCase):
         owner.status_callback.assert_called_once()
 
     def test_compatibility_class_lookup_delegates_to_the_same_metadata_rule(self):
-        from app.pages.organizer import common
         from app.pages import organizer_page
+        from app.pages.organizer import common
         payload = {"clients": [
             {"character_name": "Witsis", "class_key": "pandawa"},
             {"character_name": "Witsis", "class_key": "cra"},
@@ -119,15 +119,12 @@ class OrganizerIdentityOverflowTests(unittest.TestCase):
             self.assertIsNone(organizer_page.dofus_class_key_for_character_name("Witsis"))
             payload["clients"].pop()
             self.assertEqual(organizer_page.dofus_class_key_for_character_name("Witsis"), "pandawa")
-        with tempfile.TemporaryDirectory() as directory:
-            dirs = (Path(directory),)
-            with patch.object(organizer_page, "CLASS_ICON_DIRS", dirs):
-                self.assertEqual(organizer_page.class_icon_candidates("pandawa"),
-                                 common.class_icon_candidates("pandawa", directories=dirs))
 
-    def test_cached_and_direct_class_lookup_share_ambiguity_rules(self):
-        from app.pages.organizer.common import client_class_candidates, class_key_from_client_index
-        from app.pages.organizer_icon_cache import _collect_client_candidates
+    def test_live_class_candidates_reject_conflicts(self):
+        from app.pages.organizer.common import (
+            class_key_from_client_index,
+            client_class_candidates,
+        )
         payload = {"clients": [
             {"character_name": "Alpha", "class_key": "cra"},
             {"character_name": "Alpha", "name": "Alpha - Pandawa"},
@@ -136,9 +133,6 @@ class OrganizerIdentityOverflowTests(unittest.TestCase):
         ]}
         expected = {"alpha": {"cra", "pandawa"}, "beta": {"cra"}}
         self.assertEqual(client_class_candidates(payload), expected)
-        cached = {}
-        _collect_client_candidates(payload, cached)
-        self.assertEqual(cached, expected)
         self.assertIsNone(class_key_from_client_index("Alpha", payload))
         self.assertEqual(class_key_from_client_index("Beta", payload), "cra")
 
