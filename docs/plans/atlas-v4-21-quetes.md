@@ -1,6 +1,6 @@
 # V4-21 — Quêtes
 
-Contrat source : #487. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-18 (PR #520), V4-19 (PR #521), V4-20 (PR #522). Préparation / NOT_RUN.
+Contrat source : #487. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-18 (PR #520), V4-19 (PR #521), V4-20 (PR #523). Préparation / NOT_RUN.
 
 ## Points d'entrée candidats
 - `app/pages/lazy_quests_page.py`
