@@ -18,6 +18,9 @@ working_set:
   - tests/test_clean_foundation_guardrails.py
   - tests/test_project_guardrails.py
   - tests/test_phase8_preload_benchmark_contract.py
+  - tools/benchmark_phase8_memory.py
+  - tests/test_phase8_memory_benchmark_contract.py
+  - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
   - .github/workflows/
