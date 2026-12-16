@@ -389,8 +389,10 @@ Les rapports Phase 8 exigent les trois métadonnées d'environnement
 émises par la sonde (plateforme, Python, plateforme Qt explicite) et les
 identifiants de détail Quest/Guide/Success ; une plateforme Qt vide
 explicitement enregistrée reste valide (configuration par défaut).
-Les séries répétées refusent également de mélanger des fixtures différentes
-d'une paire à l'autre. Le calcul du parcours complet reste délégué à
+Les séries répétées refusent également de mélanger des fixtures ou des
+identifiants de machine d'une paire à l'autre. Un identifiant commun
+reste déclaratif et ne prouve pas l'équivalence matérielle. Le calcul
+du parcours complet reste délégué à
 `phase8_deep_comparison`. Pas de nouveau benchmark ni de nouveaux seuils ;
 les comparaisons restent directionnelles, jamais une preuve de matériel,
 charge DOFUS ou gain certifié.

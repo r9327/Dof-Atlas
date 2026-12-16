@@ -191,6 +191,24 @@ class OptimizationReportTests(unittest.TestCase):
         self.assertIn("Mixed detail fixtures", result["reason"])
         self.assertFalse(result["certified_gain"])
 
+    def test_repeated_phase8_rejects_mixed_runners_without_a_false_regression(self):
+        before, after = [], []
+        for i, runner in enumerate(("windows-a", "windows-a", "windows-b")):
+            b = phase8_report(OLD, success_ms=1000)
+            a = phase8_report(HEAD, success_ms=5000)
+            for report in (b, a):
+                report.update(run_id=str(i), runner_id=runner)
+            before.append(b)
+            after.append(a)
+
+        doc = optimization_report(HEAD, sample(), phase8_baseline_runs=before,
+                                  phase8_candidate_runs=after)
+        result = doc["phase8_repeated_comparison"]
+        self.assertEqual(result["status"], "NOT_COMPARABLE")
+        self.assertIn("Mixed runner identities", result["reason"])
+        self.assertFalse(result["certified_gain"])
+        self.assertNotIn("PHASE8_REPEAT_REGRESSION", {r["id"] for r in doc["priority_findings"]})
+
     def test_comparable_baseline_only_directional(self):
         doc = optimization_report(HEAD, sample(preload_ms=1000),
                                   baseline=sample(sha=OLD, preload_ms=2000))

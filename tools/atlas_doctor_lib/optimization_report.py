@@ -116,6 +116,7 @@ def repeated_phase8_first_use(
     samples: list[float] = []
     run_ids: set[str] = set()
     expected_env = None
+    expected_runner = None
     expected_detail_ids = None
     base_sha = None
     for index, (baseline, candidate) in enumerate(zip(baseline_runs, candidate_runs)):
@@ -126,10 +127,15 @@ def repeated_phase8_first_use(
         a_id = candidate.get("run_id")
         runner = baseline.get("runner_id")
         if (not isinstance(b_id, str) or not b_id or b_id != a_id
-                or b_id in run_ids or not isinstance(runner, str) or not runner
+                or b_id in run_ids or not isinstance(runner, str) or not runner.strip()
                 or candidate.get("runner_id") != runner):
             return {"status": "NOT_COMPARABLE",
                     "reason": f"Missing, duplicate or cross-run identities for pair {index}",
+                    "certified_gain": False}
+        if expected_runner is None:
+            expected_runner = runner
+        elif runner != expected_runner:
+            return {"status": "NOT_COMPARABLE", "reason": f"Mixed runner identities at pair {index}",
                     "certified_gain": False}
         run_ids.add(b_id)
         env = baseline.get("environment")
