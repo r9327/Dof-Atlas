@@ -551,7 +551,7 @@ class OrganizerUiMixin:
         # Keep legacy calibration data readable but hide its obsolete
         # position/lock/calibrate widgets on the Organizer page.
         self.zaap = OrganizerZaapWidget(
-            status_callback, launch_zaap_callback, self.refresh_sessions_and_export,
+            status_callback, launch_zaap_callback, None,
             show_position_controls=False,
             compact_favorites=True,
             compact_favorite_columns=2,
@@ -735,9 +735,9 @@ class OrganizerUiMixin:
         self.reload_runtime_button.setToolTip("Relancer les raccourcis et le runtime Python")
         self.debug_button.setToolTip("Activer les logs runtime detailles")
         self.script_speed_legacy.setToolTip("Classique : anciens délais Normal conservés")
-        self.script_speed_normal.setToolTip("Normal : anciens délais Rapide conservés")
-        self.script_speed_fast.setToolTip("Rapide : délais réduits, à confirmer sur DOFUS Unity")
-        self.script_speed_instant.setToolTip("Instantané : délais minimaux, fiabilité à tester en jeu")
+        self.script_speed_normal.setToolTip("Normal : cadence des changements de fenêtre et des clics. Le chat garde sa cadence fixe.")
+        self.script_speed_fast.setToolTip("Rapide : délais de focus réduits. Le chat garde sa cadence fixe.")
+        self.script_speed_instant.setToolTip("Instantané : focus au plus rapide. Les clics conservent leurs délais de fiabilité et le chat sa cadence fixe.")
         self.next_character.setToolTip("Activer le personnage suivant")
         self.previous_character.setToolTip("Activer le personnage précédent")
         self.mirror_arm_button.setToolTip("Le mode Miroir est désarmé tant que vous ne l'activez pas ici.")
@@ -1102,8 +1102,11 @@ class OrganizerUiMixin:
         refresh_unity_widget_style(button)
 
     def set_toggle_button(self, button: QPushButton, label: str, enabled: bool) -> None:
+        button.setCheckable(True)
+        button.setChecked(enabled)
         button.setText(label)
-        button.setToolTip(f"{label} actif" if enabled else f"{label} inactif")
+        action = "désactiver" if enabled else "activer"
+        button.setToolTip(f"{label} : cliquer pour {action}")
         set_unity_widget_object_name(button, "primaryButton" if enabled else "secondaryButton")
 
     def update_macro_mode_buttons(self) -> None:
@@ -1158,8 +1161,14 @@ class OrganizerUiMixin:
         self.set_toggle_button(self.switch_character, "Switch Personnage", profile_bool(self.profiles, KEY_SWITCH_CHARACTER, True))
         # Switch Personnage is the single navigation authorization control.
         self.set_mirror_arm_active(bool(getattr(self, "_mirror_arm_active", False)))
-        self.set_toggle_button(self.switch_click, "Switch Clique", profile_bool(self.profiles, KEY_SWITCH_CLICK, False))
-        self.set_toggle_button(self.switch_double_click, "Switch clic x2", profile_bool(self.profiles, KEY_SWITCH_DOUBLE_CLICK, False))
+        self.set_toggle_button(
+            self.switch_click, "Switch Clique",
+            profile_bool(self.profiles, KEY_SWITCH_CLICK, False) and bool(self.hotkey_label(KEY_CLICK_HOTKEY)),
+        )
+        self.set_toggle_button(
+            self.switch_double_click, "Switch clic x2",
+            profile_bool(self.profiles, KEY_SWITCH_DOUBLE_CLICK, False) and bool(self.hotkey_label(KEY_DOUBLE_CLICK_HOTKEY)),
+        )
         self.set_toggle_button(self.switch_movement, "Switch Deplacement", profile_bool(self.profiles, KEY_SWITCH_MOVEMENT, False))
 
     def update_global_buttons(self) -> None:

@@ -43,7 +43,7 @@ class OrganizerWindow(QMainWindow):
         layout = QVBoxLayout(surface)
         self.page = OrganizerPage(
             self.set_status,
-            self.reload_runtime,
+            lambda force_restart=False: self.reload_runtime(force_restart, refresh=False),
             self.stop_runtime,
             self.launch_auto_group,
             self.launch_travel,
@@ -118,7 +118,9 @@ class OrganizerWindow(QMainWindow):
         if not self.reload_runtime() or self.closing:
             return False
         runtime = self.runtime
-        return runtime is not None and bool(getattr(runtime, action)(*args, **kwargs))
+        return runtime is not None and bool(
+            getattr(runtime, action)(*args, refresh_settings=not runtime._running, **kwargs)
+        )
 
     def launch_auto_group(self, entries: list[dict[str, object]]) -> bool:
         return self._launch("launch_auto_group", entries)

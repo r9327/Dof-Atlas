@@ -1234,8 +1234,9 @@ class SwitchClickMacro:
                 quantiles = mirror_latency_percentiles_ms(mirror_send_samples)
                 focus_quantiles = mirror_latency_percentiles_ms(mirror_focus_samples)
                 self.runtime.logger.info(
-                    "Miroir mesures focus_activation_ms=%s",
+                    "Miroir mesures focus_activation_ms=%s profil=%s cibles=%s",
                     focus_quantiles if focus_quantiles is not None else "NOT_MEASURED",
+                    getattr(settings_at_start, "script_speed", "inconnu"), target_total,
                 )
                 elapsed_ms = round((perf_counter() - mirror_started_at) * 1000.0, 2)
                 if dispatch_at is not None:

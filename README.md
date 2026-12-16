@@ -15,6 +15,12 @@ py -3.13 -m venv .venv
 
 La version portable se lance avec `Organizer.exe`. Le jeu doit être ouvert pour détecter les fenêtres et exécuter les actions. Quand une session DOFUS est lancée avec des droits élevés, Windows peut refuser le pilotage depuis une application moins privilégiée.
 
+## Macros et camembert
+
+Cliquez sur **Macro**, puis sur une commande pour l’activer ou la désactiver. Pour Switch Clique et Switch clic x2, cliquer sur la commande ouvre la saisie si aucun raccourci n’est enregistré. Le badge à droite permet de changer le raccourci. Miroir garde son activation séparée des commandes classiques.
+
+Maintenez le raccourci du camembert (F2 si vous l’avez configuré), pointez le centre, puis relâchez pour restaurer Organizer. Les profils de vitesse ajustent les changements de fenêtre. La cadence du chat et les délais de fiabilité des clics restent fixes.
+
 ## Données et migration
 
 Organizer écrit ses profils, favoris et journaux dans `%LOCALAPPDATA%\DofusOrganizer\user`. Au démarrage, il copie les fichiers disponibles depuis `%LOCALAPPDATA%\DofusAtlas\user` lorsque les fichiers de destination sont absents. Pour un checkout Atlas avec des réglages dans `data` et `config`, passer sa racine avec `--import-atlas-user-root CHEMIN`. `--user-root CHEMIN` choisit un autre dossier Organizer.

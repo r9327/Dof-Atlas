@@ -126,8 +126,6 @@ class OrganizerRadialOverlay(QWidget):
         self._atlas_logo: QPixmap | None = None
 
     def open_for(self, characters: list[dict]) -> bool:
-        if not characters:
-            return False
         self._characters = [dict(row) for row in characters[:8]]
         self._hovered = None
         self._center_hovered = False
@@ -193,12 +191,10 @@ class OrganizerRadialOverlay(QWidget):
         self._center_hovered = False
         self._characters = []
         self._icons = []
-        # HWND=0 is the existing Atlas app, never a DOFUS game HWND.
+        # HWND=0 identifies the Organizer action rather than a game window.
         return 0 if center else confirmed_radial_target(snapshot, current, selected)
 
     def paintEvent(self, event) -> None:
-        if not self._characters:
-            return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         centre = QPointF(self.width() / 2, self.height() / 2)
@@ -236,15 +232,18 @@ class OrganizerRadialOverlay(QWidget):
         if logo is not None and not logo.isNull():
             painter.drawPixmap(
                 int(centre.x() - logo.width() / 2),
-                int(centre.y() - logo.height() / 2),
+                int(centre.y() - logo.height() / 2 - 7),
                 logo,
             )
-        else:
-            painter.setPen(QColor(UNITY_PALETTE["TEXT"]))
-            painter.drawText(
-                int(centre.x() - 38), int(centre.y() - 24), 76, 48,
-                Qt.AlignCenter, "ATLAS",
-            )
+        painter.setPen(QColor(UNITY_PALETTE["TEXT"]))
+        font = painter.font()
+        font.setPointSize(8)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(
+            int(centre.x() - 38), int(centre.y() + 10), 76, 18,
+            Qt.AlignCenter, "Organizer",
+        )
 
 
 class OrganizerRadialHoldController:

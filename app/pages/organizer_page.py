@@ -417,17 +417,23 @@ class OrganizerPage(
             if foreground_window() != origin:
                 return
         if handle == 0:
-            # Centre: open the existing Atlas window, never another instance.
             window = self.window()
             if window is not None:
-                restore = getattr(type(window), "restore_from_tray", None)
-                if callable(restore):
-                    restore(window, native_foreground=True)
-                else:
+                if window.isMinimized():
                     window.showNormal()
-                    window.raise_()
-                    window.activateWindow()
-                self.status_callback("Fenêtre Dofus Atlas restaurée.")
+                else:
+                    window.show()
+                window.raise_()
+                window.activateWindow()
+                if os.name == "nt" and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                    from app.core.logger import get_runtime_logger
+                    from app.windows.focus import activate_window
+
+                    activate_window(
+                        int(window.winId()), 0, 2, 15, get_runtime_logger(),
+                        "Afficher Organizer", own_window=True, skip_settle_if_active=True,
+                    )
+                self.status_callback("Organizer affiché.")
             return
         if not any(session_hwnd(row) == handle and session_is_detected(row)
                    for row in getattr(self, "sessions", [])):

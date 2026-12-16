@@ -92,6 +92,25 @@ class OrganizerLayoutTests(unittest.TestCase):
                 page.deleteLater()
                 self.app.processEvents()
 
+    def test_clicking_a_macro_with_no_shortcut_captures_then_activates_it(self):
+        from PySide6.QtTest import QTest
+        from app.constants import KEY_CLICK_HOTKEY, KEY_SWITCH_CLICK
+
+        with tempfile.TemporaryDirectory() as directory:
+            with self.organizer_page(Path(directory)) as page:
+                page.profiles[KEY_SWITCH_CLICK] = True
+                page.update_switch_buttons()
+                self.assertFalse(page.switch_click.isChecked())
+                QTest.mouseClick(page.switch_click, Qt.LeftButton, pos=QPoint(16, 12))
+                self.assertEqual(page.capture_target["kind"], "click")
+                QTest.keyClick(page, Qt.Key_F7)
+                self.assertIsNone(page.capture_target)
+                self.assertEqual(page.profiles[KEY_CLICK_HOTKEY], "F7")
+                self.assertTrue(page.switch_click.isChecked())
+                QTest.mouseClick(page.switch_click, Qt.LeftButton, pos=QPoint(16, 12))
+                self.assertFalse(page.switch_click.isChecked())
+                self.assertFalse(page.profiles[KEY_SWITCH_CLICK])
+
     def test_organizer_duplicate_scanner_windows_never_hide_eighth_client(self):
         from unittest.mock import Mock
         from app.pages.organizer.character_sessions import CharacterSessionsMixin

@@ -30,6 +30,8 @@ class OrganizerHotkeysMixin:
     def set_macro_mode(self, value: str) -> None:
         mode = "mirror" if value == "mirror" else "macro"
         if mode == self.profiles.get(KEY_ORGANIZER_MACRO_MODE, "macro"):
+            if mode == "macro":
+                self.status_callback("Clique sur une macro pour l’activer ou la désactiver.")
             return
         # Do not let an active classic macro survive the mode change.
         if callable(self.stop_runtime_callback):
@@ -75,6 +77,14 @@ class OrganizerHotkeysMixin:
         )
 
     def toggle_profile_bool(self, key: str) -> None:
+        if key == KEY_SWITCH_CLICK and not self.hotkey_label(KEY_CLICK_HOTKEY):
+            self.switch_click.setChecked(False)
+            self.begin_capture("click")
+            return
+        if key == KEY_SWITCH_DOUBLE_CLICK and not self.hotkey_label(KEY_DOUBLE_CLICK_HOTKEY):
+            self.switch_double_click.setChecked(False)
+            self.begin_capture("double_click")
+            return
         self.set_profile_bool(key, not profile_bool(self.profiles, key, False))
 
     def set_profile_bool(self, key: str, value: bool) -> None:
@@ -85,6 +95,7 @@ class OrganizerHotkeysMixin:
             self.status_callback(
                 "Switch Déplacement incompatible avec la touche du camembert."
             )
+            self.update_switch_buttons()
             return
         self.profiles[key] = bool(value)
         self.save_profiles(self.profiles)
@@ -92,6 +103,7 @@ class OrganizerHotkeysMixin:
         self.update_switch_buttons()
         self.update_debug_button()
         self.reload_runtime_callback()
+        self.status_callback("Macro activée." if value else "Macro désactivée.")
 
     def toggle_debug_mode(self) -> None:
         enabled = not profile_bool(self.profiles, KEY_DEBUG_MODE, False)
@@ -391,6 +403,7 @@ class OrganizerHotkeysMixin:
                 self.status_callback(f"Raccourci deja utilise par {owner}.")
                 return
             self.profiles[KEY_CLICK_HOTKEY] = hotkey
+            self.profiles[KEY_SWITCH_CLICK] = True
         elif kind == "double_click":
             if hotkey == self.hotkey_label(KEY_CLICK_HOTKEY):
                 self.update_global_buttons()
@@ -414,6 +427,7 @@ class OrganizerHotkeysMixin:
                 self.status_callback(f"Raccourci deja utilise par {owner}.")
                 return
             self.profiles[KEY_DOUBLE_CLICK_HOTKEY] = hotkey
+            self.profiles[KEY_SWITCH_DOUBLE_CLICK] = True
         elif kind == "stop_script":
             if hotkey == self.hotkey_label(KEY_CLICK_HOTKEY):
                 self.update_global_buttons()
@@ -440,6 +454,8 @@ class OrganizerHotkeysMixin:
         self.save_profiles(self.profiles)
         self.export_client_index()
         self.update_global_buttons()
+        if kind in {"click", "double_click"}:
+            self.update_switch_buttons()
         self.render_sessions()
         controller = getattr(self, "_radial_controller", None)
         if controller is not None:

@@ -104,9 +104,9 @@ class OrganizerStandaloneTests(unittest.TestCase):
                 self.assertIs(window.launch_zaap("/zaap 1,2"), accepted)
                 self.assertIs(window.launch_auto_group([{"name": "Friend"}]), accepted)
                 window.runtime.launch_zaap.assert_called_once_with(
-                    "/zaap 1,2", click_position=None, click_ratios=None,
+                    "/zaap 1,2", click_position=None, click_ratios=None, refresh_settings=False,
                 )
-                window.runtime.launch_auto_group.assert_called_once_with([{"name": "Friend"}])
+                window.runtime.launch_auto_group.assert_called_once_with([{"name": "Friend"}], refresh_settings=False)
 
     def test_runtime_stays_cold_without_first_detected_client(self):
         window = self.controller()
@@ -170,7 +170,7 @@ class OrganizerStandaloneTests(unittest.TestCase):
         window.runtime.launch_travel.assert_not_called()
         with patch("app.pages.organizer_page.QInputDialog.getText", return_value=(" -1, 2 ", True)):
             OrganizerPage.prompt_travel(page)
-        window.runtime.launch_travel.assert_called_once_with("/travel -1,2")
+        window.runtime.launch_travel.assert_called_once_with("/travel -1,2", refresh_settings=False)
 
     def test_import_preserves_organizer_writes_and_leaves_atlas_source_intact(self):
         with tempfile.TemporaryDirectory() as temporary:

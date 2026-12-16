@@ -267,11 +267,13 @@ class OrganizerRadialOverlayTests(unittest.TestCase):
             overlay.hide()
             overlay.deleteLater()
 
-    def test_existing_atlas_window_is_activated_from_center_without_win32(self):
+    def test_existing_organizer_window_is_restored_from_center(self):
         page = Mock()
         parent = Mock()
         page.window.return_value = parent
+        parent.isMinimized.return_value = True
         with (
+            patch.dict("os.environ", {"QT_QPA_PLATFORM": "offscreen"}),
             patch("app.windows.unity_windows.is_unity_window") as unity,
             patch("app.windows.focus.activate_window") as focus,
         ):
@@ -279,9 +281,29 @@ class OrganizerRadialOverlayTests(unittest.TestCase):
         parent.showNormal.assert_called_once()
         parent.raise_.assert_called_once()
         parent.activateWindow.assert_called_once()
-        page.status_callback.assert_called_once()
+        page.status_callback.assert_called_once_with("Organizer affiché.")
         unity.assert_not_called()
         focus.assert_not_called()
+
+    def test_center_brings_organizer_to_front_via_its_own_hwnd(self):
+        page = Mock()
+        parent = page.window.return_value
+        parent.isMinimized.return_value = False
+        parent.winId.return_value = 456
+        page._radial_origin_hwnd = 101
+        with (
+            patch.dict("os.environ", {"QT_QPA_PLATFORM": "windows"}),
+            patch("app.pages.organizer_page.os.name", "nt"),
+            patch("app.windows.unity_windows.foreground_window", return_value=101),
+            patch("app.core.logger.get_runtime_logger", return_value=Mock()) as logger,
+            patch("app.windows.focus.activate_window", return_value=True) as focus,
+        ):
+            OrganizerPage._activate_radial_handle(page, 0)
+        parent.show.assert_called_once_with()
+        focus.assert_called_once_with(
+            456, 0, 2, 15, logger.return_value, "Afficher Organizer",
+            own_window=True, skip_settle_if_active=True,
+        )
 
     def test_wheel_controller_dispatches_center_sentinel_just_once(self):
         overlay = _Overlay(selection=0)

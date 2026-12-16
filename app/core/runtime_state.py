@@ -508,13 +508,14 @@ class AtlasRuntime:
         else:
             self._emit_status("Raccourcis Python recharges." if force_restart else "Runtime Python pret.")
 
-    def launch_travel(self, text: str) -> bool:
+    def launch_travel(self, text: str, *, refresh_settings: bool = True) -> bool:
         if self.macro_lock.emergency_latched or self.macro_lock.active_label:
             return False
-        self.settings = load_settings()
+        if refresh_settings:
+            self.settings = load_settings()
         return self.travel.run_async(text)
 
-    def launch_zaap(self, text: str, click_position=None, click_ratios=None) -> bool:
+    def launch_zaap(self, text: str, click_position=None, click_ratios=None, *, refresh_settings: bool = True) -> bool:
         if getattr(self.macro_lock, "emergency_latched", False) is True:
             self._emit_status("Zaap bloqué : Stop urgence actif. Cliquer sur Relancer.")
             return False
@@ -523,19 +524,21 @@ class AtlasRuntime:
         if self.macro_lock.active_label:
             self.logger.info("Auto zaap refusé: macro déjà active.")
             return False
-        self.settings = load_settings()
+        if refresh_settings:
+            self.settings = load_settings()
         return bool(self.zaap.run_async(
             text, click_position=click_position, click_ratios=click_ratios,
         ))
 
-    def launch_auto_group(self, invite_entries: list[dict[str, object]]) -> bool:
+    def launch_auto_group(self, invite_entries: list[dict[str, object]], *, refresh_settings: bool = True) -> bool:
         if getattr(self.macro_lock, "emergency_latched", False) is True:
             self._emit_status("Auto-groupe bloqué : Stop urgence actif. Cliquer sur Relancer.")
             return False
         if self.macro_lock.active_label:
             self.logger.info("Auto groupe refusé: macro déjà active.")
             return False
-        self.settings = load_settings()
+        if refresh_settings:
+            self.settings = load_settings()
         return bool(self.auto_group.run_async(invite_entries))
 
     def emergency_stop(self, reason: str = "stop urgence", *, latch: bool = True) -> None:
