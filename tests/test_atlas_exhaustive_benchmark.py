@@ -5,11 +5,43 @@ import unittest
 from types import SimpleNamespace
 
 from tools.benchmark_atlas_exhaustive import (
-    ganymede_inventory, guide_visible, percentile, summarize_samples,
+    _memory_peak_evidence, ganymede_inventory, guide_visible, percentile, summarize_samples,
 )
 
 
 class ExhaustiveGuideBenchmarkTests(unittest.TestCase):
+    def test_memory_peaks_reuse_phase8_consolidation(self):
+        tree = SimpleNamespace(
+            peak_process_rss_mb=120, peak_process_sample={"phase": "parent"},
+            peak_tree_rss_mb=190, peak_tree_sample={"phase": "sampler"},
+        )
+        stages = [
+            {"label": "1:g:open", "tree_rss_mb": 240, "process_rss_mb": 110,
+             "process_peak_rss_mb": 120, "child_rss_mb": 130},
+            {"label": "1:g:home", "tree_rss_mb": 150, "process_rss_mb": 150,
+             "process_peak_rss_mb": 260},
+        ]
+        evidence = _memory_peak_evidence(tree, stages)
+        self.assertEqual(evidence["peak_process_tree_mb"], 260)
+        self.assertEqual(evidence["peak_atlas_process_mb"], 260)
+        peaks = evidence["memory_peaks"]
+        self.assertEqual(peaks["checkpoint_tree_peak_rss_mb"], 240)
+        self.assertEqual(peaks["peak_tree_sample"]["source"], "parent_high_water")
+        self.assertEqual(peaks["peak_tree_sample"]["phase"], "1:g:home")
+        self.assertNotIn("child_rss_mb", peaks["peak_tree_sample"])
+
+    def test_memory_peaks_keep_sampler_maximum_when_it_is_higher(self):
+        tree = SimpleNamespace(
+            peak_process_rss_mb=120, peak_process_sample={"phase": "parent"},
+            peak_tree_rss_mb=280, peak_tree_sample={"phase": "preload"},
+        )
+        evidence = _memory_peak_evidence(tree, [
+            {"label": "home", "tree_rss_mb": 140, "process_rss_mb": 140},
+        ])
+        self.assertEqual(evidence["peak_process_tree_mb"], 280)
+        self.assertEqual(evidence["peak_atlas_process_mb"], 140)
+        self.assertEqual(evidence["memory_peaks"]["peak_tree_sample"]["source"], "sampler")
+
     def test_nearest_rank_percentiles_are_explicit(self):
         self.assertIsNone(percentile([], 95))
         self.assertEqual(percentile([10, 50, 20, 30], 50), 20)

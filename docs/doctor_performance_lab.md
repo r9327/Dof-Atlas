@@ -303,12 +303,44 @@ Le contrat synthétique couvre les trois sources du maximum, les observations
 invalides et le raccordement au rapport existant. Graphify non requis pour
 ce changement borné de calcul.
 
+Le banc exhaustif Guides réutilise la même consolidation pour ses champs
+historiques `peak_process_tree_mb` et `peak_atlas_process_mb` ; le détail
+`memory_peaks` conserve le maximum, ses sources et sa phase. Les quatre
+points de capture existants (avant navigation, checkpoint, détail, Home)
+conservent leurs observations scalaires. Aucun nouvel échantillonnage.
+Les limites de la campagne exhaustive restent inchangées.
+
+### Diagnostic Windows de développement, 16 décembre 2026
+
+[Run 49850727461](https://github.com/r9327/Dof-Atlas/actions/runs/49850727461),
+SHA mesuré `5f86e4883b66585519221abae5a953f443448e20`, Python 3.13.17,
+Qt offscreen, diagnostic mémoire candidat seul, deux cycles de navigation.
+Le job Windows et freshness ont réussi ; l'artefact memory.json indique :
+
+| Observation | Mio |
+| --- | ---: |
+| Après preload (arbre) | 81,85 |
+| Pic parent (high-water) | 131,62 |
+| Pic arbre consolidé (sampler, phase preload) | 213,27 |
+| Pic des checkpoints arbre | 128,31 |
+| Dernier retour Home Guide (arbre) | 128,31 |
+
+Au maximum arbre : parent 80,81 Mio et enfants 132,46 Mio. Dérive Home
+Quêtes/Succès/Guide sur deux cycles : +1,80/+1,91/+2,23 Mio ; ce faible
+effectif ne prouve ni fuite ni absence de fuite. Le pic dépasse la cible V3
+180 Mio, le retour Home dépasse 70 Mio. Pas d'A/B sur environnement apparié,
+ni preuve native EXE/DOFUS, ni mesure sur le SHA suivant.
+Le Doctor-lot 49850579111 est BLOCKED sur le propriétaire exécutable
+`tools/benchmark_phase8_memory.py` non autorisé dans le sélecteur main ;
+les tests distants de ce lot sont NOT_RUN. Ne pas contourner le registre.
+
 ### Prochaine action, sans refonte
 Réconcilier les 31 règles web, 36 OPT, 50 RAM et 20 constats dans le plan
 canonique #367, sans les réécrire ici. Les preuves OPTV-018/030/031/038
 seront reliées au contrat #466 et au maître #366. Les autres lots apportent
 leurs preuves locales selon impact.
 
-**État :** observations historiques vérifiées dans les artefacts ; nouvelle
-campagne, tests du candidat et recette native Windows/DOFUS NOT_RUN.
-Réconciliation du code C04 réalisée ; aucun gain runtime ni exigence déclarée DONE.
+**État :** diagnostic mémoire de développement exécuté sur le SHA indiqué ;
+benchmark exhaustif actualisé, ses tests et sa campagne restent NOT_RUN.
+Baseline A/B, recette native Windows/DOFUS et certification NOT_RUN.
+Aucun gain runtime ni exigence déclarée DONE.
