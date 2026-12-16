@@ -394,6 +394,36 @@ d'une paire à l'autre. Le calcul du parcours complet reste délégué à
 les comparaisons restent directionnelles, jamais une preuve de matériel,
 charge DOFUS ou gain certifié.
 
+### Distributions des mesures runtime existantes
+
+Le benchmark runtime Doctor publie désormais, pour chaque coût numérique
+observé (démarrage, navigation Quêtes/Succès/Guide, détail, blocages Qt,
+RSS parent, CPU parent et résumés des retours chauds), min, P50, P95,
+P99 et max au rang supérieur, avec effectifs valides/prévus. Les valeurs
+absentes, booléennes, négatives ou non finies ne deviennent jamais zéro ;
+une distribution sans observation valide est omise. Une série lacunaire
+porte `INCOMPLETE` ; en série complète, P95 avant 20 observations et P99
+avant 100 restent `DESCRIPTIVE_ONLY`. `SAMPLED` signifie seulement que cet
+effectif minimal est atteint, pas que le quantile est stable ou certifié.
+Les médianes et l'alias historique `after` restent compatibles ; le rang
+P50 peut différer de la médiane pour un effectif pair. Les strates de
+chargement Succès restent limitées aux six coûts Succès historiques.
+Une série refuse maintenant l'identité de révision/environnement manquante,
+inconnue ou mixte, même quand tous les échantillons sont identiquement
+incomplets.
+
+Les clés imbriquées représentent les moyennes/maxima de chaque processus,
+pas les observations individuelles de tous ses retours. Le suffixe JSON
+`_mb`/unité historique MB désigne ici des Mio ; `% one core` désigne la
+consommation du parent rapportée à un cœur pendant le repos échantillonné,
+pas la capacité totale machine ni l'arbre. La première peinture offscreen,
+la sélection Guide suivie d'un court pump Qt et la disponibilité d'un
+onglet ne sont pas la preuve du premier résultat utile natif. Aucun
+nouveau capteur ni gain runtime ; CPU machine, disque/I/O, EXE, profils
+froid/chaud contrôlés et charge DOFUS restent à mesurer par leurs routes
+canoniques. La comparaison A/B Succès reste limitée aux métriques de
+première ouverture de sémantique inchangée.
+
 ### Prochaine action, sans refonte
 
 Qualifier la machine Windows de référence et le jeu de données apparié,

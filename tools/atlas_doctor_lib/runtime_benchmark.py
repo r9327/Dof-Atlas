@@ -469,37 +469,56 @@ _SUCCESS_DISTRIBUTION_METRICS = (
 )
 
 
-def _achievement_distributions(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Descriptive nearest-rank percentiles; never confuse 3 runs with a stable p99."""
+def _cost_distributions(
+    samples: list[dict[str, Any]],
+    *,
+    metrics: tuple[str, ...] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Describe observed costs; a small or incomplete sample is not a stable tail."""
+
+    observations: dict[str, list[float]] = {}
+    for sample in samples:
+        for metric, value in _flatten_numeric(sample.get("metrics") or {}).items():
+            if (
+                _is_cost_metric(metric)
+                and (metrics is None or metric in metrics)
+                and 0 <= value < float("inf")
+            ):
+                observations.setdefault(metric, []).append(value)
 
     output: dict[str, dict[str, Any]] = {}
-    for metric in _SUCCESS_DISTRIBUTION_METRICS:
-        values = sorted(
-            float(value)
-            for sample in samples
-            for value in [(sample.get("metrics") or {}).get(metric)]
-            if isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and 0 <= float(value) < float("inf")
-        )
-        if not values:
-            continue
+    for metric, values in sorted(observations.items()):
+        values.sort()
+        count = len(values)
 
         def rank(pct: int) -> float:
             # ceil(n * pct / 100) - 1, without Python's round-to-even.
-            index = max(0, min(len(values) - 1, (len(values) * pct + 99) // 100 - 1))
-            return round(values[index], 3)
+            return round(values[(count * pct + 99) // 100 - 1], 3)
 
+        def quality(minimum: int) -> str:
+            if count != len(samples):
+                return "INCOMPLETE"
+            return "DESCRIPTIVE_ONLY" if count < minimum else "SAMPLED"
+
+        if metric.endswith("_mb"):
+            unit = "MB"  # Legacy field name; measured RSS uses MiB.
+        elif metric.endswith("_percent_one_core"):
+            unit = "% one core"
+        elif metric.endswith("_percent"):
+            unit = "%"
+        else:
+            unit = "ms"
         output[metric] = {
-            "unit": "MB" if metric.endswith("_mb") else "ms",
-            "sample_count": len(values),
+            "unit": unit,
+            "sample_count": count,
             "planned_samples": len(samples),
+            "min": round(values[0], 3),
             "p50": rank(50),
             "p95": rank(95),
             "p99": rank(99),
-            # At <100 samples nearest-rank p99 is usually only the observed
-            # maximum, not a reliable 99th percentile population estimate.
-            "p99_quality": "DESCRIPTIVE_ONLY" if len(values) < 100 else "SAMPLED",
+            "max": round(values[-1], 3),
+            "p95_quality": quality(20),
+            "p99_quality": quality(100),
         }
     return output
 
@@ -520,7 +539,10 @@ def _success_catalogue_strata(samples: list[dict[str, Any]]) -> dict[str, dict[s
             label = "UNKNOWN"
         groups.setdefault(label, []).append(sample)
     return {
-        label: {"sample_count": len(rows), "distributions": _achievement_distributions(rows)}
+        label: {
+            "sample_count": len(rows),
+            "distributions": _cost_distributions(rows, metrics=_SUCCESS_DISTRIBUTION_METRICS),
+        }
         for label, rows in sorted(groups.items())
     }
 
@@ -531,10 +553,13 @@ def aggregate_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
     environment = dict(samples[0].get("environment") or {})
     # A p95 across different code revisions or Qt environments is not
     # evidence for any exact-SHA certification.
-    for index, sample in enumerate(samples[1:], 2):
+    for index, sample in enumerate(samples, 1):
         observed = sample.get("environment") or {}
         for key in (*ENVIRONMENT_KEYS, "git_head"):
-            if observed.get(key) != environment.get(key):
+            value = observed.get(key)
+            if not isinstance(value, str) or value.strip().lower() in {"", "unknown"}:
+                raise ValueError(f"Runtime sample {index} has missing or invalid {key}.")
+            if value != environment.get(key):
                 raise ValueError(
                     f"Runtime sample {index} differs on {key}; "
                     "refusing mixed-SHA/environment benchmark."
@@ -547,7 +572,7 @@ def aggregate_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
         "environment": environment,
         "sample_count": len(samples),
         "samples": samples,
-        "distributions": _achievement_distributions(samples),
+        "distributions": _cost_distributions(samples),
         "success_catalogue_strata": _success_catalogue_strata(samples),
         "medians": medians,
         # Doctor compare/report historically reads benchmark.after. Keep that

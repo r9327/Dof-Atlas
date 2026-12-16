@@ -169,6 +169,73 @@ class AtlasDoctorRuntimeBenchmarkTests(unittest.TestCase):
         self.assertNotIn("achievements_open_ms", benchmark["distributions"])
         self.assertEqual(benchmark["after"], benchmark["medians"])
 
+    def test_distributions_cover_all_measured_costs_with_matching_units(self):
+        samples = [self.sample(head="sha", startup_ms=i, rss_mb=80 + i)
+                   for i in range(1, 101)]
+        for i, sample in enumerate(samples, 1):
+            sample["metrics"].update(
+                quests_open_ms=i * 2,
+                guide_open_ms=i * 3,
+                idle_cpu_percent_one_core=i / 10,
+                example_percent=i / 100,
+                first_achievement_id=i,
+                hot_round_trip_cycles=5,
+            )
+        report = aggregate_samples(samples)
+        costs = report["distributions"]
+        self.assertEqual(costs["startup_stabilized_ms"], {
+            "unit": "ms", "sample_count": 100, "planned_samples": 100,
+            "min": 1.0, "p50": 50.0, "p95": 95.0, "p99": 99.0, "max": 100.0,
+            "p95_quality": "SAMPLED", "p99_quality": "SAMPLED",
+        })
+        self.assertEqual(costs["startup_stabilized_rss_mb"]["unit"], "MB")
+        self.assertEqual(costs["quests_open_ms"]["p95"], 190)
+        self.assertEqual(costs["guide_open_ms"]["p99"], 297)
+        self.assertEqual(costs["hot_round_trip_guide.avg_ms"]["p50"], 5)
+        self.assertEqual(costs["hot_round_trip_guide.max_ms"]["max"], 12.5)
+        self.assertEqual(costs["idle_cpu_percent_one_core"]["unit"], "% one core")
+        self.assertEqual(costs["idle_cpu_percent_one_core"]["p95"], 9.5)
+        self.assertEqual(costs["example_percent"]["unit"], "%")
+        self.assertNotIn("first_achievement_id", costs)
+        self.assertNotIn("hot_round_trip_cycles", costs)
+        self.assertNotIn("achievement_detail_sources_ready", costs)
+        self.assertEqual(report["medians"]["startup_stabilized_ms"], 50.5)
+        self.assertEqual(report["after"], report["medians"])
+        self.assertEqual(report["success_catalogue_strata"]["UNKNOWN"]["distributions"], {})
+
+    def test_distribution_coverage_excludes_invalid_and_missing_costs(self):
+        values = (0, 10, None, float("nan"), float("inf"), -1, True, "5")
+        samples = [self.sample(head="sha", startup_ms=100, rss_mb=100) for _ in values]
+        for sample, value in zip(samples, values):
+            if value is not None:
+                sample["metrics"]["guide_open_ms"] = value
+            sample["metrics"]["rss_after_guide_mb"] = None
+        report = aggregate_samples(samples)
+        guide = report["distributions"]["guide_open_ms"]
+        self.assertEqual(guide["sample_count"], 2)
+        self.assertEqual(guide["planned_samples"], len(values))
+        self.assertEqual((guide["min"], guide["p50"], guide["p95"], guide["max"]),
+                         (0, 0, 10, 10))
+        self.assertEqual(guide["p95_quality"], "INCOMPLETE")
+        self.assertEqual(guide["p99_quality"], "INCOMPLETE")
+        self.assertNotIn("rss_after_guide_mb", report["distributions"])
+        self.assertEqual(report["distributions"]["startup_stabilized_ms"]["p95_quality"],
+                         "DESCRIPTIVE_ONLY")
+
+    def test_rejects_missing_environment_even_when_all_samples_match(self):
+        for key in ("git_head", "platform", "python", "pyside", "qt_qpa_platform"):
+            for value in (None, "", "UNKNOWN", False):
+                with self.subTest(key=key, value=value):
+                    samples = [self.sample(head="sha", startup_ms=100, rss_mb=100)
+                               for _ in range(2)]
+                    for sample in samples:
+                        if value is None:
+                            del sample["environment"][key]
+                        else:
+                            sample["environment"][key] = value
+                    with self.assertRaisesRegex(ValueError, key):
+                        aggregate_samples(samples)
+
     def test_success_catalogue_strata_never_infer_cold_cache_from_sample_order(self):
         samples = [self.sample(head="sha", startup_ms=100, rss_mb=100) for _ in range(4)]
         cases = (
