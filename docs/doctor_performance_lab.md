@@ -290,17 +290,25 @@ du vrai EXE sous charge DOFUS.
   les seuils existants pour rendre un candidat vert. Les budgets spécifiques
   disque/I/O et la machine modeste de référence restent à fixer avant A/B.
 
-### Prochaine action, sans refonte
+### Réconciliation C04 : pic mémoire publié
 
-Comparer le delta unique #367 (benchmark mémoire et tests associés)
-avec `tools/benchmark_phase8_memory.py` actuel ; reprendre seulement les
-incréments encore utiles et leurs tests. Vérifier que le pic déclaré ne peut
-être inférieur à un échantillon, conserver la provenance et la couverture.
+Le delta #367 ne publiait le maximum des checkpoints qu'en diagnostic.
+V4-01 conserve cette observation et consolide le pic utilisé par le contrôle
+existant : maximum du sampler arbre, des checkpoints arbre et des observations
+du processus parent (RSS courant et high-water natif). Le high-water du parent
+est une borne inférieure, jamais additionnée aux enfants ou au warmup d'un
+autre instant. La provenance du maximum et les valeurs intermédiaires sont
+conservées ; aucun nouveau sampler, seuil ou contrôle de fusion.
+Le contrat synthétique couvre les trois sources du maximum, les observations
+invalides et le raccordement au rapport existant. Graphify non requis pour
+ce changement borné de calcul.
+
+### Prochaine action, sans refonte
 Réconcilier les 31 règles web, 36 OPT, 50 RAM et 20 constats dans le plan
 canonique #367, sans les réécrire ici. Les preuves OPTV-018/030/031/038
 seront reliées au contrat #466 et au maître #366. Les autres lots apportent
 leurs preuves locales selon impact.
 
 **État :** observations historiques vérifiées dans les artefacts ; nouvelle
-campagne, comparaison de code C04, tests du candidat et recette native
-Windows/DOFUS NOT_RUN. Aucun gain runtime ni exigence déclarée DONE.
+campagne, tests du candidat et recette native Windows/DOFUS NOT_RUN.
+Réconciliation du code C04 réalisée ; aucun gain runtime ni exigence déclarée DONE.
