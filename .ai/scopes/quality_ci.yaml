@@ -20,6 +20,8 @@ working_set:
   - tests/test_phase8_preload_benchmark_contract.py
   - tools/benchmark_phase8_memory.py
   - tests/test_phase8_memory_benchmark_contract.py
+  - tools/phase8_memory_tolerance.py
+  - tests/test_phase8_memory_tolerance.py
   - tools/benchmark_atlas_exhaustive.py
   - tests/test_atlas_exhaustive_benchmark.py
   - docs/doctor_performance_lab.md
