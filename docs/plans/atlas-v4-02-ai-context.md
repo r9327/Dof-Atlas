@@ -78,3 +78,45 @@ candidats des modules existants ; les contrôles Linux Python et Qt hors écran
 ne remplacent ni les parcours CI hébergés ni la recette réelle regroupée
 dans #502/#539. Les charges de travail tests/CI restent sous les mêmes
 règles ; aucun changement d'application, de données joueur ou d'installateur.
+
+## Comparaison contrôlée et reprises croisées
+
+Deux agents distincts ont recommencé les deux tâches, sur quatre checkouts
+isolés, avec le même Python 3.13, Qt hors écran et les mêmes règles et
+propriétaires. A (`f03e26efb66d3951c5981748f36d0d09e163476a`) remet uniquement
+l'ancien routage dans le candidat B (`52c38f428bca9cd068befd516dad8688adadba77`)
+et régénère l'index. Le témoin local ne retire donc pas les propriétaires
+nécessaires pour que Doctor autorise l'expérience ; aucun de ces patches
+Quêtes/launcher n'a été publié.
+
+| Cas | Setup A → B | Plan A → B | Du checkout au premier test vert, A → B | JSON route A → B |
+| --- | ---: | ---: | ---: | ---: |
+| Cache Quêtes | 7,3 → 3,5 s | 84,2 → 67,9 s | 92,7 → 98,8 s | 629 → 673 octets |
+| Diagnostic disque | 7,4 → 8,0 s | 64,4 → 67,9 s | 72,7 → 93,1 s | 584 → 660 octets |
+
+Les deux agents ont consulté le banc Quêtes, la vue et le service profil
+réels ; le candidat a aussi consulté le catalogue de détail pendant le
+diagnostic. Pour le launcher, ils ont consulté le calcul de budget, son
+appelant et son test. Dans B, les deux ancres pertinentes remplacent les
+ancres UI génériques de Quêtes et l'absence de repères du launcher. Doctor
+demande la même lecture obligatoire dans les deux bras : 31 212 caractères
+avant édition pour Quêtes, 38 747 pour le launcher. Le JSON et la taille
+des règles ne sont pas des tokens ni des lectures réellement facturées.
+
+**Reprises croisées.** Chacun a reçu les deux handoffs de l'autre avec
+`handoff --against`. Sur les quatre copies modifiées, la reprise a demandé
+une replanification et le bon test, sans réutiliser les anciens résultats.
+Le prochain test a été identifié en 0,80–3,96 s sur le cloud déjà attaché,
+et le test relancé a terminé en 1,62–4,83 s depuis l'ouverture du reçu.
+Chaque bras, puis l'autre agent, a obtenu 16/16 pour Quêtes et 5/5 pour le
+launcher. Le cas séparé de conflit Git décrit plus haut reste une preuve
+distincte. Aucun test CI n'a tourné sur les quatre patches jetables.
+
+**Conclusion.** Ce petit échantillon confirme les bons repères et la reprise
+sous deux minutes. Il ne montre ni accélération du cycle complet ni part
+réelle de développement actif >70 % : la préparation du patch A a chevauché
+le plan et son chronomètre d'édition ne mesure que l'application du patch.
+Les essais ont aussi partagé l'hôte et le bloc de lecture commun par bras.
+Le temps écoulé le plus important est celui du plan (64–84 s) ; mesurer ce
+coût à froid et à chaud sur des essais séquentiels est plus utile que
+surinterpréter un seul cycle par cas et par bras.
