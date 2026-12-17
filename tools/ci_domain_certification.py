@@ -48,6 +48,8 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     # Additional reviewed AI guidance and skills; exact paths only.
     ".ai/context-map.yaml",
     ".ai/scopes/quality_ci.yaml",
+    ".ai/scopes/distribution_launcher.yaml",  # AI routing metadata only.
+    ".ai/scopes/project_docs.yaml",
     # Reviewed PR #365 scope manifests. These files only route AI context;
     # keep each path explicit so a future scope cannot inherit CI ownership.
     ".ai/scopes/craft.yaml",
@@ -114,6 +116,10 @@ DOCTOR_OSS_CONTEXT_PATHS = frozenset({
     # Exact developer-only agent planner and its touched regression suite.
     "tools/agent.py", "tools/agent_planner.py",
     "tests/test_agent_planner_metadata.py",
+    "tools/agent_graph.py",
+    "tests/test_agent_graph.py",
+    "tests/test_agent_tool.py",
+    "tools/tool_audit.py",
     "tools/atlas_json_benchmark.py",
     "tests/test_atlas_json_benchmark.py",
 })
@@ -1082,6 +1088,14 @@ def _module_sources(root: Path, domain: str) -> list[str]:
     return ["tests." + p.stem for p in sorted(found)]
 
 
+def _changed_domain_test_paths(changed_paths: list[str]) -> set[str]:
+    """Require changed tests and the direct audit contracts for an audit edit."""
+    paths = {path for path in changed_paths if path.startswith("tests/test_") and path.endswith(".py")}
+    if "tools/tool_audit.py" in changed_paths:
+        paths.update({"tests/test_tool_audit.py", "tests/test_tool_catalog.py"})
+    return paths
+
+
 def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> dict[str, Any]:
     """Run every mapped test, all touched tests, and base-anchored CI contracts."""
     import hashlib
@@ -1146,13 +1160,12 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
         if domain == "metadata":
             continue
         module_names.update(_module_sources(root, domain))
-    # Every changed test is mandatory even when its domain is CI-adjacent.
-    for relative in plan.get("changed_paths", ()):
-        if relative.startswith("tests/test_") and relative.endswith(".py"):
-            test = root / relative
-            if not test.is_file() or test.is_symlink():
-                raise ValueError("Removed/unsafe changed test: " + relative)
-            module_names.add("tests." + test.stem)
+    # Add the exact source's contracts without reducing any baseline obligations.
+    for relative in sorted(_changed_domain_test_paths(plan["changed_paths"])):
+        test = root / relative
+        if not test.is_file() or test.is_symlink():
+            raise ValueError("Removed/unsafe required test: " + relative)
+        module_names.add("tests." + test.stem)
     mandatory = sorted(module_names)
     loader = unittest.TestLoader()
     suite = unittest.TestSuite([loader.loadTestsFromName(name) for name in mandatory])
