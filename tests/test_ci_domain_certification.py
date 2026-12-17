@@ -625,6 +625,17 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertEqual(owners_for(unknown), frozenset())
                 self.assertEqual(self.route([unknown])["status"], "BLOCKED")
 
+    def test_shell_consumer_scope_manifests_have_exact_ci_owners(self):
+        paths = [".ai/scopes/home.yaml", ".ai/scopes/input_hotkeys.yaml"]
+        for path in paths:
+            self.assertEqual(owners_for(path), frozenset({"ci"}))
+        report = self.route(paths)
+        self.assertEqual(report["status"], "READY_TO_EXECUTE")
+        self.assertEqual(report["domains"], ["ci"])
+        self.assertFalse(report["phase_certified"])
+        self.assertEqual(self.route([*paths, ".ai/scopes/home_unreviewed.yaml"])["status"], "BLOCKED")
+        self.assertEqual(self.route(paths, deleted=[paths[0]])["status"], "BLOCKED")
+
     def test_doctor_performance_lab_has_exact_ci_ownership_only(self):
         paths = [
             "tools/atlas_doctor.py",

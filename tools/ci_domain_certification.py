@@ -60,6 +60,9 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/network_capture.yaml",
     ".ai/scopes/shared_ui.yaml",
     ".ai/scopes/startup_lifecycle.yaml",
+    # Shell consumers: exact AI-context manifests, not executable runtime paths.
+    ".ai/scopes/home.yaml",
+    ".ai/scopes/input_hotkeys.yaml",
     # Reviewed Organizer Mirror scope manifests, not a broad scope wildcard.
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",
