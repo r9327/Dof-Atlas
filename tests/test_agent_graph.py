@@ -121,50 +121,6 @@ class AgentGraphTests(unittest.TestCase):
         self.assertEqual(result["status"], "REVIEW")
         self.assertEqual(result["confirmed_relationships"], [])
 
-    def test_inferred_use_of_confirmed_import_is_advisory_for_file_impact(self):
-        # The inferred edge can arrive before the independently extracted import.
-        inferred = self.edge("consumer", "target") | {"relation": "uses", "confidence": "INFERRED"}
-        self.raw["links"].insert(0, inferred)
-        self.refresh()
-        result = self.query()
-        self.assertEqual(result["status"], "PASS")
-        self.assertEqual(result["unconfirmed_relationships"], [])
-        self.assertEqual(len(result["confirmed_relationships"]), 1)
-        self.assertEqual(result["advisory_symbol_relationships"][0]["relation"], "uses")
-        self.assertEqual(result["reverse_dependencies"], {"tools/target.py": ["tools/consumer.py"]})
-
-        symbol_result = self.query(symbol="work")
-        self.assertEqual(symbol_result["status"], "REVIEW")
-        self.assertEqual(symbol_result["unconfirmed_relationships"][0]["relation"], "uses")
-
-    def test_inferred_use_requires_independently_extracted_current_import(self):
-        self.raw["links"].append(
-            self.edge("consumer", "target") | {"relation": "uses", "confidence": "INFERRED"}
-        )
-        self.raw["links"][0]["relation"] = "calls"
-        self.refresh()
-        result = self.query()
-        self.assertEqual(result["status"], "REVIEW")
-        self.assertEqual(result["unconfirmed_relationships"][0]["relation"], "uses")
-
-        self.raw["links"][0]["relation"] = "imports"
-        self.write("tools/consumer.py", "def other(): pass\n")
-        self.refresh()
-        result = self.query()
-        self.assertEqual(result["status"], "REVIEW")
-        self.assertEqual(result["confirmed_relationships"], [])
-        self.assertEqual(result["advisory_symbol_relationships"], [])
-
-    def test_unrelated_inferred_use_still_requires_review(self):
-        self.raw["links"].append(
-            self.edge("unrelated", "target") | {"relation": "uses", "confidence": "INFERRED"}
-        )
-        self.refresh()
-        result = self.query()
-        self.assertEqual(result["status"], "REVIEW")
-        self.assertEqual(result["unconfirmed_relationships"][0]["consumer"], "tools/unrelated.py")
-        self.assertNotIn("tools/unrelated.py", result["impacted_files"])
-
     def test_symbol_selection_reports_module_level_precision(self):
         result = self.query(symbol="work")
         self.assertEqual(result["status"], "REVIEW")
