@@ -48,7 +48,7 @@ def reverse_impact(
         "read_only": True, "paths": requested, "symbol": symbol, "depth": depth,
         "graph": graph, "direct_dependencies": {}, "reverse_dependencies": {},
         "impacted_files": [], "confirmed_relationships": [],
-        "unconfirmed_relationships": [], "source_errors": [],
+        "unconfirmed_relationships": [], "advisory_symbol_relationships": [], "source_errors": [],
         "scopes": [], "recommended_tests": [],
         "source_files_parsed": 0, "truncated": False,
         "coverage": "Graph candidates confirmed against current Python imports; not a complete runtime consumer inventory.",
@@ -118,6 +118,7 @@ def reverse_impact(
     frontier = set(requested)
     examined = set(requested)
     seen_edges: set[tuple[str, str, str]] = set()
+    inferred_uses = []
     for distance in range(1, depth + 1):
         following: set[str] = set()
         for target_file in sorted(frontier):
@@ -150,8 +151,25 @@ def reverse_impact(
                     impacted.add(consumer)
                 else:
                     row["reason"] = "Graph binding not confirmed by a current Python import."
-                    payload["unconfirmed_relationships"].append(row)
+                    if not symbol and edge.get("relation") == "uses" and edge.get("confidence") == "INFERRED":
+                        inferred_uses.append(row)
+                    else:
+                        payload["unconfirmed_relationships"].append(row)
         frontier = following
+
+    # An inferred symbol use is not evidence. In file mode only, it does not
+    # create a second ownership question for a separately verified import pair.
+    verified_import_pairs = {
+        (row["consumer"], row["dependency"])
+        for row in payload["confirmed_relationships"]
+        if row["relation"] in {"imports", "imports_from"}
+    }
+    for row in inferred_uses:
+        if (row["consumer"], row["dependency"]) in verified_import_pairs:
+            row["reason"] = "File import independently confirmed; symbol binding remains unproven."
+            payload["advisory_symbol_relationships"].append(row)
+        else:
+            payload["unconfirmed_relationships"].append(row)
     payload["impacted_files"] = sorted(impacted)
     impact = impact_resolver(root, payload["impacted_files"])
     payload["scopes"] = impact["scopes"]

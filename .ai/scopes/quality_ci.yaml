@@ -34,6 +34,7 @@ working_set:
   - tools/agent.py
   - tools/agent_planner.py
   - tools/agent_graph.py
+  - tests/test_agent_graph.py
   - tools/guide_integrity.py
   - tests/test_agent_verification.py
   - tests/test_agent_work_depth.py
