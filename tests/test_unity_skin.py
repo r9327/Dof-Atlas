@@ -819,7 +819,9 @@ class UnitySkinTests(unittest.TestCase):
             shell.settings_button.click()
             shell.show_page.assert_called_once_with("Settings")
         finally:
+            from PySide6.QtCore import QCoreApplication, QEvent
             navigation.deleteLater()
+            QCoreApplication.sendPostedEvents(navigation, QEvent.DeferredDelete)
 
     def test_primary_navigation_uses_local_unity_pictograms_with_fallback(self) -> None:
         main_source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
