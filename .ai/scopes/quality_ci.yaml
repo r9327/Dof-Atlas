@@ -19,6 +19,8 @@ working_set:
   - tests/test_project_guardrails.py
   - tests/test_phase8_preload_benchmark_contract.py
   - tools/benchmark_phase8_memory.py
+  - tools/doctor_quick_app_probe.py
+  - tests/test_doctor_quick_app_probe.py
   - tests/test_phase8_memory_benchmark_contract.py
   - tools/phase8_memory_tolerance.py
   - tests/test_phase8_memory_tolerance.py
