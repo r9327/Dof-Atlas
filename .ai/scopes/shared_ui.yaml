@@ -24,6 +24,9 @@ working_set:
   - tests/test_components.py
   - app/ui/entity_link_roles.py
   - tests/test_guide_style_single_source.py
+  - tests/test_popup_interaction_inventory.py
+  - tests/test_pyside_shell.py
+  - tests/test_ui_foundation.py
 shared_dependencies: []
 context_entries:
   - main.py

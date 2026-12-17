@@ -69,6 +69,9 @@ working_set:
   - tests/test_agent_scope_tests.py
   - tests/test_doctor_ui.py
   - tests/test_doctor_ui_ci.py
+  - tests/test_tool_audit.py
+  - tests/test_tool_catalog.py
+  - tools/benchmark_phase8_preload.py
 shared_dependencies: []
 context_entries:
   - .agents/skills/
