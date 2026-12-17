@@ -72,6 +72,7 @@ working_set:
   - tests/test_tool_audit.py
   - tests/test_tool_catalog.py
   - tools/benchmark_phase8_preload.py
+  - tools/doctor_quick_app_probe.py
 shared_dependencies: []
 context_entries:
   - .agents/skills/

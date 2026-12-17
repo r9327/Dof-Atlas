@@ -122,6 +122,7 @@ class AgentScopeTestMappingTests(unittest.TestCase):
             "tests/test_tool_audit.py": "quality_ci",
             "tests/test_tool_catalog.py": "quality_ci",
             "tools/benchmark_phase8_preload.py": "quality_ci",
+            "tools/doctor_quick_app_probe.py": "quality_ci",
         }
         ownership = agent.ownership_payload(ROOT, owners)
         self.assertEqual(ownership["status"], "PASS")
