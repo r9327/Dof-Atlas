@@ -9,6 +9,12 @@ working_set:
   - main.py
   - app/preload.py
   - app/background_work.py
+  - app/session_manager.py
+  - app/session_manager_pyside.py
+  - tests/test_application_runtime_characterization.py
+  - tests/test_functional_preload_v2.py
+  - tests/test_shell_reliability.py
+  - tests/test_startup_resource_contracts.py
 shared_dependencies:
   - network_capture
   - shared_ui

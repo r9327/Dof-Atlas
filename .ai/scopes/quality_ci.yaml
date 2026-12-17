@@ -34,6 +34,7 @@ working_set:
   - tools/agent.py
   - tools/agent_planner.py
   - tools/agent_graph.py
+  - tests/test_agent_graph.py
   - tools/guide_integrity.py
   - tests/test_agent_verification.py
   - tests/test_agent_work_depth.py
@@ -69,6 +70,10 @@ working_set:
   - tests/test_agent_scope_tests.py
   - tests/test_doctor_ui.py
   - tests/test_doctor_ui_ci.py
+  - tests/test_tool_audit.py
+  - tests/test_tool_catalog.py
+  - tools/benchmark_phase8_preload.py
+  - tools/doctor_quick_app_probe.py
 shared_dependencies: []
 context_entries:
   - .agents/skills/
