@@ -29,7 +29,7 @@ if str(TOOLS) not in sys.path:
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 
-from benchmark_phase8_preload import (
+from tools.benchmark_phase8_preload import (
     app_main,
     encyclopedia_ready,
     git_head,

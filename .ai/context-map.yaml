@@ -20,6 +20,7 @@ scopes:
       - tests.test_home_guide_ultime_source
       - tests.test_home_manual_guide_import_deferral
       - tests.test_network_home_status
+      - tests.test_almanax_service
 
   character:
     kind: feature
@@ -128,6 +129,7 @@ scopes:
     test_entries:
       - tests.test_quest_catalog_details
       - tests.test_quest_progress_batch_contract
+      - tests.test_quest_character_class_icon_identity
 
   encyclopedia_achievements:
     kind: feature
@@ -211,6 +213,9 @@ scopes:
       - tests.test_main_startup_fast_path
       - tests.test_startup_resource_contracts
       - tests.test_runtime_async_startup
+      - tests.test_application_runtime_characterization
+      - tests.test_functional_preload_v2
+      - tests.test_shell_reliability
 
   distribution_launcher:
     kind: feature
@@ -263,6 +268,8 @@ scopes:
       - tests.test_ui_foundation
       - tests.test_theme_runtime_cache
       - tests.test_performance_guardrails
+      - tests.test_popup_interaction_inventory
+      - tests.test_pyside_shell
 
   windows_qt_runtime:
     kind: shared_infrastructure
