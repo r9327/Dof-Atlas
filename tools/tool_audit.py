@@ -289,6 +289,7 @@ def _python_tool_invocation_paths(source: str) -> set[str]:
         return set()
     result: set[str] = set()
     command_variables: dict[str, set[str]] = {}
+    call_arguments: list[ast.AST] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and isinstance(node.value, (ast.List, ast.Tuple)):
             paths = _command_tool_paths(_literal_command_tokens(node.value))
@@ -297,16 +298,13 @@ def _python_tool_invocation_paths(source: str) -> set[str]:
                     command_variables[target.id] = paths
         elif isinstance(node, ast.Return) and isinstance(node.value, (ast.List, ast.Tuple)):
             result.update(_command_tool_paths(_literal_command_tokens(node.value)))
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        try:
-            function_name = ast.unparse(node.func).casefold()
-        except Exception:
-            function_name = ""
-        if function_name not in _PYTHON_EXECUTION_CALLS or not node.args:
-            continue
-        argument = node.args[0]
+        elif isinstance(node, ast.Call) and node.args:
+            function_name = _expression_name(node.func).casefold()
+            if function_name in _PYTHON_EXECUTION_CALLS:
+                call_arguments.append(node.args[0])
+
+    # Resolve calls only after seeing every assignment, as in the two-pass scan.
+    for argument in call_arguments:
         result.update(_command_tool_paths(_literal_command_tokens(argument)))
         if isinstance(argument, ast.Name):
             result.update(command_variables.get(argument.id, set()))
