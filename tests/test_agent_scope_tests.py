@@ -119,6 +119,7 @@ class AgentScopeTestMappingTests(unittest.TestCase):
             "tests/test_shell_reliability.py": "startup_lifecycle",
             "tests/test_startup_resource_contracts.py": "startup_lifecycle",
             "tests/test_ui_foundation.py": "shared_ui",
+            "tests/test_agent_graph.py": "quality_ci",
             "tests/test_tool_audit.py": "quality_ci",
             "tests/test_tool_catalog.py": "quality_ci",
             "tools/benchmark_phase8_preload.py": "quality_ci",
