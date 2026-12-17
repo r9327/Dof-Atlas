@@ -142,10 +142,8 @@ def _reference_paths(tracked: Iterable[str]) -> list[str]:
     return rows
 
 
-def _python_shape(source: str) -> dict[str, Any]:
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+def _python_shape(tree: ast.Module | None) -> dict[str, Any]:
+    if tree is None:
         return {"parse_error": True, "has_main": False, "imports_tools": False}
     has_main = any(
         isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "main"
@@ -586,12 +584,10 @@ def _suggestion(row: dict[str, Any], version_members: set[str]) -> str:
     return "keep_or_review_manually"
 
 
-def _has_sys_path_mutation(source: str) -> bool:
+def _has_sys_path_mutation(tree: ast.Module | None) -> bool:
     """Detect executable sys.path mutations without matching audit literals."""
 
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+    if tree is None:
         return False
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
@@ -617,7 +613,13 @@ def _tool_row(
 ) -> dict[str, Any]:
     source = _read_text(root, path)
     suffix = Path(path).suffix.casefold()
-    shape = _python_shape(source) if suffix == ".py" else {
+    parsed = None
+    if suffix == ".py":
+        try:
+            parsed = ast.parse(source)
+        except SyntaxError:
+            pass
+    shape = _python_shape(parsed) if suffix == ".py" else {
         "parse_error": False,
         "has_main": False,
         "imports_tools": False,
@@ -628,10 +630,6 @@ def _tool_row(
         marker in lowered for marker in _MUTATION_GATES
     )
     if suffix == ".py":
-        try:
-            parsed = ast.parse(source)
-        except SyntaxError:
-            parsed = None
         cwd_dependency = bool(
             parsed
             and any(
@@ -642,7 +640,7 @@ def _tool_row(
         )
     else:
         cwd_dependency = "get-location" in lowered or "$pwd" in lowered
-    path_hack = suffix == ".py" and _has_sys_path_mutation(source)
+    path_hack = suffix == ".py" and _has_sys_path_mutation(parsed)
     row = {
         "path": path,
         "kind": suffix.lstrip("."),
