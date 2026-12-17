@@ -319,7 +319,7 @@ def _python_tool_contract_paths(source: str, tool_paths: Iterable[str]) -> set[s
     except SyntaxError:
         return set()
     result: set[str] = set()
-    tools = {path.replace('\\', '/'): path for path in tool_paths}
+    tools = {path.replace('\\', '/'): (path, Path(path.replace('\\', '/')).name) for path in tool_paths}
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
@@ -331,8 +331,8 @@ def _python_tool_contract_paths(source: str, tool_paths: Iterable[str]) -> set[s
             if isinstance(child, ast.Constant) and isinstance(child.value, str)
         ]
         evidence = '/'.join(value for value in values if value)
-        for normalized, original in tools.items():
-            if normalized in evidence or Path(normalized).name in values:
+        for normalized, (original, basename) in tools.items():
+            if normalized in evidence or basename in values:
                 result.add(original)
     return result
 
