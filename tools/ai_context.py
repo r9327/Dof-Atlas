@@ -269,9 +269,18 @@ def recommended_tests(root: Path, paths: Iterable[str]) -> list[str]:
 
 
 def recommended_canonical_paths(root: Path, paths: Iterable[str]) -> list[str]:
-    domains = {classify_path(path) for path in paths}
+    paths = list(paths)
     candidates: list[str] = []
-    for domain in sorted(domains):
+    fallback_paths = paths
+    if paths:
+        from tools import agent
+
+        if (root / agent.CONTEXT_MAP).is_file():
+            impact = agent.impact_payload(root, paths)
+            candidates = [path for path in impact["canonical_entries"] if (root / path).exists()]
+            if candidates:
+                fallback_paths = [*impact["unowned_paths"], *impact["ambiguous_paths"]]
+    for domain in sorted({classify_path(path) for path in fallback_paths}):
         candidates.extend(DOMAIN_CANONICAL_PATHS.get(domain, ()))
     return list(dict.fromkeys(path for path in candidates if (root / path).exists()))
 

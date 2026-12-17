@@ -212,6 +212,17 @@ scopes:
       - tests.test_startup_resource_contracts
       - tests.test_runtime_async_startup
 
+  distribution_launcher:
+    kind: feature
+    manifest: .ai/scopes/distribution_launcher.yaml
+    rule_entries:
+      - app/AGENTS.md
+    canonical_entries:
+      - app/distribution/disk_space.py
+      - app/distribution/launcher.py
+    test_entries:
+      - tests.test_distribution_disk_space
+
   network_capture:
     kind: shared_infrastructure
     manifest: .ai/scopes/network_capture.yaml

@@ -195,6 +195,7 @@ class AiContextTests(unittest.TestCase):
             "cartography",
             "persistence_identity",
             "startup_lifecycle",
+            "distribution_launcher",
             "network_capture",
             "dofus_data",
             "shared_ui",
@@ -236,6 +237,30 @@ class AiContextTests(unittest.TestCase):
         quality_tests = ai_context.recommended_tests(ROOT, ["tools/ai_context.py"])
         self.assertIn("tests.test_ai_context", quality_tests)
         self.assertIn("tests.test_repository_git_hooks", quality_tests)
+
+    def test_canonical_anchors_follow_the_quest_and_launcher_owners(self) -> None:
+        quests = ["app/pages/lazy_quests_page.py", "tests/test_lazy_quests_detail_cache.py"]
+        launcher = ["app/distribution/disk_space.py", "tests/test_distribution_disk_space.py"]
+        for paths, scope, canonical in (
+            (quests, "encyclopedia_quests", "app/quest_catalog.py"),
+            (launcher, "distribution_launcher", "app/distribution/launcher.py"),
+        ):
+            with self.subTest(scope=scope):
+                owners = agent.ownership_payload(ROOT, paths)
+                self.assertEqual(owners["status"], "PASS")
+                self.assertTrue(all(d["primary_scope"] == scope for d in owners["paths"].values()))
+                anchors = ai_context.recommended_canonical_paths(ROOT, iter(paths))
+                self.assertIn(canonical, anchors)
+                self.assertNotIn("app/ui/theme.py", anchors)
+                self.assertNotIn("main.py", anchors)
+
+    def test_canonical_anchor_fallback_is_bounded_for_unowned_paths(self) -> None:
+        unknown = "app/pages/unmapped_future_page.py"
+        self.assertIn(unknown, agent.ownership_payload(ROOT, [unknown])["unowned_paths"])
+        self.assertEqual(ai_context.recommended_canonical_paths(ROOT, [unknown]), [
+            "app/ui/theme.py", "app/ui/components.py",
+        ])
+        self.assertEqual(ai_context.recommended_canonical_paths(ROOT, ["unmapped/unit.txt"]), [])
 
     def test_oss_code_routes_to_real_owner_tests(self) -> None:
         router = ai_context.recommended_tests(
