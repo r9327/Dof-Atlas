@@ -123,6 +123,7 @@ DOCTOR_OSS_CONTEXT_PATHS = frozenset({
     "tests/test_agent_graph.py",
     "tests/test_agent_tool.py",
     "tools/tool_audit.py",
+    "tests/test_tool_audit.py",
     "tools/atlas_json_benchmark.py",
     "tests/test_atlas_json_benchmark.py",
 })

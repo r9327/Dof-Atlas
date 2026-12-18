@@ -679,6 +679,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "tests/test_agent_graph.py",
             "tests/test_agent_tool.py",
             "tools/tool_audit.py",
+            "tests/test_tool_audit.py",
         ]
         for path in paths:
             with self.subTest(path=path):
@@ -694,6 +695,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".ai/scopes/project_docs_unreviewed.yaml",
             "tools/agent_graph_unreviewed.py",
             "tools/tool_audit_unreviewed.py",
+            "tests/test_tool_audit_unreviewed.py",
             "tests/test_agent_tool_unreviewed.py",
         ):
             with self.subTest(unknown=unknown):
