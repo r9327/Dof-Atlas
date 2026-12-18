@@ -12,6 +12,31 @@ from app.core.progress_coordinator import empty_progress_payload
 
 
 class CoreSharedStateTests(unittest.TestCase):
+    def test_lock_byte_is_initialized_only_under_exclusive_os_lock(self):
+        from unittest.mock import patch
+        from app.core.progress_coordinator import (
+            InterProcessResourceLock, ProgressLockTimeoutError,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "shared.json"
+            owner = InterProcessResourceLock(path)
+            initialize = owner._ensure_lock_byte
+
+            def initialize_under_lock(handle):
+                self.assertEqual(owner.lock_path.stat().st_size, 0)
+                with self.assertRaises(ProgressLockTimeoutError):
+                    with InterProcessResourceLock(path, timeout=0.1):
+                        self.fail("Contender entered before lock initialization")
+                initialize(handle)
+
+            with patch.object(owner, "_ensure_lock_byte", side_effect=initialize_under_lock):
+                with owner:
+                    self.assertEqual(owner.lock_path.stat().st_size, 1)
+            # The contender can acquire after the owner has released.
+            with InterProcessResourceLock(path, timeout=0.1):
+                self.assertEqual(owner.lock_path.stat().st_size, 1)
+
     def test_quest_requirement_index_is_catalogue_owned_and_rebuilds_on_replacement(self):
         from types import SimpleNamespace
         from unittest.mock import patch
