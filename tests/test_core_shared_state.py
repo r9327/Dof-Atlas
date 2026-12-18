@@ -37,6 +37,35 @@ if forbidden:
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_compact_guide_readers_reject_data_after_a_complete_json_stream(self):
+        from unittest.mock import patch
+        from app.core.json_store import encode_compact_json
+        from app.modules.encyclopedia.services.guide_preparation_model import card_claims
+        from app.modules.encyclopedia.services import guide_ultime_manual_runtime_core as runtime
+
+        stage = {"resource_plan": {"items": [{"item": "Potion de foyer", "quantity": 2}]}}
+        encoded = encode_compact_json(stage)
+        card = {"manual_stage_id": "stage:one", "manual_source_file": "chapter.json",
+                "manual_stage_position": 0, "_manual_stage_payload": encoded}
+        self.assertEqual([(claim.name, claim.quantity) for claim in card_claims(card)],
+                         [("Potion de foyer", 2)])
+
+        authored = {"id": "authored-stage"}
+        for suffix in (b"trailing bytes", encode_compact_json({"id": "second-stream"})):
+            malformed = {**card, "_manual_stage_payload": encoded + suffix}
+            with self.subTest(suffix=suffix, reader="preparation"):
+                self.assertEqual(card_claims(malformed), ())
+            with self.subTest(suffix=suffix, reader="hydration"):
+                service = object.__new__(runtime.GuideUltimeManualRuntimeService)
+                service.compact_runtime = True
+                service.manual_dir = Path(".")
+                service._manual_hydrated_card = None
+                with (
+                    patch.object(runtime, "load_manual_chapter", return_value={"stages": [authored]}),
+                    patch.object(service, "_chapter_preparation_schedule", return_value={}),
+                ):
+                    self.assertIs(service._hydrate_manual_card_source(malformed), authored)
+
     def test_lock_byte_is_initialized_only_under_exclusive_os_lock(self):
         from unittest.mock import patch
         from app.core.progress_coordinator import (

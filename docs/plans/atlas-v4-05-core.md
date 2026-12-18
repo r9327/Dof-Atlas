@@ -58,3 +58,22 @@ Tests locaux Linux/Python 3.13 sur le commit de contrat `1e68730c16c06bb18fa4f96
 - 46 PASS : `tests.test_character_shell`, `tests.test_quest_progress_batch_contract`, `tests.test_organizer_character_order`, `tests.test_distribution_craft_seed`, `tests.test_distribution_first_boot`, `tests.test_distribution_install_location`.
 
 Aucun import de production modifié et donc aucun nouveau cycle de production introduit par ce lot de contrat ; cela ne certifie pas l'absence de cycles préexistants. Validation finale du SHA publié, Windows et CI finale : NOT_RUN pour #507 ; pas de certification de phase. Le lot code ATV4-052 reste ouvert tant que la correction structurelle n'est pas traitée ou son hors-scope établi selon le contrat #470.
+
+### Contrat de décodage compact partagé
+
+Sur `f7e39d97`, les deux lecteurs de cartes compactes du Guide acceptaient un
+flux zlib valide suivi d'octets parasites, y compris un second flux JSON
+complet : `decode_compact_json` ne vérifiait que la fin du premier flux. Le
+codec canonique de `app/core/json_store.py` refuse désormais les données
+résiduelles (`unused_data`) dans la même branche d'erreur, sans changer
+l'encodage ni les limites de taille. Aucun import, format disque persistant,
+service, source de vérité ou couche supplémentaire n'est introduit.
+La préparation ne valide plus les données de ce cache ambigu, et la lecture
+visible reprend la source authored avec le fallback préexistant.
+
+Le test transversal reproduit les deux cas dans chacun des deux consommateurs
+(4 sous-tests rouges sur le code précédent). La série locale ciblée Linux/Qt
+hors écran recouvre le codec, les états partagés, les préparations du Guide et
+le cache/hydratation de route : 95 tests et 33 sous-tests PASS avant commit.
+Ce lot ne résout pas le découplage structurel Organizer décrit plus haut et ne
+revendique ni certification globale ni preuve Windows/DOFUS.
