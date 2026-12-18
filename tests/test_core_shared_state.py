@@ -1,6 +1,9 @@
 """The state factories and cache stamps must stay cross-module compatible."""
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +15,28 @@ from app.core.progress_coordinator import empty_progress_payload
 
 
 class CoreSharedStateTests(unittest.TestCase):
+    def test_canonical_identity_and_persistence_import_without_qt_or_storage(self):
+        # A fresh process is needed: other tests deliberately import the UI.
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-c", """
+import sys
+from app.core import character_identity, json_store, progress_coordinator, profile_settings, text
+from app.services.character_order_service import CharacterOrderService
+from app.services.profile_settings_service import ProfileSettingsService
+
+forbidden = sorted(name for name in sys.modules if name == "app.storage" or
+                   name.split(".")[0] in {"PySide6", "PyQt6"} or
+                   name.startswith("app.pages"))
+if forbidden:
+    raise RuntimeError(f"Core imports loaded UI or legacy storage: {forbidden}")
+"""],
+                cwd=Path(__file__).resolve().parents[1],
+                env={**os.environ, "DOFUS_ATLAS_USER_ROOT": tmp},
+                capture_output=True, text=True, timeout=30,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_lock_byte_is_initialized_only_under_exclusive_os_lock(self):
         from unittest.mock import patch
         from app.core.progress_coordinator import (
