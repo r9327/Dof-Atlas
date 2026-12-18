@@ -320,6 +320,8 @@ def _python_tool_contract_paths(nodes: Iterable[ast.AST], tool_paths: Iterable[s
             for child in ast.walk(node.func.value)
             if isinstance(child, ast.Constant) and isinstance(child.value, str)
         ]
+        if not values:
+            continue
         evidence = '/'.join(value for value in values if value)
         for normalized, (original, basename) in tools.items():
             if normalized in evidence or basename in values:
@@ -639,6 +641,8 @@ def _tool_row(
             parsed
             and any(
                 isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in {"cwd", "getcwd"}
                 and _expression_name(node.func) in {"Path.cwd", "pathlib.Path.cwd", "os.getcwd"}
                 for node in ast.walk(parsed)
             )

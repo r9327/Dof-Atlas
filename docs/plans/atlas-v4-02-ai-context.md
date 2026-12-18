@@ -171,3 +171,26 @@ Rapports identiques octet pour octet (363 511 octets, SHA256
 `b50246af81b88691ccaa5f19c0ae1f797765eb270b883ebbf617d8d32d749f6f`).
 30 tests audit/catalogue PASS. Mesure locale du coût de l'audit uniquement,
 pas de gain actif de bout en bout ni de certification ATV4-023.
+
+### Reprise après V4-04 et préfiltre de l'audit — 18 décembre
+
+Merge local `a5007a199559165f1275ce91689a7598ffd1d1b1` de
+`main@3d04a1aa79dd2da2214ddecf0b4cb26d5d977d6c` : seul conflit dans l'index
+IA, régénéré puis vérifié. Aucun code lifecycle dans le diff propre à #504.
+
+Le contrôle des appels au répertoire courant n'effectue plus de reconstruction
+AST pour les fonctions dont la forme ou le nom exclut déjà un des trois
+appels reconnus. Le scan des contrats ignore les appels sans aucune chaîne
+littérale. Les critères de référence, avertissements et règles restent
+inchangés. Nouveau test de frontière : appels qualifiés, parenthèses,
+fonctions de même nom non qualifiées et mentions littérales.
+
+Sur le même corpus de travail Linux/Python 3.13, quatre processus A/B/A/B :
+11,491 / 10,843 / 10,368 / 11,856 s. La médiane ne montre pas de gain
+chronométrique (hôte partagé, test concurrent), mais le compteur des appels
+à `_expression_name` passe de 48 321 à 4 par audit. Les quatre rapports sont
+identiques (380 190 octets, SHA256
+`f3e56fd3de022f453b6a3079cb63d7d9a07c03bca7a2370c3ead1d46e54939a1`).
+31 tests audit/catalogue et 10 sous-tests PASS sur l'arbre de développement.
+Le rejeu du socle avant modification a passé 64 tests et 76 sous-tests.
+Ne pas extrapoler à la durée active de l'agent : ATV4-023 reste ouvert.

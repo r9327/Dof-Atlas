@@ -312,6 +312,18 @@ subprocess.other(['python', '-m', 'tools.wrong_method'])
         self.assertIn("tools/legacy.py", report["cwd_dependencies"])
         self.assertFalse(report["blocking"])
 
+    def test_cwd_inventory_matches_only_the_recognized_call_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = {
+                "positive.py": "Path.cwd()\n(pathlib.Path).cwd()\nos.getcwd()\n",
+                "negative.py": "cwd()\nother.cwd()\nother.getcwd()\nfoo.Path.cwd()\nPath.cwd\n",
+                "literal.py": "print('Path.cwd()')\n",
+            }
+            for name, source in sources.items():
+                self._write(root, f"tools/{name}", source)
+            self.assertEqual(audit(root)["cwd_dependencies"], ["tools/positive.py"])
+
     def test_path_hack_detector_ignores_its_own_rule_literals(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
