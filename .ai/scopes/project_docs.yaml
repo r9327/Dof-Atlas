@@ -5,6 +5,7 @@ working_set:
   - README.md
   - docs/CONTRIBUTING.md
   - docs/plans/atlas-v4-02-ai-context.md
+  - docs/plans/atlas-v4-03-shell.md
 shared_dependencies: []
 context_entries:
   - AI_ENTRYPOINT.md
