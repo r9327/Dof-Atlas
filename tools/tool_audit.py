@@ -221,10 +221,10 @@ def _tool_module_path(module: str) -> str | None:
     return module.replace(".", "/") + ".py"
 
 
-def _python_tool_import_paths(tree: ast.AST) -> set[str]:
+def _python_tool_import_paths(nodes: Iterable[ast.AST]) -> set[str]:
     """Return explicit tools/*.py imports without executing repository code."""
     result: set[str] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 relative = _tool_module_path(alias.name)
@@ -275,12 +275,12 @@ def _command_tool_paths(tokens: Iterable[str]) -> set[str]:
     return result
 
 
-def _python_tool_invocation_paths(tree: ast.AST) -> set[str]:
+def _python_tool_invocation_paths(nodes: Iterable[ast.AST]) -> set[str]:
     """Return tools explicitly executed through Python process APIs."""
     result: set[str] = set()
     command_variables: dict[str, set[str]] = {}
     call_arguments: list[ast.AST] = []
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Assign) and isinstance(node.value, (ast.List, ast.Tuple)):
             paths = _command_tool_paths(_literal_command_tokens(node.value))
             for target in node.targets:
@@ -301,12 +301,12 @@ def _python_tool_invocation_paths(tree: ast.AST) -> set[str]:
     return result
 
 
-def _python_tool_contract_paths(tree: ast.AST, tool_paths: Iterable[str]) -> set[str]:
+def _python_tool_contract_paths(nodes: Iterable[ast.AST], tool_paths: Iterable[str]) -> set[str]:
     """Find tests that inspect a tool file instead of merely naming it."""
 
     result: set[str] = set()
     tools = {path.replace('\\', '/'): (path, Path(path.replace('\\', '/')).name) for path in tool_paths}
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         if node.func.attr not in {'read_text', 'read_bytes', 'is_file', 'exists', 'stat'}:
@@ -474,16 +474,17 @@ def _reference_counts(
         invoked_tools: set[str] = set()
         contracted_tools: set[str] = set()
         if suffix == ".py":
-            # One parse supplies all three independent, read-only AST queries.
+            # One parse and breadth-first traversal feed the independent queries.
             try:
                 tree = ast.parse(text)
             except SyntaxError:
                 pass  # Invalid Python contributes only textual reference evidence.
             else:
-                imported_tools = _python_tool_import_paths(tree)
-                invoked_tools = _python_tool_invocation_paths(tree)
+                nodes = list(ast.walk(tree))
+                imported_tools = _python_tool_import_paths(nodes)
+                invoked_tools = _python_tool_invocation_paths(nodes)
                 if relative.startswith("tests/"):
-                    contracted_tools = _python_tool_contract_paths(tree, tool_paths)
+                    contracted_tools = _python_tool_contract_paths(nodes, tool_paths)
         else:
             invoked_tools = _text_tool_invocation_paths(text, tool_paths)
         corpus[relative] = (text, imported_tools, invoked_tools, contracted_tools)

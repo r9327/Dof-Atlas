@@ -120,3 +120,40 @@ Les essais ont aussi partagé l'hôte et le bloc de lecture commun par bras.
 Le temps écoulé le plus important est celui du plan (64–84 s) ; mesurer ce
 coût à froid et à chaud sur des essais séquentiels est plus utile que
 surinterpréter un seul cycle par cas et par bras.
+
+## Reprise après livraison du Shell — 18 décembre 2026
+
+Le merge ordinaire de `main@6972d07c` préserve les deux entrées de plan
+V4-02 et V4-03 dans `project_docs.yaml` et régénère l'index IA. Aucun code
+Shell n'est dupliqué dans le diff de la V4-02. Sur ce socle combiné local
+`2acbc91d`, Graphify 0.9.72 est EXACT/PASS et le préflight structurel READY.
+Les quatre consommateurs directs de `tool_audit.py` sont identifiés, dont
+le catalogue ; aucune modification de leur interface publique.
+
+Le profil du catalogue à froid montre le coût des traversées AST répétées.
+Les trois recherches indépendantes (imports, invocations et contrats) lisent
+maintenant la même liste de nœuds, dans l'ordre breadth-first initial.
+Aucun cache nouveau, aucune règle de sélection ou validation modifiée. Les
+quatre processus A/B/A/B sur le même corpus de travail ont duré
+11,158 / 10,084 / 10,926 / 10,224 s : médiane 11,042 → 10,154 s (−8,0 %).
+Rapports structurés identiques octet pour octet (SHA256
+`b50246af81b88691ccaa5f19c0ae1f797765eb270b883ebbf617d8d32d749f6f`).
+Le corpus inclut un cas expérimental mixte imports/appels/contrats/fichier
+invalide non ajouté au diff ; les suites existantes restent inchangées.
+Hôte partagé, petit échantillon : gain du catalogue seulement, pas du cycle
+agent complet. L'algorithme ne modifie aucun comportement runtime.
+
+### Rejeu indépendant du Launcher avant cette modification
+
+Sur le SHA **distant** `1ff8d2f85b6e042ceca14125e6e8272ef12a83c9`, un autre
+agent a refait le parcours jetable : clone réussi 25 s, plan froid 16,804 s,
+plan chaud 0,797 s (mêmes 5 modules recommandés et 38 747 caractères de
+règles), route 660 octets/0,080 s. Les trois assertions de frontières du
+message Mio à libérer échouent sans correction puis 5/5 tests passent
+avec elle ; Doctor ciblé PASS en 26,312 s. Handoff propre→modifié
+`REPLAN_REQUIRED`, bon test retrouvé en 0,355 s et relancé en 0,535 s cumulé ;
+les résultats anciens ne sont pas repris. Aucun patch fonctionnel publié.
+La fenêtre observable avant écriture (19,965 s, latences incluses) représente
+au plus 31,9 % de la somme des durées observées jusqu'au premier vert ;
+aucune télémétrie du temps actif interne ni mesure Windows complète.
+La cible >70 % reste non démontrée, ATV4-023 reste ouvert.
