@@ -1094,17 +1094,20 @@ class AtlasWindow(QMainWindow):
         layout.addWidget(encyclopedia)
         self.nav_buttons.append((encyclopedia, "Encyclopédie"))
 
+        def add_menu_button(label: str, menu: QMenu, on_click: Callable[[], None]) -> None:
+            button = HoverMenuButton(label)
+            button.set_hover_menu(menu)
+            button.clicked.connect(on_click)
+            layout.addWidget(button)
+            self.nav_buttons.append((button, label))
+
         bestiary_menu = fill_unity_navigation_menu(
             QMenu(nav),
             tuple((label.capitalize(), label) for label in BESTIARY_TABS),
             self.open_encyclopedia_tab,
         )
 
-        bestiary = HoverMenuButton("Bestiaire")
-        bestiary.set_hover_menu(bestiary_menu)
-        bestiary.clicked.connect(lambda: self.open_encyclopedia_tab(DUNGEONS_TAB))
-        layout.addWidget(bestiary)
-        self.nav_buttons.append((bestiary, "Bestiaire"))
+        add_menu_button("Bestiaire", bestiary_menu, lambda: self.open_encyclopedia_tab(DUNGEONS_TAB))
 
         tools_menu = fill_unity_navigation_menu(
             QMenu(nav),
@@ -1113,11 +1116,7 @@ class AtlasWindow(QMainWindow):
             self.open_tools_tab,
         )
 
-        tools = HoverMenuButton("Outils")
-        tools.set_hover_menu(tools_menu)
-        tools.clicked.connect(lambda: self.open_tools_tab("Crafts"))
-        layout.addWidget(tools)
-        self.nav_buttons.append((tools, "Outils"))
+        add_menu_button("Outils", tools_menu, lambda: self.open_tools_tab("Crafts"))
 
         stuffs_menu = fill_unity_navigation_menu(
             QMenu(nav),
@@ -1125,11 +1124,7 @@ class AtlasWindow(QMainWindow):
             self.open_stuffs_tab,
         )
 
-        stuffs = HoverMenuButton("Stuffs")
-        stuffs.set_hover_menu(stuffs_menu)
-        stuffs.clicked.connect(lambda: self.open_stuffs_tab("PvM"))
-        layout.addWidget(stuffs)
-        self.nav_buttons.append((stuffs, "Stuffs"))
+        add_menu_button("Stuffs", stuffs_menu, lambda: self.open_stuffs_tab("PvM"))
 
         almanax = AtlasButton("Almanax", variant="navigation")
         almanax.clicked.connect(lambda: self.show_page("Almanax"))
