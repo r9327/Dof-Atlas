@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import ast
 import tempfile
 import unittest
 from pathlib import Path
 
-from tools.tool_audit import _line_invokes_tool, _text_tool_invocation_paths, audit
+from tools.tool_audit import (
+    _line_invokes_tool, _python_tool_invocation_paths, _text_tool_invocation_paths, audit,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -237,6 +240,19 @@ class ToolAuditTests(unittest.TestCase):
         row = next(row for row in report["tools"] if row["path"] == "tools/sample.py")
         self.assertEqual(row["invocation_references"], ["tools/caller.py"])
         self.assertEqual(row["consumer_references"], ["tools/caller.py"])
+
+    def test_python_process_calls_require_the_exact_module_and_method(self) -> None:
+        tree = ast.parse("""
+subprocess.run(['python', '-m', 'tools.sample'])
+OS.system('python tools/other.py')
+client.subprocess.run(['python', '-m', 'tools.nested'])
+run(['python', '-m', 'tools.unqualified'])
+subprocess.other(['python', '-m', 'tools.wrong_method'])
+""")
+        self.assertEqual(
+            _python_tool_invocation_paths(ast.walk(tree)),
+            {"tools/sample.py", "tools/other.py"},
+        )
 
     def test_versioned_family_and_test_reference_are_detected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

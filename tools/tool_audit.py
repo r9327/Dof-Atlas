@@ -289,8 +289,12 @@ def _python_tool_invocation_paths(nodes: Iterable[ast.AST]) -> set[str]:
         elif isinstance(node, ast.Return) and isinstance(node.value, (ast.List, ast.Tuple)):
             result.update(_command_tool_paths(_literal_command_tokens(node.value)))
         elif isinstance(node, ast.Call) and node.args:
-            function_name = _expression_name(node.func).casefold()
-            if function_name in _PYTHON_EXECUTION_CALLS:
+            function = node.func
+            if (
+                isinstance(function, ast.Attribute)
+                and isinstance(function.value, ast.Name)
+                and f"{function.value.id}.{function.attr}".casefold() in _PYTHON_EXECUTION_CALLS
+            ):
                 call_arguments.append(node.args[0])
 
     # Resolve calls only after seeing every assignment, as in the two-pass scan.

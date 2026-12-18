@@ -157,3 +157,17 @@ La fenêtre observable avant écriture (19,965 s, latences incluses) représente
 au plus 31,9 % de la somme des durées observées jusqu'au premier vert ;
 aucune télémétrie du temps actif interne ni mesure Windows complète.
 La cible >70 % reste non démontrée, ATV4-023 reste ouvert.
+
+### Détection directe des appels de processus — 18 décembre
+
+L'audit inspecte désormais la forme AST exacte `module.méthode` des appels
+à `subprocess`/`os`, au lieu de reconstruire le texte de chaque appel Python.
+Les noms de modules/méthodes reconnus, la tolérance de casse, les arguments
+littéraux et l'exclusion des appels imbriqués/non qualifiés restent identiques.
+Le test ciblé couvre ces frontières. A/B/A/B en quatre processus distincts
+sur le même corpus de travail à partir de `b4cee186` :
+13,978 / 12,942 / 13,357 / 11,672 s, médiane 13,668 → 12,307 s (−10,0 %).
+Rapports identiques octet pour octet (363 511 octets, SHA256
+`b50246af81b88691ccaa5f19c0ae1f797765eb270b883ebbf617d8d32d749f6f`).
+30 tests audit/catalogue PASS. Mesure locale du coût de l'audit uniquement,
+pas de gain actif de bout en bout ni de certification ATV4-023.
