@@ -38,7 +38,7 @@ Le test d'import isolé de `tests/test_core_shared_state.py` verrouille l'absenc
 
 ### Couplage Organizer restant
 
-`app/pages/organizer/common.py` utilise `normalize_key` et une lecture de `CLIENT_INDEX_JSON` via `app/storage.py`. Ce module de métadonnées est également consommé hors du panneau Organizer. L'initialiseur `app/pages/organizer/__init__.py` importe immédiatement `CharacterSlotsPanel`. Observation locale, processus Python 3.13 frais sur le merge local de la base : 171–196 ms, 210 modules, Qt/storage chargés. Correction candidate bornée : importer `app.core.text.normalize_key` et `app.core.json_store.read_json_resilient` (même logger/défaut pour cet index), rendre l'export existant `CharacterSlotsPanel` paresseux. Aucune migration de profil ni déplacement de module ; aucun gain revendiqué. Le plan structurel Doctor reste REVIEW sur 11 relations indirectes de profondeur 2 (vues guides, outils de benchmark et chargeurs de `main.py`), malgré un graphe exact-SHA valide et un impact direct PASS. Les imports locaux et TYPE_CHECKING sont constatés dans les sources, mais la route structurelle n'est pas READY ; ne pas contourner le contrôle. Ce code n'a pas été modifié. À traiter via le suivi central qualité/CI #510.
+`app/pages/organizer/common.py` utilise `normalize_key` et une lecture de `CLIENT_INDEX_JSON` via `app/storage.py`. Ce module de métadonnées est également consommé hors du panneau Organizer. L'initialiseur `app/pages/organizer/__init__.py` importe immédiatement `CharacterSlotsPanel`. Observation locale, processus Python 3.13 frais sur le merge local de la base : 171–196 ms, 210 modules, Qt/storage chargés. Correction candidate bornée : importer `app.core.text.normalize_key` et `app.core.json_store.read_json_resilient` (même logger/défaut pour cet index), rendre l'export existant `CharacterSlotsPanel` paresseux. Aucune migration de profil ni déplacement de module ; aucun gain revendiqué. Le plan structurel Doctor reste REVIEW sur 11 relations indirectes de profondeur 2 (vues guides, outils de benchmark et chargeurs de `main.py`), malgré un graphe exact-SHA valide et un impact direct PASS. Les imports locaux et TYPE_CHECKING sont constatés dans les sources, mais la route structurelle n'est pas READY ; ne pas contourner le contrôle. Ce code n'a pas été modifié. Le suivi maître qualité/CI #473 (PR #510) couvre la limite de preuve du graphe.
 
 ## OPTV-019 — localisation application/base
 
@@ -57,7 +57,7 @@ Tests locaux Linux/Python 3.13 sur le commit de contrat `1e68730c16c06bb18fa4f96
 - 43 PASS : `tests.test_core_shared_state`, `tests.test_character_identity_guardrails`, `tests.test_json_store`, `tests.test_progress_interprocess_locking`.
 - 46 PASS : `tests.test_character_shell`, `tests.test_quest_progress_batch_contract`, `tests.test_organizer_character_order`, `tests.test_distribution_craft_seed`, `tests.test_distribution_first_boot`, `tests.test_distribution_install_location`.
 
-Aucun import de production modifié et donc aucun nouveau cycle de production introduit par ce lot de contrat ; cela ne certifie pas l'absence de cycles préexistants. Validation finale du SHA publié, Windows et CI finale : NOT_RUN pour #507 ; pas de certification de phase. Le lot code ATV4-052 reste ouvert tant que la correction structurelle n'est pas traitée ou son hors-scope établi selon le contrat #470.
+Aucun import de production modifié et donc aucun nouveau cycle de production introduit par ce lot de contrat ; cela ne certifie pas l'absence de cycles préexistants. Validation finale du SHA publié, Windows et CI finale : NOT_RUN pour #507 ; pas de certification de phase. Le périmètre de la correction structurelle candidate est réévalué ci-dessous selon #470.
 
 ### Contrat de décodage compact partagé
 
@@ -77,3 +77,43 @@ hors écran recouvre le codec, les états partagés, les préparations du Guide 
 le cache/hydratation de route : 95 tests et 33 sous-tests PASS avant commit.
 Ce lot ne résout pas le découplage structurel Organizer décrit plus haut et ne
 revendique ni certification globale ni preuve Windows/DOFUS.
+
+### Limite de la frontière Core et du découplage Organizer
+
+Sur `55196390ab5ae272eef144196f8d3f08b7307c36`, Graphify 0.9.72 installé par
+`tools.atlas_doctor graph --install` produit un graphe EXACT, signature
+`c47e981067416ab487815e9e3025e884005735a611ea2edcb9ea656bf2aece89`.
+L'impact direct des deux fichiers Organizer est PASS ; le plan structurel
+Doctor (profondeur 2) demeure REVIEW, 309 relations confirmées et 11 non
+confirmées. La lecture source distingue :
+
+- Deux annotations `SharedGuideManualView` sous `TYPE_CHECKING` dans
+  `guides_view.py:1173` et `manual_route_guides_view.py:86` ; un import/appel
+  local de `SharedGuideManualCard` dans `test_guide_manual_selected_validation.py:685` ;
+  deux usages conditionnels/locaux dans `guide_ui_cycle_bench.py:103` et
+  `benchmark_atlas_exhaustive.py:512`.
+- Six résolveurs de `main.py:176,185,194,203,212,221` : seul celui de la
+  ligne 212 résout `OrganizerPage`. Les cinq autres réutilisent le nom local
+  `resolved` pour des classes distinctes. Les dépendances inférées ne sont
+  pas des liaisons Python établies. La preuve statique volontairement bornée
+  de Doctor n'autorise pas ces changements ; `consumer-sites` reste un
+  diagnostic REVIEW, non une autorisation de modifier.
+
+Le contrat #470 porte sur les frontières et services partagés prouvés,
+non sur la suppression des chargements Qt dans les pages clientes. Les deux
+fichiers candidats appartiennent au scope `organizer` (`.ai/scopes/organizer.yaml`),
+qui dépend de `persistence_identity` et `shared_ui` ; ce n'est pas Core qui
+dépend d'Organizer. L'import isolé des contrats Core et des services
+profil/ordre ne charge ni Qt, ni `app.storage`, ni `app.pages` ; le test
+d'import et les contrats identité/ordre/shell/Organizer ont donné 38 PASS
+sur ce SHA. Les exports de compatibilité et le panneau Organizer restent
+inchangés. Le codec partagé, lui, a un correctif de production concret
+et des régressions sur deux consommateurs existants (voir ci-dessus).
+
+Le chargement anticipé de ce panneau lors de la lecture de métadonnées est
+ainsi une optimisation aval d'assemblage/navigation, candidate à V4-30
+(#496, PR #533) qui couvre explicitement Organizer et les interfaces existantes ;
+ce n'est pas une exigence de refonte Core oubliée ou reportée. La coordination
+et la preuve structurelle de #473 restent nécessaires avant toute édition de
+ces pages. Aucun changement de code Organizer ni de règle Doctor/Graphify,
+aucun gain de démarrage ou résultat Windows n'est revendiqué ici.
