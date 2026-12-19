@@ -324,6 +324,27 @@ subprocess.other(['python', '-m', 'tools.wrong_method'])
                 self._write(root, f"tools/{name}", source)
             self.assertEqual(audit(root)["cwd_dependencies"], ["tools/positive.py"])
 
+    def test_inventory_shape_checks_share_a_complete_source(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._write(root, "tools/base.py", "def main(): return 0\n")
+            self._write(
+                root, "tools/mixed.py",
+                "from tools import base\n"
+                "if __name__ == '__main__':\n"
+                "    sys.path.extend([str(Path.cwd())])\n"
+                "    raise SystemExit(base.main())\n",
+            )
+            self._write(root, "tools/invalid.py", "sys.path.append(Path.cwd()\n")
+            rows = {row["path"]: row for row in audit(root)["tools"]}
+
+        for flag in ("executable", "wrapper", "path_hack", "cwd_dependency"):
+            with self.subTest(flag=flag):
+                self.assertTrue(rows["tools/mixed.py"][flag])
+                self.assertFalse(rows["tools/invalid.py"][flag])
+        self.assertFalse(rows["tools/mixed.py"]["parse_error"])
+        self.assertTrue(rows["tools/invalid.py"]["parse_error"])
+
     def test_path_hack_detector_ignores_its_own_rule_literals(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

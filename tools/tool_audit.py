@@ -142,7 +142,7 @@ def _reference_paths(tracked: Iterable[str]) -> list[str]:
     return rows
 
 
-def _python_shape(tree: ast.Module | None) -> dict[str, Any]:
+def _python_shape(tree: ast.Module | None, nodes: Iterable[ast.AST]) -> dict[str, Any]:
     if tree is None:
         return {"parse_error": True, "has_main": False, "imports_tools": False}
     has_main = any(
@@ -151,7 +151,7 @@ def _python_shape(tree: ast.Module | None) -> dict[str, Any]:
     )
     has_main_guard = False
     imports_tools = False
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.If):
             try:
                 test = ast.unparse(node.test)
@@ -591,12 +591,10 @@ def _suggestion(row: dict[str, Any], version_members: set[str]) -> str:
     return "keep_or_review_manually"
 
 
-def _has_sys_path_mutation(tree: ast.Module | None) -> bool:
+def _has_sys_path_mutation(nodes: Iterable[ast.AST]) -> bool:
     """Detect executable sys.path mutations without matching audit literals."""
 
-    if tree is None:
-        return False
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         if node.func.attr not in {"append", "insert", "extend"}:
@@ -626,7 +624,9 @@ def _tool_row(
             parsed = ast.parse(source)
         except SyntaxError:
             pass
-    shape = _python_shape(parsed) if suffix == ".py" else {
+    # Reuse the same traversal for independent inventory predicates.
+    nodes = tuple(ast.walk(parsed)) if parsed is not None else ()
+    shape = _python_shape(parsed, nodes) if suffix == ".py" else {
         "parse_error": False,
         "has_main": False,
         "imports_tools": False,
@@ -644,12 +644,12 @@ def _tool_row(
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr in {"cwd", "getcwd"}
                 and _expression_name(node.func) in {"Path.cwd", "pathlib.Path.cwd", "os.getcwd"}
-                for node in ast.walk(parsed)
+                for node in nodes
             )
         )
     else:
         cwd_dependency = "get-location" in lowered or "$pwd" in lowered
-    path_hack = suffix == ".py" and _has_sys_path_mutation(parsed)
+    path_hack = suffix == ".py" and _has_sys_path_mutation(nodes)
     row = {
         "path": path,
         "kind": suffix.lstrip("."),

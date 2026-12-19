@@ -194,3 +194,38 @@ identiques (380 190 octets, SHA256
 31 tests audit/catalogue et 10 sous-tests PASS sur l'arbre de développement.
 Le rejeu du socle avant modification a passé 64 tests et 76 sous-tests.
 Ne pas extrapoler à la durée active de l'agent : ATV4-023 reste ouvert.
+
+### Parcours AST des métadonnées d'outils — 19 décembre
+
+Sur `391d93677c2ef1260ddf4288460e780aaad1b20b`, le profil du plan froid
+Doctor du launcher sous cProfile (28,36 s, instrumentation incluse)
+attribue 26,81 s au catalogue, dont 24,17 s à l'audit. Graphify 0.9.72
+EXACT/PASS, quatre consommateurs directs confirmés (catalogue et trois
+modules de tests) et plan structurel READY avant édition.
+
+Après la mutualisation déjà faite des références de corpus, les métadonnées
+de chaque outil réutilisent désormais un seul parcours AST du code source
+pour les trois prédicats indépendants (forme, répertoire courant, sys.path).
+Le parse et les prédicats restent identiques ; aucun cache ni règle nouvelle.
+Le test de frontière couvre un même outil avec les trois prédicats et un
+fichier invalide, dont les mentions ne sont pas assimilées à du code exécuté.
+
+Catalogue complet à froid en quatre processus distincts A/B/A/B (même
+corpus de travail, Linux/Python 3.13) : 11,212 / 10,448 / 10,876 /
+10,661 s ; médiane 11,044 → 10,555 s (−4,4 %). Les 656 parcours de racine
+AST supprimés ramènent le nombre total de parcours de modules du catalogue
+de 2 779 à 2 123. Les quatre rapports sont identiques (410 387 octets,
+SHA256 `4441c1f6cad9e60a54db59b9f03ce178008cf66ab5f3d670c1c97bdf0907a03b`).
+42 tests et 14 sous-tests audit/catalogue, contrats de preuve et consommateurs
+Guide PASS sur cet arbre. Hôte partagé, échantillon court : observation du
+coût froid du catalogue uniquement, pas du cycle de développement complet.
+
+Pour ATV4-023, le manque restant est une mesure du temps actif réel, pas une
+nouvelle couche de routage. Rejouer les deux cas figés sur une session par
+agent et des fenêtres séquentielles, noter avec les horodatages existants
+les entrées/sorties de setup, lecture/édition, commandes et tests, et séparer
+l'attente d'outil, le travail parallèle et les temps non attribuables. La
+durée observable d'une phase lecture/édition n'est qu'un proxy si la
+télémétrie active de l'agent n'est pas disponible ; ne pas annoncer >70 %
+à partir de ce proxy ni allonger artificiellement les tâches. La cible reste
+non démontrée ; aucun changement de certification ou de règles de lecture.
