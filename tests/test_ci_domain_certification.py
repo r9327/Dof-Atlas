@@ -492,6 +492,21 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertFalse(owners_for(path))
                 self.assertEqual(self.route([path])["status"], "BLOCKED")
 
+    def test_pinned_quest_acquisition_and_regression_contract_have_exact_owners(self):
+        expected = frozenset({"ci", "quests", "guides", "ui", "startup", "data"})
+        paths = ["scripts/windows/quest_assets.py", "tests/test_distribution_quest_assets.py"]
+        for path in paths:
+            self.assertEqual(owners_for(path), expected, path)
+        plan = self.route(paths)
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), expected)
+        self.assertEqual(owners_for("tests/test_distribution_quest_assets_unreviewed.py"),
+                         frozenset({"quests"}))  # Existing test-name fallback unchanged.
+        for path in ("scripts/windows/unreviewed_quest_assets.py",
+                     "tests/test_distribution_asset_unreviewed.py"):
+            self.assertFalse(owners_for(path), path)
+            self.assertEqual(self.route([path])["status"], "BLOCKED")
+
     def test_cawotte_live_source_diagnostic_is_manual_and_keeps_captures_ephemeral(self):
         import re
         from pathlib import Path
