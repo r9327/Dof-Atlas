@@ -4,6 +4,7 @@ kind: feature
 working_set:
   - README.md
   - docs/CONTRIBUTING.md
+  - docs/plans/atlas-v4-02-ai-context.md
   - docs/plans/atlas-v4-03-shell.md
   - docs/plans/atlas-v4-04-lifecycle.md
   - docs/plans/atlas-v4-05-core.md
