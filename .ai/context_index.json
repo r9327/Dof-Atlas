@@ -117,7 +117,7 @@
     },
     "app": {
       "mode": "040000",
-      "sha": "e443c1f4f2297aa479d550b88e55af9357a16f72",
+      "sha": "1eac5493b59a2684dcd256d860029ceed63100ac",
       "type": "tree"
     },
     "data": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "cf6398a722a9400e13f9d4adb15bf8cfefc33e25",
+      "sha": "c2973664f008e4b28773e3aedb7f59c91f6897f4",
       "type": "tree"
     },
     "launch.py": {
@@ -142,7 +142,7 @@
     },
     "main.py": {
       "mode": "100644",
-      "sha": "3a8257a4b2e12d9410175b164ee58f2ea37f5f2f",
+      "sha": "f8478d14be1fae582da15b60b33a242a403c4512",
       "type": "blob"
     },
     "requirements-pyside.txt": {
@@ -162,7 +162,7 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "d7248428efb8a81eef326e79c41d979c0abc0de9",
+      "sha": "ac72f89730660db8b61e8193dee4a8a8002dc6ff",
       "type": "tree"
     },
     "tools": {
