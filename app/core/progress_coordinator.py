@@ -56,7 +56,6 @@ class InterProcessResourceLock:
         try:
             self.lock_path.parent.mkdir(parents=True, exist_ok=True)
             handle = self.lock_path.open("a+b")
-            self._ensure_lock_byte(handle)
             while True:
                 try:
                     self._try_os_lock(handle)
@@ -67,6 +66,9 @@ class InterProcessResourceLock:
                     if monotonic() >= deadline:
                         raise self._timeout_error() from exc
                     sleep(min(LOCK_RETRY_SECONDS, max(0.0, deadline - monotonic())))
+            # Windows permits locking beyond EOF. Initialize only after winning
+            # the OS lock, otherwise concurrent first writers can hit EACCES.
+            self._ensure_lock_byte(handle)
             self._handle = handle
             self._owner_thread_id = threading.get_ident()
             self._depth = 1

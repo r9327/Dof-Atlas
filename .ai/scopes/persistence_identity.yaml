@@ -9,6 +9,7 @@ working_set:
   - app/core/profile_settings.py
   - app/core/progress_coordinator.py
   - app/storage.py
+  - app/services/profile_settings_service.py
 shared_dependencies: []
 context_entries:
   - app/services/character_data_service.py
