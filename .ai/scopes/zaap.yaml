@@ -3,6 +3,7 @@ scope: zaap
 kind: feature
 working_set:
   - app/macros/zaap.py
+  - app/core/zaap_shortcuts.py
 shared_dependencies:
   - input_hotkeys
   - macro_runtime
