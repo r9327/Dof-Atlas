@@ -625,6 +625,17 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertEqual(owners_for(unknown), frozenset())
                 self.assertEqual(self.route([unknown])["status"], "BLOCKED")
 
+    def test_shell_consumer_scope_manifests_have_exact_ci_owners(self):
+        paths = [".ai/scopes/home.yaml", ".ai/scopes/input_hotkeys.yaml"]
+        for path in paths:
+            self.assertEqual(owners_for(path), frozenset({"ci"}))
+        report = self.route(paths)
+        self.assertEqual(report["status"], "READY_TO_EXECUTE")
+        self.assertEqual(report["domains"], ["ci"])
+        self.assertFalse(report["phase_certified"])
+        self.assertEqual(self.route([*paths, ".ai/scopes/home_unreviewed.yaml"])["status"], "BLOCKED")
+        self.assertEqual(self.route(paths, deleted=[paths[0]])["status"], "BLOCKED")
+
     def test_doctor_performance_lab_has_exact_ci_ownership_only(self):
         paths = [
             "tools/atlas_doctor.py",
@@ -659,6 +670,48 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(self.route([known])["unknown_paths"], [])
         self.assertFalse(owners_for(unknown))
         self.assertEqual(self.route([unknown])["status"], "BLOCKED")
+
+    def test_atlas_v4_ai_paths_are_ci_owned_without_opening_siblings(self):
+        paths = [
+            ".ai/scopes/distribution_launcher.yaml",
+            ".ai/scopes/project_docs.yaml",
+            "tools/agent_graph.py",
+            "tests/test_agent_graph.py",
+            "tests/test_agent_tool.py",
+            "tools/tool_audit.py",
+            "tests/test_tool_audit.py",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(owners_for(path), frozenset({"ci"}))
+        report = self.route(paths)
+        self.assertEqual(report["status"], "READY_TO_EXECUTE")
+        self.assertEqual(report["domains"], ["ci"])
+        self.assertEqual(report["unknown_paths"], [])
+        self.assertFalse(report["tests_executed"])
+        self.assertFalse(report["merge_authorized"])
+        for unknown in (
+            ".ai/scopes/distribution_launcher_preview.yaml",
+            ".ai/scopes/project_docs_unreviewed.yaml",
+            "tools/agent_graph_unreviewed.py",
+            "tools/tool_audit_unreviewed.py",
+            "tests/test_tool_audit_unreviewed.py",
+            "tests/test_agent_tool_unreviewed.py",
+        ):
+            with self.subTest(unknown=unknown):
+                blocked = self.route(paths + [unknown])
+                self.assertEqual(blocked["status"], "BLOCKED")
+                self.assertEqual(blocked["unknown_paths"], [unknown])
+
+    def test_audit_edit_keeps_all_changed_tests_and_requires_direct_contracts(self):
+        from tools.ci_domain_certification import _changed_domain_test_paths
+
+        changed = ["tools/tool_audit.py", "tests/test_agent_tool.py", "tests/test_tool_catalog.py"]
+        self.assertEqual(_changed_domain_test_paths(changed), {
+            "tests/test_agent_tool.py", "tests/test_tool_audit.py", "tests/test_tool_catalog.py",
+        })
+        self.assertEqual(_changed_domain_test_paths(["tools/agent_graph.py", "tests/test_agent_graph.py"]),
+                         {"tests/test_agent_graph.py"})
 
     def test_reviewed_ai_skills_are_ci_owned_without_opening_unknown_paths(self):
         from tools.ci_domain_certification import REVIEWED_CI_INSTRUCTION_PATHS
