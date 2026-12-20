@@ -2378,21 +2378,10 @@ class AtlasWindow(QMainWindow):
         )
 
     def create_craft_page(self) -> QWidget:
+        from app.craft_preload import craft_preload_ready
+
         preload = self.preload_results.get("craft")
-        ready = (
-            isinstance(preload, dict)
-            and isinstance(preload.get("items"), list)
-            and not preload.get("errors")
-            and not preload.get("_skipped_reason")
-            and preload.get("_prepared") is not False
-            and (
-                bool(preload.get("items"))
-                or (
-                    preload.get("_lazy_items") is True
-                    and preload.get("_prepared") is True
-                )
-            )
-        )
+        ready = craft_preload_ready(preload)
         if ready:
             self.preload_results.pop("craft", None)
         else:
