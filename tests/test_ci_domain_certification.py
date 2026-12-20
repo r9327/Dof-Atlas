@@ -57,6 +57,17 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(owners_for(unknown), frozenset())
         self.assertEqual(self.route([unknown])["status"], "BLOCKED")
 
+    def test_dev_runtime_entry_has_exact_startup_and_ui_owners(self):
+        paths = ["app/dev_runtime.py", "tests/test_dev_runtime.py"]
+        for path in paths:
+            self.assertEqual(owners_for(path), frozenset({"startup", "ui"}))
+        plan = self.route(paths)
+        self.assertEqual(set(plan["domains"]), {"startup", "ui"})
+        self.assertEqual(plan["unknown_paths"], [])
+        for unknown in ("app/dev_runtime_future.py", "tests/test_dev_runtime_future.py"):
+            self.assertEqual(owners_for(unknown), frozenset())
+            self.assertEqual(self.route([unknown])["status"], "BLOCKED")
+
     def test_inherited_pyside_shell_base_keeps_all_real_consumer_owners(self):
         fixture = "tests/_pyside_shell_base.py"
         domains = {"craft", "quests", "guides", "ui", "startup",
