@@ -16,6 +16,7 @@ working_set:
   - docs/plans/atlas-v4-11-crafts.md
   - docs/plans/atlas-v4-12-cartographie-core.md
   - docs/plans/atlas-v4-13-cartographie-ui.md
+  - docs/plans/atlas-v4-14-outils.md
   - docs/plans/atlas-v4-15-bestiaire-core.md
   - docs/plans/atlas-v4-16-bestiaire-ui.md
 shared_dependencies: []
