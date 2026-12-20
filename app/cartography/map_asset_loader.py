@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from typing import TYPE_CHECKING
 
 from app.constants import DATA_DIR, ROOT_DIR
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QPixmap
 
 ASSETS_DIR = DATA_DIR / "cartography" / "assets"
 PLACEHOLDER_PATH = ASSETS_DIR / "placeholder" / "placeholder_map.png"
@@ -29,6 +30,10 @@ def ensure_placeholder_asset() -> Path:
         return PLACEHOLDER_PATH
     if PLACEHOLDER_PATH.exists():
         return PLACEHOLDER_PATH
+
+    # Qt only to draw pixels: asset path helpers stay importable without it.
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QColor, QImage, QPainter, QPen
 
     image = QImage(1400, 880, QImage.Format_ARGB32)
     image.fill(QColor("#0D1724"))
@@ -61,7 +66,9 @@ def ensure_placeholder_asset() -> Path:
     return PLACEHOLDER_PATH
 
 
-def load_map_pixmap(asset_path: str | None) -> tuple[QPixmap, Path, bool]:
+def load_map_pixmap(asset_path: str | None) -> tuple["QPixmap", Path, bool]:
+    from PySide6.QtGui import QColor, QPixmap
+
     resolved = resolve_asset_path(asset_path)
     is_placeholder = resolved is None or not resolved.exists()
     path = ensure_placeholder_asset() if is_placeholder else resolved

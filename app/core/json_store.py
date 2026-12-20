@@ -108,7 +108,7 @@ def decode_compact_json(payload: object, expected_type: type, *, max_bytes: int 
     try:
         decoder = zlib.decompressobj()
         raw = decoder.decompress(payload, max_bytes + 1)
-        if not decoder.eof or len(raw) > max_bytes:
+        if not decoder.eof or decoder.unused_data or len(raw) > max_bytes:
             return None
         decoded = json.loads(raw.decode("utf-8"))
     except (OSError, ValueError, TypeError, RecursionError, zlib.error):
