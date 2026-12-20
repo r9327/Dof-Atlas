@@ -5,6 +5,7 @@ Usage (source checkout only)::
     py -3.13 -m app.dev_runtime --module Equipement
     py -3.13 -m app.dev_runtime --module Almanax --integrated
     py -3.13 -m app.dev_runtime --module Craft --smoke --report out.json
+    py -3.13 -m app.dev_runtime --module Equipement --section PvP --cycle --smoke
 
 The module page is created by ``AtlasWindow.show_page`` and therefore by the
 same ``page_factories`` entry as the normal application: no second shell or
@@ -17,7 +18,11 @@ Isolated mode (default) skips the startup preload of every other module; the
 requested factory still triggers its own on-demand preparation exactly as in
 Atlas. ``--integrated`` keeps the full startup preload, then opens the module.
 Both modes never start the tray, input hooks, the network capture or the
-post-preload services. Derived, signature-addressed source caches under the
+post-preload services. A module listed in ``SHELL_ENTRIES`` (V4-07 pilot:
+Stuffs) opens through the shell's own menu action, so both modes follow the
+user's journey (sub-navigation and section included). ``--cycle`` then goes
+back Home, checks that the shell released the page to its lazy factory, and
+reopens it through the same entry. Derived, signature-addressed source caches under the
 checkout's ``.cache`` directory stay shared: they contain no player data.
 """
 from __future__ import annotations
@@ -35,6 +40,11 @@ PROFILE_ENV = "DOFUS_ATLAS_USER_ROOT"
 _PROFILE_MARKER = ".atlas-dev-profile"
 _REDIRECTED = ("APPDATA", "LOCALAPPDATA", "TEMP", "TMP",
                "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")
+
+
+# Pilot V4-07: modules whose user entry is a shell menu action, not show_page.
+# Value: (AtlasWindow method, default section the menu button opens).
+SHELL_ENTRIES: dict[str, tuple[str, str]] = {"Equipement": ("open_stuffs_tab", "PvM")}
 
 
 class DevRuntimeError(RuntimeError):
@@ -92,11 +102,28 @@ def _dev_window_type(base: type) -> type:
     return DevAtlasWindow
 
 
+def open_entry(window: Any, module: str, section: str | None = None) -> None:
+    """Open ``module`` exactly as the shell's own navigation does."""
+    entry = SHELL_ENTRIES.get(module)
+    if entry is None:
+        if section:
+            raise DevRuntimeError(f"--section is only supported for {sorted(SHELL_ENTRIES)}")
+        window.show_page(module)
+        return
+    method, default = entry
+    getattr(window, method)(section or default)
+
+
 def _snapshot(window: Any, module: str) -> dict[str, Any]:
     page = window.page_widgets.get(module)
+    section = getattr(page, "section", None)
     return {
         "module": module,
         "page_type": type(page).__name__ if page is not None else None,
+        "section": section if isinstance(section, str) else None,
+        "nav_group": window.page_nav_group.get(module),
+        "subnav_visible": bool(window.module_subnav.isVisible()),
+        "webengine_loaded": any(name.startswith("PySide6.QtWebEngine") for name in sys.modules),
         "current": window.stack.currentWidget() is page,
         "factory_pending": module in window.page_factories,
         "preload_states": dict(window.preload_states),
@@ -104,14 +131,18 @@ def _snapshot(window: Any, module: str) -> dict[str, Any]:
 
 
 def run(module: str, *, integrated: bool = False, smoke: bool = False,
-        report: Path | None = None, timeout: float = 300.0) -> int:
+        report: Path | None = None, timeout: float = 300.0,
+        section: str | None = None, cycle: bool = False) -> int:
     constants = sys.modules.get("app.constants")
     expected = os.environ.get(PROFILE_ENV, "")
     if not expected or (constants is not None
                         and str(getattr(constants, "USER_DATA_ROOT", "") or "") != expected):
         raise DevRuntimeError("Atlas paths were imported before the development profile")
+    if section and module not in SHELL_ENTRIES:
+        raise DevRuntimeError(f"--section is only supported for {sorted(SHELL_ENTRIES)}")
     from PySide6.QtCore import QEvent, QTimer
     from PySide6.QtWidgets import QApplication
+    import shiboken6
     import main as atlas_main
 
     atlas_main.configure_logging()
@@ -144,13 +175,47 @@ def run(module: str, *, integrated: bool = False, smoke: bool = False,
         result["closed"] = True
         if status == 0 and (not result.get("current") or result.get("factory_pending")):
             status = 1
+        if status == 0 and cycle and not all(result.get("cycle", {}).values()):
+            status = 1
         app.exit(status)
+
+    def when(ready: Any, then: Any) -> None:
+        # Navigation is queued on the shell's owned callbacks: poll, never block.
+        QTimer.singleShot(10, lambda: then() if ready() else when(ready, then))
+
+    def is_current() -> bool:
+        page = window.page_widgets.get(module)
+        return module not in window.page_factories and window.stack.currentWidget() is page
+
+    def run_cycle(done: Any) -> None:
+        first = window.page_widgets.get(module)
+        steps: dict[str, bool] = {}
+        result["cycle"] = steps
+
+        def released() -> bool:
+            return window.stack.currentWidget() is window.page_widgets.get("Home")
+
+        def after_home() -> None:
+            QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+            steps["released_to_factory"] = module in window.page_factories
+            steps["previous_page_destroyed"] = not shiboken6.isValid(first)
+            open_entry(window, module, section)
+            when(is_current, reopened)
+
+        def reopened() -> None:
+            steps["reopened_new_page"] = window.page_widgets.get(module) is not first
+            done()
+
+        window.show_page("Home")
+        when(released, after_home)
 
     def open_module() -> None:
         window.show()
-        window.show_page(module)
+        open_entry(window, module, section)
         result["opened"] = True
-        if smoke:
+        if smoke and cycle:
+            when(is_current, lambda: run_cycle(lambda: finish(0)))
+        elif smoke:
             QTimer.singleShot(0, lambda: finish(0))
 
     if smoke:
@@ -177,16 +242,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--smoke", action="store_true", help="open the module, verify it, then close")
     parser.add_argument("--timeout", type=float, default=300.0, help="smoke deadline in seconds")
     parser.add_argument("--report", type=Path, help="write a JSON report")
+    parser.add_argument("--section", help="shell menu section, e.g. PvP for Equipement")
+    parser.add_argument("--cycle", action="store_true",
+                        help="with --smoke: go Home, check the release, reopen")
     args = parser.parse_args(argv)
     if not 1 <= args.timeout <= 1800:
         parser.error("--timeout must be between 1 and 1800 seconds")
+    if args.cycle and not args.smoke:
+        parser.error("--cycle requires --smoke")
     with ExitStack() as stack:
         profile = args.profile or Path(stack.enter_context(
             tempfile.TemporaryDirectory(prefix="atlas-dev-", ignore_cleanup_errors=True)))
         try:
             os.environ.update(prepare_profile(profile))
             return run(args.module, integrated=args.integrated, smoke=args.smoke,
-                       report=args.report, timeout=args.timeout)
+                       report=args.report, timeout=args.timeout,
+                       section=args.section, cycle=args.cycle)
         except DevRuntimeError as exc:
             print(f"atlas dev runtime: {exc}", file=sys.stderr)
             return 2
