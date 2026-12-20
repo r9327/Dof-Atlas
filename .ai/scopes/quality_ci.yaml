@@ -63,6 +63,7 @@ working_set:
   - tests/test_doctor_dev_lot.py
   - docs/doctor-on-demand-pr.md
   - tests/test_ci_domain_certification.py
+  - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tests/test_doctor_local_integration.py
   - tests/test_ci_setup_python_pins.py
