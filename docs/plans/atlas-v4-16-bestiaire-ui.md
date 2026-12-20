@@ -17,3 +17,8 @@ py -3.13 -m unittest tests.test_encyclopedia_page tests.test_entity_link_roles t
 ```
 
 Tests candidats, non exécutés. Revalider HEAD, dépendances, chemins, consommateurs et règles avant édition ; plan Doctor réel et Graphify exact-SHA obligatoires pour le structurel. Préserver données, comportement, UI Unity, `character:<id>`, offline et budgets #366. Contrat #481 = autorité ; aucune nouvelle fonctionnalité, aucun registre concurrent. Draft jusqu'aux preuves et à la certification requises.
+
+## Constat exact-SHA (base `b5f23401614c`)
+Aucune vue Bestiaire réelle à isoler. `EncyclopediaPage.ensure_tab_loaded` remplace chacun des quatre onglets Bestiaire par la même page « Module en préparation » (`AtlasUnavailablePage`, `EncyclopediaUnavailableBestiary`). Elle est montée à la demande et déjà couverte par `tests/test_truthful_module_availability.py`. Pas de liste, de fiche ni de widget Bestiaire : pas de montage, pas de cycle de vie à extraire, pas de virtualisation à mesurer (OPTV-023 sans objet).
+
+ATV4-162 (code) et ATV4-164 (recette) sont reportés sur décision du mainteneur (`allow_deferral` dans #481), avec suivi dans #558. Aucune interface n'est créée.

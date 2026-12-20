@@ -13,6 +13,7 @@ working_set:
   - docs/plans/atlas-v4-08-doctor-ci.md
   - docs/plans/atlas-v4-09-concurrence.md
   - docs/plans/atlas-v4-12-cartographie-core.md
+  - docs/plans/atlas-v4-16-bestiaire-ui.md
 shared_dependencies: []
 context_entries:
   - AI_ENTRYPOINT.md
