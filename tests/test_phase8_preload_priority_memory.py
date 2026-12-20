@@ -76,6 +76,9 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
         demote.assert_called_once_with(4242)
 
     def test_finished_worker_is_not_demoted(self) -> None:
+        with background_work._PRELOAD_PRIORITY_LOCK:
+            background_work._PRELOAD_THREAD_IDS["craft"] = 4242
+        background_work._unregister_preload_worker("craft", 4242)
         with patch.object(background_work, "demote_background_thread") as demote:
             self.assertFalse(background_work.release_preload_user_priority("craft"))
         demote.assert_not_called()
@@ -97,6 +100,24 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
         with background_work._PRELOAD_PRIORITY_LOCK:
             self.assertNotIn("craft", background_work._PRELOAD_THREAD_IDS)
 
+
+    def test_remove_and_pop_also_release_the_user_priority(self) -> None:
+        owner = SimpleNamespace(preload_user_tasks=set())
+        background_work.install_preload_priority_bridge(owner)
+        with background_work._PRELOAD_PRIORITY_LOCK:
+            background_work._PRELOAD_THREAD_IDS.update({"craft": 1, "quests": 2})
+        with (
+            patch.object(background_work, "promote_background_thread", return_value=True),
+            patch.object(background_work, "demote_background_thread", return_value=True) as demote,
+        ):
+            owner.preload_user_tasks.add("craft")
+            owner.preload_user_tasks.add("quests")
+            owner.preload_user_tasks.remove("craft")
+            popped = owner.preload_user_tasks.pop()
+        self.assertEqual(popped, "quests")
+        self.assertEqual(sorted(call.args[0] for call in demote.call_args_list), [1, 2])
+        with background_work._PRELOAD_PRIORITY_LOCK:
+            self.assertEqual(background_work._USER_PRIORITY_TASKS, set())
 
     def test_promotion_racing_the_lowering_is_not_overwritten(self) -> None:
         fake_thread = SimpleNamespace(name="DofusAtlasPreload-quests")

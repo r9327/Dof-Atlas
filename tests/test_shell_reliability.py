@@ -65,6 +65,52 @@ class AbandonedPreloadPriorityTests(unittest.TestCase):
         self.assertEqual(started, ["runtime"])
 
 
+    def test_bridged_user_start_lets_the_live_mark_decide_priority(self) -> None:
+        from app.background_work import PreloadUserTaskSet
+
+        class ImmediateThread:
+            def __init__(self, *, target, name: str, daemon: bool) -> None:
+                self.target = target
+
+            def start(self) -> None:
+                self.target()
+
+        class Timer:
+            def start(self) -> None:
+                return None
+
+        seen: list[dict] = []
+
+        @contextmanager
+        def priority(**kwargs):
+            seen.append(kwargs)
+            yield
+
+        for tasks in (PreloadUserTaskSet(), set()):
+            shell = type("Shell", (), {
+                "preload_started": False,
+                "preload_finished": True,
+                "preload_states": {"craft": main.PRELOAD_IDLE},
+                "preload_state_lock": Lock(),
+                "preload_user_tasks": tasks,
+                "preload_queue": Queue(),
+                "preload_poll_timer": Timer(),
+                "refresh_preload_popup": lambda self: None,
+            })()
+            with (
+                patch.object(main, "Thread", ImmediateThread),
+                patch.object(main, "background_io_priority", priority),
+                patch.object(main, "build_craft_preload", return_value={"items": [1]}),
+                patch("app.background_work.promote_background_thread", return_value=False),
+            ):
+                AtlasWindow.start_preload(shell, "craft", user_requested=True)
+        # Bridged: the registry mark (cleared if the page was left first)
+        # decides; a plain set keeps the historical forced foreground.
+        self.assertEqual(seen, [{"foreground": False}, {"foreground": True}])
+        from app import background_work
+        background_work.release_preload_user_priority("craft")
+
+
 class ShellReliabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

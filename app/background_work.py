@@ -205,6 +205,16 @@ class PreloadUserTaskSet(set[str]):
         super().discard(key)
         release_preload_user_priority(key)
 
+    def remove(self, element: str) -> None:
+        key = str(element or "").strip().casefold()
+        super().remove(key)
+        release_preload_user_priority(key)
+
+    def pop(self) -> str:
+        task = super().pop()
+        release_preload_user_priority(task)
+        return task
+
     def clear(self) -> None:
         for task in tuple(self):
             release_preload_user_priority(task)

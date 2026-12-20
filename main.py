@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.background_work import background_io_priority
+from app.background_work import PreloadUserTaskSet, background_io_priority
 from app.core.character_identity import is_character_key
 from app.core.numbers import format_grouped_int
 from app.constants import (
@@ -2771,9 +2771,12 @@ class AtlasWindow(QMainWindow):
 
         def worker() -> None:
             # User starts keep normal priority but register their worker, so
-            # leaving the page can demote it (see switch_to_page).
+            # leaving the page can demote it (see switch_to_page). With the
+            # priority bridge the live foreground mark decides at registration,
+            # so a page left before the worker starts no longer forces it.
+            bridged = isinstance(self.preload_user_tasks, PreloadUserTaskSet)
             priority = (
-                background_io_priority(foreground=True)
+                background_io_priority(foreground=not bridged)
                 if user_requested
                 else background_io_priority()
             )
