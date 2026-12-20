@@ -5,7 +5,6 @@ import gc
 import os
 import sys
 from collections import deque
-from contextlib import nullcontext
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Lock, Thread
@@ -33,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.background_work import background_io_priority
+from app.background_work import PreloadUserTaskSet, background_io_priority
 from app.core.character_identity import is_character_key
 from app.core.numbers import format_grouped_int
 from app.constants import (
@@ -89,6 +88,9 @@ from app.windows.single_instance import SingleInstanceGuard
 SPLASH_MIN_VISIBLE_SECONDS = 0.25
 STARTUP_PRELOAD_DELAY_MS = 500
 STARTUP_PRELOAD_TIMEOUT_SECONDS = 90.0
+# Page whose visible demand makes a preload user-requested (V4-09): leaving it
+# returns the load to background priority instead of blocking hotkeys/runtime.
+PRELOAD_USER_PAGES = {"craft": "Craft", "quests": "Quetes", "encyclopedia": "Quetes"}
 EQUIPMENT_PRELOAD_DELAY_MS = 0
 POST_RENDER_TRAY_DELAY_MS = 75
 POST_RENDER_RUNTIME_DELAY_MS = 150
@@ -566,6 +568,30 @@ def keep_splash_visible(app: QApplication, started_at: float) -> None:
     while monotonic() - started_at < SPLASH_MIN_VISIBLE_SECONDS:
         app.processEvents()
         sleep(0.03)
+
+
+def release_abandoned_preload_priority(shell: Any, visible: str) -> None:
+    """Drop user priority for a preload whose page the user has left (V4-09).
+
+    Otherwise an abandoned Craft/Quests load keeps foreground priority and
+    ``start_runtime`` (hotkeys, macros) waits for it although nobody does.
+    Module-level so lightweight shell substitutes keep working.
+    """
+
+    tasks = getattr(shell, "preload_user_tasks", None)
+    lock = getattr(shell, "preload_state_lock", None)
+    if not isinstance(tasks, set) or not tasks or lock is None:
+        return
+    keep = {visible, str(getattr(shell, "pending_page_name", "") or ""), None}
+    with lock:
+        abandoned = [task for task in tuple(tasks) if PRELOAD_USER_PAGES.get(task) not in keep]
+        for task in abandoned:
+            tasks.discard(task)
+    retry_priority = getattr(shell, "preload_retry_priority", None)
+    if isinstance(retry_priority, dict):
+        for task in abandoned:
+            if task in retry_priority:
+                retry_priority[task] = False
 
 
 def run_startup_preload(app: QApplication, splash: QSplashScreen | None = None) -> dict[str, Any]:
@@ -2241,6 +2267,7 @@ class AtlasWindow(QMainWindow):
         if index is None:
             return
         self.stack.setCurrentIndex(index)
+        release_abandoned_preload_priority(self, name)
         group = self.page_nav_group.get(name, "")
         self.refresh_nav_selection(group)
         if name == "Home":
@@ -2743,7 +2770,16 @@ class AtlasWindow(QMainWindow):
         self.refresh_preload_popup()
 
         def worker() -> None:
-            priority = nullcontext() if user_requested else background_io_priority()
+            # User starts keep normal priority but register their worker, so
+            # leaving the page can demote it (see switch_to_page). With the
+            # priority bridge the live foreground mark decides at registration,
+            # so a page left before the worker starts no longer forces it.
+            bridged = isinstance(self.preload_user_tasks, PreloadUserTaskSet)
+            priority = (
+                background_io_priority(foreground=not bridged)
+                if user_requested
+                else background_io_priority()
+            )
             try:
                 with priority:
                     payload = builder()
