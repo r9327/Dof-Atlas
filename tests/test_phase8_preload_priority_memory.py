@@ -151,6 +151,7 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
                               windll.kernel32.SetThreadPriority.call_args_list]
         self.assertEqual(priorities, [background_work._THREAD_PRIORITY_BELOW_NORMAL,
                                       background_work._THREAD_PRIORITY_NORMAL])
+        self.assertIn("quests", background_work._USER_PRIORITY_TASKS)
 
 
     def test_page_leave_after_the_recheck_is_not_undone(self) -> None:
