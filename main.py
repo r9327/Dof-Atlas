@@ -5,7 +5,6 @@ import gc
 import os
 import sys
 from collections import deque
-from contextlib import nullcontext
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Lock, Thread
@@ -33,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.background_work import background_io_priority
+from app.background_work import PreloadUserTaskSet, background_io_priority
 from app.core.character_identity import is_character_key
 from app.core.numbers import format_grouped_int
 from app.constants import (
@@ -89,6 +88,9 @@ from app.windows.single_instance import SingleInstanceGuard
 SPLASH_MIN_VISIBLE_SECONDS = 0.25
 STARTUP_PRELOAD_DELAY_MS = 500
 STARTUP_PRELOAD_TIMEOUT_SECONDS = 90.0
+# Page whose visible demand makes a preload user-requested (V4-09): leaving it
+# returns the load to background priority instead of blocking hotkeys/runtime.
+PRELOAD_USER_PAGES = {"craft": "Craft", "quests": "Quetes", "encyclopedia": "Quetes"}
 EQUIPMENT_PRELOAD_DELAY_MS = 0
 POST_RENDER_TRAY_DELAY_MS = 75
 POST_RENDER_RUNTIME_DELAY_MS = 150
@@ -568,6 +570,30 @@ def keep_splash_visible(app: QApplication, started_at: float) -> None:
         sleep(0.03)
 
 
+def release_abandoned_preload_priority(shell: Any, visible: str) -> None:
+    """Drop user priority for a preload whose page the user has left (V4-09).
+
+    Otherwise an abandoned Craft/Quests load keeps foreground priority and
+    ``start_runtime`` (hotkeys, macros) waits for it although nobody does.
+    Module-level so lightweight shell substitutes keep working.
+    """
+
+    tasks = getattr(shell, "preload_user_tasks", None)
+    lock = getattr(shell, "preload_state_lock", None)
+    if not isinstance(tasks, set) or not tasks or lock is None:
+        return
+    keep = {visible, str(getattr(shell, "pending_page_name", "") or ""), None}
+    with lock:
+        abandoned = [task for task in tuple(tasks) if PRELOAD_USER_PAGES.get(task) not in keep]
+        for task in abandoned:
+            tasks.discard(task)
+    retry_priority = getattr(shell, "preload_retry_priority", None)
+    if isinstance(retry_priority, dict):
+        for task in abandoned:
+            if task in retry_priority:
+                retry_priority[task] = False
+
+
 def run_startup_preload(app: QApplication, splash: QSplashScreen | None = None) -> dict[str, Any]:
     def update_status(label: str) -> None:
         if splash is None:
@@ -881,6 +907,7 @@ class AtlasWindow(QMainWindow):
         self.preload_retry_timers: dict[str, QTimer] = {}
         self.preload_retry_priority: dict[str, bool] = {}
         self.pending_page_name = ""
+        self._navigation_generation = 0
         self.pending_encyclopedia_tab = ""
         self.pending_guide_target: tuple[str, int | None] | None = None
         self.preload_queue: Queue[dict[str, Any]] = Queue(maxsize=8)
@@ -1094,17 +1121,20 @@ class AtlasWindow(QMainWindow):
         layout.addWidget(encyclopedia)
         self.nav_buttons.append((encyclopedia, "Encyclopédie"))
 
+        def add_menu_button(label: str, menu: QMenu, on_click: Callable[[], None]) -> None:
+            button = HoverMenuButton(label)
+            button.set_hover_menu(menu)
+            button.clicked.connect(on_click)
+            layout.addWidget(button)
+            self.nav_buttons.append((button, label))
+
         bestiary_menu = fill_unity_navigation_menu(
             QMenu(nav),
             tuple((label.capitalize(), label) for label in BESTIARY_TABS),
             self.open_encyclopedia_tab,
         )
 
-        bestiary = HoverMenuButton("Bestiaire")
-        bestiary.set_hover_menu(bestiary_menu)
-        bestiary.clicked.connect(lambda: self.open_encyclopedia_tab(DUNGEONS_TAB))
-        layout.addWidget(bestiary)
-        self.nav_buttons.append((bestiary, "Bestiaire"))
+        add_menu_button("Bestiaire", bestiary_menu, lambda: self.open_encyclopedia_tab(DUNGEONS_TAB))
 
         tools_menu = fill_unity_navigation_menu(
             QMenu(nav),
@@ -1113,11 +1143,7 @@ class AtlasWindow(QMainWindow):
             self.open_tools_tab,
         )
 
-        tools = HoverMenuButton("Outils")
-        tools.set_hover_menu(tools_menu)
-        tools.clicked.connect(lambda: self.open_tools_tab("Crafts"))
-        layout.addWidget(tools)
-        self.nav_buttons.append((tools, "Outils"))
+        add_menu_button("Outils", tools_menu, lambda: self.open_tools_tab("Crafts"))
 
         stuffs_menu = fill_unity_navigation_menu(
             QMenu(nav),
@@ -1125,11 +1151,7 @@ class AtlasWindow(QMainWindow):
             self.open_stuffs_tab,
         )
 
-        stuffs = HoverMenuButton("Stuffs")
-        stuffs.set_hover_menu(stuffs_menu)
-        stuffs.clicked.connect(lambda: self.open_stuffs_tab("PvM"))
-        layout.addWidget(stuffs)
-        self.nav_buttons.append((stuffs, "Stuffs"))
+        add_menu_button("Stuffs", stuffs_menu, lambda: self.open_stuffs_tab("PvM"))
 
         almanax = AtlasButton("Almanax", variant="navigation")
         almanax.clicked.connect(lambda: self.show_page("Almanax"))
@@ -2215,19 +2237,23 @@ class AtlasWindow(QMainWindow):
         return index
 
     def show_page(self, name: str) -> None:
+        if self.quit_requested:
+            return
+        self._navigation_generation += 1
+        generation = self._navigation_generation
+        self.pending_page_name = name
         if name == "Home":
             self.refresh_global_characters()
             if self._post_preload_services_started:
                 self._refresh_almanax_today()
         if name in self.page_factories:
-            self.pending_page_name = name
-            self._schedule_owned_callback(0, lambda target=name: self.ensure_pending_page_loaded(target))
+            self._schedule_owned_callback(0, lambda: self.ensure_pending_page_loaded(name, generation))
             return
-        page = self.page_widgets.get(name)
-        if page is not None and not self.page_ready_for_navigation(page):
-            self.pending_page_name = name
-            if not self.prepare_page_for_navigation(name, page):
-                return
+        if name in self.page_widgets:
+            self.ensure_pending_page_loaded(name, generation)
+            return
+        if not self._is_pending_navigation(name, generation):
+            return
         self.pending_page_name = ""
         self.switch_to_page(name)
 
@@ -2241,6 +2267,7 @@ class AtlasWindow(QMainWindow):
         if index is None:
             return
         self.stack.setCurrentIndex(index)
+        release_abandoned_preload_priority(self, name)
         group = self.page_nav_group.get(name, "")
         self.refresh_nav_selection(group)
         if name == "Home":
@@ -2372,18 +2399,23 @@ class AtlasWindow(QMainWindow):
         if removed:
             self.rebuild_page_indexes()
 
-    def ensure_pending_page_loaded(self, name: str) -> QWidget | None:
-        if self.pending_page_name != name:
+    def _is_pending_navigation(self, name: str, generation: int) -> bool:
+        return (
+            not self.quit_requested
+            and self.pending_page_name == name
+            and self._navigation_generation == generation
+        )
+
+    def ensure_pending_page_loaded(self, name: str, generation: int) -> QWidget | None:
+        if not self._is_pending_navigation(name, generation):
             return None
         page = self.ensure_page_loaded(name)
-        if page is None:
+        if page is None or not self._is_pending_navigation(name, generation):
             return None
         if not self.page_ready_for_navigation(page):
-            self.prepare_page_for_navigation(name, page)
-            return None
-        self.pending_page_name = ""
-        self.switch_to_page(name)
-        return page
+            if not self.prepare_page_for_navigation(name, page):
+                return None
+        return self.finish_pending_navigation(name, generation)
 
     def ensure_active_page_loaded(self, name: str) -> QWidget | None:
         if self.active_page_name() != name:
@@ -2403,16 +2435,18 @@ class AtlasWindow(QMainWindow):
         prepare = getattr(page, "prepare_for_navigation", None)
         if not callable(prepare):
             return True
-        return bool(prepare(lambda target=name: self.finish_pending_navigation(target)))
+        generation = self._navigation_generation
+        return bool(prepare(lambda: self.finish_pending_navigation(name, generation)))
 
-    def finish_pending_navigation(self, name: str) -> None:
-        if self.pending_page_name != name:
-            return
+    def finish_pending_navigation(self, name: str, generation: int) -> QWidget | None:
+        if not self._is_pending_navigation(name, generation) or name in self.page_factories:
+            return None
         page = self.page_widgets.get(name)
         if page is None or not self.page_ready_for_navigation(page):
-            return
+            return None
         self.pending_page_name = ""
         self.switch_to_page(name)
+        return page
 
     def refresh_nav_selection(self, active_group: str) -> None:
         for button, group in self.nav_buttons:
@@ -2736,7 +2770,16 @@ class AtlasWindow(QMainWindow):
         self.refresh_preload_popup()
 
         def worker() -> None:
-            priority = nullcontext() if user_requested else background_io_priority()
+            # User starts keep normal priority but register their worker, so
+            # leaving the page can demote it (see switch_to_page). With the
+            # priority bridge the live foreground mark decides at registration,
+            # so a page left before the worker starts no longer forces it.
+            bridged = isinstance(self.preload_user_tasks, PreloadUserTaskSet)
+            priority = (
+                background_io_priority(foreground=not bridged)
+                if user_requested
+                else background_io_priority()
+            )
             try:
                 with priority:
                     payload = builder()
@@ -2955,10 +2998,12 @@ class AtlasWindow(QMainWindow):
             )
 
     def hydrate_active_preloaded_page(self) -> None:
-        if self.pending_page_name in self.page_factories:
+        pending_name = self.pending_page_name
+        if pending_name in self.page_factories:
+            generation = self._navigation_generation
             self._schedule_owned_callback(
                 0,
-                lambda target=self.pending_page_name: self.ensure_pending_page_loaded(target),
+                lambda: self.ensure_pending_page_loaded(pending_name, generation),
             )
             return
         active_name = self.active_page_name()
