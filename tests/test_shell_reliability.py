@@ -66,7 +66,11 @@ class AbandonedPreloadPriorityTests(unittest.TestCase):
 
 
     def test_bridged_user_start_lets_the_live_mark_decide_priority(self) -> None:
+        from app import background_work
         from app.background_work import PreloadUserTaskSet
+
+        # Cleanup even if an assertion fails: the mark is process-wide.
+        self.addCleanup(background_work.release_preload_user_priority, "craft")
 
         class ImmediateThread:
             def __init__(self, *, target, name: str, daemon: bool) -> None:
@@ -107,8 +111,6 @@ class AbandonedPreloadPriorityTests(unittest.TestCase):
         # Bridged: the registry mark (cleared if the page was left first)
         # decides; a plain set keeps the historical forced foreground.
         self.assertEqual(seen, [{"foreground": False}, {"foreground": True}])
-        from app import background_work
-        background_work.release_preload_user_priority("craft")
 
 
 class ShellReliabilityTests(unittest.TestCase):

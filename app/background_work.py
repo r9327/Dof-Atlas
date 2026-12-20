@@ -91,10 +91,11 @@ def background_io_priority(*, foreground: bool = False) -> Iterator[None]:
             )
             # A click may have promoted this worker between registration and
             # the lowering above: re-check so it is not left below normal.
+            # Holding the lock while raising keeps a concurrent page-leave
+            # demotion ordered after it, never overwritten by a stale check.
             with _PRELOAD_PRIORITY_LOCK:
-                promoted = bool(task) and task in _USER_PRIORITY_TASKS
-            if changed and promoted:
-                kernel32.SetThreadPriority(handle, _THREAD_PRIORITY_NORMAL)
+                if changed and task and task in _USER_PRIORITY_TASKS:
+                    kernel32.SetThreadPriority(handle, _THREAD_PRIORITY_NORMAL)
         except (AttributeError, OSError, TypeError, ValueError):
             changed = False
 
@@ -169,9 +170,8 @@ def request_preload_user_priority(task: str) -> bool:
     with _PRELOAD_PRIORITY_LOCK:
         _USER_PRIORITY_TASKS.add(key)
         native_id = _PRELOAD_THREAD_IDS.get(key)
-    if not native_id:
-        return False
-    return promote_background_thread(native_id)
+        # Priority changes stay under the lock so mark and OS priority agree.
+        return bool(native_id) and promote_background_thread(native_id)
 
 
 def release_preload_user_priority(task: str) -> bool:
@@ -187,9 +187,7 @@ def release_preload_user_priority(task: str) -> bool:
     with _PRELOAD_PRIORITY_LOCK:
         _USER_PRIORITY_TASKS.discard(key)
         native_id = _PRELOAD_THREAD_IDS.get(key)
-    if not native_id:
-        return False
-    return demote_background_thread(native_id)
+        return bool(native_id) and demote_background_thread(native_id)
 
 
 class PreloadUserTaskSet(set[str]):
@@ -229,7 +227,10 @@ def install_preload_priority_bridge(owner: Any) -> bool:
         return True
     if not isinstance(current, set):
         return False
-    upgraded = PreloadUserTaskSet(current)
+    # set() copying bypasses add(): normalize so remove()/discard() find them.
+    upgraded = PreloadUserTaskSet(
+        key for key in (str(task or "").strip().casefold() for task in current) if key
+    )
     setattr(owner, "preload_user_tasks", upgraded)
     for task in tuple(upgraded):
         request_preload_user_priority(task)

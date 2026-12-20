@@ -75,13 +75,22 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
             owner.preload_user_tasks.discard("craft")
         demote.assert_called_once_with(4242)
 
+    def test_names_queued_before_the_bridge_can_be_removed(self) -> None:
+        owner = SimpleNamespace(preload_user_tasks={" Craft ", ""})
+        self.assertTrue(background_work.install_preload_priority_bridge(owner))
+        self.assertEqual(set(owner.preload_user_tasks), {"craft"})
+        owner.preload_user_tasks.remove(" CRAFT ")
+        self.assertNotIn("craft", background_work._USER_PRIORITY_TASKS)
+
     def test_finished_worker_is_not_demoted(self) -> None:
         with background_work._PRELOAD_PRIORITY_LOCK:
             background_work._PRELOAD_THREAD_IDS["craft"] = 4242
+            background_work._USER_PRIORITY_TASKS.add("craft")
         background_work._unregister_preload_worker("craft", 4242)
         with patch.object(background_work, "demote_background_thread") as demote:
             self.assertFalse(background_work.release_preload_user_priority("craft"))
         demote.assert_not_called()
+        self.assertNotIn("craft", background_work._USER_PRIORITY_TASKS)
 
     def test_user_started_worker_registers_without_lowering_priority(self) -> None:
         fake_thread = SimpleNamespace(name="DofusAtlasPreload-craft")
@@ -142,6 +151,52 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
                               windll.kernel32.SetThreadPriority.call_args_list]
         self.assertEqual(priorities, [background_work._THREAD_PRIORITY_BELOW_NORMAL,
                                       background_work._THREAD_PRIORITY_NORMAL])
+
+
+    def test_page_leave_after_the_recheck_is_not_undone(self) -> None:
+        import threading
+
+        fake_thread = SimpleNamespace(name="DofusAtlasPreload-quests")
+        order: list[str] = []
+        leaver: list[threading.Thread] = []
+
+        def set_priority(_handle, priority):
+            if priority == background_work._THREAD_PRIORITY_BELOW_NORMAL:
+                order.append("lower")
+                with background_work._PRELOAD_PRIORITY_LOCK:
+                    background_work._USER_PRIORITY_TASKS.add("quests")
+            elif priority == background_work._THREAD_PRIORITY_NORMAL and not leaver:
+                # The user leaves the page right after the foreground re-check.
+                thread = threading.Thread(
+                    target=background_work.release_preload_user_priority,
+                    args=("quests",),
+                )
+                leaver.append(thread)
+                thread.start()
+                thread.join(0.2)
+                order.append("raise")
+            return True
+
+        def demote(_native_id):
+            order.append("demote")
+            return True
+
+        try:
+            with (
+                patch.object(background_work, "current_thread", return_value=fake_thread),
+                patch.object(background_work, "get_native_id", return_value=7474),
+                patch.object(background_work, "demote_background_thread", side_effect=demote),
+                patch.object(background_work.os, "name", "nt"),
+                patch.object(background_work.ctypes, "windll", create=True) as windll,
+            ):
+                windll.kernel32.GetThreadPriority.return_value = 0
+                windll.kernel32.SetThreadPriority.side_effect = set_priority
+                with background_work.background_io_priority():
+                    leaver[0].join(2)
+        finally:
+            background_work.release_preload_user_priority("quests")
+        # The demotion lands after the stale raise, so the worker ends below normal.
+        self.assertEqual(order, ["lower", "raise", "demote"])
 
 
 class LightweightRelatedPreloadTests(unittest.TestCase):
