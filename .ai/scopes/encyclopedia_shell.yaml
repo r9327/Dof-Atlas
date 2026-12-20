@@ -9,6 +9,29 @@ working_set:
   - app/modules/encyclopedia/widgets/__init__.py
   - tests/test_encyclopedia_page.py
   - tests/test_encyclopedia_on_demand_loading.py
+  - app/modules/__init__.py
+  - app/modules/encyclopedia/__init__.py
+  - app/modules/encyclopedia/models/__init__.py
+  - app/modules/encyclopedia/models/dofus_item.py
+  - app/modules/encyclopedia/models/entity_ref.py
+  - app/modules/encyclopedia/models/progress_state.py
+  - app/modules/encyclopedia/models/reward.py
+  - app/modules/encyclopedia/providers/__init__.py
+  - app/modules/encyclopedia/providers/dofus_item_provider.py
+  - app/modules/encyclopedia/services/__init__.py
+  - app/modules/encyclopedia/services/encyclopedia_service.py
+  - app/modules/encyclopedia/services/lazy_progress_service.py
+  - app/modules/encyclopedia/services/link_service.py
+  - app/modules/encyclopedia/services/progress_service.py
+  - app/modules/encyclopedia/services/related_data_service.py
+  - app/modules/encyclopedia/views/encyclopedia_bootstrap_views.py
+  - app/modules/encyclopedia/views/related_preload_state.py
+  - app/modules/encyclopedia/widgets/dashboard.py
+  - app/modules/encyclopedia/widgets/detail_panel.py
+  - app/modules/encyclopedia/widgets/progress_card.py
+  - app/modules/encyclopedia/widgets/result_list.py
+  - app/modules/encyclopedia/widgets/reward_card.py
+  - app/modules/encyclopedia/widgets/entity_link_button.py
 shared_dependencies:
   - dofus_data
   - persistence_identity

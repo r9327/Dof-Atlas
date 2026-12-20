@@ -18,6 +18,9 @@ working_set:
   - tests/test_lazy_quests_detail_cache.py
   - tests/test_lazy_quests_page_performance.py
   - tests/test_quest_character_class_icon_identity.py
+  - app/modules/encyclopedia/services/quest_graph_service.py
+  - app/modules/encyclopedia/services/quest_search_text.py
+  - app/modules/encyclopedia/widgets/quest_widgets.py
 shared_dependencies:
   - dofus_data
   - persistence_identity
