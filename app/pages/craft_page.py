@@ -630,17 +630,9 @@ class CraftPage(QWidget):
     def hydrate_runtime(self, preload: dict[str, Any]) -> bool:
         if self._runtime_ready:
             return True
-        if not isinstance(preload, dict) or not isinstance(preload.get("items"), list):
-            return False
-        # An empty list is expected for a valid lazy SQLite catalogue, but
-        # not for the absent/corrupt-catalogue fallback.
-        if preload.get("_skipped_reason") or preload.get("errors"):
-            return False
-        if preload.get("_prepared") is False:
-            return False
-        if not preload.get("items") and not (
-            preload.get("_lazy_items") and preload.get("_prepared") is True
-        ):
+        from app.craft_preload import craft_preload_ready
+
+        if not craft_preload_ready(preload):
             return False
         self.retry_preload_button.setVisible(False)
         self.preload = preload
