@@ -61,14 +61,18 @@ def _unregister_preload_worker(task: str, native_id: int) -> None:
 
 
 @contextmanager
-def background_io_priority() -> Iterator[None]:
-    """Run reconstructible preload work below normal priority until user demand."""
+def background_io_priority(*, foreground: bool = False) -> Iterator[None]:
+    """Run reconstructible preload work below normal priority until user demand.
+
+    ``foreground=True`` (a user-requested start) keeps the normal priority but
+    still registers the worker, so leaving its page can demote it later.
+    """
 
     task = _current_preload_task()
     native_id = 0
-    foreground = False
     if task:
-        native_id, foreground = _register_current_preload_worker(task)
+        native_id, registered_foreground = _register_current_preload_worker(task)
+        foreground = foreground or registered_foreground
 
     changed = False
     kernel32 = None
@@ -106,6 +110,16 @@ def background_io_priority() -> Iterator[None]:
 def promote_background_thread(native_thread_id: int) -> bool:
     """Promote one in-flight Windows preload worker to normal priority."""
 
+    return _set_thread_priority(native_thread_id, _THREAD_PRIORITY_NORMAL)
+
+
+def demote_background_thread(native_thread_id: int) -> bool:
+    """Return one in-flight Windows preload worker to below-normal priority."""
+
+    return _set_thread_priority(native_thread_id, _THREAD_PRIORITY_BELOW_NORMAL)
+
+
+def _set_thread_priority(native_thread_id: int, priority: int) -> bool:
     try:
         thread_id = int(native_thread_id)
     except (TypeError, ValueError, OverflowError):
@@ -121,10 +135,10 @@ def promote_background_thread(native_thread_id: int) -> bool:
         handle = kernel32.OpenThread(_THREAD_SET_INFORMATION, False, thread_id)
         if not handle:
             return False
-        return bool(kernel32.SetThreadPriority(handle, _THREAD_PRIORITY_NORMAL))
+        return bool(kernel32.SetThreadPriority(handle, priority))
     except (AttributeError, OSError, TypeError, ValueError):
         _LOGGER.debug(
-            "Unable to promote preload worker thread %s.",
+            "Unable to change preload worker thread %s priority.",
             thread_id,
             exc_info=True,
         )
@@ -154,12 +168,22 @@ def request_preload_user_priority(task: str) -> bool:
     return promote_background_thread(native_id)
 
 
-def release_preload_user_priority(task: str) -> None:
+def release_preload_user_priority(task: str) -> bool:
+    """Clear the foreground mark and demote the task's worker if still running.
+
+    A worker that finished has already unregistered itself, so completion only
+    clears the mark; an abandoned in-flight worker goes back to background.
+    """
+
     key = str(task or "").strip().casefold()
     if not key:
-        return
+        return False
     with _PRELOAD_PRIORITY_LOCK:
         _USER_PRIORITY_TASKS.discard(key)
+        native_id = _PRELOAD_THREAD_IDS.get(key)
+    if not native_id:
+        return False
+    return demote_background_thread(native_id)
 
 
 class PreloadUserTaskSet(set[str]):
@@ -199,6 +223,7 @@ def install_preload_priority_bridge(owner: Any) -> bool:
 __all__ = [
     "PreloadUserTaskSet",
     "background_io_priority",
+    "demote_background_thread",
     "install_preload_priority_bridge",
     "promote_background_thread",
     "release_preload_user_priority",

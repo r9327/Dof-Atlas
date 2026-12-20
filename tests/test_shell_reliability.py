@@ -21,6 +21,50 @@ from app.preload import StartupPreloader
 from main import AtlasWindow
 
 
+class AbandonedPreloadPriorityTests(unittest.TestCase):
+    """V4-09: a page the user left must not keep its preload in the foreground."""
+
+    def _shell(self, *tasks: str, pending: str = ""):
+        return type("Shell", (), {
+            "preload_user_tasks": set(tasks),
+            "preload_state_lock": Lock(),
+            "pending_page_name": pending,
+            "preload_retry_priority": {task: True for task in tasks},
+        })()
+
+    def test_leaving_craft_or_quests_drops_their_user_priority(self) -> None:
+        shell = self._shell("craft", "quests", "encyclopedia")
+        main.release_abandoned_preload_priority(shell, "Home")
+        self.assertEqual(shell.preload_user_tasks, set())
+        self.assertEqual(shell.preload_retry_priority,
+                         {"craft": False, "quests": False, "encyclopedia": False})
+
+    def test_visible_or_pending_owner_and_unknown_tasks_keep_priority(self) -> None:
+        shell = self._shell("craft", "quests", "encyclopedia", "other")
+        main.release_abandoned_preload_priority(shell, "Craft")
+        self.assertEqual(shell.preload_user_tasks, {"craft", "other"})
+        shell = self._shell("craft", pending="Craft")
+        main.release_abandoned_preload_priority(shell, "Home")
+        self.assertEqual(shell.preload_user_tasks, {"craft"})
+
+    def test_runtime_starts_once_the_abandoned_craft_page_is_left(self) -> None:
+        started: list[str] = []
+        deferred: list[object] = []
+        shell = self._shell("craft")
+        shell.quit_requested = False
+        shell._background_services_stopped = False
+        shell.start_runtime = lambda: None
+        shell._schedule_owned_callback = lambda _delay, callback: deferred.append(callback)
+        shell._runtime_client_mapping_signature = lambda: "client"
+        shell._ensure_runtime = lambda: type("Runtime", (), {
+            "start": lambda _self: started.append("runtime")})()
+        AtlasWindow.start_runtime(shell)
+        self.assertEqual((started, len(deferred)), ([], 1))
+        main.release_abandoned_preload_priority(shell, "Home")
+        AtlasWindow.start_runtime(shell)
+        self.assertEqual(started, ["runtime"])
+
+
 class ShellReliabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

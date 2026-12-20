@@ -62,6 +62,40 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
         background_work._unregister_preload_worker(task, native_id)
 
 
+    def test_leaving_the_page_demotes_the_abandoned_worker(self) -> None:
+        owner = SimpleNamespace(preload_user_tasks=set())
+        background_work.install_preload_priority_bridge(owner)
+        with background_work._PRELOAD_PRIORITY_LOCK:
+            background_work._PRELOAD_THREAD_IDS["craft"] = 4242
+        with (
+            patch.object(background_work, "promote_background_thread", return_value=True),
+            patch.object(background_work, "demote_background_thread", return_value=True) as demote,
+        ):
+            owner.preload_user_tasks.add("craft")
+            owner.preload_user_tasks.discard("craft")
+        demote.assert_called_once_with(4242)
+
+    def test_finished_worker_is_not_demoted(self) -> None:
+        with patch.object(background_work, "demote_background_thread") as demote:
+            self.assertFalse(background_work.release_preload_user_priority("craft"))
+        demote.assert_not_called()
+
+    def test_user_started_worker_registers_without_lowering_priority(self) -> None:
+        fake_thread = SimpleNamespace(name="DofusAtlasPreload-craft")
+        with (
+            patch.object(background_work, "current_thread", return_value=fake_thread),
+            patch.object(background_work, "get_native_id", return_value=6262),
+            patch.object(background_work.os, "name", "nt"),
+            patch.object(background_work.ctypes, "windll", create=True) as windll,
+        ):
+            with background_work.background_io_priority(foreground=True):
+                with background_work._PRELOAD_PRIORITY_LOCK:
+                    self.assertEqual(background_work._PRELOAD_THREAD_IDS["craft"], 6262)
+            windll.kernel32.SetThreadPriority.assert_not_called()
+        with background_work._PRELOAD_PRIORITY_LOCK:
+            self.assertNotIn("craft", background_work._PRELOAD_THREAD_IDS)
+
+
 class LightweightRelatedPreloadTests(unittest.TestCase):
     def setUp(self) -> None:
         with related_data_service._CACHE_LOCK:
