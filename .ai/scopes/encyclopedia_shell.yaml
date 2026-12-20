@@ -8,6 +8,7 @@ working_set:
   - app/modules/encyclopedia/constants.py
   - app/modules/encyclopedia/widgets/__init__.py
   - tests/test_encyclopedia_page.py
+  - tests/test_encyclopedia_on_demand_loading.py
 shared_dependencies:
   - dofus_data
   - persistence_identity
