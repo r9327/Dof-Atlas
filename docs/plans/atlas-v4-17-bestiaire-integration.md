@@ -17,3 +17,8 @@ py -3.13 -m unittest tests.test_entity_link_roles tests.test_quest_detail_naviga
 ```
 
 Tests candidats, non exécutés. Revalider HEAD, dépendances, chemins, consommateurs et règles avant édition ; plan Doctor réel et Graphify exact-SHA obligatoires pour le structurel. Préserver données, comportement, UI Unity, `character:<id>`, offline et budgets #366. Contrat #482 = autorité ; aucune nouvelle fonctionnalité, aucun registre concurrent. Draft jusqu'aux preuves et à la certification requises.
+
+## Constat exact-SHA (base `b5f23401614c`)
+Les liens vers le Bestiaire existent déjà, par identité stable : les cartes de guide appellent `navigate_entity(entity_type, entity_id, source="guide")` (`shared_manual_guide_view.py`, `_open_entity_from_card`). Le shell achemine les Guides, Succès et Quêtes vers `EncyclopediaPage.navigate_to_entity`. Cette fonction ne connaît que `guide`, `achievement` et `quest`, et renvoie `False` pour `monster`, `dungeon`, `archmonster` et `wanted`. L'appelant affiche alors « Fiche Bestiaire indisponible » au lieu d'une fausse fiche. Sans fiche Bestiaire réelle, il n'y a aucune destination à raccorder.
+
+ATV4-172 (code) et ATV4-174 (recette) sont reportés sur décision du mainteneur (`allow_deferral` dans #482), avec suivi dans #558. Aucun écran n'est créé.
