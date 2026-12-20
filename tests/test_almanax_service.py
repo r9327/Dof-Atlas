@@ -327,11 +327,36 @@ class AlmanaxUiTests(unittest.TestCase):
             before = page.day_detail.text()
             AtlasWindow._on_almanax_day_available(shell, "2026-11-18", day, False)
             self.assertEqual(page.day_detail.text(), before)
-            # A delayed response for today can still update today's Home.
-            if QDate.currentDate() == QDate(2026, 11, 18):
-                shell.home_page.set_almanax_day.assert_called_once_with(
-                    day, cached=False,
-                )
+            # A delayed response for today still updates Home, not the page.
+            today = QDate.currentDate().toString("yyyy-MM-dd")
+            today_day = AlmanaxDay(today, "Objet", 3, "Bonus réel de test", "Divers")
+            AtlasWindow._on_almanax_day_available(shell, today, today_day, False)
+            shell.home_page.set_almanax_day.assert_called_once_with(
+                today_day, cached=False,
+            )
+            self.assertEqual(page.day_detail.text(), before)
+        finally:
+            page.deleteLater()
+            self.app.processEvents()
+
+
+    def test_cached_day_answering_synchronously_reaches_the_new_page(self):
+        from main import AtlasWindow
+
+        shell = Mock()
+        shell.quit_requested = False
+
+        def cached_reply(day_key, refresh=False):
+            # AlmanaxDataService.request_day emits a cached day inline.
+            AtlasWindow._on_almanax_day_available(
+                shell, day_key, AlmanaxDay(day_key, "Objet", 3, "Bonus", "Divers"), True,
+            )
+
+        shell._request_almanax_day.side_effect = cached_reply
+        page = AtlasWindow.create_almanax_page(shell)
+        try:
+            self.assertIn("Offrande : 3 × Objet", page.day_detail.text())
+            self.assertEqual(page.status_badge.text(), "Dofusdude · cache local")
         finally:
             page.deleteLater()
             self.app.processEvents()
@@ -350,6 +375,7 @@ class AlmanaxPageIsolationTests(unittest.TestCase):
 
         request_day, go_home = Mock(), Mock()
         page = AlmanaxPage(request_day=request_day, go_home=go_home)
+        page.load_selected_day()
         self.addCleanup(self.app.processEvents)
         self.addCleanup(page.deleteLater)
         return page, request_day, go_home
@@ -393,6 +419,7 @@ class AlmanaxPageIsolationTests(unittest.TestCase):
 
         request_day = Mock()
         page = AlmanaxPage(request_day=request_day, go_home=Mock())
+        page.load_selected_day()
         page.close()
         page.deleteLater()
         self.app.sendPostedEvents(None, 52)  # QEvent.DeferredDelete

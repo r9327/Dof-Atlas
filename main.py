@@ -2020,11 +2020,14 @@ class AtlasWindow(QMainWindow):
         """Build the standalone Almanax page wired to the shell's lazy service."""
         from app.pages.almanax_page import AlmanaxPage
 
-        self.almanax_page = AlmanaxPage(
+        page = AlmanaxPage(
             request_day=self._request_almanax_day,
             go_home=lambda: self.show_page("Home"),
         )
-        return self.almanax_page
+        # Register before the first request: a cached day replies synchronously.
+        self.almanax_page = page
+        page.load_selected_day()
+        return page
 
     def create_settings_page(self) -> QWidget:
         page = QWidget()

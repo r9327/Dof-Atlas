@@ -1,6 +1,7 @@
 """Almanax calendar page, built without the shell.
 
-The page owns its widgets and only talks to the outside through two callbacks:
+The page owns its widgets and only talks to the outside through two callbacks.
+``load_selected_day()`` sends the first request once the owner can route replies:
 ``request_day(day_key, refresh=...)`` (the shell's lazy ``AlmanaxDataService``)
 and ``go_home()``. Data arrives through ``show_day``/``show_item_icon``/
 ``show_unavailable``; a reply for a date that is no longer selected is ignored.
@@ -109,14 +110,20 @@ class AlmanaxPage(QWidget):
         )
         layout.addWidget(refresh_button, 0, Qt.AlignHCenter)
 
-        calendar.selectionChanged.connect(self._on_selection_changed)
-        self._on_selection_changed()
+        calendar.selectionChanged.connect(self.load_selected_day)
+        self._show_loading()
         layout.addStretch(1)
 
     def selected_day_key(self) -> str:
         return day_key_of(self.calendar.selectedDate())
 
-    def _on_selection_changed(self) -> None:
+    def load_selected_day(self) -> None:
+        """Request the selected day. A cached day may answer synchronously, so
+        the owner must be able to route replies to this page before calling."""
+        self._show_loading()
+        self._request_day(self.selected_day_key())
+
+    def _show_loading(self) -> None:
         self.selected_date_label.setText(
             self.calendar.selectedDate().toString("dddd d MMMM yyyy")
         )
@@ -124,7 +131,6 @@ class AlmanaxPage(QWidget):
         self.status_badge.set_state("neutral")
         self.day_detail.setText("Recherche des données pour le jour sélectionné…")
         self._clear_icon()
-        self._request_day(self.selected_day_key())
 
     def _clear_icon(self) -> None:
         self.offering_icon.clear()
