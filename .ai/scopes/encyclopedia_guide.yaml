@@ -99,6 +99,7 @@ working_set:
   - tests/test_guide_progress_persistence.py
   - tests/test_guide_source_preparation_rows.py
   - tests/test_guide_source_reading_pages.py
+  - app/modules/encyclopedia/tools/benchmark_guides_performance.py
 shared_dependencies:
   - cartography
   - dofus_data

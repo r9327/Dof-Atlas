@@ -10,8 +10,16 @@ working_set:
   - tests/test_distribution_smart_update.py
   - launch.py
   - main.py
+  - app/dev_runtime.py
+  - tests/test_dev_runtime.py
   - app/preload.py
   - app/background_work.py
+  - app/session_manager.py
+  - app/session_manager_pyside.py
+  - tests/test_application_runtime_characterization.py
+  - tests/test_functional_preload_v2.py
+  - tests/test_shell_reliability.py
+  - tests/test_startup_resource_contracts.py
 shared_dependencies:
   - network_capture
   - shared_ui

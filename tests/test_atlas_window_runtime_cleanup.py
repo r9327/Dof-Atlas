@@ -551,6 +551,141 @@ class AtlasWindowRuntimeCleanupTests(unittest.TestCase):
             window.deleteLater()
             app.processEvents()
 
+    def test_lazy_navigation_accepts_synchronous_preparation(self) -> None:
+        app = QApplication.instance() or QApplication([])
+        window = AtlasWindow()
+        window.preload_started = True
+        page = QWidget()
+        ready = False
+
+        def prepare(_callback):
+            nonlocal ready
+            ready = True
+            return True
+
+        page.is_navigation_ready = lambda: ready
+        page.prepare_for_navigation = prepare
+        try:
+            window.page_factories["Craft"] = lambda: page
+            window.show_page("Craft")
+            self.assertEqual(window.active_page_name(), "Home")
+            app.processEvents()
+            self.assertIs(window.stack.currentWidget(), page)
+            self.assertEqual(window.pending_page_name, "")
+        finally:
+            window.quit_requested = True
+            window.close()
+            window.deleteLater()
+            QApplication.sendPostedEvents(window, QEvent.DeferredDelete)
+
+    def test_pending_navigation_ignores_superseded_callback_for_same_page(self) -> None:
+        app = QApplication.instance() or QApplication([])
+        window = AtlasWindow()
+        window.preload_started = True
+        page = window.ensure_page_loaded("Equipement")
+        ready = False
+        callbacks = []
+        page.is_navigation_ready = lambda: ready
+        page.prepare_for_navigation = lambda callback: callbacks.append(callback) or False
+        try:
+            window.show_page("Equipement")
+            window.show_placeholder("Ocre", "En travaux", "Outils")
+            window.show_page("Equipement")
+            self.assertEqual(len(callbacks), 2)
+            ready = True
+            callbacks[0]()
+            self.assertEqual(window.active_page_name(), "Placeholder::Ocre")
+            self.assertEqual(window.pending_page_name, "Equipement")
+            callbacks[1]()
+            self.assertIs(window.stack.currentWidget(), page)
+            self.assertEqual(window.pending_page_name, "")
+        finally:
+            window.quit_requested = True
+            window.close()
+            window.deleteLater()
+            QApplication.sendPostedEvents(window, QEvent.DeferredDelete)
+
+    def test_synchronous_preparation_callback_does_not_activate_twice(self) -> None:
+        app = QApplication.instance() or QApplication([])
+        window = AtlasWindow()
+        window.preload_started = True
+        page = window.ensure_page_loaded("Equipement")
+        ready = False
+
+        def prepare(callback):
+            nonlocal ready
+            ready = True
+            callback()
+            return True
+
+        page.is_navigation_ready = lambda: ready
+        page.prepare_for_navigation = prepare
+        try:
+            with patch.object(window, "switch_to_page", wraps=window.switch_to_page) as switch:
+                window.show_page("Equipement")
+                switch.assert_called_once_with("Equipement")
+            self.assertIs(window.stack.currentWidget(), page)
+            self.assertEqual(window.pending_page_name, "")
+        finally:
+            window.quit_requested = True
+            window.close()
+            window.deleteLater()
+            QApplication.sendPostedEvents(window, QEvent.DeferredDelete)
+
+    def test_pending_factory_cannot_run_after_shutdown(self) -> None:
+        app = QApplication.instance() or QApplication([])
+        window = AtlasWindow()
+        window.preload_started = True
+        factory = Mock(side_effect=lambda: QWidget())
+        try:
+            window.page_factories["Craft"] = factory
+            window.show_page("Craft")
+            window.quit_requested = True
+            window.close()
+            app.processEvents()
+            factory.assert_not_called()
+        finally:
+            window.close()
+            window.deleteLater()
+            QApplication.sendPostedEvents(window, QEvent.DeferredDelete)
+
+    def test_fifty_home_round_trips_release_real_equipment_pages(self) -> None:
+        # Keep the native Qt lifecycle, but isolate unrelated startup workers.
+        # No explicit Python GC: verify deferred Qt deletion and shell ownership.
+        app = QApplication.instance() or QApplication([])
+        with (
+            patch.object(AtlasWindow, "start_startup_preload_sequence"),
+            patch.object(AtlasWindow, "setup_tray"),
+            patch.object(AtlasWindow, "collect_released_page_cycles",
+                         side_effect=lambda: QApplication.sendPostedEvents(None, QEvent.DeferredDelete)),
+        ):
+            window = AtlasWindow()
+            try:
+                page_count = window.stack.count()
+                for _ in range(50):
+                    window.show_page("Equipement")
+                    app.processEvents()
+                    page = window.page_widgets["Equipement"]
+                    self.assertIs(window.stack.currentWidget(), page)
+                    self.assertNotIn("Equipement", window.page_factories)
+                    window.show_page("Home")
+                    app.processEvents()
+                    QApplication.sendPostedEvents(page, QEvent.DeferredDelete)
+                    self.assertFalse(isValid(page))
+                    self.assertEqual(window.active_page_name(), "Home")
+                    self.assertIn("Equipement", window.page_factories)
+                    self.assertEqual(window.stack.count(), page_count)
+                    self.assertEqual(window.page_indexes, {
+                        name: window.stack.indexOf(widget)
+                        for name, widget in window.page_widgets.items()
+                    })
+                    self.assertEqual(dict(window.pages), window.page_widgets)
+            finally:
+                window.quit_requested = True
+                window.close()
+                window.deleteLater()
+                QApplication.sendPostedEvents(window, QEvent.DeferredDelete)
+
     def test_quests_guides_success_navigation_releases_heavy_page_on_home(self) -> None:
         # Real Atlas navigation methods and Qt widgets, with fake data
         # providers: neither a real user profile nor a huge catalog is opened.
@@ -572,6 +707,8 @@ class AtlasWindowRuntimeCleanupTests(unittest.TestCase):
         shell.page_nav_group = {"Home": "Accueil", "Quetes": "Encyclopédie"}
         shell.pending_encyclopedia_tab = ""
         shell.pending_page_name = ""
+        shell._navigation_generation = 0
+        shell.quit_requested = False
         shell.current_character_key = None
         shell.hide_module_subnav = Mock()
         shell.refresh_nav_selection = Mock()
@@ -592,6 +729,16 @@ class AtlasWindowRuntimeCleanupTests(unittest.TestCase):
         )
         shell.switch_to_page = lambda name: AtlasWindow.switch_to_page(shell, name)
         shell.show_page = lambda name: AtlasWindow.show_page(shell, name)
+        shell.ensure_page_loaded = lambda name: AtlasWindow.ensure_page_loaded(shell, name)
+        shell.ensure_pending_page_loaded = (
+            lambda name, generation: AtlasWindow.ensure_pending_page_loaded(shell, name, generation)
+        )
+        shell.finish_pending_navigation = (
+            lambda name, generation: AtlasWindow.finish_pending_navigation(shell, name, generation)
+        )
+        shell._is_pending_navigation = (
+            lambda name, generation: AtlasWindow._is_pending_navigation(shell, name, generation)
+        )
         shell.release_reconstructible_page = (
             lambda name, factory: AtlasWindow.release_reconstructible_page(
                 shell, name, factory
