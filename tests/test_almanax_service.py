@@ -252,7 +252,7 @@ class AlmanaxUiTests(unittest.TestCase):
         shell = Mock()
         page = AtlasWindow.create_almanax_page(shell)
         try:
-            selected = shell.almanax_calendar.selectedDate()
+            selected = page.calendar.selectedDate()
             shell._request_almanax_day.assert_called_with(
                 selected.toString("yyyy-MM-dd")
             )
@@ -260,7 +260,7 @@ class AlmanaxUiTests(unittest.TestCase):
             future = selected.addDays(2)
             future_key = future.toString("yyyy-MM-dd")
             shell._request_almanax_day.reset_mock()
-            shell.almanax_calendar.setSelectedDate(future)
+            page.calendar.setSelectedDate(future)
             self.app.processEvents()
             shell._request_almanax_day.assert_called_with(future_key)
             from app.ui.components import AtlasButton
@@ -272,12 +272,12 @@ class AlmanaxUiTests(unittest.TestCase):
             self.assertIsNotNone(following)
             self.assertIsNotNone(today)
             previous.click()
-            self.assertEqual(shell.almanax_calendar.selectedDate(), future.addDays(-1))
+            self.assertEqual(page.calendar.selectedDate(), future.addDays(-1))
             following.click()
-            self.assertEqual(shell.almanax_calendar.selectedDate(), future)
+            self.assertEqual(page.calendar.selectedDate(), future)
             today.click()
-            self.assertEqual(shell.almanax_calendar.selectedDate(), QDate.currentDate())
-            shell.almanax_calendar.setSelectedDate(future)
+            self.assertEqual(page.calendar.selectedDate(), QDate.currentDate())
+            page.calendar.setSelectedDate(future)
             shell._request_almanax_day.reset_mock()
             button = page.findChild(AtlasButton, "AlmanaxRefreshButton")
             self.assertIsNotNone(button)
@@ -297,18 +297,18 @@ class AlmanaxUiTests(unittest.TestCase):
         page = AtlasWindow.create_almanax_page(shell)
         day = parse_almanax_day(_source_day(), "2026-11-18")
         try:
-            shell.almanax_calendar.setSelectedDate(QDate(2026, 11, 18))
+            page.calendar.setSelectedDate(QDate(2026, 11, 18))
             AtlasWindow._on_almanax_day_available(
                 shell, "2026-11-18", day, False,
             )
-            self.assertIn("2 500 kamas", shell.almanax_day_detail.text())
+            self.assertIn("2 500 kamas", page.day_detail.text())
             image = QPixmap(32, 32)
             AtlasWindow._on_almanax_item_icon_available(
                 shell, "2026-11-18", image,
             )
-            self.assertFalse(shell.almanax_offering_icon.pixmap().isNull())
-            shell.almanax_calendar.setSelectedDate(QDate(2026, 11, 19))
-            self.assertTrue(shell.almanax_offering_icon.pixmap().isNull())
+            self.assertFalse(page.offering_icon.pixmap().isNull())
+            page.calendar.setSelectedDate(QDate(2026, 11, 19))
+            self.assertTrue(page.offering_icon.pixmap().isNull())
         finally:
             page.deleteLater()
             self.app.processEvents()
@@ -323,10 +323,10 @@ class AlmanaxUiTests(unittest.TestCase):
             "2026-11-18", "Objet", 3, "Bonus réel de test", "Divers",
         )
         try:
-            shell.almanax_calendar.setSelectedDate(QDate(2026, 12, 1))
-            before = shell.almanax_day_detail.text()
+            page.calendar.setSelectedDate(QDate(2026, 12, 1))
+            before = page.day_detail.text()
             AtlasWindow._on_almanax_day_available(shell, "2026-11-18", day, False)
-            self.assertEqual(shell.almanax_day_detail.text(), before)
+            self.assertEqual(page.day_detail.text(), before)
             # A delayed response for today can still update today's Home.
             if QDate.currentDate() == QDate(2026, 11, 18):
                 shell.home_page.set_almanax_day.assert_called_once_with(
@@ -335,3 +335,83 @@ class AlmanaxUiTests(unittest.TestCase):
         finally:
             page.deleteLater()
             self.app.processEvents()
+
+
+class AlmanaxPageIsolationTests(unittest.TestCase):
+    """The page opens, works offline and closes without the shell."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _page(self):
+        from app.pages.almanax_page import AlmanaxPage
+
+        request_day, go_home = Mock(), Mock()
+        page = AlmanaxPage(request_day=request_day, go_home=go_home)
+        self.addCleanup(self.app.processEvents)
+        self.addCleanup(page.deleteLater)
+        return page, request_day, go_home
+
+    def test_opening_requests_today_and_breadcrumb_goes_home(self):
+        from app.ui.components import AtlasButton
+
+        page, request_day, go_home = self._page()
+        today = QDate.currentDate().toString("yyyy-MM-dd")
+        request_day.assert_called_once_with(today)
+        self.assertEqual(page.selected_day_key(), today)
+        home = [b for b in page.findChildren(AtlasButton) if b.text() == "Accueil"]
+        self.assertEqual(len(home), 1)
+        home[0].click()
+        go_home.assert_called_once_with()
+
+    def test_offline_day_shows_unavailable_and_hides_stale_artwork(self):
+        page, _request_day, _go_home = self._page()
+        key = page.selected_day_key()
+        page.show_item_icon(key, QPixmap(32, 32))
+        self.assertFalse(page.offering_icon.isHidden())
+        page.show_unavailable(key)
+        self.assertEqual(page.status_badge.text(), "Données indisponibles")
+        self.assertIn("Vérifiez la connexion", page.day_detail.text())
+        self.assertTrue(page.offering_icon.isHidden())
+        self.assertTrue(page.offering_icon.pixmap().isNull())
+
+    def test_cached_day_is_labelled_as_local_cache(self):
+        page, _request_day, _go_home = self._page()
+        key = page.selected_day_key()
+        page.show_day(key, AlmanaxDay(key, "Objet", 3, "Bonus", "Divers"), True)
+        self.assertEqual(page.status_badge.text(), "Dofusdude · cache local")
+        self.assertIn("Offrande : 3 × Objet", page.day_detail.text())
+        page.show_day("1999-01-01", AlmanaxDay("1999-01-01", "Autre", 1, "B", ""), False)
+        self.assertIn("Offrande : 3 × Objet", page.day_detail.text())
+
+    def test_closing_the_page_sends_no_further_request(self):
+        from shiboken6 import isValid
+
+        from app.pages.almanax_page import AlmanaxPage
+
+        request_day = Mock()
+        page = AlmanaxPage(request_day=request_day, go_home=Mock())
+        page.close()
+        page.deleteLater()
+        self.app.sendPostedEvents(None, 52)  # QEvent.DeferredDelete
+        self.assertFalse(isValid(page))
+        request_day.assert_called_once()
+
+    def test_shell_import_does_not_load_the_almanax_page(self):
+        import subprocess
+        import sys
+
+        code = ("import sys, main; "
+                "print('app.pages.almanax_page' in sys.modules)")
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                             text=True, env=env, timeout=120,
+                             cwd=Path(__file__).resolve().parents[1])
+        self.assertEqual(out.returncode, 0, out.stderr[-2000:])
+        self.assertEqual(out.stdout.strip().splitlines()[-1], "False")
+
+
+if __name__ == "__main__":
+    unittest.main()

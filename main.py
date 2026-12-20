@@ -17,7 +17,6 @@ from PySide6.QtCore import QSignalBlocker, QDate, QDateTime, QObject, QEvent, QP
 from PySide6.QtGui import QCloseEvent, QColor, QCursor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QCalendarWidget,
     QCheckBox,
     QDialog,
     QFrame,
@@ -35,7 +34,6 @@ from PySide6.QtWidgets import (
 
 from app.background_work import background_io_priority
 from app.core.character_identity import is_character_key
-from app.core.numbers import format_grouped_int
 from app.constants import (
     APP_NAME,
     CLIENT_INDEX_JSON,
@@ -71,8 +69,8 @@ from app.services.character_data_service import CharacterDataService
 from app.services.character_order_service import CharacterOrderService
 from app.storage import default_profiles, item_id, normalize_key, profile_bool, read_json, write_json
 from app.ui.components import (
-    AtlasBreadcrumb, AtlasButton, AtlasComboBox, AtlasDialog, AtlasPageTitle,
-    AtlasStatusBadge, AtlasUnavailablePage, apply_unity_calendar_weekdays, atlas_application_icon,
+    AtlasButton, AtlasComboBox, AtlasDialog, AtlasPageTitle,
+    AtlasUnavailablePage, atlas_application_icon,
     refresh_unity_widget_style, fill_unity_navigation_menu,
 )
 from app.ui.preload_popup import PreloadProgressPopup
@@ -903,6 +901,7 @@ class AtlasWindow(QMainWindow):
         # not by rebuilding an invisible Qt tab for every completed quest.
         self._pending_network_progress_character = ""
         self._almanax_service = None  # Lazy, after Home is visible.
+        self.almanax_page = None  # Built by its lazy page factory.
         # One lightweight wake-up at the next local midnight; no polling
         # and no Almanax HTTP request during startup/preload.
         self._almanax_rollover_timer = QTimer(self)
@@ -1995,166 +1994,37 @@ class AtlasWindow(QMainWindow):
             return
         if day_key == QDate.currentDate().toString("yyyy-MM-dd"):
             self.home_page.set_almanax_day(day, cached=cached)
-        calendar = getattr(self, "almanax_calendar", None)
-        if calendar is None or calendar.selectedDate().toString("yyyy-MM-dd") != day_key:
-            return
-        offering = str(getattr(day, "offering", "") or "")
-        quantity = int(getattr(day, "quantity", 0) or 0)
-        bonus = str(getattr(day, "bonus", "") or "")
-        category = str(getattr(day, "bonus_type", "") or "")
-        reward = int(getattr(day, "reward_kamas", 0) or 0)
-        rows = [
-            f"Offrande : {format_grouped_int(quantity)} × {offering}" if offering
-            else "Offrande non renseignée par la source",
-            f"Bonus : {bonus}" if bonus else "Bonus non renseigné par la source",
-        ]
-        if category:
-            rows.append(f"Catégorie : {category}")
-        if reward > 0:
-            rows.append(f"Récompense : {format_grouped_int(reward)} kamas")
-        self.almanax_day_detail.setText("\n".join(rows))
-        self.almanax_status_badge.setText(
-            "Dofusdude · cache local" if cached else "Dofusdude · Dofus 3"
-        )
-        self.almanax_status_badge.set_state("info" if cached else "active")
+        page = getattr(self, "almanax_page", None)
+        if page is not None:
+            page.show_day(day_key, day, cached)
 
     def _on_almanax_item_icon_available(self, day_key: str, icon: QPixmap) -> None:
         if self.quit_requested:
             return
         if day_key == QDate.currentDate().toString("yyyy-MM-dd"):
             self.home_page.set_almanax_item_icon(day_key, icon)
-        calendar = getattr(self, "almanax_calendar", None)
-        if calendar is None or calendar.selectedDate().toString("yyyy-MM-dd") != day_key:
-            return
-        self.almanax_offering_icon.setPixmap(
-            icon.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        )
-        self.almanax_offering_icon.show()
+        page = getattr(self, "almanax_page", None)
+        if page is not None:
+            page.show_item_icon(day_key, icon)
 
     def _on_almanax_day_unavailable(self, day_key: str, _reason: str) -> None:
         if self.quit_requested:
             return
         if day_key == QDate.currentDate().toString("yyyy-MM-dd"):
             self.home_page.set_almanax_unavailable(day_key)
-        calendar = getattr(self, "almanax_calendar", None)
-        if calendar is None or calendar.selectedDate().toString("yyyy-MM-dd") != day_key:
-            return
-        self.almanax_status_badge.setText("Données indisponibles")
-        self.almanax_status_badge.set_state("blocked")
-        self.almanax_day_detail.setText(
-            "Aucune offrande ni bonus sourcé pour cette date. "
-            "Vérifiez la connexion ou réessayez."
-        )
-        self.almanax_offering_icon.clear()
-        self.almanax_offering_icon.hide()
+        page = getattr(self, "almanax_page", None)
+        if page is not None:
+            page.show_unavailable(day_key)
 
     def create_almanax_page(self) -> QWidget:
-        """Browse sourced Almanax offerings, including future calendar dates."""
-        page = QWidget()
-        page.setObjectName("AlmanaxPage")
-        page.setProperty("atlasUnityPage", True)
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(24, 16, 24, 24)
-        layout.setSpacing(12)
-        breadcrumb = AtlasBreadcrumb(compact=True)
-        breadcrumb_home = AtlasButton("Accueil", variant="guide_breadcrumb")
-        breadcrumb_home.clicked.connect(lambda: self.show_page("Home"))
-        breadcrumb.row.addWidget(breadcrumb_home)
-        breadcrumb.add_separator()
-        breadcrumb.add_current("Almanax")
-        apply_unity_panel_shadow(breadcrumb)
-        layout.addWidget(breadcrumb)
-        layout.addWidget(AtlasPageTitle("Almanax"))
-        self.almanax_status_badge = AtlasStatusBadge(
-            "Chargement des données…", state="neutral",
+        """Build the standalone Almanax page wired to the shell's lazy service."""
+        from app.pages.almanax_page import AlmanaxPage
+
+        self.almanax_page = AlmanaxPage(
+            request_day=self._request_almanax_day,
+            go_home=lambda: self.show_page("Home"),
         )
-        layout.addWidget(self.almanax_status_badge, 0, Qt.AlignLeft)
-        self.almanax_calendar = QCalendarWidget(page)
-        calendar = self.almanax_calendar
-        calendar.setObjectName("AlmanaxCalendar")
-        calendar.setFirstDayOfWeek(Qt.Monday)
-        apply_unity_calendar_weekdays(calendar)
-        calendar.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
-        calendar.setGridVisible(True)
-        calendar.setSelectedDate(QDate.currentDate())
-        calendar.setMaximumWidth(680)
-        apply_unity_panel_shadow(calendar)
-        layout.addWidget(calendar, 0, Qt.AlignHCenter)
-
-        day_nav = QHBoxLayout()
-        day_nav.setContentsMargins(0, 0, 0, 0)
-        day_nav.addStretch()
-        previous_day = AtlasButton("‹ Jour précédent", variant="secondary")
-        previous_day.setObjectName("AlmanaxPreviousDayButton")
-        previous_day.clicked.connect(
-            lambda: calendar.setSelectedDate(calendar.selectedDate().addDays(-1))
-        )
-        day_nav.addWidget(previous_day)
-        today_button = AtlasButton("Aujourd’hui", variant="secondary")
-        today_button.setObjectName("AlmanaxTodayButton")
-        today_button.clicked.connect(
-            lambda: calendar.setSelectedDate(QDate.currentDate())
-        )
-        day_nav.addWidget(today_button)
-        next_day = AtlasButton("Jour suivant ›", variant="secondary")
-        next_day.setObjectName("AlmanaxNextDayButton")
-        next_day.clicked.connect(
-            lambda: calendar.setSelectedDate(calendar.selectedDate().addDays(1))
-        )
-        day_nav.addWidget(next_day)
-        day_nav.addStretch()
-        layout.addLayout(day_nav)
-
-        self.almanax_selected_date_label = QLabel(page)
-        self.almanax_selected_date_label.setObjectName("AlmanaxSelectedDate")
-        self.almanax_selected_date_label.setAlignment(Qt.AlignCenter)
-        layout.addWidget(self.almanax_selected_date_label)
-        self.almanax_offering_icon = QLabel(page)
-        self.almanax_offering_icon.setObjectName("AlmanaxOfferingIcon")
-        self.almanax_offering_icon.setFixedSize(64, 64)
-        self.almanax_offering_icon.setAlignment(Qt.AlignCenter)
-        self.almanax_offering_icon.hide()
-        layout.addWidget(self.almanax_offering_icon, 0, Qt.AlignHCenter)
-        self.almanax_day_detail = QLabel("Chargement de l'offrande et du bonus…", page)
-        self.almanax_day_detail.setObjectName("AlmanaxDayDetails")
-        self.almanax_day_detail.setWordWrap(True)
-        self.almanax_day_detail.setAlignment(Qt.AlignCenter)
-        self.almanax_day_detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(self.almanax_day_detail)
-
-        source = QLabel("Source : Dofusdude · Dofus 3 · données communautaires", page)
-        source.setObjectName("MutedLabel")
-        source.setAlignment(Qt.AlignCenter)
-        layout.addWidget(source)
-
-        refresh_button = AtlasButton("Actualiser", variant="secondary")
-        refresh_button.setObjectName("AlmanaxRefreshButton")
-        refresh_button.clicked.connect(
-            lambda: self._request_almanax_day(
-                calendar.selectedDate().toString("yyyy-MM-dd"), refresh=True,
-            )
-        )
-        layout.addWidget(refresh_button, 0, Qt.AlignHCenter)
-
-        def update_date() -> None:
-            self.almanax_selected_date_label.setText(
-                calendar.selectedDate().toString("dddd d MMMM yyyy")
-            )
-            self.almanax_status_badge.setText("Chargement des données…")
-            self.almanax_status_badge.set_state("neutral")
-            self.almanax_day_detail.setText(
-                "Recherche des données pour le jour sélectionné…"
-            )
-            self.almanax_offering_icon.clear()
-            self.almanax_offering_icon.hide()
-            self._request_almanax_day(
-                calendar.selectedDate().toString("yyyy-MM-dd")
-            )
-
-        calendar.selectionChanged.connect(update_date)
-        update_date()
-        layout.addStretch(1)
-        return page
+        return self.almanax_page
 
     def create_settings_page(self) -> QWidget:
         page = QWidget()
