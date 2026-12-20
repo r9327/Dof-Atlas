@@ -90,6 +90,13 @@ STARTUP_PRELOAD_DELAY_MS = 500
 STARTUP_PRELOAD_TIMEOUT_SECONDS = 90.0
 # Page whose visible demand makes a preload user-requested (V4-09): leaving it
 # returns the load to background priority instead of blocking hotkeys/runtime.
+# Outils sub-navigation, in menu order: a real page or a placeholder message.
+TOOLS_TAB_PAGES = {"Crafts": "Craft", "Map monde": "Scan Monde"}
+TOOLS_TAB_PLACEHOLDERS = {
+    "Chasse au trésor": "Le module Chasse au trésor sera intégré ici.",
+    "Ocre": "Le module Ocre sera intégré ici.",
+}
+TOOLS_TABS = (*TOOLS_TAB_PAGES, *TOOLS_TAB_PLACEHOLDERS)
 PRELOAD_USER_PAGES = {"craft": "Craft", "quests": "Quetes", "encyclopedia": "Quetes"}
 EQUIPMENT_PRELOAD_DELAY_MS = 0
 POST_RENDER_TRAY_DELAY_MS = 75
@@ -1138,8 +1145,7 @@ class AtlasWindow(QMainWindow):
 
         tools_menu = fill_unity_navigation_menu(
             QMenu(nav),
-            (("Crafts", "Crafts"), ("Map monde", "Map monde"),
-             ("Chasse au trésor", "Chasse au trésor"), ("Ocre", "Ocre")),
+            tuple((label, label) for label in TOOLS_TABS),
             self.open_tools_tab,
         )
 
@@ -1910,44 +1916,15 @@ class AtlasWindow(QMainWindow):
             self.module_subnav.setVisible(False)
 
     def open_tools_tab(self, label: str) -> None:
-        labels = (
-            "Crafts",
-            "Map monde",
-            "Chasse au trésor",
-            "Ocre",
-        )
-
-        self.configure_module_subnav(
-            "Outils",
-            labels,
-            label,
-            self.open_tools_tab,
-        )
-
-        if label == "Crafts":
-            self.page_nav_group["Craft"] = "Outils"
-            self.show_page("Craft")
+        self.configure_module_subnav("Outils", TOOLS_TABS, label, self.open_tools_tab)
+        page = TOOLS_TAB_PAGES.get(label)
+        if page is not None:
+            self.page_nav_group[page] = "Outils"
+            self.show_page(page)
             return
-
-        if label == "Map monde":
-            self.page_nav_group["Scan Monde"] = "Outils"
-            self.show_page("Scan Monde")
-            return
-
-        if label == "Chasse au trésor":
-            self.show_placeholder(
-                "Chasse au trésor",
-                "Le module Chasse au trésor sera intégré ici.",
-                "Outils",
-            )
-            return
-
-        if label == "Ocre":
-            self.show_placeholder(
-                "Ocre",
-                "Le module Ocre sera intégré ici.",
-                "Outils",
-            )
+        message = TOOLS_TAB_PLACEHOLDERS.get(label)
+        if message is not None:
+            self.show_placeholder(label, message, "Outils")
 
     def open_stuffs_tab(self, label: str) -> None:
         labels = (
