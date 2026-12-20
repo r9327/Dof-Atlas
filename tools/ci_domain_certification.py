@@ -580,6 +580,10 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"startup", "ui"})
     if path == "app/distribution/startup_trace.py":
         return frozenset({"startup", "ui"})
+    if path in {"app/dev_runtime.py", "tests/test_dev_runtime.py"}:
+        # Source-only V4-06 developer entry: opens real AtlasWindow pages in an
+        # isolated profile. Not packaged; other app/* modules stay unknown.
+        return frozenset({"startup", "ui"})
     if path in {"tools/startup_trace_report.py", "tools/analyze_startup.py"}:
         return frozenset({"ci", "startup"})
     if path in {
