@@ -7,7 +7,6 @@ or release certification. Changed certification policy always mandates FULL.
 """
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import subprocess

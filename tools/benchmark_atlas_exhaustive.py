@@ -11,7 +11,6 @@ from contextlib import ExitStack
 import json
 import math
 import os
-import statistics
 import sys
 import threading
 import time
