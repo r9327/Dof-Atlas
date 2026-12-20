@@ -34,6 +34,7 @@ working_set:
   - .ai/context_index.json
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
+  - tests/test_agent_tool.py
   - tools/agent_planner.py
   - tools/agent_graph.py
   - tests/test_agent_graph.py
