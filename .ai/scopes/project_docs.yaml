@@ -11,6 +11,7 @@ working_set:
   - docs/plans/atlas-v4-06-dev-runtime.md
   - docs/plans/atlas-v4-07-stuffs.md
   - docs/plans/atlas-v4-08-doctor-ci.md
+  - docs/plans/atlas-v4-09-concurrence.md
   - docs/plans/atlas-v4-10-almanax.md
 shared_dependencies: []
 context_entries:
