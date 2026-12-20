@@ -11,21 +11,6 @@ on:
       - app/modules/encyclopedia/services/guide_source_reading_pages.py
       - app/ui/components.py
       - tests/test_ganymede_guide_shell.py
-  push:
-    branches:
-      - feat/atlas-guide-importer-pr337-20261102
-    paths:
-      - .github/workflows/ganymede-real-shell-screenshot.yml
-      - app/modules/encyclopedia/views/ganymede_guide_shell.py
-      - app/modules/encyclopedia/views/shared_manual_guide_view.py
-      - app/modules/encyclopedia/services/guide_source_reading_pages.py
-      - app/modules/encyclopedia/services/guide_cawotte_pilot_preview.py
-      - app/modules/encyclopedia/views/guide_catalog_view.py
-      - app/ui/components.py
-      - app/ui/theme.py
-      - app/ui/unity_skin.py
-      - tests/test_ganymede_guide_shell.py
-      - tests/test_atlas_guide_cawotte_pilot_preview.py
 
 permissions:
   contents: read

@@ -121,6 +121,44 @@ class AgentGraphTests(unittest.TestCase):
         self.assertEqual(result["status"], "REVIEW")
         self.assertEqual(result["confirmed_relationships"], [])
 
+    def test_inferred_use_requires_exact_current_reference_and_import(self):
+        self.raw["links"][0].update(relation="uses", confidence="INFERRED", source_location="L2")
+        self.refresh()
+        result = self.query()
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["confirmed_relationships"][0]["evidence"], "CURRENT_PYTHON_IMPORT_AND_USE")
+        self.assertEqual(result["confirmed_relationships"][0]["import_line"], 1)
+        self.assertEqual(self.query(symbol="work")["status"], "REVIEW")
+
+    def test_inferred_use_does_not_confirm_wrong_scope_rebinding_or_line(self):
+        for source, line in (
+            ("from tools.target import work\nother()\nwork()\n", 2),
+            ("from tools.unrelated import work\nwork()\n", 2),
+            ("from tools.target import work\nwork = other\nwork()\n", 3),
+            ("from tools.target import work\ndef f(work):\n    work()\n", 3),
+            ("from tools.target import work\nfrom tools.unrelated import *\nwork()\n", 3),
+            ("from tools.target import work\ndef f():\n    work()\n    from tools.target import work\n", 3),
+            ("if cond:\n    from tools.target import work\nwork()\n", 3),
+            ("class T:\n    from tools.target import work\n    def f(self):\n        work()\n", 4),
+            ("from tools.target import work\nwork(); work()\n", 2),
+        ):
+            with self.subTest(source=source):
+                self.write("tools/consumer.py", source)
+                self.raw["links"][0].update(relation="uses", confidence="INFERRED", source_location=f"L{line}")
+                self.refresh()
+                result = self.query()
+                self.assertEqual(result["status"], "REVIEW")
+                self.assertEqual(result["confirmed_relationships"], [])
+
+    def test_valid_use_does_not_hide_unproved_use_from_same_file(self):
+        self.raw["links"][0].update(relation="uses", confidence="INFERRED", source_location="L2")
+        self.raw["links"].append({**self.raw["links"][0], "source_location": "L3"})
+        self.refresh()
+        result = self.query()
+        self.assertEqual(result["status"], "REVIEW")
+        self.assertEqual(len(result["confirmed_relationships"]), 1)
+        self.assertEqual(len(result["unconfirmed_relationships"]), 1)
+
     def test_symbol_selection_reports_module_level_precision(self):
         result = self.query(symbol="work")
         self.assertEqual(result["status"], "REVIEW")

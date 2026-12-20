@@ -1,0 +1,41 @@
+schema_version: 1
+scope: distribution_launcher
+kind: feature
+working_set:
+  - app/distribution/disk_space.py
+  - app/distribution/launcher.py
+  - tests/test_distribution_disk_space.py
+  - scripts/windows/atlas_launcher_entry.py
+  - scripts/windows/atlas_setup_entry.py
+  - scripts/windows/build_repo_update_pointer.py
+  - scripts/windows/certify_app_export.py
+  - scripts/windows/certify_public_install.py
+  - scripts/windows/package_release.py
+  - scripts/windows/probe_public_release.py
+  - scripts/windows/prune_old_app_releases.py
+  - scripts/windows/release_channel.py
+  - scripts/windows/release_lfs_assets.py
+  - scripts/windows/repackage_data_only.py
+  - app/distribution/__init__.py
+  - app/distribution/archive_parts.py
+  - app/distribution/cleanup.py
+  - app/distribution/data_pack_cli.py
+  - app/distribution/data_pack_plan.py
+  - app/distribution/data_pack_store.py
+  - app/distribution/data_pack_verify.py
+  - app/distribution/file_clone.py
+  - app/distribution/health.py
+  - app/distribution/install.py
+  - app/distribution/install_location.py
+  - app/distribution/launch_pack_recovery.py
+  - app/distribution/launcher_ui.py
+  - app/distribution/manifest.py
+  - app/distribution/quest_evidence_pack.py
+  - app/distribution/release_client.py
+  - app/distribution/self_update.py
+  - app/distribution/setup.py
+  - app/distribution/user_data.py
+  - requirements-pyside.txt
+shared_dependencies: []
+context_entries:
+  - app/distribution/manifest.py
