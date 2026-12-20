@@ -619,6 +619,13 @@ def owners_for(path: str) -> frozenset[str]:
         # Source-only V4-06 developer entry: opens real AtlasWindow pages in an
         # isolated profile. Not packaged; other app/* modules stay unknown.
         return frozenset({"startup", "ui"})
+    if path == "app/background_work.py":
+        # Preload worker priority shared by AtlasWindow startup/Craft/Quest
+        # preloads, the preload popup and the Encyclopedia prewarm (V4-09).
+        return frozenset({"startup", "ui", "craft", "quests", "guides"})
+    if path == "tests/test_shell_reliability.py":
+        # Shell preload/navigation reliability over real AtlasWindow methods.
+        return frozenset({"startup", "ui", "craft"})
     if path in {"tools/startup_trace_report.py", "tools/analyze_startup.py"}:
         return frozenset({"ci", "startup"})
     if path in {"scripts/windows/quest_assets.py", "tests/test_distribution_quest_assets.py"}:
