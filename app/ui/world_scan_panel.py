@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
-from app.cartography.map_asset_loader import resolve_asset_path
+from app.cartography.map_asset_loader import load_map_image, resolve_asset_path
 from app.cartography.world_service import WorldService
 from app.constants import LOGGER
 from app.core.text import normalize_world_label
@@ -413,7 +413,10 @@ class WorldScanPanel(QWidget):
         if view is not None:
             maps = self.service.get_maps_for_view(requested_key)
             links = self.service.get_links_for_view(requested_key)
-            image, asset_path, is_placeholder = self._load_map_image(str(view.get("asset_path") or ""))
+            image, asset_path, is_placeholder = load_map_image(
+                str(view.get("asset_path") or ""),
+                unity_painted_ui_color("world_scan.placeholder"),
+            )
             world_name = self._world_name_from_view_data(view)
 
         try:
@@ -445,25 +448,6 @@ class WorldScanPanel(QWidget):
         if normalize_world_label(name).startswith("monde des douze"):
             return DEFAULT_WORLD_NAME
         return name or DEFAULT_WORLD_NAME
-
-    @staticmethod
-    def _load_map_image(asset_path: str) -> tuple[QImage, str, bool]:
-        resolved = resolve_asset_path(asset_path)
-        image = QImage()
-        is_placeholder = True
-        path_text = str(resolved or "")
-        if resolved is not None:
-            try:
-                if resolved.exists() and resolved.is_file():
-                    image = QImage(str(resolved))
-                    is_placeholder = image.isNull()
-            except OSError:
-                image = QImage()
-        if image.isNull():
-            image = QImage(1400, 880, QImage.Format_ARGB32)
-            image.fill(QColor(unity_painted_ui_color("world_scan.placeholder")))
-            is_placeholder = True
-        return image, path_text, is_placeholder
 
     def _on_cartography_load_finished(self, generation: int, payload: object) -> None:
         self._load_in_flight = False

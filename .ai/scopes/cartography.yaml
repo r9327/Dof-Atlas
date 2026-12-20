@@ -8,6 +8,7 @@ working_set:
   - app/core/map_coordinates.py
   - tests/test_core_map_coordinates.py
   - tests/test_cartography_core_boundary.py
+  - tests/test_cartography_asset_readonly_fallback.py
   - scripts/recover_cartography_assets.py
   - scripts/scan_cartography_bundles.py
 shared_dependencies:
