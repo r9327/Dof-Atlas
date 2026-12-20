@@ -27,7 +27,7 @@ if str(ROOT / "tools") not in sys.path:
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 
-from benchmark_phase8_preload import (
+from tools.benchmark_phase8_preload import (
     app_main, encyclopedia_ready, git_head, page_loaded, preload_terminal, pump,
     wait_until,
 )

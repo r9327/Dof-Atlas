@@ -1,6 +1,9 @@
 """The state factories and cache stamps must stay cross-module compatible."""
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +15,82 @@ from app.core.progress_coordinator import empty_progress_payload
 
 
 class CoreSharedStateTests(unittest.TestCase):
+    def test_canonical_identity_and_persistence_import_without_qt_or_storage(self):
+        # A fresh process is needed: other tests deliberately import the UI.
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-c", """
+import sys
+from app.core import character_identity, json_store, progress_coordinator, profile_settings, text
+from app.services.character_order_service import CharacterOrderService
+from app.services.profile_settings_service import ProfileSettingsService
+
+forbidden = sorted(name for name in sys.modules if name == "app.storage" or
+                   name.split(".")[0] in {"PySide6", "PyQt6"} or
+                   name.startswith("app.pages"))
+if forbidden:
+    raise RuntimeError(f"Core imports loaded UI or legacy storage: {forbidden}")
+"""],
+                cwd=Path(__file__).resolve().parents[1],
+                env={**os.environ, "DOFUS_ATLAS_USER_ROOT": tmp},
+                capture_output=True, text=True, timeout=30,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_compact_guide_readers_reject_data_after_a_complete_json_stream(self):
+        from unittest.mock import patch
+        from app.core.json_store import encode_compact_json
+        from app.modules.encyclopedia.services.guide_preparation_model import card_claims
+        from app.modules.encyclopedia.services import guide_ultime_manual_runtime_core as runtime
+
+        stage = {"resource_plan": {"items": [{"item": "Potion de foyer", "quantity": 2}]}}
+        encoded = encode_compact_json(stage)
+        card = {"manual_stage_id": "stage:one", "manual_source_file": "chapter.json",
+                "manual_stage_position": 0, "_manual_stage_payload": encoded}
+        self.assertEqual([(claim.name, claim.quantity) for claim in card_claims(card)],
+                         [("Potion de foyer", 2)])
+
+        authored = {"id": "authored-stage"}
+        for suffix in (b"trailing bytes", encode_compact_json({"id": "second-stream"})):
+            malformed = {**card, "_manual_stage_payload": encoded + suffix}
+            with self.subTest(suffix=suffix, reader="preparation"):
+                self.assertEqual(card_claims(malformed), ())
+            with self.subTest(suffix=suffix, reader="hydration"):
+                service = object.__new__(runtime.GuideUltimeManualRuntimeService)
+                service.compact_runtime = True
+                service.manual_dir = Path(".")
+                service._manual_hydrated_card = None
+                with (
+                    patch.object(runtime, "load_manual_chapter", return_value={"stages": [authored]}),
+                    patch.object(service, "_chapter_preparation_schedule", return_value={}),
+                ):
+                    self.assertIs(service._hydrate_manual_card_source(malformed), authored)
+
+    def test_lock_byte_is_initialized_only_under_exclusive_os_lock(self):
+        from unittest.mock import patch
+        from app.core.progress_coordinator import (
+            InterProcessResourceLock, ProgressLockTimeoutError,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "shared.json"
+            owner = InterProcessResourceLock(path)
+            initialize = owner._ensure_lock_byte
+
+            def initialize_under_lock(handle):
+                self.assertEqual(owner.lock_path.stat().st_size, 0)
+                with self.assertRaises(ProgressLockTimeoutError):
+                    with InterProcessResourceLock(path, timeout=0.1):
+                        self.fail("Contender entered before lock initialization")
+                initialize(handle)
+
+            with patch.object(owner, "_ensure_lock_byte", side_effect=initialize_under_lock):
+                with owner:
+                    self.assertEqual(owner.lock_path.stat().st_size, 1)
+            # The contender can acquire after the owner has released.
+            with InterProcessResourceLock(path, timeout=0.1):
+                self.assertEqual(owner.lock_path.stat().st_size, 1)
+
     def test_quest_requirement_index_is_catalogue_owned_and_rebuilds_on_replacement(self):
         from types import SimpleNamespace
         from unittest.mock import patch

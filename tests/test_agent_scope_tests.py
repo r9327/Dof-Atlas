@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class AgentScopeTestMappingTests(unittest.TestCase):
     def test_current_scope_test_map_is_explicit_and_resolves_existing_modules(self) -> None:
         context_map = agent._load_context_map(ROOT)
-        self.assertEqual(len(context_map["scopes"]), 24)
+        self.assertEqual(len(context_map["scopes"]), 25)
         self.assertEqual(agent._scope_test_mapping_errors(ROOT, context_map), [])
         self.assertTrue(all("test_entries" in config for config in context_map["scopes"].values()))
 
@@ -101,6 +101,45 @@ class AgentScopeTestMappingTests(unittest.TestCase):
         ownership = agent.impact_payload(ROOT, ["tests/helpers.py"])["ownership"]
         self.assertEqual(ownership["tests/helpers.py"]["status"], "OWNED")
         self.assertEqual(ownership["tests/helpers.py"]["primary_scope"], "quality_ci")
+
+    def test_shell_consumers_and_tool_contracts_have_exact_owners(self) -> None:
+        owners = {
+            "app/modules/encyclopedia/tools/benchmark_guides_performance.py": "encyclopedia_guide",
+            "app/session_manager.py": "startup_lifecycle",
+            "app/session_manager_pyside.py": "startup_lifecycle",
+            "tests/test_almanax_service.py": "home",
+            "tests/test_application_runtime_characterization.py": "startup_lifecycle",
+            "tests/test_character_hotkey_mapping.py": "input_hotkeys",
+            "tests/test_craft_minimal_lazy.py": "craft",
+            "tests/test_encyclopedia_on_demand_loading.py": "encyclopedia_shell",
+            "tests/test_functional_preload_v2.py": "startup_lifecycle",
+            "tests/test_popup_interaction_inventory.py": "shared_ui",
+            "tests/test_pyside_shell.py": "shared_ui",
+            "tests/test_quest_character_class_icon_identity.py": "encyclopedia_quests",
+            "tests/test_shell_reliability.py": "startup_lifecycle",
+            "tests/test_startup_resource_contracts.py": "startup_lifecycle",
+            "tests/test_ui_foundation.py": "shared_ui",
+            "tests/test_agent_graph.py": "quality_ci",
+            "tests/test_tool_audit.py": "quality_ci",
+            "tests/test_tool_catalog.py": "quality_ci",
+            "tools/benchmark_phase8_preload.py": "quality_ci",
+            "tools/doctor_quick_app_probe.py": "quality_ci",
+            "scripts/windows/quest_assets.py": "quality_ci",
+            "tests/test_distribution_quest_assets.py": "quality_ci",
+            "docs/plans/atlas-v4-08-doctor-ci.md": "project_docs",
+        }
+        ownership = agent.ownership_payload(ROOT, owners)
+        self.assertEqual(ownership["status"], "PASS")
+        context_map = agent._load_context_map(ROOT)
+        for path, scope in owners.items():
+            with self.subTest(path=path):
+                self.assertEqual(ownership["paths"][path]["primary_scope"], scope)
+                self.assertEqual(ownership["paths"][path]["primary_anchor"], path)
+                if path.startswith("tests/"):
+                    module = "tests." + Path(path).stem
+                    self.assertIn(module, context_map["scopes"][scope]["test_entries"])
+        unknown = agent.ownership_payload(ROOT, ["tests/test_unreviewed_shell_consumer.py"])
+        self.assertEqual(unknown["unowned_paths"], ["tests/test_unreviewed_shell_consumer.py"])
 
     def test_mapping_validation_rejects_missing_and_invalid_test_modules(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
