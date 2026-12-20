@@ -26,8 +26,6 @@ WORKFLOWS = (
     "phase-certification.yml",
     "phase8-memory-benchmark.yml",
     "phase8-preload-benchmark.yml",
-    "pr303-commit-patch-audit.yml",
-    "pr303-repair-static-audit.yml",
     "scoped-pr-ci.yml",
 )
 ROOT = Path(__file__).resolve().parents[1] / ".github" / "workflows"
@@ -43,6 +41,24 @@ class SetupPythonActionPinTests(unittest.TestCase):
                 self.assertNotIn("actions/setup-python@v5", content)
                 self.assertNotIn("actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97", content)
 
+
+
+class DeadWorkflowTriggerTests(unittest.TestCase):
+    """Workflows must not run on every PR, nor on branches that no longer exist."""
+
+    def test_no_workflow_targets_a_deleted_branch(self):
+        for path in ROOT.glob("*.yml"):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                self.assertNotIn("feat/atlas-guide-importer-pr337-20261102", text)
+        for name in ("pr303-commit-patch-audit.yml", "pr303-repair-static-audit.yml",
+                     "guide-phase0-graphify.yml"):
+            self.assertFalse((ROOT / name).exists(), name)
+
+    def test_guides_phase0_ignores_ai_index_only_changes(self):
+        text = (ROOT / "guides-363-phase0.yml").read_text(encoding="utf-8")
+        self.assertNotIn(".ai/context_index.json", text)
+        self.assertIn("'tools/atlas_guide_*.py'", text)
 
 if __name__ == "__main__":
     unittest.main()
