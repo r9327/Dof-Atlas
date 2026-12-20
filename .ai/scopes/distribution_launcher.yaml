@@ -1,0 +1,10 @@
+schema_version: 1
+scope: distribution_launcher
+kind: feature
+working_set:
+  - app/distribution/disk_space.py
+  - app/distribution/launcher.py
+  - tests/test_distribution_disk_space.py
+shared_dependencies: []
+context_entries:
+  - app/distribution/manifest.py

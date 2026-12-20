@@ -27,11 +27,14 @@ working_set:
   - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
+  - scripts/windows/quest_assets.py
+  - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
   - .ai/context_index.json
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
+  - tests/test_agent_tool.py
   - tools/agent_planner.py
   - tools/agent_graph.py
   - tests/test_agent_graph.py
