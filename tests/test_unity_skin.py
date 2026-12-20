@@ -769,6 +769,60 @@ class UnitySkinTests(unittest.TestCase):
             button.close()
             button.deleteLater()
 
+    def test_shell_top_navigation_preserves_menu_order_and_route_callbacks(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from app.modules.encyclopedia.constants import (
+            ACHIEVEMENTS_TAB, BESTIARY_TABS, DUNGEONS_TAB, GUIDES_TAB, QUESTS_TAB,
+        )
+        from main import AtlasWindow
+
+        # Exercise the actual Qt composition without starting a second window,
+        # native runtime, tray, or module factories in the shared Qt test app.
+        shell = SimpleNamespace(
+            shell_icon=QIcon(), nav_buttons=[], show_page=Mock(), show_placeholder=Mock(),
+            open_encyclopedia_tab=Mock(), open_tools_tab=Mock(), open_stuffs_tab=Mock(),
+            on_global_character_changed=Mock(),
+        )
+        navigation = AtlasWindow.build_top_nav(shell)
+        try:
+            self.assertEqual([group for _, group in shell.nav_buttons], [
+                "Organizer", "Encyclopédie", "Bestiaire", "Outils", "Stuffs",
+                "Almanax", "Tutoriels",
+            ])
+            buttons = {group: button for button, group in shell.nav_buttons}
+            cases = (
+                ("Encyclopédie", (("Guide", GUIDES_TAB), ("Quêtes", QUESTS_TAB),
+                                  ("Succès", ACHIEVEMENTS_TAB)), shell.open_encyclopedia_tab, GUIDES_TAB),
+                ("Bestiaire", tuple((tab.capitalize(), tab) for tab in BESTIARY_TABS),
+                 shell.open_encyclopedia_tab, DUNGEONS_TAB),
+                ("Outils", tuple((tab, tab) for tab in ("Crafts", "Map monde", "Chasse au trésor", "Ocre")),
+                 shell.open_tools_tab, "Crafts"),
+                ("Stuffs", tuple((tab, tab) for tab in ("PvM", "PvP", "Builders")),
+                 shell.open_stuffs_tab, "PvM"),
+            )
+            for group, choices, route, default in cases:
+                with self.subTest(group=group):
+                    button = buttons[group]
+                    actions = button._hover_menu.actions()
+                    self.assertEqual([action.text() for action in actions], [label for label, _ in choices])
+                    for action, (_, target) in zip(actions, choices):
+                        route.reset_mock()
+                        action.trigger()
+                        route.assert_called_once_with(target)
+                    route.reset_mock()
+                    button.click()
+                    route.assert_called_once_with(default)
+            shell.brand_button.click()
+            shell.show_page.assert_called_once_with("Home")
+            shell.show_page.reset_mock()
+            shell.settings_button.click()
+            shell.show_page.assert_called_once_with("Settings")
+        finally:
+            from PySide6.QtCore import QCoreApplication, QEvent
+            navigation.deleteLater()
+            QCoreApplication.sendPostedEvents(navigation, QEvent.DeferredDelete)
+
     def test_primary_navigation_uses_local_unity_pictograms_with_fallback(self) -> None:
         main_source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
         self.assertIn('sprite_icon_path("inventory")', main_source)

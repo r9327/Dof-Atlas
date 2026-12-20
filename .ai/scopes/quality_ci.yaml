@@ -18,15 +18,26 @@ working_set:
   - tests/test_clean_foundation_guardrails.py
   - tests/test_project_guardrails.py
   - tests/test_phase8_preload_benchmark_contract.py
+  - tools/benchmark_phase8_memory.py
+  - tests/test_phase8_memory_benchmark_contract.py
+  - tools/phase8_memory_tolerance.py
+  - tests/test_phase8_memory_tolerance.py
+  - tools/benchmark_atlas_exhaustive.py
+  - tests/test_atlas_exhaustive_benchmark.py
+  - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
+  - scripts/windows/quest_assets.py
+  - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
   - .ai/context_index.json
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
+  - tests/test_agent_tool.py
   - tools/agent_planner.py
   - tools/agent_graph.py
+  - tests/test_agent_graph.py
   - tools/guide_integrity.py
   - tests/test_agent_verification.py
   - tests/test_agent_work_depth.py
@@ -44,6 +55,8 @@ working_set:
   - tools/agent_hotspots.py
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
+  - tests/test_doctor_optimization_report.py
+  - tests/test_atlas_doctor_runtime_benchmark.py
   - tools/ci_domain_certification.py
   - tools/doctor_pr_on_demand.py
   - tests/test_doctor_pr_on_demand.py
@@ -60,6 +73,10 @@ working_set:
   - tests/test_agent_scope_tests.py
   - tests/test_doctor_ui.py
   - tests/test_doctor_ui_ci.py
+  - tests/test_tool_audit.py
+  - tests/test_tool_catalog.py
+  - tools/benchmark_phase8_preload.py
+  - tools/doctor_quick_app_probe.py
 shared_dependencies: []
 context_entries:
   - .agents/skills/
