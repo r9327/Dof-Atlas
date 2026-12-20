@@ -27,6 +27,8 @@ working_set:
   - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
+  - scripts/windows/quest_assets.py
+  - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
   - .ai/context_index.json

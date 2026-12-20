@@ -334,6 +334,7 @@ scopes:
     test_entries:
       - tests.test_agent_tool
       - tests.test_agent_scope_tests
+      - tests.test_distribution_quest_assets
       - tests.test_agent_checkpoint
       - tests.test_agent_planner
       - tests.test_agent_verification
