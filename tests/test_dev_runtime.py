@@ -93,6 +93,26 @@ class DevWindowTests(unittest.TestCase):
         base._start_post_preload_services.assert_not_called()
 
 
+class ShellEntryTests(unittest.TestCase):
+    """V4-07 pilot: Stuffs opens through the shell's own menu action."""
+
+    def test_stuffs_uses_the_shell_menu_action_with_its_default_section(self) -> None:
+        window = Mock()
+        dev_runtime.open_entry(window, "Equipement")
+        window.open_stuffs_tab.assert_called_once_with("PvM")
+        window.show_page.assert_not_called()
+        window = Mock()
+        dev_runtime.open_entry(window, "Equipement", "Builders")
+        window.open_stuffs_tab.assert_called_once_with("Builders")
+
+    def test_other_modules_keep_show_page_and_refuse_a_section(self) -> None:
+        window = Mock()
+        dev_runtime.open_entry(window, "Craft")
+        window.show_page.assert_called_once_with("Craft")
+        with self.assertRaises(dev_runtime.DevRuntimeError):
+            dev_runtime.open_entry(Mock(), "Craft", "PvP")
+
+
 class DevRuntimeProcessTests(unittest.TestCase):
     def _launch(self, real: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
@@ -114,7 +134,8 @@ class DevRuntimeProcessTests(unittest.TestCase):
             base = Path(directory)
             real, profile, report = base / "real", base / "dev", base / "report.json"
             real.mkdir()
-            completed = self._launch(real, "--module", "Equipement", "--smoke",
+            completed = self._launch(real, "--module", "Equipement", "--section", "PvP",
+                                     "--cycle", "--smoke",
                                      "--profile", str(profile), "--report", str(report))
             self.assertEqual(completed.returncode, 0, completed.stderr[-2000:])
             result = json.loads(report.read_text(encoding="utf-8"))
@@ -125,6 +146,13 @@ class DevRuntimeProcessTests(unittest.TestCase):
             self.assertTrue(result["closed"])
             self.assertFalse(result["timed_out"])
             self.assertEqual(set(result["preload_states"].values()), {"IDLE"})
+            # Same journey as the Stuffs menu, then Home releases and reopens it.
+            self.assertEqual((result["section"], result["nav_group"]), ("PvP", "Stuffs"))
+            self.assertTrue(result["subnav_visible"])
+            self.assertFalse(result["webengine_loaded"])
+            self.assertEqual(result["cycle"], {"released_to_factory": True,
+                                               "previous_page_destroyed": True,
+                                               "reopened_new_page": True})
             self.assertTrue(Path(result["user_root"]).is_relative_to(profile.resolve()))
             self.assertTrue((profile / "user_root" / "logs").is_dir())
             self.assertEqual([p for p in _tree(real) if "/" in p], [])
@@ -138,6 +166,14 @@ class DevRuntimeProcessTests(unittest.TestCase):
             self.assertEqual(completed.returncode, 2)
             self.assertIn("Unknown Atlas module", completed.stderr)
             self.assertEqual([p for p in _tree(real) if "/" in p], [])
+
+    def test_section_outside_a_shell_entry_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            real = Path(directory) / "real"
+            real.mkdir()
+            completed = self._launch(real, "--module", "Craft", "--section", "PvP", "--smoke")
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("--section is only supported", completed.stderr)
 
 
 if __name__ == "__main__":
