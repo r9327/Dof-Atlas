@@ -24,4 +24,4 @@ Il n'existe aucune capacité Bestiaire à isoler. Pas de provider, de service, d
 - `EncyclopediaPage.ensure_tab_loaded` : la page « Module en préparation » (`EncyclopediaUnavailableBestiary`), couverte par `tests/test_truthful_module_availability.py`.
 - Les entrées de menu dans `main.py` (`bestiary_menu`).
 
-Conformément à la stratégie (« ne pas inventer de providers »), aucun code n'est extrait ni créé : il n'y a rien à isoler, et en créer serait une fonctionnalité nouvelle, hors contrat. ATV4-152 (code) est donc sans objet à cette base. Il faut l'accord du propriétaire du contrat #480 pour le reporter (`allow_deferral`) ou le clore sans objet. OPTV-004/005 : sans objet tant qu'aucune donnée Bestiaire n'est chargée.
+Conformément à la stratégie (« ne pas inventer de providers »), aucun code n'est extrait ni créé : il n'y a rien à isoler, et en créer serait une fonctionnalité nouvelle, hors contrat. ATV4-152 (code) est donc sans objet à cette base. Il est reporté sur décision du mainteneur (`allow_deferral` dans #480), avec suivi dans #558. OPTV-004/005 : sans objet tant qu'aucune donnée Bestiaire n'est chargée.
