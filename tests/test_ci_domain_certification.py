@@ -57,6 +57,17 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(owners_for(unknown), frozenset())
         self.assertEqual(self.route([unknown])["status"], "BLOCKED")
 
+    def test_dev_runtime_entry_has_exact_startup_and_ui_owners(self):
+        paths = ["app/dev_runtime.py", "tests/test_dev_runtime.py"]
+        for path in paths:
+            self.assertEqual(owners_for(path), frozenset({"startup", "ui"}))
+        plan = self.route(paths)
+        self.assertEqual(set(plan["domains"]), {"startup", "ui"})
+        self.assertEqual(plan["unknown_paths"], [])
+        for unknown in ("app/dev_runtime_future.py", "tests/test_dev_runtime_future.py"):
+            self.assertEqual(owners_for(unknown), frozenset())
+            self.assertEqual(self.route([unknown])["status"], "BLOCKED")
+
     def test_inherited_pyside_shell_base_keeps_all_real_consumer_owners(self):
         fixture = "tests/_pyside_shell_base.py"
         domains = {"craft", "quests", "guides", "ui", "startup",
@@ -491,6 +502,21 @@ class ModularDomainRoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(owners_for(path))
                 self.assertEqual(self.route([path])["status"], "BLOCKED")
+
+    def test_pinned_quest_acquisition_and_regression_contract_have_exact_owners(self):
+        expected = frozenset({"ci", "quests", "guides", "ui", "startup", "data"})
+        paths = ["scripts/windows/quest_assets.py", "tests/test_distribution_quest_assets.py"]
+        for path in paths:
+            self.assertEqual(owners_for(path), expected, path)
+        plan = self.route(paths)
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), expected)
+        self.assertEqual(owners_for("tests/test_distribution_quest_assets_unreviewed.py"),
+                         frozenset({"quests"}))  # Existing test-name fallback unchanged.
+        for path in ("scripts/windows/unreviewed_quest_assets.py",
+                     "tests/test_distribution_asset_unreviewed.py"):
+            self.assertFalse(owners_for(path), path)
+            self.assertEqual(self.route([path])["status"], "BLOCKED")
 
     def test_cawotte_live_source_diagnostic_is_manual_and_keeps_captures_ephemeral(self):
         import re

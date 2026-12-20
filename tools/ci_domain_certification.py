@@ -580,8 +580,16 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"startup", "ui"})
     if path == "app/distribution/startup_trace.py":
         return frozenset({"startup", "ui"})
+    if path in {"app/dev_runtime.py", "tests/test_dev_runtime.py"}:
+        # Source-only V4-06 developer entry: opens real AtlasWindow pages in an
+        # isolated profile. Not packaged; other app/* modules stay unknown.
+        return frozenset({"startup", "ui"})
     if path in {"tools/startup_trace_report.py", "tools/analyze_startup.py"}:
         return frozenset({"ci", "startup"})
+    if path in {"scripts/windows/quest_assets.py", "tests/test_distribution_quest_assets.py"}:
+        # Shared pinned Quest/Guide/Success input materialization: CI packaging,
+        # startup/preload, catalog data and real Qt journeys consume this input.
+        return frozenset({"ci", "quests", "guides", "ui", "startup", "data"})
     if path in {
         "scripts/windows/release_lfs_assets.py",
         "scripts/windows/release_lfs_assets_lock.json",
