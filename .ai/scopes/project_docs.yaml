@@ -7,6 +7,7 @@ working_set:
   - docs/plans/atlas-v4-03-shell.md
   - docs/plans/atlas-v4-04-lifecycle.md
   - docs/plans/atlas-v4-05-core.md
+  - docs/plans/atlas-v4-06-dev-runtime.md
 shared_dependencies: []
 context_entries:
   - AI_ENTRYPOINT.md

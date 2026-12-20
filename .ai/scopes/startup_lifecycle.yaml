@@ -7,6 +7,8 @@ working_set:
   - tests/test_distribution_install_location.py
   - launch.py
   - main.py
+  - app/dev_runtime.py
+  - tests/test_dev_runtime.py
   - app/preload.py
   - app/background_work.py
   - app/session_manager.py
