@@ -89,6 +89,12 @@ def background_io_priority(*, foreground: bool = False) -> Iterator[None]:
             changed = bool(
                 kernel32.SetThreadPriority(handle, _THREAD_PRIORITY_BELOW_NORMAL)
             )
+            # A click may have promoted this worker between registration and
+            # the lowering above: re-check so it is not left below normal.
+            with _PRELOAD_PRIORITY_LOCK:
+                promoted = bool(task) and task in _USER_PRIORITY_TASKS
+            if changed and promoted:
+                kernel32.SetThreadPriority(handle, _THREAD_PRIORITY_NORMAL)
         except (AttributeError, OSError, TypeError, ValueError):
             changed = False
 

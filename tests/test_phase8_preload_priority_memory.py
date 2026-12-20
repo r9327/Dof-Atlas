@@ -88,12 +88,39 @@ class PreloadPriorityBridgeTests(unittest.TestCase):
             patch.object(background_work.os, "name", "nt"),
             patch.object(background_work.ctypes, "windll", create=True) as windll,
         ):
+            # A real priority value, so only foreground=True can skip lowering.
+            windll.kernel32.GetThreadPriority.return_value = 0
             with background_work.background_io_priority(foreground=True):
                 with background_work._PRELOAD_PRIORITY_LOCK:
                     self.assertEqual(background_work._PRELOAD_THREAD_IDS["craft"], 6262)
             windll.kernel32.SetThreadPriority.assert_not_called()
         with background_work._PRELOAD_PRIORITY_LOCK:
             self.assertNotIn("craft", background_work._PRELOAD_THREAD_IDS)
+
+
+    def test_promotion_racing_the_lowering_is_not_overwritten(self) -> None:
+        fake_thread = SimpleNamespace(name="DofusAtlasPreload-quests")
+
+        def set_priority(_handle, priority):
+            if priority == background_work._THREAD_PRIORITY_BELOW_NORMAL:
+                # The user clicks while the worker is lowering itself.
+                with background_work._PRELOAD_PRIORITY_LOCK:
+                    background_work._USER_PRIORITY_TASKS.add("quests")
+            return True
+
+        with (
+            patch.object(background_work, "current_thread", return_value=fake_thread),
+            patch.object(background_work, "get_native_id", return_value=7373),
+            patch.object(background_work.os, "name", "nt"),
+            patch.object(background_work.ctypes, "windll", create=True) as windll,
+        ):
+            windll.kernel32.GetThreadPriority.return_value = 0
+            windll.kernel32.SetThreadPriority.side_effect = set_priority
+            with background_work.background_io_priority():
+                priorities = [call.args[1] for call in
+                              windll.kernel32.SetThreadPriority.call_args_list]
+        self.assertEqual(priorities, [background_work._THREAD_PRIORITY_BELOW_NORMAL,
+                                      background_work._THREAD_PRIORITY_NORMAL])
 
 
 class LightweightRelatedPreloadTests(unittest.TestCase):
