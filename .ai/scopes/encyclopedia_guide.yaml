@@ -100,6 +100,51 @@ working_set:
   - tests/test_guide_source_preparation_rows.py
   - tests/test_guide_source_reading_pages.py
   - app/modules/encyclopedia/tools/benchmark_guides_performance.py
+  - app/modules/encyclopedia/models/guide_activity.py
+  - app/modules/encyclopedia/models/guide_chapter.py
+  - app/modules/encyclopedia/models/guide_objective.py
+  - app/modules/encyclopedia/models/guide_part.py
+  - app/modules/encyclopedia/models/guide_required_item.py
+  - app/modules/encyclopedia/models/guide_section.py
+  - app/modules/encyclopedia/models/guide_series.py
+  - app/modules/encyclopedia/models/guide_step.py
+  - app/modules/encyclopedia/providers/guide_provider.py
+  - app/modules/encyclopedia/providers/indexed_guide_provider.py
+  - app/modules/encyclopedia/services/adventure_route_adapter.py
+  - app/modules/encyclopedia/services/adventure_route_engine.py
+  - app/modules/encyclopedia/services/guide_auto_validation_contract.py
+  - app/modules/encyclopedia/services/guide_catalog_builder.py
+  - app/modules/encyclopedia/services/guide_catalog_hints.py
+  - app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py
+  - app/modules/encyclopedia/services/guide_catalog_prebuilt_route.py
+  - app/modules/encyclopedia/services/guide_catalog_route_stats.py
+  - app/modules/encyclopedia/services/guide_catalog_route_store.py
+  - app/modules/encyclopedia/services/guide_catalog_step_index.py
+  - app/modules/encyclopedia/services/guide_continuous_navigation.py
+  - app/modules/encyclopedia/services/guide_continuous_preparation.py
+  - app/modules/encyclopedia/services/guide_criterion_scope.py
+  - app/modules/encyclopedia/services/guide_ganymede_cutover.py
+  - app/modules/encyclopedia/services/guide_ganymede_plan_input.py
+  - app/modules/encyclopedia/services/guide_ganymede_preparation.py
+  - app/modules/encyclopedia/services/guide_path_profiles.py
+  - app/modules/encyclopedia/services/guide_prebuilt_rewards.py
+  - app/modules/encyclopedia/services/guide_progress_calculator.py
+  - app/modules/encyclopedia/services/guide_progress_wording.py
+  - app/modules/encyclopedia/services/guide_release_signature.py
+  - app/modules/encyclopedia/services/guide_source_media.py
+  - app/modules/encyclopedia/services/guide_ultime_generated_service.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_conditions.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_route.py
+  - app/modules/encyclopedia/services/guide_ultime_ocre_registry.py
+  - app/modules/encyclopedia/services/guide_ultime_player_policy.py
+  - app/modules/encyclopedia/services/guide_ultime_route_adapter.py
+  - app/modules/encyclopedia/services/guide_ultime_runtime_service.py
+  - app/modules/encyclopedia/services/guide_ultime_temporal_registry.py
+  - app/modules/encyclopedia/views/guide_featured_home.py
+  - app/modules/encyclopedia/views/guide_library_sources.py
+  - app/ui/guide_glyphs.py
+  - scripts/windows/build_guide_rewards.py
+  - scripts/windows/build_guide_routes.py
 shared_dependencies:
   - cartography
   - dofus_data
