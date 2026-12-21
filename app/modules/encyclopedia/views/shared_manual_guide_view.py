@@ -453,27 +453,16 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 sections = {}
         else:
             section_provider = getattr(service, "manual_sections_for_card", None)
-            if callable(section_provider):
-                sections = section_provider(character_key, card)
-                # The section provider owns line materialization. Avoid
-                # calling manual_lines_for_card twice for the same sheet.
-                manual_lines = []
-            else:
+            # The section provider owns line materialization. Lines are read
+            # once, below, only when no provider exists or it returned nothing.
+            sections = section_provider(character_key, card) if callable(section_provider) else None
+            if not isinstance(sections, dict) or not any(sections.values()):
                 line_provider = getattr(service, "manual_lines_for_card", None)
                 manual_lines = (
                     line_provider(character_key, card)
                     if callable(line_provider)
                     else card.get("manual_lines", []) or []
                 )
-                sections = {"now": manual_lines}
-            if not isinstance(sections, dict) or not any(sections.values()):
-                if not manual_lines:
-                    line_provider = getattr(service, "manual_lines_for_card", None)
-                    manual_lines = (
-                        line_provider(character_key, card)
-                        if callable(line_provider)
-                        else card.get("manual_lines", []) or []
-                    )
                 sections = {"now": manual_lines}
         # Imported authored actions are never deduplicated by presentation
         # heuristics. Two visually identical rows may be distinct objectives.
