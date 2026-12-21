@@ -109,8 +109,6 @@ working_set:
   - tools/atlas_quest_evidence_builder.py
   - tools/atlas_tools_on_demand.py
   - tools/audit_ganymede_master_refs.py
-  - tools/audit_ganymede_prerequisites.py
-  - tools/audit_ganymede_quest_candidates.py
   - tools/audit_ganymede_replacement_readiness.py
   - tools/audit_ganymede_stage_needs.py
   - tools/audit_ganymede_step_actions.py
@@ -127,9 +125,6 @@ working_set:
   - tools/audit_pr303_commits.py
   - tools/benchmark_organizer_mirror_windows.py
   - tools/build_ganymede_action_hints.py
-  - tools/build_ganymede_all_guide_stages.py
-  - tools/build_ganymede_home_catalog.py
-  - tools/build_ganymede_id_registry.py
   - tools/build_ganymede_replacement_previews.py
   - tools/build_ganymede_source_cutovers.py
   - tools/build_ganymede_trusted_cutovers.py
@@ -175,7 +170,6 @@ working_set:
   - tools/phase_adaptive_gate.py
   - tools/phase_certification_verdict.py
   - tools/random_order_tests.py
-  - tools/resolve_ganymede_action_labels.py
   - tools/startup_trace_report.py
   - tools/validate_guide_ultime_manual_bundle.py
   - tools/validate_guide_ultime_manual_transversals.py
