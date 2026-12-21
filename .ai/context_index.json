@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "5fdbcc9a27d475ff6ee19f47071cb38950ad3f18",
+      "sha": "45bb1db63a98583827a8671685babbcaebe7c2fc",
       "type": "tree"
     },
     "launch.py": {
@@ -137,7 +137,7 @@
     },
     "local_dofus_data": {
       "mode": "040000",
-      "sha": "1356199771c108c011079a4e6ea6079c74752332",
+      "sha": "6668f9f779457a7e0f43ebb1dcd6514ab33fbe9a",
       "type": "tree"
     },
     "main.py": {
@@ -172,7 +172,7 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "220960b00033a76c9a9aecfa7f8948a0412327fa",
+      "sha": "0f50d55f8a4e0cbb2021770c24f1991988ec62a3",
       "type": "tree"
     },
     "tools": {
