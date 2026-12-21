@@ -412,7 +412,7 @@ if forbidden:
 
     def test_character_cache_uses_one_order_snapshot_and_returns_detached_rows(self) -> None:
         from unittest.mock import patch
-        from app.pages import quest_character_cache as cache
+        from app.services import quest_character_cache as cache
         from app.quest_catalog import QuestCharacter
 
         rows = [QuestCharacter("character:1", "Alpha", 1), QuestCharacter("character:2", "Beta", 2)]
@@ -434,7 +434,7 @@ if forbidden:
 
     def test_character_cache_does_not_publish_roster_during_source_rewrite(self) -> None:
         from unittest.mock import patch
-        from app.pages import quest_character_cache as cache
+        from app.services import quest_character_cache as cache
         from app.quest_catalog import QuestCharacter
 
         with tempfile.TemporaryDirectory() as tmp:
