@@ -21,6 +21,7 @@ working_set:
   - docs/plans/atlas-v4-16-bestiaire-ui.md
   - docs/plans/atlas-v4-17-bestiaire-integration.md
   - docs/plans/atlas-v4-18-encyclopedie-core.md
+  - docs/plans/atlas-v4-19-sqlite.md
   - docs/plans/atlas-v4-20-progression.md
 shared_dependencies: []
 context_entries:
