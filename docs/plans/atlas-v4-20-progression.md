@@ -1,6 +1,6 @@
 # V4-20 — Progression partagée
 
-Contrat source : #486. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-18 (PR #520, fusionnée), V4-19 (PR #521). Base de réalisation : `origin/main` `b4759c31a7e37b97d3e2f1eb16cb2dffac323322`.
+Contrat source : #486. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-18 (PR #520, fusionnée), V4-19 (PR #521, fusionnée). Base de réalisation : `origin/main` `8e3855fae8b1b8e54c50c8e50df9474020da3122`.
 
 ## Points d'entrée candidats
 - `app/core/json_store.py`
