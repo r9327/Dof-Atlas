@@ -16,6 +16,7 @@ working_set:
   - tests/test_application_runtime_characterization.py
   - tests/test_functional_preload_v2.py
   - tests/test_shell_reliability.py
+  - tests/test_tools_navigation.py
   - tests/test_phase8_preload_priority_memory.py
   - tests/test_startup_resource_contracts.py
   - app/core/logger.py

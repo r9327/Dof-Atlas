@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "f1a5772aaa892bba39d43bbb005a3b7b3bcead49",
+      "sha": "c369dabedc3737b0ba520ec1b85ec38d9b679836",
       "type": "tree"
     },
     "launch.py": {
@@ -142,7 +142,7 @@
     },
     "main.py": {
       "mode": "100644",
-      "sha": "3a8257a4b2e12d9410175b164ee58f2ea37f5f2f",
+      "sha": "c833e319092ae800736fa5924d9490463cde1623",
       "type": "blob"
     },
     "requirements-pyside.txt": {
@@ -162,7 +162,7 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "a90fe148bc66c039c4f2a502150baa4eb97d8940",
+      "sha": "018518634eaa659dd19a6cfd23f35a3b78489be1",
       "type": "tree"
     },
     "tools": {
