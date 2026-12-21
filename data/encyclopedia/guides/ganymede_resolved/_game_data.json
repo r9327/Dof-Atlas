@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "format": "atlas.game_data_pin/v1",
+  "source": "dofusdude/dofus3-main",
+  "release": "3.8.4.9",
+  "url": "https://github.com/dofusdude/dofus3-main/releases/tag/3.8.4.9",
+  "files": {
+    "quests.json": "76117e2610a57f0e0f41d6aab12f0793934de52f05e7a897974d22830f022efe",
+    "quest_steps.json": "92fb1edac35830e309a2ef3e0c0b18cce1b471cdbc807aa58094b60cdbd9e228",
+    "quest_objectives.json": "ce50fa167e7d574dfb7de9974a37efe2c83135012370e189ff730d828ea70859",
+    "npcs.json": "d2ad7d80c6f358881b212e1b328b68f8025b0edf5e71b5433ae9382cb9faf747",
+    "maps_information.json": "57ba83332e30482372366d86387803a230fc8c685188ccf018cc5ee19ceab0c9",
+    "subareas.json": "4415cc8f60fc804e2588c5a956dba6bd818d58536a46b94a3458617a5d90318f",
+    "areas.json": "cf121cd59661f6be704958fab630c5e971bd7d0338d0c5d78d86a56a48cd125d",
+    "superareas.json": "33279c975514baf622b0c66ce63502b677450849a2288cb69ca969f72c4af10f",
+    "monsters.json": "ddafd2a9d1d685d9184ba66b8ad90664a7652236b97205de135f1f85fab5ad5f",
+    "items.json": "fd50947b8eb8b5555988c1ef728d3c8fb46f284a0342bfbae2fc990718126e7f",
+    "dungeons.json": "55124e6d8c5e4e2b288f75a0629ec60b35f14be686a7789e36094566aa45641a",
+    "fr.json": "5ce3b605203bae79d0208557d81ac19e03de30eca09279b934b92ab8902d5f13"
+  }
+}

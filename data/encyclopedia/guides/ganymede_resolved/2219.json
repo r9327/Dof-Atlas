@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2219,
+  "extract": "ganymede_extracted/2219.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 14,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "quest": {
+        "resolved": 10,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "npc": {
+        "resolved": 6,
+        "ambiguous": 0,
+        "unknown": 1
+      },
+      "map": {
+        "resolved": 14,
+        "ambiguous": 1,
+        "unknown": 0
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 3
+      },
+      "ref": {
+        "resolved": 8,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {
+      "npc": {
+        "action_type_has_no_npc_role": 1
+      },
+      "map": {
+        "ambiguous": 1
+      },
+      "quantity": {
+        "quantity_not_in_quest_objectives": 3
+      }
+    }
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2219_s0001","position_map":{"status":"resolved","id":95422468,"basis":"cell:Douze[13,26]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"}}]},
+    {"step":2,"stable_id":"ganymede_2219_s0002","position_map":{"status":"resolved","id":95422468,"basis":"cell:Douze[13,26]"},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[15,28],"status":"resolved","id":95420420,"basis":"cell:Douze[15,28]"}]}]},
+    {"step":3,"stable_id":"ganymede_2219_s0003","position_map":{"status":"resolved","id":95420420,"basis":"cell:Douze[15,28]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":231,"basis":"lot1:same_block","label":"Le nouveau monde"},"npc":{"status":"resolved","id":925,"label":"Capitaine Kradoc","basis":"quest:231/startPosition"},"maps":[{"status":"resolved","id":95420420,"basis":"quest:231/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":231,"basis":"lot1:crosswalk","label":"Le nouveau monde"},"refs":[{"kind":"item","id":429,"status":"resolved","basis":"items.json:429","quantity":{"status":"resolved","value":2,"basis":"lot1:source"}},{"kind":"monster","id":292,"status":"resolved","basis":"monsters.json:292","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":3,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":231,"basis":"lot1:crosswalk","label":"Le nouveau monde"},"refs":[{"kind":"item","id":2553,"status":"resolved","basis":"items.json:2553","quantity":{"status":"resolved","value":1,"basis":"lot1:source"}},{"kind":"monster","id":926,"status":"resolved","basis":"monsters.json:926","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":4,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":231,"basis":"lot1:crosswalk","label":"Le nouveau monde"},"refs":[{"kind":"item","id":2551,"status":"resolved","basis":"items.json:2551","quantity":{"status":"resolved","value":1,"basis":"lot1:source"}},{"kind":"monster","id":4574,"status":"resolved","basis":"monsters.json:4574","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":5,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"quest":{"status":"resolved","id":231,"basis":"lot1:crosswalk","label":"Le nouveau monde"},"refs":[{"kind":"item","id":399,"status":"resolved","basis":"items.json:399","quantity":{"status":"resolved","value":1,"basis":"lot1:source"}},{"kind":"item","id":287,"status":"resolved","basis":"items.json:287","quantity":{"status":"resolved","value":3,"basis":"lot1:source"}}]},{"n":6,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":231,"basis":"lot1:same_block","label":"Le nouveau monde"},"npc":{"status":"resolved","id":925,"label":"Capitaine Kradoc","basis":"quest:231/step:422/objective:941(type 3)"}}]},
+    {"step":4,"stable_id":"ganymede_2219_s0004","position_map":{"status":"ambiguous","candidates":[26214400,26215424,26216448,26217472]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-43,-1],"status":"resolved","id":153345,"basis":"cell:Douze[-43,-1]"},{"cell":[-46,18],"status":"resolved","id":154642,"basis":"cell:Douze[-46,18]"}]}]},
+    {"step":5,"stable_id":"ganymede_2219_s0005","position_map":{"status":"resolved","id":154642,"basis":"cell:Douze[-46,18]"},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-56,22],"status":"resolved","id":159766,"basis":"cell:Douze[-56,22]"}]}]},
+    {"step":6,"stable_id":"ganymede_2219_s0006","position_map":{"status":"resolved","id":159766,"basis":"cell:Douze[-56,22]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":240,"basis":"lot1:same_block","label":"Un autre moyen de transport"},"npc":{"status":"resolved","id":936,"label":"Flip Flap","basis":"quest:240/startPosition"},"maps":[{"status":"resolved","id":159766,"basis":"quest:240/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":240,"basis":"lot1:same_block","label":"Un autre moyen de transport"},"npc":{"status":"resolved","id":936,"label":"Flip Flap","basis":"quest:240/step:431/objective:975(type 3)"}}]},
+    {"step":7,"stable_id":"ganymede_2219_s0007","position_map":{"status":"resolved","id":63964417,"basis":"cell:Douze[-54,19]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":239,"basis":"lot1:same_block","label":"Scaéroplane à très grande vitesse"},"npc":{"status":"resolved","id":935,"label":"Spitte Fayeur","basis":"quest:239/startPosition"},"maps":[{"status":"resolved","id":20973058,"basis":"quest:239/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":239,"basis":"lot1:same_block","label":"Scaéroplane à très grande vitesse"},"npc":{"status":"resolved","id":935,"label":"Spitte Fayeur","basis":"quest:239/startPosition"},"maps":[{"status":"resolved","id":20973058,"basis":"quest:239/startPosition"}]}]}
+  ]
+}

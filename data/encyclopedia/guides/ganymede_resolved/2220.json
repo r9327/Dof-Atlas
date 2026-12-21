@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2220,
+  "extract": "ganymede_extracted/2220.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 30,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "quest": {
+        "resolved": 15,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "npc": {
+        "resolved": 4,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "map": {
+        "resolved": 16,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "ref": {
+        "resolved": 3,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {}
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2220_s0001","position_map":{"status":"resolved","id":154642,"basis":"cell:Douze[-46,18]"},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-49,14],"status":"resolved","id":156174,"basis":"cell:Douze[-49,14]"}]}]},
+    {"step":2,"stable_id":"ganymede_2220_s0002","position_map":{"status":"resolved","id":156174,"basis":"cell:Douze[-49,14]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":242,"basis":"lot1:same_block","label":"La vengeance du Kito"},"npc":{"status":"resolved","id":939,"label":"Kito","basis":"quest:242/startPosition"},"maps":[{"status":"resolved","id":156174,"basis":"quest:242/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-57,4],"status":"resolved","id":160260,"basis":"cell:Douze[-57,4]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":3,"stable_id":"ganymede_2220_s0003","position_map":{"status":"resolved","id":160260,"basis":"cell:Douze[-57,4]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":243,"basis":"lot1:same_block","label":"La vengeance de Peggy la Porkass"},"npc":{"status":"resolved","id":940,"label":"Peggy la Porkass","basis":"quest:243/startPosition"},"maps":[{"status":"resolved","id":160260,"basis":"quest:243/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-56,0],"status":"resolved","id":159744,"basis":"cell:Douze[-56,0]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":4,"stable_id":"ganymede_2220_s0004","position_map":{"status":"resolved","id":159744,"basis":"cell:Douze[-56,0]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":230,"basis":"lot1:same_block","label":"Le Gardien du Pont de la Mort"},"npc":{"status":"resolved","id":928,"label":"Gardien du Pont de la Mort","basis":"quest:230/startPosition"},"maps":[{"status":"resolved","id":159744,"basis":"quest:230/startPosition"}]}]},
+    {"step":5,"stable_id":"ganymede_2220_s0005","position_map":{"status":"resolved","id":159744,"basis":"cell:Douze[-56,0]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":230,"basis":"lot1:same_block","label":"Le Gardien du Pont de la Mort"}},{"n":2,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":230,"basis":"lot1:same_block","label":"Le Gardien du Pont de la Mort"}},{"n":3,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":230,"basis":"lot1:same_block","label":"Le Gardien du Pont de la Mort"}},{"n":4,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":230,"basis":"lot1:same_block","label":"Le Gardien du Pont de la Mort"}},{"n":5,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":230,"basis":"lot1:same_block","label":"Le Gardien du Pont de la Mort"}},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-55,-4],"status":"resolved","id":159492,"basis":"cell:Douze[-55,-4]"}]},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":8,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":6,"stable_id":"ganymede_2220_s0006","position_map":{"status":"resolved","id":159492,"basis":"cell:Douze[-55,-4]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":242,"basis":"lot1:same_block","label":"La vengeance du Kito"}},{"n":2,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":242,"basis":"lot1:same_block","label":"La vengeance du Kito"},"refs":[{"kind":"monster","id":1049,"status":"resolved","basis":"monsters.json:1049","quantity":{"status":"resolved","value":1,"basis":"lot1:source"}}]},{"n":3,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":242,"basis":"lot1:same_block","label":"La vengeance du Kito"},"refs":[{"kind":"monster","id":1050,"status":"resolved","basis":"monsters.json:1050","quantity":{"status":"resolved","value":1,"basis":"lot1:source"}}]},{"n":4,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":242,"basis":"lot1:same_block","label":"La vengeance du Kito"},"refs":[{"kind":"monster","id":1048,"status":"resolved","basis":"monsters.json:1048","quantity":{"status":"resolved","value":1,"basis":"lot1:source"}}]},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-58,-5],"status":"resolved","id":161029,"basis":"cell:Douze[-58,-5]"}]},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"}},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":8,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":7,"stable_id":"ganymede_2220_s0007","position_map":{"status":"resolved","id":161029,"basis":"cell:Douze[-58,-5]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":233,"basis":"lot1:same_block","label":"Le Chevalier Noir et Rose"},"npc":{"status":"resolved","id":927,"label":"Chevalier Noir et Rose","basis":"quest:233/startPosition"},"maps":[{"status":"resolved","id":161029,"basis":"quest:233/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":233,"basis":"lot1:same_block","label":"Le Chevalier Noir et Rose"}},{"n":3,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":243,"basis":"lot1:same_block","label":"La vengeance de Peggy la Porkass"}}]}
+  ]
+}

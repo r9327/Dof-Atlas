@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2284,
+  "extract": "ganymede_extracted/2284.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 49,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "quest": {
+        "resolved": 23,
+        "ambiguous": 0,
+        "unknown": 1
+      },
+      "npc": {
+        "resolved": 1,
+        "ambiguous": 9,
+        "unknown": 15
+      },
+      "map": {
+        "resolved": 29,
+        "ambiguous": 15,
+        "unknown": 6
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 10
+      },
+      "ref": {
+        "resolved": 11,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {
+      "quest": {
+        "only_match_already_tied_to_other_ganymede_quest": 1
+      },
+      "npc": {
+        "action_type_has_no_npc_role": 14,
+        "ambiguous": 9,
+        "quest_context_unknown": 1
+      },
+      "map": {
+        "ambiguous": 15,
+        "no_map_at_cell": 4,
+        "no_world_in_step": 2
+      },
+      "quantity": {
+        "no_resolved_quest_context": 1,
+        "quantity_not_in_quest_objectives": 9
+      }
+    }
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2284_s0001","actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[21,-33],"status":"unknown","reason":"no_world_in_step"}]}]},
+    {"step":2,"stable_id":"ganymede_2284_s0002","position_map":{"status":"ambiguous","candidates":[209192193,211290112,211291136]},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":2409,"basis":"lot1:same_block","label":"Au détour d'un rêve perdu"},"npc":{"status":"resolved","id":6167,"label":"Draconiros","basis":"quest:2409/startPosition"},"maps":[{"status":"resolved","id":207623176,"basis":"quest:2409/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"refs":[{"kind":"quest","id":2050,"status":"resolved","basis":"quests.json:2050"}]},{"n":3,"type":{"status":"resolved","value":"objective","basis":"lot1:quest_block:in_progress"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"}},{"n":4,"type":{"status":"resolved","value":"objective","basis":"lot1:quest_block:in_progress"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"}},{"n":5,"type":{"status":"resolved","value":"objective","basis":"lot1:quest_block:in_progress"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"}},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"}},{"n":7,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"maps":[{"cell":[-6,-3],"status":"resolved","id":134403,"basis":"cell:Douze[-6,-3]"}]},{"n":8,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"maps":[{"cell":[4,-19],"status":"ambiguous","candidates":[147063810,191104000,222564364]}]},{"n":9,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"maps":[{"cell":[-22,33],"status":"resolved","id":212864000,"basis":"cell:Douze[-22,33]"}]},{"n":10,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"maps":[{"cell":[-76,-80],"status":"resolved","id":54171984,"basis":"cell:Douze[-76,-80]"}]},{"n":11,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"maps":[{"cell":[2,1],"status":"resolved","id":88081174,"basis":"cell:Douze[2,1]"}]},{"n":12,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"maps":[{"cell":[38,-21],"status":"resolved","id":163054849,"basis":"cell:Douze[38,-21]"}]}]},
+    {"step":3,"stable_id":"ganymede_2284_s0003","actions":[]},
+    {"step":4,"stable_id":"ganymede_2284_s0004","position_map":{"status":"ambiguous","candidates":[209192193,211290112,211291136]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-3,-4],"status":"ambiguous","candidates":[97255957,97256981,97256983,97258005,97258007,97258009,97259029,97259031,97259033,97260053,97260055,97260057,185861637]}]}]},
+    {"step":5,"stable_id":"ganymede_2284_s0005","position_map":{"status":"ambiguous","candidates":[97255957,97256981,97256983,97258005,97258007,97258009,97259029,97259031,97259033,97260053,97260055,97260057,185861637]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[37,-42],"status":"resolved","id":206833155,"basis":"cell:Douze[37,-42]"}]}]},
+    {"step":6,"stable_id":"ganymede_2284_s0006","position_map":{"status":"resolved","id":206833155,"basis":"cell:Douze[37,-42]"},"actions":[{"n":1,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2409,"basis":"lot1:crosswalk","label":"Au détour d'un rêve perdu"},"npc":{"status":"ambiguous","candidates":[6167,6196]},"refs":[{"kind":"item","id":23705,"status":"resolved","basis":"items.json:23705","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[39,-46],"status":"resolved","id":207095297,"basis":"cell:Douze[39,-46]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"}},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":7,"stable_id":"ganymede_2284_s0007","position_map":{"status":"resolved","id":207095297,"basis":"cell:Douze[39,-46]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[37,-42],"status":"resolved","id":206833155,"basis":"cell:Douze[37,-42]"},{"cell":[21,-33],"status":"ambiguous","candidates":[209192193,211290112,211291136]}]}]},
+    {"step":8,"stable_id":"ganymede_2284_s0008","position_map":{"status":"ambiguous","candidates":[209192193,211290112,211291136]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[43,-57],"status":"resolved","id":214961664,"basis":"cell:Douze[43,-57]"}]}]},
+    {"step":9,"stable_id":"ganymede_2284_s0009","position_map":{"status":"resolved","id":214961664,"basis":"cell:Douze[43,-57]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[15,-20],"status":"unknown","reason":"no_map_at_cell"}]}]},
+    {"step":10,"stable_id":"ganymede_2284_s0010","position_map":{"status":"unknown","reason":"no_map_at_cell"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[4,-19],"status":"ambiguous","candidates":[147063810,191104000,222564364]}]}]},
+    {"step":11,"stable_id":"ganymede_2284_s0011","position_map":{"status":"ambiguous","candidates":[147063810,191104000,222564364]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[4,-6],"status":"ambiguous","candidates":[68552193,95683073,95683075,95684097,95684099,95685121,95685123,95686145,95686147,95687169,95687171]}]}]},
+    {"step":12,"stable_id":"ganymede_2284_s0012","position_map":{"status":"ambiguous","candidates":[68552193,95683073,95683075,95684097,95684099,95685121,95685123,95686145,95686147,95687169,95687171]},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-73,-76],"status":"unknown","reason":"no_map_at_cell"}]}]},
+    {"step":13,"stable_id":"ganymede_2284_s0013","position_map":{"status":"unknown","reason":"no_map_at_cell"},"actions":[{"n":1,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"unknown","reason":"only_match_already_tied_to_other_ganymede_quest","candidates":[1906],"other_ganymede_quests":[1602]},"npc":{"status":"unknown","reason":"quest_context_unknown"},"refs":[{"kind":"item","id":19165,"status":"resolved","basis":"items.json:19165","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]}]},
+    {"step":14,"stable_id":"ganymede_2284_s0014","actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[4,-15],"status":"unknown","reason":"no_world_in_step"}]}]},
+    {"step":15,"stable_id":"ganymede_2284_s0015","position_map":{"status":"resolved","id":188745223,"basis":"cell:Douze[4,-15]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[21,-33],"status":"ambiguous","candidates":[209192193,211290112,211291136]}]}]},
+    {"step":16,"stable_id":"ganymede_2284_s0016","position_map":{"status":"ambiguous","candidates":[209192193,211290112,211291136]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-57,-1],"status":"resolved","id":160513,"basis":"cell:Douze[-57,-1]"}]}]},
+    {"step":17,"stable_id":"ganymede_2284_s0017","position_map":{"status":"resolved","id":160513,"basis":"cell:Douze[-57,-1]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[0,3],"status":"resolved","id":88212244,"basis":"cell:Douze[0,3]"}]}]},
+    {"step":18,"stable_id":"ganymede_2284_s0018","position_map":{"status":"resolved","id":88212244,"basis":"cell:Douze[0,3]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-7,19],"status":"resolved","id":221119494,"basis":"cell:Douze[-7,19]"}]}]},
+    {"step":19,"stable_id":"ganymede_2284_s0019","position_map":{"status":"resolved","id":221119494,"basis":"cell:Douze[-7,19]"},"actions":[{"n":1,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"refs":[{"kind":"monster","id":6928,"status":"resolved","basis":"monsters.json:6928","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":6937,"status":"resolved","basis":"monsters.json:6937","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":6928,"status":"resolved","basis":"monsters.json:6928","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":6928,"status":"resolved","basis":"monsters.json:6928","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":6938,"status":"resolved","basis":"monsters.json:6938","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"item","id":16460,"status":"resolved","basis":"items.json:16460","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-6,20],"status":"resolved","id":221511685,"basis":"cell:Douze[-6,20]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":20,"stable_id":"ganymede_2284_s0020","position_map":{"status":"resolved","id":221511685,"basis":"cell:Douze[-6,20]"},"actions":[{"n":1,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"npc":{"status":"ambiguous","candidates":[3499,6687,6689,6742]},"refs":[{"kind":"item","id":26710,"status":"resolved","basis":"items.json:26710","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[-5,21],"status":"resolved","id":221512198,"basis":"cell:Douze[-5,21]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[-4,23],"status":"resolved","id":221512200,"basis":"cell:Douze[-4,23]"}]},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[0,16],"status":"resolved","id":221512707,"basis":"cell:Douze[0,16]"}]},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[-1,15],"status":"resolved","id":221512194,"basis":"cell:Douze[-1,15]"}]},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[-4,13],"status":"resolved","id":221512192,"basis":"cell:Douze[-4,13]"}]},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[-6,15],"status":"resolved","id":221643266,"basis":"cell:Douze[-6,15]"}]},{"n":8,"type":{"status":"resolved","value":"move","basis":"lot1:coordinates"},"quest":{"status":"resolved","id":2449,"basis":"lot1:crosswalk","label":"La bête au bois dormant"},"maps":[{"cell":[-7,17],"status":"resolved","id":221643780,"basis":"cell:Douze[-7,17]"}]},{"n":9,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-3,19],"status":"ambiguous","candidates":[220988422,221250562]}]}]},
+    {"step":21,"stable_id":"ganymede_2284_s0021","position_map":{"status":"ambiguous","candidates":[220988422,221250562]},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":2449,"basis":"lot1:same_block","label":"La bête au bois dormant"},"npc":{"status":"ambiguous","candidates":[3499,6687,6689,6742]},"refs":[{"kind":"item","id":26710,"status":"resolved","basis":"items.json:26710","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]}]}
+  ]
+}

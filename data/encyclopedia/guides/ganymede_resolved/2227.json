@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2227,
+  "extract": "ganymede_extracted/2227.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 32,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "quest": {
+        "resolved": 5,
+        "ambiguous": 4,
+        "unknown": 2
+      },
+      "npc": {
+        "resolved": 1,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "map": {
+        "resolved": 12,
+        "ambiguous": 3,
+        "unknown": 1
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 3
+      },
+      "ref": {
+        "resolved": 26,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {
+      "quest": {
+        "no_item_or_monster_ref_in_quest_blocks": 2,
+        "several_quests_name_block_refs": 4
+      },
+      "map": {
+        "ambiguous": 3,
+        "no_world_in_step": 1
+      },
+      "quantity": {
+        "no_resolved_quest_context": 1,
+        "quantity_not_in_quest_objectives": 2
+      }
+    }
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2227_s0001","actions":[{"n":1,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":548,"status":"resolved","basis":"items.json:548","quantity":{"status":"resolved","value":10,"basis":"lot1:source"}}]},{"n":2,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":283,"status":"resolved","basis":"items.json:283","quantity":{"status":"resolved","value":10,"basis":"lot1:source"}}]},{"n":3,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":539,"status":"resolved","basis":"items.json:539","quantity":{"status":"resolved","value":10,"basis":"lot1:source"}}]},{"n":4,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":580,"status":"resolved","basis":"items.json:580","quantity":{"status":"resolved","value":10,"basis":"lot1:source"}}]},{"n":5,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":989,"status":"resolved","basis":"items.json:989","quantity":{"status":"resolved","value":10,"basis":"lot1:source"}}]},{"n":6,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":991,"status":"resolved","basis":"items.json:991","quantity":{"status":"resolved","value":10,"basis":"lot1:source"}}]},{"n":7,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":281,"status":"resolved","basis":"items.json:281","quantity":{"status":"resolved","value":6,"basis":"lot1:source"}}]},{"n":8,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":17179,"status":"resolved","basis":"items.json:17179","quantity":{"status":"resolved","value":5,"basis":"lot1:source"}}]},{"n":9,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":6965,"status":"resolved","basis":"items.json:6965","quantity":{"status":"resolved","value":5,"basis":"lot1:source"}}]},{"n":10,"type":{"status":"resolved","value":"obtain","basis":"lot1:tag:item_quantity"},"refs":[{"kind":"item","id":6964,"status":"resolved","basis":"items.json:6964","quantity":{"status":"resolved","value":5,"basis":"lot1:source"}}]}]},
+    {"step":2,"stable_id":"ganymede_2227_s0002","actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"maps":[{"cell":[-15,-1],"status":"unknown","reason":"no_world_in_step"}]}]},
+    {"step":3,"stable_id":"ganymede_2227_s0003","position_map":{"status":"resolved","id":73401090,"basis":"cell:Douze[-15,-1]"},"actions":[{"n":1,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"ambiguous","candidates":[148,485,714],"reason":"several_quests_name_block_refs"},"refs":[{"kind":"quest","id":148,"status":"resolved","basis":"quests.json:148"}]},{"n":2,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"unknown","reason":"no_item_or_monster_ref_in_quest_blocks"},"refs":[{"kind":"quest","id":149,"status":"resolved","basis":"quests.json:149"}]},{"n":3,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"resolved","id":150,"basis":"objectives_match:item:10789,item:10791","label":"Charger la mule"},"refs":[{"kind":"quest","id":150,"status":"resolved","basis":"quests.json:150"}]},{"n":4,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"maps":[{"cell":[-15,-2],"status":"resolved","id":73401091,"basis":"cell:Douze[-15,-2]"}]},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":4,"stable_id":"ganymede_2227_s0004","position_map":{"status":"resolved","id":73401091,"basis":"cell:Douze[-15,-2]"},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-11,2],"status":"resolved","id":73402881,"basis":"cell:Douze[-11,2]"}]}]},
+    {"step":5,"stable_id":"ganymede_2227_s0005","position_map":{"status":"resolved","id":73402881,"basis":"cell:Douze[-11,2]"},"actions":[{"n":1,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"ambiguous","candidates":[148,485,714],"reason":"several_quests_name_block_refs"},"refs":[{"kind":"item","id":10786,"status":"resolved","basis":"items.json:10786","quantity":{"status":"resolved","value":2,"basis":"lot1:source"}},{"kind":"monster","id":748,"status":"resolved","basis":"monsters.json:748","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]},{"n":2,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":150,"basis":"objectives_match:item:10789,item:10791","label":"Charger la mule"},"refs":[{"kind":"item","id":10789,"status":"resolved","basis":"items.json:10789","quantity":{"status":"resolved","value":2,"basis":"lot1:source"}},{"kind":"monster","id":785,"status":"resolved","basis":"monsters.json:785","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":3,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":150,"basis":"objectives_match:item:10789,item:10791","label":"Charger la mule"},"refs":[{"kind":"item","id":10791,"status":"resolved","basis":"items.json:10791","quantity":{"status":"resolved","value":2,"basis":"lot1:source"}},{"kind":"monster","id":746,"status":"resolved","basis":"monsters.json:746","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"quest":{"status":"ambiguous","candidates":[148,485,714],"reason":"several_quests_name_block_refs"},"refs":[{"kind":"item","id":7904,"status":"resolved","basis":"items.json:7904","quantity":{"status":"resolved","value":2,"basis":"lot1:source"}},{"kind":"item","id":7904,"status":"resolved","basis":"items.json:7904","quantity":{"status":"resolved","value":7,"basis":"lot1:source"}}]},{"n":5,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"refs":[{"kind":"quest","id":485,"status":"resolved","basis":"quests.json:485"}]},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-11,12],"status":"resolved","id":73402891,"basis":"cell:Douze[-11,12]"}]}]},
+    {"step":6,"stable_id":"ganymede_2227_s0006","position_map":{"status":"resolved","id":73402891,"basis":"cell:Douze[-11,12]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":485,"basis":"lot1:same_block","label":"Le cimetière primitif"},"npc":{"status":"resolved","id":1219,"label":"Warko Linch","basis":"quest:485/startPosition"},"maps":[{"status":"resolved","id":73402891,"basis":"quest:485/startPosition"}],"refs":[{"kind":"item","id":7904,"status":"resolved","basis":"items.json:7904","quantity":{"status":"resolved","value":5,"basis":"lot1:source"}}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-10,13],"status":"ambiguous","candidates":[40895488,40895746,64489222]}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":7,"stable_id":"ganymede_2227_s0007","position_map":{"status":"resolved","id":64488706,"basis":"cell:Douze[-11,17]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"maps":[{"cell":[-12,19],"status":"resolved","id":64487936,"basis":"cell:Douze[-12,19]"},{"cell":[-17,8],"status":"ambiguous","candidates":[139784,107218944,107219968,107220992,107222016,107223040,107224064]}]}]},
+    {"step":8,"stable_id":"ganymede_2227_s0008","position_map":{"status":"ambiguous","candidates":[139784,107218944,107219968,107220992,107222016,107223040,107224064]},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-15,-1],"status":"resolved","id":73401090,"basis":"cell:Douze[-15,-1]"}]}]},
+    {"step":9,"stable_id":"ganymede_2227_s0009","position_map":{"status":"resolved","id":73401090,"basis":"cell:Douze[-15,-1]"},"actions":[{"n":1,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"unknown","reason":"no_item_or_monster_ref_in_quest_blocks"},"refs":[{"kind":"quest","id":149,"status":"resolved","basis":"quests.json:149"}]},{"n":2,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"ambiguous","candidates":[148,485,714],"reason":"several_quests_name_block_refs"},"refs":[{"kind":"quest","id":148,"status":"resolved","basis":"quests.json:148"}]},{"n":3,"type":{"status":"resolved","value":"do_quest","basis":"lot1:tag:quest"},"quest":{"status":"resolved","id":150,"basis":"objectives_match:item:10789,item:10791","label":"Charger la mule"},"refs":[{"kind":"quest","id":150,"status":"resolved","basis":"quests.json:150"}]}]}
+  ]
+}

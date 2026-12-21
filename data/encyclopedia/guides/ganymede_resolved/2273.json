@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2273,
+  "extract": "ganymede_extracted/2273.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 25,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "quest": {
+        "resolved": 3,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "npc": {
+        "resolved": 0,
+        "ambiguous": 2,
+        "unknown": 11
+      },
+      "map": {
+        "resolved": 20,
+        "ambiguous": 5,
+        "unknown": 3
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 7
+      },
+      "ref": {
+        "resolved": 7,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {
+      "npc": {
+        "action_type_has_no_npc_role": 11,
+        "ambiguous": 2
+      },
+      "map": {
+        "ambiguous": 5,
+        "no_map_at_cell": 2,
+        "no_world_in_step": 1
+      },
+      "quantity": {
+        "no_resolved_quest_context": 1,
+        "quantity_not_in_quest_objectives": 6
+      }
+    }
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2273_s0001","actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-5,-9],"status":"unknown","reason":"no_world_in_step"}]}]},
+    {"step":2,"stable_id":"ganymede_2273_s0002","position_map":{"status":"ambiguous","candidates":[185860608,195298312]},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[2,-3],"status":"resolved","id":88081178,"basis":"cell:Douze[2,-3]"}]}]},
+    {"step":3,"stable_id":"ganymede_2273_s0003","position_map":{"status":"resolved","id":88081178,"basis":"cell:Douze[2,-3]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[4,-6],"status":"ambiguous","candidates":[68552193,95683073,95683075,95684097,95684099,95685121,95685123,95686145,95686147,95687169,95687171]}]}]},
+    {"step":4,"stable_id":"ganymede_2273_s0004","position_map":{"status":"ambiguous","candidates":[68552193,95683073,95683075,95684097,95684099,95685121,95685123,95686145,95686147,95687169,95687171]},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-1,-4],"status":"resolved","id":185862661,"basis":"cell:Douze[-1,-4]"}]}]},
+    {"step":5,"stable_id":"ganymede_2273_s0005","position_map":{"status":"resolved","id":185862661,"basis":"cell:Douze[-1,-4]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"maps":[{"cell":[-6,-3],"status":"resolved","id":134403,"basis":"cell:Douze[-6,-3]"}]}]},
+    {"step":6,"stable_id":"ganymede_2273_s0006","position_map":{"status":"resolved","id":134403,"basis":"cell:Douze[-6,-3]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-9,-45],"status":"resolved","id":132123138,"basis":"cell:Douze[-9,-45]"}]}]},
+    {"step":7,"stable_id":"ganymede_2273_s0007","position_map":{"status":"resolved","id":132123138,"basis":"cell:Douze[-9,-45]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-4,28],"status":"resolved","id":84411396,"basis":"cell:Douze[-4,28]"}]}]},
+    {"step":8,"stable_id":"ganymede_2273_s0008","position_map":{"status":"resolved","id":84411396,"basis":"cell:Douze[-4,28]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-74,-83],"status":"unknown","reason":"no_map_at_cell"}]}]},
+    {"step":9,"stable_id":"ganymede_2273_s0009","position_map":{"status":"unknown","reason":"no_map_at_cell"},"actions":[{"n":1,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":2051,"basis":"lot1:crosswalk","label":"Le silence est d'Aure"},"npc":{"status":"ambiguous","candidates":[4076,4695,4697,4698]},"refs":[{"kind":"item","id":19165,"status":"resolved","basis":"items.json:19165","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]}]},
+    {"step":10,"stable_id":"ganymede_2273_s0010","position_map":{"status":"resolved","id":88086280,"basis":"cell:Douze[12,15]"},"actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-4,28],"status":"resolved","id":84411396,"basis":"cell:Douze[-4,28]"}]}]},
+    {"step":11,"stable_id":"ganymede_2273_s0011","position_map":{"status":"resolved","id":84411396,"basis":"cell:Douze[-4,28]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[2,-14],"status":"resolved","id":190843392,"basis":"cell:Douze[2,-14]"},{"cell":[2,-13],"status":"resolved","id":190843393,"basis":"cell:Douze[2,-13]"}]}]},
+    {"step":12,"stable_id":"ganymede_2273_s0012","position_map":{"status":"resolved","id":190843393,"basis":"cell:Douze[2,-13]"},"actions":[{"n":1,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":2051,"basis":"lot1:crosswalk","label":"Le silence est d'Aure"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"refs":[{"kind":"monster","id":5470,"status":"resolved","basis":"monsters.json:5470","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":5471,"status":"resolved","basis":"monsters.json:5471","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":5478,"status":"resolved","basis":"monsters.json:5478","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":5478,"status":"resolved","basis":"monsters.json:5478","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-5,-5],"status":"resolved","id":133893,"basis":"cell:Douze[-5,-5]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":5,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":8,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":9,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":10,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"}}]},
+    {"step":13,"stable_id":"ganymede_2273_s0013","position_map":{"status":"resolved","id":133893,"basis":"cell:Douze[-5,-5]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[2,-13],"status":"resolved","id":190843393,"basis":"cell:Douze[2,-13]"}]}]},
+    {"step":14,"stable_id":"ganymede_2273_s0014","position_map":{"status":"resolved","id":190843393,"basis":"cell:Douze[2,-13]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[-5,-9],"status":"ambiguous","candidates":[185860608,195298312]}]}]},
+    {"step":15,"stable_id":"ganymede_2273_s0015","position_map":{"status":"ambiguous","candidates":[185860608,195298312]},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":2051,"basis":"lot1:same_block","label":"Le silence est d'Aure"},"npc":{"status":"ambiguous","candidates":[4076,4695,4697,4698]},"refs":[{"kind":"item","id":19629,"status":"resolved","basis":"items.json:19629","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":2,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"refs":[{"kind":"item","id":20286,"status":"resolved","basis":"items.json:20286","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]}]}
+  ]
+}

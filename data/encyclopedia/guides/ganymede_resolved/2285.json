@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2285,
+  "extract": "ganymede_extracted/2285.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 9,
+        "ambiguous": 0,
+        "unknown": 3
+      },
+      "quest": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "npc": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 1
+      },
+      "map": {
+        "resolved": 3,
+        "ambiguous": 0,
+        "unknown": 1
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 2
+      },
+      "ref": {
+        "resolved": 2,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {
+      "type": {
+        "no_structured_signal_in_extract": 3
+      },
+      "npc": {
+        "action_type_has_no_npc_role": 1
+      },
+      "map": {
+        "no_world_in_step": 1
+      },
+      "quantity": {
+        "no_resolved_quest_context": 2
+      }
+    }
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2285_s0001","actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"refs":[{"kind":"item","id":27803,"status":"resolved","basis":"items.json:27803","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]},{"n":2,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":3,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":4,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":5,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}}]},
+    {"step":2,"stable_id":"ganymede_2285_s0002","actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[-5,3],"status":"unknown","reason":"no_world_in_step"}]}]},
+    {"step":3,"stable_id":"ganymede_2285_s0003","position_map":{"status":"resolved","id":104071939,"basis":"cell:Douze[-5,3]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"maps":[{"cell":[38,-80],"status":"resolved","id":223348487,"basis":"cell:Douze[38,-80]"}]}]},
+    {"step":4,"stable_id":"ganymede_2285_s0004","position_map":{"status":"resolved","id":223348487,"basis":"cell:Douze[38,-80]"},"actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"}},{"n":2,"type":{"status":"unknown","reason":"no_structured_signal_in_extract"}},{"n":3,"type":{"status":"unknown","reason":"no_structured_signal_in_extract"}},{"n":4,"type":{"status":"unknown","reason":"no_structured_signal_in_extract"}},{"n":5,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"refs":[{"kind":"item","id":27803,"status":"resolved","basis":"items.json:27803","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]}]}
+  ]
+}

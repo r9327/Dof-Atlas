@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_resolution/v1",
+  "guide_id": 2247,
+  "extract": "ganymede_extracted/2247.json",
+  "game_data": {
+    "source": "dofusdude/dofus3-main",
+    "release": "3.8.4.9"
+  },
+  "editorial_text_stored": false,
+  "summary": {
+    "by_category": {
+      "type": {
+        "resolved": 23,
+        "ambiguous": 0,
+        "unknown": 6
+      },
+      "quest": {
+        "resolved": 4,
+        "ambiguous": 0,
+        "unknown": 0
+      },
+      "npc": {
+        "resolved": 1,
+        "ambiguous": 2,
+        "unknown": 1
+      },
+      "map": {
+        "resolved": 3,
+        "ambiguous": 4,
+        "unknown": 1
+      },
+      "quantity": {
+        "resolved": 0,
+        "ambiguous": 0,
+        "unknown": 15
+      },
+      "ref": {
+        "resolved": 16,
+        "ambiguous": 0,
+        "unknown": 0
+      }
+    },
+    "not_resolved_reasons": {
+      "type": {
+        "no_structured_signal_in_extract": 1,
+        "no_typed_signal_with_refs": 5
+      },
+      "npc": {
+        "action_type_has_no_npc_role": 1,
+        "ambiguous": 2
+      },
+      "map": {
+        "ambiguous": 4,
+        "no_world_in_step": 1
+      },
+      "quantity": {
+        "no_resolved_quest_context": 7,
+        "quantity_not_in_quest_objectives": 8
+      }
+    }
+  },
+  "contradictions": [],
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2247_s0001","actions":[{"n":1,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"refs":[{"kind":"item","id":8698,"status":"resolved","basis":"items.json:8698","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}},{"kind":"quest","id":1614,"status":"resolved","basis":"quests.json:1614"}]},{"n":2,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":3,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":4,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":5,"type":{"status":"resolved","value":"follow_guide","basis":"lot1:tag:guide"}},{"n":6,"type":{"status":"unknown","reason":"no_structured_signal_in_extract"}}]},
+    {"step":2,"stable_id":"ganymede_2247_s0002","actions":[{"n":1,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[3,1],"status":"unknown","reason":"no_world_in_step"}]}]},
+    {"step":3,"stable_id":"ganymede_2247_s0003","position_map":{"status":"resolved","id":88081686,"basis":"cell:Douze[3,1]"},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_start","basis":"lot1:quest_block:start"},"quest":{"status":"resolved","id":1614,"basis":"lot1:same_block","label":"La quête de l'oiseau du temps"},"npc":{"status":"resolved","id":2804,"label":"Khelebragon","basis":"quest:1614/startPosition"},"maps":[{"status":"resolved","id":88081686,"basis":"quest:1614/startPosition"}]},{"n":2,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"},"maps":[{"cell":[7,3],"status":"resolved","id":88083732,"basis":"cell:Douze[7,3]"}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":5,"type":{"status":"unknown","reason":"no_typed_signal_with_refs","signals":["item_ref"]},"refs":[{"kind":"item","id":15910,"status":"resolved","basis":"items.json:15910","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":8,"type":{"status":"unknown","reason":"no_typed_signal_with_refs","signals":["item_ref"]},"refs":[{"kind":"item","id":15909,"status":"resolved","basis":"items.json:15909","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]},{"n":9,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}}]},
+    {"step":4,"stable_id":"ganymede_2247_s0004","position_map":{"status":"ambiguous","candidates":[143138823,143139847,144969990,148898305,205788166]},"actions":[{"n":1,"type":{"status":"resolved","value":"npc_talk","basis":"lot1:keyword"},"quest":{"status":"resolved","id":1614,"basis":"lot1:crosswalk","label":"La quête de l'oiseau du temps"},"npc":{"status":"ambiguous","candidates":[2804,2807]}}]},
+    {"step":5,"stable_id":"ganymede_2247_s0005","position_map":{"status":"ambiguous","candidates":[143138823,143139847,144969990,148898305,205788166]},"actions":[{"n":1,"type":{"status":"resolved","value":"combat","basis":"lot1:tag:monster"},"quest":{"status":"resolved","id":1614,"basis":"lot1:crosswalk","label":"La quête de l'oiseau du temps"},"npc":{"status":"unknown","reason":"action_type_has_no_npc_role"},"refs":[{"kind":"monster","id":3970,"status":"resolved","basis":"monsters.json:3970","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":3970,"status":"resolved","basis":"monsters.json:3970","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":3970,"status":"resolved","basis":"monsters.json:3970","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":556,"status":"resolved","basis":"monsters.json:556","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":3970,"status":"resolved","basis":"monsters.json:3970","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"item","id":17078,"status":"resolved","basis":"items.json:17078","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"item","id":19629,"status":"resolved","basis":"items.json:19629","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}},{"kind":"monster","id":3970,"status":"resolved","basis":"monsters.json:3970","quantity":{"status":"unknown","reason":"quantity_not_in_quest_objectives"}}]},{"n":2,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"maps":[{"cell":[3,1],"status":"ambiguous","candidates":[144703488,146014208,146014466,146015490,146146562,146147328]}]},{"n":3,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":4,"type":{"status":"resolved","value":"move","basis":"lot1:keyword"}},{"n":5,"type":{"status":"unknown","reason":"no_typed_signal_with_refs","signals":["item_ref"]},"refs":[{"kind":"item","id":15910,"status":"resolved","basis":"items.json:15910","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]},{"n":6,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":7,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":8,"type":{"status":"unknown","reason":"no_typed_signal_with_refs","signals":["item_ref"]},"refs":[{"kind":"item","id":15909,"status":"resolved","basis":"items.json:15909","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]},{"n":9,"type":{"status":"resolved","value":"move","basis":"lot1:relative_move"}},{"n":10,"type":{"status":"unknown","reason":"no_typed_signal_with_refs","signals":["item_ref"]},"refs":[{"kind":"item","id":15910,"status":"resolved","basis":"items.json:15910","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]}]},
+    {"step":6,"stable_id":"ganymede_2247_s0006","position_map":{"status":"ambiguous","candidates":[144703488,146014208,146014466,146015490,146146562,146147328]},"actions":[{"n":1,"type":{"status":"resolved","value":"quest_end","basis":"lot1:quest_block:end"},"quest":{"status":"resolved","id":1614,"basis":"lot1:same_block","label":"La quête de l'oiseau du temps"},"npc":{"status":"ambiguous","candidates":[2804,2807]}},{"n":2,"type":{"status":"resolved","value":"mention","basis":"lot1:not_a_checklist_line"},"refs":[{"kind":"item","id":8698,"status":"resolved","basis":"items.json:8698","quantity":{"status":"unknown","reason":"no_resolved_quest_context"}}]}]}
+  ]
+}
