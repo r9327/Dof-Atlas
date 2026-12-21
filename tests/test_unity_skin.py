@@ -1006,15 +1006,15 @@ class UnitySkinTests(unittest.TestCase):
             back = breadcrumb.findChild(AtlasButton, "GuideBreadcrumbButton")
             back.click()
             self.assertEqual(nav, ["Home"])
-            self.assertIsNotNone(shell.almanax_calendar.graphicsEffect())
+            self.assertIsNotNone(page.calendar.graphicsEffect())
             for day in (Qt.Saturday, Qt.Sunday):
-                color = shell.almanax_calendar.weekdayTextFormat(day).foreground().color()
+                color = page.calendar.weekdayTextFormat(day).foreground().color()
                 self.assertEqual(color, QColor(UNITY_PALETTE["TEXT_SOFT"]))
             future = QDate.currentDate().addDays(45)
-            shell.almanax_calendar.setSelectedDate(future)
-            self.assertEqual(shell.almanax_calendar.selectedDate(), future)
+            page.calendar.setSelectedDate(future)
+            self.assertEqual(page.calendar.selectedDate(), future)
             self.assertEqual(
-                shell.almanax_selected_date_label.text(),
+                page.selected_date_label.text(),
                 future.toString("dddd d MMMM yyyy"),
             )
             day_key = future.toString("yyyy-MM-dd")
