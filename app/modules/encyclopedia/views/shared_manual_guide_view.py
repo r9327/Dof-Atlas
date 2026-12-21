@@ -1902,7 +1902,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         )
 
     def _participant_source_signature(self) -> tuple[object, ...]:
-        from app.pages.quest_character_cache import quest_character_source_signature
+        from app.services.quest_character_cache import quest_character_source_signature
 
         service = self.participant_service
         profile_path = getattr(service, "profile_path", None)

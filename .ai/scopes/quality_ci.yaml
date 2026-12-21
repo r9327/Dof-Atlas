@@ -73,6 +73,7 @@ working_set:
   - tools/static_debt_node/package.json
   - tools/static_debt_node/package-lock.json
   - tests/test_static_debt.py
+  - tests/test_architecture_rules.py
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1

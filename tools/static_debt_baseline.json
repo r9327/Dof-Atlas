@@ -1,5 +1,156 @@
 {
  "findings": {
+  "atlas": {
+   "file-over-1000-lines": {
+    "app/core/runtime_state.py": 1796,
+    "app/macros/switch_click.py": 1457,
+    "app/modules/encyclopedia/providers/achievement_provider.py": 1023,
+    "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py": 2491,
+    "app/modules/encyclopedia/providers/memory_bound_guide_provider.py": 1173,
+    "app/modules/encyclopedia/services/guide_catalog_builder.py": 1111,
+    "app/modules/encyclopedia/services/guide_path_profiles.py": 1099,
+    "app/modules/encyclopedia/services/guide_quest_view_model.py": 1345,
+    "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py": 1921,
+    "app/modules/encyclopedia/tools/audit_quests_guides.py": 1146,
+    "app/modules/encyclopedia/tools/audit_quests_guides_semantic.py": 1324,
+    "app/modules/encyclopedia/tools/enrich_quests.py": 1760,
+    "app/modules/encyclopedia/tools/integrate_lot6_codex_candidates.py": 1085,
+    "app/modules/encyclopedia/views/achievements_view.py": 1331,
+    "app/modules/encyclopedia/views/encyclopedia_page.py": 1590,
+    "app/modules/encyclopedia/views/guides_view.py": 4157,
+    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 3652,
+    "app/pages/_quests_page_impl.py": 1496,
+    "app/pages/craft_page.py": 1474,
+    "app/pages/dev_ui_page.py": 2595,
+    "app/pages/home_page.py": 1179,
+    "app/pages/organizer/organizer_ui.py": 1411,
+    "app/quest_catalog.py": 1534,
+    "app/storage.py": 1623,
+    "app/ui/components.py": 2039,
+    "app/ui/theme.py": 4077,
+    "app/ui/unity_palette.py": 1014,
+    "main.py": 3252,
+    "tools/atlas_doctor.py": 1553,
+    "tools/atlas_doctor_lib/doctor_graph_ui.py": 1692,
+    "tools/atlas_doctor_lib/doctor_ui_qt.py": 2268,
+    "tools/atlas_doctor_lib/runtime_observation.py": 1021,
+    "tools/atlas_guide_html_capture.py": 1711,
+    "tools/atlas_integrity.py": 1048,
+    "tools/build_guide_ultime_gps_route.py": 1433,
+    "tools/ci_domain_certification.py": 1326,
+    "tools/guide_routes/_engine/optimiser-actions-quetes.py": 1391
+   },
+   "ui-hardcoded-color": {
+    "app/cartography/scan_status_service.py": 5,
+    "app/storage.py": 3
+   },
+   "ui-local-stylesheet": {
+    "app/dev_runtime.py": 1,
+    "main.py": 4
+   },
+   "ui-raw-widget-QCheckBox": {
+    "app/modules/encyclopedia/views/guide_ultime_generated_view.py": 4,
+    "app/modules/encyclopedia/views/guide_ultime_universal_view.py": 1,
+    "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py": 1,
+    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 4,
+    "app/modules/encyclopedia/widgets/achievement_detail_widget.py": 1,
+    "app/modules/encyclopedia/widgets/achievement_objective_widget.py": 1,
+    "app/modules/encyclopedia/widgets/filter_panel.py": 1,
+    "app/pages/craft_page.py": 1,
+    "app/pages/dev_ui_page.py": 6,
+    "main.py": 1
+   },
+   "ui-raw-widget-QDoubleSpinBox": {
+    "app/pages/dev_ui_page.py": 1
+   },
+   "ui-raw-widget-QLabel": {
+    "app/modules/encyclopedia/views/achievements_view.py": 7,
+    "app/modules/encyclopedia/views/encyclopedia_bootstrap_views.py": 1,
+    "app/modules/encyclopedia/views/encyclopedia_page.py": 1,
+    "app/modules/encyclopedia/views/guide_catalog_view.py": 4,
+    "app/modules/encyclopedia/views/guide_continuous_route_panel.py": 5,
+    "app/modules/encyclopedia/views/guide_featured_home.py": 3,
+    "app/modules/encyclopedia/views/guide_ultime_generated_view.py": 15,
+    "app/modules/encyclopedia/views/guide_ultime_manual_view.py": 4,
+    "app/modules/encyclopedia/views/guide_ultime_universal_view.py": 7,
+    "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py": 7,
+    "app/modules/encyclopedia/views/guides_view.py": 30,
+    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 31,
+    "app/modules/encyclopedia/widgets/achievement_detail_widget.py": 6,
+    "app/modules/encyclopedia/widgets/achievement_entity_section.py": 3,
+    "app/modules/encyclopedia/widgets/achievement_objective_widget.py": 1,
+    "app/modules/encyclopedia/widgets/achievement_summary_widget.py": 2,
+    "app/modules/encyclopedia/widgets/dashboard.py": 5,
+    "app/modules/encyclopedia/widgets/detail_panel.py": 4,
+    "app/modules/encyclopedia/widgets/filter_panel.py": 4,
+    "app/modules/encyclopedia/widgets/progress_card.py": 2,
+    "app/modules/encyclopedia/widgets/quest_detail_view.py": 1,
+    "app/modules/encyclopedia/widgets/quest_item_row.py": 1,
+    "app/modules/encyclopedia/widgets/reward_card.py": 1,
+    "app/pages/_character_page_impl.py": 11,
+    "app/pages/_quests_page_impl.py": 5,
+    "app/pages/almanax_page.py": 4,
+    "app/pages/character_page.py": 5,
+    "app/pages/craft_page.py": 17,
+    "app/pages/dev_ui_page.py": 48,
+    "app/pages/equipment_page.py": 2,
+    "app/pages/home_page.py": 17,
+    "app/pages/organizer/organizer_drag_drop.py": 1,
+    "app/pages/organizer/organizer_ui.py": 13,
+    "app/storage.py": 3,
+    "main.py": 5
+   },
+   "ui-raw-widget-QLineEdit": {
+    "app/modules/encyclopedia/views/achievements_view.py": 1,
+    "app/pages/_quests_page_impl.py": 1,
+    "app/pages/craft_page.py": 1,
+    "app/pages/dev_ui_page.py": 4,
+    "app/storage.py": 2
+   },
+   "ui-raw-widget-QPlainTextEdit": {
+    "app/pages/dev_ui_page.py": 1
+   },
+   "ui-raw-widget-QProgressBar": {
+    "app/modules/encyclopedia/views/encyclopedia_bootstrap_views.py": 1,
+    "app/modules/encyclopedia/views/guide_featured_home.py": 1,
+    "app/modules/encyclopedia/views/guides_view.py": 2,
+    "app/modules/encyclopedia/widgets/achievement_detail_widget.py": 1,
+    "app/modules/encyclopedia/widgets/achievement_summary_widget.py": 1,
+    "app/modules/encyclopedia/widgets/filter_panel.py": 1,
+    "app/modules/encyclopedia/widgets/progress_card.py": 1,
+    "app/pages/dev_ui_page.py": 5,
+    "app/pages/home_page.py": 2
+   },
+   "ui-raw-widget-QRadioButton": {
+    "app/pages/dev_ui_page.py": 2
+   },
+   "ui-raw-widget-QSlider": {
+    "app/pages/dev_ui_page.py": 1
+   },
+   "ui-raw-widget-QSpinBox": {
+    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 1,
+    "app/modules/encyclopedia/widgets/filter_panel.py": 2,
+    "app/pages/_quests_page_impl.py": 1,
+    "app/pages/craft_page.py": 1,
+    "app/pages/dev_ui_page.py": 4
+   },
+   "ui-raw-widget-QToolButton": {
+    "app/modules/encyclopedia/views/guide_continuous_route_panel.py": 1,
+    "app/modules/encyclopedia/views/guide_ultime_manual_view.py": 1,
+    "app/modules/encyclopedia/views/guides_view.py": 6,
+    "app/modules/encyclopedia/widgets/dashboard.py": 2,
+    "app/modules/encyclopedia/widgets/quest_detail_view.py": 1,
+    "app/modules/encyclopedia/widgets/quest_item_row.py": 1,
+    "app/modules/encyclopedia/widgets/reward_card.py": 1,
+    "app/pages/_character_page_impl.py": 4,
+    "app/pages/_quests_page_impl.py": 1,
+    "app/pages/character_page.py": 4,
+    "app/pages/craft_page.py": 1,
+    "app/pages/dev_ui_page.py": 3,
+    "app/pages/home_page.py": 2,
+    "app/storage.py": 3
+   }
+  },
   "pyright": {
    "reportArgumentType": {
     "app/core/numbers.py": 2,
@@ -70,12 +221,12 @@
     "app/pages/organizer/organizer_hotkeys.py": 2,
     "app/pages/organizer/organizer_ui.py": 4,
     "app/pages/organizer/radial_overlay.py": 2,
-    "app/pages/quest_character_cache.py": 1,
     "app/quest_catalog.py": 18,
     "app/quest_catalog_details.py": 11,
     "app/quest_source_index.py": 2,
     "app/services/almanax_service.py": 4,
     "app/services/maps/cartography_asset_recovery.py": 2,
+    "app/services/quest_character_cache.py": 1,
     "app/startup_cache_warmup.py": 39,
     "app/storage.py": 27,
     "app/ui/components.py": 2,
@@ -231,6 +382,7 @@
     "app/network/windows_capture.py": 2,
     "app/pages/_character_page_impl.py": 40,
     "app/pages/_quests_page_impl.py": 26,
+    "app/pages/almanax_page.py": 13,
     "app/pages/character_page.py": 20,
     "app/pages/craft_page.py": 46,
     "app/pages/dev_ui_page.py": 41,
@@ -258,7 +410,7 @@
     "app/windows/clicks.py": 1,
     "app/windows/single_instance.py": 1,
     "app/windows_embed.py": 15,
-    "main.py": 89,
+    "main.py": 76,
     "tools/ai_context.py": 4,
     "tools/assets/clean_unity_wallpaper.py": 1,
     "tools/assets/unity_local_cycle_probe.py": 26,
@@ -973,11 +1125,13 @@
  },
  "schema_version": 1,
  "totals": {
+  "atlas": 64977,
   "pyright": 3614,
   "ruff": 1075,
   "vulture": 4
  },
  "versions": {
+  "atlas": "1",
   "pyright": "1.1.414",
   "ruff": "0.17.3",
   "vulture": "2.16"

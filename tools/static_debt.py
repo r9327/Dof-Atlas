@@ -1,13 +1,16 @@
-"""Static-debt ratchet: Ruff, Vulture and Pyright findings may only go down.
+"""Static-debt ratchet: Ruff, Vulture, Pyright and Atlas architecture findings may only go down.
 
 The analysers read their configuration from ``pyproject.toml``. This tool
 runs them, groups findings as ``tool -> rule -> file -> count`` and compares
 each rule's total with ``tools/static_debt_baseline.json``. A rule whose total
-grows (or a rule absent from the baseline) is a regression: exit 1.
+grows (or a rule absent from the baseline) is a regression: exit 1. The
+``atlas`` tool adds the blocking architecture rules of
+``tools/atlas_doctor_lib/architecture_rules.py`` (layers, UI through Atlas
+components, 1 000-line cap); its size rule is compared file by file.
 
 The baseline is never raised. ``--tighten`` rewrites it only for rules whose
 total did not grow, so fixed debt is locked in; ``--write-baseline`` only
-creates the first baseline when none exists. A tool upgrade therefore needs a
+records tools that the baseline does not hold yet. A tool upgrade therefore needs a
 deliberate, reviewed baseline change.
 """
 from __future__ import annotations
@@ -21,10 +24,12 @@ import subprocess
 import sys
 from typing import Any, Iterable
 
+from tools.atlas_doctor_lib import architecture_rules
+
 TOOL_SPEC = {
     "schema_version": 1,
     "id": "static_debt",
-    "role": "static-analysis debt ratchet (Ruff, Vulture, Pyright)",
+    "role": "static-analysis and architecture debt ratchet (Ruff, Vulture, Pyright, Atlas rules)",
     "capabilities": ["validation", "static_analysis", "debt_ratchet"],
     "modes": ["check", "tighten", "write_baseline"],
     "cost_hint": "expensive",
@@ -32,15 +37,17 @@ TOOL_SPEC = {
     "structured_output": True,
     "canonical": True,
     "recommended_tests": ["tests.test_static_debt"],
-    "target_scopes": ["pyproject.toml", "tools/static_debt_baseline.json"],
+    "target_scopes": ["pyproject.toml", "tools/static_debt_baseline.json",
+                      "tools/atlas_doctor_lib/architecture_rules.py"],
 }
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "tools" / "static_debt_baseline.json"
 PYRIGHT = ROOT / "tools" / "static_debt_node" / "node_modules" / ".bin" / "pyright"
 SCHEMA_VERSION = 1
-TOOLS = ("ruff", "vulture", "pyright")
-VERSIONS = {"ruff": "0.17.3", "vulture": "2.16", "pyright": "1.1.414"}
+TOOLS = ("ruff", "vulture", "pyright", "atlas")
+VERSIONS = {"ruff": "0.17.3", "vulture": "2.16", "pyright": "1.1.414",
+            "atlas": architecture_rules.RULES_VERSION}
 RUFF_PATHS = ("app", "tools", "tests", "scripts", "main.py", "launch.py", "sitecustomize.py")
 _VULTURE_LINE = re.compile(r"^(?P<path>.+?):\d+: (?P<message>.+?) \(\d+% confidence")
 _VULTURE_RULES = (
@@ -112,6 +119,8 @@ def _run(command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
 
 
 def tool_version(tool: str, root: Path = ROOT, pyright: Path = PYRIGHT) -> str:
+    if tool == "atlas":
+        return architecture_rules.RULES_VERSION
     if tool == "pyright":
         output = _run([str(pyright), "--version"], root).stdout
     else:
@@ -137,6 +146,8 @@ def collect(tool: str, root: Path = ROOT, pyright: Path = PYRIGHT) -> dict[str, 
         if result.returncode not in {0, 1}:
             raise RuntimeError(f"pyright failed: {result.stderr.strip() or result.stdout[:400]}")
         return parse_pyright(result.stdout, root)
+    if tool == "atlas":
+        return architecture_rules.collect(root)
     raise ValueError(f"unknown tool: {tool}")
 
 
@@ -145,7 +156,7 @@ def _total(paths: dict[str, int]) -> int:
 
 
 def compare(baseline: Findings, current: Findings, tools: Iterable[str]) -> dict[str, Any]:
-    """Rule totals may not grow; report which files grew to locate new debt."""
+    """Rule totals may not grow (per-file rules: no file may grow); name the grown files."""
     regressions: list[dict[str, Any]] = []
     improvements: list[dict[str, Any]] = []
     for tool in tools:
@@ -153,11 +164,13 @@ def compare(baseline: Findings, current: Findings, tools: Iterable[str]) -> dict
         for rule in sorted(set(old_rules) | set(new_rules)):
             old, new = old_rules.get(rule, {}), new_rules.get(rule, {})
             row = {"tool": tool, "rule": rule, "baseline": _total(old), "current": _total(new)}
-            if row["current"] > row["baseline"]:
-                row["grown_files"] = [
-                    {"path": path, "baseline": old.get(path, 0), "current": count}
-                    for path, count in sorted(new.items()) if count > old.get(path, 0)
-                ]
+            grown = [{"path": path, "baseline": old.get(path, 0), "current": count}
+                     for path, count in sorted(new.items()) if count > old.get(path, 0)]
+            per_file = rule in architecture_rules.PER_FILE_RULES
+            if row["current"] > row["baseline"] or (per_file and grown):
+                row["grown_files"] = grown
+                if tool == "atlas":
+                    row["help"] = architecture_rules.rule_help(rule)
                 regressions.append(row)
             elif row["current"] < row["baseline"]:
                 improvements.append(row)
@@ -202,6 +215,8 @@ def _text_report(report: dict[str, Any]) -> str:
         lines.append(f"REGRESSION {row['tool']} {row['rule']}: {row['baseline']} -> {row['current']}")
         lines.extend(f"    {item['path']}: {item['baseline']} -> {item['current']}"
                      for item in row["grown_files"])
+        if row.get("help"):
+            lines.append(f"    why: {row['help']}")
     for row in report.get("improvements", []):
         lines.append(f"improved {row['tool']} {row['rule']}: {row['baseline']} -> {row['current']}")
     if report.get("tightened"):
@@ -213,22 +228,23 @@ def _text_report(report: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Static-debt ratchet: Ruff, Vulture and Pyright findings may only go down.")
+    parser = argparse.ArgumentParser(description="Static-debt ratchet: Ruff, Vulture, Pyright and Atlas architecture findings may only go down.")
     parser.add_argument("--tools", default=",".join(TOOLS),
-                        help="Comma-separated subset of ruff,vulture,pyright.")
+                        help="Comma-separated subset of ruff,vulture,pyright,atlas.")
     parser.add_argument("--pyright", type=Path, default=PYRIGHT, help="Pinned pyright executable.")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--tighten", action="store_true",
                       help="Lower the baseline to the current debt (never raises it).")
     mode.add_argument("--write-baseline", action="store_true",
-                      help="Create the first baseline; refused when one exists.")
+                      help="Record tools absent from the baseline; never overwrites one.")
     args = parser.parse_args(argv)
     tools = [name.strip() for name in args.tools.split(",") if name.strip()]
     if not tools or any(name not in TOOLS for name in tools):
         parser.error(f"--tools must be a subset of {','.join(TOOLS)}")
-    if args.write_baseline and (BASELINE.exists() or set(tools) != set(TOOLS)):
-        parser.error("--write-baseline needs every tool and no existing baseline")
+    stored_findings: Findings = load_baseline(BASELINE)["findings"] if BASELINE.exists() else {}
+    if args.write_baseline and any(tool in stored_findings for tool in tools):
+        parser.error("--write-baseline only records tools absent from the baseline")
 
     errors = [f"{tool} {found or 'missing'} != pinned {VERSIONS[tool]}"
               for tool in tools
@@ -239,12 +255,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     current = {tool: collect(tool, ROOT, args.pyright) for tool in tools}
     if args.write_baseline:
-        dump_baseline(current, BASELINE)
+        dump_baseline({**stored_findings, **current}, BASELINE)
         print(json.dumps({"status": "WRITTEN", "totals": summary(current)}))
         return 0
 
-    stored = load_baseline(BASELINE)
-    baseline: Findings = stored["findings"]
+    baseline = stored_findings
     report = {"schema_version": SCHEMA_VERSION, **compare(baseline, current, tools),
               "totals": summary(current),
               "baseline_totals": {tool: total for tool, total in summary(baseline).items() if tool in tools}}
