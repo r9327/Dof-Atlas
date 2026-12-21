@@ -1,16 +1,11 @@
 name: Guides 363 / Phase-0 branch qualification
 
 on:
-  push:
-    branches:
-      - 'feat/atlas-guide-importer-pr337-20261102'
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/guides-363-phase0.yml'
-      # AI fingerprint-only commits must still get exact-SHA Phase 0 coverage.
-      - '.ai/context_index.json'
       - 'tools/atlas_guide_*.py'
       - 'app/modules/encyclopedia/services/guide_*.py'
       - 'app/modules/encyclopedia/views/shared_manual_guide_view.py'

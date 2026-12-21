@@ -14,6 +14,14 @@ working_set:
   - app/modules/encyclopedia/widgets/filter_panel.py
   - tests/test_achievements_view.py
   - tests/test_encyclopedia_success_detail_prewarm.py
+  - app/modules/encyclopedia/models/achievement.py
+  - app/modules/encyclopedia/services/achievement_index_warmup.py
+  - app/modules/encyclopedia/services/memory_bound_achievement_progress_service.py
+  - app/modules/encyclopedia/views/deferred_achievement_guides_view.py
+  - app/modules/encyclopedia/widgets/achievement_entity_section.py
+  - app/modules/encyclopedia/widgets/achievement_objective_widget.py
+  - app/modules/encyclopedia/widgets/achievement_reward_widget.py
+  - app/modules/encyclopedia/widgets/achievement_summary_widget.py
 shared_dependencies:
   - dofus_data
   - persistence_identity

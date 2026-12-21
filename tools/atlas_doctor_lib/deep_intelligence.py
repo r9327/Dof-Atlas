@@ -5,7 +5,6 @@ import ast
 import hashlib
 import json
 import re
-import subprocess
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any

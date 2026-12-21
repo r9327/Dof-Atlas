@@ -7,7 +7,6 @@ from typing import Any, Callable
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (
     QFrame,
-    QHBoxLayout,
     QLabel,
     QScrollArea,
     QSizePolicy,

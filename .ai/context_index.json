@@ -27,12 +27,12 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "8f53c30441f8f96e503bb7bb541a43d2815534df",
+      "sha": "87a8d78ee761a1dfb7cbcbeb6b2d7e81013c32ac",
       "type": "tree"
     },
     ".gitignore": {
       "mode": "100644",
-      "sha": "52502f3339edad8c427d7ab006fd286dd5e9eaa5",
+      "sha": "ff24b82cda5a34996910ed4fb8c60ba60569fa9e",
       "type": "blob"
     },
     ".graphifyignore": {
@@ -117,7 +117,7 @@
     },
     "app": {
       "mode": "040000",
-      "sha": "e04672a0f3fbfffcaa134a7e080996aa7447534b",
+      "sha": "b6fffc5f6a5efd2bed1ea44fc8dee54efebea210",
       "type": "tree"
     },
     "data": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "719fdcd9a1fd4374de4374bf76473a24a0ab4fde",
+      "sha": "f3f4bcf5eeb18c4e8ecedaa186a3b5c1a6ef42fd",
       "type": "tree"
     },
     "launch.py": {
@@ -142,17 +142,27 @@
     },
     "main.py": {
       "mode": "100644",
-      "sha": "0c42274fb83781cba9acb09fe18017c0962a92d6",
+      "sha": "4a3a42ceaaf2f07c0b6f4e2cb72e536f6c85d3ae",
+      "type": "blob"
+    },
+    "pyproject.toml": {
+      "mode": "100644",
+      "sha": "46604bd3a8988e37ff485be545e09c888ca0a23f",
       "type": "blob"
     },
     "requirements-pyside.txt": {
       "mode": "100644",
-      "sha": "5d055f05655f91277177ca99a87a3827d3cb280d",
+      "sha": "991f4ee3d406c847d05e3a99f2bd2d1bd671a152",
+      "type": "blob"
+    },
+    "requirements-static.txt": {
+      "mode": "100644",
+      "sha": "7e93be44921330c1efa34b62b53ad4ea57e4fe5b",
       "type": "blob"
     },
     "scripts": {
       "mode": "040000",
-      "sha": "3e06c4c3705fde3fd41daf4b60a18e97e025b3cc",
+      "sha": "129b9e6d5ad1added710d6066cb77604dac09ca9",
       "type": "tree"
     },
     "sitecustomize.py": {
@@ -162,12 +172,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "e13d10b2180ad9743a97ec91dbb8ec1925f0a5a6",
+      "sha": "220960b00033a76c9a9aecfa7f8948a0412327fa",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "af97bb0d32f64bdcf31ec57393c15e1a245a560f",
+      "sha": "ddbce66e3bfe3ad59eebec95432583c260194197",
       "type": "tree"
     }
   },

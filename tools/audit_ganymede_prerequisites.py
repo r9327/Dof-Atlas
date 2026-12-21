@@ -10,7 +10,6 @@ import argparse
 import json
 import re
 import tempfile
-from collections import defaultdict
 from pathlib import Path
 
 from app import quest_catalog as qc
