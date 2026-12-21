@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "format": "atlas.guide_base_report/v1",
+  "game_release": "dofusdude/dofus3-main@3.7.10.10",
+  "game_file_sha256": {
+    "achievement_objectives": "c6b33716959e28522663469ad90891cf50cac07f7623dc1140ece979f2db5d99",
+    "achievements": "8c79d4dc84236b977b348ca70908e70896bad93ba417254c6be825ffac485b03",
+    "areas": "0bf7732c85563b26e5598d70064ccf54ab3645d498cd8a158a4a6b86c62236c6",
+    "dungeons": "9828b6a1bcb75ef2209fe7da9454df91151f04cbd82c460c5fd122327546a456",
+    "items": "bb5a759feba52b3c091b4572092db792c5ea1beb92b67e930c4ec9cc0d9a67a2",
+    "languages/fr": "fb0359e5cf00a9f1fb2daec64502101eb99259fae0b5a72203bf5f47167eb720",
+    "maps_information": "43f06fdcd00cb27ad485f7e19c736f16d32f475698eff1e9652aea77a38b94dc",
+    "monsters": "301629bc89fbe5543448fcb3ba14b8d155102483c6d51f975b675a3f2c0d62ba",
+    "npcs": "81c1bfabdc124795ee6fc9e529e6e28e67153b451d6c80f5cac8f29cfafb6e03",
+    "quest_objectives": "9a58b68ce4b4e3fcfbab3998f3519da1f239d6946d6d6039c485f552e9c84348",
+    "quest_steps": "8f3f3d17450976b3c72d5a8983c7d140ba20a8d0d35a224a125ba99f554d5448",
+    "quests": "d57b5f1ca46ff3d841c1cecf3835a3d2f5cc7df554a7147bd51da0f5ca088a1b",
+    "recipes": "d01cb14bd3dc41b7110f1bc818e976c8da7328a4bfcfe51b99e6e427124a9456",
+    "subareas": "a80ce1e8d367906be731976de74419c64e19e2c99d91a8d5b4bdeee28493d00d"
+  },
+  "summary": {
+    "quests": 1976,
+    "quests_in_a_guide": 1383,
+    "quests_by_source": {
+      "atlas": 1264,
+      "ganymede": 1099,
+      "manual": 815
+    },
+    "quests_without_start": 211,
+    "requirements": {
+      "by_status": {
+        "typed": 1197,
+        "typed_with_unmapped_codes": 777,
+        "unknown": 2
+      },
+      "quests_by_unmapped_code": {
+        "Ad": 387,
+        "BT": 45,
+        "DD": 8,
+        "DH": 4,
+        "DM": 3,
+        "HA": 1,
+        "Nf": 1,
+        "PG": 40,
+        "PO": 19,
+        "PZ": 53,
+        "Pj": 5,
+        "Pr": 45,
+        "Pz": 1,
+        "QF": 15,
+        "SC": 10,
+        "SH": 1,
+        "ST": 9,
+        "Sc": 196,
+        "Sv": 1,
+        "WE": 5
+      }
+    },
+    "objectives": {
+      "located": 11282,
+      "no_map": 4261
+    },
+    "achievements": 2775,
+    "achievements_in_a_guide": 578,
+    "achievement_objectives_by_unmapped_code": {
+      "BI": 432,
+      "EA": 15,
+      "EB": 297,
+      "EC": 6,
+      "EH": 677,
+      "EI": 55,
+      "EJ": 6,
+      "EM": 147,
+      "ES": 33,
+      "ET": 3,
+      "EW": 3,
+      "EY": 3,
+      "EZ": 3,
+      "Ea": 14,
+      "Ef": 1887,
+      "Eg": 1,
+      "Et": 3,
+      "Eu": 3,
+      "Ez": 3,
+      "HD": 13,
+      "HP": 3,
+      "Kv": 4,
+      "NC": 15,
+      "NT": 3,
+      "Oa": 62,
+      "PO": 29,
+      "Pr": 10,
+      "QF": 75,
+      "QQ": 18,
+      "SC": 1175,
+      "ST": 3,
+      "Sc": 263,
+      "lB": 6
+    },
+    "dungeons": 187,
+    "farmed_monsters": 1057,
+    "farmed_monsters_without_zone": 377,
+    "conflicts_by_kind": {
+      "declared_prerequisite_not_in_game": 57,
+      "game_criterion_unreadable": 2,
+      "location_mismatch": 376,
+      "manual_name_unresolved": 198,
+      "order_before_prerequisite": 22
+    },
+    "all_deterministic": true
+  }
+}

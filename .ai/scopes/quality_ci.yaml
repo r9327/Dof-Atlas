@@ -157,6 +157,8 @@ working_set:
   - tests/fixtures/ganymede_guides/
   - tools/ganymede_ids/
   - tests/test_ganymede_ids.py
+  - tools/guide_base/
+  - tests/test_guide_base.py
   - tools/git_hook.py
   - tools/guide_action_contract.py
   - tools/guide_action_model.py
