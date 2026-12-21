@@ -13,7 +13,7 @@ BASE = ROOT / "data" / "routes" / "guide_ultime_manual"
 class GuideUltimeDdgNebuleuxExitCausalityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.chapter = load_manual_chapter(BASE / "level_191_200_v22.json")
+        cls.chapter = load_manual_chapter(BASE / "level_191_200.json")
         cls.by_id = {
             str(row.get("id") or ""): row
             for row in cls.chapter.get("stages", [])

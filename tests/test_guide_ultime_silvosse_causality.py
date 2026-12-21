@@ -21,7 +21,7 @@ def _text(stage: dict) -> str:
 
 class GuideUltimeSilvosseCausalityTests(unittest.TestCase):
     def test_post200_orders_dom_cultures_sigils_flovoraison_and_final_sylvestre(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_200_plus_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_200_plus.json")
         self.assertEqual(payload["stage_count"], 12)
         self.assertEqual(payload["stage_count"], len(payload["stages"]))
         ids = [str(stage.get("id") or "") for stage in payload["stages"]]
@@ -54,7 +54,7 @@ class GuideUltimeSilvosseCausalityTests(unittest.TestCase):
         self.assertIn("Nouvelle graine d'Albuera", final_text)
 
     def test_cultures_routes_all_six_twenty_resource_counters_without_idle_wait(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_200_plus_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_200_plus.json")
         cultures = _stage(payload, "P200-22")
         text = _text(cultures)
 
@@ -79,7 +79,7 @@ class GuideUltimeSilvosseCausalityTests(unittest.TestCase):
         self.assertIn("120 ressources", text)
 
     def test_cultures_locks_repop_answers_and_real_completion(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_200_plus_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_200_plus.json")
         cultures = _stage(payload, "P200-22")
         text = _text(cultures)
 
@@ -92,7 +92,7 @@ class GuideUltimeSilvosseCausalityTests(unittest.TestCase):
         self.assertIn("Qui nous protège du Protecteur ? disponible", text)
 
     def test_bonta_sigils_lock_alignment_counts_order_and_post_boss_dialogues(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_200_plus_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_200_plus.json")
         sigils = _stage(payload, "P200-23")
         text = _text(sigils)
 
@@ -108,7 +108,7 @@ class GuideUltimeSilvosseCausalityTests(unittest.TestCase):
         self.assertIn("Aucun second Nidas/Aurore/Solar", text)
 
     def test_flovoraison_locks_four_seeds_two_spirits_and_dofus_equipment_order(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_200_plus_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_200_plus.json")
         flovoraison = _stage(payload, "P200-24")
         text = _text(flovoraison)
 
@@ -122,7 +122,7 @@ class GuideUltimeSilvosseCausalityTests(unittest.TestCase):
         self.assertIn("il n'est jamais enregistré comme Dofus final", text)
 
     def test_silvosse_heals_then_closes_flovoraison_before_real_final_dofus(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_200_plus_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_200_plus.json")
         sylvestre = _stage(payload, "P200-25")
         text = _text(sylvestre)
 

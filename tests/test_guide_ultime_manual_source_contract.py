@@ -30,9 +30,9 @@ class GuideUltimeManualSourceContractTests(unittest.TestCase):
             if isinstance(row, dict)
         }
 
-        self.assertEqual(chapters["level_120_150"].get("file"), "level_120_150_v21.json")
-        self.assertEqual(chapters["level_191_200"].get("file"), "level_191_200_v22.json")
-        self.assertEqual(chapters["level_200_plus"].get("file"), "level_200_plus_v11.json")
+        self.assertEqual(chapters["level_120_150"].get("file"), "level_120_150.json")
+        self.assertEqual(chapters["level_191_200"].get("file"), "level_191_200.json")
+        self.assertEqual(chapters["level_200_plus"].get("file"), "level_200_plus.json")
         self.assertEqual(sum(int(row.get("stage_count") or 0) for row in chapters.values()), 267)
 
 

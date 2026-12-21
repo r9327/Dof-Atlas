@@ -48,7 +48,7 @@ class GuideUltimeCanonicalDependenciesTests(unittest.TestCase):
     def test_ocre_completion_uses_current_capture_temporal_and_kralamoure_hook(self) -> None:
         report = audit()
         supports = {row["id"]: row for row in report["critical_supports"]}
-        ocre = supports["ocre_completion_route"]
+        ocre = supports["ocre_completion_route"]  # held, resolved, by the flat Ocre final route
         self.assertEqual(ocre["file"], OCRE_COMPLETION_FILE)
         self.assertEqual(
             set(ocre["dependencies"]),

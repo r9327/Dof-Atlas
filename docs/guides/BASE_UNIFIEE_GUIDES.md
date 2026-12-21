@@ -107,3 +107,72 @@ Conflits : 376 `location_mismatch`, 198 `manual_name_unresolved` (143 noms
 de succès portés par plusieurs succès, 55 noms absents), 57
 `declared_prerequisite_not_in_game`, 22 `order_before_prerequisite`, 2
 `game_criterion_unreadable`.
+
+## Route manuelle aplatie (GBASE-003)
+
+La route manuelle `data/routes/guide_ultime_manual/` empilait les versions
+de chaque contenu : un fichier par version, chacun décrivant un delta sur
+le précédent (`base_file`, `stage_patches`, `insertions`…). Elle comptait
+189 fichiers pour 13 chapitres et leurs routes de soutien.
+`python3 -m tools.guide_base.manual_flatten --write` l'a remplacée par un
+fichier résolu par contenu, sans suffixe de version et marqué
+`"resolved": true` : 13 chapitres, 11 routes de soutien (branches de
+classe, Ordres Bonta 20 à 100, Bonta 1-100, registre temporel, captures
+et route finale Ocre, contrats de succès), plus deux fichiers que des outils
+lisent hors manifeste (`manifest.storage.tool_data`) :
+- `dofus_argente_coverage.json`, lu par `validate_guide_ultime_manual_bundle` ;
+- `success_contracts_pandala.json`, lu par
+  `audit_guide_ultime_manual_final_coverage`.
+
+Avec le manifeste et le verrou, le dossier compte 28 fichiers.
+
+- **Contrôle avant écriture.** Chaque fichier aplati est rechargé depuis une
+  copie temporaire par les mêmes chargeurs que l'application, puis comparé
+  champ par champ au résultat de la pile. À la moindre différence, rien
+  n'est écrit (code de sortie 1). Sur la route réelle :
+  - les 267 fiches de l'application sont identiques avant et après, ainsi
+    que les 1 067 identifiants qu'elles portent ;
+  - seules changent les valeurs qui sont exactement un nom de fichier ;
+  - les rapports de `audit_guide_ultime_manual_prerequisites` et
+    `audit_guide_ultime_manual_final_coverage` ne diffèrent que par ces noms ;
+  - la base unifiée régénérée est identique octet pour octet.
+- **Chargeur.** `load_manual_chapter` rend tel quel un fichier marqué
+  `resolved`, sans remonter de pile ni réinsérer les accroches, déjà
+  développées une fois.
+- **Noms de fichier.** Une valeur qui est exactement un nom de version
+  (dépendance, accroche, fichier de route) est réécrite vers le fichier
+  aplati de sa famille :
+  - `bonta_1_20_v1` … `bonta_1_90_v10` deviennent `bonta_1_100` ;
+  - `ocre_completion_route_v2` devient `ocre_final_route`.
+
+  La prose n'est pas modifiée : l'application en dérive des identifiants
+  de ligne qui portent la progression sauvegardée du joueur. Une phrase
+  qui cite encore une version (« backpatché dans level_100_120_v5 »)
+  renvoie donc à l'historique git. Les `route_id` ne changent pas non plus.
+- **Supprimé.** Les 188 fichiers versionnés de la pile, remplacés par les
+  fichiers aplatis :
+  - les versions intermédiaires ;
+  - le verrou `canonical_lock_v1.json` ;
+  - les fichiers que ni l'application ni un outil ne lisaient, dont le
+    brouillon non promu `astrub_v6`, `level_191_200_v7`, les anciens
+    registres et contrats de succès.
+
+  Leur contenu reste dans l'historique git.
+- **Verrou.** `canonical_lock.json` (schéma 5) donne l'empreinte SHA-256 de
+  chaque fichier aplati, avec les fins de ligne normalisées, ainsi que le
+  nombre de fiches de chaque chapitre et le total de 267.
+  `python3 -m tools.audit_guide_ultime_canonical_lock --strict` refuse :
+  - une dérive d'empreinte ou de nombre de fiches ;
+  - un fichier verrouillé absent ou non résolu ;
+  - tout fichier du dossier que le manifeste ne désigne pas, donc toute
+    version empilée qui reviendrait.
+
+  `--write` réécrit le verrou après une modification voulue.
+- **Tests.** Les tests qui vérifiaient une propriété de la route actuelle à
+  travers une ancienne version lisent maintenant le fichier aplati. Ont été
+  supprimés les tests qui ne vérifiaient qu'une version remplacée, ou qui
+  comparaient deux versions devenues un seul fichier :
+  - `test_guide_ultime_manual_astrub_v6`, `test_guide_ultime_manual_post_200`
+    et `test_guide_ultime_manual_level_191_200_v5` en entier ;
+  - 13 méthodes dans `incarnam_v2`, `level_191_200`, `level_191_200_v4`,
+    `route_composition` et `temporal_registry`.

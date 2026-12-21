@@ -317,6 +317,12 @@ def _load_manual_chapter_uncached(
     seen.add(path)
 
     source = _read_json(path)
+    if source.get("resolved") is True:
+        # Flattened file: already composed and hook-expanded once, by
+        # tools.guide_base.manual_flatten. Expanding again would need the
+        # stacked versions it replaced.
+        source["_resolved_from"] = [path.name]
+        return source
     base_name = str(source.get("base_file") or "").strip()
     if not base_name:
         # _read_json() already returned a private object graph for this call.

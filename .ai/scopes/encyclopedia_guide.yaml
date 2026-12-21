@@ -152,6 +152,44 @@ working_set:
   - app/ui/guide_glyphs.py
   - scripts/windows/build_guide_rewards.py
   - scripts/windows/build_guide_routes.py
+  - GUIDE_ULTIME_STATUS.md
+  - tests/test_guide_transversal_canonical.py
+  - tests/test_guide_ultime_abyssal_exit_causality.py
+  - tests/test_guide_ultime_abyssal_rerun_causality.py
+  - tests/test_guide_ultime_action_quality_audit.py
+  - tests/test_guide_ultime_bonta_order_chain.py
+  - tests/test_guide_ultime_canonical_dependencies.py
+  - tests/test_guide_ultime_canonical_lock.py
+  - tests/test_guide_ultime_ddg_nebuleux_exit_causality.py
+  - tests/test_guide_ultime_ebene_dragon_noir_exit_causality.py
+  - tests/test_guide_ultime_ebene_solar_causality.py
+  - tests/test_guide_ultime_final_transversal_validator.py
+  - tests/test_guide_ultime_fratrie_necronyx_causality.py
+  - tests/test_guide_ultime_grolloum_causality.py
+  - tests/test_guide_ultime_ilyzaelle_bonta99_causality.py
+  - tests/test_guide_ultime_incarnam_v2.py
+  - tests/test_guide_ultime_ivoire_exit_interactions.py
+  - tests/test_guide_ultime_ivoire_sylargh_exit_causality.py
+  - tests/test_guide_ultime_manual_boss_fusions.py
+  - tests/test_guide_ultime_manual_level_191_200.py
+  - tests/test_guide_ultime_manual_level_191_200_v4.py
+  - tests/test_guide_ultime_manual_prerequisites.py
+  - tests/test_guide_ultime_manual_route_composition.py
+  - tests/test_guide_ultime_manual_route_hooks.py
+  - tests/test_guide_ultime_manual_source_contract.py
+  - tests/test_guide_ultime_manual_structured_domain.py
+  - tests/test_guide_ultime_merkator_causality.py
+  - tests/test_guide_ultime_merydique_causality.py
+  - tests/test_guide_ultime_missiz_klime_causality.py
+  - tests/test_guide_ultime_nimotopia_ivoire_causality.py
+  - tests/test_guide_ultime_nordalie_prereq_causality.py
+  - tests/test_guide_ultime_ocre_temporal_lock.py
+  - tests/test_guide_ultime_silvosse_causality.py
+  - tests/test_guide_ultime_temporal_registry.py
+  - tests/test_guide_ultime_v3_policy.py
+  - tests/test_guide_ultime_manual_astrub_v6.py
+  - tests/test_guide_ultime_manual_level_191_200_v5.py
+  - tests/test_guide_ultime_manual_post_200.py
 shared_dependencies:
   - cartography
   - dofus_data

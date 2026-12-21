@@ -1,0 +1,438 @@
+{
+  "resolved": true,
+  "schema_version": 4,
+  "route_id": "guide_ultime_manual_level_51_70_v4",
+  "title": "Guide Ultime — Niveau 51 à 70, dépendances canoniques finales",
+  "status": "MANUAL_ROUTE_OPTIMIZED_WORKING_SET",
+  "depends_on": [
+    "amakna_40_60.json",
+    "bonta_1_100.json",
+    "bonta_order_rank20.json",
+    "ocre_capture_registry.json"
+  ],
+  "stage_count": 7,
+  "transversal_routes": [],
+  "micro_walkthrough_source": "QuestProvider + source_solution_steps enrichis",
+  "rules": [
+    "Intrusion chez les wabbits est terminée avant Bonta 16; aucune attente du Dofus Cawotte n'est nécessaire pour le vaccin.",
+    "Le Clos des Blops n'est fait qu'après Donjon magistral afin que Entre quatre blops et Bonta 19 soient actifs ensemble.",
+    "Le premier Ordre Bonta sélectionné est terminé immédiatement après le rang 20; les autres Ordres restent invisibles.",
+    "L'éternelle moisson est lancée au premier passage rentable chez Otomaï après accès à l'île et obtention de Capture d'âmes.",
+    "Corailleur Magistral, Blop Royal rencontré, Rakoopeur et Craqueleur Légendaire sont capturés au premier passage pour l'Ocre.",
+    "La série Valonia L'enfant regardait tomber la neige est menée jusqu'à Association de fureteurs AVANT d'entrer au Refuge Sylvestre, puis La complote des P.O.M.S. est lancée avant de quitter le boss.",
+    "Un rerun ne peut être ajouté que si une dépendance apparue après le premier passage le rend réellement inévitable."
+  ],
+  "source_conflicts": [
+    {
+      "entity": "Grotte Hesque",
+      "source_a": "Donjon magistral",
+      "value_a": "[-59,15]",
+      "source_b": "page Grotte Hesque",
+      "value_b": "[-59,14]",
+      "policy": "Ne pas générer un /travel depuis ce conflit documentaire. Utiliser la position/map locale QuestProvider comme arbitre avant affichage."
+    }
+  ],
+  "sources": [
+    "https://www.dofuspourlesnoobs.com/leacuteternelle-moisson.html",
+    "https://www.dofuspourlesnoobs.com/donjon-magistral.html",
+    "https://www.dofuspourlesnoobs.com/grotte-hesque.html",
+    "https://www.dofuspourlesnoobs.com/apres-lui-le-deluge.html",
+    "https://www.dofuspourlesnoobs.com/de-la-viande-pour-la-tablee-d-allister.html",
+    "https://www.dofuspourlesnoobs.com/mise-a-jour-306.html",
+    "https://www.dofuspourlesnoobs.com/intrusion-chez-les-wabbits.html",
+    "https://www.dofuspourlesnoobs.com/deacutegouts-temps.html",
+    "https://www.dofuspourlesnoobs.com/leacutelite-squelettique.html",
+    "https://www.dofuspourlesnoobs.com/le-tabi-damayiro.html",
+    "https://www.dofuspourlesnoobs.com/la-complote-des-poms.html"
+  ],
+  "preparation": {
+    "wabbit_access": [
+      {
+        "name": "Aile de Scarafeuille Bleu",
+        "quantity": 1
+      },
+      {
+        "name": "Aile de Scarafeuille Blanc",
+        "quantity": 1
+      },
+      {
+        "name": "Aile de Scarafeuille Vert",
+        "quantity": 1
+      },
+      {
+        "name": "Aile de Scarafeuille Rouge",
+        "quantity": 1
+      }
+    ],
+    "otomai_access": [
+      {
+        "name": "Miséricorde du Chafer d'Élite",
+        "quantity": 2
+      },
+      {
+        "name": "Gros Boulet",
+        "quantity": 1
+      },
+      {
+        "name": "Oreille de Foufayteur",
+        "quantity": 1
+      },
+      {
+        "name": "Huile de Sésame",
+        "quantity": 1
+      },
+      {
+        "name": "Tronc de Kokoko",
+        "quantity": 1
+      },
+      {
+        "name": "Tranche de Nodkoko",
+        "quantity": 1
+      },
+      {
+        "name": "Kokopaille",
+        "quantity": 1
+      },
+      {
+        "name": "Coffret maudit du Flib",
+        "quantity": 1
+      }
+    ],
+    "bonta_21": [
+      {
+        "name": "Anneau d'Agilité",
+        "quantity": 20,
+        "policy": "HDV recommandé si 60 Reliques d'Incarnam ne sont pas déjà disponibles"
+      }
+    ],
+    "captures": [
+      {
+        "target": "Corailleur Magistral",
+        "minimum_power": 50
+      },
+      {
+        "target": "Blop Royal choisi pour Entre quatre blops",
+        "minimum_power": 100
+      },
+      {
+        "target": "Rakoopeur",
+        "minimum_power": 50
+      },
+      {
+        "target": "Craqueleur Légendaire",
+        "minimum_power": 100
+      }
+    ],
+    "pods": "Acheter les ressources d'accès légères avant le départ Sufokia. Les âmes de boss capturées qui ne sont pas encore rendables sont déposées en banque et marquées À GARDER OCRE."
+  },
+  "stages": [
+    {
+      "id": "L51-00",
+      "title": "Cania + accès Wabbit + Bonta 15 à 18",
+      "level": "51+",
+      "duration_min": 95,
+      "quests": [
+        "Une brèche à Bonta",
+        "Intrusion chez les wabbits",
+        "D'égouts temps",
+        "L'élite squelettique",
+        "La foire du Trool suspectée"
+      ],
+      "route": [
+        {
+          "pos": "[-29,-53] → [-28,-55] → Pics de Cania",
+          "do": "Pour le rang 15, récupérer la pioche réquisitionnée puis extraire les 5 Blocs de pierre demandés pendant la boucle des Pics de Cania. Revenir ensuite à Bonta et terminer Une brèche à Bonta auprès d'Amayiro."
+        },
+        {
+          "pos": "[-2,-4] Amakna",
+          "do": "Si Intrusion chez les wabbits n'est pas encore terminée, remettre à l'Assistant d'Otomaï 1 Aile de Scarafeuille Bleu, Blanc, Vert et Rouge afin d'obtenir la Potion Wabbit et l'accès permanent à l'île."
+        },
+        {
+          "pos": "[24,-3] → [26,-8] → [24,-3] Île des Wabbits",
+          "do": "Pour le rang 16, récupérer l'alcool de cawotte, faire préparer le vaccin expérimental puis revenir à Bonta."
+        },
+        {
+          "pos": "Égouts de Bonta — entrée [-32,-58]",
+          "do": "Terminer D'égouts temps en identifiant la source de contamination et en obtenant le sang du Rat contaminé demandé."
+        },
+        {
+          "pos": "Cimetière des Héros",
+          "do": "Pour L'élite squelettique, obtenir les 15 Casques de Chafer d'Élite pendant les combats utiles de la zone puis les remettre à Amayiro."
+        },
+        {
+          "pos": "[-11,-37] Foire du Trool",
+          "do": "Faire La foire du Trool suspectée dans la même session : effectuer les passages auprès de Leonzi, acheter le Ticket, voir Yova Etna en [-9,-40], acheter le Burger en [-10,-38], puis revenir à Bonta."
+        }
+      ],
+      "opportunistic": [
+        "Prendre les affiches d'avis de recherche accessibles dans les zones visitées, mais ne jamais attendre leur repop.",
+        "Si un archimonstre apparaît naturellement et Capture d'âmes est disponible, le capturer avec une pierre adaptée sans bloquer la route s'il disparaît."
+      ],
+      "pause": [
+        "Bonta 18 terminé",
+        "Rang 19 disponible mais volontairement en attente de Entre quatre blops",
+        "Intrusion chez les wabbits terminée",
+        "Accès total Wabbit permanent"
+      ]
+    },
+    {
+      "id": "L51-01",
+      "title": "Otomaï déjà ouvert — lancer l'Éternelle moisson sans ouvrir Ocre d'Ambre trop tôt",
+      "level": "51+ / Capture d'âmes acquise",
+      "duration_min": 20,
+      "quests": [
+        "L'éternelle moisson"
+      ],
+      "route": [
+        {
+          "pos": "Otomaï / zaap déjà mémorisé",
+          "do": "Vérifier que Le nouveau monde et L'île des naufragés sont déjà terminées. Ne jamais refaire la traversée si l'accès à Otomaï est déjà acquis."
+        },
+        {
+          "pos": "[-55,15] Otomaï",
+          "do": "Avec Capture d'âmes désormais apprise, lancer L'éternelle moisson si elle ne l'est pas encore. Ne pas lancer La raison du plus fort: Le Dofus et l'alchimiste attend toujours La magicienne des marécages."
+        },
+        {
+          "pos": "banque/HDV",
+          "do": "Préparer une pierre d'âme puissance50 pour Corailleur Magistral. Le prochain passage en Grotte Hesque sert Donjon magistral + capture Ocre seulement; Après lui, le déluge n'est pas à faire à ce stade."
+        }
+      ],
+      "pause": [
+        "Grotte Hesque prête Donjon magistral + capture Ocre"
+      ],
+      "hard_exit": [
+        "Accès Otomaï permanent, aucune traversée répétée.",
+        "L'éternelle moisson active.",
+        "Donjon magistral actif.",
+        "Pierre puissance50 disponible pour Corailleur Ocre.",
+        "Après lui, le déluge reste non disponible avant La magicienne des marécages."
+      ]
+    },
+    {
+      "id": "L51-02",
+      "title": "Grotte Hesque — Donjon magistral + capture Corailleur, Ocre d'Ambre plus tard",
+      "level": "51+",
+      "duration_min": 40,
+      "quests": [
+        "Donjon magistral",
+        "L'éternelle moisson"
+      ],
+      "route": [
+        {
+          "pos": "[-59,15] Grotte Hesque",
+          "do": "Entrer avec Donjon magistral actif. Équiper une pierre d'âme puissance50 minimum et capturer Corailleur Magistral pour L'éternelle moisson. Faire les succès compatibles dans ce passage."
+        },
+        {
+          "pos": "[-59,15] sortie Grotte Hesque",
+          "do": "Ne pas chercher l'ambre antédiluvien d'Après lui, le déluge: cette quête n'est pas encore disponible. Un second passage sera fait plus tard, après La magicienne des marécages, lorsqu'Ocre d'Ambre sera réellement ouvert."
+        },
+        {
+          "pos": "[1,-15] Astrub",
+          "do": "Rendre Donjon magistral à Emma Tompouce."
+        },
+        {
+          "pos": "[2,-1] Amakna",
+          "do": "Parler à Alain Deix pour fermer Donjon magistral/Première édition et lancer immédiatement Entre quatre blops."
+        }
+      ],
+      "hard_exit": [
+        "Entre quatre blops active avant de poursuivre les quêtes d'alignement.",
+        "Âme du Corailleur Magistral conservée pour l'Ocre.",
+        "Après lui, le déluge et Comme un corbac sur sa branche restent non validées à ce stade."
+      ],
+      "pause": [
+        "Première édition de donjons terminée",
+        "Entre quatre blops active",
+        "Corailleur Magistral capturé ou à rattraper plus tard",
+        "Second passage Hesque Ocre d'Ambre différé jusqu'au prérequis Mériana"
+      ]
+    },
+    {
+      "id": "L51-03",
+      "title": "Clos des Blops + Bonta 19-20 + premier Ordre",
+      "level": "55-60",
+      "duration_min": 95,
+      "quests": [
+        "Entre quatre blops",
+        "Le Tabi d'Amayiro",
+        "Le fantôme de Tsog",
+        "conditional:first_bonta_order"
+      ],
+      "route": [
+        {
+          "pos": "[-7,-43] Clos des Blops",
+          "do": "Entrer avec Entre quatre blops et Le Tabi d'Amayiro actifs. Vaincre le Blop Royal choisi pour la quête, le capturer avec une pierre puissance100 pour l'Ocre et faire les succès compatibles. Avant de quitter, entrer dans la salle du Blop Multicolore Royal si l'objectif de progression le demande."
+        },
+        {
+          "pos": "[-29,-57] puis [-32,-57] Bonta",
+          "do": "Fabriquer la Bouillie de Fleurs de Blop au concasseur avec 1 Bout de Blop Griotte, Coco, Indigo et Reinette, puis remettre la Bouillie et l'Huile de Blop Royal à Amayiro pour terminer le rang 19."
+        },
+        {
+          "pos": "Cimetière des Héros [-31,-56] → [-21,-61]",
+          "do": "Faire Le fantôme de Tsog : localiser le caveau et récupérer les Paroles de Tsog, puis suivre la piste jusqu'au coffre de Sufokia."
+        },
+        {
+          "pos": "[22,21] Sufokia",
+          "do": "Équiper la Pelle de Boisaille AVANT d'arriver sur la carte du coffre, récupérer le Coffre caché de Tsog puis revenir à Amayiro pour terminer le rang 20."
+        },
+        {
+          "pos": "Bonta — Tour des Ordres",
+          "do": "Après le rang 20, exécuter uniquement la première quête de l'Ordre choisi pour ce personnage. Les deux autres Ordres ne doivent pas être lancés."
+        },
+        {
+          "pos": "[2,-1] Amakna",
+          "do": "Rendre Entre quatre blops à Alain Deix et prendre Un Kanniboul versé. Garder cette nouvelle quête pour le futur passage Moon."
+        }
+      ],
+      "capture_note": "L'Ocre demande les quatre Blops Royaux. Cette étape capture uniquement celui réellement combattu; les trois autres ne sont pas déclarés acquis et devront être mutualisés avec de futurs passages utiles ou HDV.",
+      "pause": [
+        "Bonta 20 terminé",
+        "Exactement un Ordre Bonta rang 1 terminé",
+        "Entre quatre blops terminée",
+        "Un Kanniboul versé active",
+        "Un Blop Royal capturé et checkpoint Multicolore enregistré"
+      ]
+    },
+    {
+      "id": "L51-04",
+      "title": "Bonta 21 — champs d'Amakna puis préparer Holbaïd",
+      "level": "55-60",
+      "duration_min": 45,
+      "quests": [
+        "Des anneaux sur le bout des doigts",
+        "La fureur du Holbaïd",
+        "De la viande pour la tablée d'Allister"
+      ],
+      "route": [
+        {
+          "pos": "transversal BNT-08 part 1",
+          "do": "Donner 20 Anneaux d'Agilité, négocier le fourrage [5,6], faire les trois combats [8,5] [10,8] [7,9], revenir Hogias/Amayiro et terminer rang 21."
+        },
+        {
+          "pos": "[8,2] -> [1,3]",
+          "do": "Lancer La fureur du Holbaïd et faire ses dialogues préparatoires. ARRÊTER avant les Pitons Rocheux: Les sbires du maître doit d'abord atteindre son dernier objectif Craqueleur après Refuge Sylvestre."
+        },
+        {
+          "pos": "[5,-4] Château d'Amakna",
+          "do": "Pendant la même boucle que Des anneaux sur le bout des doigts / fourrage [5,6], parler à Haraquiri, accepter De la viande pour la tablée d'Allister et remettre immédiatement10 Viandes Avariées préparées. La quête est journalière, mais une seule validation suffit ici tant qu'aucun succès actuel n'exige une répétition."
+        }
+      ],
+      "pause": [
+        "Bonta 21 terminé",
+        "La fureur du Holbaïd active et prête au Craqueleur",
+        "Ne pas faire Pitons avant le Refuge"
+      ],
+      "preparation": [
+        {
+          "name": "Viande Avariée",
+          "quantity": 10,
+          "for": "De la viande pour la tablée d'Allister",
+          "policy": "Acheter avant la boucle Amakna si Chasseur70+ n'est pas déjà disponible. Ne pas lancer un farm dédié si l'HDV est plus rentable."
+        }
+      ],
+      "hard_exit": [
+        "De la viande pour la tablée d'Allister terminée une fois avec 10 Viandes Avariées; aucune répétition n'est nécessaire pour ce passage du guide."
+      ]
+    },
+    {
+      "id": "L51-05",
+      "title": "Valonia complet bas niveau — cinq quêtes + Refuge Sylvestre + Rakoopeur Ocre",
+      "level": "50-70",
+      "duration_min": 120,
+      "quests": [
+        "Dis, scierie ?",
+        "Colonie de vaillance",
+        "Dans la gueule du Trankilou",
+        "Association de fureteurs",
+        "La complote des P.O.M.S.",
+        "Les sbires du maître"
+      ],
+      "route": [
+        {
+          "pos": "[10,-3] Amakna → Valonia",
+          "do": "Prendre le bateau pour Albuera puis mémoriser le zaap [39,-82] dès le premier passage."
+        },
+        {
+          "pos": "[38,-77] Nouvelle Albuera",
+          "do": "Lancer Dis, scierie ? et terminer sa boucle de scierie/livraison sans quitter Valonia. Enchaîner ensuite Colonie de vaillance."
+        },
+        {
+          "pos": "Valonia",
+          "do": "Terminer Colonie de vaillance puis Dans la gueule du Trankilou afin de débloquer Association de fureteurs avant l'entrée au Refuge Sylvestre."
+        },
+        {
+          "pos": "[36,-77] puis barrage",
+          "do": "Avancer Association de fureteurs jusqu'à l'objectif qui demande d'aller affronter Rakoopeur."
+        },
+        {
+          "pos": "[40,-84] Refuge Sylvestre",
+          "do": "Entrer avec Association de fureteurs et Les sbires du maître actifs. Équiper une pierre puissance50 minimum, vaincre et capturer Rakoopeur pour l'Ocre, puis faire les succès compatibles."
+        },
+        {
+          "pos": "[40,-84] après Rakoopeur",
+          "do": "Terminer Association de fureteurs et continuer immédiatement la discussion avec Rakoopeur pour lancer La complote des P.O.M.S. avant de repartir."
+        },
+        {
+          "pos": "[37,-84] Hauteurs d'Albuera",
+          "do": "Examiner le sandwich près des rondins, se cacher derrière le rocher, suivre le passage secret puis vaincre les membres des P.O.M.S. Après le combat, parler aux protagonistes et retourner auprès de Thorbjarn en [36,-77] pour terminer La complote des P.O.M.S."
+        },
+        {
+          "pos": "[5,0] Amakna",
+          "do": "Retourner voir Pat Akess après Rakoopeur. Les sbires du maître doit maintenant demander le Craqueleur Légendaire."
+        }
+      ],
+      "hard_exit": [
+        "Les cinq quêtes de L'enfant regardait tomber la neige sont terminées.",
+        "Rakoopeur capturé pour l'Ocre ou capture explicitement à refaire si elle a échoué.",
+        "Les sbires du maître demande désormais le Craqueleur Légendaire."
+      ],
+      "pause": [
+        "Valonia bas niveau fermé",
+        "Refuge Sylvestre ne nécessite aucun rerun pour ces fils",
+        "Craqueleur = prochain objectif commun Sbires+Bonta22"
+      ]
+    },
+    {
+      "id": "L51-06",
+      "title": "Pitons Rocheux — Craqueleur unique pour Sbires + Bonta22 + Ocre",
+      "level": "60-70",
+      "duration_min": 50,
+      "quests": [
+        "Les sbires du maître",
+        "La fureur du Holbaïd"
+      ],
+      "route": [
+        {
+          "pos": "[-3,-7] Pitons Rocheux",
+          "do": "Entrer seulement lorsque Les sbires du maître ET La fureur du Holbaïd sont actifs. Équiper une pierre puissance 100 minimum et capturer Craqueleur Légendaire pour l'étape 2 de L'éternelle moisson."
+        },
+        {
+          "pos": "fin du donjon",
+          "do": "AVANT de sortir, récupérer le Coticule près de l'Orme pour La fureur du Holbaïd."
+        },
+        {
+          "pos": "[1,3] -> [8,2] -> [-32,-57]",
+          "do": "Rendre Coticule/fragment/lettre et terminer Bonta 22."
+        },
+        {
+          "pos": "[5,0] -> [-29,-47]",
+          "do": "Rendre le Craqueleur à Pat Akess puis aller voir Chris de Naire pour terminer Les sbires du maître et ouvrir Un juge hystérique."
+        }
+      ],
+      "hard_exit": [
+        "Craqueleur Légendaire fait une seule fois.",
+        "Bonta 22 terminé.",
+        "Les sbires du maître terminé.",
+        "Un juge hystérique active ou disponible.",
+        "Capture Craqueleur conservée pour Ocre."
+      ],
+      "pause": [
+        "Bloc 51-70 fermé",
+        "Tour du Monde prêt pour sa suite",
+        "Moon/Cawotte disponibles comme prochains gros chapitres",
+        "Bonta 23 disponible"
+      ]
+    }
+  ],
+  "optimization_note": "Raccord de dépendances uniquement : le parcours joueur reste identique à v3, tous les hooks Bonta sont résolus depuis la route canonique complète v17 et l'ancien transversal Bonta 1-22 hérité de v1 est explicitement neutralisé."
+}

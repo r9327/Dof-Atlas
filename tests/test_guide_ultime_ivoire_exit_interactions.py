@@ -25,7 +25,7 @@ def _texts(stage: dict, field: str) -> str:
 class GuideUltimeIvoireExitInteractionsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        cls.payload = load_manual_chapter(MANUAL / "level_191_200.json")
 
     def test_tal_kasha_requires_hem_before_exit(self) -> None:
         stage = _stage(self.payload, "L200-10")

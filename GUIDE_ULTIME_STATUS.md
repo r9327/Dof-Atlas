@@ -11,7 +11,7 @@ Ce document est une carte de reprise, pas un certificat de CI. Pour savoir si un
 ## Sources de vérité
 
 - manifeste : `data/routes/guide_ultime_manual/manifest_v1.json` ;
-- verrou canonique : `data/routes/guide_ultime_manual/canonical_lock_v1.json` ;
+- verrou canonique : `data/routes/guide_ultime_manual/canonical_lock.json` (route aplatie, un fichier résolu par contenu ; voir `docs/guides/BASE_UNIFIEE_GUIDES.md`) ;
 - composition/chargement : `app/modules/encyclopedia/services/guide_ultime_manual_route.py` ;
 - runtime : `app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py` ;
 - UI : `app/modules/encyclopedia/views/guide_ultime_manual_view.py` ;

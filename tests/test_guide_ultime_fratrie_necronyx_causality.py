@@ -25,8 +25,8 @@ def _texts(stage: dict, field: str) -> str:
 
 class GuideUltimeFratrieNecronyxCausalityTests(unittest.TestCase):
     def test_fratrie_is_started_at_kankreblath_then_closed_during_existing_saharach_route(self) -> None:
-        astrub = load_manual_chapter(MANUAL / "astrub_v5.json")
-        level70 = load_manual_chapter(MANUAL / "level_70_100_v10.json")
+        astrub = load_manual_chapter(MANUAL / "astrub.json")
+        level70 = load_manual_chapter(MANUAL / "level_70_100.json")
 
         astrub03 = _stage(astrub, "AST-03")
         astrub15 = _stage(astrub, "AST-15")
@@ -53,8 +53,8 @@ class GuideUltimeFratrieNecronyxCausalityTests(unittest.TestCase):
         self.assertIn("Sombres desseins", hard_exit)
 
     def test_faire_le_mort_is_closed_during_sidimote_before_bonta95(self) -> None:
-        level70 = load_manual_chapter(MANUAL / "level_70_100_v10.json")
-        bonta = load_manual_chapter(MANUAL / "bonta_1_100_v17.json")
+        level70 = load_manual_chapter(MANUAL / "level_70_100.json")
+        bonta = load_manual_chapter(MANUAL / "bonta_1_100.json")
 
         sidimote = _stage(level70, "L70-10H")
         bonta95 = _stage(bonta, "BNT-45")
@@ -73,7 +73,7 @@ class GuideUltimeFratrieNecronyxCausalityTests(unittest.TestCase):
         self.assertIn("Faire le mort", str(bonta95.get("entry") or ""))
 
     def test_level200_reuses_early_divine_access_then_builds_necronyx_and_shares_bethel_solar(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         merydique = _stage(payload, "P200-10")
         bethel = _stage(payload, "L200-15E1")
         solar = _stage(payload, "L200-15E6")
