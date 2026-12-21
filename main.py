@@ -77,7 +77,7 @@ from app.ui.splash_image import clear_connected_dark_background
 from app.ui.theme import atlas_stylesheet
 from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX, UNITY_SIZES_PX, unity_painted_ui_color
 from app.ui.unity_skin import (
-    UnityBackdrop, apply_unity_panel_shadow, unity_enabled,
+    UnityBackdrop, unity_enabled,
     register_unity_fonts, sprite_icon_path, unity_settings_icon,
 )
 from app.windows.unity_windows import enable_dpi_awareness
