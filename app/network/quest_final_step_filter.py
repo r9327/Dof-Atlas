@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
 
 from app.core.numbers import positive_int as _positive_int
 from app.network.contracts import forward_decoder_reset, forward_decoder_session_closed

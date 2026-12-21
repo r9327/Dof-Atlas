@@ -3,6 +3,8 @@ scope: equipment
 kind: feature
 working_set:
   - app/pages/equipment_page.py
+  - app/core/item_artwork.py
+  - app/core/item_identity.py
 shared_dependencies:
   - startup_lifecycle
   - shared_ui

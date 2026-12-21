@@ -1,0 +1,24 @@
+# Dofus Atlas static-debt toolchain lock — Linux x86_64 / CPython 3.13 (CI only).
+# Pins the analysers and the runtime packages they inspect, each authenticated
+# with the SHA-256 of the exact PyPI Linux wheel. Pyright is locked separately
+# in tools/static_debt_node/package-lock.json.
+# Install with: python -m pip install --require-hashes --no-deps -r requirements-static.txt
+
+ruff==0.17.3 \
+    --hash=sha256:7fa4b0f931cdbcb8a52044f370a3eb429fb42eb88807b0e800fcaa98dd42b24e
+vulture==2.16 \
+    --hash=sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee
+PySide6==6.12.1 \
+    --hash=sha256:f118b4e8867da9213c8a802e32db86ffd4a282059d853f04729c43c78620add9
+PySide6_Addons==6.12.1 \
+    --hash=sha256:c6a0f5f9a0b20ee3e90f0213ad91502d42d7537e462aa4f60b5ea4cd0c71acd3
+PySide6_Essentials==6.12.1 \
+    --hash=sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+PySide6_WebEngine==6.12.1.140 \
+    --hash=sha256:f45705ea632c2d54fab512cb158b98e33a6fa7c682c31b5680191c3d67507572
+PySide6_Pdf==6.12.1.140 \
+    --hash=sha256:e20fb5f050e7e9d18cbbf5bbd067d18d161085f84866d9103b911e08ca45296d
+shiboken6==6.12.1 \
+    --hash=sha256:d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03
+Pillow==13.0.0 \
+    --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582

@@ -1,7 +1,7 @@
 """Doctor / actual GitHub Actions step timings, per job not across parallel jobs."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 

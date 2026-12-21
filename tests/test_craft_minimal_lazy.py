@@ -47,6 +47,48 @@ class CraftMinimalLazyTests(unittest.TestCase):
         self.assertEqual(page.job_grid.spacing(), UNITY_SPACING_PX["xs"])
         page.deleteLater()
 
+    def test_shell_and_page_share_one_preload_readiness_rule(self) -> None:
+        from app.craft_preload import craft_preload_ready
+
+        cases = {
+            "eager items": ({"items": [{"id": 1}]}, True),
+            "lazy prepared": ({"items": [], "_lazy_items": True, "_prepared": True}, True),
+            "lazy unprepared": ({"items": [], "_lazy_items": True, "_prepared": False}, False),
+            "empty eager": ({"items": []}, False),
+            "errors": ({"items": [{"id": 1}], "errors": ["boom"]}, False),
+            "skipped": ({"items": [{"id": 1}], "_skipped_reason": "absent"}, False),
+            "no items list": ({"items": None}, False),
+            "not a dict": (None, False),
+        }
+        for label, (payload, expected) in cases.items():
+            with self.subTest(label):
+                self.assertIs(craft_preload_ready(payload), expected)
+                captured = {}
+
+                class Page:
+                    def __init__(self, _status_callback, **kwargs) -> None:
+                        captured.update(kwargs)
+
+                shell = SimpleNamespace(
+                    preload_results={"craft": payload},
+                    start_preload=Mock(),
+                    set_status=Mock(),
+                )
+                with patch.object(main, "CraftPage", Page):
+                    main.AtlasWindow.create_craft_page(shell)
+                self.assertIs(captured["defer_runtime"], not expected)
+                self.assertEqual("craft" in shell.preload_results, not expected)
+                with patch.object(CraftPage, "load_items"), patch.object(
+                    CraftPage, "load_leveling_guides"
+                ), patch.object(CraftPage, "load_jobs"), patch.object(
+                    CraftPage, "load_selection"
+                ), patch.object(CraftPage, "refresh_results"), patch.object(
+                    CraftPage, "refresh_selection"
+                ), patch.object(CraftPage, "refresh_jobs"):
+                    page = CraftPage(Mock(), defer_runtime=True)
+                    self.assertIs(page.hydrate_runtime(payload), expected)
+                page.deleteLater()
+
     def test_factory_returns_stable_craft_page_before_preload_finishes(self) -> None:
         captured = {}
 

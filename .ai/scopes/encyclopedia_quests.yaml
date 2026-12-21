@@ -12,10 +12,16 @@ working_set:
   - app/modules/encyclopedia/widgets/quest_detail_view.py
   - app/modules/encyclopedia/services/guide_quest_view_model.py
   - app/modules/encyclopedia/widgets/quest_item_row.py
-  - app/pages/quest_character_cache.py
+  - app/services/quest_character_cache.py
+  - tests/test_quest_character_cache.py
   - tests/test_quest_hierarchy.py
   - tests/test_quest_detail_navigation.py
+  - tests/test_lazy_quests_detail_cache.py
   - tests/test_lazy_quests_page_performance.py
+  - tests/test_quest_character_class_icon_identity.py
+  - app/modules/encyclopedia/services/quest_graph_service.py
+  - app/modules/encyclopedia/services/quest_search_text.py
+  - app/modules/encyclopedia/widgets/quest_widgets.py
 shared_dependencies:
   - dofus_data
   - persistence_identity
