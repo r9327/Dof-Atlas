@@ -10,7 +10,6 @@ WORKFLOWS = (
     "atlas-public-release-smoke.yml",
     "atlas-short-full-app.yml",
     "atlas-windows-distribution.yml",
-    "ci-bounded-autofix.yml",
     "delivery-guard.yml",
     "doctor-certification.yml",
     "doctor-runtime-perf.yml",

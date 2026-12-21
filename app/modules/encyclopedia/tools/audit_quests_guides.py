@@ -24,14 +24,13 @@ from app.modules.encyclopedia.services import (
     QuestProgressService,
 )
 from app.modules.encyclopedia.services.guide_quest_view_model import (
-    clean_requirement_line,
     clean_text,
     quest_items_from_objectives,
     quest_rewards,
     quest_solution_blocks,
     quest_solution_steps,
 )
-from app.quest_catalog import QuestCatalog, QuestRecord, array_value, doduda_rows, normalize_text, read_json_file, safe_int
+from app.quest_catalog import QuestCatalog, QuestRecord, normalize_text, read_json_file, safe_int
 
 
 DEFAULT_OUTPUT = ROOT_DIR / "artifacts" / "quests_guides_audit.json"
