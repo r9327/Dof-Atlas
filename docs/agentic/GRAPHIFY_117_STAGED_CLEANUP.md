@@ -358,14 +358,14 @@ Macros group; `guide_ultime_manual_view.py` ↔ `shared_manual_guide_view.py`;
 Doctor checks the edges against current Python source. Existing cycles are marked
 source-confirmed **P1 REVIEW**, not automatically FAIL: lazy or function-scoped
 imports can be intentional, and a cycle alone does not prove runtime failure.
-A brand-new cycle is reported by `graph-compare --baseline <previous graph.json>`;
+A brand-new cycle is reported by `graph compare --baseline <previous graph.json>`;
 its introduction and impact require review and tests. The earlier Graphify
 GRAPH_REPORT.md "0 detected cycles" referred to that report's own limited
 cycle analysis, not to an independently verified Python file-import SCC scan.
 
 Commands after rebuilding Graphify:
 - `python -m tools.atlas_doctor graph-audit --deep --json`
-- `python -m tools.atlas_doctor graph-compare --baseline PATH_TO_OLD_GRAPH_JSON --json`
+- `python -m tools.atlas_doctor graph compare --baseline PATH_TO_OLD_GRAPH_JSON --json`
 
 Doctor emits a prioritized, read-only remediation plan and attaches same-SHA
 performance data only when available. No automatic code deletion, community

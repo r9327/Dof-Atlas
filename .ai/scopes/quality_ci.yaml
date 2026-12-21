@@ -74,6 +74,8 @@ working_set:
   - tools/static_debt_node/package-lock.json
   - tests/test_static_debt.py
   - tests/test_architecture_rules.py
+  - tests/test_atlas_doctor_impact_engine.py
+  - tests/test_doctor_cli_surface.py
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1

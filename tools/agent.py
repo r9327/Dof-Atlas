@@ -561,62 +561,11 @@ def _working_set_python_files(root: Path, manifest: dict[str, Any]) -> list[str]
     return _unique(files)
 
 
-def _module_path(root: Path, module: str) -> str | None:
-    if not module:
-        return None
-    target = root.joinpath(*module.split("."))
-    module_file = target.with_suffix(".py")
-    if module_file.is_file():
-        return module_file.relative_to(root).as_posix()
-    package_file = target / "__init__.py"
-    if package_file.is_file():
-        return package_file.relative_to(root).as_posix()
-    return None
-
-
-def _import_from_module(relative: str, node: ast.ImportFrom) -> str:
-    if node.level:
-        package = list(Path(relative).with_suffix("").parent.parts)
-        trim = node.level - 1
-        if trim > len(package):
-            return ""
-        prefix = package[: len(package) - trim] if trim else package
-    else:
-        prefix = []
-    suffix = node.module.split(".") if node.module else []
-    return ".".join([*prefix, *suffix])
-
-
 def _internal_imports(root: Path, relative: str) -> list[str]:
-    tree = _parse_python_ast(root, relative)
-    imports: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                resolved = _module_path(root, alias.name)
-                if resolved:
-                    imports.append(resolved)
-            continue
-        if not isinstance(node, ast.ImportFrom):
-            continue
-        module = _import_from_module(relative, node)
-        if node.module is None:
-            for alias in node.names:
-                child = ".".join(part for part in (module, alias.name) if part)
-                resolved = _module_path(root, child)
-                if resolved:
-                    imports.append(resolved)
-            continue
-        resolved = _module_path(root, module)
-        if resolved:
-            imports.append(resolved)
-        # from package import submodule also imports the existing child module.
-        for alias in node.names:
-            child = ".".join(part for part in (module, alias.name) if part)
-            resolved = _module_path(root, child)
-            if resolved:
-                imports.append(resolved)
-    return _unique(imports)
+    """Current internal imports, confirmed by Doctor's single AST verifier."""
+    from tools.atlas_doctor_lib.impact_engine import file_imports
+
+    return file_imports(root, relative, _parse_python_ast(root, relative))
 
 
 def imports_payload(root: Path, scope: str) -> dict[str, Any]:
@@ -648,22 +597,6 @@ def imports_payload(root: Path, scope: str) -> dict[str, Any]:
         "import_dependencies": import_dependencies,
         "enriched_working_set": _unique([*working_set, *import_dependencies]),
     }
-
-
-def reverse_impact_payload(
-    root: Path, paths: Iterable[str], *, symbol: str | None = None, depth: int = 1,
-) -> dict[str, Any]:
-    """Compose graph candidates with the existing Agent source/context engines."""
-    from tools.agent_graph import reverse_impact
-
-    try:
-        return reverse_impact(
-            root, list(paths), symbol=symbol, depth=depth,
-            imports_resolver=_internal_imports, symbols_resolver=_python_symbols,
-            impact_resolver=impact_payload,
-        )
-    except ValueError as exc:
-        raise AgentConfigError(str(exc)) from exc
 
 
 def _structural_path_changes(root: Path, paths: list[str], base_ref: str | None) -> list[dict[str, Any]]:
@@ -735,7 +668,8 @@ def plan_payload(
     if graph_required or payload.get("level") == "MEDIUM":
         from tools.atlas_doctor_lib.architecture import graph_status
         if python_paths:
-            graph_impact = reverse_impact_payload(
+            from tools.atlas_doctor_lib.impact_engine import graph_view
+            graph_impact = graph_view(
                 root, python_paths, depth=(payload.get("depth") or {}).get("graph_depth", 1),
             )
             graph = graph_impact["graph"]
@@ -846,11 +780,6 @@ def main(argv: list[str] | None = None) -> int:
     impact = commands.add_parser("impact")
     impact.add_argument("paths", nargs="+")
     impact.add_argument("--json", action="store_true")
-    reverse = commands.add_parser("reverse-impact", help="Read a current graph; confirm bounded consumer imports without rebuilding.")
-    reverse.add_argument("paths", nargs="+")
-    reverse.add_argument("--symbol", help="Top-level symbol candidates; requires review of binding.")
-    reverse.add_argument("--depth", type=int, choices=(1, 2), default=1)
-    reverse.add_argument("--json", action="store_true")
     ownership = commands.add_parser("ownership")
     ownership.add_argument("paths", nargs="+")
     ownership.add_argument("--json", action="store_true")
@@ -898,9 +827,6 @@ def main(argv: list[str] | None = None) -> int:
         elif command == "impact":
             payload = impact_payload(ROOT, args.paths)
             exit_code = 0
-        elif command == "reverse-impact":
-            payload = reverse_impact_payload(ROOT, args.paths, symbol=args.symbol, depth=args.depth)
-            exit_code = 0 if payload["status"] == "PASS" else 1
         elif command == "ownership":
             payload = ownership_payload(ROOT, args.paths)
             exit_code = 0
