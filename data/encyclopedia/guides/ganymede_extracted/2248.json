@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_guide/v1",
+  "source": {
+    "name": "Ganymède",
+    "guide_id": 2248,
+    "source_url": "https://ganymede-app.com/guides/2248",
+    "source_updated_at": "2026-09-13T23:27:22.000000Z",
+    "retrieved_on": "2026-12-21",
+    "editorial_text_stored": false
+  },
+  "coverage": {
+    "index_listed_steps": 9,
+    "source_steps": 9,
+    "extracted_steps": 9,
+    "missing_steps": [],
+    "source_order_gaps": [],
+    "index_delta": 0,
+    "steps_without_action": 0,
+    "actions": 69,
+    "checklist_actions": 63,
+    "actions_by_type": {
+      "deliver": 1,
+      "mention": 11,
+      "move": 1,
+      "obtain": 1,
+      "unknown": 55
+    },
+    "refs_by_kind": {
+      "guide": 9,
+      "item": 23,
+      "quest": 1
+    },
+    "item_or_monster_refs_without_quantity": 14,
+    "quest_context_by_resolution": {},
+    "actions_without_id": 47,
+    "actions_without_id_by_type": {
+      "mention": 1,
+      "unknown": 46
+    },
+    "npc_ids_absent": 0,
+    "unreadable_refs": 0,
+    "fingerprint": "sha256:67b79ccf106ccdbcf37a5b3fa4ea4947e6e2f332a22329a54f4a042f7c62001c"
+  },
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2248_s0001","position":null,"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":13344,"quantity":null}],"coords":[]},{"n":2,"type":"move","type_basis":"keyword","checklist":false,"refs":[{"kind":"item","dofusdb_id":13442,"quantity":null}],"coords":[]},{"n":3,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":2}],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":13330,"quantity":null},{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":3}],"coords":[]},{"n":5,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":4}],"coords":[]},{"n":6,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":5}],"coords":[]},{"n":7,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":6}],"coords":[]},{"n":8,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":7}],"coords":[]},{"n":9,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":8}],"coords":[]},{"n":10,"type":"mention","type_basis":"same_guide_link","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":9}],"coords":[]}]},
+    {"step":2,"stable_id":"ganymede_2248_s0002","position":null,"actions":[{"n":1,"type":"deliver","type_basis":"keyword","checklist":false,"refs":[{"kind":"quest","dofusdb_id":954},{"kind":"item","dofusdb_id":13345,"quantity":365},{"kind":"item","dofusdb_id":13344,"quantity":null}],"coords":[]},{"n":2,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[],"coords":[[-4,-24]]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"obtain","type_basis":"tag:item_quantity","checklist":true,"refs":[{"kind":"item","dofusdb_id":13345,"quantity":1}],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":13330,"quantity":null},{"kind":"guide","ganymede_guide_id":2248,"ganymede_step":3}],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":3,"stable_id":"ganymede_2248_s0003","position":null,"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":13330,"quantity":null}],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":721,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":200}],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":28285,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":750}],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":27982,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":750}],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":29735,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":1000}],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":13365,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":3}],"coords":[]},{"n":7,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":13366,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":15}],"coords":[]},{"n":8,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":13367,"quantity":null},{"kind":"item","dofusdb_id":13330,"quantity":75}],"coords":[]},{"n":9,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":10,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":4,"stable_id":"ganymede_2248_s0004","position":null,"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":13442,"quantity":null}],"coords":[]}]},
+    {"step":5,"stable_id":"ganymede_2248_s0005","position":null,"actions":[{"n":1,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":7,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":8,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":9,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":10,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":11,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":12,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":13,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":6,"stable_id":"ganymede_2248_s0006","position":null,"actions":[{"n":1,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":7,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":8,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":7,"stable_id":"ganymede_2248_s0007","position":null,"actions":[{"n":1,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":7,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":8,"stable_id":"ganymede_2248_s0008","position":null,"actions":[{"n":1,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":7,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":9,"stable_id":"ganymede_2248_s0009","position":null,"actions":[{"n":1,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":7,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]}
+  ]
+}
