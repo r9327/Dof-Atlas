@@ -56,6 +56,10 @@ class EncyclopediaColdWorkerReleaseTests(unittest.TestCase):
                     self.assertEqual(len(workers), 1)
                     page_ref = weakref.ref(page)
                     page.hide()
+                    # Retire the page exactly as the shell does
+                    # (main.release_reconstructible_page): release, then delete.
+                    # An unreleased page deliberately joins its workers on destroy.
+                    page.release_runtime()
                     page.deleteLater()
                     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
                     self.assertFalse(isValid(page))

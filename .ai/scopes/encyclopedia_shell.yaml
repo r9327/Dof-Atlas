@@ -7,6 +7,8 @@ working_set:
   - app/modules/encyclopedia/views/__init__.py
   - app/modules/encyclopedia/constants.py
   - app/modules/encyclopedia/widgets/__init__.py
+  - tests/test_encyclopedia_cold_worker_release.py
+  - tests/test_encyclopedia_loading_v6.py
   - tests/test_encyclopedia_page.py
   - tests/test_encyclopedia_on_demand_loading.py
   - app/modules/__init__.py
