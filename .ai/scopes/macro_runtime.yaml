@@ -16,6 +16,7 @@ working_set:
   - tests/test_runtime_regression_contracts.py
   - app/core/settings.py
   - app/constants.py
+  - app/core/macro_lock.py
 shared_dependencies:
   - input_hotkeys
   - windows_qt_runtime
