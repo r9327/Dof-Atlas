@@ -66,7 +66,13 @@ working_set:
   - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tests/test_doctor_local_integration.py
-  - tests/test_ci_setup_python_pins.py
+  - pyproject.toml
+  - requirements-static.txt
+  - tools/static_debt.py
+  - tools/static_debt_baseline.json
+  - tools/static_debt_node/package.json
+  - tools/static_debt_node/package-lock.json
+  - tests/test_static_debt.py
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1

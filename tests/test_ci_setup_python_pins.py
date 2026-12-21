@@ -26,6 +26,7 @@ WORKFLOWS = (
     "phase8-memory-benchmark.yml",
     "phase8-preload-benchmark.yml",
     "scoped-pr-ci.yml",
+    "static-debt.yml",
 )
 ROOT = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 PIN = "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"
