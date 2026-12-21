@@ -1,5 +1,6 @@
 name: Static Debt Ratchet
-# Ruff, Vulture and Pyright findings may only go down (tools/static_debt.py).
+# Ruff, Vulture, Pyright and the Atlas architecture rules (layers, UI through
+# Atlas components, 1 000-line cap) may only go down (tools/static_debt.py).
 # Toolchain is hash-locked: requirements-static.txt (pip) and
 # tools/static_debt_node/package-lock.json (npm integrity).
 
@@ -27,7 +28,7 @@ concurrency:
 
 jobs:
   ratchet:
-    name: Static Debt / Ruff, Vulture, Pyright ratchet
+    name: Static Debt / Ruff, Vulture, Pyright, Atlas rules ratchet
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -34,7 +34,7 @@ from app.modules.encyclopedia.views.related_preload_state import (
     RelatedPreloadGate,
     RelatedPreloadState,
 )
-from app.pages.quest_character_cache import (
+from app.services.quest_character_cache import (
     quest_character_source_signature, cached_load_quest_characters as load_quest_characters,
 )
 from app.ui.components import (
