@@ -8,7 +8,6 @@ RAM/preload budgets. Expensive builders remain with #131.
 """
 import argparse
 import json
-import os
 import re
 import subprocess
 import time

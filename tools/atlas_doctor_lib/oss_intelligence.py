@@ -7,7 +7,6 @@ approved and opted-in diagnostic adapters; a candidate is never certified merely
 because it was selected, detected or named in the study.
 """
 
-from pathlib import Path
 from typing import Any, Iterable
 
 from tools.ai_context import classify_path

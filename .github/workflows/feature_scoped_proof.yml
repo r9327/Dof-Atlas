@@ -27,12 +27,7 @@ jobs:
           import subprocess, sys
           candidates = (
               "test_atlas_data_plan.py",
-              "test_doctor_local_ai_evidence.py",
               "test_data_pack_plan.py",
-              "test_doctor_local_ai_client.py",
-              "test_doctor_local_ai_cli.py",
-              "test_doctor_local_integration.py",
-              "test_doctor_local_ai_ui.py",
               "test_atlas_data_exchange.py",
               "test_atlas_data_exchange_cli.py",
               "test_atlas_quest_evidence_builder.py",

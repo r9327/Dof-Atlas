@@ -52,7 +52,6 @@ working_set:
   - tools/atlas_integrity_policy.json
   - tools/atlas_lifecycle_soak.py
   - tests/test_atlas_lifecycle_soak.py
-  - tools/agent_hotspots.py
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
   - tests/test_doctor_optimization_report.py
@@ -66,6 +65,8 @@ working_set:
   - tests/test_ci_domain_certification.py
   - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
+  - tests/test_doctor_local_integration.py
+  - tests/test_ci_setup_python_pins.py
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1
@@ -100,17 +101,11 @@ working_set:
   - tools/atlas_performance_budget.py
   - tools/atlas_quest_evidence_builder.py
   - tools/atlas_tools_on_demand.py
-  - tools/audit_ganymede_action_to_doduda.py
-  - tools/audit_ganymede_canonical_names.py
-  - tools/audit_ganymede_crosswalk.py
-  - tools/audit_ganymede_doduda_ids.py
-  - tools/audit_ganymede_doduda_objective_links.py
   - tools/audit_ganymede_master_refs.py
   - tools/audit_ganymede_prerequisites.py
   - tools/audit_ganymede_quest_candidates.py
   - tools/audit_ganymede_replacement_readiness.py
   - tools/audit_ganymede_stage_needs.py
-  - tools/audit_ganymede_start_correspondences.py
   - tools/audit_ganymede_step_actions.py
   - tools/audit_ganymede_travel_candidates.py
   - tools/audit_guide_ultime_action_quality.py
@@ -122,7 +117,6 @@ working_set:
   - tools/audit_guide_ultime_manual_route_hooks.py
   - tools/audit_guide_ultime_manual_runtime.py
   - tools/audit_guide_ultime_route_forensic.py
-  - tools/audit_guide_ultime_support_routes.py
   - tools/audit_pr303_commits.py
   - tools/benchmark_organizer_mirror_windows.py
   - tools/build_ganymede_action_hints.py
@@ -143,7 +137,6 @@ working_set:
   - tools/ci_scope_gate.py
   - tools/ci_smart_host_proof.py
   - tools/ci_verified_pr_full.py
-  - tools/compare_phase8_lifecycle.py
   - tools/doctor_candidate_worklist.py
   - tools/doctor_certification.py
   - tools/doctor_github_provenance.py
@@ -163,7 +156,6 @@ working_set:
   - tools/guide_integrity_entrypoints.py
   - tools/guide_integrity_structured.py
   - tools/guide_player_contract.py
-  - tools/guide_semantics.py
   - tools/guide_tools.py
   - tools/guide_tools_cli.py
   - tools/guide_tools_doctor.py

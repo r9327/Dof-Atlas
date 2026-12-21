@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from tools import ai_context, ci_scope_gate
+from tools import ci_scope_gate
 from tools.atlas_integrity import classify_risk
 from tools.atlas_doctor_lib.high_smart_scope import eligible as high_smart_eligible, REQUIRED_TESTS
 
