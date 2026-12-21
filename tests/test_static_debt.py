@@ -81,6 +81,33 @@ class RatchetTests(unittest.TestCase):
         updated = static_debt.tighten(base, {"ruff": {}}, ["ruff"])
         self.assertEqual(updated["vulture"], base["vulture"])
 
+    def test_per_file_rule_fails_when_one_file_grows_even_if_total_drops(self) -> None:
+        rule = static_debt.architecture_rules.SIZE_RULE
+        base = {"atlas": {rule: {"app/a.py": 1500, "app/b.py": 1200}}}
+        current = {"atlas": {rule: {"app/a.py": 1100, "app/b.py": 1201}}}
+        report = static_debt.compare(base, current, ["atlas"])
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(report["regressions"][0]["grown_files"],
+                         [{"path": "app/b.py", "baseline": 1200, "current": 1201}])
+        self.assertTrue(report["regressions"][0]["help"])
+        shrunk = {"atlas": {rule: {"app/a.py": 1100}}}
+        self.assertEqual(static_debt.compare(base, shrunk, ["atlas"])["status"], "PASS")
+
+    def test_write_baseline_only_adds_absent_tools(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            baseline = Path(directory) / "baseline.json"
+            static_debt.dump_baseline(self.BASE, baseline)
+            with (mock.patch.object(static_debt, "BASELINE", baseline),
+                  mock.patch.object(static_debt, "collect", return_value={"F401": {"app/z.py": 1}}),
+                  mock.patch("builtins.print")):
+                with self.assertRaises(SystemExit):
+                    static_debt.main(["--tools", "ruff", "--write-baseline"])
+                with mock.patch.object(static_debt, "collect", return_value={"layer-x": {}}):
+                    self.assertEqual(static_debt.main(["--tools", "atlas", "--write-baseline"]), 0)
+            stored = static_debt.load_baseline(baseline)["findings"]
+            self.assertEqual(stored["ruff"], self.BASE["ruff"])
+            self.assertIn("atlas", stored)
+
     def test_cli_regression_exits_one_and_tool_version_mismatch_exits_two(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             baseline = Path(directory) / "baseline.json"

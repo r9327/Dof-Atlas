@@ -26,5 +26,6 @@ working_set:
   - app/quest_index_prebuilt.py
   - app/quest_source_index.py
   - scripts/windows/build_quest_index.py
+  - tests/test_data_store_query_plans.py
 shared_dependencies: []
 context_entries: []

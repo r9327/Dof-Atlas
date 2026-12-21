@@ -27,7 +27,7 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "87a8d78ee761a1dfb7cbcbeb6b2d7e81013c32ac",
+      "sha": "a04132f22c8fb75548a568a3b60dd11b706b4e94",
       "type": "tree"
     },
     ".gitignore": {
@@ -117,7 +117,7 @@
     },
     "app": {
       "mode": "040000",
-      "sha": "b6fffc5f6a5efd2bed1ea44fc8dee54efebea210",
+      "sha": "866717b74c8ce46069b1204108280fec692d25b6",
       "type": "tree"
     },
     "data": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "de09b58481c425be8b2e9c188125ee6e6b7261bf",
+      "sha": "9eae1669ad8ed933a217a3cc909884ceebd99df0",
       "type": "tree"
     },
     "launch.py": {
@@ -137,7 +137,7 @@
     },
     "local_dofus_data": {
       "mode": "040000",
-      "sha": "1356199771c108c011079a4e6ea6079c74752332",
+      "sha": "6668f9f779457a7e0f43ebb1dcd6514ab33fbe9a",
       "type": "tree"
     },
     "main.py": {
@@ -172,12 +172,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "6998cf56f1407b504c6f8db667013dc2c413469b",
+      "sha": "e52a47be9fd80f0f154c0936d41ea49d56cfd215",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "c5b69f40ed021915cfe7c929b1bd9651d599fe39",
+      "sha": "fb4368a9ef69ee52c8ae04ddd54487b2c9f2f28c",
       "type": "tree"
     }
   },
