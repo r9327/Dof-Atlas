@@ -19,6 +19,10 @@ from .file_clone import clone_unchanged_cow
 
 Progress = Callable[[int, int], None]
 _STATE_NAME = "state.json"
+_RELEASE_METADATA_KEYS = (
+    "app_version", "data_version", "schema_version", "source_sha",
+    "entrypoint_size", "entrypoint_sha256",
+)
 _SLOT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}\Z")
 
 
@@ -128,8 +132,10 @@ def rollback_pending(root: Path) -> bool:
         previous_exe = slot_path(root, old) / entrypoint
         if previous_exe.is_symlink() or not previous_exe.is_file():
             raise UpdateError("Previous rollback executable is missing or unsafe")
-        metadata = state.get("previous_metadata") or {}
-        if not isinstance(metadata, dict):
+        metadata = state.get("previous_metadata")
+        if metadata is None:
+            metadata = {}
+        if not isinstance(metadata, dict) or set(metadata) - set(_RELEASE_METADATA_KEYS):
             raise UpdateError("Previous rollback metadata is invalid")
         size, digest = metadata.get("entrypoint_size"), metadata.get("entrypoint_sha256")
         if size is not None or digest is not None:
@@ -142,10 +148,14 @@ def rollback_pending(root: Path) -> bool:
             if not verify_file(previous_exe, ReleaseFile(entrypoint, size, digest)):
                 raise UpdateError("Previous rollback executable is corrupt")
         blocked = state.get("source_sha")
-        restored = dict(metadata)
+        # Replace release metadata, don't overlay it. Legacy slots may
+        # have no stored digest or source SHA; inheriting those of the
+        # failed candidate would make a healthy old EXE fail verification.
+        for key in _RELEASE_METADATA_KEYS:
+            state.pop(key, None)
         state.update(active=old, previous=None, pending=False,
-                     entrypoint=state.get("previous_entrypoint") or "AtlasApp/AtlasApp.exe",
-                     blocked_source_sha=blocked, **restored)
+                     entrypoint=entrypoint, previous_entrypoint=None,
+                     blocked_source_sha=blocked, **metadata)
         state.pop("previous_metadata", None)
         _write_state(root, state)
         return True
@@ -157,9 +167,8 @@ def rollback_pending(root: Path) -> bool:
     blocked = state.get("source_sha")
     state.update(active=None, previous=None, pending=False,
                  blocked_source_sha=blocked)
-    for key in ("entrypoint", "previous_entrypoint", "entrypoint_size",
-                "entrypoint_sha256", "previous_metadata", "source_sha",
-                "app_version", "data_version", "schema_version"):
+    for key in ("entrypoint", "previous_entrypoint", "previous_metadata",
+                *_RELEASE_METADATA_KEYS):
         state.pop(key, None)
     _write_state(root, state)
     return False
@@ -290,10 +299,7 @@ def _commit_verified_slot(root: Path, state: dict, slot: str,
     """Commit a fully verified slot; caller already checked every file digest."""
     prior = state.get("previous") if same_active else state.get("active")
     old_meta = state.get("previous_metadata") if same_active else {
-        key: state[key] for key in (
-            "app_version", "data_version", "schema_version", "source_sha",
-            "entrypoint_size", "entrypoint_sha256",
-        ) if key in state
+        key: state[key] for key in _RELEASE_METADATA_KEYS if key in state
     }
     old_entrypoint = state.get("previous_entrypoint") if same_active else state.get("entrypoint")
     entrypoint_file = next(item for item in manifest.files if item.path == manifest.entrypoint)

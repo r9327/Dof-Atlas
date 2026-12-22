@@ -5,6 +5,9 @@ working_set:
   - scripts/windows/export_app_repository.py
   - tests/test_distribution_export.py
   - tests/test_distribution_install_location.py
+  - app/distribution/install.py
+  - tests/test_install.py
+  - tests/test_distribution_smart_update.py
   - launch.py
   - main.py
   - app/dev_runtime.py

@@ -3,7 +3,11 @@ scope: craft
 kind: feature
 working_set:
   - app/pages/craft_page.py
+  - app/craft_preload.py
   - tests/test_craft_fixes.py
+  - tests/test_craft_leveling_offline.py
+  - tests/test_craft_preload.py
+  - tests/test_craft_page.py
   - tests/test_craft_minimal_lazy.py
   - app/core/craft_selection.py
   - app/craft_preload.py
