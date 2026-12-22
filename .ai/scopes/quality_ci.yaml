@@ -72,6 +72,9 @@ working_set:
   - pyproject.toml
   - requirements-static.txt
   - tools/static_debt.py
+  - tools/test_audit/
+  - tests/test_test_audit.py
+  - docs/audits/tests/
   - tools/static_debt_baseline.json
   - tools/static_debt_node/package.json
   - tools/static_debt_node/package-lock.json
