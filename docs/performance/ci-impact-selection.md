@@ -15,12 +15,19 @@ qu'une montée de version de Qt ne le faisait pas.
 | Packaging | `app/distribution/`, `scripts/windows/`, `DOFUS.bat` | oui |
 | Démarrage | `main.py`, `launch.py`, `app/startup*.py`, préchargements | oui |
 | Dépendances | `requirements-pyside.txt` | oui |
-| Données livrées | `data/` | oui |
+| Données livrées | images, bases SQLite et autres fichiers de `data/` | oui |
+| Contenu JSON de `data/` (#623) | quêtes, guides, routes | non |
 | Tout le reste, quelle que soit la taille | services, vues, tests, docs | non |
 
 Une suppression compte comme une modification. Une PR limitée à la CI ou aux
 docs garde ses contrôles ciblés : si elle modifie le workflow de l'EXE, seuls
 les contrats de packaging tournent.
+
+L'exception JSON vaut pour les fichiers que la publication réemballe sans
+recompiler ; un test vérifie que les deux règles acceptent les mêmes chemins. Un
+JSON mêlé à une image ou à du code de démarrage n'enlève rien à la campagne.
+**Ce qui n'est plus mesuré** : l'effet d'un gros ajout de JSON sur la RAM et le
+préchargement. Pour le mesurer, lancer la campagne à la demande.
 
 À la demande : GitHub, Actions, « Atlas Doctor Complete Benchmark » (campagne et
 EXE) ou « Atlas Windows Distribution », sur la branche voulue. Les benchmarks
@@ -36,7 +43,7 @@ Ancien et nouveau plan calculés sur les SHA exacts de base et de tête.
 | #562 | Doctor lot 3 | oui | non | 56,4 → 39,5 min | 94,0 → 49,6 min |
 | #521 (L23) | SQLite | non, mais 3 benchmarks | aucun benchmark | 21,9 → 21,9 min | 42,0 → 32,8 min |
 | #550 | Qt/PySide 6.12.1 | non | oui (dépendances) | plus longue, voulu | plus long, voulu |
-| #570 | données de guides | oui | oui (données livrées) | inchangée | inchangé |
+| #570 | données de guides | oui | oui à l'époque ; non depuis #623 (97 JSON dans `data/`, rien d'autre) | inchangée | inchangé |
 
 Les durées « avant » viennent des jobs GitHub des runs 50847908714, 50829542477
 et 50843248608. Les durées « après » sont une projection : mêmes durées de jobs

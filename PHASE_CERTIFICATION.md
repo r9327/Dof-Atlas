@@ -99,6 +99,9 @@ ce que la PR touche, jamais par son nombre de fichiers : packaging, démarrage,
 dépendances ou données livrées. L'inventaire exécutable est
 `HEAVY_CI_TRIGGERS` dans `tools/atlas_doctor_lib/ci_orchestrator.py` ; un test
 échoue si un fichier des scopes démarrage ou distribution n'y figure pas.
+Exception (#623) : un JSON de `data/` que la publication réemballe sans
+recompiler ne lance pas la campagne. Son contenu reste validé ; son effet sur la
+RAM et le préchargement est NOT_RUN sur la PR.
 
 Hors de ces impacts, les benchmarks RAM, preload et runtime ne tournent que si
 leur propre code change, si le périmètre est inconnu, ou pour le canari HIGH
