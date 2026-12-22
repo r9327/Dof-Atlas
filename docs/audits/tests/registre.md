@@ -81,7 +81,8 @@ visible. Correction attendue : retirer aussi `steps` de `part.raw` et `chapter.r
 - Mesure sous Linux, sans affichage ; mutation sur l'état `5f786052`. Les 38 fichiers de
   test touchés par #597 et par l'audit ont été remesurés après leur fusion, puis les 37 tests
   de #607 et #609 sur `d45a0049`, avec jusqu'à 40 mutants par fonction au lieu de 6 : leurs
-  nombres d'erreurs détectées ne se comparent pas à ceux des autres tests.
+  nombres d'erreurs détectées ne se comparent pas à ceux des autres tests. Les 27 tests de CI de #604 sont mesurés sans
+  mutation, qui ne couvre pas les outils : leur valeur n'est pas prouvée ici.
 - `protects` dit ce qui est exécuté, pas ce qui est vérifié.
 - Non fait : recherche des bugs corrigés sans test de non-régression, et parcours joueur
   de bout en bout (section 3 de #589).
@@ -115,14 +116,14 @@ Régénération complète : campagnes `runner`, `mutation` et `mutation_report`,
 | network_capture | 539 | 539 | 0 | 0 | 0 | 0 | 0 | 508 | 1 | 30 |
 | organizer | 447 | 445 | 0 | 2 | 0 | 0 | 3 | 60 | 14 | 370 |
 | persistence_identity | 102 | 101 | 0 | 1 | 0 | 0 | 0 | 94 | 1 | 7 |
-| quality_ci | 2439 | 2383 | 6 | 50 | 0 | 0 | 32 | 91 | 1 | 2315 |
+| quality_ci | 2466 | 2410 | 6 | 50 | 0 | 0 | 32 | 91 | 1 | 2342 |
 | shared_ui | 436 | 404 | 0 | 32 | 0 | 0 | 12 | 127 | 16 | 281 |
 | startup_lifecycle | 131 | 131 | 0 | 0 | 0 | 0 | 2 | 36 | 13 | 80 |
 | travel | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
 | windows_qt_runtime | 29 | 28 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | 27 |
 | world_scan | 21 | 21 | 0 | 0 | 0 | 0 | 1 | 0 | 8 | 12 |
 | zaap | 5 | 4 | 0 | 1 | 0 | 0 | 0 | 3 | 0 | 2 |
-| **Total** | 7330 | 7208 | 7 | 115 | 0 | 0 | 218 | 2438 | 135 | 4539 |
+| **Total** | 7357 | 7235 | 7 | 115 | 0 | 0 | 218 | 2438 | 135 | 4566 |
 
 ### Tests manquants
 
