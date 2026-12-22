@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import re
 import unittest
 from unittest.mock import patch
 from subprocess import CalledProcessError
 
+from tools.test_audit import registry
 from tools.ci_domain_certification import (
     plan_domains, owners_for, exact_git_diff, DOMAINS, SCOPE_DOMAINS, scope_owners_at,
 )
@@ -1426,6 +1428,12 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertIn("Run independently required domain certification", workflow)
         self.assertIn("Materialize selected domain fixtures", workflow)
         self.assertIn('if ($needsCatalog)', workflow)
+        # The registry may add tests needing it: every file it measures prepares it.
+        self.assertIn('$needsCatalog = $product -or', workflow)
+        product = re.search(r'\$plan\.changed_paths \| Where-Object \{ \$_ -match "([^"]+)" \}', workflow)
+        measured = {path for row in registry.load()["test_files"].values() for path in row["executes"]}
+        self.assertTrue(measured)
+        self.assertEqual({path for path in measured if not re.match(product[1], path)}, set())
         self.assertIn('if ($needsCraft)', workflow)
         self.assertIn('python -m scripts.windows.quest_assets --download', workflow)
         self.assertIn('python -m scripts.windows.craft_seed --download', workflow)
@@ -1539,6 +1547,8 @@ class ModularDomainRoutingTests(unittest.TestCase):
             fake_tests.__path__ = []
             fake_tests.test_domain_mock_case = module
             with self.subTest(behavior=behavior, known=known, rerun=rerun), \
+                 patch.object(domain, "registry_candidates", return_value={
+                     "status": "READ", "reason": "", "costs": {}}), \
                  patch.object(stability, "load", return_value=known), \
                  patch.object(stability.review, "__defaults__", (lambda _test, passes=rerun: passes,)), \
                  patch.dict(sys.modules, {"tests": fake_tests, module.__name__: module}), \

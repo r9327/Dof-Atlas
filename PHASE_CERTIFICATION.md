@@ -105,7 +105,9 @@ Dans le certificat d'une PR, le moteur d'impact de Doctor retire les tests de
 domaine et les jobs Doctor UI, providers et JSON dont il prouve qu'ils ne peuvent
 pas atteindre le changement. Les groupes critiques de la base, le registre CI et
 les tests modifiés tournent toujours. Au moindre doute, la sélection large reste
-entière. La FULL à la fusion n'est pas concernée.
+entière. La FULL à la fusion n'est pas concernée. Le registre des tests ajoute, dans la
+limite de 60 s, des tests d'autres domaines mesurés en train d'exécuter un fichier
+modifié ; il n'en retire jamais (`docs/audits/tests/registre.md`).
 
 Quand un commit précédent de la même branche a déjà un certificat vert, un module
 de tests ou un de ces jobs n'est pas relancé si le moteur prouve que rien de ce

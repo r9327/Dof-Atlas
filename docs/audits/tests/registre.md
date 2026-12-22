@@ -22,7 +22,15 @@ réellement exécutés.
 **Lecture par Doctor (#590, 6/n)** : `tools.test_audit.registry.load()` et
 `tests_executing(registre, fichiers_modifiés)`. Les clés sont celles du moteur d'impact
 (`tests.test_x`, chemins du dépôt). Le registre mesure un état passé : il peut
-**ajouter ou ordonner** des tests, jamais en retirer. Le branchement n'est pas fait ici.
+**ajouter ou ordonner** des tests, jamais en retirer.
+
+**Branchement (#626)** : la certification d'une PR ajoute les tests d'autres domaines mesurés
+en train d'exécuter un fichier modifié, sauf si le moteur d'impact prouve qu'ils n'atteignent
+pas le changement. Plafond de 60 s de durée mesurée, les moins coûteux d'abord ; les autres
+attendent la FULL à la fusion. `domain_test_evidence.json` les liste dans `test_registry`
+(`added`, `over_budget`, `unreached`). Registre absent ou illisible : sélection inchangée,
+`status` vaut `UNAVAILABLE`. Un test ajouté qui échoue bloque la PR ; un test qu'il saute
+est listé dans `skipped_registry_tests`, jamais compté comme réussi.
 
 ## Lire les verdicts
 
