@@ -202,8 +202,22 @@ class _Stream(unittest.TestResult):
         self.bad = True
 
 
+def _run_swapped(tests: list[str], swaps: list[tuple[types.FunctionType, types.CodeType]], descriptor: int) -> None:
+    """Run tests against the mutated functions, then give them their code back."""
+    originals = [(function, function.__code__) for function, _code in swaps]
+    try:
+        for function, code in swaps:
+            function.__code__ = code
+        unittest.defaultTestLoader.loadTestsFromNames(tests).run(_Stream(descriptor))
+    finally:
+        for function, code in originals:
+            function.__code__ = code
+
+
 def _child(tests: list[str], swaps: list[tuple[types.FunctionType, types.CodeType]], timeout: float) -> dict[str, str]:
     """Verdict of each test in a fork: ``ok``, ``bad`` or ``timeout``."""
+    if not hasattr(os, "fork"):
+        raise RuntimeError("Mutation needs os.fork to isolate mutants: run it on Linux")
     reader, writer = os.pipe()
     pid = os.fork()
     if pid == 0:
@@ -213,9 +227,7 @@ def _child(tests: list[str], swaps: list[tuple[types.FunctionType, types.CodeTyp
         for target in (0, 1, 2):
             os.dup2(null, target)
         try:
-            for function, code in swaps:
-                function.__code__ = code
-            unittest.defaultTestLoader.loadTestsFromNames(tests).run(_Stream(writer))
+            _run_swapped(tests, swaps, writer)
         finally:
             os._exit(0)
     os.close(writer)

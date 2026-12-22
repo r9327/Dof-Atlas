@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import os
 import textwrap
+import types
 import unittest
+from unittest import mock
 
+from app.core import character_identity
 from tools.test_audit import mutation
 
 SOURCE = textwrap.dedent('''\
@@ -18,6 +21,10 @@ SOURCE = textwrap.dedent('''\
                 raise ValueError(count)
             return True and count == 4
 ''')
+DETECTOR = ("tests.test_character_identity_contract.CharacterIdentityContractTests."
+            "test_character_key_is_the_single_canonical_business_format")
+BROKEN = next(item for item in compile("def character_key(character_id): return None", "x", "exec").co_consts
+              if isinstance(item, types.CodeType))
 
 
 class MutationTests(unittest.TestCase):
@@ -46,15 +53,25 @@ class MutationTests(unittest.TestCase):
             for pattern in patterns:
                 self.assertTrue(list(mutation.ROOT.glob(pattern)), f"{domain}: {pattern} matches nothing")
 
-    @unittest.skipUnless(hasattr(os, "fork"), "mutants run in forked processes")
-    def test_fork_reports_detection_without_touching_the_parent(self) -> None:
-        from app.core import character_identity
+    def test_broken_function_is_detected_then_restored(self) -> None:
+        for swaps, expected in (([], "ok"), ([(character_identity.character_key, BROKEN)], "bad")):
+            reader, writer = os.pipe()
+            try:
+                mutation._run_swapped([DETECTOR], swaps, writer)
+            finally:
+                os.close(writer)
+            with os.fdopen(reader, encoding="utf-8") as stream:
+                self.assertEqual(stream.read().split("\n"), [f"start {DETECTOR}", f"{expected} {DETECTOR}", ""])
+            self.assertEqual(character_identity.character_key(3), "character:3")
 
-        test = ("tests.test_character_identity_contract.CharacterIdentityContractTests."
-                "test_character_key_is_the_single_canonical_business_format")
-        broken = compile("def character_key(character_id): return None", "x", "exec").co_consts[0]
-        self.assertEqual(mutation._child([test], [], 60), {test: "ok"})
-        self.assertEqual(mutation._child([test], [(character_identity.character_key, broken)], 60), {test: "bad"})
+    def test_mutants_run_in_a_fork_or_are_refused(self) -> None:
+        swaps = [(character_identity.character_key, BROKEN)]
+        if hasattr(os, "fork"):
+            self.assertEqual(mutation._child([DETECTOR], [], 60), {DETECTOR: "ok"})
+            self.assertEqual(mutation._child([DETECTOR], swaps, 60), {DETECTOR: "bad"})
+        with mock.patch.object(mutation, "os", types.SimpleNamespace()):
+            with self.assertRaisesRegex(RuntimeError, "os.fork"):
+                mutation._child([DETECTOR], swaps, 60)
         self.assertEqual(character_identity.character_key(3), "character:3")
 
 
