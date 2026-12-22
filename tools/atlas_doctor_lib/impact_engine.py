@@ -8,6 +8,7 @@ this engine:
 * ``graph_view``     Graphify candidates confirmed by the same AST verifier;
 * ``consumer_view``  one target's static and dynamic consumer leads;
 * ``change_view``    a Git diff plan combining the views above;
+* ``tests``          test modules a committed diff can reach (``impact_tests``);
 * ``analyze``        the default composition used by ``explain``.
 
 All views are read-only: they never import application modules, rebuild
@@ -23,7 +24,7 @@ from collections.abc import Callable, Container
 from pathlib import Path
 from typing import Any
 
-VIEWS = ("auto", "source", "graph", "consumers", "change")
+VIEWS = ("auto", "source", "graph", "consumers", "change", "tests")
 
 MAX_SOURCE_FILES = 1600
 MAX_TOTAL_BYTES = 40 * 1024 * 1024
@@ -314,6 +315,9 @@ def analyze(root: Path, paths: list[str], *, view: str = "auto", depth: int = 2,
         return consumer_view(root, paths[0])
     if view == "change":
         return change_view(root, base_ref=base_ref)
+    if view == "tests":
+        from .impact_tests import tests_view
+        return tests_view(root, base_ref=base_ref)
     python = [path for path in paths if path.endswith(".py")]
     if not python:
         return {"schema_version": 1, "kind": "doctor_impact", "view": "auto",

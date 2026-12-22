@@ -31,6 +31,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: superseded-launcher-repo-update-contract-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   repo-pointer-contract:
     if: github.event.pull_request.head.repo.full_name == github.repository

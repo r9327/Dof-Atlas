@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Doctor-first GitHub CI selection, without Qt, installs, tests or dispatch APIs.
 
 The existing Phase adaptive gate owns application certification eligibility.
@@ -7,8 +5,11 @@ Known CI-only changes run tooling contracts without certifying the application.
 This module composes those decisions with UI impact and specialist contracts.
 A selected job must actually finish successfully; this plan grants no PASS.
 """
+from __future__ import annotations
+
 import json
 from fnmatch import fnmatchcase
+from functools import partial
 from pathlib import Path
 import subprocess
 import sys
@@ -19,36 +20,86 @@ from tools.phase_adaptive_gate import critical_changed
 from tools.atlas_doctor_lib.doctor_ui_ci import classify_ui
 from tools.atlas_doctor_lib.ci_tooling_scope import eligible as tooling_eligible, QT_DETECTOR_PATHS
 from tools.atlas_doctor_lib.high_smart_scope import eligible as high_smart_eligible
+from tools.atlas_doctor_lib.ci_test_selection import JOB_ENTRYPOINTS, unreached_jobs
+from tools.atlas_doctor_lib.impact_tests import tests_view
 
 REGISTRY = Path(__file__).with_name('ci_routes.json')
 
 
-def large_change_benchmark(paths: list[str], *, event: str, deleted=(),
-                           docs_only: bool = False, tooling_only: bool = False) -> dict:
-    """Detect substantial product/runtime diffs, not just scary policy labels.
+# What a PR must really touch before it pays for the Windows EXE build and the
+# benchmark campaign (#590). The number of changed files is not a reason.
+# fnmatch `*` crosses directories. test_doctor_ci_orchestrator keeps this
+# inventory in step with the startup and distribution scopes of `.ai/scopes`.
+HEAVY_CI_TRIGGERS: dict[str, tuple[str, ...]] = {
+    'packaging': (
+        'app/distribution/*', 'scripts/windows/*', 'DOFUS.bat',
+        '.github/workflows/atlas-windows-distribution.yml',
+    ),
+    'startup': (
+        'main.py', 'launch.py', 'sitecustomize.py',
+        'app/constants.py', 'app/startup*.py', 'app/preload.py',
+        'app/craft_preload.py', 'app/local_data_cache.py',
+        'app/quest_index_prebuilt.py', 'app/background_work.py',
+        'app/dev_runtime.py', 'app/session_manager*.py',
+        'app/logging_setup.py', 'app/validation_log.py', 'app/core/logger.py',
+        'app/pages/__init__.py', 'app/services/__init__.py',
+        'app/ui/preload_popup.py', 'app/ui/splash_image.py',
+        'app/windows_embed.py',
+    ),
+    'dependencies': ('requirements-pyside.txt',),
+    'shipped_data': ('data/*',),
+}
+NOT_SHIPPED = frozenset({'data/AGENTS.md'})
 
-    The Doctor benchmark is expensive and overlaps existing specialists. It is
-    required before final certification only for broad changes to Atlas itself.
-    Deletions count; documentation or CI-only work never forces a GPU/Qt bench.
+# Benchmarks a PR runs only for the impacts above or for a change of the
+# benchmark itself. A push to main keeps the wider path and domain selection.
+PR_BENCHMARKS = frozenset({
+    'doctor-runtime-perf', 'phase8-memory-benchmark', 'phase8-preload-benchmark',
+})
+BENCHMARK_OWN_CODE = ('tools/', '.github/')
+
+
+def heavy_ci_impact(paths: list[str], *, event: str, deleted=(),
+                    docs_only: bool = False, tooling_only: bool = False) -> dict:
+    """Select the EXE build and benchmark campaign from what the PR touches.
+
+    Deletions count: removing a startup module or a shipped file is an impact.
+    Releases and manual dispatches keep their own unconditional entry points.
     """
-    changed = sorted(set(paths) | set(deleted))
-    runtime = [p for p in changed if (
-        p.startswith(('app/', 'local_dofus_data/', 'data/encyclopedia/',
-                      'data/cartography/', 'data/routes/'))
-        or p in {'main.py', 'launch.py', 'sitecustomize.py',
-                 'requirements-pyside.txt'})]
-    decision = (event == 'pull_request' and not docs_only and not tooling_only
-                and (len(runtime) >= 8 or (len(changed) >= 12 and len(runtime) >= 4)))
+    changed = sorted((set(paths) | set(deleted)) - NOT_SHIPPED)
+    triggers = {
+        name: hits for name, patterns in HEAVY_CI_TRIGGERS.items()
+        if (hits := [p for p in changed
+                     if any(fnmatchcase(p, pattern) for pattern in patterns)])
+    }
+    selected = (event == 'pull_request' and not docs_only and not tooling_only
+                and bool(triggers))
     return {
-        'selected': decision, 'changed_files': len(changed),
-        'product_runtime_files': len(runtime),
-        'reason': ('LARGE_PRODUCT_RUNTIME_DIFF' if decision else
-                   'NO_LARGE_PRODUCT_RUNTIME_DIFF'),
+        'selected': selected, 'triggers': triggers,
+        'reason': ('IMPACT: ' + ', '.join(triggers) if selected else
+                   'NO_PACKAGING_STARTUP_DEPENDENCY_OR_SHIPPED_DATA_IMPACT'),
     }
 
 
+def _job_itself_changed(name: str, paths: list[str], ui_plan: dict) -> bool:
+    """The job must run to prove its own change, whatever the product impact."""
+    return (f'.github/workflows/{name}.yml' in paths
+            or (name == 'doctor-ui' and 'validator-smoke' in ui_plan.get('selected_scenarios', ())))
+
+
+def job_impact(root: Path, base: str, *, event: str, domain_plan: dict,
+               workflows: dict) -> dict | None:
+    """Ask the engine only about selected jobs, on a known, removal-free PR."""
+    entrypoints = [path for name, paths in JOB_ENTRYPOINTS.items()
+                   if workflows.get(name, {}).get('selected') for path in paths]
+    if event != 'pull_request' or domain_plan['status'] != 'READY_TO_EXECUTE' or not entrypoints:
+        return None
+    return tests_view(root, base_ref=base, entrypoints=entrypoints, tests=False)
+
+
 def select_workflows(paths: list[str], *, event: str, phase_route: dict,
-                     ui_plan: dict, deleted=(), tooling_scope=None, domain_plan=None) -> dict:
+                     ui_plan: dict, deleted=(), tooling_scope=None, domain_plan=None,
+                     unreached: frozenset[str] = frozenset()) -> dict:
     if event not in {'pull_request', 'push', 'workflow_dispatch'}:
         raise ValueError('Unsupported Doctor CI event')
     registry = json.loads(REGISTRY.read_text(encoding='utf-8'))
@@ -119,17 +170,30 @@ def select_workflows(paths: list[str], *, event: str, phase_route: dict,
         # tests. Replaying unrelated providers/package jobs is not equivalent
         # to stronger certification, just duplicated runner work.
         specialist_fallback = False
-    benchmark = large_change_benchmark(
+    benchmark = heavy_ci_impact(
         paths, event=event, deleted=deleted, docs_only=docs_only,
         tooling_only=tooling_only)
     # A planning decision is not evidence of an executed or passed benchmark.
     benchmark['selected'] = bool(benchmark['selected'] and phase)
+    # Exceptions to impact-only benchmarks. A scope Doctor cannot establish keeps
+    # the broad fallback, benchmarks included. The bounded HIGH canary merges on
+    # host RAM/preload evidence instead of a FULL (ci_smart_host_proof).
+    # An uncertain UI impact runs every UI scenario; it says nothing about RAM.
+    unknown_scope = specialist_fallback and (
+        phase_route.get('route') not in {'SCOPED', 'FULL'}
+        or not isinstance(domain_plan, dict) or bool(domain_plan.get('unknown_paths')))
+    impact_only = (event == 'pull_request' and not benchmark['selected']
+                   and not high_smart and not unknown_scope)
     decisions = {}
     for name, patterns in registry.items():
         hits = [p for p in paths if any(fnmatchcase(p, pat) for pat in patterns)]
-        selected = (bool(hits) and not docs_only) or specialist_fallback
+        benchmark_without_impact = impact_only and name in PR_BENCHMARKS
+        if benchmark_without_impact:
+            hits = [p for p in hits if p.startswith(BENCHMARK_OWN_CODE)]
+        fallback = specialist_fallback and not benchmark_without_impact
+        selected = (bool(hits) and not docs_only) or fallback
         reasons = ['Changed paths: ' + ', '.join(hits)] if hits else []
-        if specialist_fallback:
+        if fallback:
             reasons.append('FULL_REQUIRED: preserve independent specialist validation')
         if name in {'ai-context-ci', 'signature-report'}:
             selected, reasons = True, ['Repository metadata checked on every candidate']
@@ -163,13 +227,17 @@ def select_workflows(paths: list[str], *, event: str, phase_route: dict,
                 'encyclopedia-provider-import': {'quests'},
                 'json-focused-data-contract': {'data', 'guides'},
             }
-            if owners & required_by_domain.get(name, set()):
+            if owners & required_by_domain.get(name, set()) and not benchmark_without_impact:
                 selected = True
                 reasons.append('Independent required domain benchmark/contract')
             if name == 'doctor-ui' and 'ui' in owners:
                 selected = True
                 reasons.append('Required UI domain is impacted')
-        # On a large PR, the single Doctor Complete job ALREADY executes these
+            if (selected and name in unreached and not high_smart
+                    and not _job_itself_changed(name, paths, ui_plan)):
+                selected = False
+                reasons = ['PROVEN_UNREACHED: no code run by this job can reach the change']
+        # On an impacting PR, the single Doctor Complete job ALREADY executes these
         # exact specialist workflows and archives their results. Scheduling
         # a second sibling job with the same GitHub concurrency group cancels
         # one of them and breaks certification even if both were healthy.
@@ -228,16 +296,29 @@ def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
     except (OSError, ValueError, subprocess.SubprocessError):
         route = {}  # Missing/unreadable canonical decision mandates a real FULL.
     ui = classify_ui(root, paths, candidate_sha=candidate_sha, base_sha=base, deleted=deleted)
-    from tools.ci_domain_certification import plan_domains
+    from tools.ci_domain_certification import plan_domains, scope_owners_at
     # Legacy Doctor changed_paths lists live paths only while deleted carries
     # removed paths separately. The independent domain router receives the
     # *complete* exact diff so removals stay blocking rather than raising
     # before Doctor can record its fail-closed plan.
+    every_path = sorted(set(paths) | set(deleted))
+    # Same `.ai` scope ownership as the certification runner: a file it knows is
+    # not "unknown" here. Unreadable ownership keeps the broad fallback.
+    try:
+        scope_owners = tuple(scope_owners_at(sha, every_path) for sha in (base, candidate_sha))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        scope_owners = ()
     domain_plan = plan_domains(base_sha=base, candidate_sha=candidate_sha,
-                               paths=sorted(set(paths) | set(deleted)), deleted=deleted)
-    result = select_workflows(paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted,
+                               paths=every_path, deleted=deleted, scope_owners=scope_owners)
+    select = partial(
+        select_workflows, paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted,
         tooling_scope=tooling_eligible(paths, deleted=deleted, root=root, base_sha=base),
         domain_plan=domain_plan)
+    result = select()
+    impact = job_impact(root, base, event=event, domain_plan=domain_plan,
+                        workflows=result['workflows'])
+    if unreached := unreached_jobs(impact, candidate_sha=candidate_sha):
+        result = select(unreached=unreached)
     execution_mode = ('PR_DOMAIN_MODULES' if event == 'pull_request' and result['phase']
                       else 'RELEASE_FULL' if event in {'push', 'workflow_dispatch'}
                       else 'FOCUSED_CONTRACTS')
@@ -247,6 +328,8 @@ def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
         'changed_paths': paths, 'deleted_paths': deleted,
         'phase_route': route, 'ui_plan': ui, 'execution_mode': execution_mode,
         'domain_plan': domain_plan, **result,
+        'test_impact': {key: impact[key] for key in ('status', 'reasons', 'entrypoints')}
+                       if impact else {'status': 'NOT_REQUIRED', 'reasons': [], 'entrypoints': {}},
         'tests_executed': False, 'phase_certified': False, 'merge_authorized': False,
     }
 
