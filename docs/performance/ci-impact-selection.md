@@ -1,4 +1,8 @@
-# CI : EXE et benchmarks selon l'impact réel (#590)
+# CI : campagne lourde selon l'impact réel (#590)
+
+Depuis #624, une PR ne construit plus l'EXE : la campagne n'en vérifie que les
+contrats de packaging. L'EXE se fait à la synchronisation vers l'app, voir
+`docs/distribution/SETUP.md`. Les mesures plus bas datent d'avant ce changement.
 
 Avant, la campagne lourde partait dès 8 fichiers produit modifiés, ou 12
 fichiers dont 4 produit. Une PR de progression reconstruisait donc l'EXE, alors
@@ -6,7 +10,7 @@ qu'une montée de version de Qt ne le faisait pas.
 
 ## Règle
 
-| Impact | Exemples | EXE et campagne |
+| Impact | Exemples | Campagne |
 |---|---|---|
 | Packaging | `app/distribution/`, `scripts/windows/`, `DOFUS.bat` | oui |
 | Démarrage | `main.py`, `launch.py`, `app/startup*.py`, préchargements | oui |
@@ -15,8 +19,8 @@ qu'une montée de version de Qt ne le faisait pas.
 | Tout le reste, quelle que soit la taille | services, vues, tests, docs | non |
 
 Une suppression compte comme une modification. Une PR limitée à la CI ou aux
-docs garde ses contrôles ciblés : si elle modifie le workflow de l'EXE, l'EXE est
-construit, sans la campagne de benchmarks.
+docs garde ses contrôles ciblés : si elle modifie le workflow de l'EXE, seuls
+les contrats de packaging tournent.
 
 À la demande : GitHub, Actions, « Atlas Doctor Complete Benchmark » (campagne et
 EXE) ou « Atlas Windows Distribution », sur la branche voulue. Les benchmarks
