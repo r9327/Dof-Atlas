@@ -1141,6 +1141,8 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     import time
     import unittest
     from tools.atlas_full_suite_proof import ProofResult, ids
+    from tools.atlas_integrity import _critical_inventory_test_ids
+    from tools.test_audit import stability
 
     head = _git("rev-parse", "HEAD").strip()
     if plan.get("status") != "READY_TO_EXECUTE" or plan.get("candidate_sha") != head:
@@ -1225,6 +1227,9 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     print(f"Proof reuse: {len(reuse['modules'])} modules from {reuse['proven_sha']}:",
           reuse["reason"], flush=True)
     mandatory = [name for name in selection["modules"] if name not in reuse["modules"]]
+    listed = _git("ls-tree", "--name-only", base_sha, "--", stability.QUARANTINE).strip()
+    known = stability.load(root, base=_git("show", f"{base_sha}:{stability.QUARANTINE}") if listed else None,
+                           critical=_critical_inventory_test_ids(root))
     loader = unittest.TestLoader()
     suite = unittest.TestSuite([loader.loadTestsFromName(name) for name in mandatory])
     if loader.errors:
@@ -1235,13 +1240,13 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     started = time.perf_counter()
     result = unittest.TextTestRunner(verbosity=2, resultclass=ProofResult).run(suite)
     seconds = round(time.perf_counter() - started, 3)
-    statuses = result.completed
-    complete = bool((not mandatory or (len(statuses) == len(expected)
-        and result.testsRun == len(expected)
-        and set(k for k, _ in statuses) == set(expected)
-        and len(set(k for k, _ in statuses)) == len(expected)
-        and all(status == "ok" for _, status in statuses)))
-        and result.wasSuccessful())
+    # A rerun only diagnoses. Any failure outside the quarantine still blocks.
+    unstable = stability.review(stability.unsuccessful(result), known)
+    tolerated = set() if unstable["blocking"] else set(unstable["tests"])
+    passed = [name for name, status in result.completed if status == "ok"]
+    complete = (not unstable["blocking"] and result.testsRun == len(expected)
+                and len(set(passed)) == len(passed) and tolerated.isdisjoint(passed)
+                and tolerated.union(passed) == set(expected))
     return {
         "schema_version": 1, "kind": "atlas_domain_tests_exact_sha",
         "candidate_sha": head, "base_sha": base_sha,
@@ -1253,8 +1258,8 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
         # Green on an earlier commit of this PR; not executed on this SHA.
         "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
         "environment": environment(),
-        "expected_test_ids": sorted(expected), "successful_test_ids":
-            sorted(k for k, status in statuses if status == "ok"),
+        "expected_test_ids": sorted(expected), "successful_test_ids": sorted(passed),
+        "unstable_tests": unstable["tests"], "quarantined_tests": known,
         "tests_run": result.testsRun,
         "duration_seconds": seconds,
         "status": "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED" if complete else "BLOCKED",
@@ -1294,6 +1299,8 @@ def main() -> int:
         proof = args.output.with_name("domain_test_evidence.json")
         proof.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n",
                          encoding="utf-8")
+        from tools.test_audit.stability import announce
+        announce({"tests": evidence["unstable_tests"]}, evidence["quarantined_tests"])
         if evidence["status"] != "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED":
             print("Modular tests BLOCKED; see", proof)
             return 1

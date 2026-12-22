@@ -57,6 +57,21 @@ class HistoryTests(unittest.TestCase):
     def test_same_commit_red_then_green_is_flaky(self) -> None:
         self.assertEqual(self._classify("red", ["app/quest.py"])["flaky"], 1)
 
+    def test_a_run_whose_sha_is_not_the_tested_commit_is_never_flaky(self) -> None:
+        red = {"id": 1, "path": "w.yml", "head_branch": "main", "created_at": "1", "head_sha": "main",
+               "event": "issue_comment"}
+        found = history.classify([{**red, "jobs": {"unit": [self.TEST]}}], [red, {**red, "id": 2, "created_at": "2"}],
+                                 lambda run: {"unit"} if run == 2 else set(), lambda _before, _after: ["app/a.py"])
+        self.assertEqual((found[self.TEST]["flaky"], found[self.TEST]["code"], found[self.TEST]["open"]), (0, 0, 1))
+
+    def test_a_job_rerun_to_green_in_the_same_run_is_flaky(self) -> None:
+        run = {"id": 1, "path": "w.yml", "head_branch": "b", "created_at": "1", "head_sha": "red",
+               "event": "pull_request", "run_attempt": 2}
+        for passed, flaky in (({"unit"}, 1), (set(), 0)):
+            found = history.classify([{**run, "jobs": {"unit": [self.TEST]}}], [run],
+                                     lambda _run, jobs=passed: jobs, lambda _before, _after: [])
+            self.assertEqual(found[self.TEST]["flaky"], flaky)
+
     def test_whole_group_red_then_green_is_an_incident(self) -> None:
         red = {"id": 1, "path": "w.yml", "head_branch": "b", "created_at": "1", "head_sha": "red"}
         tests = [self.TEST, *(f"tests.test_quest.QuestTests.test_{index}" for index in range(history.GROUP))]

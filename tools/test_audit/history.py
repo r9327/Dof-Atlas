@@ -9,7 +9,9 @@ the first later commit where the same job passed.
 * ``mixed``    both changed: not decidable from the diff alone;
 * ``flaky``    the same commit failed and passed, with few tests failing together;
 * ``incident`` same, but a whole group failed at once: environment, not the test;
-* ``open``     no later green run of that job on the branch, or commits gone.
+* ``open``     no later green run of that job on the branch, or commits gone, or a
+  run started by a comment or by hand: GitHub records the SHA of ``main`` for it,
+  not the commit it tested, so two such runs are not comparable.
 
 A test absent from the history has no *known* failure in the period. It is
 never proof that it is useless.
@@ -33,6 +35,8 @@ from tools.test_audit.runner import RAW, ROOT
 HISTORY = ROOT / "docs" / "audits" / "tests" / "ci-history.json"
 VERDICTS = ("code", "test", "mixed", "flaky", "incident", "open")
 GROUP = 5
+# Events whose recorded SHA is the tested commit.
+COMMIT_EVENTS = ("push", "pull_request")
 # Workflows without unit tests, whose failures are frequent and unrelated.
 IGNORED_WORKFLOWS = ("delivery-guard.yml", "ai-context-ci.yml")
 
@@ -93,9 +97,13 @@ def classify(failures: list[dict[str, Any]], runs: list[dict[str, Any]],
         rows.sort(key=lambda row: row["created_at"])
         last = rows[-1]
         red = {row["head_sha"] for row in rows}
-        green = [run for run in timeline[path, branch] if run["id"] not in {row["id"] for row in rows}]
+        # A rerun keeps its run id: the same run then holds a red and a green attempt.
+        green = [run for run in timeline[path, branch]
+                 if run["id"] not in {row["id"] for row in rows} or run.get("run_attempt", 1) > 1]
         verdict = "open"
-        if any(run["head_sha"] in red and job in passed_jobs(run["id"]) for run in green):
+        if last.get("event", "push") not in COMMIT_EVENTS:
+            pass
+        elif any(run["head_sha"] in red and job in passed_jobs(run["id"]) for run in green):
             together = min(len(row["jobs"][job]) for row in rows)
             verdict = "flaky" if together <= GROUP else "incident"
         else:
@@ -132,7 +140,8 @@ def _runs(repository: str, status: str, day: str) -> list[dict[str, Any]]:
         if raw is None:
             raise RuntimeError(f"GitHub runs unavailable for {day}")
         batch = json.loads(raw)["workflow_runs"]
-        rows += [{key: run[key] for key in ("id", "path", "head_branch", "head_sha", "created_at")}
+        rows += [{key: run[key] for key in ("id", "path", "head_branch", "head_sha", "created_at",
+                                          "event", "run_attempt")}
                  for run in batch if not run["path"].endswith(IGNORED_WORKFLOWS)]
         if len(batch) < 100:
             break
@@ -167,7 +176,9 @@ def collect(repository: str, start: date, end: date, output: Path) -> None:
     with ThreadPoolExecutor(12) as pool:
         red = [run for rows in pool.map(lambda day: _runs(repository, "failure", day), days) for run in rows]
         green = [run for rows in pool.map(lambda day: _runs(repository, "success", day), days) for run in rows]
-        failures = list(pool.map(lambda run: _failures(repository, run), red))
+        # A run that ends green may hide a red first attempt.
+        retried = [run for run in green if run["run_attempt"] > 1]
+        failures = list(pool.map(lambda run: _failures(repository, run), red + retried))
     output.mkdir(parents=True, exist_ok=True)
     (output / "failures.json").write_text(json.dumps(failures), encoding="utf-8")
     (output / "runs.json").write_text(json.dumps(red + green), encoding="utf-8")

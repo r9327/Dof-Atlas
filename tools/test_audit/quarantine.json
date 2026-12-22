@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "quarantined": [],
+ "released": [
+  {
+   "test": "tests.test_achievements_lot7.AchievementLot7AlignmentTests.test_alignment_choice_can_be_cleared",
+   "issue": 632,
+   "cause": "Abandon fixe après 5 s d'un chargement en arrière-plan",
+   "proof": {
+    "runs": 20,
+    "failures": 0,
+    "load": 5
+   }
+  },
+  {
+   "test": "tests.test_guides_phase3.GuidePhase3Tests.test_achievement_quest_opens_quests_tab_and_preserves_success_context",
+   "issue": 631,
+   "cause": "Abandon fixe après 5 s d'un chargement en arrière-plan",
+   "proof": {
+    "runs": 20,
+    "failures": 0,
+    "load": 5
+   }
+  }
+ ]
+}
