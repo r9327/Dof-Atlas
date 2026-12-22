@@ -231,7 +231,6 @@ def run(expected_sha: str, iterations: int) -> dict:
                         cx = win.winfo_rootx() + win.winfo_width() // 2
                         cy = win.winfo_rooty() + win.winfo_height() // 2
                         started = time.perf_counter()
-                        detail = ""
                         try:
                             if gesture in ("left", "right", "double"):
                                 sent = send_screen_click(
@@ -251,18 +250,15 @@ def run(expected_sha: str, iterations: int) -> dict:
                                     sent = True
                                 finally:
                                     key_up(0x41)
-                        except (OSError, RuntimeError, ValueError) as error:
-                            sent, detail = False, f"{type(error).__name__}: {error}"
+                        except (OSError, RuntimeError, ValueError):
+                            sent = False
                         if not sent:
-                            # Name the Win32 step: a refused SendInput and a cursor moved by the
-                            # desktop have different causes and different fixes.
-                            detail = detail or f"SendInput=0 win32_error={ctypes.GetLastError()}"
                             outcomes["send_refused"] += 1
                             fanout_ok = False
                             if len(failures) < MAX_FAILURES:
                                 failures.append({
                                     "clients": roster_size, "gesture": gesture,
-                                    "reason": "sendinput_refused", "detail": detail,
+                                    "reason": "sendinput_refused",
                                 })
                             continue
 
