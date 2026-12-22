@@ -48,14 +48,49 @@ réellement exécutés.
 2. **Risque 1** du tableau ci-dessous : code critique des prochains lots V4 jamais exécuté,
    ou code critique exécuté sans qu'aucune erreur volontaire soit détectée.
    **Guides, code exécuté par l'app : fait** (#607). Sur ces fonctions, les nouveaux tests détectent
-   177 erreurs volontaires sur 204. Restent les lecteurs du format `parts`, qu'aucun guide livré
+   186 erreurs volontaires sur 204 ; les 18 autres sont expliquées dans `mutation.md`. Restent les lecteurs du format `parts`, qu'aucun guide livré
    n'utilise, et les outils de génération. Les tableaux ci-dessous datent d'avant ces tests.
+   **Quêtes, code utilisé : fait** (#609). Deux fonctions sur quatorze sont réellement appelées,
+   `_local_preparation_label` et `_majority_category` : 25 erreurs volontaires détectées sur 33,
+   les 8 autres ne changent aucun résultat. Les douze autres sont du code mort probable.
 3. **Risque 2** : reste du code critique jamais exécuté. **Risque 3** : affichage des
    prochains lots V4. **Risque 4** : reste de l'app. **Risque 5** : code Windows ou
    outils de développement, non mesurables ici.
 
 Liste complète des risques 1 à 4 : `docs/audits/tests/missing-tests.json`. « Instructions »
 compte les instructions jamais exécutées, ou les mutants survivants.
+
+## Code mort probable : Quêtes
+
+À retirer au ménage **après la L25** (#524), pas avant. Rien n'est supprimé ici et aucun test
+n'est écrit. Preuve : recherche du nom exact dans tout le dépôt suivi par Git, sur `3d6782f3`
+(code, tests, outils, configuration et docs, hors rapports d'audit). Refaire cette recherche
+avant de retirer. Les mêmes lignes sont dans `decisions.json`, section `functions`.
+
+| Fichier | Fonction | Preuve |
+|---|---|---|
+| `guide_quest_view_model.py` | `_explicit_start_map_path` | Aucune référence dans le dépôt hors de sa définition ; `_explicit_start_map_paths`, au pluriel, est utilisée. |
+| `guide_quest_view_model.py` | `guide_level_text` | Aucune référence dans le dépôt hors de sa définition. |
+| `guide_quest_view_model.py` | `related_quests` | Aucune référence dans le dépôt hors de sa définition. Seule à construire `QuestRelatedInfo`. |
+| `guide_quest_view_model.py` | `step_prerequisites` | Aucune référence dans le dépôt hors de sa définition. |
+| `quest_graph_service.py` | `QuestClosure.context_predecessors` | Aucune référence dans l'app. `tests/test_guides_v4_prerequisites.py` la remplace par une erreur pour prouver qu'elle n'est pas appelée : adapter ce test au ménage. |
+| `quest_graph_service.py` | `QuestGraphService._criterion_quest_ids` | Aucune référence dans le dépôt hors de sa définition. |
+| `quest_graph_service.py` | `QuestGraphService.context_previous_ids` | Aucune référence dans le dépôt hors de sa définition. |
+| `quest_hierarchy_service.py` | `QuestHierarchy.neighbors` | Aucun appel dans le dépôt : les autres `neighbors` sont des variables de Doctor ou un commentaire. |
+| `guide_quest_view_model.py` | `guide_prerequisites` | Aucun appel : le même texte dans `audit_quests_guides.py` est un code d'anomalie. |
+| `guide_quest_view_model.py` | `_guide_step_keys` | Appelée seulement par `guide_prerequisites`, elle-même sans appel. |
+| `guide_quest_view_model.py` | `_unique_refs` | Appelée seulement par `related_quests`, elle-même sans appel ; `AchievementProvider._unique_refs` est une autre fonction. |
+| `quest_provider.py` | `QuestProvider.count` | Aucun appel `.count()` trouvé sur un fournisseur de quêtes ; nom courant, à revérifier avant de retirer. |
+
+## À corriger dans le lot Guides (L28 #527 ou L33 #532)
+
+**Copie inutile des étapes à l'ouverture d'un guide.** `MemoryBoundGuideProvider._compact_detail_raw`
+doit retirer les étapes brutes déjà converties. Pour un guide écrit en `sections`, comme tous
+ceux livrés, `_parts_from_sections` recopie `section.raw` dans la partie et le chapitre, mais
+seules les clés `chapters` et `series` en sont retirées : la liste `steps` y reste. Effet : mémoire
+en trop tant que le guide est ouvert (environ 0,18 Mo de JSON pour `guide_complet`), aucune erreur
+visible. Correction attendue : retirer aussi `steps` de `part.raw` et `chapter.raw`, et le vérifier dans
+`tests/test_guide_runtime_contract.py`.
 
 ## Limites
 

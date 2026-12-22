@@ -76,6 +76,20 @@ class DungeonAchievementLabelsTests(_TempRoot):
         _write(self.data / "dungeons.json", _rows({"id": 43, "achievements": [8, 13]}))
         self.assertEqual(self.labels(43), ((8, "Donjon"), (13, "Autre donjon")))
 
+    def test_sources_are_closed_after_every_lookup(self) -> None:
+        """An open source file blocks its replacement on Windows."""
+        close = achievement_provider.QuestSources.close
+        with patch.object(achievement_provider.QuestSources, "close",
+                          autospec=True, side_effect=close) as closed:
+            self.labels(42)
+            self.labels(7)
+        self.assertEqual(closed.call_count, 2)
+
+    def test_language_file_without_texts_is_reported(self) -> None:
+        _write(self.data / "languages" / "fr.json", {"other": {}})
+        with self.assertLogs(achievement_provider.LOGGER, "WARNING"):
+            self.assertEqual(self.labels(42), ())
+
     def test_missing_or_corrupt_source_offers_nothing(self) -> None:
         (self.data / "achievements.json").write_text("{broken", encoding="utf-8")
         with self.assertLogs(achievement_provider.LOGGER, "WARNING"):
@@ -202,6 +216,7 @@ class SourceImageTests(unittest.TestCase):
             ({"kind": "image", "path": "a.png", "local_image_path": "b.png"},
              {"local_image_path": "b.png"}),
             ({"kind": "action", "path": "a.png", "caption": "x"}, {}),
+            ({"kind": "image", "caption": "x"}, {}),
         ):
             with self.subTest(source=source):
                 target: dict = {}
@@ -229,10 +244,11 @@ class PrebuiltRewardSourceTests(_TempRoot):
         self.bundle = self.root / "rewards.json"
         reward = SimpleNamespace(kind="kamas", name="Kamas", quantity=100, image_path="")
         catalog = SimpleNamespace(by_id={1: SimpleNamespace(rewards=[reward], source_info={})})
-        rewards.write_bundle(
+        self.write = lambda: rewards.write_bundle(
             [self.guide], catalog, SimpleNamespace(get_by_id=lambda _id: None),
             self.bundle, source_sha="a" * 40,
         )
+        self.write()
 
     def cached(self):
         return rewards.cached_rewards(self.guide, path=self.bundle)
@@ -250,6 +266,8 @@ class PrebuiltRewardSourceTests(_TempRoot):
         self.assertIsNone(self.cached())
         source.unlink()
         self.assertIsNone(self.cached())
+        with self.assertRaises(FileNotFoundError):
+            self.write()
 
     def test_guide_identifier_cannot_leave_the_guides_folder(self) -> None:
         _write(self.root / "outside.json", {})
@@ -352,6 +370,7 @@ class CatalogueSegmentTests(unittest.TestCase):
         for count, expected in (
             (0, "dofus_test:gps:map-5:5"),
             (3, "dofus_test:gps:s0+s1+s2:5"),
+            (4, "dofus_test:gps:s0+s1+s2+1:5"),
             (5, "dofus_test:gps:s0+s1+s2+2:5"),
         ):
             segment = self.segment("[1,2]", 41, "A")
@@ -367,6 +386,7 @@ class CatalogueSegmentTests(unittest.TestCase):
         card = self.service._segment_to_card(target, 0)
         self.assertTrue(card["manual_source"] and card["_manual_route_cacheable"])
         self.assertIsNot(target["sections"]["now"][1], source["sections"]["now"][0])
+        self.assertIsNot(target["manual_lines"][0], target["sections"]["now"][0])
         self.assertIsNot(card["manual_lines"], target["manual_lines"])
         self.assertIsNot(card["manual_sections"], target["sections"])
         self.assertEqual(card["manual_stage_data"]["waypoints"], [
@@ -423,6 +443,9 @@ class AchievementNameResolutionTests(unittest.TestCase):
             self.resolver("Bouftou").resolve_achievement("Tofu")
         with self.assertRaisesRegex(RuntimeError, "ambigu"):
             self.resolver("Bouftou", "Bouftou").resolve_achievement("Bouftou")
+        # Both names share one exact key: the loose name must not pick a winner.
+        with self.assertRaisesRegex(RuntimeError, "ambigu"):
+            self.resolver("L'œuf", "L'uf").resolve_achievement("L'œuf")
 
 
 class GuideDetailLoadingTests(_TempRoot):
