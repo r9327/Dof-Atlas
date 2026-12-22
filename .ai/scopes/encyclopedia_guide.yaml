@@ -13,6 +13,7 @@ working_set:
   - tests/test_guide_ultime_v5_ui.py
   - app/modules/encyclopedia/views/guide_continuous_route_panel.py
   - tests/test_guide_continuous_route_panel.py
+  - tests/test_guide_runtime_contract.py
   - app/modules/encyclopedia/providers/memory_bound_guide_provider.py
   - tests/test_guide_cold_relation_lookup.py
   - app/modules/encyclopedia/services/guide_route_naming.py
