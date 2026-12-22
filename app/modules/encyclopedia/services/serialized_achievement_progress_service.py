@@ -113,10 +113,9 @@ class AchievementProgressService(CoordinatedProgressReader, LegacyAchievementPro
         """Persist a compatibility snapshot only when no peer changed the file."""
         with self._coordinator.lock:
             self._require_current_snapshot_locked("Achievement")
-            self._persist_progress_snapshot_locked(
+            self._commit_progress_locked(
                 lambda: write_json_atomic(self.path, self.progress),
             )
-            self._accept_snapshot_locked(changed=True)
 
     def set_achievement_completed(self, character_key: str, achievement_id: int, completed: bool) -> bool:
         return self.set_achievements_completed(character_key, (int(achievement_id),), completed)

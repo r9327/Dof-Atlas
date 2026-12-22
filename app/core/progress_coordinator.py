@@ -357,6 +357,17 @@ class CoordinatedProgressReader:
             self._coordinated_invalidate()
             raise
 
+    def _commit_progress_locked(self, writer) -> None:
+        """Single commit step shared by every progress mutation.
+
+        Caller holds ``self._coordinator.lock`` and has reloaded, then mutated
+        ``self.progress``. This validates, writes atomically through ``writer``
+        and publishes exactly one new generation. A failed write publishes
+        nothing and forces the next read to reload from disk.
+        """
+        self._persist_progress_snapshot_locked(writer)
+        self._accept_snapshot_locked(changed=True)
+
     def _ensure_fresh(self) -> None:
         if self._seen_generation == self._coordinator.generation:
             return
