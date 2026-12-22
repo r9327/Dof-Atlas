@@ -86,10 +86,15 @@ et les budgets RAM/preload PASS sur le même SHA exact. Une route SCOPED et un
 verdict Doctor vert signifient seulement VALIDATED ; ils n'autorisent pas la
 fusion automatique et ne certifient pas une phase.
 
-## EXE Windows et benchmarks : seulement si la PR les concerne (#590)
+## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)
 
-Sur une PR, la campagne `Doctor / EXE and benchmarks for impacting changes`
-(EXE, installateur, RAM, preload, parcours chronométrés) est sélectionnée par
+L'EXE et l'installateur ne sont construits ni sur une PR ni après une fusion :
+ils le sont quand le propriétaire demande la synchronisation vers
+`Dof-Atlas-App`, sur un `main` certifié (`docs/distribution/SETUP.md`). Un EXE en
+échec bloque la publication. Sur une PR, l'EXE est donc NOT_RUN, jamais PASS.
+
+Sur une PR, la campagne `Doctor / Benchmarks for impacting changes`
+(contrats de packaging, RAM, preload, parcours chronométrés) est sélectionnée par
 ce que la PR touche, jamais par son nombre de fichiers : packaging, démarrage,
 dépendances ou données livrées. L'inventaire exécutable est
 `HEAVY_CI_TRIGGERS` dans `tools/atlas_doctor_lib/ci_orchestrator.py` ; un test
@@ -99,7 +104,7 @@ Hors de ces impacts, les benchmarks RAM, preload et runtime ne tournent que si
 leur propre code change, si le périmètre est inconnu, ou pour le canari HIGH
 qui les exige comme preuve. Restent inchangés : Doctor FAST, parcours
 utilisateur, scénarios UI, Graphify, revue de dépendances, Merge Gate, FULL et
-benchmarks sur `main` après fusion, EXE de release et lancements manuels.
+benchmarks sur `main` après fusion et lancements manuels.
 Un benchmark non sélectionné est NOT_RUN, jamais PASS.
 Dans le certificat d'une PR, le moteur d'impact de Doctor retire les tests de
 domaine et les jobs Doctor UI, providers et JSON dont il prouve qu'ils ne peuvent
