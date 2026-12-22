@@ -74,6 +74,16 @@ working_set:
   - tools/static_debt_node/package-lock.json
   - tests/test_static_debt.py
   - tests/test_architecture_rules.py
+  - tests/test_atlas_doctor_impact_engine.py
+  - tests/test_doctor_cli_surface.py
+  - tests/test_atlas_doctor_change_intelligence.py
+  - tests/test_atlas_doctor_consumer_sites.py
+  - tests/test_atlas_doctor_refactor_simulation.py
+  - tests/test_doctor_evidence_contracts.py
+  - GRAPHIFY.md
+  - docs/agentic/DOCTOR_5_ENGINES_ROADMAP.md
+  - docs/agentic/GRAPHIFY_117_STAGED_CLEANUP.md
+  - .agents/skills/safe-architecture-cleanup/SKILL.md
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1

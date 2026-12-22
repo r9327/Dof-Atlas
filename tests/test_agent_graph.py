@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools import agent, agent_graph, atlas_doctor
+from tools.atlas_doctor_lib import impact_engine
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,7 +67,7 @@ class AgentGraphTests(unittest.TestCase):
                       "graph_signature": hashlib.sha256(self.graph_path.read_bytes()).hexdigest()}
 
     def query(self, **kwargs):
-        return agent.reverse_impact_payload(self.root, ["tools/target.py"], **kwargs)
+        return impact_engine.graph_view(self.root, ["tools/target.py"], **kwargs)
 
     def test_real_format_import_edge_confirms_current_consumer_only(self):
         result = self.query()
@@ -181,7 +182,7 @@ class AgentGraphTests(unittest.TestCase):
 
     def test_invalid_paths_cannot_escape_the_repository(self):
         for path in ("../outside.py", str(self.root / "tools/target.py"), "tools/missing.py"):
-            result = agent.reverse_impact_payload(self.root, [path])
+            result = impact_engine.graph_view(self.root, [path])
             self.assertEqual(result["status"], "REVIEW")
             self.assertEqual(result["source_files_parsed"], 0)
 
@@ -220,21 +221,25 @@ class AgentGraphTests(unittest.TestCase):
             ["bom_work"],
         )
 
-    def test_agent_cli_routes_read_only_engine_and_stable_json(self):
-        with mock.patch.object(agent, "ROOT", self.root), contextlib.redirect_stdout(io.StringIO()) as output:
-            code = agent.main(["reverse-impact", "tools/target.py", "--json"])
-        payload = json.loads(output.getvalue())
-        self.assertEqual(code, 0)
+    def explain_args(self, **overrides):
+        values = dict(rule=None, paths=["tools/target.py"], view="graph", depth=1,
+                      symbol=None, base_ref="HEAD", json=True)
+        values.update(overrides)
+        return argparse.Namespace(**values)
+
+    def test_doctor_explain_graph_view_routes_read_only_engine_and_stable_json(self):
+        from tools.atlas_doctor_lib.public_cli import command_explain
+        payload = command_explain(self.root, self.explain_args())
+        self.assertEqual(payload["exit_code"], 0)
         self.assertEqual(payload["schema_version"], 1)
         self.assertEqual(payload["kind"], "reverse_impact")
 
-    def test_doctor_reuses_agent_engine_without_implicit_build(self):
-        args = argparse.Namespace(install=False, rebuild=False, open=False, json=True,
-                                  impact=["tools/target.py"], symbol=None, depth=1)
-        with mock.patch("tools.atlas_doctor_lib.architecture.architecture", return_value={"status": "PASS"}) as architecture:
-            payload = atlas_doctor.command_graph(self.root, args)
-        architecture.assert_called_once_with(self.root, rebuild=False)
-        self.assertEqual(payload["impact"]["status"], "PASS")
+    def test_doctor_explain_never_builds_the_graph_implicitly(self):
+        from tools.atlas_doctor_lib.public_cli import command_explain
+        with mock.patch("tools.atlas_doctor_lib.architecture.architecture") as architecture:
+            payload = command_explain(self.root, self.explain_args())
+        architecture.assert_not_called()
+        self.assertEqual(payload["status"], "PASS")
 
     def test_structural_plan_consumes_graph_scopes_and_tests(self):
         graph_impact = {"status": "PASS", "graph": {"status": "PASS"},
@@ -278,12 +283,16 @@ class AgentGraphTests(unittest.TestCase):
     def test_graph_engine_does_not_import_the_agent_facade_reciprocally(self):
         self.assertNotIn("tools/agent.py", agent._internal_imports(ROOT, "tools/agent_graph.py"))
 
-    def test_new_cli_help_exposes_bounded_cost(self):
+    def test_explain_help_exposes_bounded_cost(self):
         with contextlib.redirect_stdout(io.StringIO()) as output, self.assertRaises(SystemExit) as exit:
-            agent.main(["reverse-impact", "--help"])
+            atlas_doctor.main(["explain", "--help"])
         self.assertEqual(exit.exception.code, 0)
         self.assertIn("--depth {1,2}", output.getvalue())
 
+    def test_agent_cli_no_longer_has_a_parallel_impact_command(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exit:
+            agent.main(["reverse-impact", "tools/target.py"])
+        self.assertEqual(exit.exception.code, 2)
 
 if __name__ == "__main__":
     unittest.main()
