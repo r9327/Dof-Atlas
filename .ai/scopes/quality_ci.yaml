@@ -123,6 +123,9 @@ working_set:
   - tools/atlas_data_exchange.py
   - tools/atlas_data_exchange_cli.py
   - tools/atlas_data_plan.py
+  - tests/test_atlas_data_exchange.py
+  - tests/test_atlas_data_exchange_cli.py
+  - tests/test_atlas_data_plan.py
   - tools/atlas_fault_injection.py
   - tools/atlas_full_suite_proof.py
   - tools/atlas_json_benchmark.py
