@@ -339,10 +339,11 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "c8030523b660dbfae6104704a6f89965afc3f6e6",
+        "e78ebe9a37fdc17cd8c7417e61c6dd5b63609f77",
         {
             "## Principe": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
+            "## EXE Windows et benchmarks : seulement si la PR les concerne (#590)": "BEFORE_READY",
             "## Réutilisation contrôlée des tests dans la FULL": "BEFORE_READY",
             "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
             "## Source machine de vérité": "BEFORE_READY",
