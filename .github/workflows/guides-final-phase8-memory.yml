@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: superseded-guides-final-phase8-memory-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # One candidate-specific full RAM benchmark, deliberately not on every code push.
 # The called workflow enforces preload <=95 MB, peak tree <=231 MB (220 +5%),
 # and retained lifecycle budgets on the exact PR head on Windows.

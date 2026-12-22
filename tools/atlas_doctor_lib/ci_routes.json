@@ -116,6 +116,7 @@
     "requirements-pyside.txt",
     "tests/*memory*",
     "tests/*performance*",
+    "tools/benchmark_phase8_memory.py",
     "tools/phase8*",
     "tools/atlas_doctor_lib/runtime_benchmark.py"
   ],
@@ -127,6 +128,7 @@
     "requirements-pyside.txt",
     "tests/*preload*",
     "tests/*startup*",
+    "tools/benchmark_phase8_preload.py",
     "tools/phase8*"
   ],
   "signature-report": []
