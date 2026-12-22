@@ -167,6 +167,8 @@ working_set:
   - tools/ci_main_phase_evidence.py
   - tools/ci_pr_audit.py
   - tools/ci_pr_proof.py
+  - tools/ci_release_request.py
+  - tests/test_ci_release_request.py
   - tools/ci_required_certification.py
   - tools/ci_scope_gate.py
   - tools/ci_smart_host_proof.py

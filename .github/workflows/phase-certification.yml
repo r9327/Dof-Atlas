@@ -251,7 +251,7 @@ jobs:
           if-no-files-found: error
 
   doctor-benchmark-first:
-    name: Doctor / EXE and benchmarks for impacting changes
+    name: Doctor / Benchmarks for impacting changes
     needs: doctor-plan
     if: github.event_name == 'pull_request' && needs.doctor-plan.outputs.benchmark_first == 'true'
     uses: ./.github/workflows/atlas-doctor-complete-benchmark.yml

@@ -6,26 +6,23 @@ on:
         description: "Build isolated, unpublished full EXE/installer/manifest candidate for Doctor"
         type: boolean
         default: false
+  # The EXE is built when the owner synchronises Dof-Atlas-App, never after a merge.
   workflow_dispatch:
-  # One unpublished full Windows candidate when a reviewed PR leaves Draft.
-  # The windows-bundle job remains restricted to explicitly listed branches.
-  pull_request:
-    types: [ready_for_review]
-    branches: [main]
-  workflow_run:
-    workflows: ["Phase Certification"]
-    types: [completed]
-    branches: [main]
+    inputs:
+      publish:
+        description: "Synchroniser la PR #4 de Dof-Atlas-App, construire l'EXE et le publier s'il est vert (décoché : EXE de diagnostic, rien n'est publié)"
+        type: boolean
+        default: true
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: atlas-distribution-${{ github.workflow }}-${{ inputs.full_candidate && 'doctor-full-candidate' || github.event_name == 'workflow_run' && 'release' || github.event_name == 'workflow_dispatch' && 'manual' || github.event.action == 'ready_for_review' && 'candidate' || 'focused' }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: atlas-distribution-${{ github.workflow }}-${{ inputs.publish == true && 'release' || inputs.full_candidate == true && 'doctor-full-candidate' || 'focused' }}-${{ github.ref }}
+  # Never interrupt a release halfway through its publication.
+  cancel-in-progress: ${{ inputs.publish != true }}
 jobs:
   focused:
     name: Focused updater + transfer contracts
-    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -80,12 +77,7 @@ jobs:
           if-no-files-found: error
   classify-release:
     name: Detect JSON-only certified changes
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      vars.ATLAS_DISTRIBUTION_ENABLED == 'true'
+    if: inputs.publish == true
     runs-on: ubuntu-latest
     timeout-minutes: 8
     outputs:
@@ -94,15 +86,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Require an enabled release requested on main
+        env:
+          ENABLED: ${{ vars.ATLAS_DISTRIBUTION_ENABLED }}
+        run: |
+          if test "$GITHUB_REF" != "refs/heads/main"; then
+            echo "::error::La synchro se lance depuis main."
+            exit 1
+          fi
+          if test "$ENABLED" != "true"; then
+            echo "::error::Publication coupée : mettre la variable ATLAS_DISTRIBUTION_ENABLED à true."
+            exit 1
+          fi
+      - name: Find the certification of this exact main SHA
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m tools.ci_release_request --repo "$GITHUB_REPOSITORY" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/phase-event.json"
       - name: Verify exact-SHA passed Phase result (scoped or FULL) for publication
         id: proof
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          SOURCE_SHA: ${{ github.sha }}
         run: |
-          python -m tools.ci_main_phase_evidence --repo "$GITHUB_REPOSITORY" --event-path "$GITHUB_EVENT_PATH" --candidate-sha "$SOURCE_SHA" --output "$RUNNER_TEMP/phase-proof.json"
+          python -m tools.ci_main_phase_evidence --repo "$GITHUB_REPOSITORY" --event-path "$RUNNER_TEMP/phase-event.json" --candidate-sha "$SOURCE_SHA" --output "$RUNNER_TEMP/phase-proof.json"
           python - <<'PYPROOF'
           import json, os
           from pathlib import Path
@@ -165,36 +173,50 @@ jobs:
           then
             echo "data_only=true" >> "$GITHUB_OUTPUT"
           fi
+  app-pull-request:
+    name: Update the permanent App pull request
+    needs: [classify-release]
+    if: inputs.publish == true && needs.classify-release.outputs.release_verified == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Materialize pinned runtime images
+        run: python -m scripts.windows.runtime_visual_assets --download
+      - name: Checkout permanent DEV to APP branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: r9327/Dof-Atlas-App
+          ref: sync/dev271-launcher-branding-20261027
+          token: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
+          path: app-pull-request
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Put this exact source on the pull request
+        env:
+          GH_TOKEN: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
+        run: |
+          gh auth setup-git
+          git -C app-pull-request config user.name "github-actions[bot]"
+          git -C app-pull-request config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python -m scripts.windows.app_sync_branch sync --repository app-pull-request --source-sha "$GITHUB_SHA"
   windows-bundle:
     name: Windows bundle (gated certification)
-    needs: [classify-release]
+    needs: [classify-release, app-pull-request]
     if: >-
       always() &&
       (
-        github.event_name == 'workflow_dispatch' ||
         inputs.full_candidate == true ||
-        (github.event_name == 'pull_request' &&
-         github.event.action == 'ready_for_review' &&
-         (github.head_ref == 'perf/atlas-global-optimization-backlog-20261030' ||
-          github.head_ref == 'fix/pr249-frozen-capture-organizer-portraits-20261024' ||
-          github.head_ref == 'feature/atlas-auto-update-distribution-20261013' ||
-          github.head_ref == 'feature/unified-launcher-auto-update-preload-20261026' ||
-          github.head_ref == 'feat/smart-download-safe-cow-install-20261027' ||
-          github.head_ref == 'fix/personal-unity-assets-runtime-20261028' ||
-          github.head_ref == 'perf/launcher-v2-startup-audit-20261028' ||
-          (github.head_ref == 'fix/windows-quest-assets-custom-runtime-root-20261015' ||
-           (github.head_ref == 'fix/frozen-guide-success-runtime-assets-20261015' ||
-           github.head_ref == 'fix/windows-craft-seed-and-full-prereqs-20261015' ||
-           github.head_ref == 'fix/windows-frozen-success-worker-gate-20261015' ||
-           github.head_ref == 'fix/windows-first-launch-candidate-clean-20261015')))) ||
-        (github.event_name == 'workflow_run' &&
-         needs.classify-release.result == 'success' &&
-      needs.classify-release.outputs.release_verified == 'true' &&
-         needs.classify-release.outputs.data_only != 'true' &&
-         github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.head_branch == 'main' &&
-         github.event.workflow_run.head_repository.full_name == github.repository &&
-         vars.ATLAS_DISTRIBUTION_ENABLED == 'true')
+        (github.workflow == 'Atlas Windows Distribution' && inputs.publish != true) ||
+        (inputs.publish == true &&
+         needs.app-pull-request.result == 'success' &&
+         needs.classify-release.outputs.data_only != 'true')
       )
     runs-on: windows-latest
     timeout-minutes: 90
@@ -202,7 +224,7 @@ jobs:
       run:
         shell: bash
     env:
-      SOURCE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || (github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha) }}
+      SOURCE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Checkout exact source SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -213,7 +235,7 @@ jobs:
           lfs: false
           persist-credentials: false
       - name: Ensure successful certification applies to current main HEAD
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         run: |
           current="$(git ls-remote origin refs/heads/main | cut -f1)"
           test "$current" = "$SOURCE_SHA"
@@ -222,16 +244,13 @@ jobs:
         with:
           python-version: "3.13"
       - name: Fetch only startup images for optional diagnostic build
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.publish != true && inputs.full_candidate != true
         run: |
           python -m scripts.windows.runtime_visual_assets --download
       - name: Materialize complete application assets for candidate certification or release
-        if: >-
-          github.event_name == 'workflow_run' ||
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.publish == true || inputs.full_candidate == true
         run: |
-          # A ready-for-review build is a full, *unpublished* production candidate.
+          # A Doctor candidate is a full, *unpublished* production build.
           # Prefer LFS when available. If its account quota is exhausted, use
           # the pinned certified public release only when every candidate
           # pointer has the exact same size and SHA-256 in its manifest.
@@ -434,14 +453,11 @@ jobs:
             }
           }
       - name: Read previous certified distribution manifest (if available)
-        if: >-
-          github.event_name == 'workflow_run' ||
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.publish == true || inputs.full_candidate == true
         env:
           # Candidate previews receive read-only metadata access, not the APP
           # publisher secret. The stable production path keeps its own token.
-          GH_TOKEN: ${{ github.event_name == 'workflow_run' && secrets.ATLAS_DISTRIBUTION_TOKEN || github.token }}
+          GH_TOKEN: ${{ inputs.publish == true && secrets.ATLAS_DISTRIBUTION_TOKEN || github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/atlas-previous"
           if gh release download --repo r9327/Dof-Atlas-App \
@@ -451,10 +467,7 @@ jobs:
             echo "::notice::No previous public manifest available; full Windows candidate only, delta NOT RUN"
           fi
       - name: Package ZIP, manifest and launcher
-        if: >-
-          github.event_name == 'workflow_run' ||
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.publish == true || inputs.full_candidate == true
         run: |
           version="0.1.0-$(echo "$SOURCE_SHA" | cut -c1-12)"
           python -m scripts.windows.package_release \
@@ -467,10 +480,7 @@ jobs:
           cp dist/DofusAtlasSetup.exe dist-release/DofusAtlasSetup.exe
           python -m scripts.windows.release_channel --manifest dist-release/atlas-manifest.json --archive dist-release/atlas-windows.zip --output dist-release/atlas-channel.json
       - name: Require every pinned Quest source in the signed Release manifest
-        if: >-
-          github.event_name == 'workflow_run' ||
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.publish == true || inputs.full_candidate == true
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -502,9 +512,7 @@ jobs:
           print("VERIFIED: published Craft seed, private DB excluded")
           PY
       - name: Validate full candidate ZIP and manifest integrity
-        if: >-
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.full_candidate == true
         run: |
           python - <<'PY'
           import hashlib
@@ -586,10 +594,7 @@ jobs:
           retention-days: 14
 
       - name: Ensure multipart pieces match the release manifest
-        if: >-
-          github.event_name == 'workflow_run' ||
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.publish == true || inputs.full_candidate == true
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -613,9 +618,7 @@ jobs:
             rm dist-release/atlas-windows.zip
           fi
       - name: Upload unmerged full Windows distribution candidate
-        if: >-
-          inputs.full_candidate == true ||
-          (github.event_name == 'pull_request' && github.event.action == 'ready_for_review')
+        if: inputs.full_candidate == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: atlas-windows-full-candidate-${{ env.SOURCE_SHA }}
@@ -630,7 +633,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Upload certified Windows release files
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: atlas-windows-${{ env.SOURCE_SHA }}
@@ -638,7 +641,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Upload frozen candidate launchers for diagnosis
-        if: github.event_name != 'workflow_run'
+        if: inputs.publish != true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: atlas-frozen-launchers-${{ env.SOURCE_SHA }}
@@ -649,7 +652,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Checkout isolated application repository
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: r9327/Dof-Atlas-App
@@ -658,7 +661,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Synchronize application-only source and data
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         env:
           GH_TOKEN: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
         run: |
@@ -676,7 +679,7 @@ jobs:
             git -C app-publish push origin HEAD:main
           fi
       - name: Publish certified stable release
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         env:
           GH_TOKEN: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
         run: |
@@ -699,7 +702,7 @@ jobs:
             --notes "Certified source r9327/Dof-Atlas@$SOURCE_SHA" \
             --latest
       - name: Verify public release and remove superseded Atlas release versions
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
@@ -712,16 +715,12 @@ jobs:
 
   json-only-release:
     name: Certified JSON-only update without PyInstaller
-    needs: [classify-release]
-    if: >-
-      github.event_name == 'workflow_run' &&
-      needs.classify-release.result == 'success' &&
-      needs.classify-release.outputs.release_verified == 'true' &&
-      needs.classify-release.outputs.data_only == 'true'
+    needs: [classify-release, app-pull-request]
+    if: inputs.publish == true && needs.classify-release.outputs.data_only == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      SOURCE_SHA: ${{ github.sha }}
       GH_TOKEN: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
     steps:
       - name: Checkout exact certified source SHA
@@ -849,9 +848,41 @@ jobs:
             --notes "Certified JSON-only source r9327/Dof-Atlas@$SOURCE_SHA; executable reused" \
             --latest
       - name: Verify public JSON release and remove superseded Atlas versions
-        if: github.event_name == 'workflow_run'
+        if: inputs.publish == true
         continue-on-error: true
         run: |
           python -m scripts.windows.prune_old_app_releases \
             --source-sha "$SOURCE_SHA" \
             --tag "sha-${SOURCE_SHA:0:12}"
+  app-pull-request-outcome:
+    name: Report the outcome on the App pull request
+    needs: [app-pull-request, windows-bundle, json-only-release]
+    if: always() && inputs.publish == true && needs.app-pull-request.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Checkout permanent DEV to APP branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: r9327/Dof-Atlas-App
+          ref: sync/dev271-launcher-branding-20261027
+          token: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
+          path: app-pull-request
+          persist-credentials: false
+      - name: Write the outcome
+        env:
+          GH_TOKEN: ${{ secrets.ATLAS_DISTRIBUTION_TOKEN }}
+          PUBLISHED: ${{ needs.windows-bundle.result == 'success' || needs.json-only-release.result == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh auth setup-git
+          git -C app-pull-request config user.name "github-actions[bot]"
+          git -C app-pull-request config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python -m scripts.windows.app_sync_branch record --repository app-pull-request --source-sha "$GITHUB_SHA" --published "$PUBLISHED" --run-url "$RUN_URL"

@@ -56,6 +56,7 @@
     "scripts/windows/export_app_repository.py",
     "scripts/windows/certify_app_export.py",
     "scripts/windows/atlas_launcher_entry.py",
+    "scripts/windows/app_sync_branch.py",
     "tests/test_distribution_*.py",
     "main.py",
     "launch.py",
