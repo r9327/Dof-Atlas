@@ -238,7 +238,7 @@ class UiUniversalContractTests(unittest.TestCase):
         self.assertNotIn("self.global_progress_bar.setTextVisible(False)", manual)
 
     def test_quests_breadcrumb_rebuild_shares_layout_cleanup_without_new_widget(self):
-        source = (REPO_ROOT / "app/pages/_quests_page_impl.py").read_text(encoding="utf-8")
+        source = (REPO_ROOT / "app/pages/quest_hierarchy_panel.py").read_text(encoding="utf-8")
         self.assertIn("clear_unity_widget_layout(self.breadcrumb_layout)", source)
         self.assertIn('AtlasButton("Quêtes", variant="guide_breadcrumb")', source)
 

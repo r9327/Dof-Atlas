@@ -103,7 +103,9 @@ class ProjectGuardrailsTests(unittest.TestCase):
         self.assertNotIn('RESOURCE_COLOR = "#', views[0])
 
     def test_quests_hierarchy_style_is_centralized(self) -> None:
-        quests = self._text("app/pages/_quests_page_impl.py")
+        quests = self._text("app/pages/_quests_page_impl.py") + self._text(
+            "app/pages/quest_hierarchy_panel.py"
+        )
         theme = self._text("app/ui/theme.py")
         self.assertNotIn("quest_hierarchy_stylesheet", quests)
         self.assertNotIn("setStyleSheet(", quests)

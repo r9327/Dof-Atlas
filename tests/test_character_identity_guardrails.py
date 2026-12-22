@@ -57,6 +57,8 @@ class CharacterIdentityGuardrailTests(unittest.TestCase):
             "main.py",
             "app/pages/home_page.py",
             "app/pages/_quests_page_impl.py",
+            "app/pages/quest_hierarchy_panel.py",
+            "app/pages/quest_detail_html.py",
             "app/modules/encyclopedia/views/encyclopedia_page.py",
             "app/modules/encyclopedia/views/guides_view.py",
             "app/modules/encyclopedia/views/achievements_view.py",

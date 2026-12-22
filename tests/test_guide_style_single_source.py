@@ -69,6 +69,8 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/modules/encyclopedia/widgets/quest_item_row.py",
             "app/pages/_quests_page_impl.py",
+            "app/pages/quest_detail_html.py",
+            "app/pages/quest_hierarchy_panel.py",
         )
         for path in guarded_views:
             with self.subTest(path=path):
@@ -85,7 +87,7 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
         guide = Path("app/modules/encyclopedia/views/guides_view.py").read_text(
             encoding="utf-8"
         )
-        quest = Path("app/pages/_quests_page_impl.py").read_text(
+        quest = Path("app/pages/quest_detail_html.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("color:@TEXT_SOFT", guide)
