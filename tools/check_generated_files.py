@@ -10,6 +10,7 @@ from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_EXACT = {
+    ".ai/context_index.json",
     "manifest.json",
     "logs/start_log.txt",
     ".coverage",

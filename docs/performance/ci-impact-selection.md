@@ -216,3 +216,28 @@ Les preuves sont lues sur GitHub : les certificats antérieurs à ce changement
 n'indiquent pas leur environnement et sont refusés. La réutilisation ne commence
 donc qu'au deuxième passage vert d'une branche. Pour un job spécialisé, l'image
 Windows n'est pas comparée. La FULL à la fusion rejoue tout.
+
+# Fichiers générés : plus de conflit à chaque fusion (#613)
+
+L'index IA et les totaux du cliquet changeaient dans presque toutes les PR, donc
+chaque fusion mettait les autres en conflit. GitHub n'exécute pas les pilotes de
+fusion Git : la seule solution est de ne pas stocker ce qui se calcule.
+
+- L'index vient de `python -m tools.ai_context index`. `ai_context check` échoue
+  si `.ai/context_index.json` revient ; `ai_context sync` le retire.
+- Les totaux viennent des `findings` de `tools/static_debt_baseline.json`.
+- Le cliquet refuse en plus une baseline plus permissive que celle de la base de
+  la PR. Avant, une remontée faite à la main, totaux compris, passait.
+
+Rejeu des 95 fusions de `main` vers une branche, depuis le 01/12/2026 :
+
+| Fusion | Avant | Après |
+|---|---|---|
+| Sans conflit | 10 | 82 |
+| En conflit seulement sur ces fichiers | 72 | 0 |
+| En conflit aussi sur d'autres fichiers | 13 | 13 |
+
+Les 3 fusions où la baseline était en conflit donnent alors, sans intervention,
+exactement les `findings` retenus à la main. Limites : une PR ouverte qui porte
+encore l'index a un dernier conflit, réglé par `ai_context sync` ; deux PR qui
+changent la dette du même fichier, ou de lignes voisines, restent en conflit.
