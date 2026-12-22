@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_guide/v1",
+  "source": {
+    "name": "Ganymède",
+    "guide_id": 2285,
+    "source_url": "https://ganymede-app.com/guides/2285",
+    "source_updated_at": "2026-10-19T11:52:38.000000Z",
+    "retrieved_on": "2026-12-21",
+    "editorial_text_stored": false
+  },
+  "coverage": {
+    "index_listed_steps": 4,
+    "source_steps": 4,
+    "extracted_steps": 4,
+    "missing_steps": [],
+    "source_order_gaps": [],
+    "index_delta": 0,
+    "steps_without_action": 0,
+    "actions": 12,
+    "checklist_actions": 7,
+    "actions_by_type": {
+      "follow_guide": 4,
+      "mention": 4,
+      "move": 1,
+      "unknown": 3
+    },
+    "refs_by_kind": {
+      "guide": 5,
+      "item": 2
+    },
+    "item_or_monster_refs_without_quantity": 2,
+    "quest_context_by_resolution": {},
+    "actions_without_id": 5,
+    "actions_without_id_by_type": {
+      "mention": 1,
+      "move": 1,
+      "unknown": 3
+    },
+    "npc_ids_absent": 1,
+    "unreadable_refs": 0,
+    "fingerprint": "sha256:bece46c45300cabdc0442d533c299b242d981ba5b632cd83a57665b2f91d2171"
+  },
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2285_s0001","position":null,"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":27803,"quantity":null}],"coords":[]},{"n":2,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2284,"ganymede_step":1}],"coords":[]},{"n":3,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2206,"ganymede_step":1}],"coords":[]},{"n":4,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2265,"ganymede_step":1}],"coords":[]},{"n":5,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2288,"ganymede_step":1}],"coords":[]}]},
+    {"step":2,"stable_id":"ganymede_2285_s0002","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[-1,13],"refs":[],"coords":[[-5,3]]}]},
+    {"step":3,"stable_id":"ganymede_2285_s0003","position":{"world":"Douze","x":-5,"y":3},"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"npc":{"id":null,"status":"absent","reason":"no_npc_tag_in_source"},"zaap":[39,-82],"refs":[],"coords":[[38,-80]]}]},
+    {"step":4,"stable_id":"ganymede_2285_s0004","position":{"world":"Douze","x":38,"y":-80},"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"guide","ganymede_guide_id":2285,"ganymede_step":2}],"coords":[]},{"n":2,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":3,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":4,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":27803,"quantity":null}],"coords":[]}]}
+  ]
+}

@@ -102,7 +102,11 @@ class GraphifyWorkflowBudgetTests(unittest.TestCase):
             self.assertIn("timeout-minutes: 45", workflow)
             self.assertNotIn("startsWith(github.event.pull_request.title", workflow)
             self.assertFalse(low["workflows"][name]["selected"])
-            self.assertTrue(high["workflows"][name]["selected"])
+            # Startup impact: the required complete campaign measures this benchmark
+            # on the same SHA, so the standalone copy must not run a second time.
+            self.assertTrue(high["benchmark_first"])
+            self.assertIn("COVERED_BY_REQUIRED_DOCTOR_COMPLETE_SAME_SHA",
+                          high["workflows"][name]["reasons"][0])
 
     def test_focused_ci_still_runs_on_every_dev_push(self):
         code = (ROOT / ".github/workflows/graphify-targeted-ci.yml").read_text(encoding="utf-8")

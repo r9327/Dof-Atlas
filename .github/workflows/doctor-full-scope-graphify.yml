@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: superseded-doctor-full-scope-graphify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   graphify-current:
     name: Doctor / Existing Graphify exhaustive contract

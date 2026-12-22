@@ -64,6 +64,9 @@ working_set:
   - tests/test_doctor_dev_lot.py
   - docs/doctor-on-demand-pr.md
   - tests/test_ci_domain_certification.py
+  - tests/test_doctor_ci_orchestrator.py
+  - tests/test_graphify_workflow_budget.py
+  - PHASE_CERTIFICATION.md
   - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tests/test_doctor_local_integration.py
@@ -75,6 +78,16 @@ working_set:
   - tools/static_debt_node/package-lock.json
   - tests/test_static_debt.py
   - tests/test_architecture_rules.py
+  - tests/test_atlas_doctor_impact_engine.py
+  - tests/test_doctor_cli_surface.py
+  - tests/test_atlas_doctor_change_intelligence.py
+  - tests/test_atlas_doctor_consumer_sites.py
+  - tests/test_atlas_doctor_refactor_simulation.py
+  - tests/test_doctor_evidence_contracts.py
+  - GRAPHIFY.md
+  - docs/agentic/DOCTOR_5_ENGINES_ROADMAP.md
+  - docs/agentic/GRAPHIFY_117_STAGED_CLEANUP.md
+  - .agents/skills/safe-architecture-cleanup/SKILL.md
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1
@@ -110,8 +123,6 @@ working_set:
   - tools/atlas_quest_evidence_builder.py
   - tools/atlas_tools_on_demand.py
   - tools/audit_ganymede_master_refs.py
-  - tools/audit_ganymede_prerequisites.py
-  - tools/audit_ganymede_quest_candidates.py
   - tools/audit_ganymede_replacement_readiness.py
   - tools/audit_ganymede_stage_needs.py
   - tools/audit_ganymede_step_actions.py
@@ -128,9 +139,6 @@ working_set:
   - tools/audit_pr303_commits.py
   - tools/benchmark_organizer_mirror_windows.py
   - tools/build_ganymede_action_hints.py
-  - tools/build_ganymede_all_guide_stages.py
-  - tools/build_ganymede_home_catalog.py
-  - tools/build_ganymede_id_registry.py
   - tools/build_ganymede_replacement_previews.py
   - tools/build_ganymede_source_cutovers.py
   - tools/build_ganymede_trusted_cutovers.py
@@ -153,7 +161,11 @@ working_set:
   - tools/doctor_scenario_runner.py
   - tools/doctor_shadow_campaign.py
   - tools/ganymede_action_step_contract.py
-  - tools/ganymede_source_link_ingest.py
+  - tools/ganymede_guides/
+  - tests/test_ganymede_guides_extract.py
+  - tests/fixtures/ganymede_guides/
+  - tools/ganymede_ids/
+  - tests/test_ganymede_ids.py
   - tools/git_hook.py
   - tools/guide_action_contract.py
   - tools/guide_action_model.py
@@ -174,7 +186,6 @@ working_set:
   - tools/phase_adaptive_gate.py
   - tools/phase_certification_verdict.py
   - tools/random_order_tests.py
-  - tools/resolve_ganymede_action_labels.py
   - tools/startup_trace_report.py
   - tools/validate_guide_ultime_manual_bundle.py
   - tools/validate_guide_ultime_manual_transversals.py
