@@ -20,13 +20,25 @@ FACTS = RAW / "facts.json"
 START, END = "<!-- TEST_AUDIT_TABLES_START -->", "<!-- TEST_AUDIT_TABLES_END -->"
 
 
+def _module(owner: dict[str, str], test_file: str, targets: list[str], reads: list[str]) -> str:
+    """Declared scope of the test file, else the scope of what it runs or reads."""
+    for name in (test_file, *targets, *reads):
+        if owner.get(name, "unowned") != "unowned":
+            return owner[name]
+    return "quality_ci"
+
+
 def build_facts(timing: Path, coverage: Path, history: dict[str, Any], prefixes: list[Path]) -> dict[str, Any]:
     timed = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in timing.glob("tests.*.json")}
     covered = measure.load(coverage, prefixes)
     sources = sorted(path.relative_to(ROOT).as_posix() for folder in ("app", "local_dofus_data")
                      for path in (ROOT / folder).rglob("*.py"))
+    everything = {test: files for run in covered.values() for test, files in run["coverage"].items()
+                  if test != FIXTURE}
+    target = measure.targets(everything)
     test_files = {module: module.replace(".", "/") + ".py" for module in timed}
-    owner = measure.owners([*sources, *test_files.values()])
+    tool_files = [path.relative_to(ROOT).as_posix() for path in (ROOT / "tools").rglob("*.py")]
+    owner = measure.owners([*sources, *tool_files, *test_files.values()])
     executed: dict[str, set[int]] = defaultdict(set)
     tests: dict[str, dict[str, Any]] = {}
     for module, payload in sorted(timed.items()):
@@ -41,11 +53,13 @@ def build_facts(timing: Path, coverage: Path, history: dict[str, Any], prefixes:
             files = run["coverage"].get(test, {})
             product = measure.product_only(files)
             tests[test] = {
-                "module": owner[test_files[module]], "outcome": timing_row["outcome"],
+                "module": _module(owner, test_files[module], target.get(test, []), coverage_row["reads"]),
+                "declared_owner": owner[test_files[module]] != "unowned",
+                "targets": target.get(test, []), "outcome": timing_row["outcome"],
                 "outcome_again": coverage_row["outcome"], "seconds": timing_row["seconds"],
                 "files": {name: len(lines) for name, lines in sorted(product.items())},
                 "tools": sorted(name for name in files if name.startswith("tools/")),
-                "signature": measure.signature(product), "body": bodies.get(test.split(".", 2)[2], ""),
+                "signature": measure.signature(files), "body": bodies.get(test.split(".", 2)[2], ""),
                 "text": measure.is_text_test(coverage_row["reads"], files),
                 "reads": [name for name in coverage_row["reads"] if name.endswith(measure.SOURCE_SUFFIXES)],
                 "history": history.get(test, {}),
@@ -61,14 +75,14 @@ def build_facts(timing: Path, coverage: Path, history: dict[str, Any], prefixes:
 
 
 def duplicates(facts: dict[str, Any]) -> tuple[list[list[str]], list[list[str]]]:
-    """(same body, same executed product lines) groups inside one test module file."""
+    """(same body, same executed lines) groups; the second only within one test file."""
     bodies: dict[Any, list[str]] = defaultdict(list)
     lines: dict[Any, list[str]] = defaultdict(list)
     for test, row in facts["tests"].items():
         if row["body"]:
             bodies[row["body"]].append(test)
-        if row["signature"]:
-            lines[row["signature"]].append(test)
+        if row["signature"] and not row["text"]:
+            lines[test.split(".")[1], row["signature"]].append(test)
     return ([group for group in bodies.values() if len(group) > 1],
             [group for group in lines.values() if len(group) > 1])
 

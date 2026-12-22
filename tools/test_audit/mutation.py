@@ -280,7 +280,8 @@ def run_module(module: str, plan: Path, output: Path) -> int:
                      "killed_by": sorted(test for test, state in verdicts.items() if state != "ok"),
                      "survived": sorted(test for test, state in verdicts.items() if state == "ok")})
     (output / f"{module}.json").write_text(json.dumps(
-        {"module": module, "unstable": sorted(set(tests) - stable), "mutants": rows}), encoding="utf-8")
+        {"module": module, "unstable": sorted(set(tests) - stable),
+         "left_out": task["left_out"], "mutants": rows}), encoding="utf-8")
     return 0
 
 
@@ -335,19 +336,46 @@ def build_plan(coverage: Path, prefixes: list[Path], *, per_function: int, minim
     return {"possible": total, "never_executed": uncovered, "mutants": [chosen[key] for key in sorted(chosen)]}
 
 
-def campaign(plan: dict[str, Any], roots: list[Path], output: Path, timeout: int) -> list[dict[str, Any]]:
-    output.mkdir(parents=True, exist_ok=True)
+def by_module(plan: dict[str, Any], timing: Path, budget: float) -> dict[str, dict[str, Any]]:
+    """One task per test module, slow modules bounded to about ``budget`` seconds.
+
+    A bounded module keeps the mutants that serve its least-served tests first.
+    Every (mutant, test) pair left out is counted in ``left_out``: a mutant that
+    survives there is undecided, not proven undetected.
+    """
     tasks: dict[str, dict[str, Any]] = {}
     for mutant in plan["mutants"]:
         split: dict[str, list[str]] = defaultdict(list)
         for test in mutant["tests"]:
             split[".".join(test.split(".")[:2])].append(test)
         for module, tests in split.items():
-            task = tasks.setdefault(module, {"files": [], "mutants": []})
-            task["mutants"].append({**mutant, "tests": tests})
-            if mutant["file"] not in task["files"]:
-                task["files"].append(mutant["file"])
-    pending = sorted(tasks, key=lambda module: -sum(len(row["tests"]) for row in tasks[module]["mutants"]))
+            tasks.setdefault(module, {"mutants": []})["mutants"].append({**mutant, "tests": tests})
+    for module, task in tasks.items():
+        payload = json.loads((timing / f"{module}.json").read_text(encoding="utf-8"))
+        seconds = {test: row["seconds"] for test, row in payload["tests"].items()}
+        fixture = max(0.0, payload["total_seconds"] - sum(seconds.values())) + 0.02
+        cost = {row["id"]: fixture + sum(seconds.get(test, 0.0) for test in row["tests"]) for row in task["mutants"]}
+        task["left_out"] = {}
+        if sum(cost.values()) > budget:
+            served: dict[str, int] = defaultdict(int)
+            remaining, kept, spent = list(task["mutants"]), [], 0.0
+            while remaining and (spent < budget or len(kept) < 5):
+                row = min(remaining, key=lambda item: (min(served[test] for test in item["tests"]), cost[item["id"]]))
+                remaining.remove(row)
+                kept.append(row)
+                spent += cost[row["id"]]
+                for test in row["tests"]:
+                    served[test] += 1
+            task["mutants"] = kept
+            task["left_out"] = {row["id"]: len(row["tests"]) for row in remaining}
+        task["files"] = sorted({row["file"] for row in task["mutants"]})
+        task["cost"] = round(sum(cost[row["id"]] for row in task["mutants"]), 1)
+    return tasks
+
+
+def campaign(tasks: dict[str, dict[str, Any]], roots: list[Path], output: Path, timeout: int) -> list[dict[str, Any]]:
+    output.mkdir(parents=True, exist_ok=True)
+    pending = sorted(tasks, key=lambda module: -tasks[module]["cost"])
     failures: list[dict[str, Any]] = []
 
     def worker(root: Path) -> None:
@@ -376,6 +404,8 @@ def campaign(plan: dict[str, Any], roots: list[Path], output: Path, timeout: int
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--coverage", type=Path, default=RAW / "coverage")
+    parser.add_argument("--timing", type=Path, default=RAW / "timing")
+    parser.add_argument("--budget", type=float, default=240, help="seconds of tests per slow module")
     parser.add_argument("--checkout", action="append", type=Path, help="independent checkout per worker")
     parser.add_argument("--output", type=Path, default=RAW / "mutation")
     parser.add_argument("--per-function", type=int, default=6)
@@ -391,13 +421,16 @@ def main(argv: list[str] | None = None) -> int:
     plan = build_plan(args.coverage, [ROOT, *roots], per_function=args.per_function, minimum=args.minimum)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    tasks = by_module(plan, args.timing, args.budget)
     (output / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
     print(json.dumps({"possible": plan["possible"], "never_executed": plan["never_executed"],
                       "selected": len(plan["mutants"]),
-                      "test_runs": sum(len(row["tests"]) for row in plan["mutants"])}, indent=1))
+                      "test_runs": sum(len(row["tests"]) for task in tasks.values() for row in task["mutants"]),
+                      "left_out": sum(sum(task["left_out"].values()) for task in tasks.values()),
+                      "estimated_seconds": round(sum(task["cost"] for task in tasks.values()))}, indent=1))
     if args.plan_only:
         return 0
-    failures = campaign(plan, roots, output, args.timeout)
+    failures = campaign(tasks, roots, output, args.timeout)
     (output / "failures.json").write_text(json.dumps(failures, indent=1), encoding="utf-8")
     print(json.dumps({"failed_modules": failures}, indent=1))
     return 1 if failures else 0

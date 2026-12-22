@@ -7,7 +7,8 @@ the first later commit where the same job passed.
 * ``code``     product or tooling code changed, the test did not: real defect;
 * ``test``     only tests changed: the test was wrong or outdated;
 * ``mixed``    both changed: not decidable from the diff alone;
-* ``flaky``    the same commit failed then passed;
+* ``flaky``    the same commit failed and passed, with few tests failing together;
+* ``incident`` same, but a whole group failed at once: environment, not the test;
 * ``open``     no later green run of that job on the branch, or commits gone.
 
 A test absent from the history has no *known* failure in the period. It is
@@ -26,10 +27,12 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+from tools.test_audit.measure import test_bodies
 from tools.test_audit.runner import RAW, ROOT
 
 HISTORY = ROOT / "docs" / "audits" / "tests" / "ci-history.json"
-VERDICTS = ("code", "test", "mixed", "flaky", "open")
+VERDICTS = ("code", "test", "mixed", "flaky", "incident", "open")
+GROUP = 5
 # Workflows without unit tests, whose failures are frequent and unrelated.
 IGNORED_WORKFLOWS = ("delivery-guard.yml", "ai-context-ci.yml")
 
@@ -93,7 +96,8 @@ def classify(failures: list[dict[str, Any]], runs: list[dict[str, Any]],
         green = [run for run in timeline[path, branch] if run["id"] not in {row["id"] for row in rows}]
         verdict = "open"
         if any(run["head_sha"] in red and job in passed_jobs(run["id"]) for run in green):
-            verdict = "flaky"
+            together = min(len(row["jobs"][job]) for row in rows)
+            verdict = "flaky" if together <= GROUP else "incident"
         else:
             fixed = next((run for run in green if run["created_at"] > last["created_at"]
                           and job in passed_jobs(run["id"])), None)
@@ -106,7 +110,7 @@ def classify(failures: list[dict[str, Any]], runs: list[dict[str, Any]],
         entry = history.setdefault(test, {"runs": 0, "last": "", **dict.fromkeys(VERDICTS, 0)})
         entry["runs"] += len(set().union(*(row[2] for row in rows)))
         entry["last"] = max(entry["last"], *(row[1] for row in rows))
-        entry[min((row[0] for row in rows), key=("flaky", "code", "mixed", "test", "open").index)] += 1
+        entry[min((row[0] for row in rows), key=("flaky", "code", "mixed", "test", "incident", "open").index)] += 1
     return history
 
 
@@ -205,14 +209,20 @@ def main(argv: list[str] | None = None) -> int:
     passed = _PassedJobs(args.repository, args.raw / "passed_jobs.json")
     history = classify(failures, runs, passed, git_diff)
     passed.save()
+    known = {f"tests.{path.stem}.{name}" for path in (ROOT / "tests").glob("test_*.py") for name in test_bodies(path)}
+    gone = len(history) - len(history.keys() & known)
+    history = {name: {key: value for key, value in row.items() if value}
+               for name, row in sorted(history.items()) if name in known}
     payload = {"schema_version": 1, "kind": "test_ci_history",
                "since": args.since.isoformat(), "until": args.until.isoformat(),
                "failed_runs": len(failures),
                "runs_with_failed_tests": sum(bool(row["jobs"]) for row in failures),
                "missing_logs": sum(row["missing_logs"] for row in failures),
-               "tests": history}
+               "failed_tests_gone_since": gone, "tests": history}
     HISTORY.parent.mkdir(parents=True, exist_ok=True)
-    HISTORY.write_text(json.dumps(payload, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    head = json.dumps({key: value for key, value in payload.items() if key != "tests"}, indent=1)[:-2]
+    rows = ",\n".join(f"  {json.dumps(name)}: {json.dumps(row)}" for name, row in history.items())
+    HISTORY.write_text(f'{head},\n "tests": {{\n{rows}\n }}\n}}\n', encoding="utf-8")
     print(json.dumps({key: value for key, value in payload.items() if key != "tests"}, indent=1))
     return 0
 

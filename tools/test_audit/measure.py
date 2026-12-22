@@ -140,3 +140,17 @@ def is_text_test(reads: Iterable[str], files: dict[str, set[int]]) -> bool:
     """Reads repository sources or documents and runs no product code."""
     return not product_only(files) and any(
         name.endswith(SOURCE_SUFFIXES) and not name.startswith("tests/fixtures/") for name in reads)
+
+
+def targets(coverage: dict[str, dict[str, set[int]]]) -> dict[str, list[str]]:
+    """Up to three files each test is really about, most specific first.
+
+    A file run by almost every test (logging, constants) says nothing about
+    one test, so executed lines are weighted by how rare the file is.
+    """
+    spread: dict[str, int] = defaultdict(int)
+    for files in coverage.values():
+        for name in files:
+            spread[name] += 1
+    return {test: sorted(files, key=lambda name: (-len(files[name]) / spread[name], name))[:3]
+            for test, files in coverage.items()}

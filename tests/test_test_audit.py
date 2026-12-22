@@ -57,6 +57,13 @@ class HistoryTests(unittest.TestCase):
     def test_same_commit_red_then_green_is_flaky(self) -> None:
         self.assertEqual(self._classify("red", ["app/quest.py"])["flaky"], 1)
 
+    def test_whole_group_red_then_green_is_an_incident(self) -> None:
+        red = {"id": 1, "path": "w.yml", "head_branch": "b", "created_at": "1", "head_sha": "red"}
+        tests = [self.TEST, *(f"tests.test_quest.QuestTests.test_{index}" for index in range(history.GROUP))]
+        found = history.classify([{**red, "jobs": {"unit": tests}}], [red, {**red, "id": 2, "created_at": "2"}],
+                                 lambda run: {"unit"} if run == 2 else set(), lambda _before, _after: [])
+        self.assertEqual((found[self.TEST]["incident"], found[self.TEST]["flaky"]), (1, 0))
+
     def test_green_workflow_with_the_job_skipped_proves_nothing(self) -> None:
         self.assertEqual(self._classify("red", ["app/quest.py"], job="other")["flaky"], 0)
         self.assertEqual(self._classify("ok", ["app/quest.py"], job="other")["open"], 1)
