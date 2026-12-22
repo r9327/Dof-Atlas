@@ -188,7 +188,7 @@ def doctor_payload(root: Path = ROOT) -> dict[str, Any]:
 
     index_current = ai_context.check_index(root)
     if not index_current:
-        errors.append("committed context index is stale or missing")
+        errors.append("generated context index is stored: run python -m tools.ai_context sync")
     return {
         "status": "PASS" if not errors else "BLOCKED",
         "branch": _git(root, "branch", "--show-current"),

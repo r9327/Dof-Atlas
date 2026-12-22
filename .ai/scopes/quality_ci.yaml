@@ -31,7 +31,7 @@ working_set:
   - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
-  - .ai/context_index.json
+  - .ai/README.md
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
   - tests/test_agent_tool.py
