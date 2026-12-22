@@ -73,6 +73,14 @@ class DoctorCliSurfaceTests(unittest.TestCase):
         args = argparse.Namespace(rule=None, paths=[], view="auto", json=True)
         self.assertEqual(public_cli.command_explain(ROOT, args)["exit_code"], 2)
 
+    def test_whole_diff_views_need_no_path(self):
+        for view, status, code in (("change", "PASS", 0), ("tests", "CONFIRMED", 0),
+                                   ("tests", "UNCERTAIN", 1)):
+            args = argparse.Namespace(rule=None, paths=[], view=view, depth=2, symbol=None,
+                                      base_ref="HEAD", json=True)
+            with mock.patch.object(public_cli, "analyze", return_value={"status": status}):
+                self.assertEqual(public_cli.command_explain(ROOT, args)["exit_code"], code)
+
     def test_explain_views_map_status_to_exit_codes(self):
         base = dict(rule=None, paths=["tools/agent.py"], depth=2, symbol=None,
                     base_ref="HEAD", json=True)
