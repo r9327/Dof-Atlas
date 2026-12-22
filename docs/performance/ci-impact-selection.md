@@ -150,3 +150,69 @@ Doctor UI et les contrats JSON atteignaient réellement chacun de ces changement
 L'analyse est statique, par nom. Elle choisit des tests et ne prouve jamais un
 PASS. Un effet qui ne passe ni par un nom, ni par un fichier nommé, ne serait vu
 que par la FULL à la fusion, qui reste complète.
+
+# CI : ne pas rejouer ce qui est déjà prouvé sur la PR (#603)
+
+Une PR certifiée puis mise à jour depuis `main` relançait tous ses tests.
+Désormais le certificat repart du dernier certificat vert de la même branche.
+
+## Règle
+
+Un module de tests n'est pas relancé si les deux conditions sont réunies :
+
+1. il était vert sur un commit précédent de la branche, preuve authentifiée ;
+2. le moteur d'impact le classe `NOT_REACHED` pour tout ce qui a changé depuis,
+   ou l'arbre Git est strictement identique.
+
+Les groupes critiques de la politique de la base tournent toujours, même à arbre
+identique. Doctor UI, l'import des providers et les contrats JSON suivent la même
+règle ; Doctor UI tourne aussi dès qu'un scénario nouveau est demandé.
+
+`tools/ci_pr_proof.py` authentifie la preuve. Elle est refusée, et tout est
+relancé, dès qu'un point manque :
+
+- run `Phase Certification` de PR, terminé en succès, même dépôt, même branche,
+  moins de 7 jours, et job de certification vert sur ce SHA exact ;
+- commit prouvé ancêtre du candidat, ou arbre Git identique ;
+- empreinte SHA-256 des artefacts conforme à celle donnée par GitHub ;
+- même Python, même image Windows, mêmes versions de paquets (modules de tests) ;
+- workflow, moteur, sélection et outils de preuve non modifiés, ni par la PR, ni
+  depuis la preuve.
+
+`domain_test_evidence.json` sépare `required_modules` (exécutés sur ce SHA) et
+`reused_modules` (SHA, run et date d'origine). La date est celle de l'exécution
+réelle : réutiliser une preuve ne la rajeunit pas. Le jeton GitHub n'est donné
+qu'à l'étape de recherche, jamais à celle qui lance les tests.
+
+Le moteur accepte maintenant la suppression d'un fichier autre que Python et les
+documents de `.agents/` : ils se suivent par leur nom, comme un ajout. Une PR qui
+supprime un fichier passe toujours par la FULL.
+
+## Rejeu sur 27 repassages réels
+
+Du 1er au 22/12/2026, 70 passages de PR sont verts, dont 27 suivent un passage
+vert de la même PR. Les 27 couples ont été rejoués avec ce moteur. Les durées
+sont mesurées module par module sur Linux ; « après » est une projection.
+
+| Repassages | Nombre | Effet |
+|---|---|---|
+| PR produit, preuve utilisable | 2 | 519 → 199 s et 519 → 406 s de tests |
+| PR limitée à la CI | 7 | aucun : 107 s, le registre CI est presque toujours atteint |
+| Moteur, sélection ou workflow modifié | 12 | aucun, refus voulu |
+| Python supprimé ou fichier hors carte depuis la preuve | 3 | aucun, refus voulu |
+| Suppression dans la PR | 3 | FULL, inchangée |
+
+Le gain est donc rare sur cette période, où beaucoup de PR modifiaient la CI
+elle-même. Parmi les 12 refus, 2 auraient gagné environ 130 s chacun : ces PR
+touchaient `ci_domain_certification.py`. Aucun des 27 n'avait un arbre identique,
+et aucun n'aurait évité Doctor UI.
+
+Coût : quelques appels à GitHub, et une seconde lecture du diff sur l'index déjà
+construit. Rien n'est analysé en plus pour une PR limitée à la CI.
+
+## Limites
+
+Les preuves sont lues sur GitHub : les certificats antérieurs à ce changement
+n'indiquent pas leur environnement et sont refusés. La réutilisation ne commence
+donc qu'au deuxième passage vert d'une branche. Pour un job spécialisé, l'image
+Windows n'est pas comparée. La FULL à la fusion rejoue tout.

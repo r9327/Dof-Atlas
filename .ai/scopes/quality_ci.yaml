@@ -86,6 +86,8 @@ working_set:
   - tests/test_atlas_doctor_impact_engine.py
   - tests/test_atlas_doctor_impact_tests.py
   - tests/test_ci_test_selection.py
+  - tests/test_ci_pr_proof.py
+  - tests/test_ci_proof_reuse.py
   - tests/test_doctor_cli_surface.py
   - tests/test_atlas_doctor_change_intelligence.py
   - tests/test_atlas_doctor_consumer_sites.py
@@ -157,6 +159,7 @@ working_set:
   - tools/ci_guide_full_evidence.py
   - tools/ci_main_phase_evidence.py
   - tools/ci_pr_audit.py
+  - tools/ci_pr_proof.py
   - tools/ci_required_certification.py
   - tools/ci_scope_gate.py
   - tools/ci_smart_host_proof.py
