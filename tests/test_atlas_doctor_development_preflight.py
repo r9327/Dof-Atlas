@@ -36,6 +36,32 @@ class DevelopmentPreflightContracts(unittest.TestCase):
             self.assertEqual(result["status"], "FAIL")
             self.assertEqual(result["errors"][0]["reason"], "SyntaxError")
 
+    def test_deleted_source_is_reported_not_unsafe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tools").mkdir()
+            (root / "tools/kept.py").write_text("x = 1\n")
+            result = _review_python_sources(root, ["tools/kept.py", "tools/removed.py"])
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual(result["checked"], 1)
+            self.assertEqual(result["deleted"], ["tools/removed.py"])
+            self.assertEqual(result["errors"], [])
+
+    def test_missing_path_with_traversal_or_symlink_stays_unsafe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            result = _review_python_sources(root, ["../outside.py"])
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(result["errors"][0]["reason"], "UNSAFE_OR_MISSING_SOURCE")
+            link = root / "dangling.py"
+            try:
+                link.symlink_to(root / "nowhere.py")
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks not permitted on this runner")
+            result = _review_python_sources(root, ["dangling.py"])
+            self.assertEqual(result["status"], "FAIL")
+            self.assertEqual(result["deleted"], [])
+
     def test_filtered_modules_never_run_outside_tests(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

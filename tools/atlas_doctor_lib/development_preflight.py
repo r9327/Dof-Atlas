@@ -7,6 +7,7 @@ Integrity or application-wide test suites. Required gates are listed as
 deferred evidence, never counted as passed.
 """
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -28,10 +29,18 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
     trusted_root = root.resolve()
     sources = [path for path in changed if path.endswith(".py")]
     errors: list[dict[str, str]] = []
+    deleted: list[str] = []
     checked = 0
     for name in sources[:MAX_PYTHON_SOURCES]:
         relative = Path(name)
         selected = root / relative
+        well_formed = not (relative.is_absolute() or "\\" in name
+                           or any(part in {".", "..", ""} for part in relative.parts))
+        # A file removed by the change is listed by the diff but has no source
+        # to review: nothing is read, so it is reported, not treated as unsafe.
+        if well_formed and not selected.is_symlink() and not os.path.lexists(selected):
+            deleted.append(name)
+            continue
         if (relative.is_absolute() or "\\" in name
                 or any(part in {".", "..", ""} for part in relative.parts)
                 or selected.is_symlink()
@@ -52,6 +61,7 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
         "checked": checked, "source_total": len(sources),
         "truncated": len(sources) > MAX_PYTHON_SOURCES,
         "errors": errors[:MAX_PYTHON_SOURCES],
+        "deleted": deleted,
         "scope": "Changed Python sources only, AST syntax; no imports or UI execution.",
     }
 
