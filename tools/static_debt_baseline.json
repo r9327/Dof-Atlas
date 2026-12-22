@@ -18,7 +18,7 @@
     "app/modules/encyclopedia/views/achievements_view.py": 1331,
     "app/modules/encyclopedia/views/encyclopedia_page.py": 1590,
     "app/modules/encyclopedia/views/guides_view.py": 4157,
-    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 3652,
+    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 3641,
     "app/pages/_quests_page_impl.py": 1496,
     "app/pages/craft_page.py": 1474,
     "app/pages/dev_ui_page.py": 2595,
@@ -30,7 +30,7 @@
     "app/ui/theme.py": 4077,
     "app/ui/unity_palette.py": 1014,
     "main.py": 3252,
-    "tools/atlas_doctor.py": 1553,
+    "tools/atlas_doctor.py": 1480,
     "tools/atlas_doctor_lib/doctor_graph_ui.py": 1692,
     "tools/atlas_doctor_lib/doctor_ui_qt.py": 2268,
     "tools/atlas_doctor_lib/runtime_observation.py": 1021,
@@ -851,7 +851,6 @@
     "tools/atlas_doctor_lib/runtime_observation.py": 15,
     "tools/atlas_doctor_lib/scenario_coverage.py": 5,
     "tools/atlas_doctor_lib/scenario_trends.py": 4,
-    "tools/atlas_doctor_lib/source_impact.py": 5,
     "tools/atlas_doctor_lib/test_intelligence.py": 5,
     "tools/atlas_doctor_lib/trace_regressions.py": 4,
     "tools/atlas_doctor_lib/verification.py": 9,
@@ -1107,9 +1106,9 @@
  },
  "schema_version": 1,
  "totals": {
-  "atlas": 64977,
+  "atlas": 64893,
   "pyright": 3589,
-  "ruff": 1074,
+  "ruff": 1069,
   "vulture": 4
  },
  "versions": {
