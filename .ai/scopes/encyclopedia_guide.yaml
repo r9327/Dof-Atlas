@@ -130,6 +130,8 @@ working_set:
   - app/modules/encyclopedia/services/guide_continuous_preparation.py
   - app/modules/encyclopedia/services/guide_criterion_scope.py
   - app/modules/encyclopedia/services/guide_ganymede_cutover.py
+  - tests/test_ganymede_cutover_contract.py
+  - tests/test_ganymede_cutover.py
   - app/modules/encyclopedia/services/guide_ganymede_plan_input.py
   - app/modules/encyclopedia/services/guide_ganymede_preparation.py
   - app/modules/encyclopedia/services/guide_path_profiles.py

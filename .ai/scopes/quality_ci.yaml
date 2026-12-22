@@ -149,6 +149,7 @@ working_set:
   - tools/build_ganymede_replacement_previews.py
   - tools/build_ganymede_source_cutovers.py
   - tools/build_ganymede_trusted_cutovers.py
+  - tests/test_ganymede_trusted_cutovers.py
   - tools/check_generated_files.py
   - tools/ci_delivery_guard.py
   - tools/ci_dev_tests.py
