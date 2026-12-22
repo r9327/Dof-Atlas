@@ -5,6 +5,7 @@ working_set:
   - app/core/character_identity.py
   - app/core/file_stamp.py
   - tests/test_core_shared_state.py
+  - tests/test_progress_single_commit_owner.py
   - app/core/json_store.py
   - app/core/profile_settings.py
   - app/core/progress_coordinator.py
