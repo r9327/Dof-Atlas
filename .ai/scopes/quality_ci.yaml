@@ -83,6 +83,8 @@ working_set:
   - tests/test_static_debt.py
   - tests/test_architecture_rules.py
   - tests/test_atlas_doctor_impact_engine.py
+  - tests/test_atlas_doctor_impact_tests.py
+  - tests/test_ci_test_selection.py
   - tests/test_doctor_cli_surface.py
   - tests/test_atlas_doctor_change_intelligence.py
   - tests/test_atlas_doctor_consumer_sites.py
