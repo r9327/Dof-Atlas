@@ -126,22 +126,38 @@ def provision(source_root: Path, *, download: bool) -> int:
             })
             fd, filename = tempfile.mkstemp(prefix=".atlas-quest-", suffix=".tmp", dir=dest.parent)
             try:
-                hasher = hashlib.sha256()
-                size = 0
                 with os.fdopen(fd, "wb") as output:
-                    try:
-                        with urllib.request.urlopen(request, timeout=90) as stream:
-                            while True:
-                                block = stream.read(1024 * 1024)
-                                if not block:
-                                    break
-                                size += len(block)
-                                if size > info["size"]:
-                                    raise ValueError(f"Unexpected oversized quest asset: {name}")
-                                output.write(block)
-                                hasher.update(block)
-                    except (urllib.error.URLError, OSError) as exc:
-                        raise RuntimeError(f"Cannot retrieve pinned quest source {name}: {exc}") from exc
+                    # One fresh attempt for a transient socket failure only.
+                    # Pins/layout errors and local I/O still fail closed.
+                    for attempt in range(2):
+                        if attempt:
+                            output.seek(0)
+                            output.truncate()
+                        hasher = hashlib.sha256()
+                        size = 0
+                        reading_network = True
+                        try:
+                            with urllib.request.urlopen(request, timeout=90) as stream:
+                                while True:
+                                    reading_network = True
+                                    block = stream.read(1024 * 1024)
+                                    reading_network = False
+                                    if not block:
+                                        break
+                                    size += len(block)
+                                    if size > info["size"]:
+                                        raise ValueError(f"Unexpected oversized quest asset: {name}")
+                                    output.write(block)
+                                    hasher.update(block)
+                        except (urllib.error.URLError, OSError) as exc:
+                            cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+                            if (not attempt and reading_network and isinstance(
+                                cause, (TimeoutError, ConnectionResetError, ConnectionAbortedError)
+                            )):
+                                print(f"Retrying pinned quest source {name} after transient network failure: {exc}")
+                                continue
+                            raise RuntimeError(f"Cannot retrieve pinned quest source {name}: {exc}") from exc
+                        break
                     output.flush()
                     os.fsync(output.fileno())
                 if size != info["size"] or hasher.hexdigest() != info["sha256"]:

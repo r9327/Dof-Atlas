@@ -11,7 +11,6 @@ from app.pages._quests_page_impl import (
     MIN_QUEST_SEARCH_CHARS,
     QuestsPage as _EagerQuestsPage,
     linkify_travel_coordinates,
-    load_owned_items,
     quest_detail_html,
     quest_required_items,
 )

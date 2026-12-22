@@ -399,6 +399,7 @@ CREATE INDEX IF NOT EXISTS idx_equipment_set_id ON equipment(set_id);
 CREATE INDEX IF NOT EXISTS idx_item_sets_name_fr ON item_sets(name_fr);
 CREATE INDEX IF NOT EXISTS idx_consumables_image_path ON consumables(image_path);
 CREATE INDEX IF NOT EXISTS idx_recipes_result ON recipes(result_ankama_id);
+CREATE INDEX IF NOT EXISTS idx_recipes_result_item ON recipes(result_item_id);
 CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_ing ON recipe_ingredients(ingredient_ankama_id, name_fr);
 CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_image_path ON recipe_ingredients(image_path);
 CREATE INDEX IF NOT EXISTS idx_jobs_name_fr ON jobs(name_fr);

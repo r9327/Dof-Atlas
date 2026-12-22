@@ -4,13 +4,12 @@ import html
 import re
 from collections import Counter
 from urllib.parse import quote
-from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QCursor, QDesktopServices, QIcon, QPixmap
+from PySide6.QtGui import QCursor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -19,12 +18,10 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
     QSpinBox,
-    QStyle,
     QToolTip,
     QVBoxLayout,
     QWidget,
@@ -36,8 +33,7 @@ from app.core.numbers import clamped_percent
 from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
 from app.modules.encyclopedia.services.guide_quest_view_model import quest_solution_steps
 from app.modules.encyclopedia.services.guide_preparation_model import (
-    PREPARATION_CATEGORIES, TeamPreparationNeed, aggregate_remaining,
-    aggregate_route_team_remaining, category_for, matches_preparation_category,
+    PREPARATION_CATEGORIES, TeamPreparationNeed, aggregate_route_team_remaining, matches_preparation_category,
     preparation_progress_item_key, preparation_ready_key,
     preparation_stock_presentation,
 )
@@ -52,7 +48,7 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 from app.core.text import normalize_key as normalize_text
 from app.ui.components import (
     AtlasButton, AtlasImagePopup, exec_transient_dialog,
-    atlas_guide_arrow_icon, configure_unity_number_spinbox, configure_unity_scroll_area,
+    configure_unity_number_spinbox, configure_unity_scroll_area,
     clear_unity_widget_layout,
     AtlasGuideProgressDonut, AtlasGuideParticipantPortrait,
     AtlasGuideReadingHeader, AtlasGuideReadingNav, AtlasGuideSheetHeader,
@@ -61,13 +57,13 @@ from app.ui.components import (
     atlas_guide_symbol_icon as _guide_symbol_icon,
     _cached_atlas_guide_symbol_icon as _cached_guide_symbol_icon,
 )
-from app.ui.unity_skin import apply_unity_panel_shadow, sprite_icon_path
+from app.ui.unity_skin import apply_unity_panel_shadow
 from app.constants import DATA_DIR
 from app.modules.encyclopedia.services.image_service import ENCYCLOPEDIA_IMAGE_SERVICE
 from app.ui.theme import PALETTE
 from app.ui.unity_palette import (
     UNITY_CONTROL_SIZES_PX, UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS,
-    UNITY_SIZES_PX as SIZES, UNITY_SPACING_PX,
+    UNITY_SPACING_PX,
 )
 from app.ui.entity_link_roles import (
     ENTITY_LINK_COLOR_ROLES, GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
@@ -457,27 +453,16 @@ class SharedGuideManualCard(GuideUltimeManualCard):
                 sections = {}
         else:
             section_provider = getattr(service, "manual_sections_for_card", None)
-            if callable(section_provider):
-                sections = section_provider(character_key, card)
-                # The section provider owns line materialization. Avoid
-                # calling manual_lines_for_card twice for the same sheet.
-                manual_lines = []
-            else:
+            # The section provider owns line materialization. Lines are read
+            # once, below, only when no provider exists or it returned nothing.
+            sections = section_provider(character_key, card) if callable(section_provider) else None
+            if not isinstance(sections, dict) or not any(sections.values()):
                 line_provider = getattr(service, "manual_lines_for_card", None)
                 manual_lines = (
                     line_provider(character_key, card)
                     if callable(line_provider)
                     else card.get("manual_lines", []) or []
                 )
-                sections = {"now": manual_lines}
-            if not isinstance(sections, dict) or not any(sections.values()):
-                if not manual_lines:
-                    line_provider = getattr(service, "manual_lines_for_card", None)
-                    manual_lines = (
-                        line_provider(character_key, card)
-                        if callable(line_provider)
-                        else card.get("manual_lines", []) or []
-                    )
                 sections = {"now": manual_lines}
         # Imported authored actions are never deduplicated by presentation
         # heuristics. Two visually identical rows may be distinct objectives.
@@ -1906,7 +1891,7 @@ class SharedGuideManualView(GuideUltimeManualView):
         )
 
     def _participant_source_signature(self) -> tuple[object, ...]:
-        from app.pages.quest_character_cache import quest_character_source_signature
+        from app.services.quest_character_cache import quest_character_source_signature
 
         service = self.participant_service
         profile_path = getattr(service, "profile_path", None)
