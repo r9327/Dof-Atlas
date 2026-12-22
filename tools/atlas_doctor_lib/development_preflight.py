@@ -7,7 +7,6 @@ Integrity or application-wide test suites. Required gates are listed as
 deferred evidence, never counted as passed.
 """
 import ast
-import os
 import re
 import subprocess
 import sys
@@ -38,7 +37,7 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
                            or any(part in {".", "..", ""} for part in relative.parts))
         # A file removed by the change is listed by the diff but has no source
         # to review: nothing is read, so it is reported, not treated as unsafe.
-        if well_formed and not selected.is_symlink() and not os.path.lexists(selected):
+        if well_formed and not selected.is_symlink() and not selected.exists():
             deleted.append(name)
             continue
         if (relative.is_absolute() or "\\" in name
