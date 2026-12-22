@@ -27,7 +27,7 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 
 | Workflow | Déclencheur | Rôle | Coût | Proposition |
 |---|---|---|---|---|
-| `atlas-windows-distribution.yml` | appelé, PR, après `main` | EXE, installeur, publication | 58 × 0,6 min sur PR ; environ 25 min pour publier | Garder, sortir 206 lignes de Python |
+| `atlas-windows-distribution.yml` | appelé, manuel (synchro vers l'app) | Contrats de packaging ; EXE et publication à la demande (#624) | environ 25 min pour publier | Garder, sortir 206 lignes de Python |
 | `atlas-public-release-smoke.yml` | après publication | Installe et démarre la version publiée | 53 après fusion | Garder |
 
 ## Contrats courts
