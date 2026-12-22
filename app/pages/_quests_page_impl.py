@@ -31,7 +31,7 @@ from app.core.map_coordinates import (
 from app.core.numbers import format_grouped_int
 from app.core.json_store import InvalidPersistentJsonError
 from app.core.file_stamp import mtime_ctime_size_stamp
-from app.pages.quest_character_cache import cached_load_quest_characters as load_quest_characters
+from app.services.quest_character_cache import cached_load_quest_characters as load_quest_characters
 from app.core.craft_selection import (
     selection_item_id as owned_item_identifier, selection_quantities,
     persist_selection_quantity,

@@ -9,6 +9,9 @@ working_set:
   - tests/test_craft_preload.py
   - tests/test_craft_page.py
   - tests/test_craft_minimal_lazy.py
+  - app/core/craft_selection.py
+  - app/craft_preload.py
+  - scripts/windows/craft_seed.py
 shared_dependencies:
   - dofus_data
   - shared_ui

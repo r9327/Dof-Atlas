@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 from app.core.numbers import optional_int as _safe_int, ordered_int_ids
 from app.core.text import normalize_words as _norm
 

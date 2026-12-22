@@ -1,5 +1,5 @@
 """Do not count kills for a quest whose native launch requires the earlier hunt."""
-from collections import Counter, defaultdict
+from collections import defaultdict
 from copy import deepcopy
 from functools import lru_cache
 import re

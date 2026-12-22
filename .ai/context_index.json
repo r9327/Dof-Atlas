@@ -27,12 +27,12 @@
     },
     ".github": {
       "mode": "040000",
-      "sha": "8f53c30441f8f96e503bb7bb541a43d2815534df",
+      "sha": "a04132f22c8fb75548a568a3b60dd11b706b4e94",
       "type": "tree"
     },
     ".gitignore": {
       "mode": "100644",
-      "sha": "52502f3339edad8c427d7ab006fd286dd5e9eaa5",
+      "sha": "ff24b82cda5a34996910ed4fb8c60ba60569fa9e",
       "type": "blob"
     },
     ".graphifyignore": {
@@ -117,7 +117,7 @@
     },
     "app": {
       "mode": "040000",
-      "sha": "42edbf01d0abbe555a82b1edc8baa5da34357960",
+      "sha": "1d4568b68a2f3558d14fb0b8c37de77a2c97af2f",
       "type": "tree"
     },
     "data": {
@@ -127,7 +127,7 @@
     },
     "docs": {
       "mode": "040000",
-      "sha": "56936c7867ed062b4d3a5347f28bcc8cfe3d0528",
+      "sha": "53a32a1e8283a5382e2afc1ebc4ce5489820821f",
       "type": "tree"
     },
     "launch.py": {
@@ -137,17 +137,27 @@
     },
     "local_dofus_data": {
       "mode": "040000",
-      "sha": "1356199771c108c011079a4e6ea6079c74752332",
+      "sha": "6668f9f779457a7e0f43ebb1dcd6514ab33fbe9a",
       "type": "tree"
     },
     "main.py": {
       "mode": "100644",
-      "sha": "57a2798f4d601537a8cf2f3068719e7357fc20f2",
+      "sha": "4a3a42ceaaf2f07c0b6f4e2cb72e536f6c85d3ae",
+      "type": "blob"
+    },
+    "pyproject.toml": {
+      "mode": "100644",
+      "sha": "46604bd3a8988e37ff485be545e09c888ca0a23f",
       "type": "blob"
     },
     "requirements-pyside.txt": {
       "mode": "100644",
-      "sha": "5d055f05655f91277177ca99a87a3827d3cb280d",
+      "sha": "991f4ee3d406c847d05e3a99f2bd2d1bd671a152",
+      "type": "blob"
+    },
+    "requirements-static.txt": {
+      "mode": "100644",
+      "sha": "7e93be44921330c1efa34b62b53ad4ea57e4fe5b",
       "type": "blob"
     },
     "scripts": {
@@ -162,12 +172,12 @@
     },
     "tests": {
       "mode": "040000",
-      "sha": "fb4c7bfce882013ddd6c40078808a92669ecfd0b",
+      "sha": "8d7fce5bef78660dea6a010f2a43534d986fdff8",
       "type": "tree"
     },
     "tools": {
       "mode": "040000",
-      "sha": "442e52a442acb13cfce68583fb6fc4b64f44bff7",
+      "sha": "83635404a71b9cd12280e0d8039ea36296642371",
       "type": "tree"
     }
   },

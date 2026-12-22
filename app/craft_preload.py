@@ -104,6 +104,24 @@ def build_local_leveling_suggestions(
     return {"source": "atlas-local", "kind": "craft", "entries": entries} if entries else None
 
 
+def craft_preload_ready(payload: object) -> bool:
+    """Whether a Craft preload payload can hydrate the page.
+
+    An empty item list is expected for a prepared lazy SQLite catalogue, but
+    not for the absent/corrupt-catalogue fallback. Shared by the shell factory
+    and ``CraftPage.hydrate_runtime`` so both decide the same way.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+        return False
+    if payload.get("_skipped_reason") or payload.get("errors"):
+        return False
+    if payload.get("_prepared") is False:
+        return False
+    return bool(payload.get("items")) or (
+        bool(payload.get("_lazy_items")) and payload.get("_prepared") is True
+    )
+
+
 def build_compact_craft_preload() -> dict[str, object]:
     """Prepare only small Craft metadata; searchable items stay SQLite-backed."""
 

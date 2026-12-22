@@ -9,7 +9,6 @@ delta on the immutable PR checkout, without credentials or arbitrary commands.
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from tools import ai_context, ci_scope_gate

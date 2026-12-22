@@ -8,11 +8,14 @@ The baseline contract comes from the PR base, never from this PR's own plan.
 """
 
 import argparse
+import io
 import json
 from pathlib import Path
 import re
 import subprocess
-from typing import Any
+import tarfile
+import tempfile
+from typing import Any, Iterable, Mapping
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DOMAINS = ("ci", "craft", "quests", "guides", "ui", "startup", "identity", "data", "organizer")
@@ -30,6 +33,38 @@ BASELINE_GROUPS = {
     "data": ("PERSISTENCE", "GOLDEN_FLOWS"),
     # Native hooks, character identity, Qt lifecycle all remain mandatory.
     "organizer": ("ASYNC_LIFECYCLE", "IDENTITY", "GOLDEN_FLOWS"),
+}
+
+# Unified ownership (one reviewed line per `.ai/scopes` scope). A tracked path
+# with no explicit rule below inherits the CI domains of its primary AI scope,
+# read at both the base and the candidate SHA and united: a PR can add test
+# domains by moving a file, never drop them. A scope missing here, and any
+# path without a scope, stays unknown and blocks (fail closed).
+SCOPE_DOMAINS: dict[str, frozenset[str]] = {
+    "cartography": frozenset({"ui", "data", "startup"}),
+    "character": frozenset({"identity", "ui"}),
+    "craft": frozenset({"craft", "data", "ui"}),
+    "distribution_launcher": frozenset({"ci", "startup", "data"}),
+    "dofus_data": frozenset({"data", "craft", "quests", "guides"}),
+    "encyclopedia_achievements": frozenset({"guides", "quests", "ui"}),
+    "encyclopedia_bestiary": frozenset({"data", "ui"}),
+    "encyclopedia_guide": frozenset({"guides", "data", "ui"}),
+    "encyclopedia_quests": frozenset({"quests", "ui"}),
+    "encyclopedia_shell": frozenset({"quests", "guides", "ui"}),
+    "equipment": frozenset({"ui"}),
+    "home": frozenset({"startup", "ui"}),
+    "input_hotkeys": frozenset({"identity", "organizer", "startup", "ui"}),
+    "macro_runtime": frozenset({"identity", "organizer", "ui"}),
+    "network_capture": frozenset({"identity", "organizer", "startup", "data", "ui"}),
+    "organizer": frozenset({"organizer", "identity", "ui"}),
+    "persistence_identity": frozenset({"identity", "data"}),
+    "quality_ci": frozenset({"ci"}),
+    "shared_ui": frozenset({"ui"}),
+    "startup_lifecycle": frozenset({"startup", "ui"}),
+    "travel": frozenset({"organizer", "ui"}),
+    "windows_qt_runtime": frozenset({"startup", "ui"}),
+    "world_scan": frozenset({"data", "ui"}),
+    "zaap": frozenset({"organizer", "data", "ui"}),
 }
 
 # Explicitly reviewed AI entrypoints and certification policy documentation
@@ -584,6 +619,13 @@ def owners_for(path: str) -> frozenset[str]:
         # Source-only V4-06 developer entry: opens real AtlasWindow pages in an
         # isolated profile. Not packaged; other app/* modules stay unknown.
         return frozenset({"startup", "ui"})
+    if path == "app/background_work.py":
+        # Preload worker priority shared by AtlasWindow startup/Craft/Quest
+        # preloads, the preload popup and the Encyclopedia prewarm (V4-09).
+        return frozenset({"startup", "ui", "craft", "quests", "guides"})
+    if path == "tests/test_shell_reliability.py":
+        # Shell preload/navigation reliability over real AtlasWindow methods.
+        return frozenset({"startup", "ui", "craft"})
     if path in {"tools/startup_trace_report.py", "tools/analyze_startup.py"}:
         return frozenset({"ci", "startup"})
     if path in {"scripts/windows/quest_assets.py", "tests/test_distribution_quest_assets.py"}:
@@ -986,8 +1028,33 @@ def _normal_path(path: str) -> bool:
             and "\\" not in path and ".." not in path.split("/"))
 
 
+def scope_owners_at(sha: str, paths: Iterable[str]) -> dict[str, str]:
+    """Primary `.ai` scope of each path, read from that exact commit's tree."""
+    if not SHA.fullmatch(sha):
+        raise ValueError("Exact SHA required")
+    archive = subprocess.run(["git", "archive", sha, ".ai"], capture_output=True,
+                             check=True, timeout=45).stdout
+    from tools import agent
+
+    with tempfile.TemporaryDirectory(prefix="atlas-scopes-") as directory:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+            bundle.extractall(directory, filter="data")
+        details = agent.ownership_payload(Path(directory), list(paths))["paths"]
+    return {path: str(detail["primary_scope"]) for path, detail in details.items()
+            if detail.get("status") == "OWNED" and detail.get("primary_scope")}
+
+
+def scope_domains(path: str, scope_owners: Iterable[Mapping[str, str]]) -> frozenset[str]:
+    """Union of the reviewed domains of every recorded scope owner of `path`."""
+    owners: set[str] = set()
+    for mapping in scope_owners:
+        owners |= SCOPE_DOMAINS.get(mapping.get(path, ""), frozenset())
+    return frozenset(owners)
+
+
 def plan_domains(*, base_sha: str, candidate_sha: str, paths: list[str],
-                 deleted: list[str] | tuple[str, ...] = ()) -> dict[str, Any]:
+                 deleted: list[str] | tuple[str, ...] = (),
+                 scope_owners: Iterable[Mapping[str, str]] = ()) -> dict[str, Any]:
     if not SHA.fullmatch(base_sha) or not SHA.fullmatch(candidate_sha):
         raise ValueError("Exact base/head SHAs required")
     if (not isinstance(paths, list) or not paths or len(paths) != len(set(paths))
@@ -998,8 +1065,14 @@ def plan_domains(*, base_sha: str, candidate_sha: str, paths: list[str],
         raise ValueError("Deleted paths must be an exact diff subset")
     domain_paths = {d: [] for d in DOMAINS}
     unknown = []
+    scope_owners = tuple(scope_owners)
+    scope_routed = []
     for path in paths:
         owners = owners_for(path)
+        if not owners:
+            owners = scope_domains(path, scope_owners)
+            if owners:
+                scope_routed.append(path)
         for d in owners:
             domain_paths[d].append(path)
         if not owners and path not in INFRA_PATHS and not (
@@ -1023,6 +1096,7 @@ def plan_domains(*, base_sha: str, candidate_sha: str, paths: list[str],
         "status": "BLOCKED" if problems else "READY_TO_EXECUTE",
         "domains": groups, "domain_paths": domain_paths,
         "unknown_paths": sorted(unknown), "deleted_paths": sorted(set(deleted)),
+        "scope_routed_paths": sorted(scope_routed),
         "reasons": problems, "tests_executed": False,
         "phase_certified": False, "merge_authorized": False,
         "full_suite_executed": False,
@@ -1227,8 +1301,9 @@ def main() -> int:
     if head != args.candidate_sha:
         raise SystemExit("Candidate SHA does not match exact checkout")
     paths, deleted = exact_git_diff(args.base_sha, head)
+    owners = tuple(scope_owners_at(sha, paths) for sha in (args.base_sha, head))
     outcome = plan_domains(base_sha=args.base_sha, candidate_sha=head,
-                           paths=paths, deleted=deleted)
+                           paths=paths, deleted=deleted, scope_owners=owners)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(outcome, indent=2, ensure_ascii=False) + "\n",
                            encoding="utf-8")

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from subprocess import CalledProcessError
 
 from tools.ci_domain_certification import (
-    plan_domains, owners_for, exact_git_diff,
+    plan_domains, owners_for, exact_git_diff, DOMAINS, SCOPE_DOMAINS, scope_owners_at,
 )
 
 B = "a" * 40
@@ -46,6 +46,46 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(plan["unknown_paths"], [])
         self.assertIn("REMOVAL_OR_RENAME_REQUIRES_REVIEW", plan["reasons"])
 
+    def test_unowned_path_inherits_its_scope_domains_united_over_base_and_head(self):
+        path = "app/core/unreviewed_scope_member.py"
+        self.assertEqual(owners_for(path), frozenset())
+        self.assertEqual(self.route([path])["status"], "BLOCKED")
+        plan = plan_domains(base_sha=B, candidate_sha=H, paths=[path],
+                            scope_owners=({path: "craft"}, {path: "equipment"}))
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), SCOPE_DOMAINS["craft"] | {"ui"})
+        self.assertEqual(plan["scope_routed_paths"], [path])
+        # A scope without a reviewed domain line, or no scope, stays unknown.
+        for owners in (({path: "new_unreviewed_scope"},), ({},)):
+            blocked = plan_domains(base_sha=B, candidate_sha=H, paths=[path], scope_owners=owners)
+            self.assertEqual(blocked["unknown_paths"], [path])
+
+    def test_explicit_owner_rules_win_over_scope_routing(self):
+        path = "tools/atlas_mutation.py"
+        plan = plan_domains(base_sha=B, candidate_sha=H, paths=[path],
+                            scope_owners=({path: "equipment"},))
+        self.assertEqual(plan["domains"], ["ci"])
+        self.assertEqual(plan["scope_routed_paths"], [])
+
+    def test_every_reviewed_scope_line_names_a_real_scope_and_known_domains(self):
+        from pathlib import Path
+        scopes = {p.stem for p in (Path(__file__).resolve().parents[1] / ".ai" / "scopes").glob("*.yaml")}
+        self.assertLessEqual(set(SCOPE_DOMAINS), scopes)
+        for scope, domains in SCOPE_DOMAINS.items():
+            with self.subTest(scope=scope):
+                self.assertTrue(domains)
+                self.assertLessEqual(domains, set(DOMAINS))
+
+    def test_scope_owners_are_read_from_the_exact_commit_tree(self):
+        import subprocess
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+        owners = scope_owners_at(head, ["tools/agent.py", "no/such/unscoped_file.py"])
+        self.assertEqual(owners.get("tools/agent.py"), "quality_ci")
+        self.assertNotIn("no/such/unscoped_file.py", owners)
+        with self.assertRaises(ValueError):
+            scope_owners_at("HEAD", ["tools/agent.py"])
+
     def test_runtime_regression_contracts_keep_all_reviewed_consumers(self):
         domains = {"organizer", "guides", "identity", "data", "ui", "startup"}
         path = "tests/test_runtime_regression_contracts.py"
@@ -65,6 +105,17 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(set(plan["domains"]), {"startup", "ui"})
         self.assertEqual(plan["unknown_paths"], [])
         for unknown in ("app/dev_runtime_future.py", "tests/test_dev_runtime_future.py"):
+            self.assertEqual(owners_for(unknown), frozenset())
+            self.assertEqual(self.route([unknown])["status"], "BLOCKED")
+
+    def test_preload_priority_and_shell_reliability_have_exact_owners(self):
+        self.assertEqual(owners_for("app/background_work.py"),
+                         frozenset({"startup", "ui", "craft", "quests", "guides"}))
+        self.assertEqual(owners_for("tests/test_shell_reliability.py"),
+                         frozenset({"startup", "ui", "craft"}))
+        plan = self.route(["app/background_work.py", "tests/test_shell_reliability.py"])
+        self.assertEqual(plan["unknown_paths"], [])
+        for unknown in ("app/background_work_future.py", "tests/test_shell_reliability_future.py"):
             self.assertEqual(owners_for(unknown), frozenset())
             self.assertEqual(self.route([unknown])["status"], "BLOCKED")
 

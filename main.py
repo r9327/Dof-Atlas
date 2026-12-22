@@ -5,7 +5,6 @@ import gc
 import os
 import sys
 from collections import deque
-from contextlib import nullcontext
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Lock, Thread
@@ -17,7 +16,6 @@ from PySide6.QtCore import QSignalBlocker, QDate, QDateTime, QObject, QEvent, QP
 from PySide6.QtGui import QCloseEvent, QColor, QCursor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QCalendarWidget,
     QCheckBox,
     QDialog,
     QFrame,
@@ -33,9 +31,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.background_work import background_io_priority
+from app.background_work import PreloadUserTaskSet, background_io_priority
 from app.core.character_identity import is_character_key
-from app.core.numbers import format_grouped_int
 from app.constants import (
     APP_NAME,
     CLIENT_INDEX_JSON,
@@ -71,8 +68,8 @@ from app.services.character_data_service import CharacterDataService
 from app.services.character_order_service import CharacterOrderService
 from app.storage import default_profiles, item_id, normalize_key, profile_bool, read_json, write_json
 from app.ui.components import (
-    AtlasBreadcrumb, AtlasButton, AtlasComboBox, AtlasDialog, AtlasPageTitle,
-    AtlasStatusBadge, AtlasUnavailablePage, apply_unity_calendar_weekdays, atlas_application_icon,
+    AtlasButton, AtlasComboBox, AtlasDialog, AtlasPageTitle,
+    AtlasUnavailablePage, atlas_application_icon,
     refresh_unity_widget_style, fill_unity_navigation_menu,
 )
 from app.ui.preload_popup import PreloadProgressPopup
@@ -80,7 +77,7 @@ from app.ui.splash_image import clear_connected_dark_background
 from app.ui.theme import atlas_stylesheet
 from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX, UNITY_SIZES_PX, unity_painted_ui_color
 from app.ui.unity_skin import (
-    UnityBackdrop, apply_unity_panel_shadow, unity_enabled,
+    UnityBackdrop, unity_enabled,
     register_unity_fonts, sprite_icon_path, unity_settings_icon,
 )
 from app.windows.unity_windows import enable_dpi_awareness
@@ -89,6 +86,16 @@ from app.windows.single_instance import SingleInstanceGuard
 SPLASH_MIN_VISIBLE_SECONDS = 0.25
 STARTUP_PRELOAD_DELAY_MS = 500
 STARTUP_PRELOAD_TIMEOUT_SECONDS = 90.0
+# Page whose visible demand makes a preload user-requested (V4-09): leaving it
+# returns the load to background priority instead of blocking hotkeys/runtime.
+# Outils sub-navigation, in menu order: a real page or a placeholder message.
+TOOLS_TAB_PAGES = {"Crafts": "Craft", "Map monde": "Scan Monde"}
+TOOLS_TAB_PLACEHOLDERS = {
+    "Chasse au trésor": "Le module Chasse au trésor sera intégré ici.",
+    "Ocre": "Le module Ocre sera intégré ici.",
+}
+TOOLS_TABS = (*TOOLS_TAB_PAGES, *TOOLS_TAB_PLACEHOLDERS)
+PRELOAD_USER_PAGES = {"craft": "Craft", "quests": "Quetes", "encyclopedia": "Quetes"}
 EQUIPMENT_PRELOAD_DELAY_MS = 0
 POST_RENDER_TRAY_DELAY_MS = 75
 POST_RENDER_RUNTIME_DELAY_MS = 150
@@ -568,6 +575,30 @@ def keep_splash_visible(app: QApplication, started_at: float) -> None:
         sleep(0.03)
 
 
+def release_abandoned_preload_priority(shell: Any, visible: str) -> None:
+    """Drop user priority for a preload whose page the user has left (V4-09).
+
+    Otherwise an abandoned Craft/Quests load keeps foreground priority and
+    ``start_runtime`` (hotkeys, macros) waits for it although nobody does.
+    Module-level so lightweight shell substitutes keep working.
+    """
+
+    tasks = getattr(shell, "preload_user_tasks", None)
+    lock = getattr(shell, "preload_state_lock", None)
+    if not isinstance(tasks, set) or not tasks or lock is None:
+        return
+    keep = {visible, str(getattr(shell, "pending_page_name", "") or ""), None}
+    with lock:
+        abandoned = [task for task in tuple(tasks) if PRELOAD_USER_PAGES.get(task) not in keep]
+        for task in abandoned:
+            tasks.discard(task)
+    retry_priority = getattr(shell, "preload_retry_priority", None)
+    if isinstance(retry_priority, dict):
+        for task in abandoned:
+            if task in retry_priority:
+                retry_priority[task] = False
+
+
 def run_startup_preload(app: QApplication, splash: QSplashScreen | None = None) -> dict[str, Any]:
     def update_status(label: str) -> None:
         if splash is None:
@@ -903,6 +934,7 @@ class AtlasWindow(QMainWindow):
         # not by rebuilding an invisible Qt tab for every completed quest.
         self._pending_network_progress_character = ""
         self._almanax_service = None  # Lazy, after Home is visible.
+        self.almanax_page = None  # Built by its lazy page factory.
         # One lightweight wake-up at the next local midnight; no polling
         # and no Almanax HTTP request during startup/preload.
         self._almanax_rollover_timer = QTimer(self)
@@ -1112,8 +1144,7 @@ class AtlasWindow(QMainWindow):
 
         tools_menu = fill_unity_navigation_menu(
             QMenu(nav),
-            (("Crafts", "Crafts"), ("Map monde", "Map monde"),
-             ("Chasse au trésor", "Chasse au trésor"), ("Ocre", "Ocre")),
+            tuple((label, label) for label in TOOLS_TABS),
             self.open_tools_tab,
         )
 
@@ -1884,44 +1915,15 @@ class AtlasWindow(QMainWindow):
             self.module_subnav.setVisible(False)
 
     def open_tools_tab(self, label: str) -> None:
-        labels = (
-            "Crafts",
-            "Map monde",
-            "Chasse au trésor",
-            "Ocre",
-        )
-
-        self.configure_module_subnav(
-            "Outils",
-            labels,
-            label,
-            self.open_tools_tab,
-        )
-
-        if label == "Crafts":
-            self.page_nav_group["Craft"] = "Outils"
-            self.show_page("Craft")
+        self.configure_module_subnav("Outils", TOOLS_TABS, label, self.open_tools_tab)
+        page = TOOLS_TAB_PAGES.get(label)
+        if page is not None:
+            self.page_nav_group[page] = "Outils"
+            self.show_page(page)
             return
-
-        if label == "Map monde":
-            self.page_nav_group["Scan Monde"] = "Outils"
-            self.show_page("Scan Monde")
-            return
-
-        if label == "Chasse au trésor":
-            self.show_placeholder(
-                "Chasse au trésor",
-                "Le module Chasse au trésor sera intégré ici.",
-                "Outils",
-            )
-            return
-
-        if label == "Ocre":
-            self.show_placeholder(
-                "Ocre",
-                "Le module Ocre sera intégré ici.",
-                "Outils",
-            )
+        message = TOOLS_TAB_PLACEHOLDERS.get(label)
+        if message is not None:
+            self.show_placeholder(label, message, "Outils")
 
     def open_stuffs_tab(self, label: str) -> None:
         labels = (
@@ -1995,165 +1997,39 @@ class AtlasWindow(QMainWindow):
             return
         if day_key == QDate.currentDate().toString("yyyy-MM-dd"):
             self.home_page.set_almanax_day(day, cached=cached)
-        calendar = getattr(self, "almanax_calendar", None)
-        if calendar is None or calendar.selectedDate().toString("yyyy-MM-dd") != day_key:
-            return
-        offering = str(getattr(day, "offering", "") or "")
-        quantity = int(getattr(day, "quantity", 0) or 0)
-        bonus = str(getattr(day, "bonus", "") or "")
-        category = str(getattr(day, "bonus_type", "") or "")
-        reward = int(getattr(day, "reward_kamas", 0) or 0)
-        rows = [
-            f"Offrande : {format_grouped_int(quantity)} × {offering}" if offering
-            else "Offrande non renseignée par la source",
-            f"Bonus : {bonus}" if bonus else "Bonus non renseigné par la source",
-        ]
-        if category:
-            rows.append(f"Catégorie : {category}")
-        if reward > 0:
-            rows.append(f"Récompense : {format_grouped_int(reward)} kamas")
-        self.almanax_day_detail.setText("\n".join(rows))
-        self.almanax_status_badge.setText(
-            "Dofusdude · cache local" if cached else "Dofusdude · Dofus 3"
-        )
-        self.almanax_status_badge.set_state("info" if cached else "active")
+        page = getattr(self, "almanax_page", None)
+        if page is not None:
+            page.show_day(day_key, day, cached)
 
     def _on_almanax_item_icon_available(self, day_key: str, icon: QPixmap) -> None:
         if self.quit_requested:
             return
         if day_key == QDate.currentDate().toString("yyyy-MM-dd"):
             self.home_page.set_almanax_item_icon(day_key, icon)
-        calendar = getattr(self, "almanax_calendar", None)
-        if calendar is None or calendar.selectedDate().toString("yyyy-MM-dd") != day_key:
-            return
-        self.almanax_offering_icon.setPixmap(
-            icon.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        )
-        self.almanax_offering_icon.show()
+        page = getattr(self, "almanax_page", None)
+        if page is not None:
+            page.show_item_icon(day_key, icon)
 
     def _on_almanax_day_unavailable(self, day_key: str, _reason: str) -> None:
         if self.quit_requested:
             return
         if day_key == QDate.currentDate().toString("yyyy-MM-dd"):
             self.home_page.set_almanax_unavailable(day_key)
-        calendar = getattr(self, "almanax_calendar", None)
-        if calendar is None or calendar.selectedDate().toString("yyyy-MM-dd") != day_key:
-            return
-        self.almanax_status_badge.setText("Données indisponibles")
-        self.almanax_status_badge.set_state("blocked")
-        self.almanax_day_detail.setText(
-            "Aucune offrande ni bonus sourcé pour cette date. "
-            "Vérifiez la connexion ou réessayez."
-        )
-        self.almanax_offering_icon.clear()
-        self.almanax_offering_icon.hide()
+        page = getattr(self, "almanax_page", None)
+        if page is not None:
+            page.show_unavailable(day_key)
 
     def create_almanax_page(self) -> QWidget:
-        """Browse sourced Almanax offerings, including future calendar dates."""
-        page = QWidget()
-        page.setObjectName("AlmanaxPage")
-        page.setProperty("atlasUnityPage", True)
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(24, 16, 24, 24)
-        layout.setSpacing(12)
-        breadcrumb = AtlasBreadcrumb(compact=True)
-        breadcrumb_home = AtlasButton("Accueil", variant="guide_breadcrumb")
-        breadcrumb_home.clicked.connect(lambda: self.show_page("Home"))
-        breadcrumb.row.addWidget(breadcrumb_home)
-        breadcrumb.add_separator()
-        breadcrumb.add_current("Almanax")
-        apply_unity_panel_shadow(breadcrumb)
-        layout.addWidget(breadcrumb)
-        layout.addWidget(AtlasPageTitle("Almanax"))
-        self.almanax_status_badge = AtlasStatusBadge(
-            "Chargement des données…", state="neutral",
+        """Build the standalone Almanax page wired to the shell's lazy service."""
+        from app.pages.almanax_page import AlmanaxPage
+
+        page = AlmanaxPage(
+            request_day=self._request_almanax_day,
+            go_home=lambda: self.show_page("Home"),
         )
-        layout.addWidget(self.almanax_status_badge, 0, Qt.AlignLeft)
-        self.almanax_calendar = QCalendarWidget(page)
-        calendar = self.almanax_calendar
-        calendar.setObjectName("AlmanaxCalendar")
-        calendar.setFirstDayOfWeek(Qt.Monday)
-        apply_unity_calendar_weekdays(calendar)
-        calendar.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
-        calendar.setGridVisible(True)
-        calendar.setSelectedDate(QDate.currentDate())
-        calendar.setMaximumWidth(680)
-        apply_unity_panel_shadow(calendar)
-        layout.addWidget(calendar, 0, Qt.AlignHCenter)
-
-        day_nav = QHBoxLayout()
-        day_nav.setContentsMargins(0, 0, 0, 0)
-        day_nav.addStretch()
-        previous_day = AtlasButton("‹ Jour précédent", variant="secondary")
-        previous_day.setObjectName("AlmanaxPreviousDayButton")
-        previous_day.clicked.connect(
-            lambda: calendar.setSelectedDate(calendar.selectedDate().addDays(-1))
-        )
-        day_nav.addWidget(previous_day)
-        today_button = AtlasButton("Aujourd’hui", variant="secondary")
-        today_button.setObjectName("AlmanaxTodayButton")
-        today_button.clicked.connect(
-            lambda: calendar.setSelectedDate(QDate.currentDate())
-        )
-        day_nav.addWidget(today_button)
-        next_day = AtlasButton("Jour suivant ›", variant="secondary")
-        next_day.setObjectName("AlmanaxNextDayButton")
-        next_day.clicked.connect(
-            lambda: calendar.setSelectedDate(calendar.selectedDate().addDays(1))
-        )
-        day_nav.addWidget(next_day)
-        day_nav.addStretch()
-        layout.addLayout(day_nav)
-
-        self.almanax_selected_date_label = QLabel(page)
-        self.almanax_selected_date_label.setObjectName("AlmanaxSelectedDate")
-        self.almanax_selected_date_label.setAlignment(Qt.AlignCenter)
-        layout.addWidget(self.almanax_selected_date_label)
-        self.almanax_offering_icon = QLabel(page)
-        self.almanax_offering_icon.setObjectName("AlmanaxOfferingIcon")
-        self.almanax_offering_icon.setFixedSize(64, 64)
-        self.almanax_offering_icon.setAlignment(Qt.AlignCenter)
-        self.almanax_offering_icon.hide()
-        layout.addWidget(self.almanax_offering_icon, 0, Qt.AlignHCenter)
-        self.almanax_day_detail = QLabel("Chargement de l'offrande et du bonus…", page)
-        self.almanax_day_detail.setObjectName("AlmanaxDayDetails")
-        self.almanax_day_detail.setWordWrap(True)
-        self.almanax_day_detail.setAlignment(Qt.AlignCenter)
-        self.almanax_day_detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(self.almanax_day_detail)
-
-        source = QLabel("Source : Dofusdude · Dofus 3 · données communautaires", page)
-        source.setObjectName("MutedLabel")
-        source.setAlignment(Qt.AlignCenter)
-        layout.addWidget(source)
-
-        refresh_button = AtlasButton("Actualiser", variant="secondary")
-        refresh_button.setObjectName("AlmanaxRefreshButton")
-        refresh_button.clicked.connect(
-            lambda: self._request_almanax_day(
-                calendar.selectedDate().toString("yyyy-MM-dd"), refresh=True,
-            )
-        )
-        layout.addWidget(refresh_button, 0, Qt.AlignHCenter)
-
-        def update_date() -> None:
-            self.almanax_selected_date_label.setText(
-                calendar.selectedDate().toString("dddd d MMMM yyyy")
-            )
-            self.almanax_status_badge.setText("Chargement des données…")
-            self.almanax_status_badge.set_state("neutral")
-            self.almanax_day_detail.setText(
-                "Recherche des données pour le jour sélectionné…"
-            )
-            self.almanax_offering_icon.clear()
-            self.almanax_offering_icon.hide()
-            self._request_almanax_day(
-                calendar.selectedDate().toString("yyyy-MM-dd")
-            )
-
-        calendar.selectionChanged.connect(update_date)
-        update_date()
-        layout.addStretch(1)
+        # Register before the first request: a cached day replies synchronously.
+        self.almanax_page = page
+        page.load_selected_day()
         return page
 
     def create_settings_page(self) -> QWidget:
@@ -2241,6 +2117,7 @@ class AtlasWindow(QMainWindow):
         if index is None:
             return
         self.stack.setCurrentIndex(index)
+        release_abandoned_preload_priority(self, name)
         group = self.page_nav_group.get(name, "")
         self.refresh_nav_selection(group)
         if name == "Home":
@@ -2478,21 +2355,10 @@ class AtlasWindow(QMainWindow):
         )
 
     def create_craft_page(self) -> QWidget:
+        from app.craft_preload import craft_preload_ready
+
         preload = self.preload_results.get("craft")
-        ready = (
-            isinstance(preload, dict)
-            and isinstance(preload.get("items"), list)
-            and not preload.get("errors")
-            and not preload.get("_skipped_reason")
-            and preload.get("_prepared") is not False
-            and (
-                bool(preload.get("items"))
-                or (
-                    preload.get("_lazy_items") is True
-                    and preload.get("_prepared") is True
-                )
-            )
-        )
+        ready = craft_preload_ready(preload)
         if ready:
             self.preload_results.pop("craft", None)
         else:
@@ -2743,7 +2609,16 @@ class AtlasWindow(QMainWindow):
         self.refresh_preload_popup()
 
         def worker() -> None:
-            priority = nullcontext() if user_requested else background_io_priority()
+            # User starts keep normal priority but register their worker, so
+            # leaving the page can demote it (see switch_to_page). With the
+            # priority bridge the live foreground mark decides at registration,
+            # so a page left before the worker starts no longer forces it.
+            bridged = isinstance(self.preload_user_tasks, PreloadUserTaskSet)
+            priority = (
+                background_io_priority(foreground=not bridged)
+                if user_requested
+                else background_io_priority()
+            )
             try:
                 with priority:
                     payload = builder()

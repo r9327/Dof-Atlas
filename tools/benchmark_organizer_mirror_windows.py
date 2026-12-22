@@ -12,7 +12,6 @@ import ctypes
 import json
 import logging
 import math
-import os
 from pathlib import Path
 import subprocess
 import sys
