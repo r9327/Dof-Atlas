@@ -99,6 +99,7 @@ working_set:
   - tests/test_guide_library_home.py
   - tests/test_guide_preparation_model.py
   - tests/test_guide_preparation_model_qt.py
+  - tests/test_guide_continuous_navigation.py
   - tests/test_guide_progress_persistence.py
   - tests/test_guide_source_preparation_rows.py
   - tests/test_guide_source_reading_pages.py

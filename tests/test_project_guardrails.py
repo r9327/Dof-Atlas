@@ -173,7 +173,12 @@ class ProjectGuardrailsTests(unittest.TestCase):
             self.assertIn("coordinator_for", source, relative)
             self.assertIn("_ensure_fresh", source, relative)
             self.assertIn("CoordinatedProgressReader", source, relative)
-            self.assertIn("_accept_snapshot_locked(changed=True)", source, relative)
+            # V4-20: one commit owner. Services hand their writer to the shared
+            # commit step; only the coordinator publishes a new generation.
+            self.assertIn("_commit_progress_locked(", source, relative)
+            self.assertNotIn("_accept_snapshot_locked(changed=True)", source, relative)
+            self.assertNotIn("_persist_progress_snapshot_locked(", source, relative)
+        self.assertEqual(coordinator.count("_accept_snapshot_locked(changed=True)"), 1)
 
     def test_ui_does_not_use_legacy_quest_progress_helpers(self) -> None:
         forbidden = ("quest_done", "quest_item_done", "set_quest_done", "set_quest_item_done")
