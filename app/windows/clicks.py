@@ -83,6 +83,16 @@ def set_cursor_pos(screen_x: int, screen_y: int) -> None:
         # position. A SendInput click at that OTHER position is unsafe.
         actual = current_cursor_pos()
         if actual != (x, y):
+            import time
+            t0 = time.perf_counter(); seen = [(0.0, actual)]
+            while time.perf_counter() - t0 < 0.05:
+                now = current_cursor_pos()
+                if now != seen[-1][1]:
+                    seen.append((round((time.perf_counter() - t0) * 1000, 3), now))
+            clip = ctypes.wintypes.RECT(); ctypes.windll.user32.GetClipCursor(ctypes.byref(clip))
+            again = ctypes.windll.user32.SetCursorPos(x, y)
+            print("PROBE", (x, y), "trace_ms", seen, "clip", (clip.left, clip.top, clip.right, clip.bottom),
+                  "reset", again, current_cursor_pos(), flush=True)
             raise OSError(
                 f"Windows cursor confined or moved: wanted=({x},{y}) "
                 f"actual={actual}"
