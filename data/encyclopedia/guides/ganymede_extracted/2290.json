@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_guide/v1",
+  "source": {
+    "name": "Ganymède",
+    "guide_id": 2290,
+    "source_url": "https://ganymede-app.com/guides/2290",
+    "source_updated_at": "2026-10-19T09:12:50.000000Z",
+    "retrieved_on": "2026-12-21",
+    "editorial_text_stored": false
+  },
+  "coverage": {
+    "index_listed_steps": 2,
+    "source_steps": 2,
+    "extracted_steps": 2,
+    "missing_steps": [],
+    "source_order_gaps": [],
+    "index_delta": 0,
+    "steps_without_action": 0,
+    "actions": 2,
+    "checklist_actions": 0,
+    "actions_by_type": {
+      "mention": 1,
+      "move": 1
+    },
+    "refs_by_kind": {
+      "item": 1
+    },
+    "item_or_monster_refs_without_quantity": 1,
+    "quest_context_by_resolution": {},
+    "actions_without_id": 1,
+    "actions_without_id_by_type": {
+      "move": 1
+    },
+    "npc_ids_absent": 0,
+    "unreadable_refs": 0,
+    "fingerprint": "sha256:7b6af47cd0efa96cf39b16cb97efce161d5e27be16b6e6d0e2f18841a884840f"
+  },
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2290_s0001","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[39,-82],"refs":[],"coords":[[40,-84]]}]},
+    {"step":2,"stable_id":"ganymede_2290_s0002","position":{"world":"Douze","x":40,"y":-84},"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":29134,"quantity":null}],"coords":[]}]}
+  ]
+}
