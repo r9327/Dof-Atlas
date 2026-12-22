@@ -194,16 +194,38 @@ def summary(findings: Findings) -> dict[str, int]:
             for tool, rules in sorted(findings.items())}
 
 
-def load_baseline(path: Path = BASELINE) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+def loosened(base: dict[str, Any], head: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rules a baseline allows more of than its base; a changed analyser is re-measured.
+
+    A renamed file may carry its per-file allowance along, never add to the total.
+    """
+    tools = [tool for tool in base["findings"]
+             if base["versions"].get(tool) == head["versions"].get(tool)]
+    rows = compare(base["findings"], head["findings"], tools)["regressions"]
+    return [row for row in rows if row["current"] > row["baseline"]
+            or any(item["baseline"] for item in row["grown_files"])]
+
+
+def baseline_at(ref: str, root: Path) -> dict[str, Any]:
+    shown = _run(["git", "show", f"{ref}:tools/static_debt_baseline.json"], root)
+    if shown.returncode != 0:
+        raise ValueError(f"no static-debt baseline at {ref}: {shown.stderr.strip()}")
+    return _parse_baseline(shown.stdout)
+
+
+def _parse_baseline(text: str) -> dict[str, Any]:
+    payload = json.loads(text)
     if payload.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("unsupported static-debt baseline schema")
     return payload
 
 
+def load_baseline(path: Path = BASELINE) -> dict[str, Any]:
+    return _parse_baseline(path.read_text(encoding="utf-8"))
+
+
 def dump_baseline(findings: Findings, path: Path = BASELINE) -> None:
-    payload = {"schema_version": SCHEMA_VERSION, "versions": VERSIONS,
-               "totals": summary(findings), "findings": findings}
+    payload = {"schema_version": SCHEMA_VERSION, "versions": VERSIONS, "findings": findings}
     path.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
@@ -217,6 +239,8 @@ def _text_report(report: dict[str, Any]) -> str:
                      for item in row["grown_files"])
         if row.get("help"):
             lines.append(f"    why: {row['help']}")
+    for row in report.get("loosened_baseline", []):
+        lines.append(f"BASELINE RAISED {row['tool']} {row['rule']}: {row['baseline']} -> {row['current']}")
     for row in report.get("improvements", []):
         lines.append(f"improved {row['tool']} {row['rule']}: {row['baseline']} -> {row['current']}")
     if report.get("tightened"):
@@ -233,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="Comma-separated subset of ruff,vulture,pyright,atlas.")
     parser.add_argument("--pyright", type=Path, default=PYRIGHT, help="Pinned pyright executable.")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    parser.add_argument("--base-ref", help="Also refuse a baseline more permissive than the one at this Git ref.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--tighten", action="store_true",
                       help="Lower the baseline to the current debt (never raises it).")
@@ -253,6 +278,14 @@ def main(argv: list[str] | None = None) -> int:
         report: dict[str, Any] = {"schema_version": SCHEMA_VERSION, "status": "ERROR", "errors": errors}
         print(json.dumps(report, indent=2) if args.json else "\n".join(["Static debt: ERROR", *errors]))
         return 2
+    raised: list[dict[str, Any]] = []
+    if args.base_ref:
+        try:
+            raised = loosened(baseline_at(args.base_ref, ROOT), load_baseline(BASELINE))
+        except (OSError, KeyError, ValueError) as exc:
+            report = {"schema_version": SCHEMA_VERSION, "status": "ERROR", "errors": [str(exc)]}
+            print(json.dumps(report, indent=2) if args.json else f"Static debt: ERROR\n{exc}")
+            return 2
     current = {tool: collect(tool, ROOT, args.pyright) for tool in tools}
     if args.write_baseline:
         dump_baseline({**stored_findings, **current}, BASELINE)
@@ -263,6 +296,9 @@ def main(argv: list[str] | None = None) -> int:
     report = {"schema_version": SCHEMA_VERSION, **compare(baseline, current, tools),
               "totals": summary(current),
               "baseline_totals": {tool: total for tool, total in summary(baseline).items() if tool in tools}}
+    if raised:
+        report["status"] = "FAIL"
+        report["loosened_baseline"] = raised
     if args.tighten and report["status"] == "PASS":
         dump_baseline(tighten(baseline, current, tools), BASELINE)
         report["tightened"] = True

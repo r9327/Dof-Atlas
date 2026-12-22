@@ -1,11 +1,10 @@
-from __future__ import annotations
-
 """Exact-SHA, fail-closed owner/domain routing for modular PR certification.
 
 This planner is NOT a FULL/Phase/release certificate. Unknown ownership must
 block an automatic scoped certificate; it must never silently omit tests.
 The baseline contract comes from the PR base, never from this PR's own plan.
 """
+from __future__ import annotations
 
 import argparse
 import io
@@ -16,6 +15,13 @@ import subprocess
 import tarfile
 import tempfile
 from typing import Any, Iterable, Mapping
+
+from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
+from tools.atlas_doctor_lib.ci_test_selection import (
+    changed_test_paths as _changed_domain_test_paths, domain_test_modules as _module_sources,
+    select_test_modules,
+)
+from tools.atlas_doctor_lib.impact_tests import tests_views
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DOMAINS = ("ci", "craft", "quests", "guides", "ui", "startup", "identity", "data", "organizer")
@@ -1128,61 +1134,8 @@ def exact_git_diff(base_sha: str, candidate_sha: str) -> tuple[list[str], list[s
     return changed, deleted
 
 
-
-def _module_sources(root: Path, domain: str) -> list[str]:
-    """Existing exact test modules only; never infer a PASS from an absent file."""
-    tests = root / "tests"
-    if domain == "ci":
-        from tools.atlas_doctor_lib.ci_tooling_scope import TESTS
-        prefixes = [f"test_{name}.py" for name in TESTS]
-        prefixes += ["test_ci_domain_certification.py"]
-        missing = [p for p in prefixes if not (tests / p).is_file()]
-        if missing:
-            raise ValueError("Missing mandatory CI test modules: " + ", ".join(missing))
-        return ["tests." + p[:-3] for p in prefixes]
-    if domain == "craft":
-        patterns = ("test_craft*.py", "test_phase8_memory*.py",
-                    "test_memory*.py", "test_phase8_preload*.py")
-    elif domain == "quests":
-        patterns = ("test_quest*.py", "test_encyclopedia_provider*.py",
-                    "test_encyclopedia_on_demand*.py")
-    elif domain == "guides":
-        patterns = ("test_guide*.py", "test_progress*.py",
-                    "test_achievement*.py")
-    elif domain == "ui":
-        patterns = ("test_doctor_ui_qt.py", "test_pyside*.py",
-                    "test_qt*.py", "test_quest_visuals*.py")
-    elif domain == "startup":
-        patterns = ("test_startup*.py", "test_main_startup*.py",
-                    "test_launcher*.py", "test_lazy*.py")
-    elif domain == "identity":
-        patterns = ("test_character*.py", "test_identity*.py",
-                    "test_progress_interprocess*.py")
-    elif domain == "data":
-        patterns = ("test_local_data*.py", "test_data*.py",
-                    "test_json*.py", "test_quest_catalog*.py")
-    elif domain == "organizer":
-        # All existing Organizer/native hook tests plus changed tests below.
-        patterns = ("test_organizer*.py", "test_runtime_lazy_macros.py",
-                    "test_runtime_hook_lifecycle.py", "test_direction_macro.py",
-                    "test_zaap_shortcut_import_boundary.py")
-    else:
-        raise ValueError("Unrecognized certification domain: " + domain)
-    found = {p for pattern in patterns for p in tests.glob(pattern) if p.is_file()}
-    if not found:
-        raise ValueError("No real tests discovered for mandatory " + domain)
-    return ["tests." + p.stem for p in sorted(found)]
-
-
-def _changed_domain_test_paths(changed_paths: list[str]) -> set[str]:
-    """Require changed tests and the direct audit contracts for an audit edit."""
-    paths = {path for path in changed_paths if path.startswith("tests/test_") and path.endswith(".py")}
-    if "tools/tool_audit.py" in changed_paths:
-        paths.update({"tests/test_tool_audit.py", "tests/test_tool_catalog.py"})
-    return paths
-
-
-def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> dict[str, Any]:
+def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
+                         proof: dict[str, Any] | None = None) -> dict[str, Any]:
     """Run every mapped test, all touched tests, and base-anchored CI contracts."""
     import hashlib
     import time
@@ -1221,6 +1174,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
     if not isinstance(base_ci, list) or not base_ci:
         raise ValueError("Missing original CI certification obligations")
     module_names: set[str] = set()
+    domain_names: set[str] = set()
     for domain in domains:
         if domain == "metadata":
             continue
@@ -1237,6 +1191,8 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
             module_names.update(group["modules"])
     if "ci" in domains:
         module_names.update(base_ci)
+    critical = frozenset(module_names)  # Never reused from an earlier commit.
+    if "ci" in domains:
         for name in previous_tests:
             path = root / "tests" / ("test_" + name + ".py")
             if not path.is_file() or path.is_symlink():
@@ -1245,14 +1201,30 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
     for domain in domains:
         if domain == "metadata":
             continue
-        module_names.update(_module_sources(root, domain))
+        # The CI registry is a mandatory contract; other domain lists are broad
+        # name patterns that the impact engine may narrow below.
+        (module_names if domain == "ci" else domain_names).update(_module_sources(root, domain))
     # Add the exact source's contracts without reducing any baseline obligations.
     for relative in sorted(_changed_domain_test_paths(plan["changed_paths"])):
         test = root / relative
         if not test.is_file() or test.is_symlink():
             raise ValueError("Removed/unsafe required test: " + relative)
         module_names.add("tests." + test.stem)
-    mandatory = sorted(module_names)
+    # Analysing costs more than a CI-only selection could save.
+    refs = [base_sha]
+    if proof and proof.get("status") == "FOUND" and not proof.get("identical_tree"):
+        refs.append(proof["proven_sha"])
+    views = tests_views(root, base_refs=refs) if domain_names - module_names else []
+    impact = views[0] if views else None
+    selection = select_test_modules(mandatory=module_names, domain=domain_names,
+                                    impact=impact, candidate_sha=head)
+    print(f"Test selection: {selection['mode']}, {len(selection['modules'])} modules,",
+          f"{len(selection['left_out'])} left out:", "; ".join(selection["reasons"]), flush=True)
+    reuse = reusable_modules(proof, wanted=selection["modules"], always=critical,
+                             since=views[1] if len(views) > 1 else None, candidate_sha=head)
+    print(f"Proof reuse: {len(reuse['modules'])} modules from {reuse['proven_sha']}:",
+          reuse["reason"], flush=True)
+    mandatory = [name for name in selection["modules"] if name not in reuse["modules"]]
     loader = unittest.TestLoader()
     suite = unittest.TestSuite([loader.loadTestsFromName(name) for name in mandatory])
     if loader.errors:
@@ -1277,6 +1249,10 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
             _git("show", f"{base_sha}:tools/atlas_integrity_policy.json").encode()
         ).hexdigest(),
         "domains": domains, "required_modules": mandatory,
+        "selection": {key: value for key, value in selection.items() if key != "modules"},
+        # Green on an earlier commit of this PR; not executed on this SHA.
+        "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
+        "environment": environment(),
         "expected_test_ids": sorted(expected), "successful_test_ids":
             sorted(k for k, status in statuses if status == "ok"),
         "tests_run": result.testsRun,
@@ -1296,6 +1272,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--execute", action="store_true",
                         help="Run exact-SHA selected module tests on this Windows runner")
+    parser.add_argument("--proof", type=Path,
+                        help="Previous green certificate found by tools.ci_pr_proof")
     args = parser.parse_args()
     head = _git("rev-parse", "HEAD").strip()
     if head != args.candidate_sha:
@@ -1311,7 +1289,8 @@ def main() -> int:
         print("Modular domain selection BLOCKED:", outcome["reasons"])
         return 1
     if args.execute:
-        evidence = execute_domain_tests(outcome, root=Path.cwd(), base_sha=args.base_sha)
+        evidence = execute_domain_tests(outcome, root=Path.cwd(), base_sha=args.base_sha,
+                                        proof=load_proof(args.proof))
         proof = args.output.with_name("domain_test_evidence.json")
         proof.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n",
                          encoding="utf-8")

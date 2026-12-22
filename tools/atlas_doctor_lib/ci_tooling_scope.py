@@ -25,6 +25,8 @@ TESTS = (
     # Developer-facing diagnosis only: tested but never application-certified.
     'atlas_doctor_capabilities', 'atlas_doctor_capability_evidence',
     'atlas_doctor_agent_protocol',
+    # The engine and policy choosing a PR's tests and jobs.
+    'atlas_doctor_impact_tests', 'ci_test_selection', 'ci_pr_proof', 'ci_proof_reuse',
     'doctor_pr_on_demand',  # Executed whenever CI tooling scope is certified.
     'atlas_tools_on_demand',  # Safe read-only and Windows benchmark allowlist.
 )

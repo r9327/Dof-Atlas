@@ -90,6 +90,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git diff --check "$BASE_SHA...HEAD"
             python -m tools.ai_context check
+            python -m tools.ci_workflows check
           fi
       - name: Test routing failure boundaries
         shell: bash
@@ -97,9 +98,20 @@ jobs:
           # Discover -s tests avoids importing tests/__init__.py (which starts Qt).
           python -m unittest discover -s tests -p test_doctor_ci_orchestrator.py -v
           python -m unittest discover -s tests -p test_ci_pr_audit.py -v
+          python -m unittest discover -s tests -p test_ci_workflows.py -v
           python -m unittest discover -s tests -p test_ci_domain_certification.py -v
           python -m unittest discover -s tests -p test_ci_timing_observer.py -v
           python -m unittest discover -s tests -p test_craft_adapter_release.py -v
+      - name: Look for the previous green proof of this PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true  # Without a proof, everything runs.
+        timeout-minutes: 3
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          python -m tools.ci_pr_proof --repo "$GITHUB_REPOSITORY" --branch "$HEAD_BRANCH" --base-sha "$BASE_SHA" --candidate-sha "$CANDIDATE_SHA" --output artifacts/doctor_ci/previous_proof.json
       - name: Determine required CI from exact Git diff
         id: plan
         shell: bash
@@ -427,6 +439,16 @@ jobs:
           }
           Write-Host "Only selected domain fixtures were prepared; release FULL remains separate."
 
+      - name: Look for the previous green proof of this PR
+        if: github.event_name == 'pull_request' && steps.pr_removals.outputs.required == 'false'
+        continue-on-error: true  # Without a proof, every selected test runs.
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          python -m tools.ci_pr_proof --repo "$env:GITHUB_REPOSITORY" --branch "$env:HEAD_BRANCH" --base-sha "$env:BASE_SHA" --candidate-sha "$env:CANDIDATE_SHA" --output "artifacts/phase_certification/previous_proof.json"
+
       - name: Run independently required domain certification
         id: domains
         if: github.event_name == 'pull_request' && steps.pr_removals.outputs.required == 'false'
@@ -436,6 +458,7 @@ jobs:
           & python -X faulthandler -m tools.ci_domain_certification `
             --base-sha "$env:BASE_SHA" `
             --candidate-sha "$env:CANDIDATE_SHA" `
+            --proof "artifacts/phase_certification/previous_proof.json" `
             --output "artifacts/phase_certification/domain_plan.json" --execute
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -766,6 +789,7 @@ jobs:
               Add-Content $env:GITHUB_STEP_SUMMARY "- Exact SHA: $env:CANDIDATE_SHA"
               Add-Content $env:GITHUB_STEP_SUMMARY "- Selected domains: $($p.domains -join ', ')"
               Add-Content $env:GITHUB_STEP_SUMMARY "- Tests executed: $($proof.tests_run)"
+              Add-Content $env:GITHUB_STEP_SUMMARY "- Test modules reused from an earlier green commit: $(@($proof.reused_modules.PSObject.Properties).Count) ($($proof.reuse_reason))"
               Add-Content $env:GITHUB_STEP_SUMMARY "- FULL_SUITE not executed. Phase/release not certified."
               Add-Content $env:GITHUB_STEP_SUMMARY "- All independently selected specialist jobs and Public PR Safe Validation must also pass."
             }

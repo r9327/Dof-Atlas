@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Doctor-first GitHub CI selection, without Qt, installs, tests or dispatch APIs.
 
 The existing Phase adaptive gate owns application certification eligibility.
@@ -7,8 +5,11 @@ Known CI-only changes run tooling contracts without certifying the application.
 This module composes those decisions with UI impact and specialist contracts.
 A selected job must actually finish successfully; this plan grants no PASS.
 """
+from __future__ import annotations
+
 import json
 from fnmatch import fnmatchcase
+from functools import partial
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,9 @@ from tools.phase_adaptive_gate import critical_changed
 from tools.atlas_doctor_lib.doctor_ui_ci import classify_ui
 from tools.atlas_doctor_lib.ci_tooling_scope import eligible as tooling_eligible, QT_DETECTOR_PATHS
 from tools.atlas_doctor_lib.high_smart_scope import eligible as high_smart_eligible
+from tools.atlas_doctor_lib.ci_test_selection import JOB_ENTRYPOINTS, unreached_jobs
+from tools.atlas_doctor_lib.ci_proof_reuse import load_proof, reusable_jobs
+from tools.atlas_doctor_lib.impact_tests import tests_views
 
 REGISTRY = Path(__file__).with_name('ci_routes.json')
 
@@ -78,8 +82,34 @@ def heavy_ci_impact(paths: list[str], *, event: str, deleted=(),
     }
 
 
+def _job_itself_changed(name: str, paths: list[str], ui_plan: dict) -> bool:
+    """The job must run to prove its own change, whatever the product impact."""
+    return (f'.github/workflows/{name}.yml' in paths
+            or (name == 'doctor-ui' and 'validator-smoke' in ui_plan.get('selected_scenarios', ())))
+
+
+def job_impact(root: Path, base: str, *, event: str, domain_plan: dict, workflows: dict,
+               proof: dict | None = None) -> tuple[dict | None, dict | None]:
+    """Ask the engine only about selected jobs, on a known, removal-free PR.
+
+    Second report: what changed since the proven commit, if it proved such a job.
+    """
+    jobs = [name for name in JOB_ENTRYPOINTS if workflows.get(name, {}).get('selected')]
+    if event != 'pull_request' or domain_plan['status'] != 'READY_TO_EXECUTE' or not jobs:
+        return None, None
+    refs = [base]
+    if (proof and proof.get('status') == 'FOUND' and not proof['identical_tree']
+            and set(jobs) & set(proof['jobs'])):
+        refs.append(proof['proven_sha'])
+    views = tests_views(root, base_refs=refs, tests=False,
+                        entrypoints=[path for name in jobs for path in JOB_ENTRYPOINTS[name]])
+    return views[0], views[1] if len(views) > 1 else None
+
+
 def select_workflows(paths: list[str], *, event: str, phase_route: dict,
-                     ui_plan: dict, deleted=(), tooling_scope=None, domain_plan=None) -> dict:
+                     ui_plan: dict, deleted=(), tooling_scope=None, domain_plan=None,
+                     unreached: frozenset[str] = frozenset(),
+                     reused: frozenset[str] = frozenset()) -> dict:
     if event not in {'pull_request', 'push', 'workflow_dispatch'}:
         raise ValueError('Unsupported Doctor CI event')
     registry = json.loads(REGISTRY.read_text(encoding='utf-8'))
@@ -213,6 +243,12 @@ def select_workflows(paths: list[str], *, event: str, phase_route: dict,
             if name == 'doctor-ui' and 'ui' in owners:
                 selected = True
                 reasons.append('Required UI domain is impacted')
+            if (selected and name in unreached | reused and not high_smart
+                    and not _job_itself_changed(name, paths, ui_plan)):
+                selected = False
+                reasons = ['PROVEN_UNREACHED: no code run by this job can reach the change'
+                           if name in unreached else
+                           'PROVEN_REUSED: green on an earlier commit of this PR, unreached since']
         # On an impacting PR, the single Doctor Complete job ALREADY executes these
         # exact specialist workflows and archives their results. Scheduling
         # a second sibling job with the same GitHub concurrency group cancels
@@ -247,7 +283,7 @@ def _git(root: Path, *args: str) -> str:
 
 
 def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
-            output: Path) -> dict:
+            output: Path, proof: dict | None = None) -> dict:
     if _git(root, 'rev-parse', 'HEAD') != candidate_sha:
         raise ValueError('Doctor candidate differs from checked-out HEAD')
     if _git(root, 'status', '--porcelain', '--untracked-files=no'):
@@ -286,9 +322,18 @@ def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
         scope_owners = ()
     domain_plan = plan_domains(base_sha=base, candidate_sha=candidate_sha,
                                paths=every_path, deleted=deleted, scope_owners=scope_owners)
-    result = select_workflows(paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted,
+    select = partial(
+        select_workflows, paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted,
         tooling_scope=tooling_eligible(paths, deleted=deleted, root=root, base_sha=base),
         domain_plan=domain_plan)
+    result = select()
+    impact, since = job_impact(root, base, event=event, domain_plan=domain_plan,
+                               workflows=result['workflows'], proof=proof)
+    unreached = unreached_jobs(impact, candidate_sha=candidate_sha)
+    reused = reusable_jobs(proof, since=since, scenarios=ui.get('selected_scenarios', ()),
+                           candidate_sha=candidate_sha) if impact else frozenset()
+    if unreached | reused:
+        result = select(unreached=unreached, reused=reused)
     execution_mode = ('PR_DOMAIN_MODULES' if event == 'pull_request' and result['phase']
                       else 'RELEASE_FULL' if event in {'push', 'workflow_dispatch'}
                       else 'FOCUSED_CONTRACTS')
@@ -298,13 +343,19 @@ def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
         'changed_paths': paths, 'deleted_paths': deleted,
         'phase_route': route, 'ui_plan': ui, 'execution_mode': execution_mode,
         'domain_plan': domain_plan, **result,
+        'test_impact': {key: impact[key] for key in ('status', 'reasons', 'entrypoints')}
+                       if impact else {'status': 'NOT_REQUIRED', 'reasons': [], 'entrypoints': {}},
+        'proof_reuse': {key: (proof or {}).get(key) for key in
+                        ('status', 'reason', 'proven_sha', 'run_url')} | {'jobs': sorted(reused)},
         'tests_executed': False, 'phase_certified': False, 'merge_authorized': False,
     }
 
 
 def command_ci(root: Path, args) -> dict:
+    # Written next to the plan by tools.ci_pr_proof, bound to the candidate SHA.
+    proof = load_proof(args.output.with_name('previous_proof.json'))
     report = plan_ci(root, base_ref=args.base_ref, candidate_sha=args.expected_sha,
-                     event=args.event, output=args.output)
+                     event=args.event, output=args.output, proof=proof)
     report['required_jobs'] = ['certify'] if report['phase'] else ['focused-validation']
     report['required_jobs'] += [name.replace('-', '_') for name, row in report['workflows'].items() if row['selected']]
     if args.event == 'pull_request':

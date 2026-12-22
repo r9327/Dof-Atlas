@@ -97,6 +97,10 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Reject workflow references to missing tests, scripts or modules
+        shell: bash
+        run: python -m tools.ci_workflows check
+
       - name: Doctor full-scope on the real exact-SHA checkout (not a UI certificate)
         shell: bash
         run: |

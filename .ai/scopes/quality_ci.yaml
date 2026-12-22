@@ -31,7 +31,7 @@ working_set:
   - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
-  - .ai/context_index.json
+  - .ai/README.md
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
   - tests/test_agent_tool.py
@@ -72,12 +72,25 @@ working_set:
   - pyproject.toml
   - requirements-static.txt
   - tools/static_debt.py
+  - tools/test_audit/
+  - tests/test_test_audit.py
+  - tests/test_test_audit_mutation.py
+  - tests/test_test_audit_confirm.py
+  - tests/test_test_audit_registry.py
+  - docs/audits/tests/
   - tools/static_debt_baseline.json
   - tools/static_debt_node/package.json
   - tools/static_debt_node/package-lock.json
   - tests/test_static_debt.py
   - tests/test_architecture_rules.py
   - tests/test_atlas_doctor_impact_engine.py
+  - tests/test_atlas_doctor_impact_tests.py
+  - tests/test_ci_test_selection.py
+  - tools/ci_workflows.py
+  - tests/test_ci_workflows.py
+  - docs/performance/ci-workflows.md
+  - tests/test_ci_pr_proof.py
+  - tests/test_ci_proof_reuse.py
   - tests/test_doctor_cli_surface.py
   - tests/test_atlas_doctor_change_intelligence.py
   - tests/test_atlas_doctor_consumer_sites.py
@@ -141,6 +154,7 @@ working_set:
   - tools/build_ganymede_replacement_previews.py
   - tools/build_ganymede_source_cutovers.py
   - tools/build_ganymede_trusted_cutovers.py
+  - tests/test_ganymede_trusted_cutovers.py
   - tools/check_generated_files.py
   - tools/ci_delivery_guard.py
   - tools/ci_dev_tests.py
@@ -148,6 +162,7 @@ working_set:
   - tools/ci_guide_full_evidence.py
   - tools/ci_main_phase_evidence.py
   - tools/ci_pr_audit.py
+  - tools/ci_pr_proof.py
   - tools/ci_required_certification.py
   - tools/ci_scope_gate.py
   - tools/ci_smart_host_proof.py
