@@ -55,6 +55,22 @@ changé : les modifications vivent en mémoire ou dans des copies séparées du 
    dont `_segment_to_card` et `_merge_segment` (guides), `existing_route_path`
    (sauvegardes) et `forget_session` (progression).
 
+## Suite : les 27 survivants des Guides
+
+Les tests ajoutés par #607 laissaient passer 27 erreurs volontaires sur 204. Relues une à une :
+
+- **9 étaient de vrais trous, comblés** (#609) : clé de fiche à quatre étapes, copie des lignes
+  à la fusion, bloc image sans chemin, source absente à la création des récompenses, noms de
+  succès ambigus (3), textes français absents, fermeture des sources.
+- **12 ne changent aucun résultat** : garde ou valeur de secours doublée par la suite du code, ou
+  situation impossible (route vide déjà écartée, champs toujours créés). Fonctions :
+  `selected_order_quest_ids`, `active_route_card`, `_merge_segment` (2), `_segment_to_card` (2),
+  `_achievement_provider_signature` (3), `resolve_achievement`, `get_by_id`,
+  `_load_from_compact_subprocess`.
+- **2 révèlent un défaut de l'app** : `_compact_detail_raw`, voir « À corriger » dans `registre.md`.
+- **2 sont sur un chemin que l'app n'emprunte pas** : `_merge_segment` avec `finalize` et `consume`.
+- **2 sont des réglages** sans effet sur le résultat : lecture sur disque des sources, délai de 90 s.
+
 ## Limites
 
 - Services, fournisseurs et données seulement ; pages, vues et composants exclus.
