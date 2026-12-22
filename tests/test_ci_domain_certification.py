@@ -1493,6 +1493,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         import types
         from pathlib import Path
         from tools import ci_domain_certification as domain
+        from tools.test_audit import stability
         base_policy = json.dumps({
             "schema_version": 1,
             "groups": {
@@ -1508,9 +1509,19 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 return base_policy
             if args == ("show", f"{B}:tools/atlas_doctor_lib/ci_tooling_scope.py"):
                 return 'TESTS = ("doctor_ci_orchestrator",)'
+            if args == ("ls-tree", "--name-only", B, "--", stability.QUARANTINE):
+                return ""
             raise AssertionError("Unanticipated Git trust input: " + str(args))
         plan = self.route(["app/pages/craft_page.py"])
-        for behavior in ("ok", "skipped", "failure"):
+        name = "tests.test_domain_mock_case.Fixture.test_domain"
+        for behavior, known, rerun, status in (
+            ("ok", {}, True, "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED"),
+            ("skipped", {name: 7}, True, "BLOCKED"),
+            ("failure", {}, False, "BLOCKED"),
+            ("failure", {}, True, "BLOCKED"),  # Passing on a rerun is not a pass.
+            ("failure", {name: 7}, False, "BLOCKED"),  # Fails every time: a defect.
+            ("failure", {name: 7}, True, "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED"),
+        ):
             module = types.ModuleType("tests.test_domain_mock_case")
             def do_test(self, kind=behavior):
                 if kind == "skipped":
@@ -1527,7 +1538,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
             fake_tests = types.ModuleType("tests")
             fake_tests.__path__ = []
             fake_tests.test_domain_mock_case = module
-            with self.subTest(behavior=behavior), \
+            with self.subTest(behavior=behavior, known=known, rerun=rerun), \
+                 patch.object(stability, "load", return_value=known), \
+                 patch.object(stability.review, "__defaults__", (lambda _test, passes=rerun: passes,)), \
                  patch.dict(sys.modules, {"tests": fake_tests, module.__name__: module}), \
                  patch.object(domain, "_git", side_effect=git), \
                  patch.object(domain, "_module_sources", return_value=[module.__name__]):
@@ -1536,8 +1549,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertFalse(evidence["phase_certified"])
                 self.assertFalse(evidence["merge_authorized"])
                 self.assertFalse(evidence["full_suite_executed"])
-                status = "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED" if behavior == "ok" else "BLOCKED"
                 self.assertEqual(evidence["status"], status)
+                self.assertEqual(evidence["successful_test_ids"], [name] if behavior == "ok" else [])
+                self.assertEqual(list(evidence["unstable_tests"]), [name] if behavior == "failure" else [])
 
     def test_executor_cannot_remove_existing_baseline_ci_contracts(self):
         import json

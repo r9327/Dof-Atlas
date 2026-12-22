@@ -45,9 +45,9 @@ la CI utilise. Aucun code de l'app ni aucun test existant n'a changé.
 4. **Historique CI** : 3 229 runs rouges, dont 1 707 avec des tests en échec.
    646 tests actuels ont déjà échoué ; 218 ont attrapé un défaut corrigé dans le
    code (147 dans Guides). 6 567 n'ont aucun échec connu sur 90 jours.
-5. **Instabilité** : 53 tests ont échoué puis réussi sur le même commit, surtout
-   dans l'Organizer début novembre. Ce sont des suspects : `main` a pu avancer
-   entre les deux passages. 67 autres sont tombés en groupe, signe d'un incident
+5. **Instabilité** : 53 tests semblaient avoir échoué puis réussi sur le même
+   commit. Vérification faite, aucun n'est confirmé instable
+   ([instabilite.md](instabilite.md)). 67 autres sont tombés en groupe, signe d'un incident
    d'environnement. Deux tests sont instables de façon mesurée ici : ils échouent
    quand la machine est chargée et passent sinon, car ils attendent un détail de
    succès chargé en arrière-plan :
