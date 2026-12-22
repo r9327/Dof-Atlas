@@ -273,10 +273,9 @@ class QuestProgressService(CoordinatedProgressReader):
             self._write_locked()
 
     def _write_locked(self) -> None:
-        self._persist_progress_snapshot_locked(
+        self._commit_progress_locked(
             lambda: save_quest_progress(self.progress, self.path),
         )
-        self._accept_snapshot_locked(changed=True)
 
     def _read_character(self, character_key: str) -> dict[str, Any]:
         return read_progress_character(self.progress, character_key)
