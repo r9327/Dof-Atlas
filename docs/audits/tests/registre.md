@@ -48,8 +48,8 @@ réellement exécutés.
 2. **Risque 1** du tableau ci-dessous : code critique des prochains lots V4 jamais exécuté,
    ou code critique exécuté sans qu'aucune erreur volontaire soit détectée.
    **Guides, code exécuté par l'app : fait** (#607). Sur ces fonctions, les nouveaux tests détectent
-   186 erreurs volontaires sur 204 ; les 18 autres sont expliquées dans `mutation.md`. Restent les lecteurs du format `parts`, qu'aucun guide livré
-   n'utilise, et les outils de génération. Les tableaux ci-dessous datent d'avant ces tests.
+   186 erreurs volontaires sur 204 ; les 18 autres sont expliquées dans `mutation.md`. Restent
+   surtout les lecteurs du format `parts`, qu'aucun guide livré n'utilise, et les outils de génération.
    **Quêtes, code utilisé : fait** (#609). Deux fonctions sur quatorze sont réellement appelées,
    `_local_preparation_label` et `_majority_category` : 25 erreurs volontaires détectées sur 33,
    les 8 autres ne changent aucun résultat. Les douze autres sont du code mort probable.
@@ -60,27 +60,11 @@ réellement exécutés.
 Liste complète des risques 1 à 4 : `docs/audits/tests/missing-tests.json`. « Instructions »
 compte les instructions jamais exécutées, ou les mutants survivants.
 
-## Code mort probable : Quêtes
+## Code mort probable
 
-À retirer au ménage **après la L25** (#524), pas avant. Rien n'est supprimé ici et aucun test
-n'est écrit. Preuve : recherche du nom exact dans tout le dépôt suivi par Git, sur `3d6782f3`
-(code, tests, outils, configuration et docs, hors rapports d'audit). Refaire cette recherche
-avant de retirer. Les mêmes lignes sont dans `decisions.json`, section `functions`.
-
-| Fichier | Fonction | Preuve |
-|---|---|---|
-| `guide_quest_view_model.py` | `_explicit_start_map_path` | Aucune référence dans le dépôt hors de sa définition ; `_explicit_start_map_paths`, au pluriel, est utilisée. |
-| `guide_quest_view_model.py` | `guide_level_text` | Aucune référence dans le dépôt hors de sa définition. |
-| `guide_quest_view_model.py` | `related_quests` | Aucune référence dans le dépôt hors de sa définition. Seule à construire `QuestRelatedInfo`. |
-| `guide_quest_view_model.py` | `step_prerequisites` | Aucune référence dans le dépôt hors de sa définition. |
-| `quest_graph_service.py` | `QuestClosure.context_predecessors` | Aucune référence dans l'app. `tests/test_guides_v4_prerequisites.py` la remplace par une erreur pour prouver qu'elle n'est pas appelée : adapter ce test au ménage. |
-| `quest_graph_service.py` | `QuestGraphService._criterion_quest_ids` | Aucune référence dans le dépôt hors de sa définition. |
-| `quest_graph_service.py` | `QuestGraphService.context_previous_ids` | Aucune référence dans le dépôt hors de sa définition. |
-| `quest_hierarchy_service.py` | `QuestHierarchy.neighbors` | Aucun appel dans le dépôt : les autres `neighbors` sont des variables de Doctor ou un commentaire. |
-| `guide_quest_view_model.py` | `guide_prerequisites` | Aucun appel : le même texte dans `audit_quests_guides.py` est un code d'anomalie. |
-| `guide_quest_view_model.py` | `_guide_step_keys` | Appelée seulement par `guide_prerequisites`, elle-même sans appel. |
-| `guide_quest_view_model.py` | `_unique_refs` | Appelée seulement par `related_quests`, elle-même sans appel ; `AchievementProvider._unique_refs` est une autre fonction. |
-| `quest_provider.py` | `QuestProvider.count` | Aucun appel `.count()` trouvé sur un fournisseur de quêtes ; nom courant, à revérifier avant de retirer. |
+Les 125 fonctions que rien dans l'app ne citait sont vérifiées : 106 sont du code mort
+probable, 5 ne servent qu'à des tests, 5 à un outil, 9 sont appelées par Qt ou Python.
+Preuve, lot de retrait et quatre fonctions de Quêtes en plus : `code-mort.md`. Rien n'est supprimé.
 
 ## À corriger dans le lot Guides (L28 #527 ou L33 #532)
 
@@ -95,7 +79,9 @@ visible. Correction attendue : retirer aussi `steps` de `part.raw` et `chapter.r
 ## Limites
 
 - Mesure sous Linux, sans affichage ; mutation sur l'état `5f786052`. Les 38 fichiers de
-  test touchés par #597 et par l'audit ont été remesurés après leur fusion.
+  test touchés par #597 et par l'audit ont été remesurés après leur fusion, puis les 37 tests
+  de #607 et #609 sur `d45a0049`, avec jusqu'à 40 mutants par fonction au lieu de 6 : leurs
+  nombres d'erreurs détectées ne se comparent pas à ceux des autres tests.
 - `protects` dit ce qui est exécuté, pas ce qui est vérifié.
 - Non fait : recherche des bugs corrigés sans test de non-régression, et parcours joueur
   de bout en bout (section 3 de #589).
@@ -114,7 +100,7 @@ Régénération complète : campagnes `runner`, `mutation` et `mutation_report`,
 | Module | Tests | Garder | Fusionner | Réécrire | Supprimer | À mesurer | Preuve défaut | Preuve mutation | Preuve unique | Preuve aucune |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | encyclopedia_achievements | 203 | 202 | 0 | 1 | 0 | 0 | 2 | 42 | 10 | 149 |
-| encyclopedia_guide | 1557 | 1537 | 1 | 19 | 0 | 0 | 147 | 932 | 11 | 467 |
+| encyclopedia_guide | 1594 | 1574 | 1 | 19 | 0 | 0 | 147 | 969 | 11 | 467 |
 | encyclopedia_quests | 136 | 135 | 0 | 1 | 0 | 0 | 2 | 91 | 3 | 40 |
 | cartography | 30 | 29 | 0 | 1 | 0 | 0 | 0 | 0 | 6 | 24 |
 | character | 42 | 40 | 0 | 2 | 0 | 0 | 0 | 36 | 1 | 5 |
@@ -136,13 +122,13 @@ Régénération complète : campagnes `runner`, `mutation` et `mutation_report`,
 | windows_qt_runtime | 29 | 28 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | 27 |
 | world_scan | 21 | 21 | 0 | 0 | 0 | 0 | 1 | 0 | 8 | 12 |
 | zaap | 5 | 4 | 0 | 1 | 0 | 0 | 0 | 3 | 0 | 2 |
-| **Total** | 7293 | 7171 | 7 | 115 | 0 | 0 | 218 | 2401 | 135 | 4539 |
+| **Total** | 7330 | 7208 | 7 | 115 | 0 | 0 | 218 | 2438 | 135 | 4539 |
 
 ### Tests manquants
 
-Dont 125 fonctions que rien dans l'app ne cite (risques 1 à 4) : code peut-être mort, à vérifier avant d'écrire un test.
+Dont 125 fonctions que rien dans l'app ne cite (risques 1 à 4) : vérifiées une à une dans `code-mort.md`.
 
-Fonctions sans protection par niveau de risque : 1 → 82, 2 → 137, 3 → 129, 4 → 385, 5 → 227.
+Fonctions sans protection par niveau de risque : 1 → 62, 2 → 137, 3 → 127, 4 → 385, 5 → 227.
 
 #### Risque 1
 
@@ -155,19 +141,19 @@ Fonctions sans protection par niveau de risque : 1 → 82, 2 → 137, 3 → 129,
 | `app/modules/encyclopedia/services/guide_catalog_builder.py` | `GuideCatalogBuilder._dofus_guide_payload` | jamais exécutée | 22 |
 | `app/modules/encyclopedia/services/guide_quest_view_model.py` | `related_quests` | jamais exécutée ni citée | 22 |
 | `app/modules/encyclopedia/services/guide_quest_view_model.py` | `guide_prerequisites` | jamais exécutée | 21 |
-| `app/modules/encyclopedia/services/guide_path_profiles.py` | `GuidePathResolver.resolve_achievement` | jamais exécutée | 16 |
 | `app/modules/encyclopedia/providers/guide_provider.py` | `GuideProvider._series_from_rows` | jamais exécutée | 15 |
-| `app/modules/encyclopedia/providers/memory_bound_guide_provider.py` | `MemoryBoundGuideProvider.get_by_id` | jamais exécutée | 15 |
 | `app/modules/encyclopedia/services/guide_catalog_builder.py` | `GuideCatalogBuilder.write_audited` | jamais exécutée | 15 |
 | `app/modules/encyclopedia/services/guide_quest_view_model.py` | `step_prerequisites` | jamais exécutée ni citée | 14 |
 | `app/modules/encyclopedia/providers/guide_provider.py` | `GuideProvider._objectives` | jamais exécutée | 13 |
 | `app/modules/encyclopedia/providers/guide_provider.py` | `GuideProvider._activities` | jamais exécutée | 11 |
 | `app/modules/encyclopedia/providers/indexed_guide_provider.py` | `IndexedGuideProvider._load` | jamais exécutée | 11 |
 | `app/modules/encyclopedia/providers/guide_provider.py` | `GuideProvider._chapters_from_rows` | jamais exécutée | 10 |
-| `app/modules/encyclopedia/services/guide_quest_view_model.py` | `_local_preparation_label` | jamais exécutée | 10 |
-| `app/modules/encyclopedia/services/guide_ultime_manual_conditions.py` | `GuideUltimeManualConditionsMixin.selected_order_quest_ids` | jamais exécutée | 10 |
-| `app/modules/encyclopedia/providers/memory_bound_guide_provider.py` | `MemoryBoundGuideProvider._compact_detail_raw` | jamais exécutée | 9 |
 | `app/modules/encyclopedia/services/adventure_route_adapter.py` | `AdventureRouteAdapter._location_from_map` | jamais exécutée | 9 |
+| `app/modules/encyclopedia/services/guide_quest_view_model.py` | `guide_level_text` | jamais exécutée ni citée | 9 |
+| `app/modules/encyclopedia/services/guide_ultime_generated_service.py` | `GuideUltimeGeneratedService.manual_keys_for_card` | jamais exécutée ni citée | 9 |
+| `app/modules/encyclopedia/services/quest_hierarchy_service.py` | `QuestHierarchy.neighbors` | jamais exécutée ni citée | 9 |
+| `app/modules/encyclopedia/providers/guide_provider.py` | `GuideProvider._parts_from_rows` | jamais exécutée | 8 |
+| `app/modules/encyclopedia/services/guide_catalog_builder.py` | `GuideCatalogBuilder._unique_quest_ids` | jamais exécutée | 8 |
 
 #### Risque 2
 
@@ -207,7 +193,6 @@ Fonctions sans protection par niveau de risque : 1 → 82, 2 → 137, 3 → 129,
 | `app/modules/encyclopedia/views/guides_view.py` | `GuideSeriesSummaryRow.__init__` | jamais exécutée | 19 |
 | `app/modules/encyclopedia/views/guides_view.py` | `GuidesView.build_progression_column` | jamais exécutée ni citée | 18 |
 | `app/modules/encyclopedia/widgets/achievement_detail_widget.py` | `AchievementDetailWidget.__init__.toggle_preparation` | jamais exécutée | 18 |
-| `app/modules/encyclopedia/providers/achievement_provider.py` | `_dungeon_achievement_labels` | jamais exécutée | 17 |
 | `app/modules/encyclopedia/views/guide_ultime_generated_view.py` | `GuideUltimeGeneratedView._render_missing_data` | jamais exécutée | 17 |
 | `app/pages/lazy_quests_page.py` | `LazyQuestsPage._collect_search_index` | jamais exécutée | 16 |
 | `app/modules/encyclopedia/views/guides_view.py` | `info_row` | jamais exécutée ni citée | 15 |
@@ -218,4 +203,5 @@ Fonctions sans protection par niveau de risque : 1 → 82, 2 → 137, 3 → 129,
 | `app/modules/encyclopedia/views/shared_manual_guide_view.py` | `SharedGuideManualView._open_source_requirement_link` | jamais exécutée | 11 |
 | `app/modules/encyclopedia/views/guides_view.py` | `GuidesView.set_continuous_route_characters` | jamais exécutée ni citée | 10 |
 | `app/modules/encyclopedia/views/guides_view.py` | `GuidesView.toggle_chapter` | jamais exécutée | 10 |
+| `app/modules/encyclopedia/views/guide_ultime_manual_view.py` | `GuideUltimeManualView._refresh_header` | jamais exécutée | 9 |
 <!-- TEST_REGISTRY_TABLES_END -->
