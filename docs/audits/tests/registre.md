@@ -35,15 +35,16 @@ réellement exécutés.
   (docs, CI, outils) sont gardées : le texte y est l'objet du test.
 - **Supprimer : aucun.** Je n'ai trouvé aucun test dont le code visé a disparu.
 - Les jugements issus d'une relecture sont dans `docs/audits/tests/decisions.json` et priment
-  sur la règle automatique : 7 copies exactes à fusionner, 10 tests qui ne vérifient pas
-  ce que dit leur nom, 2 tests sensibles à la charge, 5 tests muets gardés avec leur motif.
+  sur la règle automatique : 7 copies exactes à fusionner, 2 tests sensibles à la charge,
+  5 tests muets gardés avec leur motif. Les 10 tests qui ne vérifiaient pas ce que dit leur
+  nom ont été réécrits (#605).
 - Rien n'est à appliquer sur un module dont le lot V4 est ouvert.
 
 ## Priorités
 
-1. **Bascule des guides Ganymede** (`guide_ganymede_cutover.py`) : 85 suppressions sur 130
-   passent inaperçues auprès de ses tests rapides, et 8 de ses tests réussissent pour une
-   autre raison que leur nom. À corriger avant le lot V4 des Guides.
+1. **Bascule des guides Ganymede** (`guide_ganymede_cutover.py`) : **fait** (#605). Sur 130
+   suppressions de garde, de clause ou d'appel, 118 sont détectées, contre 45 avant. Les 12
+   restantes ne changent aucun résultat observé : une autre barrière refuse le même cas.
 2. **Risque 1** du tableau ci-dessous : code critique des prochains lots V4 jamais exécuté,
    ou code critique exécuté sans qu'aucune erreur volontaire soit détectée.
 3. **Risque 2** : reste du code critique jamais exécuté. **Risque 3** : affichage des
@@ -75,12 +76,12 @@ Régénération complète : campagnes `runner`, `mutation` et `mutation_report`,
 | Module | Tests | Garder | Fusionner | Réécrire | Supprimer | À mesurer | Preuve défaut | Preuve mutation | Preuve unique | Preuve aucune |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | encyclopedia_achievements | 203 | 202 | 0 | 1 | 0 | 0 | 2 | 42 | 10 | 149 |
-| encyclopedia_guide | 1545 | 1517 | 1 | 27 | 0 | 0 | 147 | 912 | 11 | 475 |
+| encyclopedia_guide | 1557 | 1537 | 1 | 19 | 0 | 0 | 147 | 932 | 11 | 467 |
 | encyclopedia_quests | 136 | 135 | 0 | 1 | 0 | 0 | 2 | 91 | 3 | 40 |
 | cartography | 30 | 29 | 0 | 1 | 0 | 0 | 0 | 0 | 6 | 24 |
 | character | 42 | 40 | 0 | 2 | 0 | 0 | 0 | 36 | 1 | 5 |
 | craft | 62 | 62 | 0 | 0 | 0 | 0 | 15 | 11 | 4 | 32 |
-| distribution_launcher | 271 | 268 | 0 | 3 | 0 | 0 | 1 | 254 | 0 | 16 |
+| distribution_launcher | 271 | 269 | 0 | 2 | 0 | 0 | 1 | 255 | 0 | 15 |
 | dofus_data | 161 | 161 | 0 | 0 | 0 | 0 | 1 | 83 | 30 | 47 |
 | encyclopedia_shell | 60 | 60 | 0 | 0 | 0 | 0 | 0 | 2 | 4 | 54 |
 | equipment | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
@@ -90,14 +91,14 @@ Régénération complète : campagnes `runner`, `mutation` et `mutation_report`,
 | network_capture | 539 | 539 | 0 | 0 | 0 | 0 | 0 | 508 | 1 | 30 |
 | organizer | 447 | 445 | 0 | 2 | 0 | 0 | 3 | 60 | 14 | 370 |
 | persistence_identity | 102 | 101 | 0 | 1 | 0 | 0 | 0 | 94 | 1 | 7 |
-| quality_ci | 2439 | 2382 | 6 | 51 | 0 | 0 | 32 | 91 | 1 | 2315 |
+| quality_ci | 2439 | 2383 | 6 | 50 | 0 | 0 | 32 | 91 | 1 | 2315 |
 | shared_ui | 436 | 404 | 0 | 32 | 0 | 0 | 12 | 127 | 16 | 281 |
 | startup_lifecycle | 131 | 131 | 0 | 0 | 0 | 0 | 2 | 36 | 13 | 80 |
 | travel | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 |
 | windows_qt_runtime | 29 | 28 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | 27 |
 | world_scan | 21 | 21 | 0 | 0 | 0 | 0 | 1 | 0 | 8 | 12 |
 | zaap | 5 | 4 | 0 | 1 | 0 | 0 | 0 | 3 | 0 | 2 |
-| **Total** | 7281 | 7149 | 7 | 125 | 0 | 0 | 218 | 2380 | 135 | 4548 |
+| **Total** | 7293 | 7171 | 7 | 115 | 0 | 0 | 218 | 2401 | 135 | 4539 |
 
 ### Tests manquants
 
