@@ -4,6 +4,10 @@ on:
     types: [labeled]
 permissions:
   contents: read
+# Another label must not cancel the run this label asked for.
+concurrency:
+  group: superseded-feature-scoped-proof-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
 jobs:
   pure-python:
     if: github.event.label.name == 'ci:feature-scoped'

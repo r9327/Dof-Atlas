@@ -86,6 +86,29 @@ et les budgets RAM/preload PASS sur le même SHA exact. Une route SCOPED et un
 verdict Doctor vert signifient seulement VALIDATED ; ils n'autorisent pas la
 fusion automatique et ne certifient pas une phase.
 
+## EXE Windows et benchmarks : seulement si la PR les concerne (#590)
+
+Sur une PR, la campagne `Doctor / EXE and benchmarks for impacting changes`
+(EXE, installateur, RAM, preload, parcours chronométrés) est sélectionnée par
+ce que la PR touche, jamais par son nombre de fichiers : packaging, démarrage,
+dépendances ou données livrées. L'inventaire exécutable est
+`HEAVY_CI_TRIGGERS` dans `tools/atlas_doctor_lib/ci_orchestrator.py` ; un test
+échoue si un fichier des scopes démarrage ou distribution n'y figure pas.
+
+Hors de ces impacts, les benchmarks RAM, preload et runtime ne tournent que si
+leur propre code change, si le périmètre est inconnu, ou pour le canari HIGH
+qui les exige comme preuve. Restent inchangés : Doctor FAST, parcours
+utilisateur, scénarios UI, Graphify, revue de dépendances, Merge Gate, FULL et
+benchmarks sur `main` après fusion, EXE de release et lancements manuels.
+Un benchmark non sélectionné est NOT_RUN, jamais PASS.
+Dans le certificat d'une PR, le moteur d'impact de Doctor retire les tests de
+domaine et les jobs Doctor UI, providers et JSON dont il prouve qu'ils ne peuvent
+pas atteindre le changement. Les groupes critiques de la base, le registre CI et
+les tests modifiés tournent toujours. Au moindre doute, la sélection large reste
+entière. La FULL à la fusion n'est pas concernée.
+
+Mesures et rejeu : `docs/performance/ci-impact-selection.md`.
+
 ## Réutilisation contrôlée des tests dans la FULL
 
 L'audit du run 38134779396 a trouvé des tests rejoués malgré une

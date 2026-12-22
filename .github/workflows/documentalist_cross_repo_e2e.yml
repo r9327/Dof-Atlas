@@ -4,6 +4,10 @@ on:
     types: [labeled]
 permissions:
   contents: read
+# Another label must not cancel the run this label asked for.
+concurrency:
+  group: superseded-documentalist-cross-repo-e2e-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
 jobs:
   real-exchange:
     if: github.event.label.name == 'ci:documentalist-e2e'
