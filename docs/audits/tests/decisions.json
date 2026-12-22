@@ -16,5 +16,19 @@
   "tests.test_guide_ultime_stable_progress_keys.GuideUltimeStableProgressKeyTests.test_new_manual_key_does_not_depend_on_fallback_index": ["garder", "Compare deux appels entre eux : un mutant uniforme ne peut pas le faire échouer."],
   "tests.test_guides_phase3.GuidePhase3Tests.test_achievement_quest_opens_quests_tab_and_preserves_success_context": ["réécrire", "Échoue quand la machine est chargée (2 passes sur 3) : à stabiliser."],
   "tests.test_achievements_lot7.AchievementLot7AlignmentTests.test_alignment_choice_can_be_cleared": ["réécrire", "Échoue quand la machine est chargée (1 passe sur 3) : à stabiliser."]
+ },
+ "functions": {
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:_explicit_start_map_path": ["code mort probable", "Aucune référence dans le dépôt hors de sa définition ; `_explicit_start_map_paths`, au pluriel, est utilisée."],
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:guide_level_text": ["code mort probable", "Aucune référence dans le dépôt hors de sa définition."],
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:related_quests": ["code mort probable", "Aucune référence dans le dépôt hors de sa définition. Seule à construire `QuestRelatedInfo`."],
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:step_prerequisites": ["code mort probable", "Aucune référence dans le dépôt hors de sa définition."],
+  "app/modules/encyclopedia/services/quest_graph_service.py:QuestClosure.context_predecessors": ["code mort probable", "Aucune référence dans l'app. `tests/test_guides_v4_prerequisites.py` la remplace par une erreur pour prouver qu'elle n'est pas appelée : adapter ce test au ménage."],
+  "app/modules/encyclopedia/services/quest_graph_service.py:QuestGraphService._criterion_quest_ids": ["code mort probable", "Aucune référence dans le dépôt hors de sa définition."],
+  "app/modules/encyclopedia/services/quest_graph_service.py:QuestGraphService.context_previous_ids": ["code mort probable", "Aucune référence dans le dépôt hors de sa définition."],
+  "app/modules/encyclopedia/services/quest_hierarchy_service.py:QuestHierarchy.neighbors": ["code mort probable", "Aucun appel dans le dépôt : les autres `neighbors` sont des variables de Doctor ou un commentaire."],
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:guide_prerequisites": ["code mort probable", "Aucun appel : le même texte dans `audit_quests_guides.py` est un code d'anomalie."],
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:_guide_step_keys": ["code mort probable", "Appelée seulement par `guide_prerequisites`, elle-même sans appel."],
+  "app/modules/encyclopedia/services/guide_quest_view_model.py:_unique_refs": ["code mort probable", "Appelée seulement par `related_quests`, elle-même sans appel ; `AchievementProvider._unique_refs` est une autre fonction."],
+  "app/modules/encyclopedia/providers/quest_provider.py:QuestProvider.count": ["code mort probable", "Aucun appel `.count()` trouvé sur un fournisseur de quêtes ; nom courant, à revérifier avant de retirer."]
  }
 }
