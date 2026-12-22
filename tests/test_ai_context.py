@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Iterable
 from unittest.mock import patch
 
-from tools import agent, ai_context
+from tools import agent, ai_context, git_hook
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -313,16 +313,50 @@ class AiContextTests(unittest.TestCase):
             checks = ai_context.recommended_tests(ROOT, changed)
         self.assertNotIn("tests.test_doctor_oss_hypothesis", checks)
 
-    def test_committed_context_index_matches_head(self) -> None:
-        index_path = ROOT / ai_context.INDEX_PATH
-        self.assertTrue(index_path.is_file(), index_path)
-        actual = json.loads(index_path.read_text(encoding="utf-8"))
-        expected = ai_context.build_index(ROOT, ai_context.committed_tree_sha(ROOT))
-        self.assertEqual(actual, expected)
+    def test_context_index_is_computed_from_git_and_never_tracked(self) -> None:
+        self.assertEqual(_git(ROOT, "ls-files", "--", ai_context.INDEX_PATH.as_posix()), "")
+        self.assertTrue(ai_context.check_index(ROOT))
+        actual = ai_context.build_index(ROOT, ai_context.committed_tree_sha(ROOT))
         self.assertEqual(actual["schema_version"], 2)
         self.assertNotIn(".ai", actual["entries"])
         self.assertIn("app", actual["entries"])
         self.assertIn("local_dofus_data", actual["entries"])
+
+    def test_two_branches_changing_different_files_merge_without_conflict(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
+            root = Path(directory)
+            _git(root, "init", "-b", "main")
+            _git(root, "config", "user.email", "atlas-tests@example.invalid")
+            _git(root, "config", "user.name", "Dofus Atlas Tests")
+            for name in ("app", "tools"):
+                (root / name).mkdir()
+                (root / name / "a.py").write_text("v1\n", encoding="utf-8")
+            _commit_all(root, "baseline")
+            for branch, name in (("one", "app"), ("two", "tools")):
+                _git(root, "checkout", "-b", branch, "main")
+                (root / name / "a.py").write_text("v2\n", encoding="utf-8")
+                _git(root, "add", "-A")
+                with patch.object(git_hook, "run", return_value=0), patch("builtins.print"):
+                    self.assertEqual(git_hook.pre_commit(root), 0)
+                _commit_all(root, branch)
+            _git(root, "merge", "--no-edit", "one")
+            self.assertTrue(ai_context.check_index(root))
+
+    def test_check_refuses_an_index_that_comes_back_into_git(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
+            root = Path(directory)
+            _git(root, "init")
+            _git(root, "config", "user.email", "atlas-tests@example.invalid")
+            _git(root, "config", "user.name", "Dofus Atlas Tests")
+            (root / "note.txt").write_text("v1\n", encoding="utf-8")
+            _commit_all(root, "baseline")
+            index = root / ai_context.INDEX_PATH
+            index.parent.mkdir()
+            index.write_text("{}\n", encoding="utf-8")
+            self.assertTrue(ai_context.check_index(root), "an untracked leftover is harmless")
+            _commit_all(root, "bad conflict resolution")
+            self.assertFalse(ai_context.check_index(root))
+            self.assertTrue(ai_context.check_index(root, ref="HEAD^"))
 
     def test_git_fingerprint_tracks_create_modify_rename_and_delete(self) -> None:
         with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
@@ -365,7 +399,7 @@ class AiContextTests(unittest.TestCase):
             deleted_sha = deleted_index["entries"]["app"]["sha"]
             self.assertNotEqual(renamed_sha, deleted_sha)
 
-    def test_ai_directory_is_excluded_from_fingerprint_and_sync_stages_index(self) -> None:
+    def test_ai_directory_is_excluded_from_fingerprint(self) -> None:
         with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
             root = Path(directory)
             _git(root, "init")
@@ -387,17 +421,6 @@ class AiContextTests(unittest.TestCase):
             _commit_all(root, "ai-only")
             after_ai_only = ai_context.build_index(root, ai_context.committed_tree_sha(root))
             self.assertEqual(baseline, after_ai_only)
-
-            tracked.write_text("v2\n", encoding="utf-8")
-            _git(root, "add", "app/example.txt")
-            changed = ai_context.sync_index(root, stage=True)
-            self.assertTrue(changed)
-            staged_paths = _git(root, "diff", "--cached", "--name-only").splitlines()
-            self.assertIn("app/example.txt", staged_paths)
-            self.assertIn(".ai/context_index.json", staged_paths)
-            actual = json.loads((root / ai_context.INDEX_PATH).read_text(encoding="utf-8"))
-            expected = ai_context.build_index(root, ai_context.staged_tree_sha(root))
-            self.assertEqual(actual, expected)
 
     def test_drift_warns_without_blocking_unknown_routes(self) -> None:
         report = ai_context.drift_report(ROOT, ["future_area/new_service.py"])
@@ -438,8 +461,6 @@ class AiContextTests(unittest.TestCase):
             for path in (staged, unstaged):
                 path.write_text("# baseline\n", encoding="utf-8")
             _commit_all(root, "baseline")
-            ai_context.sync_index(root, stage=True)
-            _commit_all(root, "record index")
             before = ai_context.handoff_payload(root, base_ref="HEAD", objective="resume")
             self.assertEqual(before["suggested_tests"], [])
             for path in (staged, unstaged, root / "tests/test_untracked_contract.py"):
@@ -557,8 +578,6 @@ class AiContextTests(unittest.TestCase):
         self.assertIn(contract, agents)
         self.assertIn(contract, ai_context.recommended_context([]))
         self.assertTrue((ROOT / contract).is_file())
-        hook = (ROOT / "tools/git_hook.py").read_text(encoding="utf-8")
-        self.assertIn("sync_index", hook)
 
 
 if __name__ == "__main__":

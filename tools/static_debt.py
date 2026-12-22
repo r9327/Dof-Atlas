@@ -198,12 +198,14 @@ def load_baseline(path: Path = BASELINE) -> dict[str, Any]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if payload.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("unsupported static-debt baseline schema")
+    if "totals" in payload:
+        raise ValueError("static-debt totals are computed: remove \"totals\" from the baseline")
     return payload
 
 
 def dump_baseline(findings: Findings, path: Path = BASELINE) -> None:
-    payload = {"schema_version": SCHEMA_VERSION, "versions": VERSIONS,
-               "totals": summary(findings), "findings": findings}
+    # No stored total: it would conflict between any two branches that fix debt.
+    payload = {"schema_version": SCHEMA_VERSION, "versions": VERSIONS, "findings": findings}
     path.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 

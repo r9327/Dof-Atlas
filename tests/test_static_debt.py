@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -93,6 +94,30 @@ class RatchetTests(unittest.TestCase):
         shrunk = {"atlas": {rule: {"app/a.py": 1100}}}
         self.assertEqual(static_debt.compare(base, shrunk, ["atlas"])["status"], "PASS")
 
+    def test_two_branches_fixing_distant_debt_merge_and_keep_both_gains(self) -> None:
+        files = {f"app/f{number}.py": 3 for number in range(9)}
+        base = {"ruff": {"F401": files}}
+        first = {"ruff": {"F401": {**files, "app/f1.py": 2}}}
+        second = {"ruff": {"F401": {**files, "app/f7.py": 1}}}
+        with tempfile.TemporaryDirectory() as directory:
+            paths = [Path(directory) / name for name in ("ours", "base", "theirs")]
+            for path, findings in zip(paths, (first, base, second)):
+                static_debt.dump_baseline(findings, path)
+            merged = subprocess.run(["git", "merge-file", *map(str, paths)], check=False)
+            self.assertEqual(merged.returncode, 0)
+            stored = static_debt.load_baseline(paths[0])["findings"]
+        self.assertEqual(static_debt.summary(stored), {"ruff": 24})
+        self.assertEqual(static_debt.compare(stored, first, ["ruff"])["status"], "FAIL")
+        self.assertEqual(static_debt.compare(stored, second, ["ruff"])["status"], "FAIL")
+
+    def test_stored_totals_are_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            baseline = Path(directory) / "baseline.json"
+            baseline.write_text(json.dumps({"schema_version": 1, "versions": {}, "findings": {},
+                                            "totals": {}}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "totals"):
+                static_debt.load_baseline(baseline)
+
     def test_write_baseline_only_adds_absent_tools(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             baseline = Path(directory) / "baseline.json"
@@ -126,11 +151,11 @@ class RatchetTests(unittest.TestCase):
 
 
 class ConfigurationContractTests(unittest.TestCase):
-    def test_baseline_matches_pinned_versions_and_its_totals(self) -> None:
+    def test_baseline_matches_pinned_versions_and_stores_no_total(self) -> None:
         stored = static_debt.load_baseline()
         self.assertEqual(stored["versions"], static_debt.VERSIONS)
         self.assertEqual(set(stored["findings"]), set(static_debt.TOOLS))
-        self.assertEqual(stored["totals"], static_debt.summary(stored["findings"]))
+        self.assertEqual(set(stored), {"schema_version", "versions", "findings"})
 
     def test_locks_pin_the_same_analyser_versions(self) -> None:
         requirements = (ROOT / "requirements-static.txt").read_text(encoding="utf-8")

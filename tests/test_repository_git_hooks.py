@@ -108,6 +108,7 @@ git('config', 'core.bare', 'true')
 
     def test_forbidden_staged_file_blocks_commit(self) -> None:
         self.assertTrue(find_forbidden(["logs/start_log.txt"]))
+        self.assertTrue(find_forbidden([".ai/context_index.json"]))
 
     def test_pre_push_delegates_to_fast_integrity_gate(self) -> None:
         source = (ROOT / "tools/pre_push.ps1").read_text(encoding="utf-8")

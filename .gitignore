@@ -92,6 +92,8 @@ graphify-out/
 
 # Atlas Doctor — diagnostics temporaires reconstruisibles
 .ai/runtime/
+# Index IA calculé depuis Git (python -m tools.ai_context index) : jamais versionné.
+.ai/context_index.json
 
 # Dérivé local du fond DOFUS Unity : jamais publier sans droits.
 /app/assets/themes/dofus_unity/background_selection_clean.png

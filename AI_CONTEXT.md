@@ -84,11 +84,9 @@ Lire `AI_ENTRYPOINT.md` pour les règles d'autorité et
 
 ## Index automatique
 
-`.ai/context_index.json` contient des empreintes Git compactes de **tout le niveau racine du dépôt**, fichiers et répertoires compris. Chaque sous-arbre est représenté par son SHA Git : créer, modifier, supprimer ou renommer un fichier n'importe où sous ce sous-arbre change donc automatiquement l'empreinte correspondante.
+`py -3.13 -m tools.ai_context index` calcule les empreintes Git compactes de **tout le niveau racine du dépôt**, fichiers et répertoires compris. Chaque sous-arbre est représenté par son SHA Git : créer, modifier, supprimer ou renommer un fichier n'importe où sous ce sous-arbre change donc l'empreinte correspondante. `.ai/` en est exclu.
 
-Seul `.ai/` est exclu de l'empreinte pour éviter que `context_index.json` se référence lui-même. L'index ne contient pas une liste de dizaines de milliers de fichiers.
-
-Le hook `pre-commit` le régénère automatiquement à partir de l'arbre réellement staged. Ne pas l'éditer manuellement.
+L'index n'est **pas versionné** : une copie stockée entrait en conflit à chaque fusion. `ai_context check` refuse `.ai/context_index.json` s'il revient dans Git. En cas de conflit sur ce fichier : `git rm .ai/context_index.json`.
 
 ## Routage et impact
 
@@ -113,7 +111,7 @@ Pour repérer un nouveau chemin que le routeur ne sait pas encore classer :
 py -3.13 -m tools.ai_context drift
 ```
 
-Un chemin non classé produit un warning à examiner. Il ne bloque pas automatiquement une évolution légitime. Un index manquant ou périmé reste en revanche une erreur de cohérence.
+Un chemin non classé produit un warning à examiner. Il ne bloque pas automatiquement une évolution légitime. Un index versionné par erreur reste en revanche une erreur de cohérence.
 
 ## Handoff entre agents
 

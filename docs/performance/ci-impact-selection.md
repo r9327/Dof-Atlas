@@ -216,3 +216,30 @@ Les preuves sont lues sur GitHub : les certificats antérieurs à ce changement
 n'indiquent pas leur environnement et sont refusés. La réutilisation ne commence
 donc qu'au deuxième passage vert d'une branche. Pour un job spécialisé, l'image
 Windows n'est pas comparée. La FULL à la fusion rejoue tout.
+
+## Fichiers générés sans conflit (7/n)
+
+`main` exige des PR à jour. Un conflit bloque la mise à jour en un clic : il
+fallait le résoudre à la main sur chaque PR ouverte, à chaque fusion. La CI
+repasse toujours après une mise à jour : ce lot ne raccourcit pas une PR.
+
+- L'index IA est calculé depuis Git et n'est plus versionné ; `ai_context check`,
+  le hook et `check_generated_files` refusent son retour.
+- Le cliquet de dette ne stocke plus de total : il les calcule depuis les
+  constats par fichier. Ses règles de comparaison n'ont pas changé, et une
+  baseline qui contient encore `totals` est refusée.
+
+Rejeu des 160 fusions à deux parents depuis le 20/11/2026, toutes branches :
+
+| | Avant | Après |
+|---|---:|---:|
+| Fusions en conflit | 92 | 13 |
+
+Les 13 restantes viennent de `.ai/scopes/project_docs.yaml`, écrit à la main ;
+aucune depuis le 21/12. Les trois conflits du cliquet se fusionnent seuls et
+donnent les mêmes constats que la résolution faite à la main. Deux PR qui
+corrigent la dette de fichiers voisins dans la liste peuvent encore se croiser.
+
+Une PR ouverte avant ce changement a un dernier conflit :
+`git rm .ai/context_index.json`, puis garder les constats de la baseline sans le
+bloc `totals`.
