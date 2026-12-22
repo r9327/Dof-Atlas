@@ -162,7 +162,11 @@ working_set:
   - tools/doctor_scenario_runner.py
   - tools/doctor_shadow_campaign.py
   - tools/ganymede_action_step_contract.py
-  - tools/ganymede_source_link_ingest.py
+  - tools/ganymede_guides/
+  - tests/test_ganymede_guides_extract.py
+  - tests/fixtures/ganymede_guides/
+  - tools/ganymede_ids/
+  - tests/test_ganymede_ids.py
   - tools/git_hook.py
   - tools/guide_action_contract.py
   - tools/guide_action_model.py
