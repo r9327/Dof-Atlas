@@ -3,13 +3,17 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import http.server
 import io
 import json
+import os
 import subprocess
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from tools import ci_pr_proof
 from tools.ci_pr_proof import WORKFLOW, find_proof
@@ -177,9 +181,32 @@ class FindProofTests(GitCase):
         self.refused("OSError", fetch=broken)
         self.refused("NO_PREVIOUS_RUN", fetch=lambda _path: {"workflow_runs": []})
 
-    def test_the_download_never_forwards_the_token_to_the_storage_host(self):
-        handler = ci_pr_proof._NoRedirect()
-        self.assertIsNone(handler.redirect_request(None, None, 302, "", {}, "https://x.invalid"))
+
+class DownloadTests(unittest.TestCase):
+    def test_the_token_stays_with_github_when_the_artifact_is_elsewhere(self):
+        seen = []
+
+        class Api(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers["Authorization"]))
+                self.send_response(302)
+                self.send_header("Location", "https://storage.invalid/file")
+                self.end_headers()
+
+            def log_message(self, *_args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Api)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        api = ci_pr_proof.GitHub(REPO, "secret")
+        api.url = f"http://127.0.0.1:{server.server_port}/"
+        with patch.dict(os.environ, {"no_proxy": "*"}), \
+                patch.object(ci_pr_proof.urllib.request, "urlopen",
+                             return_value=io.BytesIO(b"zip")) as storage:
+            self.assertEqual(api.download(5), b"zip")
+        self.assertEqual(seen, [("/actions/artifacts/5/zip", "Bearer secret")])
+        storage.assert_called_once_with("https://storage.invalid/file", timeout=60)
 
 
 if __name__ == "__main__":
