@@ -23,7 +23,11 @@ working_set:
   - app/distribution/data_pack_plan.py
   - app/distribution/data_pack_store.py
   - app/distribution/data_pack_verify.py
+  - tests/test_data_pack_cli.py
+  - tests/test_data_pack_plan.py
+  - tests/test_data_pack_store.py
   - tests/test_data_pack_verify.py
+  - tests/test_launch_pack_recovery.py
   - app/distribution/file_clone.py
   - app/distribution/health.py
   - app/distribution/install.py

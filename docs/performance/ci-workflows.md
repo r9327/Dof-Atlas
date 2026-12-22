@@ -1,6 +1,7 @@
 # Carte des workflows CI (#618)
 
-41 workflows, 9 199 lignes de YAML, dont 1 091 de Python écrit dans le YAML.
+Au départ : 41 workflows, 9 199 lignes de YAML, dont 1 091 de Python écrit dans le
+YAML.
 `python -m tools.ci_workflows check` échoue si un workflow manque ici, si un
 workflow cité n'existe plus, ou si un workflow vise un test, un script, un module
 ou un chemin inexistant. Il tourne au début de la CI de chaque PR.
@@ -82,17 +83,18 @@ modules de tests qu'ils nomment ne sont nommés par aucun autre workflow :
 |---|---|---|---|---|
 | `deep-validation.yml` | manuel | Validation longue sur PC enregistré | 0 | Supprimer |
 | `guide-ultime-v5-ui.yml` | manuel | Diagnostic des guides sur PC enregistré | 0 | Supprimer |
-| `dev-ui-final-validation.yml` | PR qui le modifie | Capture de la page Dev UI | 0 | Supprimer |
-| `dev-ui-visual-capture.yml` | PR qui le modifie | Captures Unity | 0 | Supprimer, après contrôle de ses 7 tests propres |
-| `guides-cawotte-live-diagnostic.yml` | manuel | Lecture en direct de Cawotte | 0 | Supprimer |
-| `feature_scoped_proof.yml` | étiquette | Tests isolés d'une fonctionnalité | 0 | Supprimer |
-| `documentalist_cross_repo_e2e.yml` | étiquette | Échange avec Atlas-Holding | 0 | Supprimer ou garder : à décider |
-| `holding_atlas_updater_e2e.yml` | étiquette | Mise à jour depuis Atlas-Holding | 0 | Supprimer ou garder : à décider |
 
-## Cible proposée, à valider
+Six autres ont été supprimés (#620) : `dev-ui-final-validation`,
+`dev-ui-visual-capture`, `guides-cawotte-live-diagnostic`, `feature_scoped_proof`,
+`documentalist_cross_repo_e2e` et `holding_atlas_updater_e2e`. Leurs tests restent
+dans la suite complète et dans les domaines du certificat. Les captures Dev UI et
+le diagnostic Cawotte se lancent à la main, avec `tools.dev_ui_snapshot` et
+`tests/test_atlas_guide_live_cawotte_probe.py`. Les deux échanges réels avec
+Atlas-Holding ne sont plus joués ; seuls restent les tests des paquets de données.
 
-De 41 à 14 workflows si les huit derniers sont supprimés : les dix gardés
-ci-dessus, plus `contracts`, `focused-qt`, `benchmarks` et `on-demand`.
-Aucun workflow n'est fusionné ni supprimé par ce lot. Les noms des contrôles
-obligatoires sur `main` (`Public PR / Safe Validation` et
-`Certification Policy / Merge Gate`) ne changent pas.
+## Cible validée le 22/12/2026
+
+De 41 à 14 workflows : les dix gardés ci-dessus, plus `contracts`, `focused-qt`,
+`benchmarks` et `on-demand`. Il en reste 35. Les noms des contrôles obligatoires
+sur `main` (`Public PR / Safe Validation` et `Certification Policy / Merge Gate`)
+ne changent pas.
