@@ -29,9 +29,17 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
     sources = [path for path in changed if path.endswith(".py")]
     errors: list[dict[str, str]] = []
     checked = 0
+    deleted = 0
     for name in sources[:MAX_PYTHON_SOURCES]:
         relative = Path(name)
         selected = root / relative
+        safe_name = not (relative.is_absolute() or "\\" in name
+                         or any(part in {".", "..", ""} for part in relative.parts))
+        if safe_name and not selected.exists() and not selected.is_symlink():
+            # Deleted by the diff: nothing to parse; the caller reports it as
+            # a structural change needing review, never as a syntax failure.
+            deleted += 1
+            continue
         if (relative.is_absolute() or "\\" in name
                 or any(part in {".", "..", ""} for part in relative.parts)
                 or selected.is_symlink()
@@ -49,7 +57,7 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
             errors.append({"path": name, "reason": type(exc).__name__})
     return {
         "status": "FAIL" if errors else "PARTIAL" if len(sources) > MAX_PYTHON_SOURCES else "PASS",
-        "checked": checked, "source_total": len(sources),
+        "checked": checked, "deleted": deleted, "source_total": len(sources),
         "truncated": len(sources) > MAX_PYTHON_SOURCES,
         "errors": errors[:MAX_PYTHON_SOURCES],
         "scope": "Changed Python sources only, AST syntax; no imports or UI execution.",

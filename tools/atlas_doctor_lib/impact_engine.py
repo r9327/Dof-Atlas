@@ -1,16 +1,29 @@
+"""Doctor's single impact engine.
+
+Graphify proposes dependencies; one AST import verifier (``static_imports``)
+confirms them against the current source. Every impact question is a view of
+this engine:
+
+* ``source_view``    current-source reverse imports, no Graphify;
+* ``graph_view``     Graphify candidates confirmed by the same AST verifier;
+* ``consumer_view``  one target's static and dynamic consumer leads;
+* ``change_view``    a Git diff plan combining the views above;
+* ``analyze``        the default composition used by ``explain``.
+
+All views are read-only: they never import application modules, rebuild
+Graphify, start Qt or execute tests. Dynamic consumers are never inferred to
+be absent merely because static imports have no matches.
+"""
 from __future__ import annotations
 
-"""Source-confirmed, bounded reverse dependency analysis for changed Python files.
-
-This is a read-only on-demand Doctor operation. It never imports application
-modules, builds Graphify, starts Qt or executes tests. Dynamic consumers are
-not inferred to be absent merely because static imports have no matches.
-"""
 import ast
 import subprocess
 from collections import deque
+from collections.abc import Callable, Container
 from pathlib import Path
 from typing import Any
+
+VIEWS = ("auto", "source", "graph", "consumers", "change")
 
 MAX_SOURCE_FILES = 1600
 MAX_TOTAL_BYTES = 40 * 1024 * 1024
@@ -47,7 +60,7 @@ def _safe_relative(root: Path, raw: str) -> str | None:
     return path.as_posix()
 
 
-def _module_path(parts: list[str], available: set[str]) -> str | None:
+def _module_path(parts: list[str], available: Container[str]) -> str | None:
     if not parts or not all(part.isidentifier() for part in parts):
         return None
     stem = "/".join(parts)
@@ -57,7 +70,23 @@ def _module_path(parts: list[str], available: set[str]) -> str | None:
     return None
 
 
-def _imports(source: str, tree: ast.AST, available: set[str]) -> tuple[list[tuple[str, int]], int, list[tuple[str, int]]]:
+class _ExistingFiles:
+    """Container view of repository files present on disk (tracked or not)."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def __contains__(self, path: object) -> bool:
+        return isinstance(path, str) and (self.root / path).is_file()
+
+
+def static_imports(source: str, tree: ast.AST, available: Container[str]) -> tuple[list[tuple[str, int]], int, list[tuple[str, int]]]:
+    """The engine's only AST import verifier.
+
+    Returns ``(static, unresolved, dynamic)``: confirmed ``(module_path, line)``
+    imports, the count of sites whose target cannot be resolved statically,
+    and literal ``import_module``/``__import__`` candidates (never executed).
+    """
     parent = source.removesuffix(".py").split("/")
     package = parent[:-1]  # Both foo/bar.py and foo/__init__.py live in foo
     found: set[tuple[str, int]] = set()
@@ -80,14 +109,20 @@ def _imports(source: str, tree: ast.AST, available: set[str]) -> tuple[list[tupl
             if node.module:
                 origin += node.module.split(".")
             matches = []
-            target = _module_path(origin, available)
-            if target:
-                matches.append(target)
+            package_names = bool(node.module)
             for alias in node.names:
+                submodule = None
                 if alias.name != "*":
                     submodule = _module_path(origin + alias.name.split("."), available)
-                    if submodule:
-                        matches.append(submodule)
+                if submodule:
+                    matches.append(submodule)
+                else:
+                    package_names = True
+            # ``from . import child`` depends on the child module only; any
+            # other imported name (or a named module) depends on the package.
+            target = _module_path(origin, available) if package_names else None
+            if target:
+                matches.append(target)
             for dest in matches:
                 if dest != source:
                     found.add((dest, node.lineno))
@@ -109,7 +144,7 @@ def _imports(source: str, tree: ast.AST, available: set[str]) -> tuple[list[tupl
     return sorted(found), unresolved, sorted(dynamic)
 
 
-def source_reverse_impact(root: Path, changed_paths: list[str], *, depth: int = 2) -> dict[str, Any]:
+def source_view(root: Path, changed_paths: list[str], *, depth: int = 2) -> dict[str, Any]:
     """Confirm static source imports by AST; return bounded reverse impact.
 
     No result can declare an unobserved module safe to delete. A graph from a
@@ -156,7 +191,7 @@ def source_reverse_impact(root: Path, changed_paths: list[str], *, depth: int = 
             errors.append({"path": path, "reason": type(exc).__name__})
             continue
         inspected += 1
-        deps, unresolved, dynamic = _imports(path, tree, available)
+        deps, unresolved, dynamic = static_imports(path, tree, available)
         dynamic_sites += unresolved
         for target, line in deps:
             backwards.setdefault(target, []).append((path, line))
@@ -220,4 +255,89 @@ def source_reverse_impact(root: Path, changed_paths: list[str], *, depth: int = 
         "read_only": True, "tests_executed": False, "graph_rebuilt": False,
         "safe_to_delete": False, "runtime_coverage_proven": False,
         "limits": "Static imports are source-confirmed; literal importlib calls are unexecuted candidate consumers. Two levels, 1600 files/40 MiB. Reflective Qt receivers, plugins and external users remain unknown.",
+    }
+
+
+def file_imports(root: Path, relative: str, tree: ast.AST) -> list[str]:
+    """Current internal imports of one parsed file, via the single verifier."""
+    static, _unresolved, _dynamic = static_imports(relative, tree, _ExistingFiles(root))
+    return list(dict.fromkeys(target for target, _line in sorted(static, key=lambda row: row[1])))
+
+
+def graph_view(root: Path, paths: list[str], *, symbol: str | None = None,
+               depth: int = 1) -> dict[str, Any]:
+    """Graphify candidates, each confirmed by ``static_imports`` on current source."""
+    from tools import agent
+    from tools.agent_graph import reverse_impact
+
+    try:
+        # agent._internal_imports delegates to file_imports (single verifier).
+        return reverse_impact(
+            root, list(paths), symbol=symbol, depth=depth,
+            imports_resolver=agent._internal_imports, symbols_resolver=agent._python_symbols,
+            impact_resolver=agent.impact_payload,
+        )
+    except ValueError as exc:
+        raise agent.AgentConfigError(str(exc)) from exc
+
+
+def consumer_view(root: Path, target: str) -> dict[str, Any]:
+    """One target's graph-confirmed consumers plus dynamic leads to review."""
+    from .consumer_sites import inspect_consumer_sites
+    return inspect_consumer_sites(root, target)
+
+
+def change_view(root: Path, *, base_ref: str,
+                cost_reports: list[Path] | None = None) -> dict[str, Any]:
+    """Impact of a Git diff: source and graph views plus targeted tests."""
+    from .change_intelligence import build_change_plan
+    return build_change_plan(root, base_ref=base_ref, cost_reports=cost_reports)
+
+
+def analyze(root: Path, paths: list[str], *, view: str = "auto", depth: int = 2,
+            symbol: str | None = None, base_ref: str = "HEAD",
+            graph_status: Callable[[Path], dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Answer an impact question with the requested view.
+
+    ``auto`` always runs the source view and adds the graph view only when the
+    Graphify cache matches the current tree, so a stale graph never decides.
+    """
+    if view not in VIEWS:
+        raise ValueError(f"Unknown impact view: {view}")
+    if view == "source":
+        return source_view(root, paths, depth=depth)
+    if view == "graph":
+        return graph_view(root, paths, symbol=symbol, depth=min(depth, 2))
+    if view == "consumers":
+        if len(paths) != 1:
+            raise ValueError("The consumers view expects exactly one path")
+        return consumer_view(root, paths[0])
+    if view == "change":
+        return change_view(root, base_ref=base_ref)
+    python = [path for path in paths if path.endswith(".py")]
+    if not python:
+        return {"schema_version": 1, "kind": "doctor_impact", "view": "auto",
+                "status": "NOT_REQUIRED", "reason": "No Python path to analyze.",
+                "source": None, "graph": None, "safe_to_delete": False}
+    source = source_view(root, python, depth=depth)
+    if graph_status is None:
+        from .architecture import graph_status
+    graph_state = graph_status(root)
+    graph: dict[str, Any] | None = None
+    if graph_state.get("status") == "PASS":
+        graph = graph_view(root, python, symbol=symbol, depth=min(depth, 2))
+    statuses = {source.get("status"), (graph or {}).get("status")}
+    status = "BLOCKED" if "BLOCKED" in statuses else (
+        "CONFIRMED" if source.get("status") == "SOURCE_CONFIRMED"
+        and (graph is None or graph.get("status") == "PASS") else "REVIEW")
+    return {
+        "schema_version": 1, "kind": "doctor_impact", "view": "auto",
+        "status": status, "paths": python, "depth": depth,
+        "source": source,
+        "graph": graph if graph is not None else {
+            "status": graph_state.get("status"), "reason": graph_state.get("reason"),
+            "rebuild_command": graph_state.get("rebuild_command")},
+        "read_only": True, "tests_executed": False, "graph_rebuilt": False,
+        "safe_to_delete": False,
+        "limits": "Graphify proposes, current-source AST confirms. Reflective Qt receivers, plugins and external users remain unknown.",
     }
