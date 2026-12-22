@@ -4,6 +4,9 @@ Sous-issue #599 de #589, après la mesure (#596). Même état de `main` (`5f7860
 Linux, Python 3.13, sans affichage. Aucun code de l'app ni aucun test existant n'a
 changé : les modifications vivent en mémoire ou dans des copies séparées du dépôt.
 
+> Photo du 22/12, avant correction. Les tests de la bascule Ganymede et du contrôle de
+> chemin ont été réécrits depuis (#605) ; `registre.md` donne leur état à jour.
+
 ## Méthode
 
 1. On modifie une instruction de l'app (un « mutant » : comparaison inversée,
