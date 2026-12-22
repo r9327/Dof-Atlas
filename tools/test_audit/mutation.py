@@ -82,7 +82,7 @@ def _variants(node: ast.AST) -> Iterator[tuple[str, ast.AST]]:
         new = copy.deepcopy(node)
         new.op = _ARITHMETIC[type(node.op)]()
         yield "arithmetic", new
-    elif isinstance(node, ast.Constant) and type(node.value) in (bool, int):
+    elif isinstance(node, ast.Constant) and isinstance(node.value, int):
         value = not node.value if isinstance(node.value, bool) else node.value + 1
         yield "constant", ast.copy_location(ast.Constant(value), node)
     elif isinstance(node, ast.Return) and node.value is not None and not (
@@ -98,8 +98,8 @@ def mutants(source: str) -> list[dict[str, Any]]:
     tree = ast.parse(source)
     found = []
 
-    def inside(function: ast.AST, qualname: str) -> None:
-        stack = list(reversed(function.body))
+    def inside(function: ast.FunctionDef | ast.AsyncFunctionDef, qualname: str) -> None:
+        stack: list[Any] = list(reversed(function.body))
         while stack:
             node = stack.pop()
             for operator, _new in _variants(node):
@@ -142,7 +142,9 @@ class _Replace(ast.NodeTransformer):
 def mutated_code(source: str, filename: str, mutant: dict[str, Any]) -> types.CodeType:
     """Compiled code of the outermost function holding the mutant."""
     transformer = _Replace(mutant)
-    tree = ast.fix_missing_locations(transformer.visit(ast.parse(source)))
+    tree = ast.parse(source)
+    transformer.visit(tree)
+    ast.fix_missing_locations(tree)
     if not transformer.done:
         raise ValueError(f"Mutant not found: {mutant}")
     pending = [compile(tree, filename, "exec")]

@@ -12,6 +12,7 @@ is a developer tool here, never an application dependency.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
 import subprocess
@@ -127,7 +128,7 @@ def run_module(module: str, output: Path, *, with_coverage: bool) -> int:
     """Child process: run one module and write ``<module>.json``."""
     coverage = None
     if with_coverage:
-        import coverage as coverage_package
+        coverage_package = importlib.import_module("coverage")
 
         coverage = coverage_package.Coverage(
             data_file=str(output / f"{module}.coverage"), data_suffix=False,

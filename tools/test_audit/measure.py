@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import importlib
 import json
 import sqlite3
 from collections import defaultdict
@@ -112,7 +113,7 @@ def functions(source: str) -> list[dict[str, Any]]:
 
 def file_coverage(root: Path, executed: dict[str, set[int]], paths: Iterable[str]) -> dict[str, dict[str, Any]]:
     """Executed share of each file and functions no test ever enters."""
-    from coverage.parser import PythonParser
+    PythonParser = importlib.import_module("coverage.parser").PythonParser
 
     result = {}
     for name in paths:
