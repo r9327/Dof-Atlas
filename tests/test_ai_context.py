@@ -10,6 +10,7 @@ from typing import Iterable
 from unittest.mock import patch
 
 from tools import agent, ai_context
+from tools.check_generated_files import find_forbidden
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -316,6 +317,7 @@ class AiContextTests(unittest.TestCase):
     def test_context_index_is_computed_and_never_stored(self) -> None:
         self.assertTrue(ai_context.check_index(ROOT))
         self.assertFalse((ROOT / ai_context.INDEX_PATH).exists())
+        self.assertTrue(find_forbidden([ai_context.INDEX_PATH.as_posix()]))
         computed = ai_context.build_index(ROOT, ai_context.committed_tree_sha(ROOT))
         self.assertEqual(computed["schema_version"], 2)
         self.assertNotIn(".ai", computed["entries"])
