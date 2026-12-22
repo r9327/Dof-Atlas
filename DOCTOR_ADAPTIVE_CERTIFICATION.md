@@ -114,7 +114,11 @@ original budgets. Optimize based on measured end-to-end time, not estimates.
 - Phase closure must continue to satisfy the original phase contract.
 - No stale Graphify graph can justify reduced test coverage.
 - Path deletions, renamed modules and unknown dynamic Qt callbacks escalate.
-- A failed test never passes by rerun or flaky heuristic.
+- A failed test never passes by rerun or flaky heuristic. A rerun only diagnoses.
+  On a PR, a test already quarantined with its own open issue may fail once without
+  blocking if a rerun succeeds; it is reported unstable, never as passed, and still
+  blocks when every rerun fails (`docs/audits/tests/instabilite.md`). FULL ignores
+  the quarantine.
 - The planner's own source changes force enhanced independent validation.
 - A missing proof is a blocked certificate, not a default PASS.
 - PR #127, #131, #134, #136 and their code remain untouched.

@@ -207,6 +207,7 @@ class DomainRunnerTests(unittest.TestCase):
             ("show", f"{base}:tools/atlas_integrity_policy.json"): policy,
             ("show", f"{base}:tools/atlas_doctor_lib/ci_tooling_scope.py"):
                 'TESTS = ("doctor_ci_orchestrator",)',
+            ("ls-tree", "--name-only", base, "--", "tools/test_audit/quarantine.json"): "",
         }
         plan = certification.plan_domains(
             base_sha=base, candidate_sha=HEAD, paths=["app/craft_preload.py"])

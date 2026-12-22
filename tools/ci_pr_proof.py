@@ -34,7 +34,7 @@ TESTS_STEP = "Run independently required domain certification"
 # These files decide what is run, proved and reused: no proof survives them.
 TRUST_FILES = tuple(sorted({
     WORKFLOW, "tools/atlas_full_suite_proof.py", "tools/atlas_doctor_lib/ci_orchestrator.py",
-    *ENGINE_FILES}))
+    "tools/test_audit/stability.py", *ENGINE_FILES}))
 MAX_AGE = dt.timedelta(days=7)
 MAX_BYTES = 8_000_000
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -113,7 +113,9 @@ def _proven_modules(evidence: dict[str, Any], origin: dict[str, Any],
         raise Refused("INVALID_EVIDENCE")
     modules = {name: row for name, row in (evidence.get("reused_modules") or {}).items()
                if dt.timedelta(0) <= now - _moment(row["proven_at"]) <= MAX_AGE}
-    modules |= dict.fromkeys(evidence["required_modules"], origin)
+    # A module with an unstable test did not pass entirely: never reuse it.
+    unstable = {name.rsplit(".", 2)[0] for name in evidence.get("unstable_tests") or {}}
+    modules |= dict.fromkeys(set(evidence["required_modules"]) - unstable, origin)
     if not all(MODULE.fullmatch(name) for name in modules):
         raise Refused("INVALID_EVIDENCE")
     return modules
