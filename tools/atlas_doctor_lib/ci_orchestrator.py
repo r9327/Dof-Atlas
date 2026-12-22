@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """Doctor-first GitHub CI selection, without Qt, installs, tests or dispatch APIs.
 
 The existing Phase adaptive gate owns application certification eligibility.
@@ -7,8 +5,11 @@ Known CI-only changes run tooling contracts without certifying the application.
 This module composes those decisions with UI impact and specialist contracts.
 A selected job must actually finish successfully; this plan grants no PASS.
 """
+from __future__ import annotations
+
 import json
 from fnmatch import fnmatchcase
+from functools import partial
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,8 @@ from tools.phase_adaptive_gate import critical_changed
 from tools.atlas_doctor_lib.doctor_ui_ci import classify_ui
 from tools.atlas_doctor_lib.ci_tooling_scope import eligible as tooling_eligible, QT_DETECTOR_PATHS
 from tools.atlas_doctor_lib.high_smart_scope import eligible as high_smart_eligible
+from tools.atlas_doctor_lib.ci_test_selection import JOB_ENTRYPOINTS, unreached_jobs
+from tools.atlas_doctor_lib.impact_tests import tests_view
 
 REGISTRY = Path(__file__).with_name('ci_routes.json')
 
@@ -78,8 +81,25 @@ def heavy_ci_impact(paths: list[str], *, event: str, deleted=(),
     }
 
 
+def _job_itself_changed(name: str, paths: list[str], ui_plan: dict) -> bool:
+    """The job must run to prove its own change, whatever the product impact."""
+    return (f'.github/workflows/{name}.yml' in paths
+            or (name == 'doctor-ui' and 'validator-smoke' in ui_plan.get('selected_scenarios', ())))
+
+
+def job_impact(root: Path, base: str, *, event: str, domain_plan: dict,
+               workflows: dict) -> dict | None:
+    """Ask the engine only about selected jobs, on a known, removal-free PR."""
+    entrypoints = [path for name, paths in JOB_ENTRYPOINTS.items()
+                   if workflows.get(name, {}).get('selected') for path in paths]
+    if event != 'pull_request' or domain_plan['status'] != 'READY_TO_EXECUTE' or not entrypoints:
+        return None
+    return tests_view(root, base_ref=base, entrypoints=entrypoints, tests=False)
+
+
 def select_workflows(paths: list[str], *, event: str, phase_route: dict,
-                     ui_plan: dict, deleted=(), tooling_scope=None, domain_plan=None) -> dict:
+                     ui_plan: dict, deleted=(), tooling_scope=None, domain_plan=None,
+                     unreached: frozenset[str] = frozenset()) -> dict:
     if event not in {'pull_request', 'push', 'workflow_dispatch'}:
         raise ValueError('Unsupported Doctor CI event')
     registry = json.loads(REGISTRY.read_text(encoding='utf-8'))
@@ -213,6 +233,10 @@ def select_workflows(paths: list[str], *, event: str, phase_route: dict,
             if name == 'doctor-ui' and 'ui' in owners:
                 selected = True
                 reasons.append('Required UI domain is impacted')
+            if (selected and name in unreached and not high_smart
+                    and not _job_itself_changed(name, paths, ui_plan)):
+                selected = False
+                reasons = ['PROVEN_UNREACHED: no code run by this job can reach the change']
         # On an impacting PR, the single Doctor Complete job ALREADY executes these
         # exact specialist workflows and archives their results. Scheduling
         # a second sibling job with the same GitHub concurrency group cancels
@@ -286,9 +310,15 @@ def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
         scope_owners = ()
     domain_plan = plan_domains(base_sha=base, candidate_sha=candidate_sha,
                                paths=every_path, deleted=deleted, scope_owners=scope_owners)
-    result = select_workflows(paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted,
+    select = partial(
+        select_workflows, paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted,
         tooling_scope=tooling_eligible(paths, deleted=deleted, root=root, base_sha=base),
         domain_plan=domain_plan)
+    result = select()
+    impact = job_impact(root, base, event=event, domain_plan=domain_plan,
+                        workflows=result['workflows'])
+    if unreached := unreached_jobs(impact, candidate_sha=candidate_sha):
+        result = select(unreached=unreached)
     execution_mode = ('PR_DOMAIN_MODULES' if event == 'pull_request' and result['phase']
                       else 'RELEASE_FULL' if event in {'push', 'workflow_dispatch'}
                       else 'FOCUSED_CONTRACTS')
@@ -298,6 +328,8 @@ def plan_ci(root: Path, *, base_ref: str, candidate_sha: str, event: str,
         'changed_paths': paths, 'deleted_paths': deleted,
         'phase_route': route, 'ui_plan': ui, 'execution_mode': execution_mode,
         'domain_plan': domain_plan, **result,
+        'test_impact': {key: impact[key] for key in ('status', 'reasons', 'entrypoints')}
+                       if impact else {'status': 'NOT_REQUIRED', 'reasons': [], 'entrypoints': {}},
         'tests_executed': False, 'phase_certified': False, 'merge_authorized': False,
     }
 

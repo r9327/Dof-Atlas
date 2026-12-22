@@ -101,6 +101,12 @@ qui les exige comme preuve. Restent inchangés : Doctor FAST, parcours
 utilisateur, scénarios UI, Graphify, revue de dépendances, Merge Gate, FULL et
 benchmarks sur `main` après fusion, EXE de release et lancements manuels.
 Un benchmark non sélectionné est NOT_RUN, jamais PASS.
+Dans le certificat d'une PR, le moteur d'impact de Doctor retire les tests de
+domaine et les jobs Doctor UI, providers et JSON dont il prouve qu'ils ne peuvent
+pas atteindre le changement. Les groupes critiques de la base, le registre CI et
+les tests modifiés tournent toujours. Au moindre doute, la sélection large reste
+entière. La FULL à la fusion n'est pas concernée.
+
 Mesures et rejeu : `docs/performance/ci-impact-selection.md`.
 
 ## Réutilisation contrôlée des tests dans la FULL
