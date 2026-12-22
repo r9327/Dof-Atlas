@@ -16,11 +16,12 @@ import tarfile
 import tempfile
 from typing import Any, Iterable, Mapping
 
+from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
 from tools.atlas_doctor_lib.ci_test_selection import (
     changed_test_paths as _changed_domain_test_paths, domain_test_modules as _module_sources,
     select_test_modules,
 )
-from tools.atlas_doctor_lib.impact_tests import tests_view
+from tools.atlas_doctor_lib.impact_tests import tests_views
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DOMAINS = ("ci", "craft", "quests", "guides", "ui", "startup", "identity", "data", "organizer")
@@ -1133,7 +1134,8 @@ def exact_git_diff(base_sha: str, candidate_sha: str) -> tuple[list[str], list[s
     return changed, deleted
 
 
-def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> dict[str, Any]:
+def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
+                         proof: dict[str, Any] | None = None) -> dict[str, Any]:
     """Run every mapped test, all touched tests, and base-anchored CI contracts."""
     import hashlib
     import time
@@ -1189,6 +1191,8 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
             module_names.update(group["modules"])
     if "ci" in domains:
         module_names.update(base_ci)
+    critical = frozenset(module_names)  # Never reused from an earlier commit.
+    if "ci" in domains:
         for name in previous_tests:
             path = root / "tests" / ("test_" + name + ".py")
             if not path.is_file() or path.is_symlink():
@@ -1206,12 +1210,21 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
         if not test.is_file() or test.is_symlink():
             raise ValueError("Removed/unsafe required test: " + relative)
         module_names.add("tests." + test.stem)
-    impact = tests_view(root, base_ref=base_sha) if domain_names - module_names else None
+    # Analysing costs more than a CI-only selection could save.
+    refs = [base_sha]
+    if proof and proof.get("status") == "FOUND" and not proof.get("identical_tree"):
+        refs.append(proof["proven_sha"])
+    views = tests_views(root, base_refs=refs) if domain_names - module_names else []
+    impact = views[0] if views else None
     selection = select_test_modules(mandatory=module_names, domain=domain_names,
                                     impact=impact, candidate_sha=head)
     print(f"Test selection: {selection['mode']}, {len(selection['modules'])} modules,",
           f"{len(selection['left_out'])} left out:", "; ".join(selection["reasons"]), flush=True)
-    mandatory = selection["modules"]
+    reuse = reusable_modules(proof, wanted=selection["modules"], always=critical,
+                             since=views[1] if len(views) > 1 else None, candidate_sha=head)
+    print(f"Proof reuse: {len(reuse['modules'])} modules from {reuse['proven_sha']}:",
+          reuse["reason"], flush=True)
+    mandatory = [name for name in selection["modules"] if name not in reuse["modules"]]
     loader = unittest.TestLoader()
     suite = unittest.TestSuite([loader.loadTestsFromName(name) for name in mandatory])
     if loader.errors:
@@ -1237,6 +1250,9 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
         ).hexdigest(),
         "domains": domains, "required_modules": mandatory,
         "selection": {key: value for key, value in selection.items() if key != "modules"},
+        # Green on an earlier commit of this PR; not executed on this SHA.
+        "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
+        "environment": environment(),
         "expected_test_ids": sorted(expected), "successful_test_ids":
             sorted(k for k, status in statuses if status == "ok"),
         "tests_run": result.testsRun,
@@ -1256,6 +1272,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--execute", action="store_true",
                         help="Run exact-SHA selected module tests on this Windows runner")
+    parser.add_argument("--proof", type=Path,
+                        help="Previous green certificate found by tools.ci_pr_proof")
     args = parser.parse_args()
     head = _git("rev-parse", "HEAD").strip()
     if head != args.candidate_sha:
@@ -1271,7 +1289,8 @@ def main() -> int:
         print("Modular domain selection BLOCKED:", outcome["reasons"])
         return 1
     if args.execute:
-        evidence = execute_domain_tests(outcome, root=Path.cwd(), base_sha=args.base_sha)
+        evidence = execute_domain_tests(outcome, root=Path.cwd(), base_sha=args.base_sha,
+                                        proof=load_proof(args.proof))
         proof = args.output.with_name("domain_test_evidence.json")
         proof.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n",
                          encoding="utf-8")

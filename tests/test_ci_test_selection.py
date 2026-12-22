@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ from unittest.mock import patch
 from tools import ci_domain_certification as certification
 from tools.atlas_doctor_lib import ci_orchestrator
 
+from tools.atlas_doctor_lib.ci_proof_reuse import environment
 from tools.atlas_doctor_lib.ci_test_selection import (
     JOB_ENTRYPOINTS, select_test_modules, unreached_jobs,
 )
@@ -98,14 +100,16 @@ class JobSelectionTests(unittest.TestCase):
                 for path in declared:
                     self.assertTrue((ROOT / path).is_file(), path)
 
-    def plan(self, paths, *, ui=(), unreached=frozenset({"doctor-ui", "encyclopedia-provider-import"})):
+    def plan(self, paths, *, ui=(), unreached=frozenset({"doctor-ui", "encyclopedia-provider-import"}),
+             reused=frozenset()):
         domain = certification.plan_domains(
             base_sha="b" * 40, candidate_sha=HEAD, paths=paths)
         return select_workflows(
             paths, event="pull_request", phase_route={"route": "FULL"},
             ui_plan={"status": "UI_REQUIRED" if ui else "NOT_APPLICABLE",
                      "selected_scenarios": list(ui)},
-            tooling_scope=False, domain_plan=domain, unreached=unreached)["workflows"]
+            tooling_scope=False, domain_plan=domain, unreached=unreached,
+            reused=reused)["workflows"]
 
     def test_the_plan_leaves_out_an_unreached_job_and_says_why(self):
         paths = ["app/pages/craft_page.py", "app/quest_catalog.py"]
@@ -118,6 +122,13 @@ class JobSelectionTests(unittest.TestCase):
         untouched = set(before) - {"doctor-ui", "encyclopedia-provider-import"}
         self.assertEqual({n: before[n] for n in untouched}, {n: after[n] for n in untouched})
 
+    def test_the_plan_reuses_a_job_already_green_on_this_pr(self):
+        chosen = self.plan(["app/quest_catalog.py"], ui=["guides-success"],
+                           unreached=frozenset(), reused=frozenset({"doctor-ui"}))
+        self.assertFalse(chosen["doctor-ui"]["selected"])
+        self.assertIn("PROVEN_REUSED", chosen["doctor-ui"]["reasons"][0])
+        self.assertTrue(chosen["encyclopedia-provider-import"]["selected"])
+
     def test_a_change_of_the_job_itself_always_runs_it(self):
         craft = "app/pages/craft_page.py"
         self.assertTrue(self.plan([craft], ui=["validator-smoke"])["doctor-ui"]["selected"])
@@ -128,24 +139,31 @@ class JobSelectionTests(unittest.TestCase):
     def test_the_plan_only_analyses_jobs_it_could_leave_out(self):
         asked = []
 
-        def engine(root, *, base_ref, entrypoints, tests):
-            asked.append((list(entrypoints), tests))
-            return impact(entrypoints={path: "NOT_REACHED" for path in entrypoints})
+        def engine(root, *, base_refs, entrypoints, tests):
+            asked.append((list(base_refs), list(entrypoints), tests))
+            return [impact(entrypoints={path: "NOT_REACHED" for path in entrypoints})
+                    for _ in base_refs]
 
         ready = {"status": "READY_TO_EXECUTE"}
-        with patch.object(ci_orchestrator, "tests_view", side_effect=engine):
+        with patch.object(ci_orchestrator, "tests_views", side_effect=engine):
             for event, domain, workflows in (
                 ("pull_request", ready, {"doctor-ui": {"selected": False}}),
                 ("push", ready, {"doctor-ui": {"selected": True}}),
                 ("pull_request", {"status": "BLOCKED"}, {"doctor-ui": {"selected": True}}),
             ):
-                self.assertIsNone(ci_orchestrator.job_impact(
-                    ROOT, "b" * 40, event=event, domain_plan=domain, workflows=workflows))
+                self.assertEqual(ci_orchestrator.job_impact(
+                    ROOT, "b" * 40, event=event, domain_plan=domain, workflows=workflows),
+                    (None, None))
             self.assertEqual(asked, [])
-            ci_orchestrator.job_impact(
-                ROOT, "b" * 40, event="pull_request", domain_plan=ready,
-                workflows={"encyclopedia-provider-import": {"selected": True}})
-        self.assertEqual(asked, [(list(JOB_ENTRYPOINTS["encyclopedia-provider-import"]), False)])
+            proof = {"status": "FOUND", "identical_tree": False, "proven_sha": "c" * 40}
+            for jobs in ([], ["doctor-ui"], ["encyclopedia-provider-import"]):
+                ci_orchestrator.job_impact(
+                    ROOT, "b" * 40, event="pull_request", domain_plan=ready,
+                    workflows={"encyclopedia-provider-import": {"selected": True}},
+                    proof={**proof, "jobs": jobs})
+        starts = list(JOB_ENTRYPOINTS["encyclopedia-provider-import"])
+        self.assertEqual(asked, [(["b" * 40], starts, False), (["b" * 40], starts, False),
+                                 (["b" * 40, "c" * 40], starts, False)])
 
     def test_removals_and_unknown_owners_ignore_the_engine(self):
         for paths, deleted in ((["app/a_new_area.py"], []),
@@ -162,8 +180,13 @@ class JobSelectionTests(unittest.TestCase):
 class DomainRunnerTests(unittest.TestCase):
     """The certificate really runs the selection, on a synthetic tests package."""
 
-    def run_certificate(self, report):
-        ran = []
+    def run_certificate(self, report, proof=None, since=None):
+        ran, self.asked = [], []
+
+        def engine(root, *, base_refs):
+            self.asked.append(list(base_refs))
+            return [report, since][:len(base_refs)]
+
         package = types.ModuleType("tests")
         package.__path__ = []
         loaded = {"tests": package}
@@ -189,10 +212,11 @@ class DomainRunnerTests(unittest.TestCase):
             base_sha=base, candidate_sha=HEAD, paths=["app/craft_preload.py"])
         with patch.dict(sys.modules, loaded), \
                 patch.object(certification, "_git", side_effect=lambda *args: answers[args]), \
-                patch.object(certification, "tests_view", return_value=report), \
+                patch.object(certification, "tests_views", side_effect=engine), \
                 patch.object(certification, "_module_sources",
                              return_value=["tests.test_near", "tests.test_far"]):
-            evidence = certification.execute_domain_tests(plan, root=ROOT, base_sha=base)
+            evidence = certification.execute_domain_tests(
+                plan, root=ROOT, base_sha=base, proof=proof)
         return ran, evidence
 
     def test_unreached_domain_tests_are_not_run_and_the_evidence_says_so(self):
@@ -207,6 +231,76 @@ class DomainRunnerTests(unittest.TestCase):
         ran, evidence = self.run_certificate(impact(status="UNCERTAIN", far="NOT_REACHED"))
         self.assertEqual(sorted(ran), ["far", "floor", "near"])
         self.assertEqual(evidence["selection"]["mode"], "BROAD")
+
+    def proof(self, **changes):
+        origin = {"proven_sha": "c" * 40, "run_id": 7, "proven_at": "2026-12-22T10:00:00Z"}
+        return {"status": "FOUND", "candidate_sha": HEAD, "proven_sha": "c" * 40,
+                "identical_tree": False, "environment": environment(), "jobs": [],
+                "modules": {f"tests.test_{n}": origin for n in ("floor", "near", "far")},
+                **changes}
+
+    def test_a_module_green_on_this_pr_and_unreached_since_is_not_run_again(self):
+        near = impact(floor="NOT_REACHED", near="IMPACTED", far="IMPACTED")
+        since = {**impact(floor="NOT_REACHED", near="NOT_REACHED", far="IMPACTED"),
+                 "base_sha": "c" * 40}
+        ran, evidence = self.run_certificate(near, self.proof(), since)
+        self.assertEqual(self.asked, [["b" * 40, "c" * 40]])
+        self.assertEqual(sorted(ran), ["far", "floor"])
+        self.assertEqual(evidence["required_modules"], ["tests.test_far", "tests.test_floor"])
+        self.assertEqual(evidence["reused_modules"]["tests.test_near"]["proven_sha"], "c" * 40)
+        self.assertEqual(evidence["tests_run"], 2)
+        self.assertEqual(evidence["environment"], environment())
+        self.assertEqual(evidence["status"], "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED")
+
+    def test_an_identical_tree_still_runs_the_critical_groups(self):
+        ran, evidence = self.run_certificate(
+            impact(floor="IMPACTED", near="IMPACTED", far="IMPACTED"),
+            self.proof(identical_tree=True))
+        self.assertEqual((ran, self.asked), (["floor"], [["b" * 40]]))
+        self.assertEqual(set(evidence["reused_modules"]), {"tests.test_near", "tests.test_far"})
+
+    def test_a_refused_proof_runs_everything_and_says_why(self):
+        report = impact(floor="IMPACTED", near="IMPACTED", far="IMPACTED")
+        for proof in (None, self.proof(status="NONE", reason="ARTIFACT_MISSING")):
+            ran, evidence = self.run_certificate(report, proof)
+            self.assertEqual(sorted(ran), ["far", "floor", "near"])
+            self.assertEqual(evidence["reused_modules"], {})
+            self.assertTrue(evidence["reuse_reason"])
+
+
+class WorkflowWiringTests(unittest.TestCase):
+    TEXT = (ROOT / ".github/workflows/phase-certification.yml").read_text(encoding="utf-8")
+
+    def test_both_deciding_jobs_look_for_the_proof_without_requiring_it(self):
+        steps = [part.split("\n      - ")[0] for part in
+                 self.TEXT.split("- name: Look for the previous green proof of this PR")[1:]]
+        self.assertEqual(len(steps), 2)
+        for step in steps:
+            self.assertIn("if: github.event_name == 'pull_request'", step)
+            self.assertIn("continue-on-error: true", step)
+            self.assertIn("python -m tools.ci_pr_proof", step)
+            self.assertIn("HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}", step)
+            self.assertNotIn("${{ github.event.pull_request.head.ref }}", step.split("run: |")[1])
+
+    def test_the_plan_reads_the_proof_the_first_step_wrote(self):
+        for name in ("previous_proof.json", "plan.json"):
+            self.assertIn("--output artifacts/doctor_ci/" + name, self.TEXT)
+        previous = {"status": "FOUND", "candidate_sha": HEAD}
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "plan.json"
+            output.with_name("previous_proof.json").write_text(json.dumps(previous))
+            args = types.SimpleNamespace(base_ref="b" * 40, expected_sha=HEAD, json=True,
+                                         event="pull_request", output=output, github_output=None)
+            plan = {"phase": True, "workflows": {}, "benchmark_first": False, "outputs": {}}
+            with patch.object(ci_orchestrator, "plan_ci", return_value=plan) as planned:
+                ci_orchestrator.command_ci(ROOT, args)
+        self.assertEqual(planned.call_args.kwargs["proof"], previous)
+
+    def test_the_token_is_never_given_to_the_step_running_the_tests(self):
+        step = self.TEXT.split("- name: Run independently required domain certification")[1]
+        step = step.split("\n      - ")[0]
+        self.assertIn("--proof", step)
+        self.assertNotIn("TOKEN", step)
 
 
 if __name__ == "__main__":

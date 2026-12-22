@@ -107,6 +107,12 @@ pas atteindre le changement. Les groupes critiques de la base, le registre CI et
 les tests modifiés tournent toujours. Au moindre doute, la sélection large reste
 entière. La FULL à la fusion n'est pas concernée.
 
+Quand un commit précédent de la même branche a déjà un certificat vert, un module
+de tests ou un de ces jobs n'est pas relancé si le moteur prouve que rien de ce
+qui a changé depuis ne l'atteint, ou si l'arbre Git est identique. Les groupes
+critiques de la base tournent toujours. `tools/ci_pr_proof.py` authentifie cette
+preuve auprès de GitHub ; toute preuve douteuse est refusée et tout est relancé.
+`reused_modules` donne le SHA et le run d'origine de chaque module non relancé.
 Mesures et rejeu : `docs/performance/ci-impact-selection.md`.
 
 ## Réutilisation contrôlée des tests dans la FULL
