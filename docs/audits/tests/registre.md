@@ -47,6 +47,9 @@ réellement exécutés.
    restantes ne changent aucun résultat observé : une autre barrière refuse le même cas.
 2. **Risque 1** du tableau ci-dessous : code critique des prochains lots V4 jamais exécuté,
    ou code critique exécuté sans qu'aucune erreur volontaire soit détectée.
+   **Guides, code exécuté par l'app : fait** (#607). Sur ces fonctions, les nouveaux tests détectent
+   177 erreurs volontaires sur 204. Restent les lecteurs du format `parts`, qu'aucun guide livré
+   n'utilise, et les outils de génération. Les tableaux ci-dessous datent d'avant ces tests.
 3. **Risque 2** : reste du code critique jamais exécuté. **Risque 3** : affichage des
    prochains lots V4. **Risque 4** : reste de l'app. **Risque 5** : code Windows ou
    outils de développement, non mesurables ici.
