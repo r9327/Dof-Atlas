@@ -60,7 +60,7 @@ jobs:
         shell: pwsh
         run: python -m compileall -q tools/ai_context.py tools/git_hook.py tests/test_ai_context.py
 
-      - name: Verify committed context index
+      - name: Verify the context index is not stored
         shell: pwsh
         run: python -m tools.ai_context check
 

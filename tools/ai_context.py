@@ -89,10 +89,6 @@ def committed_tree_sha(root: Path, ref: str = "HEAD") -> str:
     return _git(root, "rev-parse", f"{ref}^{{tree}}")
 
 
-def staged_tree_sha(root: Path) -> str:
-    return _git(root, "write-tree")
-
-
 def _tree_entries(root: Path, tree_sha: str) -> dict[str, dict[str, str]]:
     entries: dict[str, dict[str, str]] = {}
     output = _git(root, "ls-tree", tree_sha)
@@ -120,28 +116,23 @@ def render_index(payload: dict[str, object]) -> str:
     return json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def sync_index(root: Path = ROOT, *, stage: bool = False) -> bool:
+def sync_index(root: Path = ROOT) -> bool:
+    """Drop a stored index: it is computed on demand, so it can never conflict.
+
+    Works on an unmerged path too, which settles the last conflict of a branch
+    that still carries the file.
+    """
     root = root.resolve()
-    payload = build_index(root, staged_tree_sha(root))
-    target = root / INDEX_PATH
-    target.parent.mkdir(parents=True, exist_ok=True)
-    content = render_index(payload)
-    previous = target.read_text(encoding="utf-8") if target.is_file() else None
-    changed = previous != content
-    if changed:
-        target.write_text(content, encoding="utf-8", newline="\n")
-    if stage:
-        _git(root, "add", "--", INDEX_PATH.as_posix())
-    return changed
+    path = INDEX_PATH.as_posix()
+    stored = bool(_git(root, "ls-files", "--", path))
+    if stored:
+        _git(root, "rm", "-q", "-f", "--", path)
+    return stored
 
 
 def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
-    root = root.resolve()
-    target = root / INDEX_PATH
-    if not target.is_file():
-        return False
-    expected = render_index(build_index(root, committed_tree_sha(root, ref)))
-    return target.read_text(encoding="utf-8") == expected
+    """True when ``ref`` does not store the generated index."""
+    return not _git(root.resolve(), "ls-tree", "--name-only", ref, "--", INDEX_PATH.as_posix())
 
 
 def normalize_path(path: str) -> str:
@@ -439,7 +430,7 @@ def _print_status(payload: dict[str, object]) -> None:
     print(f"head: {payload['head']}")
     if payload.get("remote"):
         print(f"remote: {payload['remote']}")
-    print(f"committed context index: {'CURRENT' if payload['committed_index_current'] else 'STALE/MISSING'}")
+    print(f"context index: {'COMPUTED' if payload['committed_index_current'] else 'STORED (run: python -m tools.ai_context sync)'}")
     changed_paths = payload["changed_paths"]
     if not changed_paths:
         print("working tree: no tracked/untracked content changes")
@@ -615,10 +606,13 @@ def main(argv: list[str] | None = None) -> int:
     route_parser.add_argument("paths", nargs="+")
     route_parser.add_argument("--json", action="store_true")
 
-    sync_parser = subparsers.add_parser("sync", help="Regenerate the compact staged-tree context index.")
-    sync_parser.add_argument("--stage", action="store_true")
+    sync_parser = subparsers.add_parser("sync", help="Stop tracking a stored context index, even mid-merge.")
+    sync_parser.add_argument("--stage", action="store_true", help="Accepted for compatibility; removal is always staged.")
 
-    check_parser = subparsers.add_parser("check", help="Verify the committed context index against a ref.")
+    index_parser = subparsers.add_parser("index", help="Print the context index computed from a ref.")
+    index_parser.add_argument("--ref", default="HEAD")
+
+    check_parser = subparsers.add_parser("check", help="Fail if a ref stores the generated context index.")
     check_parser.add_argument("--ref", default="HEAD")
 
     drift_parser = subparsers.add_parser("drift", help="Report unclassified changes and stale context metadata.")
@@ -678,13 +672,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if command == "sync":
-        changed = sync_index(root, stage=args.stage)
-        print("AI context index updated" if changed else "AI context index already current")
+        print("Stored AI context index removed" if sync_index(root) else "AI context index is computed; nothing to do")
+        return 0
+
+    if command == "index":
+        print(render_index(build_index(root, committed_tree_sha(root, args.ref))), end="")
         return 0
 
     if command == "check":
         ok = check_index(root, ref=args.ref)
-        print("AI context index: PASS" if ok else "AI context index: STALE/MISSING")
+        print("AI context index: PASS" if ok else "AI context index: STORED (run: python -m tools.ai_context sync)")
         return 0 if ok else 1
 
     if command == "drift":
@@ -693,7 +690,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             print(f"AI context drift: {payload['status']}")
-            print(f"context index: {'CURRENT' if payload['index_current'] else 'STALE/MISSING'}")
+            print(f"context index: {'COMPUTED' if payload['index_current'] else 'STORED (run: python -m tools.ai_context sync)'}")
             for path in payload["unclassified_changes"]:
                 print(f"warning: no context route: {path}")
         return 1 if payload["status"] == "BLOCKED" else 0

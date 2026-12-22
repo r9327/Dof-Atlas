@@ -31,7 +31,7 @@ working_set:
   - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
-  - .ai/context_index.json
+  - .ai/README.md
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
   - tests/test_agent_tool.py
@@ -86,6 +86,9 @@ working_set:
   - tests/test_atlas_doctor_impact_engine.py
   - tests/test_atlas_doctor_impact_tests.py
   - tests/test_ci_test_selection.py
+  - tools/ci_workflows.py
+  - tests/test_ci_workflows.py
+  - docs/performance/ci-workflows.md
   - tests/test_ci_pr_proof.py
   - tests/test_ci_proof_reuse.py
   - tests/test_doctor_cli_surface.py
@@ -120,6 +123,9 @@ working_set:
   - tools/atlas_data_exchange.py
   - tools/atlas_data_exchange_cli.py
   - tools/atlas_data_plan.py
+  - tests/test_atlas_data_exchange.py
+  - tests/test_atlas_data_exchange_cli.py
+  - tests/test_atlas_data_plan.py
   - tools/atlas_fault_injection.py
   - tools/atlas_full_suite_proof.py
   - tools/atlas_json_benchmark.py
