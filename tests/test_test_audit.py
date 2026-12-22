@@ -40,11 +40,14 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(history.failed_tests(log), {
             self.TEST, "tests.test_quest.QuestTests.test_other", "tests.test_gone.(import)"})
 
-    def _classify(self, green_sha: str | None, paths: list[str]) -> dict:
-        run = {"path": "w.yml", "head_branch": "b", "created_at": "2026-12-01T10:00:00Z"}
-        failures = [{**run, "run": 1, "head_sha": "red", "tests": [self.TEST]}]
-        green = [] if green_sha is None else [{**run, "head_sha": green_sha, "created_at": "2026-12-01T11:00:00Z"}]
-        return history.classify(failures, green, lambda _before, _after: paths)[self.TEST]
+    def _classify(self, green_sha: str | None, paths: list[str], job: str = "unit") -> dict:
+        red = {"id": 1, "path": "w.yml", "head_branch": "b", "created_at": "2026-12-01T10:00:00Z", "head_sha": "red"}
+        runs = [red]
+        if green_sha is not None:
+            runs.append({**red, "id": 2, "head_sha": green_sha, "created_at": "2026-12-01T11:00:00Z"})
+        return history.classify([{**red, "jobs": {"unit": [self.TEST]}}], runs,
+                                lambda run: {job} if run == 2 else set(),
+                                lambda _before, _after: paths)[self.TEST]
 
     def test_fix_is_attributed_from_what_changed(self) -> None:
         self.assertEqual(self._classify("ok", ["app/quest.py"])["code"], 1)
@@ -53,6 +56,10 @@ class HistoryTests(unittest.TestCase):
 
     def test_same_commit_red_then_green_is_flaky(self) -> None:
         self.assertEqual(self._classify("red", ["app/quest.py"])["flaky"], 1)
+
+    def test_green_workflow_with_the_job_skipped_proves_nothing(self) -> None:
+        self.assertEqual(self._classify("red", ["app/quest.py"], job="other")["flaky"], 0)
+        self.assertEqual(self._classify("ok", ["app/quest.py"], job="other")["open"], 1)
 
     def test_missing_evidence_stays_open(self) -> None:
         self.assertEqual(self._classify(None, [])["open"], 1)

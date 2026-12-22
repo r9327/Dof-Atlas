@@ -1,14 +1,14 @@
 """What each test already caught, from the CI logs GitHub still keeps.
 
 ``collect`` is read-only on GitHub (``gh api``) and needs network access.
-``classify`` is offline: it compares the last failing commit of a branch with
-the first later commit where the same workflow passed.
+``classify`` checks that the job itself passed, then compares the last failing commit of a branch with
+the first later commit where the same job passed.
 
 * ``code``     product or tooling code changed, the test did not: real defect;
 * ``test``     only tests changed: the test was wrong or outdated;
 * ``mixed``    both changed: not decidable from the diff alone;
 * ``flaky``    the same commit failed then passed;
-* ``open``     no later green run of that workflow on the branch, or commits gone.
+* ``open``     no later green run of that job on the branch, or commits gone.
 
 A test absent from the history has no *known* failure in the period. It is
 never proof that it is useless.
@@ -66,34 +66,47 @@ def changed_kind(paths: Iterable[str], test_path: str) -> str:
     return "code" if product else "open"
 
 
-def classify(failures: list[dict[str, Any]], green: list[dict[str, Any]],
+def classify(failures: list[dict[str, Any]], runs: list[dict[str, Any]],
+             passed_jobs: Callable[[int], set[str]],
              diff: Callable[[str, str], list[str] | None]) -> dict[str, dict[str, Any]]:
-    """Group failures by test and branch, then judge each episode once."""
-    passed: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
-    passed_commits: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for run in green:
-        passed[run["path"], run["head_branch"]].append((run["created_at"], run["head_sha"]))
-        passed_commits[run["path"], run["head_branch"]].add(run["head_sha"])
-    episodes: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    """Group failures by test, job and branch, then judge each episode once.
+
+    A run only counts as green when the *same job* succeeded in it: a workflow
+    can be green while the job was skipped, which proves nothing.
+    """
+    timeline: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for run in runs:
+        timeline[run["path"], run["head_branch"]].append(run)
+    for rows in timeline.values():
+        rows.sort(key=lambda run: (run["created_at"], run["id"]))
+    episodes: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for failure in failures:
-        for test in failure["tests"]:
-            episodes[test, failure["head_branch"]].append(failure)
-    history: dict[str, dict[str, Any]] = {}
-    for (test, branch), rows in sorted(episodes.items()):
+        for job, tests in failure["jobs"].items():
+            for test in tests:
+                episodes[test, failure["path"], failure["head_branch"], job].append(failure)
+    # One verdict per test and branch: the same defect often fails several jobs.
+    found: dict[tuple[str, str], list[tuple[str, str, set[int]]]] = defaultdict(list)
+    for (test, path, branch, job), rows in episodes.items():
         rows.sort(key=lambda row: row["created_at"])
         last = rows[-1]
-        key = last["path"], branch
-        path = "/".join(test.split(".")[:2]) + ".py"
-        if any(row["head_sha"] in passed_commits[row["path"], branch] for row in rows):
+        red = {row["head_sha"] for row in rows}
+        green = [run for run in timeline[path, branch] if run["id"] not in {row["id"] for row in rows}]
+        verdict = "open"
+        if any(run["head_sha"] in red and job in passed_jobs(run["id"]) for run in green):
             verdict = "flaky"
         else:
-            later = sorted(row for row in passed[key] if row[0] > last["created_at"])
-            paths = diff(last["head_sha"], later[0][1]) if later else None
-            verdict = changed_kind(paths, path) if paths is not None else "open"
+            fixed = next((run for run in green if run["created_at"] > last["created_at"]
+                          and job in passed_jobs(run["id"])), None)
+            paths = diff(last["head_sha"], fixed["head_sha"]) if fixed else None
+            if paths is not None:
+                verdict = changed_kind(paths, "/".join(test.split(".")[:2]) + ".py")
+        found[test, branch].append((verdict, last["created_at"][:10], {row["id"] for row in rows}))
+    history: dict[str, dict[str, Any]] = {}
+    for (test, _branch), rows in sorted(found.items()):
         entry = history.setdefault(test, {"runs": 0, "last": "", **dict.fromkeys(VERDICTS, 0)})
-        entry["runs"] += len({row["run"] for row in rows})
-        entry["last"] = max(entry["last"], last["created_at"][:10])
-        entry[verdict] += 1
+        entry["runs"] += len(set().union(*(row[2] for row in rows)))
+        entry["last"] = max(entry["last"], *(row[1] for row in rows))
+        entry[min((row[0] for row in rows), key=("flaky", "code", "mixed", "test", "open").index)] += 1
     return history
 
 
@@ -122,19 +135,27 @@ def _runs(repository: str, status: str, day: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _jobs(repository: str, run: int) -> list[dict[str, Any]]:
+    raw = _api(f"repos/{repository}/actions/runs/{run}/jobs?per_page=100&filter=all")
+    if raw is None:
+        raise RuntimeError(f"GitHub jobs unavailable for run {run}")
+    return json.loads(raw)["jobs"]
+
+
 def _failures(repository: str, run: dict[str, Any]) -> dict[str, Any]:
-    raw = _api(f"repos/{repository}/actions/runs/{run['id']}/jobs?per_page=100&filter=all")
-    jobs = [job for job in (json.loads(raw)["jobs"] if raw else []) if job["conclusion"] == "failure"]
-    tests: set[str] = set()
-    missing = 0 if raw else 1
-    for job in jobs:
+    jobs: dict[str, list[str]] = {}
+    missing = 0
+    for job in _jobs(repository, run["id"]):
+        if job["conclusion"] != "failure":
+            continue
         log = _api(f"repos/{repository}/actions/jobs/{job['id']}/logs")
         if log is None:
             missing += 1
-        else:
-            tests |= failed_tests(log.decode("utf-8", "replace"))
-    return {"run": run["id"], **{key: run[key] for key in ("path", "head_branch", "head_sha", "created_at")},
-            "tests": sorted(tests), "missing_logs": missing}
+            continue
+        tests = failed_tests(log.decode("utf-8", "replace"))
+        if tests:
+            jobs[job["name"]] = sorted(tests)
+    return {**run, "jobs": jobs, "missing_logs": missing}
 
 
 def collect(repository: str, start: date, end: date, output: Path) -> None:
@@ -145,7 +166,27 @@ def collect(repository: str, start: date, end: date, output: Path) -> None:
         failures = list(pool.map(lambda run: _failures(repository, run), red))
     output.mkdir(parents=True, exist_ok=True)
     (output / "failures.json").write_text(json.dumps(failures), encoding="utf-8")
-    (output / "green.json").write_text(json.dumps(green), encoding="utf-8")
+    (output / "runs.json").write_text(json.dumps(red + green), encoding="utf-8")
+
+
+class _PassedJobs:
+    """Successful job names of a run, fetched once and kept on disk."""
+
+    def __init__(self, repository: str, cache: Path) -> None:
+        self.repository = repository
+        self.cache = cache
+        self.known = json.loads(cache.read_text(encoding="utf-8")) if cache.is_file() else {}
+
+    def __call__(self, run: int) -> set[str]:
+        if str(run) not in self.known:
+            self.known[str(run)] = sorted({job["name"] for job in _jobs(self.repository, run)
+                                           if job["conclusion"] == "success"})
+            if len(self.known) % 100 == 0:
+                self.save()
+        return set(self.known[str(run)])
+
+    def save(self) -> None:
+        self.cache.write_text(json.dumps(self.known), encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -160,12 +201,14 @@ def main(argv: list[str] | None = None) -> int:
         collect(args.repository, args.since, args.until, args.raw)
         return 0
     failures = json.loads((args.raw / "failures.json").read_text(encoding="utf-8"))
-    green = json.loads((args.raw / "green.json").read_text(encoding="utf-8"))
-    history = classify(failures, green, git_diff)
+    runs = json.loads((args.raw / "runs.json").read_text(encoding="utf-8"))
+    passed = _PassedJobs(args.repository, args.raw / "passed_jobs.json")
+    history = classify(failures, runs, passed, git_diff)
+    passed.save()
     payload = {"schema_version": 1, "kind": "test_ci_history",
                "since": args.since.isoformat(), "until": args.until.isoformat(),
                "failed_runs": len(failures),
-               "runs_with_failed_tests": sum(bool(row["tests"]) for row in failures),
+               "runs_with_failed_tests": sum(bool(row["jobs"]) for row in failures),
                "missing_logs": sum(row["missing_logs"] for row in failures),
                "tests": history}
     HISTORY.parent.mkdir(parents=True, exist_ok=True)

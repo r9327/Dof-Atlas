@@ -74,6 +74,7 @@ working_set:
   - tools/static_debt.py
   - tools/test_audit/
   - tests/test_test_audit.py
+  - tests/test_test_audit_mutation.py
   - docs/audits/tests/
   - tools/static_debt_baseline.json
   - tools/static_debt_node/package.json
