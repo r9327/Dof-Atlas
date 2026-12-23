@@ -23,7 +23,7 @@ class GraphifyWorkflowBudgetTests(unittest.TestCase):
         code = (ROOT / ".github/workflows/graphify-map.yml").read_text(encoding="utf-8")
         trigger = code.split("permissions:", 1)[0]
         paths = json.loads((ROOT / "tools/atlas_doctor_lib/ci_routes.json").read_text(encoding="utf-8"))["graphify-map"]
-        structural = ("app/**", "main.py", "launch.py", "sitecustomize.py", "local_dofus_data/**", "tools/graphify.py", "tools/agent_graph.py", "tools/atlas_doctor.py", "tools/atlas_doctor_lib/**", ".graphifyignore", ".github/workflows/graphify-map.yml")
+        structural = ("app/**", "main.py", "launch.py", "sitecustomize.py", "local_dofus_data/**", "tools/graphify.py", "tools/agent_graph.py", "tools/atlas_doctor.py", "tools/atlas_doctor_lib/**", ".graphifyignore", "tests/test_atlas_doctor_full_scope.py", ".github/workflows/graphify-map.yml")
         for path in structural:
             self.assertIn(path, paths)
         self.assertNotIn("docs/**", paths)

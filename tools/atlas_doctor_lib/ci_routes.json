@@ -90,6 +90,7 @@
     "tools/graphify.py",
     "tools/agent_graph.py",
     ".graphifyignore",
+    "tests/test_atlas_doctor_full_scope.py",
     ".github/workflows/graphify-map.yml"
   ],
   "graphify-targeted-ci": [

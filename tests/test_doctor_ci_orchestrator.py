@@ -196,7 +196,7 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         # The exact list, so that no workflow can escape this check unnoticed.
         self.assertEqual(checked, [
             'atlas-exhaustive-benchmark', 'atlas-short-full-app', 'delivery-guard',
-            'doctor-full-scope-graphify', 'focused-qt', 'guides-final-phase8-memory', 'phase-certification',
+            'focused-qt', 'guides-final-phase8-memory', 'phase-certification',
             'scoped-pr-ci', 'static-debt',
         ])
 
