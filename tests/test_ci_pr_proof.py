@@ -128,12 +128,14 @@ class FindProofTests(GitCase):
         self.assertEqual(proof["ui_scenarios"], ["guides-lanyel"])
         self.assertEqual(proof["environment"], {"python": "3.13"})
 
-    def test_a_module_with_an_unstable_test_is_never_reused(self):
-        self.evidence["unstable_tests"] = {"tests.test_a.Case.test_x": {"verdict": "UNSTABLE_KNOWN"}}
-        proof = self.find()
-        self.assertEqual(proof["status"], "FOUND", proof["reason"])
-        self.assertNotIn("tests.test_a", proof["modules"])
-        self.assertIn("tests.test_old", proof["modules"])
+    def test_a_module_with_an_unstable_or_skipped_test_is_never_reused(self):
+        for key, value in (("unstable_tests", {"tests.test_a.Case.test_x": {"verdict": "UNSTABLE_KNOWN"}}),
+                           ("skipped_registry_tests", ["tests.test_a.Case.test_x"])):
+            with self.subTest(key), patch.dict(self.evidence, {key: value}):
+                proof = self.find()
+                self.assertEqual(proof["status"], "FOUND", proof["reason"])
+                self.assertNotIn("tests.test_a", proof["modules"])
+                self.assertIn("tests.test_old", proof["modules"])
 
     def test_a_rewritten_commit_counts_only_with_the_same_tree(self):
         self.git("checkout", "-q", "--detach", self.proven)

@@ -113,8 +113,9 @@ def _proven_modules(evidence: dict[str, Any], origin: dict[str, Any],
         raise Refused("INVALID_EVIDENCE")
     modules = {name: row for name, row in (evidence.get("reused_modules") or {}).items()
                if dt.timedelta(0) <= now - _moment(row["proven_at"]) <= MAX_AGE}
-    # A module with an unstable test did not pass entirely: never reuse it.
-    unstable = {name.rsplit(".", 2)[0] for name in evidence.get("unstable_tests") or {}}
+    # A module with an unstable or skipped test did not pass entirely: never reuse it.
+    unstable = {name.rsplit(".", 2)[0] for key in ("unstable_tests", "skipped_registry_tests")
+                for name in evidence.get(key) or ()}
     modules |= dict.fromkeys(set(evidence["required_modules"]) - unstable, origin)
     if not all(MODULE.fullmatch(name) for name in modules):
         raise Refused("INVALID_EVIDENCE")

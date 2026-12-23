@@ -531,7 +531,7 @@ class PhaseCertificationGuardrailsTests(unittest.TestCase):
     def test_validators_use_the_same_locked_inputs_as_the_distributed_app(self) -> None:
         workflows = ROOT / ".github" / "workflows"
         for name in (
-            "app-ci.yml", "deep-validation.yml", "doctor-certification.yml",
+            "app-ci.yml", "doctor-certification.yml",
             "doctor-runtime-perf.yml", "doctor-ui.yml", "phase-certification.yml",
             "phase8-memory-benchmark.yml", "phase8-preload-benchmark.yml",
             "atlas-windows-distribution.yml",

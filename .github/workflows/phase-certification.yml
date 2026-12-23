@@ -409,7 +409,9 @@ jobs:
             throw "Cannot materialize fixtures for an unproven domain plan"
           }
           $owners = @($plan.domains)
-          $needsCatalog = @($owners | Where-Object { $_ -in @("quests", "guides", "data", "ui", "startup") }).Count -gt 0
+          # The test registry may add Guide or UI tests to any product change.
+          $product = @($plan.changed_paths | Where-Object { $_ -match "^(app/|local_dofus_data/|main\.py$|launch\.py$)" }).Count -gt 0
+          $needsCatalog = $product -or @($owners | Where-Object { $_ -in @("quests", "guides", "data", "ui", "startup") }).Count -gt 0
           $needsCraft = @($owners | Where-Object { $_ -in @("craft", "data") }).Count -gt 0
           if ($needsCatalog) {
             Write-Host "Domain fixture: canonical pinned Quest/Guide catalogue required"

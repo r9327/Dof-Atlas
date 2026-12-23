@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from scripts.windows.package_release import _publishable
 from tools.atlas_integrity import classify_risk
 from tools.ci_scope_gate import changed_paths
 from tools.phase_adaptive_gate import critical_changed
@@ -60,6 +61,17 @@ PR_BENCHMARKS = frozenset({
 BENCHMARK_OWN_CODE = ('tools/', '.github/')
 
 
+def json_content_only(path: str) -> bool:
+    """A data/ JSON that a release repacks without rebuilding the app (#623).
+
+    Same paths as `repackage_data_only`: neither packaging nor startup code moves,
+    so the benchmark campaign has nothing to measure.
+    """
+    file = Path(path)
+    return (path.startswith('data/') and file.suffix.lower() == '.json'
+            and '..' not in file.parts and _publishable(Path('_internal') / file))
+
+
 def heavy_ci_impact(paths: list[str], *, event: str, deleted=(),
                     docs_only: bool = False, tooling_only: bool = False) -> dict:
     """Select the EXE build and benchmark campaign from what the PR touches.
@@ -67,7 +79,8 @@ def heavy_ci_impact(paths: list[str], *, event: str, deleted=(),
     Deletions count: removing a startup module or a shipped file is an impact.
     Releases and manual dispatches keep their own unconditional entry points.
     """
-    changed = sorted((set(paths) | set(deleted)) - NOT_SHIPPED)
+    changed = sorted(p for p in set(paths) | set(deleted)
+                     if p not in NOT_SHIPPED and not json_content_only(p))
     triggers = {
         name: hits for name, patterns in HEAVY_CI_TRIGGERS.items()
         if (hits := [p for p in changed

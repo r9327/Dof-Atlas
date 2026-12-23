@@ -99,6 +99,9 @@ ce que la PR touche, jamais par son nombre de fichiers : packaging, démarrage,
 dépendances ou données livrées. L'inventaire exécutable est
 `HEAVY_CI_TRIGGERS` dans `tools/atlas_doctor_lib/ci_orchestrator.py` ; un test
 échoue si un fichier des scopes démarrage ou distribution n'y figure pas.
+Exception (#623) : un JSON de `data/` que la publication réemballe sans
+recompiler ne lance pas la campagne. Son contenu reste validé ; son effet sur la
+RAM et le préchargement est NOT_RUN sur la PR.
 
 Hors de ces impacts, les benchmarks RAM, preload et runtime ne tournent que si
 leur propre code change, si le périmètre est inconnu, ou pour le canari HIGH
@@ -110,7 +113,9 @@ Dans le certificat d'une PR, le moteur d'impact de Doctor retire les tests de
 domaine et les jobs Doctor UI, providers et JSON dont il prouve qu'ils ne peuvent
 pas atteindre le changement. Les groupes critiques de la base, le registre CI et
 les tests modifiés tournent toujours. Au moindre doute, la sélection large reste
-entière. La FULL à la fusion n'est pas concernée.
+entière. La FULL à la fusion n'est pas concernée. Le registre des tests ajoute, dans la
+limite de 60 s, des tests d'autres domaines mesurés en train d'exécuter un fichier
+modifié ; il n'en retire jamais (`docs/audits/tests/registre.md`).
 
 Quand un commit précédent de la même branche a déjà un certificat vert, un module
 de tests ou un de ces jobs n'est pas relancé si le moteur prouve que rien de ce
