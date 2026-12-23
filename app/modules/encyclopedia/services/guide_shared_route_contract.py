@@ -404,7 +404,7 @@ def _check_action_content(
 
 def _check_action_targets(
     action: dict[str, Any], label: str, kind: str, text: str, step_position: str,
-) -> tuple[str, list[str]]:
+) -> tuple[str, tuple[str, ...]]:
     """Return the verified position and item names of one authored action."""
     position = _position(action.get("coordinates"), f"{label}.coordinates") or step_position
     names = _items(action.get("items"), f"{label}.items")
@@ -496,7 +496,7 @@ def _action_row(
 
 
 def _preparation_entries(
-    action: dict[str, Any], label: str, names: list[str], action_id: str,
+    action: dict[str, Any], label: str, names: tuple[str, ...], action_id: str,
 ) -> list[dict[str, Any]]:
     preparation: list[dict[str, Any]] = []
     if not names:
