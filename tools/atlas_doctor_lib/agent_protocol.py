@@ -828,7 +828,7 @@ def _verified_check_modules(result: dict[str, Any]) -> list[str]:
             or type(execution.get("exit_code")) is not int
             or execution["exit_code"] != 0
             or selection.get("status") != "READY"
-            or not isinstance(modules, list) or not 1 <= len(modules) <= 100
+            or not isinstance(modules, list) or not 1 <= len(modules) <= 5000
             or modules != selected
             or any(type(name) is not str or not 1 <= len(name) <= 240
                    or not name.startswith("tests.")
@@ -918,6 +918,11 @@ def _envelope(root: Path, *, action: str, paths: list[str], base_ref: str,
             "tests_executed": check_modules if action == "check" else result.get("tests_executed", []),
             "duration_ms": result.get("duration_ms"),
         }
+        if ci := result.get("ci_selection"):
+            payload["ci_selection"] = ci
+            payload["not_covered"] = [
+                *(["Graphify local absent ou d'un autre commit : aucune preuve de structure."]
+                  if checks["graph_status"] not in {"PASS", "OPTIONAL"} else []), *ci["not_covered"]]
     if action == "explain":
         payload["explanation"] = {
             "planning_reasons": _unique(plan.get("planning_reasons", []), limit=12),
@@ -936,8 +941,8 @@ def run_agent_action(
     structural: bool = False,
     level: str | None = None,
     run_tests: bool = False,
-    max_tests: int = 8,
-    timeout_seconds: int = 90,
+    max_tests: int | None = None,
+    timeout_seconds: int | None = None,
 ) -> dict[str, Any]:
     """Compose existing Agent and Doctor engines; never create a parallel gate."""
     from tools import agent
@@ -962,9 +967,11 @@ def run_agent_action(
                              base_ref=base_ref, plan=plan)
         if action == "check":
             from .development_preflight import development_preflight
+            # The selection of the PR certificate, unless a short list is asked for.
             result = development_preflight(
                 root, base_ref=base_ref, run_tests=run_tests,
-                max_tests=max_tests, timeout_seconds=timeout_seconds,
+                max_tests=max_tests or 8, ci_selection=run_tests and max_tests is None,
+                timeout_seconds=timeout_seconds if timeout_seconds or max_tests is None else 90,
             )
         elif action == "validate":
             result = agent.verify_payload(
