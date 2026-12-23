@@ -114,11 +114,28 @@ class AddedCodeTests(Repository):
         self.assertEqual((report["status"], report["reason"]), ("NOT_MEASURED", "SyntaxError"))
 
     def test_the_probe_gives_its_place_back(self):
-        with added_code.LineProbe(self.root, ["app/old.py"]):
-            self.assertEqual(sys.monitoring.get_tool(added_code.TOOL_ID), added_code.TOOL_NAME)
-            with added_code.LineProbe(self.root, ["app/old.py"]) as second:
-                self.assertFalse(second.active)
-        self.assertIsNone(sys.monitoring.get_tool(added_code.TOOL_ID))
+        # The certificate may be measuring this very test: only the free places are taken.
+        def taken() -> list[str | None]:
+            return [sys.monitoring.get_tool(tool) for tool in added_code.TOOL_IDS]
+        before = taken()
+        with contextlib.ExitStack() as stack:
+            for _place in range(before.count(None)):
+                self.assertTrue(stack.enter_context(added_code.LineProbe(self.root, ["app/old.py"])).active)
+            self.assertEqual(taken(), [added_code.TOOL_NAME] * len(before))
+            self.assertFalse(stack.enter_context(added_code.LineProbe(self.root, ["app/old.py"])).active)
+        self.assertEqual(taken(), before)
+
+    def test_a_measured_certificate_can_test_the_probe_itself(self):
+        # What the CI does: these tests run while the certificate measures them.
+        script = ("import sys, unittest\nfrom pathlib import Path\nsys.path.insert(0, 'tests')\n"
+                  "from tools.atlas_doctor_lib.ci_added_code import LineProbe\nimport test_ci_added_code as tests\n"
+                  "name = 'test_a_function_that_no_test_runs_is_named_with_its_lines'\n"
+                  "with LineProbe(Path.cwd(), ['tools/atlas_doctor_lib/ci_added_code.py']) as outer:\n"
+                  "    result = unittest.TextTestRunner().run(tests.AddedCodeTests(name))\n"
+                  "sys.exit(0 if result.wasSuccessful() and outer.active and all(outer.seen.values()) else 1)\n")
+        done = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1],
+                              capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 class AnnounceTests(unittest.TestCase):

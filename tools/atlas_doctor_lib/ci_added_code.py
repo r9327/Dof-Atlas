@@ -17,7 +17,8 @@ import types
 from typing import Any
 
 PRODUCT = ("app/", "local_dofus_data/", "tools/", "scripts/", "main.py", "launch.py")
-TOOL_ID, TOOL_NAME = 4, "atlas-added-code"
+TOOL_IDS = (4, 3)  # Free in Python; two, since the certificate also runs this probe's own tests.
+TOOL_NAME = "atlas-added-code"
 MAX_ANNOTATIONS = 10
 HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
@@ -68,7 +69,11 @@ class LineProbe:
         self.names = {os.path.normcase(str(root.resolve() / name)): name for name in files}
         self.seen: dict[str, set[int]] = {name: set() for name in self.names.values()}
         self.known: dict[str, str | None] = {}
-        self.active = False
+        self.tool: int | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.tool is not None
 
     def _line(self, code: types.CodeType, line: int) -> object:
         filename = code.co_filename
@@ -80,19 +85,20 @@ class LineProbe:
 
     def __enter__(self) -> LineProbe:
         monitoring = sys.monitoring
-        if self.names and monitoring.get_tool(TOOL_ID) is None:
-            monitoring.use_tool_id(TOOL_ID, TOOL_NAME)
-            monitoring.register_callback(TOOL_ID, monitoring.events.LINE, self._line)
+        free = [tool for tool in TOOL_IDS if monitoring.get_tool(tool) is None]
+        if self.names and free:
+            self.tool = free[0]
+            monitoring.use_tool_id(self.tool, TOOL_NAME)
+            monitoring.register_callback(self.tool, monitoring.events.LINE, self._line)
             monitoring.restart_events()
-            monitoring.set_events(TOOL_ID, monitoring.events.LINE)
-            self.active = True
+            monitoring.set_events(self.tool, monitoring.events.LINE)
         return self
 
     def __exit__(self, *_error: object) -> None:
-        if self.active:
-            sys.monitoring.set_events(TOOL_ID, 0)
-            sys.monitoring.register_callback(TOOL_ID, sys.monitoring.events.LINE, None)
-            sys.monitoring.free_tool_id(TOOL_ID)
+        if self.tool is not None:  # `tool` stays: it says that the measure took place.
+            sys.monitoring.set_events(self.tool, 0)
+            sys.monitoring.register_callback(self.tool, sys.monitoring.events.LINE, None)
+            sys.monitoring.free_tool_id(self.tool)
 
 
 def prepare(git: Callable[..., str], root: Path, base_sha: str, head: str) -> tuple[dict[str, set[int]], LineProbe]:
