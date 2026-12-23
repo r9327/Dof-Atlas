@@ -19,6 +19,7 @@ working_set:
   - tests/test_tools_navigation.py
   - tests/test_phase8_preload_priority_memory.py
   - tests/test_startup_resource_contracts.py
+  - tests/test_startup_warmup_subprocess_flags.py
   - app/core/logger.py
   - app/distribution/startup_trace.py
   - app/logging_setup.py

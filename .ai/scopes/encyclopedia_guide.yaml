@@ -116,6 +116,8 @@ working_set:
   - tests/test_guide_entity_identity.py
   - tests/test_guide_library_home.py
   - tests/test_guide_preparation_model.py
+  - tests/test_guide_prerequisite_lookup.py
+  - tests/test_shared_manual_guide_view.py
   - tests/test_guide_preparation_model_qt.py
   - tests/test_guide_continuous_navigation.py
   - tests/test_guide_progress_persistence.py
