@@ -100,6 +100,18 @@ fusion automatique et ne certifient pas une phase.
 Un nouveau commit ou une nouvelle fusion arrête vraiment la certification dépassée :
 le job n'utilise pas `always()`, que GitHub n'interrompt jamais. Un certificat annulé
 n'est pas une preuve : les verdicts tournent toujours et restent rouges.
+## Code ajouté sans test (#590, 15/n)
+
+- Le certificat d'une PR signale les lignes ajoutées dans des fonctions de l'app ou
+  des outils qu'aucun de ses tests n'exécute : dix annotations au plus sur la PR, le
+  reste dans le résumé (`tools/atlas_doctor_lib/ci_added_code.py`). C'est un
+  signalement : le verdict ne change jamais.
+- Non vu : code lancé dans un autre processus ou un job spécialisé, PR qui prend la
+  FULL. Si des modules sont réutilisés d'un commit précédent, la mesure est
+  `PARTIAL` et rien n'est annoté.
+- La mutation du code récent se lance à la main sous Linux :
+  `python -m tools.test_audit.nightly --since "24 hours ago"`. Elle n'est pas
+  encore planifiée.
 
 ## Images LFS en cache pour la validation complète (#590, 11/n)
 

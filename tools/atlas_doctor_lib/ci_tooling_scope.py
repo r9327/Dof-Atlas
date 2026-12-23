@@ -29,6 +29,7 @@ TESTS = (
     'atlas_doctor_impact_tests', 'ci_test_selection', 'ci_pr_proof', 'ci_proof_reuse',
     'agent_check_local_ci',  # Same selection engine before the push.
     'ci_test_order',  # At-risk tests first; a red certificate stops early.
+    'ci_added_code',  # Added code that no test executes: report only.
     'ci_lfs_cache',  # Main-only LFS cache, verified by SHA-256.
     'ci_failure_report',  # Untrusted logs, single comment per red PR.
     'doctor_pr_on_demand',  # Executed whenever CI tooling scope is certified.
