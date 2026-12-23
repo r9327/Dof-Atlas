@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
 from threading import RLock
+from time import sleep
 
 from app.constants import LOGGER
 from app.core.numbers import optional_int
@@ -28,6 +29,25 @@ _OPTIONAL_SOURCE_FIELDS = frozenset({("quests_enriched.json", "quests")})
 
 class QuestSourceError(RuntimeError):
     """Raised when a required quest business source cannot be read safely."""
+
+
+def _publish_index(temporary: Path, target: Path) -> None:
+    """Publish an index whose name already identifies its exact content.
+
+    Windows refuses to replace a file another Atlas process or thread reads or
+    is publishing. That file is then the same index: keep it. A folder that
+    really denies writing never shows one, and still fails.
+    """
+    try:
+        temporary.replace(target)
+    except PermissionError:
+        for _attempt in range(25):
+            if target.is_file():
+                LOGGER.debug("Index Quêtes déjà publié par un autre lecteur: %s", target)
+                return
+            sleep(0.02)
+        raise
+
 
 _JSON_OBJECT_MEMBER_RE = re.compile(
     rb'(?<!\\)"((?:\\.|[^"\\])*)"\s*:\s*'
@@ -329,7 +349,7 @@ class JsonSourceMapping(Mapping):
             try:
                 with gzip.open(temp_path, 'wt', encoding='utf-8', compresslevel=1) as stream:
                     stream.write(json.dumps(offsets, separators=(',', ':')))
-                temp_path.replace(cache)
+                _publish_index(temp_path, cache)
             finally:
                 temp_path.unlink(missing_ok=True)
         normalized_offsets = {
@@ -357,7 +377,7 @@ class JsonSourceMapping(Mapping):
                                 for key, span in normalized_offsets.items()
                             ),
                         )
-                temporary_path.replace(disk_index)
+                _publish_index(temporary_path, disk_index)
             finally:
                 temporary_path.unlink(missing_ok=True)
             self._disk_index = disk_index
