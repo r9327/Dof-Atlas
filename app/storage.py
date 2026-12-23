@@ -53,7 +53,7 @@ from app.core.profile_settings import default_profiles, profile_bool, parse_zaap
 from app.core.json_store import read_json_resilient, write_json_atomic
 from app.core.zaap_shortcuts import parse_unit_ratio, update_zaap_shortcuts_field, zaap_ratios_from_payload
 from app.core.map_coordinates import explicit_coordinate_query, declared_zaap_coordinates
-from app.core.text import normalize_key
+from app.core.text import clean_auto_group_name, normalize_key, strip_accents  # noqa: F401 - historical re-exports
 from app.services.profile_settings_service import ProfileSettingsService
 from app.ui.components import AtlasButton
 from app.windows.unity_windows import enable_dpi_awareness
