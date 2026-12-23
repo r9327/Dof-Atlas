@@ -47,7 +47,8 @@ remains available; do not run it as a default startup step.
 
 When coding, **consume** the `ai_tool_workflow` object returned by
 `py -3.13 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json --compact --startup` before edits.
-After edits, use the same paths with `agent check --run-tests --json`,
+After edits, use the same paths with `agent check --run-tests --json` (same test
+selection as the PR certificate; read `not_covered` for what did not run),
 inspect the individual `approved_oss_execution.tools` statuses, then
 `agent validate`. If scope expands, replan.
 

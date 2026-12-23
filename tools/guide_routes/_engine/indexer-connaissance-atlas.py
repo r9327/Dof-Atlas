@@ -1,5 +1,5 @@
 """One offline game-data index. Profiles filter after loading this catalogue."""
-from collections import Counter, defaultdict
+from collections import defaultdict
 import re
 from pathlib import Path
 from runpy import run_path

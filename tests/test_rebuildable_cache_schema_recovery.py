@@ -43,7 +43,7 @@ class RebuildableCacheSchemaRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "manual.json"
             # The version matches, but quest_signature is malformed.
-            from app.modules.encyclopedia.services import guide_ultime_manual_runtime_core as runtime
+            from app.modules.encyclopedia.services import guide_ultime_manual_runtime_cache as runtime
             target.write_text(json.dumps({
                 "schema_version": runtime._MANUAL_RUNTIME_COMPACT_SCHEMA,
                 "source_signature": [],

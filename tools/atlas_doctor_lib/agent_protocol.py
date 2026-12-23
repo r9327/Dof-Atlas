@@ -243,7 +243,7 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
 # ownership, tests or authorization. Unknown/changed sections fall back to FULL.
 _READING_POLICIES = {
     "docs/AI_AGENT_RULES.md": [
-        "0ff17ddf93e5041a96a820dc98bb12103a5bda3e",
+        "2c399b1f05848c019f6cc43cc4516e01f7f4b25b",
         {
             "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
             "## Permanent PR numbering and delivery order": "BEFORE_PR_METADATA",
@@ -339,10 +339,15 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "c8030523b660dbfae6104704a6f89965afc3f6e6",
+        "4ce7e68b8ad867df896a7d16b6f65cafcedb85c6",
         {
             "## Principe": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
+            "## Tests à risque en premier (#590, 10/n)": "BEFORE_READY",
+            "## Code ajouté sans test (#590, 15/n)": "BEFORE_READY",
+            "## Images LFS en cache pour la validation complète (#590, 11/n)": "BEFORE_READY",
+            "## Commentaire d'échec sur une PR rouge (#628)": "BEFORE_READY",
+            "## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)": "BEFORE_READY",
             "## Réutilisation contrôlée des tests dans la FULL": "BEFORE_READY",
             "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
             "## Source machine de vérité": "BEFORE_READY",
@@ -353,6 +358,7 @@ _READING_POLICIES = {
             "## Phase 8 — état initial": "STARTUP_PERF",
             "## Rapport final": "BEFORE_COMMIT",
             "## Doctor shadow on a completed FULL (Phase 8 certification)": "BEFORE_READY",
+            "## Un contrôle sauté n'est pas un contrôle vert (#629)": "BEFORE_READY",
             "## Certification Policy / Merge Gate (AT-026)": "BEFORE_READY"
         }
     ]
@@ -823,7 +829,7 @@ def _verified_check_modules(result: dict[str, Any]) -> list[str]:
             or type(execution.get("exit_code")) is not int
             or execution["exit_code"] != 0
             or selection.get("status") != "READY"
-            or not isinstance(modules, list) or not 1 <= len(modules) <= 100
+            or not isinstance(modules, list) or not 1 <= len(modules) <= 5000
             or modules != selected
             or any(type(name) is not str or not 1 <= len(name) <= 240
                    or not name.startswith("tests.")
@@ -913,6 +919,11 @@ def _envelope(root: Path, *, action: str, paths: list[str], base_ref: str,
             "tests_executed": check_modules if action == "check" else result.get("tests_executed", []),
             "duration_ms": result.get("duration_ms"),
         }
+        if ci := result.get("ci_selection"):
+            payload["ci_selection"] = ci
+            payload["not_covered"] = [
+                *(["Graphify local absent ou d'un autre commit : aucune preuve de structure."]
+                  if checks["graph_status"] not in {"PASS", "OPTIONAL"} else []), *ci["not_covered"]]
     if action == "explain":
         payload["explanation"] = {
             "planning_reasons": _unique(plan.get("planning_reasons", []), limit=12),
@@ -931,8 +942,8 @@ def run_agent_action(
     structural: bool = False,
     level: str | None = None,
     run_tests: bool = False,
-    max_tests: int = 8,
-    timeout_seconds: int = 90,
+    max_tests: int | None = None,
+    timeout_seconds: int | None = None,
 ) -> dict[str, Any]:
     """Compose existing Agent and Doctor engines; never create a parallel gate."""
     from tools import agent
@@ -957,9 +968,11 @@ def run_agent_action(
                              base_ref=base_ref, plan=plan)
         if action == "check":
             from .development_preflight import development_preflight
+            # The selection of the PR certificate, unless a short list is asked for.
             result = development_preflight(
                 root, base_ref=base_ref, run_tests=run_tests,
-                max_tests=max_tests, timeout_seconds=timeout_seconds,
+                max_tests=max_tests or 8, ci_selection=run_tests and max_tests is None,
+                timeout_seconds=timeout_seconds if timeout_seconds or max_tests is None else 90,
             )
         elif action == "validate":
             result = agent.verify_payload(

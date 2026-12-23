@@ -20,7 +20,6 @@ from app.network.character_resolver import CharacterSlotResolver
 from app.network.character_runtime_decoder import CharacterRuntimeProtocolMessageDecoder
 from app.network.contracts import (
     DEFAULT_PROTOCOL_MAPPING_DIR,
-    REQUIRED_RUNTIME_EVENTS,
     missing_runtime_capabilities,
 )
 from app.network.current_protocol_profile import (

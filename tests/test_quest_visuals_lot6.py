@@ -22,8 +22,8 @@ from app.modules.encyclopedia.services.guide_quest_view_model import (
     quest_start_info,
 )
 from app.modules.encyclopedia.tools.enrich_quests import save_image
-import app.modules.encyclopedia.views.guides_view as guides_view_module
-from app.modules.encyclopedia.views.guides_view import SolutionImageLabel
+import app.modules.encyclopedia.views.guide_image_widgets as guides_view_module
+from app.modules.encyclopedia.views.guide_image_widgets import SolutionImageLabel
 from app.modules.encyclopedia.widgets.quest_detail_view import QuestDetailView, QuestViewContext
 from app.quest_catalog import enrichment_solution_blocks, resolve_local_asset_path
 

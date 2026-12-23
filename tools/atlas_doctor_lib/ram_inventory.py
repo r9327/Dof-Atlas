@@ -12,7 +12,6 @@ import sys
 from collections import Counter
 from pathlib import Path
 from threading import Thread
-from typing import Any
 
 from PySide6.QtGui import QPixmapCache
 from PySide6.QtWidgets import QApplication, QWidget

@@ -82,7 +82,7 @@ class GeneratedFileGuardrailsTests(unittest.TestCase):
         self.assertIn('"squash"', ruleset)
 
     def test_signature_reporting_is_explicitly_informational(self) -> None:
-        workflow = (ROOT / ".github/workflows/signature-report.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         self.assertIn("Signature / Informational", workflow)
         self.assertIn("continue-on-error: true", workflow)
         self.assertIn("informational only", workflow)
