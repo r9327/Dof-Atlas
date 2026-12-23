@@ -641,6 +641,37 @@ class CleanupSafetyTests(unittest.TestCase):
             self.assertFalse(stale.exists())
             self.assertTrue((current / "atlas-windows.part0000.download").is_file())
 
+    def test_install_killed_half_way_leaves_nothing_after_the_next_healthy_launch(self):
+        from app.distribution.cleanup import cleanup_verified_runtime
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            first, manifest = ReuseInstallerTests()._package(root, "a" * 40, "v1", change=b"old")
+            runtime = root / "runtime"
+            install_release(runtime, first, manifest)
+            second, newer = ReuseInstallerTests()._package(root, "b" * 40, "v2", change=b"new")
+            # A killed process never reaches the installer's own cleanup.
+            with patch.object(install, "_commit_verified_slot", side_effect=OSError("power cut")), \
+                    patch.object(install.os, "replace", side_effect=OSError("power cut")), \
+                    patch.object(install.shutil, "rmtree"):
+                with self.assertRaises(install.UpdateError):
+                    install_release(runtime, second, newer)
+            stage, = runtime.glob(".atlas-install-*")
+            self.assertTrue((stage / "AtlasApp" / "AtlasApp.exe").is_file())
+            foreign = runtime / ".atlas-install-perso_01"
+            foreign.mkdir()
+            (foreign / "notes.txt").write_text("keep")
+            user = runtime / "user"
+            user.mkdir()
+            (user / "progress.json").write_text("{}")
+            self.assertEqual(cleanup_verified_runtime(runtime), (0, 0))  # pending
+            self.assertTrue(stage.is_dir())
+            mark_healthy(runtime)
+            self.assertEqual(cleanup_verified_runtime(runtime), (0, 1))
+            self.assertFalse(stage.exists())
+            self.assertTrue((foreign / "notes.txt").is_file())
+            self.assertTrue((user / "progress.json").is_file())
+            self.assertTrue(install.active_executable(runtime).is_file())
+
     def test_cleanup_refuses_unknown_part_cache_contents(self):
         from app.distribution.cleanup import cleanup_verified_runtime
         with tempfile.TemporaryDirectory() as d:
