@@ -121,8 +121,8 @@ main avec Public PR / Safe Validation et Certification Policy / Merge Gate.
 La **configuration admin** de son nouveau required status check est
 obligatoire et suivie par **#266**. Ce fichier ne modifie pas le ruleset.
 
-Sur un brouillon, le job est sauté sous le nom `Atlas Delivery Guard / Draft, not
-checked` : le statut exigé reste absent, jamais vert (#629).
+Sur un brouillon, le job est sauté et GitHub l'affiche sous l'expression brute de son
+nom : le statut exigé reste absent, jamais vert (#629, constaté sur la PR #649).
 
 ### Réglages à faire par le propriétaire, dans cet ordre
 

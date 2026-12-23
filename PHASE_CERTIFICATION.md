@@ -343,8 +343,8 @@ the critical Guide/data evidence and the phase verdict engine.
 
 GitHub compte un job sauté comme réussi. Sur un brouillon, `Public PR / Safe
 Validation`, `Certification Policy / Merge Gate`, `Doctor / CI Verdict` et `Atlas
-Delivery Guard / Delivery Contract` ne tournent pas : ils portent alors un autre
-nom (« Draft / … »), donc le contrôle exigé reste absent et GitHub attend. Sur une
+Delivery Guard / Delivery Contract` ne tournent pas : GitHub les affiche alors
+sous l'expression brute de leur nom, donc le contrôle exigé reste absent et GitHub attend. Sur une
 PR Ready, les quatre noms sont inchangés et les jobs s'exécutent toujours. Si le
 plan Doctor échoue, est annulé ou sauté, le Merge Gate tourne et échoue.
 
