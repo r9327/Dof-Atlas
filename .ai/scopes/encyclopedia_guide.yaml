@@ -16,6 +16,7 @@ working_set:
   - tests/test_guide_continuous_route_panel.py
   - tests/test_guide_runtime_contract.py
   - app/modules/encyclopedia/providers/memory_bound_guide_provider.py
+  - app/modules/encyclopedia/providers/guide_summary_rows.py
   - tests/test_guide_cold_relation_lookup.py
   - app/modules/encyclopedia/services/guide_route_naming.py
   - app/modules/encyclopedia/services/guide_team_route_order.py
@@ -117,6 +118,8 @@ working_set:
   - tests/test_guide_entity_identity.py
   - tests/test_guide_library_home.py
   - tests/test_guide_preparation_model.py
+  - tests/test_guide_prerequisite_lookup.py
+  - tests/test_shared_manual_guide_view.py
   - tests/test_guide_preparation_model_qt.py
   - tests/test_guide_continuous_navigation.py
   - tests/test_guide_progress_persistence.py
@@ -138,6 +141,8 @@ working_set:
   - app/modules/encyclopedia/services/adventure_route_engine.py
   - app/modules/encyclopedia/services/guide_auto_validation_contract.py
   - app/modules/encyclopedia/services/guide_catalog_builder.py
+  - app/modules/encyclopedia/services/guide_catalog_editorial.py
+  - app/modules/encyclopedia/services/guide_catalog_steps.py
   - app/modules/encyclopedia/services/guide_catalog_hints.py
   - app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_catalog_prebuilt_route.py
@@ -153,6 +158,8 @@ working_set:
   - app/modules/encyclopedia/services/guide_ganymede_plan_input.py
   - app/modules/encyclopedia/services/guide_ganymede_preparation.py
   - app/modules/encyclopedia/services/guide_path_profiles.py
+  - app/modules/encyclopedia/services/guide_path_profile_data.py
+  - app/modules/encyclopedia/services/guide_criterion_references.py
   - app/modules/encyclopedia/services/guide_prebuilt_rewards.py
   - app/modules/encyclopedia/services/guide_progress_calculator.py
   - app/modules/encyclopedia/services/guide_progress_wording.py

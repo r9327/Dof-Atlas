@@ -40,9 +40,11 @@ class NormalizeTextCanonicalBoundaryTests(unittest.TestCase):
             "app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py",
             "app/modules/encyclopedia/services/guide_ultime_ocre_registry.py",
             "app/modules/encyclopedia/services/guide_path_profiles.py",
+            "app/modules/encyclopedia/services/guide_path_profile_data.py",
             "app/modules/encyclopedia/providers/guide_provider.py",
             "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
             "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
+            "app/modules/encyclopedia/providers/guide_summary_rows.py",
             "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",
             "app/modules/encyclopedia/services/guide_ultime_player_policy.py",
         )

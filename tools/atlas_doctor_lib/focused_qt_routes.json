@@ -33,6 +33,7 @@
     ".github/workflows/doctor-ui.yml",
     ".github/workflows/focused-qt.yml",
     "app/modules/encyclopedia/providers/dofus_item_provider.py",
+    "app/modules/encyclopedia/providers/guide_summary_rows.py",
     "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
     "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
     "app/modules/encyclopedia/providers/quest_provider.py",
