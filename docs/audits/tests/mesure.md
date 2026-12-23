@@ -78,6 +78,46 @@ python -m tools.test_audit.report
 `coverage` est requis pour la deuxième commande, c'est un outil de développement.
 `--checkout` (répétable) répartit la campagne sur plusieurs copies du dépôt.
 
+## Suivi dans le temps (#634)
+
+```
+python -m tools.test_audit.history trend
+```
+
+Compare les dernières certifications de PR vertes à `ci-trend.json`. Code de
+sortie : 0 dans les limites, 1 alerte, 2 non mesuré (jamais un succès).
+
+| Mesure | Source | Référence (29/11 au 22/12/2026) | Alerte au-delà de |
+|---|---|---:|---|
+| Durée médiane d'une PR | 100 derniers runs verts | 14,5 min | +25 % et +3 min |
+| Durée maximale d'une PR | les mêmes | 82,8 min | +10 % et +10 min |
+| Minutes Windows par PR | 30 derniers | 17,8 min | +50 % et +3 min |
+| Minutes Linux par PR | 30 derniers | 5,7 min | +50 % et +3 min |
+| Médiane de chaque job | 30 derniers | `ci-trend.json` | +50 % et +2 min |
+| Tests instables | preuves des 30 derniers runs, verts ou rouges | – | 2 tests |
+| Quarantaine | `quarantine.json` | – | 2 tests |
+
+- Il faut 20 runs verts pour conclure, 5 passages pour un job, 5 preuves lisibles
+  pour les tests instables. Les preuves d'avant la 8/n ne contiennent pas les
+  relances : elles comptent comme illisibles.
+- Les coûts par PR dépendent aussi du type de PR : une série de PR sur l'app coûte
+  plus que des PR de CI. Regarder d'abord les jobs, qui n'ont pas ce biais.
+- Le maximum vient d'avant #624, quand une PR construisait l'EXE. À resserrer quand
+  ces runs seront sortis des 100 derniers.
+- 100 appels GitHub au plus, un par seconde ; un run déjà lu n'est pas redemandé.
+  Le premier refus arrête la lecture.
+- **Changer la référence** : `trend --lock`, puis relire le diff de `ci-trend.json`.
+  Les seuils se modifient à la main dans ce fichier, en expliquant pourquoi dans la PR.
+
+À brancher dans un workflow planifié, sur `main`, avec `actions: read` et
+`contents: read` :
+
+```yaml
+- run: python -m tools.test_audit.history trend
+  env:
+    GH_TOKEN: ${{ github.token }}
+```
+
 ## Tableaux
 
 <!-- TEST_AUDIT_TABLES_START -->

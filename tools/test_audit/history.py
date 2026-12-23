@@ -15,22 +15,32 @@ the first later commit where the same job passed.
 
 A test absent from the history has no *known* failure in the period. It is
 never proof that it is useless.
+
+``trend`` compares recent PR certifications with ``ci-trend.json``: duration, cost
+of each job, unstable tests. It exits 0 when within the limits, 1 on an alert and 2
+when not measured: missing data is never good news.
 """
 from __future__ import annotations
 
 import argparse
+import io
 import json
+import os
 import re
+import statistics
 import subprocess
+import time
+import zipfile
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from tools.test_audit.measure import test_bodies
 from tools.test_audit.runner import RAW, ROOT
+from tools.test_audit.stability import load as quarantined
 
 HISTORY = ROOT / "docs" / "audits" / "tests" / "ci-history.json"
 VERDICTS = ("code", "test", "mixed", "flaky", "incident", "open")
@@ -39,6 +49,17 @@ GROUP = 5
 COMMIT_EVENTS = ("push", "pull_request")
 # Workflows without unit tests, whose failures are frequent and unrelated.
 IGNORED_WORKFLOWS = ("delivery-guard.yml", "ai-context-ci.yml")
+
+TREND = ROOT / "docs" / "audits" / "tests" / "ci-trend.json"
+CERTIFICATION = "phase-certification.yml"
+EVIDENCE = "domain_test_evidence.json"
+LISTED = 100  # green runs whose duration is read, in one call
+WINDOW = 30  # most recent runs whose jobs, and whose test evidence, are read
+MIN_RUNS = 20  # green runs, for the durations and costs of a PR
+MIN_SAMPLES = 5  # for one job, and for the runs whose test evidence is readable
+MAX_CALLS = 100
+SPACING = 1.0
+MAX_EVIDENCE = 8_000_000
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _FAILED = re.compile(r"(?:^|\s)(?:FAIL|ERROR): (test\w+) \(([\w.]+)\)")
@@ -204,14 +225,212 @@ class _PassedJobs:
         self.cache.write_text(json.dumps(self.known), encoding="utf-8")
 
 
+class NotMeasured(Exception):
+    """The data is missing, partial or too scarce to conclude."""
+
+
+class _Spaced:
+    """GitHub reads one at a time, spaced and capped. The first refusal ends them all."""
+
+    def __init__(self, limit: int = MAX_CALLS, spacing: float = SPACING) -> None:
+        self.left = limit
+        self.spacing = spacing
+        self.stopped = ""
+
+    def __call__(self, path: str) -> bytes:
+        if not self.stopped and self.left <= 0:
+            self.stopped = "plafond d'appels atteint ; relancer reprend où la lecture s'est arrêtée"
+        if self.stopped:
+            raise NotMeasured(self.stopped)
+        self.left -= 1
+        time.sleep(self.spacing)
+        done = subprocess.run(["gh", "api", path], capture_output=True, check=False)
+        if done.returncode:
+            quota = b"rate limit" in (done.stdout + done.stderr).lower()
+            self.stopped = "quota GitHub atteint" if quota else f"GitHub ne répond pas pour {path.split('?')[0]}"
+            raise NotMeasured(self.stopped)
+        return done.stdout
+
+
+def _minutes(start: str, end: str) -> float:
+    first, last = (datetime.fromisoformat(text.replace("Z", "+00:00")) for text in (start, end))
+    return max(0.0, (last - first).total_seconds() / 60)
+
+
+def _system(labels: Iterable[str]) -> str:
+    names = " ".join(labels).lower()
+    return "windows" if "windows" in names else "linux" if "ubuntu" in names or "linux" in names else "autre"
+
+
+def _run_jobs(api: Callable[[str], bytes], base: str, run: dict[str, Any]) -> list[dict[str, Any]]:
+    """Minutes of each job of a run, reruns included: they cost too."""
+    body = json.loads(api(f"{base}/runs/{run['id']}/jobs?per_page=100&filter=all"))
+    if body["total_count"] != len(body["jobs"]):
+        raise NotMeasured(f"liste de jobs incomplète pour le run {run['id']}")
+    ran = [job for job in body["jobs"] if job["conclusion"] != "skipped" and job["started_at"] and job["completed_at"]]
+    if not ran:
+        raise NotMeasured(f"aucun job dans le run {run['id']}")
+    return [{"name": job["name"], "system": _system(job["labels"]),
+             "minutes": _minutes(job["started_at"], job["completed_at"])} for job in ran]
+
+
+def _run_unstable(api: Callable[[str], bytes], base: str, run: dict[str, Any]) -> dict[str, str] | None:
+    """Verdict of each rerun test, or ``None`` when the run left no readable evidence."""
+    name = f"phase-certification-{run['id']}-{run['run_attempt']}"
+    found = [row for row in json.loads(api(f"{base}/runs/{run['id']}/artifacts?per_page=100"))["artifacts"]
+             if row["name"] == name and not row["expired"]]
+    if not found:
+        return None
+    try:
+        with zipfile.ZipFile(io.BytesIO(api(f"{base}/artifacts/{found[0]['id']}/zip"))) as archive:
+            members = [item for item in archive.infolist()
+                       if item.filename.split("/")[-1] == EVIDENCE and item.file_size <= MAX_EVIDENCE]
+            tests = json.loads(archive.read(members[0])).get("unstable_tests") if len(members) == 1 else None
+            return None if tests is None else {test: str(row["verdict"]) for test, row in tests.items()}
+    except (zipfile.BadZipFile, ValueError, AttributeError, KeyError, TypeError):
+        return None
+
+
+def gather(api: Callable[[str], bytes], repository: str, cache: Path) -> dict[str, Any]:
+    """Recent certifications of PRs. A finished run never changes: it is read once."""
+    base = f"repos/{repository}/actions"
+
+    def recent(status: str, count: int) -> list[dict[str, Any]]:
+        return json.loads(api(f"{base}/workflows/{CERTIFICATION}/runs?event=pull_request&status={status}"
+                              f"&per_page={count}"))["workflow_runs"]
+
+    def once(kind: str, run: dict[str, Any], read: Callable[..., Any]) -> Any:
+        path = cache / f"{kind}-{run['id']}-{run['run_attempt']}.json"
+        if not path.is_file():
+            value = json.dumps(read(api, base, run))
+            cache.mkdir(parents=True, exist_ok=True)
+            path.write_text(value, encoding="utf-8")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    green = recent("success", LISTED)
+    both = sorted(green + recent("failure", WINDOW), key=lambda run: run["created_at"], reverse=True)[:WINDOW]
+    data = {"days": sorted(run["created_at"][:10] for run in green),
+            "durations": [_minutes(run["run_started_at"], run["updated_at"]) for run in green],
+            "runs": [once("jobs", run, _run_jobs) for run in green[:WINDOW]], "unstable": [], "missing": ""}
+    try:
+        data["unstable"] = [once("tests", run, _run_unstable) for run in both]
+    except NotMeasured as reason:  # The durations above are complete; a part of the evidence is worth nothing.
+        data["missing"] = str(reason)
+    return data
+
+
+def measured(data: dict[str, Any], quarantine: int) -> dict[str, Any]:
+    """Current values; one that has too few runs behind it is ``None``."""
+    runs = data["runs"]
+    if len(runs) < MIN_RUNS:
+        raise NotMeasured(f"{len(runs)} runs verts, {MIN_RUNS} au moins")
+    jobs: dict[str, list[float]] = defaultdict(list)
+    for run in runs:
+        for job in run:
+            jobs[f"{job['name']} ({job['system']})"].append(job["minutes"])
+    durations = data["durations"]
+    values: dict[str, Any] = {"pr_median": statistics.median(durations), "pr_max": max(durations)}
+    for system in ("windows", "linux"):
+        values[f"{system}_per_pr"] = statistics.median(
+            sum(job["minutes"] for job in run if job["system"] == system) for run in runs)
+    readable = [tests for tests in data["unstable"] if tests is not None]
+    unstable = {test for tests in readable for test, verdict in tests.items() if verdict.startswith("UNSTABLE")}
+    return {"values": {name: round(value, 1) for name, value in values.items()},
+            "jobs": {name: {"runs": len(seen), "total": round(sum(seen), 1),
+                            "median": round(statistics.median(seen), 1) if len(seen) >= MIN_SAMPLES else None}
+                     for name, seen in jobs.items()},
+            "tests": {"rerun": len({test for tests in readable for test in tests}) if len(readable) >= MIN_SAMPLES
+                      else None,
+                      "unstable": len(unstable) if len(readable) >= MIN_SAMPLES else None,
+                      "quarantined": quarantine},
+            "evidence_runs": len(readable), "missing": data["missing"], "runs": len(durations), "costed_runs": len(runs), "since": data["days"][0], "until": data["days"][-1]}
+
+
+def alerts(now: dict[str, Any], reference: dict[str, Any]) -> list[str]:
+    """Values above the reference by more than the written percentage *and* minutes."""
+    def grown(name: str, value: float, before: float, limit: dict[str, float]) -> list[str]:
+        over = value > before * (1 + limit["percent"] / 100) and value > before + limit["minutes"]
+        return [f"{name} : {value:.1f} min, référence {before:.1f} min"] if over else []
+
+    limits, found = reference["thresholds"], []
+    for name, value in now["values"].items():
+        found += grown(LABELS[name], value, reference["values"][name], limits[name])
+    for name, row in now["jobs"].items():
+        if row["median"] is not None and name in reference["jobs"]:
+            found += grown(name, row["median"], reference["jobs"][name], limits["job"])
+    for name in ("unstable", "quarantined"):
+        if now["tests"][name] is not None and now["tests"][name] > limits[name]:
+            found.append(f"{LABELS[name]} : {now['tests'][name]}, {limits[name]} au plus")
+    return found
+
+
+LABELS = {"pr_median": "Durée médiane d'une PR", "pr_max": "Durée maximale d'une PR",
+          "windows_per_pr": "Minutes Windows par PR", "linux_per_pr": "Minutes Linux par PR",
+          "unstable": "Tests instables vus", "quarantined": "Tests en quarantaine"}
+
+
+def trend_report(now: dict[str, Any], reference: dict[str, Any], found: list[str]) -> str:
+    def cell(value: float | None) -> str:
+        return "non mesuré" if value is None else f"{value:g}".replace(".", ",")
+
+    verdict = "ALERTE" if found else "NON MESURÉ : tests instables" if now["tests"]["unstable"] is None else "OK"
+    lines = [f"## Suivi de la CI : {verdict}", "",
+             f"{now['runs']} certifications de PR vertes, du {now['since']} au {now['until']}. "
+             f"Coût lu sur les {now['costed_runs']} dernières. Preuves de tests lues : {now['evidence_runs']}{', ' + now['missing'] if now['missing'] else ''}.", "",
+             *(f"- **{line}**" for line in found), *([""] if found else []),
+             "| Mesure (min) | Actuel | Référence |", "|---|---:|---:|"]
+    lines += [f"| {LABELS[name]} | {cell(value)} | {cell(reference['values'][name])} |"
+              for name, value in now["values"].items()]
+    lines += ["", f"Tests relancés : {cell(now['tests']['rerun'])}, dont instables : {cell(now['tests']['unstable'])}. "
+              f"En quarantaine : {now['tests']['quarantined']}.", "",
+              *(head := ["| Job | Passages | Médiane (min) | Référence | Cumul (min) |", "|---|---:|---:|---:|---:|"])]
+    rare = []
+    for name, row in sorted(now["jobs"].items(), key=lambda item: -item[1]["total"]):
+        before = cell(reference["jobs"][name]) if name in reference["jobs"] else "aucune"
+        (rare if row["median"] is None else lines).append(
+            f"| {name.replace('|', '/')} | {row['runs']} | {cell(row['median'])} | {before} | {cell(row['total'])} |")
+    if rare:
+        lines += ["", f"<details><summary>{len(rare)} jobs lancés moins de {MIN_SAMPLES} fois : "
+                  "médiane non mesurée</summary>", "", *head, *rare, "", "</details>"]
+    return "\n".join(lines)
+
+
+def trend(repository: str, cache: Path, *, lock: bool = False, api: Callable[[str], bytes] | None = None,
+          path: Path = TREND) -> int:
+    reference = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        now = measured(gather(api or _Spaced(), repository, cache), len(quarantined(ROOT)))
+    except NotMeasured as reason:
+        text, found, code = f"## Suivi de la CI : NON MESURÉ\n\n{reason}.", [], 2
+    else:
+        if lock:
+            reference |= {"since": now["since"], "until": now["until"], "runs": now["runs"],
+                          "costed_runs": now["costed_runs"], "values": now["values"],
+                          "jobs": {name: row["median"] for name, row in sorted(now["jobs"].items())
+                                   if row["median"] is not None}}
+            path.write_text(json.dumps(reference, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        found = alerts(now, reference)
+        text, code = trend_report(now, reference, found), 1 if found else 2 if now["tests"]["unstable"] is None else 0
+    print(text)
+    for line in found:
+        print(f"::error title=La CI regrossit::{line}")
+    if target := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(target).open("a", encoding="utf-8") as summary:
+            summary.write(text + "\n")
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("collect", "classify"))
+    parser.add_argument("action", choices=("collect", "classify", "trend"))
     parser.add_argument("--repository", default="r9327/dof-atlas")
     parser.add_argument("--since", type=date.fromisoformat, default=date.today() - timedelta(90))
     parser.add_argument("--until", type=date.fromisoformat, default=date.today())
     parser.add_argument("--raw", type=Path, default=RAW / "ci")
+    parser.add_argument("--lock", action="store_true", help="trend: the current values become the reference")
     args = parser.parse_args(argv)
+    if args.action == "trend":
+        return trend(args.repository, args.raw / "trend", lock=args.lock)
     if args.action == "collect":
         collect(args.repository, args.since, args.until, args.raw)
         return 0
