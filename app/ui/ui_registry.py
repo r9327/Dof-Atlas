@@ -170,6 +170,9 @@ UI_CONSUMER_INDEX = {
     "Succès": {
         "paths": (
             "app/modules/encyclopedia/views/achievements_view.py",
+            "app/modules/encyclopedia/views/achievement_alignment_panel.py",
+            "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
+            "app/modules/encyclopedia/views/achievement_navigation.py",
             "app/modules/encyclopedia/views/deferred_achievement_guides_view.py",
             "app/modules/encyclopedia/widgets/filter_panel.py",
             "app/modules/encyclopedia/widgets/achievement_entity_section.py",

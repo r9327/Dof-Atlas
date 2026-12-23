@@ -63,6 +63,9 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
     def test_phase2_views_do_not_install_page_level_stylesheets(self) -> None:
         guarded_views = (
             "app/modules/encyclopedia/views/achievements_view.py",
+            "app/modules/encyclopedia/views/achievement_alignment_panel.py",
+            "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
+            "app/modules/encyclopedia/views/achievement_navigation.py",
             "app/modules/encyclopedia/views/guides_view.py",
             "app/modules/encyclopedia/views/guide_ultime_generated_view.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
