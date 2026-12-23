@@ -47,6 +47,7 @@ from app.constants import (
     ZAAP_SHORTCUTS_FILE,
 )
 from app.core.item_artwork import item_artwork_path
+from app.core.item_identity import item_id  # noqa: F401 - historical re-export
 from app.core.file_stamp import mtime_ctime_size_stamp
 from app.core.profile_settings import default_profiles, profile_bool, parse_zaap_click_position
 from app.core.json_store import read_json_resilient, write_json_atomic
