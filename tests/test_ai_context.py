@@ -10,6 +10,7 @@ from typing import Iterable
 from unittest.mock import patch
 
 from tools import agent, ai_context
+from tools.check_generated_files import find_forbidden
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,7 +177,7 @@ class AiContextTests(unittest.TestCase):
         self.assertEqual(roadmap.count(" — NEXT — "), 1)
         self.assertRegex(roadmap, r"(?m)^### IA-[A-Z0-9]+ — NEXT — \S")
         self.assertIn("Maximum 160 lignes", roadmap)
-        workflow = (ROOT / ".github/workflows/ai-context-ci.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         routes = json.loads((ROOT / "tools/atlas_doctor_lib/ci_routes.json").read_text(encoding="utf-8"))
         self.assertIn("workflow_call:", workflow)
         self.assertIn("ROAD_IA.md", routes["ai-context-ci"])
@@ -313,16 +314,43 @@ class AiContextTests(unittest.TestCase):
             checks = ai_context.recommended_tests(ROOT, changed)
         self.assertNotIn("tests.test_doctor_oss_hypothesis", checks)
 
-    def test_committed_context_index_matches_head(self) -> None:
-        index_path = ROOT / ai_context.INDEX_PATH
-        self.assertTrue(index_path.is_file(), index_path)
-        actual = json.loads(index_path.read_text(encoding="utf-8"))
-        expected = ai_context.build_index(ROOT, ai_context.committed_tree_sha(ROOT))
-        self.assertEqual(actual, expected)
-        self.assertEqual(actual["schema_version"], 2)
-        self.assertNotIn(".ai", actual["entries"])
-        self.assertIn("app", actual["entries"])
-        self.assertIn("local_dofus_data", actual["entries"])
+    def test_context_index_is_computed_and_never_stored(self) -> None:
+        self.assertTrue(ai_context.check_index(ROOT))
+        self.assertFalse((ROOT / ai_context.INDEX_PATH).exists())
+        self.assertTrue(find_forbidden([ai_context.INDEX_PATH.as_posix()]))
+        computed = ai_context.build_index(ROOT, ai_context.committed_tree_sha(ROOT))
+        self.assertEqual(computed["schema_version"], 2)
+        self.assertNotIn(".ai", computed["entries"])
+        self.assertIn("app", computed["entries"])
+        self.assertIn("local_dofus_data", computed["entries"])
+
+    def test_sync_settles_the_last_conflict_of_a_branch_that_stores_the_index(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
+            root = Path(directory)
+            _git(root, "init", "-b", "main")
+            _git(root, "config", "user.email", "atlas-tests@example.invalid")
+            _git(root, "config", "user.name", "Dofus Atlas Tests")
+            index = root / ai_context.INDEX_PATH
+            index.parent.mkdir()
+            index.write_text("base\n", encoding="utf-8")
+            _commit_all(root, "base")
+            _git(root, "checkout", "-b", "work")
+            index.write_text("branch\n", encoding="utf-8")
+            (root / "work.txt").write_text("kept\n", encoding="utf-8")
+            _commit_all(root, "work")
+            self.assertFalse(ai_context.check_index(root))
+            _git(root, "checkout", "main")
+            self.assertTrue(ai_context.sync_index(root))
+            _git(root, "commit", "-m", "drop")
+            _git(root, "checkout", "work")
+            merge = subprocess.run(["git", "merge", "main"], cwd=root, capture_output=True, check=False)
+            self.assertEqual(merge.returncode, 1)
+            self.assertTrue(ai_context.sync_index(root))
+            _git(root, "commit", "--no-edit")
+            self.assertTrue(ai_context.check_index(root))
+            self.assertFalse(index.exists())
+            self.assertTrue((root / "work.txt").is_file())
+            self.assertFalse(ai_context.sync_index(root))
 
     def test_git_fingerprint_tracks_create_modify_rename_and_delete(self) -> None:
         with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
@@ -365,7 +393,7 @@ class AiContextTests(unittest.TestCase):
             deleted_sha = deleted_index["entries"]["app"]["sha"]
             self.assertNotEqual(renamed_sha, deleted_sha)
 
-    def test_ai_directory_is_excluded_from_fingerprint_and_sync_stages_index(self) -> None:
+    def test_ai_directory_is_excluded_from_fingerprint(self) -> None:
         with tempfile.TemporaryDirectory(prefix="atlas-ai-context-") as directory:
             root = Path(directory)
             _git(root, "init")
@@ -387,17 +415,6 @@ class AiContextTests(unittest.TestCase):
             _commit_all(root, "ai-only")
             after_ai_only = ai_context.build_index(root, ai_context.committed_tree_sha(root))
             self.assertEqual(baseline, after_ai_only)
-
-            tracked.write_text("v2\n", encoding="utf-8")
-            _git(root, "add", "app/example.txt")
-            changed = ai_context.sync_index(root, stage=True)
-            self.assertTrue(changed)
-            staged_paths = _git(root, "diff", "--cached", "--name-only").splitlines()
-            self.assertIn("app/example.txt", staged_paths)
-            self.assertIn(".ai/context_index.json", staged_paths)
-            actual = json.loads((root / ai_context.INDEX_PATH).read_text(encoding="utf-8"))
-            expected = ai_context.build_index(root, ai_context.staged_tree_sha(root))
-            self.assertEqual(actual, expected)
 
     def test_drift_warns_without_blocking_unknown_routes(self) -> None:
         report = ai_context.drift_report(ROOT, ["future_area/new_service.py"])
@@ -438,8 +455,6 @@ class AiContextTests(unittest.TestCase):
             for path in (staged, unstaged):
                 path.write_text("# baseline\n", encoding="utf-8")
             _commit_all(root, "baseline")
-            ai_context.sync_index(root, stage=True)
-            _commit_all(root, "record index")
             before = ai_context.handoff_payload(root, base_ref="HEAD", objective="resume")
             self.assertEqual(before["suggested_tests"], [])
             for path in (staged, unstaged, root / "tests/test_untracked_contract.py"):

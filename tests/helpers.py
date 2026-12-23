@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from time import monotonic
+from typing import TypeVar
 
 from local_dofus_data.config import LocalDataConfig
+
+T = TypeVar("T")
 
 
 def make_config(root: Path) -> LocalDataConfig:
@@ -40,3 +45,18 @@ def drain_qt_deferred_deletes() -> None:
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     QCoreApplication.processEvents()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def wait_for_qt(condition: Callable[[], T | None], *, timeout: float = 60.0) -> T | None:
+    """Pump Qt until ``condition()`` is truthy and return it, or its last value.
+
+    Background work has no fixed duration: a loaded machine can take far longer
+    than a quiet one. The bound only stops a test that would never finish; a
+    condition that never becomes true still fails in the caller's assertion.
+    """
+    from PySide6.QtTest import QTest
+
+    deadline = monotonic() + timeout
+    while not (value := condition()) and monotonic() < deadline:
+        QTest.qWait(10)
+    return value

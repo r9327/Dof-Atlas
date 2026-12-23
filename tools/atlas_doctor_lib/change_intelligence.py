@@ -158,9 +158,9 @@ def build_change_plan(root: Path, *, base_ref: str,
         "status": "NOT_RUN", "reason": "Source impact is limited to 12 changed Python files."
     }
     if current_python and len(current_python) <= 12:
-        from .source_impact import source_reverse_impact
+        from .impact_engine import source_view
         try:
-            source_impact = source_reverse_impact(root, current_python, depth=2)
+            source_impact = source_view(root, current_python, depth=2)
         except (OSError, RuntimeError, ValueError) as exc:
             source_impact = {"status": "REVIEW", "reason": type(exc).__name__,
                              "safe_to_delete": False}
@@ -168,7 +168,8 @@ def build_change_plan(root: Path, *, base_ref: str,
         source_impact = {"status": "NOT_REQUIRED"}
 
     if graph_evidence.get("status") == "PASS" and graph_impact is None and current_python:
-        graph_impact = agent.reverse_impact_payload(root, current_python[:MAX_GRAPH_PATHS], depth=1)
+        from .impact_engine import graph_view
+        graph_impact = graph_view(root, current_python[:MAX_GRAPH_PATHS], depth=1)
     graph_truncated = len(current_python) > MAX_GRAPH_PATHS or bool((graph_impact or {}).get("truncated"))
     missing_graph = bool(current_python) and (
         graph_evidence.get("status") != "PASS" or
@@ -205,7 +206,7 @@ def build_change_plan(root: Path, *, base_ref: str,
         required_groups=plan.get("required_groups", []),
         full_suite={"status": "DEFERRED_NOT_WAIVED" if full_required else "POLICY_DEPENDENT",
                     "minimum_integrity_mode": plan.get("integrity_mode"),
-                    "reason": "Certification owned by Atlas Integrity, not run by change-plan."},
+                    "reason": "Certification owned by Atlas Integrity, not run by the change view."},
         planning_status=plan.get("status"),
         limitations=["Graph edges require current AST import confirmation; reflective/Qt consumers are not yet fully observable.",
                      "No test result, measured speedup or runtime dependency is claimed by this plan."],

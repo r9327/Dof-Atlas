@@ -50,7 +50,7 @@ def pre_commit(root: Path) -> int:
         print(f"[pre-commit] {label}")
         if label == "AI context index":
             try:
-                sync_index(root, stage=True)
+                sync_index(root)
                 code = 0
             except (OSError, RuntimeError, ValueError) as exc:
                 print(f"AI context sync failed: {exc}", file=sys.stderr)

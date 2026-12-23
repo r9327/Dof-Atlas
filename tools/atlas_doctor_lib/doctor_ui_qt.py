@@ -1501,7 +1501,6 @@ def exercise_quest_links(session, page, owner):
 
 def achievement_outcome(page, view, expected_id: int, expected_name: str) -> dict:
     """Observe the final *visible* result, not the selection signal alone."""
-    from PySide6.QtCore import QPoint
     from PySide6.QtWidgets import QLabel, QFrame
     from app.modules.encyclopedia.constants import ACHIEVEMENTS_TAB
 

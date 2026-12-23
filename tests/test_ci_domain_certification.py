@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import re
 import unittest
 from unittest.mock import patch
 from subprocess import CalledProcessError
 
+from tools.test_audit import registry
 from tools.ci_domain_certification import (
-    plan_domains, owners_for, exact_git_diff,
+    plan_domains, owners_for, exact_git_diff, DOMAINS, SCOPE_DOMAINS, scope_owners_at,
 )
 
 B = "a" * 40
@@ -46,6 +48,46 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(plan["unknown_paths"], [])
         self.assertIn("REMOVAL_OR_RENAME_REQUIRES_REVIEW", plan["reasons"])
 
+    def test_unowned_path_inherits_its_scope_domains_united_over_base_and_head(self):
+        path = "app/core/unreviewed_scope_member.py"
+        self.assertEqual(owners_for(path), frozenset())
+        self.assertEqual(self.route([path])["status"], "BLOCKED")
+        plan = plan_domains(base_sha=B, candidate_sha=H, paths=[path],
+                            scope_owners=({path: "craft"}, {path: "equipment"}))
+        self.assertEqual(plan["status"], "READY_TO_EXECUTE")
+        self.assertEqual(set(plan["domains"]), SCOPE_DOMAINS["craft"] | {"ui"})
+        self.assertEqual(plan["scope_routed_paths"], [path])
+        # A scope without a reviewed domain line, or no scope, stays unknown.
+        for owners in (({path: "new_unreviewed_scope"},), ({},)):
+            blocked = plan_domains(base_sha=B, candidate_sha=H, paths=[path], scope_owners=owners)
+            self.assertEqual(blocked["unknown_paths"], [path])
+
+    def test_explicit_owner_rules_win_over_scope_routing(self):
+        path = "tools/atlas_mutation.py"
+        plan = plan_domains(base_sha=B, candidate_sha=H, paths=[path],
+                            scope_owners=({path: "equipment"},))
+        self.assertEqual(plan["domains"], ["ci"])
+        self.assertEqual(plan["scope_routed_paths"], [])
+
+    def test_every_reviewed_scope_line_names_a_real_scope_and_known_domains(self):
+        from pathlib import Path
+        scopes = {p.stem for p in (Path(__file__).resolve().parents[1] / ".ai" / "scopes").glob("*.yaml")}
+        self.assertLessEqual(set(SCOPE_DOMAINS), scopes)
+        for scope, domains in SCOPE_DOMAINS.items():
+            with self.subTest(scope=scope):
+                self.assertTrue(domains)
+                self.assertLessEqual(domains, set(DOMAINS))
+
+    def test_scope_owners_are_read_from_the_exact_commit_tree(self):
+        import subprocess
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+        owners = scope_owners_at(head, ["tools/agent.py", "no/such/unscoped_file.py"])
+        self.assertEqual(owners.get("tools/agent.py"), "quality_ci")
+        self.assertNotIn("no/such/unscoped_file.py", owners)
+        with self.assertRaises(ValueError):
+            scope_owners_at("HEAD", ["tools/agent.py"])
+
     def test_runtime_regression_contracts_keep_all_reviewed_consumers(self):
         domains = {"organizer", "guides", "identity", "data", "ui", "startup"}
         path = "tests/test_runtime_regression_contracts.py"
@@ -65,6 +107,17 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertEqual(set(plan["domains"]), {"startup", "ui"})
         self.assertEqual(plan["unknown_paths"], [])
         for unknown in ("app/dev_runtime_future.py", "tests/test_dev_runtime_future.py"):
+            self.assertEqual(owners_for(unknown), frozenset())
+            self.assertEqual(self.route([unknown])["status"], "BLOCKED")
+
+    def test_preload_priority_and_shell_reliability_have_exact_owners(self):
+        self.assertEqual(owners_for("app/background_work.py"),
+                         frozenset({"startup", "ui", "craft", "quests", "guides"}))
+        self.assertEqual(owners_for("tests/test_shell_reliability.py"),
+                         frozenset({"startup", "ui", "craft"}))
+        plan = self.route(["app/background_work.py", "tests/test_shell_reliability.py"])
+        self.assertEqual(plan["unknown_paths"], [])
+        for unknown in ("app/background_work_future.py", "tests/test_shell_reliability_future.py"):
             self.assertEqual(owners_for(unknown), frozenset())
             self.assertEqual(self.route([unknown])["status"], "BLOCKED")
 
@@ -518,20 +571,6 @@ class ModularDomainRoutingTests(unittest.TestCase):
             self.assertFalse(owners_for(path), path)
             self.assertEqual(self.route([path])["status"], "BLOCKED")
 
-    def test_cawotte_live_source_diagnostic_is_manual_and_keeps_captures_ephemeral(self):
-        import re
-        from pathlib import Path
-        workflow = (Path(__file__).resolve().parents[1]
-                    / ".github/workflows/guides-cawotte-live-diagnostic.yml")
-        source = workflow.read_text(encoding="utf-8")
-        triggers = source.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-        self.assertEqual(
-            re.findall(r"^ {2}([a-z_]+):", triggers, re.MULTILINE),
-            ["workflow_dispatch"],
-        )
-        self.assertIn('ATLAS_CAWOTTE_VISUAL: "1"', source)
-        self.assertNotIn("actions/upload-artifact", source)
-
     def test_expensive_windows_specialists_wait_for_ready_not_draft(self):
         from pathlib import Path
         workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
@@ -549,9 +588,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
                     "github.event.pull_request.draft == false }}",
                     content,
                 )
-        focused = (workflows / "guides-focused-proof.yml").read_text(encoding="utf-8")
-        self.assertIn("types: [synchronize, ready_for_review]", focused)
-        self.assertIn("if: ${{ github.event.pull_request.draft == false }}", focused)
+        focused = (workflows / "focused-qt.yml").read_text(encoding="utf-8")
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", focused)
+        self.assertIn("'guides') && github.event.pull_request.draft == false\n", focused)
 
     def test_pr303_late_preload_and_doctor_paths_have_reviewed_owners(self):
         # The exact seven unknown paths surfaced by the SHA-specific Draft
@@ -762,7 +801,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(owners_for(path), frozenset({"ci"}))
         plan = self.route(list(new_paths) + [
-            ".github/workflows/ai-context-ci.yml", ".ai/context_index.json",
+            ".github/workflows/contracts.yml", ".ai/context_index.json",
         ])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")
         self.assertEqual(plan["unknown_paths"], [])
@@ -1389,6 +1428,12 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertIn("Run independently required domain certification", workflow)
         self.assertIn("Materialize selected domain fixtures", workflow)
         self.assertIn('if ($needsCatalog)', workflow)
+        # The registry may add tests needing it: every file it measures prepares it.
+        self.assertIn('$needsCatalog = $product -or', workflow)
+        product = re.search(r'\$plan\.changed_paths \| Where-Object \{ \$_ -match "([^"]+)" \}', workflow)
+        measured = {path for row in registry.load()["test_files"].values() for path in row["executes"]}
+        self.assertTrue(measured)
+        self.assertEqual({path for path in measured if not re.match(product[1], path)}, set())
         self.assertIn('if ($needsCraft)', workflow)
         self.assertIn('python -m scripts.windows.quest_assets --download', workflow)
         self.assertIn('python -m scripts.windows.craft_seed --download', workflow)
@@ -1456,6 +1501,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         import types
         from pathlib import Path
         from tools import ci_domain_certification as domain
+        from tools.test_audit import stability
         base_policy = json.dumps({
             "schema_version": 1,
             "groups": {
@@ -1471,9 +1517,21 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 return base_policy
             if args == ("show", f"{B}:tools/atlas_doctor_lib/ci_tooling_scope.py"):
                 return 'TESTS = ("doctor_ci_orchestrator",)'
+            if args == ("ls-tree", "--name-only", B, "--", stability.QUARANTINE):
+                return ""
+            if "-U0" in args and args[-3:] == (f"{B}...{H}", "--", "*.py"):
+                return ""  # Report of untested added code: never a trust input.
             raise AssertionError("Unanticipated Git trust input: " + str(args))
         plan = self.route(["app/pages/craft_page.py"])
-        for behavior in ("ok", "skipped", "failure"):
+        name = "tests.test_domain_mock_case.Fixture.test_domain"
+        for behavior, known, rerun, status in (
+            ("ok", {}, True, "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED"),
+            ("skipped", {name: 7}, True, "BLOCKED"),
+            ("failure", {}, False, "BLOCKED"),
+            ("failure", {}, True, "BLOCKED"),  # Passing on a rerun is not a pass.
+            ("failure", {name: 7}, False, "BLOCKED"),  # Fails every time: a defect.
+            ("failure", {name: 7}, True, "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED"),
+        ):
             module = types.ModuleType("tests.test_domain_mock_case")
             def do_test(self, kind=behavior):
                 if kind == "skipped":
@@ -1490,7 +1548,11 @@ class ModularDomainRoutingTests(unittest.TestCase):
             fake_tests = types.ModuleType("tests")
             fake_tests.__path__ = []
             fake_tests.test_domain_mock_case = module
-            with self.subTest(behavior=behavior), \
+            with self.subTest(behavior=behavior, known=known, rerun=rerun), \
+                 patch.object(domain, "registry_candidates", return_value={
+                     "status": "READ", "reason": "", "costs": {}}), \
+                 patch.object(stability, "load", return_value=known), \
+                 patch.object(stability.review, "__defaults__", (lambda _test, passes=rerun: passes,)), \
                  patch.dict(sys.modules, {"tests": fake_tests, module.__name__: module}), \
                  patch.object(domain, "_git", side_effect=git), \
                  patch.object(domain, "_module_sources", return_value=[module.__name__]):
@@ -1499,8 +1561,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertFalse(evidence["phase_certified"])
                 self.assertFalse(evidence["merge_authorized"])
                 self.assertFalse(evidence["full_suite_executed"])
-                status = "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED" if behavior == "ok" else "BLOCKED"
                 self.assertEqual(evidence["status"], status)
+                self.assertEqual(evidence["successful_test_ids"], [name] if behavior == "ok" else [])
+                self.assertEqual(list(evidence["unstable_tests"]), [name] if behavior == "failure" else [])
 
     def test_executor_cannot_remove_existing_baseline_ci_contracts(self):
         import json

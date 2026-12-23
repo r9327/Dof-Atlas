@@ -27,6 +27,7 @@ from app.modules.encyclopedia.widgets.achievement_entity_section import Achievem
 from app.modules.encyclopedia.widgets.achievement_objective_widget import AchievementObjectiveWidget
 from app.modules.encyclopedia.models.entity_ref import EntityRef
 from app.modules.encyclopedia.tools import audit_achievements_lot7
+from tests.helpers import wait_for_qt
 
 
 class AchievementLot7AuditTests(unittest.TestCase):
@@ -228,14 +229,10 @@ class AchievementLot7AlignmentTests(unittest.TestCase):
         cls.provider.load_all()
 
     def wait_for_detail_state(self, view: AchievementsView, expected: bool) -> None:
-        for _ in range(250):
-            self.app.processEvents()
-            if view._detail_open is expected:
-                return
-            QTest.qWait(20)
-        self.fail(
+        self.assertTrue(
+            wait_for_qt(lambda: view._detail_open is expected),
             f"Achievement detail did not become {expected}; "
-            f"pending={view._detail_requested!r}"
+            f"pending={view._detail_requested!r}",
         )
 
     def test_alignment_choice_is_persisted_per_character(self):

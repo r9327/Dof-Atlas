@@ -16,7 +16,22 @@ working_set:
   - tests/test_application_runtime_characterization.py
   - tests/test_functional_preload_v2.py
   - tests/test_shell_reliability.py
+  - tests/test_tools_navigation.py
+  - tests/test_phase8_preload_priority_memory.py
   - tests/test_startup_resource_contracts.py
+  - app/core/logger.py
+  - app/distribution/startup_trace.py
+  - app/logging_setup.py
+  - app/pages/__init__.py
+  - app/services/__init__.py
+  - app/startup_cache_domain_worker.py
+  - app/startup_cache_warmup.py
+  - app/startup_preflight.py
+  - app/startup_timing.py
+  - app/ui/preload_popup.py
+  - app/ui/splash_image.py
+  - app/validation_log.py
+  - sitecustomize.py
 shared_dependencies:
   - network_capture
   - shared_ui

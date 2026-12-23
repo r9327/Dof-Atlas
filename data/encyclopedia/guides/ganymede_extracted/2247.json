@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "format": "atlas.ganymede_guide/v1",
+  "source": {
+    "name": "Ganymède",
+    "guide_id": 2247,
+    "source_url": "https://ganymede-app.com/guides/2247",
+    "source_updated_at": "2026-10-19T08:46:40.000000Z",
+    "retrieved_on": "2026-12-21",
+    "editorial_text_stored": false
+  },
+  "coverage": {
+    "index_listed_steps": 6,
+    "source_steps": 6,
+    "extracted_steps": 6,
+    "missing_steps": [],
+    "source_order_gaps": [],
+    "index_delta": 0,
+    "steps_without_action": 0,
+    "actions": 29,
+    "checklist_actions": 20,
+    "actions_by_type": {
+      "combat": 1,
+      "follow_guide": 4,
+      "mention": 3,
+      "move": 12,
+      "npc_talk": 1,
+      "quest_end": 1,
+      "quest_start": 1,
+      "unknown": 6
+    },
+    "refs_by_kind": {
+      "guide": 4,
+      "item": 9,
+      "monster": 6,
+      "quest": 1
+    },
+    "item_or_monster_refs_without_quantity": 15,
+    "quest_context_by_resolution": {
+      "crosswalk": 2,
+      "same_block": 2
+    },
+    "actions_without_id": 14,
+    "actions_without_id_by_type": {
+      "mention": 1,
+      "move": 12,
+      "unknown": 1
+    },
+    "npc_ids_absent": 4,
+    "unreadable_refs": 0,
+    "fingerprint": "sha256:5fabfbfa2f81a23a1c0a0635393284d8b49036755c7a101fea09d3ac45781423"
+  },
+  "steps": [
+    {"step":1,"stable_id":"ganymede_2247_s0001","position":null,"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":8698,"quantity":null},{"kind":"quest","dofusdb_id":1614}],"coords":[]},{"n":2,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2209,"ganymede_step":1}],"coords":[]},{"n":3,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2239,"ganymede_step":1}],"coords":[]},{"n":4,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2243,"ganymede_step":1}],"coords":[]},{"n":5,"type":"follow_guide","type_basis":"tag:guide","checklist":true,"refs":[{"kind":"guide","ganymede_guide_id":2246,"ganymede_step":1}],"coords":[]},{"n":6,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[],"coords":[]}]},
+    {"step":2,"stable_id":"ganymede_2247_s0002","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[-2,0],"refs":[],"coords":[[3,1]]}]},
+    {"step":3,"stable_id":"ganymede_2247_s0003","position":{"world":"Douze","x":3,"y":1},"actions":[{"n":1,"type":"quest_start","type_basis":"quest_block:start","checklist":false,"npc":{"id":null,"status":"absent","reason":"no_npc_tag_in_source"},"refs":[],"coords":[],"quest_block":1,"quest":{"ganymede_quest_id":1318,"dofusdb_quest_id":1614,"resolution":"same_block"}},{"n":2,"type":"move","type_basis":"keyword","checklist":false,"refs":[],"coords":[[7,3]]},{"n":3,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"right"},"refs":[],"coords":[]},{"n":4,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":2,"direction":"left"},"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":15910,"quantity":null}],"coords":[]},{"n":6,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"up"},"refs":[],"coords":[]},{"n":7,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"right"},"refs":[],"coords":[]},{"n":8,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":15909,"quantity":null}],"coords":[]},{"n":9,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"right"},"refs":[],"coords":[]}]},
+    {"step":4,"stable_id":"ganymede_2247_s0004","position":{"world":"Xelorium","x":7,"y":3},"actions":[{"n":1,"type":"npc_talk","type_basis":"keyword","checklist":false,"npc":{"id":null,"status":"absent","reason":"no_npc_tag_in_source"},"refs":[],"coords":[],"quest_block":1,"quest":{"ganymede_quest_id":1318,"dofusdb_quest_id":1614,"resolution":"crosswalk"}}]},
+    {"step":5,"stable_id":"ganymede_2247_s0005","position":{"world":"Xelorium","x":7,"y":3},"actions":[{"n":1,"type":"combat","type_basis":"tag:monster","checklist":false,"npc":{"id":null,"status":"absent","reason":"no_npc_tag_in_source"},"refs":[{"kind":"monster","dofusdb_id":3970,"quantity":null},{"kind":"monster","dofusdb_id":3970,"quantity":null},{"kind":"monster","dofusdb_id":3970,"quantity":null},{"kind":"monster","dofusdb_id":556,"quantity":null},{"kind":"monster","dofusdb_id":3970,"quantity":null},{"kind":"item","dofusdb_id":17078,"quantity":null},{"kind":"item","dofusdb_id":19629,"quantity":null},{"kind":"monster","dofusdb_id":3970,"quantity":null}],"coords":[],"quest_block":1,"quest":{"ganymede_quest_id":1318,"dofusdb_quest_id":1614,"resolution":"crosswalk"}},{"n":2,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[],"coords":[[3,1]]},{"n":3,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"down"},"refs":[],"coords":[]},{"n":4,"type":"move","type_basis":"keyword","checklist":true,"refs":[],"coords":[]},{"n":5,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":15910,"quantity":null}],"coords":[]},{"n":6,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":2,"direction":"down"},"refs":[],"coords":[]},{"n":7,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"left"},"refs":[],"coords":[]},{"n":8,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":15909,"quantity":null}],"coords":[]},{"n":9,"type":"move","type_basis":"relative_move","checklist":true,"relative":{"maps":1,"direction":"left"},"refs":[],"coords":[]},{"n":10,"type":"unknown","type_basis":"no_typed_signal","checklist":true,"refs":[{"kind":"item","dofusdb_id":15910,"quantity":null}],"coords":[]}]},
+    {"step":6,"stable_id":"ganymede_2247_s0006","position":{"world":"Xelorium","x":3,"y":1},"actions":[{"n":1,"type":"quest_end","type_basis":"quest_block:end","checklist":false,"npc":{"id":null,"status":"absent","reason":"no_npc_tag_in_source"},"refs":[],"coords":[],"quest_block":1,"quest":{"ganymede_quest_id":1318,"dofusdb_quest_id":1614,"resolution":"same_block"}},{"n":2,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":8698,"quantity":null}],"coords":[]}]}
+  ]
+}

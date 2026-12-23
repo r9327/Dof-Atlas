@@ -38,7 +38,6 @@ from tools.benchmark_phase8_preload import (
     open_page,
     preload_terminal,
     pump,
-    wait_until,
 )
 from app.modules.encyclopedia.constants import ACHIEVEMENTS_TAB, GUIDES_TAB, QUESTS_TAB
 

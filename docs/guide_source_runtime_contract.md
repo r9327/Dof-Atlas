@@ -740,11 +740,11 @@ certification et livraison.
 
 This diagnostic has a manual trigger only. The read-only parser can run before the independent B4 receipts or an external licensing document are available; it is not staging, installation, or certification. Use the local parser-only command in the active conformity plan. The Windows Qt diagnostic keeps its screenshots on the ephemeral runner, alongside the transient source pages and media.
 
-The targeted guides-cawotte-live-diagnostic.yml GitHub workflow makes
+Run locally, with `ATLAS_LIVE_CAWOTTE=1`, it makes
 one transient public request per source page (7) and fetches only authored
 guide images needed by the parser. It verifies all 64 article boundaries,
 candidate coordinates, rich content parsing and the canonical route
-projector. The parser-only job keeps source pages and media transient and does not upload content artifacts. Neither job sets rights_verified/reference_verified, writes progress or installs a route; neither **can** authorize publication.
+projector. The parser-only run keeps source pages and media transient and does not upload content artifacts. Neither run sets rights_verified/reference_verified, writes progress or installs a route; neither **can** authorize publication.
 
 A PASS here demonstrates the technical parser can consume the currently
 public source shape. Version selection (2205 English vs 24 French), semantic prerequisite review, independent source comparison, UI visual parity and Windows/DOFUS validation remain distinct technical checks. Rights/licensing concerns apply to content distribution, not this parser-only diagnostic. A FAILED job
