@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ast
 import copy
+import importlib
 import json
 import os
 import subprocess
@@ -17,6 +19,23 @@ from app import startup_cache_domain_worker as domain_worker
 
 
 class StartupWorkerSubprocessFlagsTests(unittest.TestCase):
+
+    def test_every_late_import_of_the_domain_worker_resolves(self) -> None:
+        # These imports only run inside the disposable Windows worker: a moved
+        # name breaks the whole cache preparation and no other test sees it.
+        tree = ast.parse(Path(domain_worker.__file__).read_text(encoding="utf-8"))
+        late = [
+            node for function in tree.body if isinstance(function, ast.FunctionDef)
+            for node in ast.walk(function)
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("app")
+        ]
+        self.assertTrue(late)
+        for node in late:
+            for alias in node.names:
+                with self.subTest(module=node.module, name=alias.name):
+                    module = importlib.import_module(node.module)
+                    if not hasattr(module, alias.name):
+                        importlib.import_module(f"{node.module}.{alias.name}")
 
     def test_domain_progress_is_atomic_and_quest_is_published_first(self) -> None:
         order = []
