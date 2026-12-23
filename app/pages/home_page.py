@@ -36,6 +36,8 @@ if TYPE_CHECKING:
     from app.modules.encyclopedia.services import (
         AchievementProgressService,
         GuideProgressCalculator,
+    )
+    from app.modules.encyclopedia.services.guide_ultime_manual_runtime_core import (
         GuideUltimeManualRuntimeService,
     )
     from app.quest_catalog import QuestCatalog
