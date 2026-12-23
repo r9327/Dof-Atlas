@@ -224,3 +224,253 @@ restent explicitement `NOT_RUN` jusqu'à vérification dédiée.
 
 Ce rapport sert à prioriser des optimisations à partir de faits, il ne
 modifie pas les seuils Phase 8 ni les verdicts Doctor/Graphify/CI.
+
+
+## Atlas V4 — référence initiale de métrologie (V4-01, #466)
+
+Cette section fixe un point de départ documentaire, **pas une nouvelle
+certification ni une mesure P95**. Contrat maître #366, travaux historiques
+#367 (C01/C04). Aucun changement de seuil Phase 8 ni de contrôle de fusion.
+Le registre des exigences et les preuves restent chez leurs propriétaires.
+
+### Observations existantes, 16 décembre 2026
+
+SHA mesuré `65462e5e163a132003e0dee0772be39caac8a836`, [run Windows 49616719831](https://github.com/r9327/Dof-Atlas/actions/runs/49616719831),
+Python 3.13.17, Qt offscreen. Artefacts `phase8-preload-benchmark-49616719831-1`
+(`after.json`, `before.json`, `comparison.json`) et
+`phase8-memory-49616719831-1` (`memory.json`, warmup froid/chaud).
+Les deux sondes ont des protocoles distincts : ne pas agréger leurs RSS
+ou temps comme s'ils étaient une seule série.
+
+| Mesure (preload, après) | Observation ms |
+|---|---:|
+| Première peinture | 175,07 |
+| Fin du preload depuis constructeur | 26 499,57 |
+| Ouverture Quêtes après preload | 105,97 |
+| Ouverture Succès après preload | 46,75 |
+| Ouverture Guide après preload | 109,11 |
+| Ouverture Craft après preload | 31,65 |
+| Ouverture Équipement après preload | 5,22 |
+| Premier détail Quête (ID 18) | 4 930,12 |
+| Premier détail Succès (ID 20) | 5 392,88 |
+| Premier détail Guide (alignement_bonta) | 118,25 |
+
+La comparaison du run a pour base `a8f83334f34b98c2e381aa3a98e28c3e58fa5b70`.
+Détail Quête : 4 251,87 → 4 930,12 ms ; détail Succès : 5 336,93 →
+5 392,88 ms. Une observation ne prouve ni régression durable ni cause unique.
+La compilation rich_quest_steps (2 913,22 ms) et le sous-processus de détail
+Succès (5 206,823 ms) sont des pistes à confirmer par A/B V4-23.
+La peinture à 175 ms ne prouve pas une première action utile ni le démarrage
+du vrai EXE sous charge DOFUS.
+
+### Protocole candidat à figer avant les optimisations
+
+- Baseline et candidat : mêmes OS, CPU, RAM, stockage, DPI, versions
+  Python/Qt/EXE, fixtures et empreintes des données, nombre de processus
+  Atlas, charge DOFUS, énergie/affinité, scénario, options et stabilisation.
+  Capturer les métadonnées effectivement disponibles ; ne pas inventer le
+  matériel du runner. Séparer EXE natif, source et offscreen.
+- Froid = processus neuf et état de cache explicitement préparé ; chaud =
+  réutilisation déclarée du cache. Ne jamais purger les profils utilisateur.
+  Séparer peinture, action acceptée, premier résultat utile et fin preload.
+- Réutiliser `atlas_doctor perf --app`, `perf --deep`, Phase 8 et
+  `optimization-report`; pas de deuxième sampler. Conserver effectifs,
+  échantillons, P50/P95/P99/max, convention CPU (% capacité totale),
+  I/O, RSS arbre et snapshots, high-water et phase des pics. P99 non
+  probant si effectif trop faible ; les profils instrumentés restent séparés.
+- Comparer chaque module intégré/isolé sur parcours identiques, puis 10/20/50
+  cycles Home et stress prolongé. Vérifier annulation et libération réelle ;
+  un delta RSS positif seul ne prouve pas une fuite. Mesurer aussi taille
+  installée, caches/logs/temp/versions, espace temporaire et update NTFS/ReFS
+  via les propriétaires de distribution ; ne pas compter DOFUS dans l'arbre Atlas.
+- Cibles normatives de #366 : clic 50 ms, onglet 100 ms, Home 150 ms,
+  recherche 200 ms, chaud 300 ms, froid 1 s (lourd justifié 2 s), EXE
+  froid → Home utilisable 3 s (P95), Home ≤70 Mio, pic arbre ≤180 Mio,
+  CPU repos <0,5 %, zéro gel >100 ms ou fuite confirmée. Ne pas modifier
+  les seuils existants pour rendre un candidat vert. Les budgets spécifiques
+  disque/I/O et la machine modeste de référence restent à fixer avant A/B.
+
+### Réconciliation C04 : pic mémoire publié
+
+Le delta #367 ne publiait le maximum des checkpoints qu'en diagnostic.
+V4-01 conserve cette observation et consolide le pic utilisé par le contrôle
+existant : maximum du sampler arbre, des checkpoints arbre et des observations
+du processus parent (RSS courant et high-water natif). Le high-water du parent
+est une borne inférieure, jamais additionnée aux enfants ou au warmup d'un
+autre instant. La provenance du maximum et les valeurs intermédiaires sont
+conservées ; aucun nouveau sampler, seuil ou contrôle de fusion.
+Le contrat synthétique couvre les trois sources du maximum, les observations
+invalides et le raccordement au rapport existant. Graphify non requis pour
+ce changement borné de calcul.
+
+Le banc exhaustif Guides réutilise la même consolidation pour ses champs
+historiques `peak_process_tree_mb` et `peak_atlas_process_mb` ; le détail
+`memory_peaks` conserve le maximum, ses sources et sa phase. Les quatre
+points de capture existants (avant navigation, checkpoint, détail, Home)
+conservent leurs observations scalaires. Aucun nouvel échantillonnage.
+Les limites de la campagne exhaustive restent inchangées.
+
+### Diagnostic Windows de développement, 16 décembre 2026
+
+[Run 49850727461](https://github.com/r9327/Dof-Atlas/actions/runs/49850727461),
+SHA mesuré `5f86e4883b66585519221abae5a953f443448e20`, Python 3.13.17,
+Qt offscreen, diagnostic mémoire candidat seul, deux cycles de navigation.
+Le job Windows et freshness ont réussi ; l'artefact memory.json indique :
+
+| Observation | Mio |
+| --- | ---: |
+| Après preload (arbre) | 81,85 |
+| Pic parent (high-water) | 131,62 |
+| Pic arbre consolidé (sampler, phase preload) | 213,27 |
+| Pic des checkpoints arbre | 128,31 |
+| Dernier retour Home Guide (arbre) | 128,31 |
+
+Au maximum arbre : parent 80,81 Mio et enfants 132,46 Mio. Dérive Home
+Quêtes/Succès/Guide sur deux cycles : +1,80/+1,91/+2,23 Mio ; ce faible
+effectif ne prouve ni fuite ni absence de fuite. Le pic dépasse la cible V3
+180 Mio, le retour Home dépasse 70 Mio. Pas d'A/B sur environnement apparié,
+ni preuve native EXE/DOFUS, ni mesure sur le SHA suivant.
+Le Doctor-lot 49850579111 est BLOCKED sur le propriétaire exécutable
+`tools/benchmark_phase8_memory.py` non autorisé dans le sélecteur main ;
+les tests distants de ce lot sont NOT_RUN. Ne pas contourner le registre.
+
+### Intégrité de la preuve et qualification OPTV (#466)
+
+Le validateur existant `tools/phase8_memory_tolerance.py` refuse désormais
+un pic arbre inférieur à l'une des observations publiées (sampler, maximum
+parent, maximum checkpoint ou RSS/high-water de chaque étape disponible).
+Le détail des échantillons de pic est également vérifié quand il est
+publié ; son absence dans un ancien rapport n'ajoute pas de mesure.
+Les observations invalides ne peuvent pas rendre le contrôle vert.
+L'API du validateur, le workflow, la marge historique de 5 % et les
+budgets Phase 8 restent inchangés.
+
+Sources vérifiées sur `3c14298f04cd36cb1b00bb87ee3d331b65d94c1b` :
+
+- **OPTV-018** : `tools/atlas_perf_attribution.py`, SpanAttributor,
+  QtStallStackSampler et compteurs I/O ; traces locales de développement
+  activées par les sondes existantes. OpenTelemetry backend non applicable
+  au runtime desktop offline ; la sélection OSS Doctor le rejette.
+  Pas de SDK ou de collecte distante ajoutés. Coût d'instrumentation à
+  distinguer des mesures normales, surcoût natif non mesuré.
+- **OPTV-030** : `tools/atlas_doctor_lib/runtime_benchmark.py` et
+  `optimization_report.py` conservent effectifs, quantiles descriptifs et
+  refus des environnements incompatibles. Les sondes Windows offscreen
+  prouvent des parcours mesurés, pas le rendu desktop ni l'EXE utilisable.
+  Pas de télémétrie continue distribuée ; preuve native NOT_RUN.
+- **OPTV-031** : `tools/doctor_quick_app_probe.py` vérifie l'affinité
+  à un cœur ; `tools/atlas_doctor_lib/parallel_app.py` isole huit
+  processus Atlas. Ni ces simulations ni le runner CI ne constituent un
+  PC modeste réel ou huit comptes DOFUS. Les essais réseau lent du
+  launcher relèvent du propriétaire distribution (#285 / V4-35).
+  Aucun essai natif ou coût utilisateur certifié.
+- **OPTV-038** : consolidation et contrôle des preuves RAM implémentés ;
+  quantiles runtime, normalisation CPU parent et synthèse I/O logiques
+  Guides implémentés. A/B reproductible, profil matériel réel, CPU arbre,
+  disque physique, EXE et charge DOFUS restent à établir avant certification.
+
+### Inventaire maître et continuité
+
+Le [plan #367 figé pour la revue](https://github.com/r9327/Dof-Atlas/blob/318473b9aee43b006c05c368155fd768a5a126aa/docs/performance/opti-v3-global-2026-11-04.md)
+contient les 31 règles web, 36 OPT, 50 RAM et 20 constats D367.
+Les quatre inventaires ont été retrouvés et leurs effectifs vérifiés ;
+leurs statuts historiques ne sont pas transférés comme des PASS.
+La comparaison des 36 issues V4 ouvertes avec les exigences machine de
+#366 retrouve 43/43 IDs, chacun une fois comme propriétaire principal,
+avec type et description identiques. Les 25 critères à 4/4 sont maintenus
+par V4-36 (#502 / #539). Les dépendances V4 des contrats forment un graphe
+sans cycle. La réévaluation de chaque preuve reste chez son propriétaire ;
+aucun registre parallèle ni fermeture de #367.
+
+### Comparabilité des preuves A/B
+
+Le rapport d'optimisation Doctor existant refuse désormais les couples
+aux paramètres communs absents, invalides, ou aux SHA identiques/invalides :
+plateforme Qt, cycles, affinité demandée, repos, stabilisation et routes.
+Les rapports Phase 8 exigent les trois métadonnées d'environnement
+émises par la sonde (plateforme, Python, plateforme Qt explicite) et les
+identifiants de détail Quest/Guide/Success ; une plateforme Qt vide
+explicitement enregistrée reste valide (configuration par défaut).
+Les séries répétées refusent également de mélanger des fixtures ou des
+identifiants de machine d'une paire à l'autre. Un identifiant commun
+reste déclaratif et ne prouve pas l'équivalence matérielle. Le calcul
+du parcours complet reste délégué à
+`phase8_deep_comparison`. Pas de nouveau benchmark ni de nouveaux seuils ;
+les comparaisons restent directionnelles, jamais une preuve de matériel,
+charge DOFUS ou gain certifié.
+
+### Distributions des mesures runtime existantes
+
+Le benchmark runtime Doctor publie désormais, pour chaque coût numérique
+observé (démarrage, navigation Quêtes/Succès/Guide, détail, blocages Qt,
+RSS parent, CPU parent et résumés des retours chauds), min, P50, P95,
+P99 et max au rang supérieur, avec effectifs valides/prévus. Les valeurs
+absentes, booléennes, négatives ou non finies ne deviennent jamais zéro ;
+une distribution sans observation valide est omise. Une série lacunaire
+porte `INCOMPLETE` ; en série complète, P95 avant 20 observations et P99
+avant 100 restent `DESCRIPTIVE_ONLY`. `SAMPLED` signifie seulement que cet
+effectif minimal est atteint, pas que le quantile est stable ou certifié.
+Les médianes et l'alias historique `after` restent compatibles ; le rang
+P50 peut différer de la médiane pour un effectif pair. Les strates de
+chargement Succès restent limitées aux six coûts Succès historiques.
+Une série refuse maintenant l'identité de révision/environnement manquante,
+inconnue ou mixte, même quand tous les échantillons sont identiquement
+incomplets.
+
+Les clés imbriquées représentent les moyennes/maxima de chaque processus,
+pas les observations individuelles de tous ses retours. Le suffixe JSON
+`_mb`/unité historique MB désigne ici des Mio ; `% one core` désigne la
+consommation du parent rapportée à un cœur pendant le repos échantillonné.
+Le même échantillon indique maintenant la durée murale réellement observée
+(`idle_cpu_observed_seconds`), le temps CPU parent (`idle_cpu_process_seconds`)
+et le nombre de processeurs logiques déclaré par Python (`logical_cpu_count`).
+`idle_parent_cpu_machine_capacity_percent` divise la consommation du parent
+par ce nombre nominal, sans deuxième mesure. Ce n'est ni le CPU de l'arbre,
+ni une mesure de capacité physique, d'affinité, de quotas ou de charge DOFUS.
+Une valeur inconnue reste nulle ; une série refuse les dénominateurs mixtes
+ou invalides. Une comparaison avec un ancien rapport sans dénominateur
+conserve les coûts historiques communs, mais exclut le nouveau pourcentage.
+La première peinture offscreen,
+la sélection Guide suivie d'un court pump Qt et la disponibilité d'un
+onglet ne sont pas la preuve du premier résultat utile natif. Aucun
+nouveau capteur ni gain runtime ; CPU arbre, disque physique, EXE, profils
+froid/chaud contrôlés et charge DOFUS restent à mesurer par leurs routes
+canoniques. La comparaison A/B Succès reste limitée aux métriques de
+première ouverture de sémantique inchangée.
+
+### I/O logiques des parcours Guides
+
+Le résumé JSON du banc exhaustif Guides publie `parent_logical_io` à
+partir des compteurs `open_io` et `home_io` déjà collectés : lectures et
+écritures logiques du processus parent, par ouverture et retour Home,
+pompes Qt comprises. Seuls les parcours jouables réussis non profilés
+alimentent ces distributions ; les aperçus, échecs et replays profilés
+restent séparés dans leurs données brutes. Chaque compteur expose
+l'effectif éligible, l'effectif valide, le total **observé** en octets,
+P50/P95/P99/max au rang supérieur et un statut :
+`NOT_RUN` (aucun parcours éligible), `UNAVAILABLE` (aucune mesure valide),
+`INCOMPLETE` (couverture partielle), `OBSERVED` (couverture complète).
+Zéro mesuré est distinct d'une absence ; les petits effectifs ne donnent
+que des quantiles descriptifs. Aucun nouveau capteur ni changement de
+seuil. Ces compteurs ne couvrent ni les workers, ni le débit du disque
+physique (cache, I/O réseau, etc.), ni le volume installé, caches/logs
+au repos, téléchargement ou rollback : ces mesures et leurs budgets
+restent à qualifier avec les propriétaires correspondants.
+
+### Prochaine action, sans refonte
+
+Qualifier la machine Windows de référence et le jeu de données apparié,
+les budgets ouverts par module/disque/I/O et la recette du vrai EXE ;
+exécuter les contrats ciblés sur le candidat, puis les campagnes et la
+certification requises. V4-02 et V4-03 restent dépendants de V4-01.
+
+**État :** diagnostics Windows de développement exécutés sur les SHA
+historiques indiqués ci-dessus. Le [run 49864637590](https://github.com/r9327/Dof-Atlas/actions/runs/49864637590)
+sur `ab1c06179e7cd183d64fdedd25d84fe297e0a9fe` a publié trois échantillons
+runtime et 31 distributions exploitables ; leurs P95/P99 restent descriptifs.
+La comparaison Succès sur runner apparié est directionnelle, pas une
+certification. Le suivi des tests du nouveau candidat et des artefacts
+exact-SHA reste dans la PR #503. La campagne exhaustive Qt Guides,
+la recette native Windows/DOFUS et la certification complète ne sont
+pas attestées par ces diagnostics. Aucun gain runtime ni exigence
+déclarée DONE.

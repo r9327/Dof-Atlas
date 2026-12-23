@@ -3,19 +3,34 @@ scope: encyclopedia_quests
 kind: feature
 working_set:
   - data/encyclopedia/quests/quests_enriched.json
+  - data/large_file_contracts.json
   - app/pages/quests_page.py
   - app/pages/_quests_page_impl.py
+  - app/pages/quest_detail_html.py
+  - app/pages/quest_hierarchy_panel.py
   - app/pages/lazy_quests_page.py
   - app/modules/encyclopedia/providers/quest_provider.py
   - app/modules/encyclopedia/services/quest_progress_service.py
   - app/modules/encyclopedia/services/quest_hierarchy_service.py
   - app/modules/encyclopedia/widgets/quest_detail_view.py
   - app/modules/encyclopedia/services/guide_quest_view_model.py
+  - app/modules/encyclopedia/services/guide_quest_preparation.py
+  - app/modules/encyclopedia/services/guide_quest_rewards.py
+  - app/modules/encyclopedia/services/guide_quest_solution.py
+  - app/modules/encyclopedia/services/guide_quest_start.py
+  - app/modules/encyclopedia/services/guide_quest_text.py
   - app/modules/encyclopedia/widgets/quest_item_row.py
-  - app/pages/quest_character_cache.py
+  - app/services/quest_character_cache.py
+  - tests/test_quest_character_cache.py
   - tests/test_quest_hierarchy.py
+  - tests/test_quests_page_split.py
   - tests/test_quest_detail_navigation.py
+  - tests/test_lazy_quests_detail_cache.py
   - tests/test_lazy_quests_page_performance.py
+  - tests/test_quest_character_class_icon_identity.py
+  - app/modules/encyclopedia/services/quest_graph_service.py
+  - app/modules/encyclopedia/services/quest_search_text.py
+  - app/modules/encyclopedia/widgets/quest_widgets.py
 shared_dependencies:
   - dofus_data
   - persistence_identity

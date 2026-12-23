@@ -268,57 +268,51 @@ class PreparationNeed:
     required_level: int | None = None
 
 
-def card_claims(
+def _compact_stage_card(
     card: dict[str, Any],
-    *,
-    sections: dict[str, Any] | None = None,
-) -> tuple[PreparationClaim, ...]:
-    """Merge authored evidence, including compact stage payloads, without Qt.
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """Decode one compressed stage into the card and sections it stands for."""
+    stage_source = _compact_data(card.get("_manual_stage_payload"), dict)
+    if stage_source is None:
+        return None
+    authored_rows: list[dict[str, Any]] = []
+    captions: list[dict[str, str]] = []
+    for field in _COMPACT_PREPARATION_FIELDS:
+        value = stage_source.get(field)
+        authored_rows.extend(_structured_entries(value, origin=field))
+        if isinstance(value, str):
+            captions.append({"text": value})
+    chapter_rows = _compact_data(card.get("_manual_chapter_preparation_payload"), list)
+    if chapter_rows:
+        authored_rows.extend(_structured_entries(
+            chapter_rows, origin="chapter_preparation",
+        ))
+    professions = []
+    for field in _COMPACT_PROFESSION_FIELDS:
+        value = stage_source.get(field)
+        if isinstance(value, (list, tuple)):
+            professions.extend(value)
+        elif value not in (None, "", False):
+            professions.append(value)
+    gates = []
+    for field in _COMPACT_GATE_FIELDS:
+        value = stage_source.get(field)
+        if value not in (None, "", False, [], {}):
+            gates.append(value)
+    given_sections = stage_source.get("manual_sections")
+    if isinstance(given_sections, dict):
+        captions.extend(given_sections.get("prepare", ()) or ())
+    return {
+        "manual_stage_id": card.get("manual_stage_id"),
+        "a_preparer": authored_rows,
+        "profession_gates": professions,
+        "hard_runtime_gates": gates,
+    }, {"prepare": captions}
 
-    The compact route stays compressed: decode one card at a time, do not call
-    manual_lines_for_card/manual_sections_for_card, and never modify the card.
-    """
-    if isinstance(card.get("_manual_stage_payload"), (bytes, bytearray)):
-        stage_source = _compact_data(card.get("_manual_stage_payload"), dict)
-        if stage_source is None:
-            return ()
-        authored_rows: list[dict[str, Any]] = []
-        captions: list[dict[str, str]] = []
-        for field in _COMPACT_PREPARATION_FIELDS:
-            value = stage_source.get(field)
-            authored_rows.extend(_structured_entries(value, origin=field))
-            if isinstance(value, str):
-                captions.append({"text": value})
-        chapter_rows = _compact_data(card.get("_manual_chapter_preparation_payload"), list)
-        if chapter_rows:
-            authored_rows.extend(_structured_entries(
-                chapter_rows, origin="chapter_preparation",
-            ))
-        professions = []
-        for field in _COMPACT_PROFESSION_FIELDS:
-            value = stage_source.get(field)
-            if isinstance(value, (list, tuple)):
-                professions.extend(value)
-            elif value not in (None, "", False):
-                professions.append(value)
-        gates = []
-        for field in _COMPACT_GATE_FIELDS:
-            value = stage_source.get(field)
-            if value not in (None, "", False, [], {}):
-                gates.append(value)
-        given_sections = stage_source.get("manual_sections")
-        if isinstance(given_sections, dict):
-            captions.extend(given_sections.get("prepare", ()) or ())
-        return card_claims(
-            {
-                "manual_stage_id": card.get("manual_stage_id"),
-                "a_preparer": authored_rows,
-                "profession_gates": professions,
-                "hard_runtime_gates": gates,
-            },
-            sections={"prepare": captions},
-        )
-    stage = str(card.get("manual_stage_id") or "")
+
+def _structured_claims(
+    card: dict[str, Any], stage: str,
+) -> tuple[list[PreparationClaim], set[tuple[str, int | None]]]:
     claims: list[PreparationClaim] = []
     structured_keys: set[tuple[str, int | None]] = set()
     exact_rows: set[tuple[str, int | None, str, str, str]] = set()
@@ -346,7 +340,14 @@ def card_claims(
             scope,
         ))
         structured_keys.add((item_identity(None, name), quantity))
-    src_sections = sections if sections is not None else card.get("manual_sections", {})
+    return claims, structured_keys
+
+
+def _caption_claims(
+    src_sections: Any, stage: str, structured_keys: set[tuple[str, int | None]],
+) -> list[PreparationClaim]:
+    """Explicit quantities of the free text, unless a structured row has them."""
+    claims: list[PreparationClaim] = []
     prepare = src_sections.get("prepare", ()) if isinstance(src_sections, dict) else ()
     seen_text: set[tuple[str, int, str]] = set()
     for index, row in enumerate(prepare or ()):
@@ -368,6 +369,11 @@ def card_claims(
                 identity, None, name, category_for(name), quantity, "unknown",
                 "manual_sections.prepare", stage, f"text:{index}",
             ))
+    return claims
+
+
+def _profession_claims(card: dict[str, Any], stage: str) -> list[PreparationClaim]:
+    claims: list[PreparationClaim] = []
     for index, raw in enumerate(card.get("profession_gates", ()) or ()):
         name = str(
             raw.get("name") or raw.get("label") or raw.get("text") or ""
@@ -394,6 +400,11 @@ def card_claims(
             "profession_gates", stage, f"profession:{index}",
             profession_id=profession_id, required_level=required_level,
         ))
+    return claims
+
+
+def _gate_claims(card: dict[str, Any], stage: str) -> list[PreparationClaim]:
+    claims: list[PreparationClaim] = []
     seen_gates: set[str] = set()
     gates = card.get("hard_runtime_gates", ()) or ()
     # Source data may encode one object or a list; never treat dict keys as
@@ -437,6 +448,30 @@ def card_claims(
                 identity, None, name, "Prérequis", None, "reusable",
                 "hard_runtime_gates", stage, f"gate:{index}",
             ))
+    return claims
+
+
+def card_claims(
+    card: dict[str, Any],
+    *,
+    sections: dict[str, Any] | None = None,
+) -> tuple[PreparationClaim, ...]:
+    """Merge authored evidence, including compact stage payloads, without Qt.
+
+    The compact route stays compressed: decode one card at a time, do not call
+    manual_lines_for_card/manual_sections_for_card, and never modify the card.
+    """
+    if isinstance(card.get("_manual_stage_payload"), (bytes, bytearray)):
+        compact = _compact_stage_card(card)
+        return card_claims(compact[0], sections=compact[1]) if compact is not None else ()
+    stage = str(card.get("manual_stage_id") or "")
+    claims, structured_keys = _structured_claims(card, stage)
+    claims.extend(_caption_claims(
+        sections if sections is not None else card.get("manual_sections", {}),
+        stage, structured_keys,
+    ))
+    claims.extend(_profession_claims(card, stage))
+    claims.extend(_gate_claims(card, stage))
     return tuple(claims)
 
 

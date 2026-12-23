@@ -789,9 +789,9 @@ class LazyQuestsPagePerformanceTests(unittest.TestCase):
         page.open_pending_lazy_tab.assert_not_called()
 
     def test_success_render_batches_stay_within_small_qt_budget(self):
-        from app.modules.encyclopedia.views import achievements_view
+        from app.modules.encyclopedia.views import achievement_catalogue_panel
 
-        self.assertLessEqual(achievements_view._RESULT_BATCH_SIZE, 16)
+        self.assertLessEqual(achievement_catalogue_panel._RESULT_BATCH_SIZE, 16)
 
     def test_success_categories_are_all_collapsed_after_hydration(self):
         provider = Mock()

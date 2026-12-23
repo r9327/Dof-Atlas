@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "data/encyclopedia/quests/quests_enriched.json",
-      "sha256": "e6d7c5b90ced5768c4b4f4b044146c9928bef23286547001ae0cff97a75bf165",
+      "sha256": "0ad309e29fe143808ae31435ffbfcab5b88f74d2b5531226f6d01cc1b35e9d31",
       "role": "canonical_runtime_source",
       "generator": "app/modules/encyclopedia/tools/enrich_quests.py",
       "consumers": [

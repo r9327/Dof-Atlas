@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
+from shiboken6 import getCppPointer, isValid
 
 import app.pages._quests_page_impl as quests_impl
 from app.constants import KEY_SESSION_ORDER
@@ -16,10 +17,37 @@ from app.input.hotkeys import build_hotkey_actions, parse_hotkey
 from app.quest_catalog import QuestCatalog, QuestCharacter, QuestRecord
 from app.session_manager_pyside import QuestsPage
 from tests import _pyside_shell_base as _base
+from tests.helpers import drain_qt_deferred_deletes
+
+
+def _top_level_pointers() -> set[int]:
+    return {getCppPointer(widget)[0] for widget in QApplication.topLevelWidgets()}
+
+
+def _destroy_new_top_levels(before: set[int]) -> None:
+    """Destroy every top-level widget created since ``before``.
+
+    An abandoned AtlasWindow keeps its preload threads and hundreds of styled
+    widgets. The next module that restyles the application then repolishes them,
+    which crashed the Windows certification with an access violation.
+    """
+    for widget in QApplication.topLevelWidgets():
+        if not isValid(widget) or getCppPointer(widget)[0] in before:
+            continue
+        if hasattr(widget, "quit_requested"):
+            widget.quit_requested = True
+        widget.close()
+        if isValid(widget):
+            widget.deleteLater()
+    drain_qt_deferred_deletes()
 
 
 class PySideShellTests(_base.PySideShellTests):
     """Canonical shell suite with targeted overrides for superseded fixtures."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.addCleanup(_destroy_new_top_levels, _top_level_pointers())
 
     def test_organizer_release_retries_are_bounded_and_temporary(self):
         # The scanner is already mocked by the inherited scenario. Select

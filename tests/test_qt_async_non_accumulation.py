@@ -16,11 +16,11 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from shiboken6 import isValid
 
-import app.modules.encyclopedia.views.guides_view as guides_module
+import app.modules.encyclopedia.views.guide_image_widgets as guides_module
 from app.pages import organizer_page
 import app.pages.organizer.character_sessions as organizer_sessions
 from app.modules.encyclopedia.models import Guide
-from app.modules.encyclopedia.views.guides_view import GuideHomeCard, SolutionImageLabel
+from app.modules.encyclopedia.views.guide_image_widgets import GuideHomeCard, SolutionImageLabel
 from tools.atlas_performance_budget import evaluate_metric
 
 

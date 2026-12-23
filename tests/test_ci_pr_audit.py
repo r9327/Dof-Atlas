@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from tools.ci_pr_audit import audit_plan, render
 
@@ -184,6 +186,41 @@ class BranchDriftTests(unittest.TestCase):
             self.assertFalse(report["phase_certified"])
         with self.assertRaises(ValueError):
             drift_report("r9327/Dof-Atlas", api=lambda *a, **kw: {"bad": True})
+
+    def exit_code(self, *rows, number=None, inventory=True):
+        """Exit code of the real command, over fixed observations."""
+        from tools import ci_pr_audit
+        report = {"pull_requests": [
+            {"pr": 1, "status": status, "reason": reason, "head_sha": HEAD, "base_sha": BASE,
+             "behind": 1, "ahead": 1, "shared_paths": [], "path_inventory_complete": True}
+            for status, reason in rows]}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(
+                ci_pr_audit, "drift_report", return_value=report,
+                side_effect=None if inventory else OSError("no answer")), mock.patch("builtins.print"):
+            summary = Path(folder) / "summary.md"
+            code = ci_pr_audit.run_drift(argparse.Namespace(
+                drift_repo="r9327/Dof-Atlas", pr_number=number,
+                report=Path(folder) / "report.json", summary=summary))
+            return code, summary.read_text(encoding="utf-8")
+
+    def test_main_is_not_red_because_open_prs_drifted(self):
+        rows = [("CONFLICT", "GitHub reports non-mergeable"), ("REVIEW_REQUIRED", "Overlap"),
+                ("UNKNOWN", "GitHub has not established mergeability"), ("STALE", "HEAD moved")]
+        code, summary = self.exit_code(*rows)
+        self.assertEqual(code, 0)
+        for status, _reason in rows:
+            self.assertIn(status, summary)
+
+    def test_a_pr_is_still_warned_in_red_about_its_own_drift(self):
+        for status in ("CONFLICT", "REVIEW_REQUIRED", "UNKNOWN", "STALE"):
+            with self.subTest(status):
+                self.assertEqual(self.exit_code((status, "x"), number=1)[0], 1)
+        self.assertEqual(self.exit_code(("UP_TO_DATE", "x"), number=1)[0], 0)
+
+    def test_main_is_red_when_the_observation_itself_failed(self):
+        unavailable = self.observe(unavailable=True)
+        self.assertEqual(self.exit_code((unavailable["status"], unavailable["reason"]))[0], 1)
+        self.assertEqual(self.exit_code(inventory=False)[0], 1)
 
 
 if __name__ == "__main__":

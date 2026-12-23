@@ -23,7 +23,10 @@ from app.modules.encyclopedia.services.guide_continuous_preparation import (
     visible_object_references,
 )
 from app.modules.encyclopedia.services.guide_progress_service import GuideProgressService
-from app.modules.encyclopedia.views.guides_view import copy_travel_link, linkify_travel_text
+from app.modules.encyclopedia.views.guide_detail_widgets import (
+    copy_travel_link,
+    linkify_travel_text,
+)
 from app.ui.components import (
     AtlasGuideReadingHeader, AtlasGuideParticipantPortrait, configure_unity_scroll_area, configure_unity_tool_button,
 )

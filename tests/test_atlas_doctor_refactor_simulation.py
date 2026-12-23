@@ -19,7 +19,7 @@ class RefactorSimulationTests(unittest.TestCase):
         (self.root / "app/mod.py").write_text("def old(): pass\n")
 
     def test_stale_graph_blocks_preview(self):
-        with patch("tools.agent.reverse_impact_payload", return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
             "status": "REVIEW", "graph": {"status": "STALE"}, "reason": "outdated"
         }):
             result = simulate_refactor(self.root, ["app/mod.py"])
@@ -34,7 +34,7 @@ class RefactorSimulationTests(unittest.TestCase):
         plan = {"status": "READY", "integrity_mode": "FULL",
                 "execution_tests": [], "recommended_tests": ["tests.test_use"],
                 "required_groups": ["guide"]}
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan):
             result = simulate_refactor(self.root, ["app/mod.py"], action="move", replacement="app/new.py")
         self.assertEqual(result["status"], "REVIEW")
@@ -93,7 +93,7 @@ class RefactorSimulationTests(unittest.TestCase):
                   "impacted_files": [], "confirmed_relationships": []}
         plan = {"status": "READY", "integrity_mode": "FAST",
                 "execution_tests": [], "required_groups": []}
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan):
             report = simulate_refactor(self.root, ["app/mod.py"],
                                        action="move", replacement="app\\new.py")
@@ -133,7 +133,7 @@ class RefactorSimulationTests(unittest.TestCase):
         impact, plan = self._preview_mocks()
         git_ok = SimpleNamespace(returncode=0, stdout="a" * 40 + "\n")
         clean = SimpleNamespace(returncode=0, stdout="")
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan), \
              patch("tools.atlas_doctor_lib.refactor_simulation.subprocess.run",
                    side_effect=[git_ok, clean]):
@@ -154,7 +154,7 @@ class RefactorSimulationTests(unittest.TestCase):
         impact, plan = self._preview_mocks()
         git_ok = SimpleNamespace(returncode=0, stdout="a" * 40 + "\n")
         clean = SimpleNamespace(returncode=0, stdout="")
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan), \
              patch("tools.atlas_doctor_lib.refactor_simulation.subprocess.run",
                    side_effect=[git_ok, clean]):
@@ -168,7 +168,7 @@ class RefactorSimulationTests(unittest.TestCase):
             {"type": "python_call_edge", "source": "app/use.py", "target": "app/mod.py"},
         ])
         impact, plan = self._preview_mocks()
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan), \
              patch("tools.atlas_doctor_lib.refactor_simulation.subprocess.run") as git:
             git.side_effect = [SimpleNamespace(returncode=0, stdout="a" * 40),
@@ -180,7 +180,7 @@ class RefactorSimulationTests(unittest.TestCase):
     def test_external_runtime_trace_is_rejected_without_changing_preview(self):
         (self.root / "outside.json").write_text("{}")
         impact, plan = self._preview_mocks()
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan):
             preview = simulate_refactor(self.root, ["app/mod.py"],
                                         trace_path=self.root / "outside.json")
@@ -194,7 +194,7 @@ class RefactorSimulationTests(unittest.TestCase):
              "target": "app/mod.py", "confidence": "WRAPPED_PYTHON_CALLBACK_ENTERED"},
         ])
         impact, plan = self._preview_mocks()
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan), \
              patch("tools.atlas_doctor_lib.refactor_simulation.subprocess.run",
                    side_effect=[SimpleNamespace(returncode=0, stdout="a" * 40),
@@ -213,7 +213,7 @@ class RefactorSimulationTests(unittest.TestCase):
              "confidence": "IMPORTLIB_RETURNED_REPOSITORY_MODULE"},
         ])
         impact, plan = self._preview_mocks()
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan), \
              patch("tools.atlas_doctor_lib.refactor_simulation.subprocess.run",
                    side_effect=[SimpleNamespace(returncode=0, stdout="a" * 40),
@@ -228,7 +228,7 @@ class RefactorSimulationTests(unittest.TestCase):
         (self.root / "app/second.py").write_text("def other():\n    return 7\n")
         (self.root / "app/mod.py").write_text("def old():\n    return 7\n")
         impact, plan = self._preview_mocks()
-        with patch("tools.agent.reverse_impact_payload", return_value=impact), \
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value=impact), \
              patch("tools.agent.plan_payload", return_value=plan):
             report = simulate_refactor(self.root, ["app/mod.py", "app/second.py"],
                                        action="consolidate", replacement="app/combined.py")

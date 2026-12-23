@@ -3,6 +3,9 @@ scope: home
 kind: feature
 working_set:
   - app/pages/home_page.py
+  - tests/test_almanax_service.py
+  - app/services/almanax_service.py
+  - app/pages/almanax_page.py
 shared_dependencies:
   - persistence_identity
   - startup_lifecycle

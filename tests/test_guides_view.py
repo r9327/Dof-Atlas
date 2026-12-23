@@ -13,9 +13,14 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QProgressBar
 
 from app.modules.encyclopedia.services.guide_quest_view_model import DisplaySolutionBlock
-from app.modules.encyclopedia.views.guides_view import (
-    GuidesView, clear_layout, linkify_travel_text, progress_summary, solution_text_document, text_label,
+from app.modules.encyclopedia.views.guide_detail_widgets import (
+    clear_layout,
+    linkify_travel_text,
+    progress_summary,
+    solution_text_document,
+    text_label,
 )
+from app.modules.encyclopedia.views.guides_view import GuidesView
 from app.ui.entity_link_roles import ENTITY_LINK_COLOR_ROLES
 from app.ui.theme import PALETTE
 from app.ui.components import AtlasPanelToggle

@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "kind": "test_registry",
+ "module": "zaap",
+ "test_files": {
+  "tests.test_zaap_shortcut_import_boundary": {"seconds": 0.17, "executes": ["app/constants.py", "app/core/character_identity.py", "app/core/file_stamp.py", "app/core/item_artwork.py", "app/core/item_identity.py", "app/core/json_store.py", "app/core/map_coordinates.py", "app/core/numbers.py", "app/core/profile_settings.py", "app/core/progress_coordinator.py", "app/core/text.py", "app/core/zaap_shortcuts.py", "app/local_data_cache.py", "app/services/__init__.py", "app/services/profile_settings_service.py", "app/storage.py", "app/ui/__init__.py", "app/ui/components.py", "app/ui/entity_link_roles.py", "app/ui/splash_image.py", "app/ui/unity_palette.py", "app/ui/unity_skin.py", "app/windows/unity_windows.py", "local_dofus_data/__init__.py", "local_dofus_data/config.py", "local_dofus_data/utils.py"]}
+ },
+ "tests": {
+  "tests.test_zaap_shortcut_import_boundary.ZaapShortcutImportBoundaryTests.test_file_based_macro_reader_uses_non_ui_json_loader": {"verdict": "garder", "proof": "mutation", "reason": "Détecte 2 erreurs volontaires.", "seconds": 0.001, "protects": ["app/core/zaap_shortcuts.py:parse_unit_ratio", "app/core/zaap_shortcuts.py:read_zaap_button_ratios", "app/core/zaap_shortcuts.py:zaap_ratios_from_payload"], "mutation": ["detects", 2, 2]},
+  "tests.test_zaap_shortcut_import_boundary.ZaapShortcutImportBoundaryTests.test_legacy_and_core_readers_agree_for_payloads": {"verdict": "garder", "proof": "mutation", "reason": "Détecte 2 erreurs volontaires.", "seconds": 0.0, "protects": ["app/core/zaap_shortcuts.py:parse_unit_ratio", "app/core/zaap_shortcuts.py:read_zaap_button_ratios", "app/storage.py:read_zaap_button_ratios"], "mutation": ["detects", 2, 2]},
+  "tests.test_zaap_shortcut_import_boundary.ZaapShortcutImportBoundaryTests.test_macro_uses_chat_command_without_legacy_click_dependencies": {"verdict": "réécrire", "proof": "aucune", "reason": "Vérifie le texte du code, pas son comportement.", "seconds": 0.002, "protects": ["app/macros/zaap.py"]},
+  "tests.test_zaap_shortcut_import_boundary.ZaapShortcutImportBoundaryTests.test_profile_and_macro_use_one_ratio_codec_with_independent_file_paths": {"verdict": "garder", "proof": "mutation", "reason": "Détecte 3 erreurs volontaires.", "seconds": 0.001, "protects": ["app/core/zaap_shortcuts.py:parse_unit_ratio", "app/core/profile_settings.py:read_zaap_button_ratios", "app/core/zaap_shortcuts.py:read_zaap_button_ratios"], "mutation": ["detects", 3, 3]},
+  "tests.test_zaap_shortcut_import_boundary.ZaapShortcutImportBoundaryTests.test_storage_reexports_canonical_ratio_parser": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": []}
+ }
+}

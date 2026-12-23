@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 from app.modules.encyclopedia.services.guide_ganymede_cutover import (
@@ -75,6 +76,40 @@ class GanymedeCutoverTests(unittest.TestCase):
             json.dumps(self.manifest), encoding="utf-8"
         )
 
+    def sign(self) -> None:
+        declaration = self.manifest["guides"]["dofus_cawotte"]
+        declaration["payload_sha256"] = certified_payload_sha256(self.payload)
+        self.save()
+
+    def trust_source(self) -> None:
+        """Turn the certified route into a valid manual route trusted from its source."""
+        self.drafts = self.drafts / "cutovers"
+        self.drafts.mkdir()
+        self.manifest["guides"]["dofus_cawotte"]["status"] = "TRUSTED_SOURCE_STEPS"
+        self.payload.update({
+            "replacement_status": "TRUSTED_SOURCE_STEPS", "progress_migration_not_required": True,
+            "legacy_manual_steps_migration_verified": False, "canonical_objectives_certified": False,
+            "auto_completion_allowed": False, "source_link_snapshot": "ganymede_cawotte_observed_links.json",
+        })
+        for step in self.steps:
+            step.update({
+                "source_action_review_status": "AUTO_EXTRACTED_NEEDS_REVIEW", "verified_actions": [],
+                "auto_completion_allowed": False, "content": "Aller au point\nParler au garde",
+                "source_action_candidates": [{"kind": "move", "label": "Aller au point"},
+                                             {"kind": "interact", "label": "Parler au garde"}],
+            })
+
+    def select(self) -> Path | None:
+        return select_verified_replacement_path(self.guides, self.entry, allow_source_manual=True)
+
+    def assert_accepted_then_refused(self, change: Callable[[], object]) -> None:
+        """The signed route is valid; the change alone, signed again, makes it refused."""
+        self.sign()
+        self.assertEqual(self.select(), self.drafts / "dofus_cawotte.json")
+        change()
+        self.sign()
+        self.assertIsNone(self.select())
+
     def test_without_explicit_cutover_manifest_always_keep_legacy(self) -> None:
         self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
         self.assertTrue(self.old_guide.exists())
@@ -95,57 +130,36 @@ class GanymedeCutoverTests(unittest.TestCase):
         self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
 
     def test_trusted_source_label_cannot_bypass_canonical_certification(self) -> None:
-        self.manifest["guides"]["dofus_cawotte"]["status"] = "TRUSTED_SOURCE_CUTOVER"
-        self.payload["replacement_status"] = "TRUSTED_SOURCE_CUTOVER"
-        self.manifest["guides"]["dofus_cawotte"]["payload_sha256"] = certified_payload_sha256(self.payload)
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.trust_source()
+        self.assert_accepted_then_refused(
+            lambda: self.payload.update(canonical_objectives_certified=True))
 
     def test_trusted_source_candidate_actions_without_manual_verification(self) -> None:
-        self.manifest["guides"]["dofus_cawotte"]["status"] = "TRUSTED_SOURCE_CUTOVER"
-        self.payload["replacement_status"] = "TRUSTED_SOURCE_CUTOVER"
-        for step in self.steps:
-            step["verified_actions"] = []
-            step["source_action_candidates"] = [{"kind": "move", "label": "Rejoindre la position indiquée"}]
-        self.manifest["guides"]["dofus_cawotte"]["payload_sha256"] = certified_payload_sha256(self.payload)
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        candidates = [{"kind": "move", "label": "Rejoindre la position indiquée"}]
+        self.assert_accepted_then_refused(
+            lambda: self.steps[0].update(verified_actions=[], source_action_candidates=candidates))
 
     def test_trusted_source_rejects_mixed_empty_candidate_labels(self) -> None:
-        self.manifest["guides"]["dofus_cawotte"]["status"] = "TRUSTED_SOURCE_CUTOVER"
-        self.payload["replacement_status"] = "TRUSTED_SOURCE_CUTOVER"
-        for step in self.steps:
-            step["verified_actions"] = []
-            step["source_action_candidates"] = [
-                {"kind": "move", "label": "Aller au prochain point"},
-                {"kind": "interact", "label": ""},
-            ]
-        self.manifest["guides"]["dofus_cawotte"]["payload_sha256"] = certified_payload_sha256(self.payload)
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.trust_source()
+
+        def empty_second_label() -> None:
+            self.steps[1]["source_action_candidates"][1]["label"] = ""
+            self.steps[1]["content"] = "Aller au point\n"
+
+        self.assert_accepted_then_refused(empty_second_label)
 
     def test_manifest_status_must_match_payload_status(self) -> None:
-        self.manifest["guides"]["dofus_cawotte"]["status"] = "TRUSTED_SOURCE_CUTOVER"
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.trust_source()
+        self.assert_accepted_then_refused(
+            lambda: self.payload.update(replacement_status="CERTIFIED_FOR_CUTOVER"))
 
     def test_trusted_source_empty_candidates_still_rejected(self) -> None:
-        self.manifest["guides"]["dofus_cawotte"]["status"] = "TRUSTED_SOURCE_CUTOVER"
-        self.payload["replacement_status"] = "TRUSTED_SOURCE_CUTOVER"
-        for step in self.steps:
-            step["verified_actions"] = []
-            step["source_action_candidates"] = []
-        self.manifest["guides"]["dofus_cawotte"]["payload_sha256"] = certified_payload_sha256(self.payload)
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.trust_source()
+        self.assert_accepted_then_refused(
+            lambda: self.steps[1].update(source_action_candidates=[], content=""))
 
     def test_no_activation_from_unplayable_source_preview(self) -> None:
-        self.payload["replacement_active"] = False
-        self.payload["replacement_status"] = "DRAFT_NOT_PLAYABLE"
-        self.payload["completeness_status"] = "draft"
-        self.payload["playable_step_count"] = 0
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.assert_accepted_then_refused(lambda: self.payload.update(replacement_active=False))
 
     def test_unreviewed_source_actions_cannot_be_signed_into_playability(self) -> None:
         self.steps[0]["source_action_review_status"] = "AUTO_EXTRACTED_NEEDS_REVIEW"
@@ -160,14 +174,10 @@ class GanymedeCutoverTests(unittest.TestCase):
         self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
 
     def test_every_step_must_have_verified_actions(self) -> None:
-        self.steps[1]["verified_actions"] = []
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.assert_accepted_then_refused(lambda: self.steps[1].update(verified_actions=[]))
 
     def test_every_step_must_have_exact_source_order(self) -> None:
-        self.steps[1]["source_step_number"] = 3
-        self.save()
-        self.assertIsNone(select_verified_replacement_path(self.guides, self.entry))
+        self.assert_accepted_then_refused(lambda: self.steps[1].update(source_step_number=3))
 
     def test_no_cutover_with_invalid_route_fingerprint(self) -> None:
         self.manifest["guides"]["dofus_cawotte"]["fingerprint"] = "0" * 64
