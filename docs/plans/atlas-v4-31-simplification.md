@@ -27,7 +27,7 @@ Retrait du seul code prouvé mort : 60 définitions et environ 630 lignes, dans 
 - **Preuve demandée pour chaque nom** : absent de tout le code de l'application, des outils, des tests, des workflows, des scripts et des fichiers de réglage, hors de sa propre définition. Les méthodes que Qt appelle lui-même (`mousePressEvent`, `createHandle`…) sont gardées.
 - La recherche est relancée après chaque retrait, jusqu'à ne plus rien trouver.
 - Le paquet `app/services/maps/providers/` disparaît : il ne contenait qu'une classe de base sans aucune implémentation.
-- Imports devenus inutiles retirés. `item_id`, `clean_auto_group_name` et `KEY_SESSION_ORDER` étaient relayés par `app/storage.py` ; leurs utilisateurs les prennent maintenant à la source.
+- Imports devenus inutiles retirés. `KEY_SESSION_ORDER` était relayé par `app/storage.py` ; ses utilisateurs le prennent maintenant à la source. `item_id`, `clean_auto_group_name` et `strip_accents` restent relayés : des tests figent ces accès.
 - Deux noms non définis réparés : `QuestCatalog` dans `main.py`, dans une branche que l'application n'emprunte pas, et une annotation dans `app/storage.py`.
 
 ## OPTV-011 — règle web #11 « Dépendances superflues »
