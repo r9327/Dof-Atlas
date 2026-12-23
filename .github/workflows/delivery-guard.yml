@@ -26,7 +26,8 @@ jobs:
     # WIP commits are not delivery evidence. Strict reporting resumes on
     # ready_for_review and synchronize when this PR is no longer Draft.
     if: ${{ !github.event.pull_request.draft }}
-    name: Atlas Delivery Guard / Delivery Contract
+    # GitHub counts a skipped job as green: a Draft never shows the real name.
+    name: ${{ github.event.pull_request.draft && 'Atlas Delivery Guard / Draft, not checked' || 'Atlas Delivery Guard / Delivery Contract' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

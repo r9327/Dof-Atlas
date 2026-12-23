@@ -94,6 +94,9 @@ working_set:
   - docs/performance/ci-failure-report.md
   - tests/test_ci_pr_proof.py
   - tools/ci_failure_report.py
+  - docs/delivery/DELIVERY_GUARD.md
+  - tests/test_public_pr_ci_guardrails.py
+  - tests/test_security_hardening_guardrails.py
   - tests/test_ci_failure_report.py
   - tests/test_ci_proof_reuse.py
   - tests/test_doctor_cli_surface.py

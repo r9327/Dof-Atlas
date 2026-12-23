@@ -339,7 +339,7 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "f47b3e4be3a2b3e7a905a47f9ab178eb8cad18ed",
+        "c79ca13997d08101d39c3c19c3e475cbf6f6977b",
         {
             "## Principe": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
@@ -355,6 +355,7 @@ _READING_POLICIES = {
             "## Phase 8 — état initial": "STARTUP_PERF",
             "## Rapport final": "BEFORE_COMMIT",
             "## Doctor shadow on a completed FULL (Phase 8 certification)": "BEFORE_READY",
+            "## Un contrôle sauté n'est pas un contrôle vert (#629)": "BEFORE_READY",
             "## Certification Policy / Merge Gate (AT-026)": "BEFORE_READY"
         }
     ]

@@ -103,6 +103,7 @@ class CascadeTests(unittest.TestCase):
         self.assertEqual({key: row["needs"] for key, row in jobs.items()}, {"a": [], "b": ["a"], "c": ["a", "b"]})
         self.assertEqual(report.upstream("c", jobs), {"a", "b"})
         self.assertEqual(report._job_id("B 3 end", jobs), "b")
+        self.assertEqual(report._job_id("Public PR / Safe Validation", self.NEEDS), "safe-validation")
 
 
 class UntrustedTextTests(unittest.TestCase):

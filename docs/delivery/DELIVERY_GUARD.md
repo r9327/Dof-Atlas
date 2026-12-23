@@ -121,6 +121,24 @@ main avec Public PR / Safe Validation et Certification Policy / Merge Gate.
 La **configuration admin** de son nouveau required status check est
 obligatoire et suivie par **#266**. Ce fichier ne modifie pas le ruleset.
 
+Sur un brouillon, le job est sauté sous le nom `Atlas Delivery Guard / Draft, not
+checked` : le statut exigé reste absent, jamais vert (#629).
+
+### Réglages à faire par le propriétaire, dans cet ordre
+
+État lu le 23/12/2026 ; aucun n'est modifié par le dépôt.
+
+1. Vérifier sur une vraie PR : en brouillon après un push, les statuts exigés sont
+   absents ; en Ready, ils apparaissent sous leur nom exact.
+2. Settings > Rules > Rulesets > « Protect Dof'Atlas main » (22696080), statuts
+   exigés : ajouter `Atlas Delivery Guard / Delivery Contract`, source GitHub
+   Actions (#266). Garder les deux statuts existants.
+3. Même page : choisir GitHub Actions comme source de `Public PR / Safe
+   Validation`. Sans source, n'importe quelle application peut publier ce statut.
+4. Garder « branche à jour avec `main` » : déjà active.
+5. En dernier : Settings > General > « Allow auto-merge », aujourd'hui désactivé.
+   GitHub fusionne alors une PR dès que tous ses statuts exigés sont verts.
+
 Une issue non modifiable cryptographiquement, une protection des edits d'issue
 et une attestation humaine signée ne sont PAS implémentées par cette v1.
 L'approbation de modifications au contrat initial reste un devoir de revue.
