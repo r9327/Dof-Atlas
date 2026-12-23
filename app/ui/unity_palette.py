@@ -537,7 +537,6 @@ UNITY_MODULE_GEOMETRY_PX = {
         "dofus_card_min_width": 86, "dofus_card_max_width": 126,
         "dofus_card_height": 118, "dofus_grid_gap": 8,
         "dofus_grid_max_columns": 5,
-        "home_left_min_width": 285, "home_left_max_width": 360,
         "guide_steps_open_width": 190,
         # Existing compact Guide catalogue cards and responsive columns.
         "featured_compact_margins": (9, 6, 9, 6),
@@ -635,7 +634,7 @@ UNITY_MODULE_GEOMETRY_OWNERS = {
     "achievements": "app/modules/encyclopedia/views/achievements_view.py",
     "craft": "app/pages/craft_page.py",
     "guide_catalog": "app/modules/encyclopedia/views/guide_catalog_view.py",
-    "guide_cards": "app/modules/encyclopedia/views/guides_view.py",
+    "guide_cards": "app/modules/encyclopedia/views/guide_image_widgets.py",
     "guide_reading_header": "app/ui/components.py",
     "guide_route": "app/modules/encyclopedia/views/guide_continuous_route_panel.py",
     "world_scan": "app/ui/world_scan_panel.py",

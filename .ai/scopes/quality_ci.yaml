@@ -15,18 +15,31 @@ working_set:
   - .github/copilot-instructions.md
   - .cursor/rules/atlas-doctor.mdc
   - tests/test_memory_policy_contract.py
+  - tests/test_performance_guardrails.py
   - tests/test_clean_foundation_guardrails.py
+  - tests/test_internal_imports_resolve.py
   - tests/test_project_guardrails.py
   - tests/test_phase8_preload_benchmark_contract.py
+  - tools/benchmark_phase8_memory.py
+  - tests/test_phase8_memory_benchmark_contract.py
+  - tools/phase8_memory_tolerance.py
+  - tests/test_phase8_memory_tolerance.py
+  - tools/benchmark_atlas_exhaustive.py
+  - tests/test_atlas_exhaustive_benchmark.py
+  - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
+  - scripts/windows/quest_assets.py
+  - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
-  - .ai/context_index.json
+  - .ai/README.md
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
+  - tests/test_agent_tool.py
   - tools/agent_planner.py
   - tools/agent_graph.py
+  - tests/test_agent_graph.py
   - tools/guide_integrity.py
   - tests/test_agent_verification.py
   - tests/test_agent_work_depth.py
@@ -41,9 +54,10 @@ working_set:
   - tools/atlas_integrity_policy.json
   - tools/atlas_lifecycle_soak.py
   - tests/test_atlas_lifecycle_soak.py
-  - tools/agent_hotspots.py
   - tools/atlas_doctor.py
   - tools/atlas_doctor_lib/
+  - tests/test_doctor_optimization_report.py
+  - tests/test_atlas_doctor_runtime_benchmark.py
   - tools/ci_domain_certification.py
   - tools/doctor_pr_on_demand.py
   - tests/test_doctor_pr_on_demand.py
@@ -51,7 +65,68 @@ working_set:
   - tests/test_doctor_dev_lot.py
   - docs/doctor-on-demand-pr.md
   - tests/test_ci_domain_certification.py
+  - tests/test_doctor_ci_orchestrator.py
+  - tests/test_graphify_workflow_budget.py
+  - PHASE_CERTIFICATION.md
+  - DOCTOR_ADAPTIVE_CERTIFICATION.md
+  - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
+  - tests/test_doctor_local_integration.py
+  - pyproject.toml
+  - requirements-static.txt
+  - tools/static_debt.py
+  - tools/test_audit/
+  - tests/test_test_audit.py
+  - tests/test_test_audit_mutation.py
+  - tests/test_test_audit_confirm.py
+  - tests/test_test_audit_registry.py
+  - tests/test_test_audit_stability.py
+  - docs/audits/tests/
+  - tools/static_debt_baseline.json
+  - tools/static_debt_node/package.json
+  - tools/static_debt_node/package-lock.json
+  - tests/test_static_debt.py
+  - tests/test_architecture_rules.py
+  - tests/test_atlas_doctor_impact_engine.py
+  - tests/test_atlas_doctor_impact_tests.py
+  - tests/test_ci_test_selection.py
+  - tools/atlas_doctor_lib/ci_test_order.py
+  - tests/test_ci_test_order.py
+  - tools/atlas_doctor_lib/local_ci.py
+  - tools/atlas_doctor_lib/ci_baseline.py
+  - tests/test_agent_check_local_ci.py
+  - tools/atlas_doctor_lib/ci_added_code.py
+  - tests/test_ci_added_code.py
+  - tools/ci_workflows.py
+  - tests/test_ci_workflows.py
+  - tests/test_ci_contracts.py
+  - tools/ci_focused_qt.py
+  - tools/atlas_doctor_lib/focused_qt_routes.json
+  - tests/test_ci_focused_qt.py
+  - tests/capture_ganymede_shell.py
+  - docs/performance/ci-workflows.md
+  - docs/performance/ci-failure-report.md
+  - tests/test_ci_pr_proof.py
+  - tools/ci_failure_report.py
+  - tools/ci_auto_merge.py
+  - tests/test_ci_auto_merge.py
+  - docs/delivery/AUTO_MERGE.md
+  - docs/delivery/DELIVERY_GUARD.md
+  - tests/test_public_pr_ci_guardrails.py
+  - tests/test_security_hardening_guardrails.py
+  - tools/ci_lfs_cache.py
+  - tests/test_ci_lfs_cache.py
+  - tests/test_ci_failure_report.py
+  - tests/test_ci_proof_reuse.py
+  - tests/test_doctor_cli_surface.py
+  - tests/test_atlas_doctor_change_intelligence.py
+  - tests/test_atlas_doctor_consumer_sites.py
+  - tests/test_atlas_doctor_refactor_simulation.py
+  - tests/test_doctor_evidence_contracts.py
+  - GRAPHIFY.md
+  - docs/agentic/DOCTOR_5_ENGINES_ROADMAP.md
+  - docs/agentic/GRAPHIFY_117_STAGED_CLEANUP.md
+  - .agents/skills/safe-architecture-cleanup/SKILL.md
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
   - tools/graphify.ps1
@@ -60,6 +135,107 @@ working_set:
   - tests/test_agent_scope_tests.py
   - tests/test_doctor_ui.py
   - tests/test_doctor_ui_ci.py
+  - tests/test_tool_audit.py
+  - tests/test_tool_catalog.py
+  - tools/benchmark_phase8_preload.py
+  - tools/doctor_quick_app_probe.py
+  - scripts/benchmark_quest_loading.py
+  - tools/agent_task_profiles.py
+  - tools/analyze_startup.py
+  - tools/assets/clean_unity_wallpaper.py
+  - tools/assets/inspect_unity_assets.py
+  - tools/assets/unity_local_cycle_probe.py
+  - tools/assets/unity_pre_ci.py
+  - tools/atlas_critical_coverage.py
+  - tools/atlas_data_exchange.py
+  - tools/atlas_data_exchange_cli.py
+  - tools/atlas_data_plan.py
+  - tests/test_atlas_data_exchange.py
+  - tests/test_atlas_data_exchange_cli.py
+  - tests/test_atlas_data_plan.py
+  - tools/atlas_fault_injection.py
+  - tools/atlas_full_suite_proof.py
+  - tools/atlas_json_benchmark.py
+  - tools/atlas_json_inventory.py
+  - tools/atlas_json_raw.py
+  - tools/atlas_json_shards.py
+  - tools/atlas_meta_integrity.py
+  - tools/atlas_perf_attribution.py
+  - tools/atlas_performance_budget.py
+  - tools/atlas_quest_evidence_builder.py
+  - tools/atlas_tools_on_demand.py
+  - tools/audit_ganymede_master_refs.py
+  - tools/audit_ganymede_replacement_readiness.py
+  - tools/audit_ganymede_stage_needs.py
+  - tools/audit_ganymede_step_actions.py
+  - tools/audit_ganymede_travel_candidates.py
+  - tools/audit_guide_ultime_action_quality.py
+  - tools/audit_guide_ultime_canonical_dependencies.py
+  - tools/audit_guide_ultime_canonical_lock.py
+  - tools/audit_guide_ultime_manual_coverage.py
+  - tools/audit_guide_ultime_manual_final_coverage.py
+  - tools/audit_guide_ultime_manual_prerequisites.py
+  - tools/audit_guide_ultime_manual_route_hooks.py
+  - tools/audit_guide_ultime_manual_runtime.py
+  - tools/audit_guide_ultime_route_forensic.py
+  - tools/audit_pr303_commits.py
+  - tools/benchmark_organizer_mirror_windows.py
+  - tools/build_ganymede_action_hints.py
+  - tools/build_ganymede_replacement_previews.py
+  - tools/build_ganymede_source_cutovers.py
+  - tools/build_ganymede_trusted_cutovers.py
+  - tests/test_ganymede_trusted_cutovers.py
+  - tools/check_generated_files.py
+  - tools/ci_delivery_guard.py
+  - tools/ci_dev_tests.py
+  - tools/ci_distribution_publication.py
+  - tools/ci_guide_full_evidence.py
+  - tools/ci_main_phase_evidence.py
+  - tools/ci_pr_audit.py
+  - tools/ci_pr_proof.py
+  - tools/ci_release_request.py
+  - tests/test_ci_release_request.py
+  - tools/ci_required_certification.py
+  - tools/ci_scope_gate.py
+  - tools/ci_smart_host_proof.py
+  - tools/ci_verified_pr_full.py
+  - tools/doctor_candidate_worklist.py
+  - tools/doctor_certification.py
+  - tools/doctor_github_provenance.py
+  - tools/doctor_oss_wheels.py
+  - tools/doctor_policy_authority.py
+  - tools/doctor_scenario_runner.py
+  - tools/doctor_shadow_campaign.py
+  - tools/ganymede_action_step_contract.py
+  - tools/ganymede_guides/
+  - tests/test_ganymede_guides_extract.py
+  - tests/fixtures/ganymede_guides/
+  - tools/ganymede_ids/
+  - tests/test_ganymede_ids.py
+  - tools/git_hook.py
+  - tools/guide_action_contract.py
+  - tools/guide_action_model.py
+  - tools/guide_action_normalizer.py
+  - tools/guide_forensic.py
+  - tools/guide_gps.py
+  - tools/guide_integrity_contracts.py
+  - tools/guide_integrity_entrypoints.py
+  - tools/guide_integrity_structured.py
+  - tools/guide_player_contract.py
+  - tools/guide_tools.py
+  - tools/guide_tools_cli.py
+  - tools/guide_tools_doctor.py
+  - tools/guide_tools_status.py
+  - tools/guide_ultime_scope_v5.py
+  - tools/organize_guide_ultime_artifacts.py
+  - tools/phase8_deep_comparison.py
+  - tools/phase_adaptive_gate.py
+  - tools/phase_certification_verdict.py
+  - tools/random_order_tests.py
+  - tools/startup_trace_report.py
+  - tools/validate_guide_ultime_manual_bundle.py
+  - tools/validate_guide_ultime_manual_transversals.py
+  - tools/work_spec.py
 shared_dependencies: []
 context_entries:
   - .agents/skills/

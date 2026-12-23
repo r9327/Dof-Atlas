@@ -13,8 +13,8 @@ import re
 from urllib.parse import urlsplit
 from typing import Any
 
-from app.ui.entity_link_roles import (
-    ENTITY_LINK_COLOR_ROLES, GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
+from app.core.entity_link_categories import (
+    ENTITY_LINK_CATEGORIES, GUIDE_SOURCE_HIGHLIGHT_CATEGORIES,
 )
 
 _MAX_BLOCKS = 128
@@ -22,7 +22,7 @@ _MAX_TEXT_CHARS = 16000
 _MAX_IMAGE_BYTES = 2 * 1024 * 1024
 _MAX_CHECK_ITEMS = 128
 _ROLES = frozenset((
-    *ENTITY_LINK_COLOR_ROLES, *GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
+    *ENTITY_LINK_CATEGORIES, *GUIDE_SOURCE_HIGHLIGHT_CATEGORIES,
     "plain", "warning",
 ))
 SOURCE_ENTITY_ID_ROLES = frozenset({

@@ -99,14 +99,6 @@ def command_graph(root: Path, args) -> dict[str, Any]:
         print(f"Rapport : {payload.get('report', root / 'graphify-out/GRAPH_REPORT.md')}")
         if payload["status"] != "PASS":
             print("Utiliser Graph > reconstruire (ou --rebuild); installation explicite : --install.")
-    if getattr(args, "impact", None):
-        from tools.agent import reverse_impact_payload
-        payload["impact"] = reverse_impact_payload(root, args.impact, symbol=args.symbol, depth=args.depth)
-        if not args.json:
-            print(f"Impact : {payload['impact']['status']}")
-            print("Fichiers : " + ", ".join(payload["impact"]["impacted_files"]))
-        if payload["impact"]["status"] != "PASS" and payload["status"] == "PASS":
-            payload["status"] = "REVIEW"
     if args.open and payload["status"] == "PASS":
         import webbrowser
         webbrowser.open(Path(payload["html"]).as_uri())
@@ -149,16 +141,6 @@ def command_isolate_triage(root: Path, args) -> dict[str, Any]:
     return result
 
 
-def command_consumer_sites(root: Path, args) -> dict[str, Any]:
-    from tools.atlas_doctor_lib.consumer_sites import inspect_consumer_sites
-    result = inspect_consumer_sites(root, args.path)
-    if not args.json:
-        print(f"Doctor consumers: {result['status']} | {result['target']}")
-        print(f"Confirmed static: {result['static_confirmed_count']} | dynamic leads: {result['dynamic_lead_count']}")
-        print("Dynamic candidates are not a proof of dead code.")
-    return result
-
-
 def command_file_coverage(root: Path, args) -> dict[str, Any]:
     from tools.atlas_doctor_lib.file_coverage import file_coverage
     result = file_coverage(root)
@@ -166,18 +148,6 @@ def command_file_coverage(root: Path, args) -> dict[str, Any]:
         print(f"Doctor Graphify coverage: {result['status']}")
         print(f"Tracked Python: {result['tracked_python_files']} | represented: {result['represented_files']}")
         print("Graph node presence never proves a runtime consumer or dead code.")
-    return result
-
-
-def command_change_plan(root: Path, args) -> dict[str, Any]:
-    from tools.atlas_doctor_lib.change_intelligence import build_change_plan
-    result = build_change_plan(root, base_ref=args.base_ref,
-                               cost_reports=getattr(args, "cost_report", []))
-    if not args.json:
-        print(f"Doctor change-plan: {result['status']} | {len(result['paths'])} chemins")
-        print(f"Imports casses confirmes : {len(result.get('structural_findings', []))}")
-        print(f"Tests proposes : {len(result.get('targeted_tests', []))} | executes : non")
-        print(result.get('reason', ''))
     return result
 
 
@@ -315,9 +285,9 @@ def command_agent(root: Path, args) -> dict[str, Any]:
             else:
                 # Keep a separate small budget for external diagnostics. Running
                 # Doctor's targeted tests remains the existing check owner's job.
-                budget = (min(args.timeout_seconds, 60)
+                budget = (min(args.timeout_seconds or 90, 60)
                           if getattr(args, "run_oss", False)
-                          else min(20, max(1, args.timeout_seconds // 4)))
+                          else min(20, max(1, (args.timeout_seconds or 90) // 4)))
                 try:
                     report["oss_advisory"] = route_oss(
                         root, dispatch["files"], run=True,
@@ -429,16 +399,6 @@ def command_file_audit(root: Path, args) -> dict[str, Any]:
                                             report.get("graphify_interactive_view", {}).get("status", "UNAVAILABLE"))))
         print("No graph rebuild, test, benchmark, deletion or certification.")
     return report
-
-
-def command_source_impact(root: Path, args) -> dict[str, Any]:
-    from tools.atlas_doctor_lib.source_impact import source_reverse_impact
-    result = source_reverse_impact(root, args.paths, depth=args.depth)
-    if not args.json:
-        print(f"Doctor source-impact: {result['status']} | "
-              f"{len(result.get('consumer_files', []))} consumers")
-        print("Source-confirmed imports, not proof of complete runtime coverage.")
-    return result
 
 
 def command_refactor_preview(root: Path, args) -> dict[str, Any]:
@@ -1088,41 +1048,10 @@ def build_parser() -> argparse.ArgumentParser:
     capabilities.add_argument('--output', type=Path,
                               default=Path('artifacts/doctor_capabilities/evidence.json'))
     capabilities.add_argument('--timeout', type=int, default=300)
+    from tools.atlas_doctor_lib.public_cli import add_agent_options, add_public_commands, hide_internal
     agent = sub.add_parser('agent', help='Protocole JSON compact pour agents IA.')
     agent.add_argument('agent_action', choices=('plan', 'check', 'validate', 'explain'))
-    agent.add_argument('paths', nargs='*', help='Chemins relatifs du changement.')
-    agent.add_argument('--compact', action='store_true',
-                       help='Vue de lecture compacte pour agent plan --json; rapport détaillé sans ce flag.')
-    agent.add_argument('--startup', action='store_true',
-                       help='Group context index, independent work card and Doctor plan.')
-    agent.add_argument('--quality', choices=('economy', 'balanced', 'best'))
-    agent.add_argument('--received-rules', type=Path,
-                       help='Explicit same-active-context retained exact ranges JSON; optional.')
-    agent.add_argument('--include-rules', action='store_true',
-                       help='Include exact missing BEFORE_EDIT rule text in grouped startup JSON.')
-    agent.add_argument('--base-ref', default='HEAD')
-    agent.add_argument('--structural', action='store_true')
-    agent.add_argument('--level', choices=('SOFT', 'MEDIUM', 'HARD'))
-    agent.add_argument('--run-tests', action='store_true', help='Autoriser les tests cibles pour check.')
-    agent.add_argument('--run-oss', action='store_true',
-                       help='Lancer le diagnostic OSS approuvé pour un check, consultatif uniquement.')
-    agent.add_argument('--no-oss', action='store_true',
-                       help='Désactiver les diagnostics OSS lors de check --run-tests.')
-    agent.add_argument('--max-tests', type=int, choices=range(1, 9), default=8)
-    agent.add_argument('--timeout-seconds', type=int, choices=range(10, 181), default=90)
-    advisory = sub.add_parser('local-ai', help='Diagnostic IA locale facultatif, sans certification ni modification.')
-    advisory.add_argument('evidence', type=Path, help='Enveloppe Doctor ADVISORY_ONLY')
-    advisory.add_argument('--model', required=True, help='Nom du modele Ollama local')
-    advisory.add_argument('--local-url', default='http://127.0.0.1:11434')
-    advisory.add_argument('--timeout', type=float, default=30.0)
-    advisory.add_argument('--validate-only', action='store_true')
-    ui_advisory = sub.add_parser(
-        'local-ai-ui-evidence',
-        help='Extraire uniquement les identifiants des eches UI reellement verifies pour Doctor IA.')
-    ui_advisory.add_argument('session', type=Path)
-    ui_advisory.add_argument('--candidate-sha', required=True)
-    ui_advisory.add_argument('--out', type=Path, required=True)
-    ui_advisory.add_argument('--affected-path', action='append', default=[])
+    add_agent_options(agent)
     sub.add_parser('file-coverage', help='Inventaire Git Python vs fichiers presents dans Graphify.')
     it = sub.add_parser('isolate-triage', help='Investiguer jusqu a 10 fichiers isoles en preservant leurs consommateurs.')
     it.add_argument('--limit', type=int, default=5)
@@ -1130,8 +1059,6 @@ def build_parser() -> argparse.ArgumentParser:
     it.add_argument('--offset', type=int, default=0)
     it.add_argument('--trace', action='append', type=Path, default=[],
                     help='Trace Doctor exacte-SHA opt-in, max 8, aucune execution.')
-    cs = sub.add_parser('consumer-sites', help='Analyser les consommateurs statiques et dynamiques candidats.')
-    cs.add_argument('path', help='Fichier Python cible relatif au depot.')
     cert = sub.add_parser('certify', help='Certification adaptative Doctor; aucune dispense FULL.')
     cert.add_argument('--base-ref', required=True, help='SHA ou ref Git de base explicite.')
     cert.add_argument('--expected-sha', default='', help='SHA exact attendu du candidat.')
@@ -1149,10 +1076,6 @@ def build_parser() -> argparse.ArgumentParser:
                       help='Trace runtime Doctor existante du HEAD exact (aucun scenario lance).')
     cert.add_argument('--shadow-full-report', type=Path,
                       help='Comparer un ancien rapport FULL exact-SHA sans relancer de tests.')
-    ch = sub.add_parser('change-plan', help='Plan diff Git + consommateurs Graphify + tests cibles; aucun test execute.')
-    ch.add_argument('--base-ref', required=True, help='Ref Git explicite pour la comparaison.')
-    ch.add_argument('--cost-report', type=Path, action='append', default=[],
-                    help='Rapport Integrity historique pour ordre conseillé (aucune suite lancée).')
     ga = sub.add_parser('graph-audit', help='Audit Graphify : cycles, communautés, consommateurs, plan et RAM.')
     ga.add_argument('--deep', action='store_true', help='Rechercher les consommateurs dans les sources suivies.')
     ga.add_argument('--offset', type=int, default=0, help='Décalage parmi les candidats faiblement connectés (pages de 30).')
@@ -1164,16 +1087,6 @@ def build_parser() -> argparse.ArgumentParser:
                     help='Décalage parmi les candidats de cohésion (pages de 30).')
     ga.add_argument('--all-candidates', action='store_true',
                     help='Exporter tous les candidats d’un graphe chargé une fois (résultat JSON potentiellement volumineux).')
-    fa = sub.add_parser('file-audit', help='Enquete unifiee Doctor / Graphify, aucune execution de tests.')
-    fa.add_argument('paths', nargs='+', help='Un a huit fichiers Python actuels.')
-    fa.add_argument('--trace', type=Path, help='Trace existante exacte-SHA sous .ai/runtime (optionnelle).')
-    fa.add_argument('--cost-report', type=Path, action='append', default=[],
-                    help='Rapports Integrity historiques, uniquement pour le classement.')
-    fa.add_argument('--graph-ui', action='store_true',
-                    help='Exporter sur demande la vue Graphify focalisee, sans rebuild ni tests.')
-    si = sub.add_parser('source-impact', help='Analyse AST inverse du code courant, sans Graphify ni tests.')
-    si.add_argument('paths', nargs='+', help='Fichiers Python suivis par Git, au maximum 32.')
-    si.add_argument('--depth', type=int, choices=(1, 2), default=2)
     rp = sub.add_parser('refactor-preview', help='Simuler impact et tests requis sans modifier le code.')
     rp.add_argument('paths', nargs='+')
     rp.add_argument('--action', choices=('remove', 'move', 'consolidate'), default='remove')
@@ -1204,24 +1117,6 @@ def build_parser() -> argparse.ArgumentParser:
     dc.add_argument('--run-tests', action='store_true', help='Lancer les seuls tests modules selectionnes (budget).')
     dc.add_argument('--max-tests', type=int, default=8, help='Maximum 1..8 modules selectionnes.')
     dc.add_argument('--timeout-seconds', type=int, default=90, help='Budget total pour les tests cibles (10..180s).')
-    gl = sub.add_parser('graph-live', help='Suivi Git temps reel dans Graphify Web local, sans rebuilder.')
-    gl.add_argument('--port', type=int, default=8765)
-    gl.add_argument('--open', action='store_true')
-    gl.add_argument('--once', action='store_true', help='Retourner seulement les changements courants.')
-    gu = sub.add_parser('graph-ui', help='Exporter Graphify interactif local avec diagnostics Doctor.')
-    gu.add_argument('--open', action='store_true', help='Ouvrir le rapport HTML dans le navigateur.')
-    gu.add_argument('--ide-links', action='store_true', help='Ajouter des liens VS Code locaux (chemin absolu dans le HTML).')
-    gu.add_argument('--trace', type=Path, help='Trace runtime JSON dans .ai/runtime pour enrichir les liens.')
-    gu.add_argument('--inspect-file', action='append', default=[],
-                    help='Examiner 1 a 8 fichiers representes, consommateurs AST et pistes dynamiques.')
-    gu.add_argument('--extra-trace', type=Path, action='append', default=[],
-                    help='Ajouter une autre trace complète du même SHA (max 8 au total).')
-    gu.add_argument('--baseline-graph', type=Path,
-                    help='Comparer un ancien graph.json sous graphify-out (lecture seule).')
-    gu.add_argument('--scenario-trend', type=Path, action='append', default=[],
-                    help='Historique de 2 a 8 traces du meme scenario, lecture seule.')
-    gu.add_argument('--save-snapshot', action='store_true',
-                    help='Conserver le graphe actuel dans graphify-out/history/<sha>.json (sans rebuild).')
     capture = sub.add_parser('capture-ui', help='Tracer un vrai scenario Qt offscreen explicitement, sans chargement complet.')
     capture.add_argument('scenario', choices=tuple(UI_SCENARIOS))
     capture.add_argument('--max-events', type=int, default=50000)
@@ -1257,15 +1152,38 @@ def build_parser() -> argparse.ArgumentParser:
                             help='Exporter tous les fichiers sans lien statique (requiert --with-links --output).')
     full_scope.add_argument('--output', type=Path,
                             help='Ecrire les preuves JSON sous artifacts/ uniquement (opt-in).')
-    gc = sub.add_parser('graph-compare', help='Comparer l’ancien graph.json à celui du HEAD actuel.')
-    gc.add_argument('--baseline', required=True, type=Path)
     graph = sub.add_parser('graph', help='Architecture Graphify; lecture du graph par defaut.')
     graph.add_argument('--rebuild', action='store_true', help='Generer explicitement le graph AST, clustering et HTML.')
     graph.add_argument('--install', action='store_true', help='Installer explicitement Graphify pinne via uv puis generer.')
     graph.add_argument('--open', action='store_true', help='Ouvrir le HTML du graph courant.')
-    graph.add_argument('--impact', nargs='+', help='Consommateurs candidats confirmes par imports; aucune reconstruction implicite.')
-    graph.add_argument('--symbol', help='Symbole top-level candidat; precision de liaison a revoir.')
-    graph.add_argument('--depth', type=int, choices=(1, 2), default=1)
+    modes = graph.add_subparsers(dest='graph_mode', metavar='{live,ui,compare,file}')
+    gl = modes.add_parser('live', help='Suivi Git temps reel dans Graphify Web local, sans rebuilder.')
+    gl.add_argument('--port', type=int, default=8765)
+    gl.add_argument('--open', action='store_true')
+    gl.add_argument('--once', action='store_true', help='Retourner seulement les changements courants.')
+    gu = modes.add_parser('ui', help='Exporter Graphify interactif local avec diagnostics Doctor.')
+    gu.add_argument('--open', action='store_true', help='Ouvrir le rapport HTML dans le navigateur.')
+    gu.add_argument('--ide-links', action='store_true', help='Ajouter des liens VS Code locaux (chemin absolu dans le HTML).')
+    gu.add_argument('--trace', type=Path, help='Trace runtime JSON dans .ai/runtime pour enrichir les liens.')
+    gu.add_argument('--inspect-file', action='append', default=[],
+                    help='Examiner 1 a 8 fichiers representes, consommateurs AST et pistes dynamiques.')
+    gu.add_argument('--extra-trace', type=Path, action='append', default=[],
+                    help='Ajouter une autre trace complète du même SHA (max 8 au total).')
+    gu.add_argument('--baseline-graph', type=Path,
+                    help='Comparer un ancien graph.json sous graphify-out (lecture seule).')
+    gu.add_argument('--scenario-trend', type=Path, action='append', default=[],
+                    help='Historique de 2 a 8 traces du meme scenario, lecture seule.')
+    gu.add_argument('--save-snapshot', action='store_true',
+                    help='Conserver le graphe actuel dans graphify-out/history/<sha>.json (sans rebuild).')
+    gc = modes.add_parser('compare', help='Comparer l’ancien graph.json à celui du HEAD actuel.')
+    gc.add_argument('--baseline', required=True, type=Path)
+    fa = modes.add_parser('file', help='Enquete unifiee Doctor / Graphify, aucune execution de tests.')
+    fa.add_argument('paths', nargs='+', help='Un a huit fichiers Python actuels.')
+    fa.add_argument('--trace', type=Path, help='Trace existante exacte-SHA sous .ai/runtime (optionnelle).')
+    fa.add_argument('--cost-report', type=Path, action='append', default=[],
+                    help='Rapports Integrity historiques, uniquement pour le classement.')
+    fa.add_argument('--graph-ui', action='store_true',
+                    help='Exporter sur demande la vue Graphify focalisee, sans rebuild ni tests.')
 
     ponytail = sub.add_parser('ponytail', help='Evaluer le diff avec la policy Ponytail partagee du depot.')
     ponytail.add_argument('--base-ref', help='Base Git explicite; sinon merge-base origin/main, puis HEAD~1.')
@@ -1347,6 +1265,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser('report')
     sub.add_parser('clean')
     sub.add_parser('all')
+    add_public_commands(sub)
+    hide_internal(sub)
     return parser
 
 
@@ -1414,6 +1334,8 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = [item for item in raw_argv if item != '--json']
     args = parser.parse_args(raw_argv)
     args.json = json_requested
+    from tools.atlas_doctor_lib.public_cli import command_explain, normalize_command
+    normalize_command(args)
     if args.command == 'agent' and args.compact and not (args.json and args.agent_action == 'plan'):
         parser.error('--compact requires agent plan --json')
     if args.command == 'agent':
@@ -1421,23 +1343,6 @@ def main(argv: list[str] | None = None) -> int:
             parser.error('--startup requires agent plan --json')
         if (args.quality or args.received_rules or args.include_rules) and not args.startup:
             parser.error('--quality, --received-rules and --include-rules require --startup')
-    if args.command == 'local-ai-ui-evidence':
-        from tools.atlas_doctor_lib.local_ai_ui import main as ui_evidence_main
-        args_for_ui = [str(args.session), '--candidate-sha', args.candidate_sha,
-                       '--out', str(args.out)]
-        for affected in args.affected_path:
-            args_for_ui.extend(['--affected-path', affected])
-        return ui_evidence_main(args_for_ui)
-    if args.command == 'local-ai':
-        # Reuse the isolated, advisory-only adapter: no Doctor verdict is changed.
-        from tools.atlas_doctor_lib.local_ai_cli import main as local_ai_main
-        advisory_args = [
-            str(args.evidence), '--model', args.model,
-            '--local-url', args.local_url, '--timeout', str(args.timeout),
-        ]
-        if args.validate_only:
-            advisory_args.append('--validate-only')
-        return local_ai_main(advisory_args)
     root = project_root(Path(__file__))
     if not args.command:
         return menu(root)
@@ -1454,10 +1359,9 @@ def main(argv: list[str] | None = None) -> int:
         'scenario-coverage': command_scenario_coverage,
         'scenario-diff': command_scenario_diff,
         'scenario-trend': command_scenario_trend,
-        'change-plan': command_change_plan,
+        'explain': command_explain,
         'certify': command_certification,
         'file-coverage': command_file_coverage,
-        'consumer-sites': command_consumer_sites,
         'isolate-triage': command_isolate_triage,
         'code-inspect': command_code_inspect,
         'full-scope': command_full_scope,
@@ -1469,7 +1373,6 @@ def main(argv: list[str] | None = None) -> int:
         'dev-event': command_dev_event,
         'dev-check': command_dev_check,
         'refactor-preview': command_refactor_preview,
-        'source-impact': command_source_impact,
         'file-audit': command_file_audit,
         'graph-compare': command_graph_compare,
         'ponytail': command_ponytail,
@@ -1519,14 +1422,12 @@ def main(argv: list[str] | None = None) -> int:
         executions = payload.get("execution_results") or [payload.get("execution") or {}]
         return 1 if any(row.get("status") in (
             "ERROR", "TIMEOUT", "UNAVAILABLE", "NOT_AVAILABLE") for row in executions) else 0
-    if args.command == 'agent':
+    if args.command in {'agent', 'explain'}:
         return int(payload.get('exit_code', 2))
     if args.command == 'evidence-hub':
         return 0 if payload.get('status') == 'PASS' else 2
     if args.command == 'optimization-report':
         return 0 if payload.get('status') == 'DIAGNOSTIC_READY' else 2
-    if args.command == 'source-impact':
-        return 2 if payload.get('status') == 'BLOCKED' else 0
     if args.command == 'file-audit':
         return 2 if payload.get('status') == 'BLOCKED' else 0
     if args.command == 'refactor-preview':
@@ -1551,8 +1452,6 @@ def main(argv: list[str] | None = None) -> int:
         return {'PASS': 0, 'REVIEW': 1, 'BLOCKED': 2}[payload['status']]
     if args.command == 'isolate-triage':
         return 2 if payload['status'] == 'BLOCKED' else 0
-    if args.command == 'consumer-sites':
-        return 0
     if args.command == 'file-coverage':
         return {'PASS': 0, 'REVIEW': 1, 'BLOCKED': 2}[payload['status']]
     if args.command == 'scenario-diff':
@@ -1563,8 +1462,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if payload['status'] == 'OBSERVED' else 1
     if args.command == 'test-costs':
         return 0 if payload['status'] == 'PASS' else 1
-    if args.command == 'change-plan':
-        return {'READY': 0, 'REVIEW': 1, 'BLOCKED': 2}[payload['status']]
     if args.command in {'graph-audit', 'graph-compare'}:
         return 0 if payload['status'] in {'PASS', 'REVIEW'} else 2
     if args.command in {'audit', 'quick'}:

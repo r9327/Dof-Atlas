@@ -3,6 +3,8 @@
 Objectif : intégration profonde de Graphify, observations dynamiques vérifiables et validations rapides.
 Ce fichier décrit une trajectoire, pas une certification complète.
 
+> Depuis le lot 4 de la refonte Doctor (#555), les commandes publiques sont `plan`, `check`, `validate` et `explain`. Les analyses d'impact (`source-impact`, `consumer-sites`, `change-plan`, `agent reverse-impact`) sont des vues du moteur unique `tools/atlas_doctor_lib/impact_engine.py` (`explain --view source|consumers|change|graph`), et les variantes du graphe sont des modes de `graph` (`graph live`, `graph ui`, `graph compare`, `graph file`). Les commandes ci-dessous utilisent ces noms.
+
 ## Graph Intelligence
 - Existant : Graphe AST, cycles, communautés, hubs, candidats orphelins et comparaison SHA.
 - Nouveau : reachability depuis les points d'entrée connus, doublons AST exacts, exceptions silencieuses suspectes, références JSON.
@@ -31,12 +33,12 @@ Ce fichier décrit une trajectoire, pas une certification complète.
 - En cours : très grands graphes paginés, navigation IDE et historique comparatif enrichi.
 
 ## Les commandes
-- python -m tools.atlas_doctor change-plan --base-ref origin/main --json
+- python -m tools.atlas_doctor explain --view change --base-ref origin/main --json
 - python -m tools.atlas_doctor code-inspect --base-ref origin/main --json
 - python -m tools.atlas_doctor refactor-preview app/modules/encyclopedia/providers/guide_provider.py --action remove --json
 - python -m tools.atlas_doctor runtime-trace --module tests.test_atlas_doctor_runtime_observation
 - python -m tools.atlas_doctor graph --rebuild
-- python -m tools.atlas_doctor graph-ui --open
+- python -m tools.atlas_doctor graph ui --open
 
 ## Gates
 1. Aucun test de quatre heures sur chaque commit. Un changement local passe des tests ciblés.
@@ -49,7 +51,7 @@ Etat : fondations fonctionnelles dans les cinq moteurs, capacités avancées enc
 
 ## Suivi Git interactif et léger
 
-`python -m tools.atlas_doctor graph-live --open` lance un serveur strictement local (`127.0.0.1`), avec un écran interactif et une lecture du diff Git toutes les 2,5 secondes. La carte AST est figée tant que `graph --rebuild` n'est pas exécuté explicitement. Les fichiers modifiés sont surlignés et l'interface annonce les chemins non représentés. `graph-live --once --json` affiche le même état sans serveur. Aucun test ni benchmark n'est lancé par le mode live. Ctrl+C arrête le serveur.
+`python -m tools.atlas_doctor graph live --open` lance un serveur strictement local (`127.0.0.1`), avec un écran interactif et une lecture du diff Git toutes les 2,5 secondes. La carte AST est figée tant que `graph --rebuild` n'est pas exécuté explicitement. Les fichiers modifiés sont surlignés et l'interface annonce les chemins non représentés. `graph live --once --json` affiche le même état sans serveur. Aucun test ni benchmark n'est lancé par le mode live. Ctrl+C arrête le serveur.
 
 ### Mode événementiel — priorité aux sessions de code
 
@@ -61,11 +63,11 @@ Le hook Git pré-commit existant ajoute désormais un **indice Doctor non bloqua
 
 ### Véritable inspection AST différentielle sur événement
 
-L'API locale `graph-live` compare maintenant les imports AST **des fichiers Python modifiés seulement** au contenu exact du commit Graphify ; 12 fichiers, 256 Kio par fichier, 32 imports par sens au maximum. Le panneau du nœud affiche les imports ajoutés/supprimés et leurs lignes ; les erreurs et troncatures sont explicitement signalées. Le graphe statique reste figé jusqu'au rebuild. Aucun cycle de scan permanent ni instrumentation runtime n'est lancé par cette action.
+L'API locale `graph live` compare maintenant les imports AST **des fichiers Python modifiés seulement** au contenu exact du commit Graphify ; 12 fichiers, 256 Kio par fichier, 32 imports par sens au maximum. Le panneau du nœud affiche les imports ajoutés/supprimés et leurs lignes ; les erreurs et troncatures sont explicitement signalées. Le graphe statique reste figé jusqu'au rebuild. Aucun cycle de scan permanent ni instrumentation runtime n'est lancé par cette action.
 
 ### Graphify LIVE sur worktree déjà modifié
 
-Si la carte Graphify précédente est périmée mais syntaxiquement valide et rattachée à un commit Git existant, **seul le mode LIVE** peut l'afficher comme un instantané `REVIEW` avec les imports AST courants comparés au commit de l'ancien graphe. Les audits Doctor `graph-audit` et `graph-ui` ordinaires conservent la règle stricte `PASS` exact-SHA : aucun résultat historique n'est présenté comme diagnostic source validé sur le code courant.
+Si la carte Graphify précédente est périmée mais syntaxiquement valide et rattachée à un commit Git existant, **seul le mode LIVE** peut l'afficher comme un instantané `REVIEW` avec les imports AST courants comparés au commit de l'ancien graphe. Les audits Doctor `graph-audit` et `graph ui` ordinaires conservent la règle stricte `PASS` exact-SHA : aucun résultat historique n'est présenté comme diagnostic source validé sur le code courant.
 
 ### Budget CI Graphify
 
@@ -73,7 +75,7 @@ Le workflow lourd `Graphify Code Map` est déclenché explicitement (`workflow_d
 
 ### Consommateurs dynamiques candidats
 
-`python -m tools.atlas_doctor consumer-sites app/pages/character_page.py --json` : inspecte les consommateurs statiques prouvés par l'outil Agent existant et un nombre borné de fichiers contenant des mentions du module. Les appels `import_module` littéraux, imports non littéraux, lieux `signal.connect` et attributs réflexifs sont classés comme **pistes**, jamais comme preuves d'exécution ou de code mort. Les noms construits sans le nom du module peuvent échapper à la recherche textuelle ; `safe_to_delete` reste faux. Aucun graphe reconstruit, aucune suite lancée.
+`python -m tools.atlas_doctor explain --view consumers app/pages/character_page.py --json` : inspecte les consommateurs statiques prouvés par l'outil Agent existant et un nombre borné de fichiers contenant des mentions du module. Les appels `import_module` littéraux, imports non littéraux, lieux `signal.connect` et attributs réflexifs sont classés comme **pistes**, jamais comme preuves d'exécution ou de code mort. Les noms construits sans le nom du module peuvent échapper à la recherche textuelle ; `safe_to_delete` reste faux. Aucun graphe reconstruit, aucune suite lancée.
 
 ### Enquête groupée sur les nœuds isolés
 
@@ -93,7 +95,7 @@ Ce constat concerne le SHA de l'artefact, non les commits postérieurs de la PR.
 
 ### Indices AST sur les nœuds Graphify
 
-Le mode `graph-ui` inspecte explicitement **au maximum 16 fichiers Python signalés** (erreurs d'import, exceptions avalées, références JSON littérales, structures proches), en respectant les bornes de `scan_sources`. Les indices sont visibles dans la fiche du nœud avec leurs lignes, sans être convertis en preuve de code mort ni en statut critique. Le graphe historique ne déclenche aucune inspection de sources actuelles. Aucune surveillance périodique ou exécution de tests n'est ajoutée à l'application.
+Le mode `graph ui` inspecte explicitement **au maximum 16 fichiers Python signalés** (erreurs d'import, exceptions avalées, références JSON littérales, structures proches), en respectant les bornes de `scan_sources`. Les indices sont visibles dans la fiche du nœud avec leurs lignes, sans être convertis en preuve de code mort ni en statut critique. Le graphe historique ne déclenche aucune inspection de sources actuelles. Aucune surveillance périodique ou exécution de tests n'est ajoutée à l'application.
 
 
 ### Simulation de refactorisation avec consommateurs runtime observés
@@ -176,7 +178,7 @@ QWebEngine. Les mesures ne se font que dans un scénario explicitement lancé.
 
 - Les nœuds affichent maintenant les traces `json_decoded → json_ui_bound`
   distinctement des simples chaînes d'appels ou ouvertures JSON.
-- `graph-ui --ide-links --open` fournit un lien `vscode://file/...` par nœud
+- `graph ui --ide-links --open` fournit un lien `vscode://file/...` par nœud
   Python : cette option est désactivée par défaut car elle inscrit le chemin
   local absolu dans le HTML exporté. Aucune liaison VS Code permanente.
 - Recherche, communautés, pagination, snapshots historiques, inspections de
@@ -237,7 +239,7 @@ Dofus Atlas, et aucun benchmark n'est déclenché.
 
 ### Graphify multi-scénarios sans surveillant permanent
 
-La commande `graph-ui --trace .ai/runtime/atlas_doctor/traces/guide.json --extra-trace .ai/runtime/atlas_doctor/traces/quests.json --open` superpose les preuves de deux à huit scénarios **complets, exact-SHA et worktree propre**, avec un plafond partagé de 50 000 événements. Elle n'exécute pas de scénario et ne lance ni CI ni benchmark. Le compteur de scénarios figure dans la vue.
+La commande `graph ui --trace .ai/runtime/atlas_doctor/traces/guide.json --extra-trace .ai/runtime/atlas_doctor/traces/quests.json --open` superpose les preuves de deux à huit scénarios **complets, exact-SHA et worktree propre**, avec un plafond partagé de 50 000 événements. Elle n'exécute pas de scénario et ne lance ni CI ni benchmark. Le compteur de scénarios figure dans la vue.
 
 Les événements sont rattachés explicitement à leur scénario (`_trace_group`), y compris les jetons JSON `json-1` qui peuvent être identiques dans des exécutions différentes : aucune lecture d'un scénario ne peut être reliée à une affectation QLabel ou à une chaîne d'appels d'un autre. En cas de provenance partielle ou périmée, l'ensemble est refusé plutôt qu'un faux résultat positif. L'absence de preuve dans ces scénarios ne prouve toujours pas qu'un fichier est inutilisé. `--trace` unique conserve son fonctionnement antérieur.
 
@@ -246,12 +248,12 @@ Les événements sont rattachés explicitement à leur scénario (`_trace_group`
 
 `code-inspect` sépare désormais les modules atteints par les imports AST ou les appels Python/Qt réellement observés, et les *tentatives* d'imports Python vers des modules du dépôt. Un import déclenché par l'audit hook peut échouer : ces cibles apparaissent dans `unreached_with_runtime_import_attempt`, et ne deviennent jamais « atteintes » ou « supprimables » par ce seul événement. Les traces malformées/incomplètes sont refusées.
 
-Dans `graph-ui`, un filtre « Scénario runtime » permet de retrouver les nœuds rencontrés pendant chaque trace du lot agrégé, avec provenance exact-SHA. Un nom de scénario peut se répéter sans confusion : la sélection repose sur son rang dans le lot, pas sur une égalité de noms. Les traces séparées ne sont pas recollées en flux de données artificiel. Aucun watcher ni test lancé à l'ouverture du graphe.
+Dans `graph ui`, un filtre « Scénario runtime » permet de retrouver les nœuds rencontrés pendant chaque trace du lot agrégé, avec provenance exact-SHA. Un nom de scénario peut se répéter sans confusion : la sélection repose sur son rang dans le lot, pas sur une égalité de noms. Les traces séparées ne sont pas recollées en flux de données artificiel. Aucun watcher ni test lancé à l'ouverture du graphe.
 
 
 ### Capture guidée des scénarios Qt réels
 
-`QT_QPA_PLATFORM=offscreen python -m tools.atlas_doctor capture-ui encyclopedia --json` lance **uniquement sur demande** le scénario offscreen prévu pour Guide/Quêtes/Succès. Les variantes `capture-ui equipment` et `capture-ui qt` sont également disponibles ; les noms sont limités à une liste de trois modules validés, pas de lancement libre de `main.py`. La commande range sa trace dans `.ai/runtime/atlas_doctor/traces/atlas_ui_<scenario>.json`, sans création de watcher permanent, sans exécuter la FULL_SUITE et sans benchmark RAM/preload. La fonctionnalité n'est pas exécutée lors des builds normaux et n'installe aucun hook applicatif. Le JSON des preuves se combine ensuite explicitement via `graph-ui --trace ... --extra-trace ...`.
+`QT_QPA_PLATFORM=offscreen python -m tools.atlas_doctor capture-ui encyclopedia --json` lance **uniquement sur demande** le scénario offscreen prévu pour Guide/Quêtes/Succès. Les variantes `capture-ui equipment` et `capture-ui qt` sont également disponibles ; les noms sont limités à une liste de trois modules validés, pas de lancement libre de `main.py`. La commande range sa trace dans `.ai/runtime/atlas_doctor/traces/atlas_ui_<scenario>.json`, sans création de watcher permanent, sans exécuter la FULL_SUITE et sans benchmark RAM/preload. La fonctionnalité n'est pas exécutée lors des builds normaux et n'installe aucun hook applicatif. Le JSON des preuves se combine ensuite explicitement via `graph ui --trace ... --extra-trace ...`.
 
 
 ### Intégration opérationnelle Doctor : enquêtes Graphify et coût des tests
@@ -265,7 +267,7 @@ Les preuves positives `RUNTIME_OBSERVED` sont conservées, mais un fichier non o
 `NOT_OBSERVED_NOT_DEAD_CODE` et `safe_to_remove=false`. Les tentatives d'import sont
 des pistes séparées des appels réellement exécutés. Aucun observateur permanent.
 
-`change-plan --base-ref origin/main --cost-report .ai/runtime/<integrity-report>.json --json`
+`explain --view change --base-ref origin/main --cost-report .ai/runtime/<integrity-report>.json --json`
 présente désormais un ordre *conseillé* des groupes déjà requis par le plan Agent/Integrity,
 du groupe historiquement le plus rapide au plus lent. Les durées sont lues uniquement
 dans des rapports de validations **réellement exécutées** ; les coûts inconnus restent explicites.
@@ -288,7 +290,7 @@ signalée indisponible, jamais remplacée par une valeur de confort.
 successifs si les mêmes processus ont été relevés : différences RSS et
 temps CPU cumulé. En cas de changement d'un processus WebEngine ou autre,
 la comparaison est refusée. L'observation est exposée dans
-`code-inspect --trace` et dans le panneau de Graphify `graph-ui --trace`.
+`code-inspect --trace` et dans le panneau de Graphify `graph ui --trace`.
 Les scénarios offscreen optionnels Équipement et Encyclopédie émettent ces
 checkpoints lors de leur exécution manuelle. **Aucune attente active,
 instrumentation de DOFUS.bat, exécution répétée ni certification de pic
@@ -352,17 +354,17 @@ Une trace runtime exacte-SHA peut désormais présenter dans Graphify les compte
 
 ### Analyse d'impact AST sur sources courantes (sans Graphify)
 
-Doctor source-impact app/pages/character_page.py --depth 2 --json établit les imports réellement présents dans les fichiers Python suivis par Git, puis remonte jusqu'à deux niveaux de consommateurs. L'algorithme borné ne se fie pas à une carte Graphify périmée, prend en charge les imports relatifs et produit les chemins, lignes et domaines concernés. L'analyse est strictement à la demande (32 fichiers ciblés, 1600 sources/40 Mio), avec données tronquées signalées et indices séparés d'imports dynamiques; elle ne prouve jamais l'absence de consommateur ou que le code peut être supprimé. Aucun test ni benchmark lancé.
+Doctor explain --view source app/pages/character_page.py --depth 2 --json établit les imports réellement présents dans les fichiers Python suivis par Git, puis remonte jusqu'à deux niveaux de consommateurs. L'algorithme borné ne se fie pas à une carte Graphify périmée, prend en charge les imports relatifs et produit les chemins, lignes et domaines concernés. L'analyse est strictement à la demande (32 fichiers ciblés, 1600 sources/40 Mio), avec données tronquées signalées et indices séparés d'imports dynamiques; elle ne prouve jamais l'absence de consommateur ou que le code peut être supprimé. Aucun test ni benchmark lancé.
 
 
 ### Change-plan avec secours AST lorsque Graphify n'est pas à jour
 
-La consultation change-plan intègre désormais la remontée de consommateurs à deux niveaux sur les fichiers Python modifiés (12 au maximum pour conserver une exécution légère). Les relations AST et les lignes proviennent de la source Git courante; elles restent distinctes des arêtes historiques Graphify et des consommateurs dynamiques non encore observés. Les résultats incomplets restent REVIEW et n'autorisent aucune suppression automatique. Il n'y a aucun rebuild ni test implicite.
+La consultation `explain --view change` intègre désormais la remontée de consommateurs à deux niveaux sur les fichiers Python modifiés (12 au maximum pour conserver une exécution légère). Les relations AST et les lignes proviennent de la source Git courante; elles restent distinctes des arêtes historiques Graphify et des consommateurs dynamiques non encore observés. Les résultats incomplets restent REVIEW et n'autorisent aucune suppression automatique. Il n'y a aucun rebuild ni test implicite.
 
 
 ### Historique des scénarios dans Graphify
 
-Le mode graph-ui --scenario-trend .ai/runtime/avant.json --scenario-trend .ai/runtime/apres.json affiche désormais dans le graphe les fichiers concernés par les pertes d'observations (catégorie « Écarts historiques à examiner »). Avec quatre traces ou plus, les absences répétées sont distinguées des variations ponctuelles. Toutes les données sont rattachées aux SHA et au scénario, sans conclure à une régression fonctionnelle ni un fichier mort; les fichiers absents de la carte actuelle ne sont pas inventés. Aucun scénario n'est lancé par cette option.
+Le mode graph ui --scenario-trend .ai/runtime/avant.json --scenario-trend .ai/runtime/apres.json affiche désormais dans le graphe les fichiers concernés par les pertes d'observations (catégorie « Écarts historiques à examiner »). Avec quatre traces ou plus, les absences répétées sont distinguées des variations ponctuelles. Toutes les données sont rattachées aux SHA et au scénario, sans conclure à une régression fonctionnelle ni un fichier mort; les fichiers absents de la carte actuelle ne sont pas inventés. Aucun scénario n'est lancé par cette option.
 
 
 ## Contrats finaux — 18 capacités, pas de certification par présence
@@ -374,7 +376,7 @@ La dernière étape de certification devra inclure les suites `test_atlas_doctor
 
 ### Inspection à la demande d’un nœud dans Graphify
 
-`python -m tools.atlas_doctor graph-ui --inspect-file app/pages/equipment_page.py --open` charge explicitement l’AST de ce fichier et produit une enquête à deux niveaux des consommateurs dans les sources courantes (jusqu’à huit fichiers ciblés). La carte HTML distingue consommateur confirmé par `import`/`from` et appel littéral d’import dynamique non exécuté; l'inspecteur du fichier propose de naviguer directement vers les fichiers consommateurs, même lorsqu’ils sont sur une autre page des 1 200 nœuds. La carte doit correspondre au SHA courant; sinon l’inspection est bloquée plutôt que présentée comme une preuve actuelle. Aucune surveillance, import applicatif, suppression de code, reconstruction du graphe ou lancement de test n’est effectué pendant cette consultation.
+`python -m tools.atlas_doctor graph ui --inspect-file app/pages/equipment_page.py --open` charge explicitement l’AST de ce fichier et produit une enquête à deux niveaux des consommateurs dans les sources courantes (jusqu’à huit fichiers ciblés). La carte HTML distingue consommateur confirmé par `import`/`from` et appel littéral d’import dynamique non exécuté; l'inspecteur du fichier propose de naviguer directement vers les fichiers consommateurs, même lorsqu’ils sont sur une autre page des 1 200 nœuds. La carte doit correspondre au SHA courant; sinon l’inspection est bloquée plutôt que présentée comme une preuve actuelle. Aucune surveillance, import applicatif, suppression de code, reconstruction du graphe ou lancement de test n’est effectué pendant cette consultation.
 
 
 ### Observations Qt par objet plutôt que simples compteurs
@@ -449,7 +451,7 @@ Les événements `python_symbol_call` et `qt_callback_invoked` sont désormais n
 
 ### Inventaire des fonctions non observées d'un fichier ciblé
 
-L'option existante `graph-ui --inspect-file app/pages/quests_page.py --trace .ai/runtime/...json` peut désormais rapprocher **les définitions de fonctions/méthodes AST réellement présentes** avec les entrées `python_symbol_call` et `qt_callback_invoked` prouvées par la trace exacte-SHA. Le rapport global indique les définitions vues et non vues; l'inspecteur Graphify donne le nom, la ligne source et un badge « Observée » ou « Non observée » propre au scénario. Les résultats sont plafonnés à 8 fichiers / 320 fonctions / 512 KiB par fichier. Une fonction absente de la trace reste une piste de revue, jamais du code mort ou supprimable; les scénarios incomplets sont refusés. Aucun test, benchmark, watcher ou chargeur d'application n'est démarré.
+L'option existante `graph ui --inspect-file app/pages/quests_page.py --trace .ai/runtime/...json` peut désormais rapprocher **les définitions de fonctions/méthodes AST réellement présentes** avec les entrées `python_symbol_call` et `qt_callback_invoked` prouvées par la trace exacte-SHA. Le rapport global indique les définitions vues et non vues; l'inspecteur Graphify donne le nom, la ligne source et un badge « Observée » ou « Non observée » propre au scénario. Les résultats sont plafonnés à 8 fichiers / 320 fonctions / 512 KiB par fichier. Une fonction absente de la trace reste une piste de revue, jamais du code mort ou supprimable; les scénarios incomplets sont refusés. Aucun test, benchmark, watcher ou chargeur d'application n'est démarré.
 
 
 ### Cycles import Python — confirmation AST sans imports relatifs impossibles
@@ -459,12 +461,12 @@ La confirmation des cycles de Graphify sur les sources courantes interdit désor
 
 ### Graphe LIVE réellement interactif : arêtes AST incrémentales
 
-Le serveur local `graph-live` sait maintenant résoudre les imports Python des 12 fichiers modifiés, y compris `from . import module` et les imports relatifs, vers les modules Git locaux. L’API renvoie `added_dependency_links` / `removed_dependency_links` (32 relations par sens au plus et par fichier). Le Canvas les superpose en **traits tiretés temporaires**, consultables par navigation depuis le fichier modifié, sans modifier `data.edges`, reconstruire Graphify, ni déclarer le graphe global à jour. Les arêtes affichées sont limitées aux nœuds visibles de la page courante et ne sont recalculées qu’au rafraîchissement demandé, pas pendant le zoom ou le déplacement. Les relations absentes de la carte source sont explicitement signalées comme hors graphe, et les erreurs/limites de l’inventaire restent PARTIAL. Pas de surveillance permanente ni tests déclenchés.
+Le serveur local `graph live` sait maintenant résoudre les imports Python des 12 fichiers modifiés, y compris `from . import module` et les imports relatifs, vers les modules Git locaux. L’API renvoie `added_dependency_links` / `removed_dependency_links` (32 relations par sens au plus et par fichier). Le Canvas les superpose en **traits tiretés temporaires**, consultables par navigation depuis le fichier modifié, sans modifier `data.edges`, reconstruire Graphify, ni déclarer le graphe global à jour. Les arêtes affichées sont limitées aux nœuds visibles de la page courante et ne sont recalculées qu’au rafraîchissement demandé, pas pendant le zoom ou le déplacement. Les relations absentes de la carte source sont explicitement signalées comme hors graphe, et les erreurs/limites de l’inventaire restent PARTIAL. Pas de surveillance permanente ni tests déclenchés.
 
 
 ## Intégration transversale Doctor ↔ Graphify : enquête sur fichier
 
-Commande `python -m tools.atlas_doctor file-audit app/pages/quests_page.py --json`. Un seul appel read-only regroupe désormais les diagnostics AST (doublons et exceptions silencieuses), les frontières entre domaines, le cycle de vie des ressources Qt, les consommateurs statiques actuels avec pistes d’import dynamique, et les nœuds/arêtes correspondants du **graphe Graphify au SHA exact**. Le mode `--trace .ai/runtime/atlas_doctor/traces/quests.json` ajoute sans exécution de scénario la couverture de fichiers, les méthodes entrées, les observations de cycle de vie et, lorsque Graphify est vérifié, la preuve de liaison explicite JSON → UI. Si le graphe est périmé ou absent, la partie AST reste disponible avec `PARTIAL_REVIEW` : ni certification mensongère, ni reconstruction automatique. Contrat borné à huit fichiers, graphe lu seulement à la demande, aucune suppression, test, Qt, benchmark ou merge déclenché.
+Commande `python -m tools.atlas_doctor graph file app/pages/quests_page.py --json`. Un seul appel read-only regroupe désormais les diagnostics AST (doublons et exceptions silencieuses), les frontières entre domaines, le cycle de vie des ressources Qt, les consommateurs statiques actuels avec pistes d’import dynamique, et les nœuds/arêtes correspondants du **graphe Graphify au SHA exact**. Le mode `--trace .ai/runtime/atlas_doctor/traces/quests.json` ajoute sans exécution de scénario la couverture de fichiers, les méthodes entrées, les observations de cycle de vie et, lorsque Graphify est vérifié, la preuve de liaison explicite JSON → UI. Si le graphe est périmé ou absent, la partie AST reste disponible avec `PARTIAL_REVIEW` : ni certification mensongère, ni reconstruction automatique. Contrat borné à huit fichiers, graphe lu seulement à la demande, aucune suppression, test, Qt, benchmark ou merge déclenché.
 
 
 ### Visibilité des dépendances retirées dans Graphify LIVE
@@ -474,7 +476,7 @@ Les imports supprimés depuis le SHA Graphify ne sont plus seulement listés dan
 
 ### Test Intelligence raccordé à l’enquête unifiée (cinquième moteur)
 
-`file-audit` utilise désormais `tools.agent.plan_payload`, l’autorité canonique Atlas Integrity pour déduire les tests, scopes et groupes requis à partir des fichiers réellement concernés. Le statut reste consultatif ; aucune validation, test ou benchmark n’est exécuté. `--cost-report` (facultatif) lit des rapports historiques existants sous `.ai/runtime` pour ordonner les groupes sans en supprimer aucun ni abaisser la certification exigée. Une erreur d’inventaire Agent se traduit par `PARTIAL_REVIEW`, sans bloquer la lecture AST.
+`graph file` utilise désormais `tools.agent.plan_payload`, l’autorité canonique Atlas Integrity pour déduire les tests, scopes et groupes requis à partir des fichiers réellement concernés. Le statut reste consultatif ; aucune validation, test ou benchmark n’est exécuté. `--cost-report` (facultatif) lit des rapports historiques existants sous `.ai/runtime` pour ordonner les groupes sans en supprimer aucun ni abaisser la certification exigée. Une erreur d’inventaire Agent se traduit par `PARTIAL_REVIEW`, sans bloquer la lecture AST.
 
 
 ### Vérification des 18 branchements sans exécuter leurs fonctions
@@ -484,7 +486,7 @@ L’inventaire `capabilities` vérifie maintenant pour chacune des 18 capacités
 
 ### Inspection graphique accessible depuis l'enquête Doctor
 
-`file-audit app/pages/quests_page.py --graph-ui` produit maintenant **sur demande explicite** la vue interactive Graphify focalisée sur ce fichier, et retourne le chemin local du rapport HTML. Cette action ne se déclenche que si la provenance du graphe source est exacte-SHA ; avec un graphe périmé, le diagnostic AST reste accessible, mais aucune vue d'arêtes actuelles non validée n'est produite. En présence de `--trace`, la même trace est transmise au panneau d'inspection Graphify. Sans `--graph-ui`, la consultation n'écrit aucun artefact de visualisation. Pas de test, benchmark, merge ou reconstruction Graphify en arrière-plan.
+`graph file app/pages/quests_page.py --graph ui` produit maintenant **sur demande explicite** la vue interactive Graphify focalisée sur ce fichier, et retourne le chemin local du rapport HTML. Cette action ne se déclenche que si la provenance du graphe source est exacte-SHA ; avec un graphe périmé, le diagnostic AST reste accessible, mais aucune vue d'arêtes actuelles non validée n'est produite. En présence de `--trace`, la même trace est transmise au panneau d'inspection Graphify. Sans `--graph ui`, la consultation n'écrit aucun artefact de visualisation. Pas de test, benchmark, merge ou reconstruction Graphify en arrière-plan.
 
 
 ## Doctor développement rapide : ne pas réexécuter Atlas Integrity FAST sur chaque itération

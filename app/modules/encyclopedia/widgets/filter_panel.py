@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -113,16 +113,6 @@ class AchievementFilterPanel(QWidget):
             layout.addWidget(bar)
             self.category_layout.addWidget(card)
         self.category_layout.addStretch(1)
-
-    def filters(self) -> dict[str, object]:
-        return {
-            "category_id": int(self.category_combo.currentData() or 0),
-            "subcategory_id": int(self.subcategory_combo.currentData() or 0),
-            "min_level": int(self.min_level.value()),
-            "max_level": int(self.max_level.value()),
-            "state": self.state_combo.currentText(),
-            "hide_completed": bool(self.hide_completed.isChecked()),
-        }
 
     def parent_categories(self) -> list[AchievementCategory]:
         return [

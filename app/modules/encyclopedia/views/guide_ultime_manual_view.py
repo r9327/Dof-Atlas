@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import logging
 import re
+from functools import lru_cache
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -14,18 +15,12 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QPushButton,
-    QProgressBar,
     QToolButton,
     QToolTip,
     QVBoxLayout,
     QWidget,
 )
 
-from app.modules.encyclopedia.services.guide_quest_view_model import (
-    COMBAT_OBJECTIVE_TYPES,
-    quest_items_from_objectives,
-)
 from app.modules.encyclopedia.views.guide_ultime_universal_view import GuideUltimeUniversalView
 from app.core.numbers import coerce_positive_int
 from app.core.map_coordinates import BRACKETED_POSITION_RE as _COORD_RE
@@ -670,6 +665,7 @@ class GuideUltimeManualCard(QFrame):
         return "".join(rendered)
 
     @staticmethod
+    @lru_cache(maxsize=256)
     def _resource_regex(name: str) -> re.Pattern[str]:
         parts = re.split(r"(\s+|['’])", str(name or "").strip())
         pattern_parts: list[str] = []
@@ -825,4 +821,4 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         )
 
 
-__all__ = ["GuideManualProgressBar", "GuideUltimeManualCard", "GuideUltimeManualView"]
+__all__ = ["GuideUltimeManualCard", "GuideUltimeManualView"]

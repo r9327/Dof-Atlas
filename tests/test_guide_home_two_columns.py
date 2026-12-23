@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication, QBoxLayout, QListView, QLabel
 
 from app.modules.encyclopedia.models.guide import Guide
 from app.modules.encyclopedia.views.guide_catalog_view import GuideCatalogView
-from app.modules.encyclopedia.views.guides_view import GuideHomeCard
+from app.modules.encyclopedia.views.guide_image_widgets import GuideHomeCard
 from app.modules.encyclopedia.widgets.guide_card import (
     GUIDE_GROUP_ROLE,
     GUIDE_ID_ROLE,

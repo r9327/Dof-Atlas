@@ -143,13 +143,6 @@ class GuideListModel(QAbstractListModel):
             return Qt.ItemIsEnabled
         return super().flags(index)
 
-    def set_guides(self, guides: list[Guide]) -> None:
-        self.beginResetModel()
-        self._icon_cache.clear()
-        self.guides = list(guides)
-        self.entries = self._grouped_entries(self.guides)
-        self.endResetModel()
-
     def set_home_column(self, guides: list[Guide], column: str) -> None:
         """Partition Home without materializing a QWidget for every guide."""
         if column == "left":
@@ -265,17 +258,6 @@ class GuideListModel(QAbstractListModel):
             label = state if total > 0 and state else "Progression inconnue"
         status = " • Partiel" if guide.completeness_status == "partial" else ""
         return f"{label}{status}"
-
-    @staticmethod
-    def _grouped_entries(guides: list[Guide]) -> list[Guide | str]:
-        entries: list[Guide | str] = []
-        current_category = ""
-        for guide in guides:
-            if guide.category != current_category:
-                current_category = guide.category
-                entries.append((guide.category_label or guide.category).upper())
-            entries.append(guide)
-        return entries
 
     @staticmethod
     def _level_text(guide: Guide) -> str:

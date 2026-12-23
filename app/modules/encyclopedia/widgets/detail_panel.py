@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QScrollArea, QVBoxLayout, QWidget
 from app.ui.components import clear_unity_widget_layout, configure_unity_scroll_area
 
 
@@ -21,39 +21,6 @@ class DetailPanel(QScrollArea):
 
     def clear_content(self) -> None:
         clear_unity_widget_layout(self.layout)
-
-    def add_title(self, text: str) -> QLabel:
-        label = QLabel(text)
-        label.setObjectName("DetailTitle")
-        label.setWordWrap(True)
-        self.layout.addWidget(label)
-        return label
-
-    def add_meta(self, text: str) -> QLabel:
-        label = QLabel(text)
-        label.setObjectName("MutedLabel")
-        label.setWordWrap(True)
-        self.layout.addWidget(label)
-        return label
-
-    def add_section_title(self, text: str) -> QLabel:
-        label = QLabel(text)
-        label.setObjectName("PanelTitle")
-        label.setWordWrap(True)
-        self.layout.addWidget(label)
-        return label
-
-    def add_text(self, text: str, muted: bool = False) -> QLabel:
-        label = QLabel(text)
-        label.setObjectName("MutedLabel" if muted else "CompactLabel")
-        label.setWordWrap(True)
-        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.layout.addWidget(label)
-        return label
-
-    def add_widget(self, widget: QWidget) -> QWidget:
-        self.layout.addWidget(widget)
-        return widget
 
     def finish(self) -> None:
         self.layout.addStretch(1)

@@ -18,7 +18,7 @@ from app.modules.encyclopedia.services import AchievementProgressService, GuideP
 from app.modules.encyclopedia.services.guide_catalog_builder import GuideCatalogBuilder
 from app.modules.encyclopedia.tools import validate_guides
 from app.modules.encyclopedia.views import EncyclopediaPage, GuidesView
-from app.modules.encyclopedia.views.guides_view import QuestLine
+from app.modules.encyclopedia.views.guide_detail_rows import QuestLine
 from app.modules.encyclopedia.widgets import GUIDE_GROUP_ROLE
 from app.quest_catalog import load_quest_progress, quest_done, save_quest_progress, set_quest_done
 

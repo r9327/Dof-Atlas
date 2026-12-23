@@ -36,7 +36,7 @@ from app.core.file_stamp import resolved_mtime_size_stamp, mtime_ctime_size_stam
 from app.core.numbers import format_grouped_int
 from app.pages.organizer_icon_cache import cached_class_icon_path_for_window_name
 from app.quest_catalog import QuestCharacter
-from app.pages.quest_character_cache import cached_load_quest_characters as load_quest_characters
+from app.services.quest_character_cache import cached_load_quest_characters as load_quest_characters
 from app.services.character_order_service import CharacterOrderService
 from app.storage import default_profiles, read_json
 from app.ui.components import AtlasComboBox, configure_unity_scroll_area

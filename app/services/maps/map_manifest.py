@@ -204,14 +204,6 @@ def load_map_entries() -> list[MapEntry]:
     return [MapEntry.from_dict(row) for row in maps if isinstance(row, dict)]
 
 
-def save_manifest(entries: list[MapEntry], *, source: str = "unknown", complete: bool = False) -> None:
-    payload = empty_manifest()
-    payload["complete"] = bool(complete)
-    payload["metadata"] = {"source": source, "status": "ready" if entries else "empty_cache"}
-    payload["maps"] = [entry.to_dict() for entry in entries]
-    write_json(MAP_MANIFEST_PATH, payload)
-
-
 def resolve_cache_path(path_text: str | None) -> Path | None:
     if not path_text:
         return None

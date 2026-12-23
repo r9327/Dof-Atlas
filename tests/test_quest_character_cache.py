@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from app import quest_catalog
 from app.constants import KEY_SELECTED_CHARACTER, KEY_SESSION_ORDER
-from app.pages.quest_character_cache import (
+from app.services.quest_character_cache import (
     cached_load_quest_characters,
     clear_quest_character_cache,
 )
@@ -41,7 +41,7 @@ class QuestCharacterCacheTests(unittest.TestCase):
                 return [quest_catalog.QuestCharacter("character:1", "Testeur", 1, True)]
 
             with patch(
-                "app.pages.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
+                "app.services.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
                 side_effect=fake_loader,
             ):
                 first = cached_load_quest_characters(profile, clients, 8, bindings)
@@ -96,7 +96,7 @@ class QuestCharacterCacheTests(unittest.TestCase):
                 return []
 
             with patch(
-                "app.pages.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
+                "app.services.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
                 side_effect=fake_loader,
             ):
                 cached_load_quest_characters(profile, clients, 8, bindings)
@@ -138,7 +138,7 @@ class QuestCharacterCacheTests(unittest.TestCase):
                 return list(all_rows)
 
             with patch(
-                "app.pages.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
+                "app.services.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
                 side_effect=fake_loader,
             ):
                 known = cached_load_quest_characters(
@@ -189,7 +189,7 @@ class QuestCharacterCacheTests(unittest.TestCase):
                 ]
 
             with patch(
-                "app.pages.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
+                "app.services.quest_character_cache._ORIGINAL_LOAD_QUEST_CHARACTERS",
                 side_effect=fake_loader,
             ):
                 first = cached_load_quest_characters(profile, clients, 8, bindings)

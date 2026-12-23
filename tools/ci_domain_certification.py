@@ -1,18 +1,30 @@
-from __future__ import annotations
-
 """Exact-SHA, fail-closed owner/domain routing for modular PR certification.
 
 This planner is NOT a FULL/Phase/release certificate. Unknown ownership must
 block an automatic scoped certificate; it must never silently omit tests.
 The baseline contract comes from the PR base, never from this PR's own plan.
 """
+from __future__ import annotations
 
 import argparse
+import io
 import json
 from pathlib import Path
 import re
 import subprocess
-from typing import Any
+import tarfile
+import tempfile
+from typing import Any, Iterable, Mapping
+
+from tools.atlas_doctor_lib import ci_added_code
+from tools.atlas_doctor_lib.ci_baseline import baseline_obligations
+from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
+from tools.atlas_doctor_lib.ci_test_order import at_risk, run_ordered
+from tools.atlas_doctor_lib.ci_test_selection import (
+    changed_test_paths as _changed_domain_test_paths, domain_test_modules as _module_sources,
+    registry_additions, registry_candidates, select_test_modules,
+)
+from tools.atlas_doctor_lib.impact_tests import tests_views
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DOMAINS = ("ci", "craft", "quests", "guides", "ui", "startup", "identity", "data", "organizer")
@@ -32,6 +44,38 @@ BASELINE_GROUPS = {
     "organizer": ("ASYNC_LIFECYCLE", "IDENTITY", "GOLDEN_FLOWS"),
 }
 
+# Unified ownership (one reviewed line per `.ai/scopes` scope). A tracked path
+# with no explicit rule below inherits the CI domains of its primary AI scope,
+# read at both the base and the candidate SHA and united: a PR can add test
+# domains by moving a file, never drop them. A scope missing here, and any
+# path without a scope, stays unknown and blocks (fail closed).
+SCOPE_DOMAINS: dict[str, frozenset[str]] = {
+    "cartography": frozenset({"ui", "data", "startup"}),
+    "character": frozenset({"identity", "ui"}),
+    "craft": frozenset({"craft", "data", "ui"}),
+    "distribution_launcher": frozenset({"ci", "startup", "data"}),
+    "dofus_data": frozenset({"data", "craft", "quests", "guides"}),
+    "encyclopedia_achievements": frozenset({"guides", "quests", "ui"}),
+    "encyclopedia_bestiary": frozenset({"data", "ui"}),
+    "encyclopedia_guide": frozenset({"guides", "data", "ui"}),
+    "encyclopedia_quests": frozenset({"quests", "ui"}),
+    "encyclopedia_shell": frozenset({"quests", "guides", "ui"}),
+    "equipment": frozenset({"ui"}),
+    "home": frozenset({"startup", "ui"}),
+    "input_hotkeys": frozenset({"identity", "organizer", "startup", "ui"}),
+    "macro_runtime": frozenset({"identity", "organizer", "ui"}),
+    "network_capture": frozenset({"identity", "organizer", "startup", "data", "ui"}),
+    "organizer": frozenset({"organizer", "identity", "ui"}),
+    "persistence_identity": frozenset({"identity", "data"}),
+    "quality_ci": frozenset({"ci"}),
+    "shared_ui": frozenset({"ui"}),
+    "startup_lifecycle": frozenset({"startup", "ui"}),
+    "travel": frozenset({"organizer", "ui"}),
+    "windows_qt_runtime": frozenset({"startup", "ui"}),
+    "world_scan": frozenset({"data", "ui"}),
+    "zaap": frozenset({"organizer", "data", "ui"}),
+}
+
 # Explicitly reviewed AI entrypoints and certification policy documentation
 # are CI-owned instructions, not unknown application modules or generic
 # metadata. This ownership does NOT waive the independent root-of-trust/FULL
@@ -48,6 +92,8 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     # Additional reviewed AI guidance and skills; exact paths only.
     ".ai/context-map.yaml",
     ".ai/scopes/quality_ci.yaml",
+    ".ai/scopes/distribution_launcher.yaml",  # AI routing metadata only.
+    ".ai/scopes/project_docs.yaml",
     # Reviewed PR #365 scope manifests. These files only route AI context;
     # keep each path explicit so a future scope cannot inherit CI ownership.
     ".ai/scopes/craft.yaml",
@@ -58,6 +104,9 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     ".ai/scopes/network_capture.yaml",
     ".ai/scopes/shared_ui.yaml",
     ".ai/scopes/startup_lifecycle.yaml",
+    # Shell consumers: exact AI-context manifests, not executable runtime paths.
+    ".ai/scopes/home.yaml",
+    ".ai/scopes/input_hotkeys.yaml",
     # Reviewed Organizer Mirror scope manifests, not a broad scope wildcard.
     ".ai/scopes/organizer.yaml",
     ".ai/scopes/macro_runtime.yaml",
@@ -114,6 +163,11 @@ DOCTOR_OSS_CONTEXT_PATHS = frozenset({
     # Exact developer-only agent planner and its touched regression suite.
     "tools/agent.py", "tools/agent_planner.py",
     "tests/test_agent_planner_metadata.py",
+    "tools/agent_graph.py",
+    "tests/test_agent_graph.py",
+    "tests/test_agent_tool.py",
+    "tools/tool_audit.py",
+    "tests/test_tool_audit.py",
     "tools/atlas_json_benchmark.py",
     "tests/test_atlas_json_benchmark.py",
 })
@@ -453,6 +507,7 @@ GUIDE_ROUTE_DEV_PATHS = frozenset({
     "tools/guide_routes/_engine/optimiser-ordre-quetes.py",
     "tools/guide_routes/_engine/optimiser-segments-cartes.py",
     "tools/guide_routes/_engine/optimiser.py",
+    "tools/guide_routes/_engine/ordonner-actions.py",
     "tools/guide_routes/_engine/ordonner-conditions.py",
     "tools/guide_routes/_engine/ordonner-quatre-volontes.py",
     "tools/guide_routes/_engine/preparer-apercu.py",
@@ -570,8 +625,23 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"startup", "ui"})
     if path == "app/distribution/startup_trace.py":
         return frozenset({"startup", "ui"})
+    if path in {"app/dev_runtime.py", "tests/test_dev_runtime.py"}:
+        # Source-only V4-06 developer entry: opens real AtlasWindow pages in an
+        # isolated profile. Not packaged; other app/* modules stay unknown.
+        return frozenset({"startup", "ui"})
+    if path == "app/background_work.py":
+        # Preload worker priority shared by AtlasWindow startup/Craft/Quest
+        # preloads, the preload popup and the Encyclopedia prewarm (V4-09).
+        return frozenset({"startup", "ui", "craft", "quests", "guides"})
+    if path == "tests/test_shell_reliability.py":
+        # Shell preload/navigation reliability over real AtlasWindow methods.
+        return frozenset({"startup", "ui", "craft"})
     if path in {"tools/startup_trace_report.py", "tools/analyze_startup.py"}:
         return frozenset({"ci", "startup"})
+    if path in {"scripts/windows/quest_assets.py", "tests/test_distribution_quest_assets.py"}:
+        # Shared pinned Quest/Guide/Success input materialization: CI packaging,
+        # startup/preload, catalog data and real Qt journeys consume this input.
+        return frozenset({"ci", "quests", "guides", "ui", "startup", "data"})
     if path in {
         "scripts/windows/release_lfs_assets.py",
         "scripts/windows/release_lfs_assets_lock.json",
@@ -726,12 +796,30 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"quests", "guides", "ui"})
     if path in {
         "app/modules/encyclopedia/views/shared_manual_guide_view.py",
+        "app/modules/encyclopedia/views/shared_manual_card.py",
+        "app/modules/encyclopedia/views/shared_manual_card_combat.py",
+        "app/modules/encyclopedia/views/shared_manual_card_text.py",
+        "app/modules/encyclopedia/views/shared_manual_objectives.py",
+        "app/modules/encyclopedia/views/shared_manual_participants.py",
+        "app/modules/encyclopedia/views/shared_manual_preparation.py",
+        "app/modules/encyclopedia/views/shared_manual_source_page.py",
+        "app/modules/encyclopedia/views/shared_manual_source_view.py",
         "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",
         "tests/test_guide_manual_route_cache.py",
         "app/modules/encyclopedia/views/manual_route_guides_view.py",
         "tests/test_shared_manual_guide_view.py",
+        "tests/imported_source_reader_case.py",
         "tests/test_guides_home_render_cache.py",
         "app/modules/encyclopedia/views/guides_view.py",
+        "app/modules/encyclopedia/views/guide_detail_rows.py",
+        "app/modules/encyclopedia/views/guide_detail_widgets.py",
+        "app/modules/encyclopedia/views/guide_image_widgets.py",
+        "app/modules/encyclopedia/views/guide_quest_vm_access.py",
+        "app/modules/encyclopedia/views/guide_titles.py",
+        "app/modules/encyclopedia/views/guides_home_section.py",
+        "app/modules/encyclopedia/views/guides_info_section.py",
+        "app/modules/encyclopedia/views/guides_progress_section.py",
+        "app/modules/encyclopedia/views/guides_steps_section.py",
         "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
         "app/modules/encyclopedia/views/guide_image_runtime_policy.py",
         "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
@@ -968,8 +1056,33 @@ def _normal_path(path: str) -> bool:
             and "\\" not in path and ".." not in path.split("/"))
 
 
+def scope_owners_at(sha: str, paths: Iterable[str]) -> dict[str, str]:
+    """Primary `.ai` scope of each path, read from that exact commit's tree."""
+    if not SHA.fullmatch(sha):
+        raise ValueError("Exact SHA required")
+    archive = subprocess.run(["git", "archive", sha, ".ai"], capture_output=True,
+                             check=True, timeout=45).stdout
+    from tools import agent
+
+    with tempfile.TemporaryDirectory(prefix="atlas-scopes-") as directory:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+            bundle.extractall(directory, filter="data")
+        details = agent.ownership_payload(Path(directory), list(paths))["paths"]
+    return {path: str(detail["primary_scope"]) for path, detail in details.items()
+            if detail.get("status") == "OWNED" and detail.get("primary_scope")}
+
+
+def scope_domains(path: str, scope_owners: Iterable[Mapping[str, str]]) -> frozenset[str]:
+    """Union of the reviewed domains of every recorded scope owner of `path`."""
+    owners: set[str] = set()
+    for mapping in scope_owners:
+        owners |= SCOPE_DOMAINS.get(mapping.get(path, ""), frozenset())
+    return frozenset(owners)
+
+
 def plan_domains(*, base_sha: str, candidate_sha: str, paths: list[str],
-                 deleted: list[str] | tuple[str, ...] = ()) -> dict[str, Any]:
+                 deleted: list[str] | tuple[str, ...] = (),
+                 scope_owners: Iterable[Mapping[str, str]] = ()) -> dict[str, Any]:
     if not SHA.fullmatch(base_sha) or not SHA.fullmatch(candidate_sha):
         raise ValueError("Exact base/head SHAs required")
     if (not isinstance(paths, list) or not paths or len(paths) != len(set(paths))
@@ -980,8 +1093,14 @@ def plan_domains(*, base_sha: str, candidate_sha: str, paths: list[str],
         raise ValueError("Deleted paths must be an exact diff subset")
     domain_paths = {d: [] for d in DOMAINS}
     unknown = []
+    scope_owners = tuple(scope_owners)
+    scope_routed = []
     for path in paths:
         owners = owners_for(path)
+        if not owners:
+            owners = scope_domains(path, scope_owners)
+            if owners:
+                scope_routed.append(path)
         for d in owners:
             domain_paths[d].append(path)
         if not owners and path not in INFRA_PATHS and not (
@@ -1005,6 +1124,7 @@ def plan_domains(*, base_sha: str, candidate_sha: str, paths: list[str],
         "status": "BLOCKED" if problems else "READY_TO_EXECUTE",
         "domains": groups, "domain_paths": domain_paths,
         "unknown_paths": sorted(unknown), "deleted_paths": sorted(set(deleted)),
+        "scope_routed_paths": sorted(scope_routed),
         "reasons": problems, "tests_executed": False,
         "phase_certified": False, "merge_authorized": False,
         "full_suite_executed": False,
@@ -1036,60 +1156,9 @@ def exact_git_diff(base_sha: str, candidate_sha: str) -> tuple[list[str], list[s
     return changed, deleted
 
 
-
-def _module_sources(root: Path, domain: str) -> list[str]:
-    """Existing exact test modules only; never infer a PASS from an absent file."""
-    tests = root / "tests"
-    if domain == "ci":
-        from tools.atlas_doctor_lib.ci_tooling_scope import TESTS
-        prefixes = [f"test_{name}.py" for name in TESTS]
-        prefixes += ["test_ci_domain_certification.py"]
-        missing = [p for p in prefixes if not (tests / p).is_file()]
-        if missing:
-            raise ValueError("Missing mandatory CI test modules: " + ", ".join(missing))
-        return ["tests." + p[:-3] for p in prefixes]
-    if domain == "craft":
-        patterns = ("test_craft*.py", "test_phase8_memory*.py",
-                    "test_memory*.py", "test_phase8_preload*.py")
-    elif domain == "quests":
-        patterns = ("test_quest*.py", "test_encyclopedia_provider*.py",
-                    "test_encyclopedia_on_demand*.py")
-    elif domain == "guides":
-        patterns = ("test_guide*.py", "test_progress*.py",
-                    "test_achievement*.py")
-    elif domain == "ui":
-        patterns = ("test_doctor_ui_qt.py", "test_pyside*.py",
-                    "test_qt*.py", "test_quest_visuals*.py")
-    elif domain == "startup":
-        patterns = ("test_startup*.py", "test_main_startup*.py",
-                    "test_launcher*.py", "test_lazy*.py")
-    elif domain == "identity":
-        patterns = ("test_character*.py", "test_identity*.py",
-                    "test_progress_interprocess*.py")
-    elif domain == "data":
-        patterns = ("test_local_data*.py", "test_data*.py",
-                    "test_json*.py", "test_quest_catalog*.py")
-    elif domain == "organizer":
-        # All existing Organizer/native hook tests plus changed tests below.
-        patterns = ("test_organizer*.py", "test_runtime_lazy_macros.py",
-                    "test_runtime_hook_lifecycle.py", "test_direction_macro.py",
-                    "test_zaap_shortcut_import_boundary.py")
-    else:
-        raise ValueError("Unrecognized certification domain: " + domain)
-    found = {p for pattern in patterns for p in tests.glob(pattern) if p.is_file()}
-    if not found:
-        raise ValueError("No real tests discovered for mandatory " + domain)
-    return ["tests." + p.stem for p in sorted(found)]
-
-
-def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> dict[str, Any]:
-    """Run every mapped test, all touched tests, and base-anchored CI contracts."""
-    import hashlib
-    import time
-    import unittest
-    from tools.atlas_full_suite_proof import ProofResult, ids
-
-    head = _git("rev-parse", "HEAD").strip()
+def select_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str, head: str,
+                        proof: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The exact modules this certificate runs. `agent check` calls it as well."""
     if plan.get("status") != "READY_TO_EXECUTE" or plan.get("candidate_sha") != head:
         raise ValueError("No valid exact-SHA domain plan")
     if plan.get("base_sha") != base_sha or plan.get("deleted_paths") or plan.get("unknown_paths"):
@@ -1097,46 +1166,11 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
     domains = plan.get("domains")
     if not isinstance(domains, list) or not domains or len(domains) != len(set(domains)):
         raise ValueError("No closed-world domain inventory")
-    # Baseline policy and baseline CI contract registry must remain an exact
-    # lower bound even when the PR changes its own candidate routing code.
-    import ast
-    baseline_ci_registry = _git("show", f"{base_sha}:tools/atlas_doctor_lib/ci_tooling_scope.py")
-    parsed = ast.parse(baseline_ci_registry)
-    previous_tests = None
-    for node in parsed.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "TESTS" for target in node.targets
-        ):
-            previous_tests = ast.literal_eval(node.value)
-    if (not isinstance(previous_tests, tuple) or not previous_tests
-            or any(not isinstance(item, str) for item in previous_tests)):
-        raise ValueError("Cannot independently authenticate original CI test registry")
-    from tools.atlas_doctor_lib.ci_tooling_scope import TESTS as candidate_ci_tests
-    if not set(previous_tests) <= set(candidate_ci_tests):
-        raise ValueError("Candidate removed mandatory baseline CI contracts")
-    prior = json.loads(_git("show", f"{base_sha}:tools/atlas_integrity_policy.json"))
-    if prior.get("schema_version") != 1:
-        raise ValueError("Unrecognized baseline policy")
-    base_ci = prior.get("groups", {}).get("CI_INTEGRITY", {}).get("modules")
-    if not isinstance(base_ci, list) or not base_ci:
-        raise ValueError("Missing original CI certification obligations")
-    module_names: set[str] = set()
-    for domain in domains:
-        if domain == "metadata":
-            continue
-        if domain not in BASELINE_GROUPS:
-            raise ValueError("Unrecognized domain has no baseline obligations")
-        for group_name in BASELINE_GROUPS[domain]:
-            group = prior.get("groups", {}).get(group_name)
-            if (not isinstance(group, dict) or group.get("runner") != "unittest_modules"
-                    or not group.get("critical") or not isinstance(group.get("modules"), list)
-                    or not group["modules"] or any(
-                        not isinstance(n, str) or not n.startswith("tests.test_")
-                        for n in group["modules"])):
-                raise ValueError("Baseline critical domain group missing: " + group_name)
-            module_names.update(group["modules"])
+    module_names, previous_tests = baseline_obligations(
+        _git, base_sha=base_sha, domains=domains, groups=BASELINE_GROUPS)
+    domain_names: set[str] = set()
+    critical = frozenset(module_names)  # Never reused from an earlier commit.
     if "ci" in domains:
-        module_names.update(base_ci)
         for name in previous_tests:
             path = root / "tests" / ("test_" + name + ".py")
             if not path.is_file() or path.is_symlink():
@@ -1145,32 +1179,82 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
     for domain in domains:
         if domain == "metadata":
             continue
-        module_names.update(_module_sources(root, domain))
-    # Every changed test is mandatory even when its domain is CI-adjacent.
-    for relative in plan.get("changed_paths", ()):
-        if relative.startswith("tests/test_") and relative.endswith(".py"):
-            test = root / relative
-            if not test.is_file() or test.is_symlink():
-                raise ValueError("Removed/unsafe changed test: " + relative)
-            module_names.add("tests." + test.stem)
-    mandatory = sorted(module_names)
+        # The CI registry is a mandatory contract; other domain lists are broad
+        # name patterns that the impact engine may narrow below.
+        (module_names if domain == "ci" else domain_names).update(_module_sources(root, domain))
+    # Add the exact source's contracts without reducing any baseline obligations.
+    for relative in sorted(_changed_domain_test_paths(plan["changed_paths"])):
+        test = root / relative
+        if not test.is_file() or test.is_symlink():
+            raise ValueError("Removed/unsafe required test: " + relative)
+        module_names.add("tests." + test.stem)
+    # Analysing costs more than a CI-only selection could save.
+    refs = [base_sha]
+    if proof and proof.get("status") == "FOUND" and not proof.get("identical_tree"):
+        refs.append(proof["proven_sha"])
+    candidates = registry_candidates(root, plan["changed_paths"], module_names | domain_names)
+    views = (tests_views(root, base_refs=refs, candidate=head)
+             if domain_names - module_names or candidates["costs"] else [])
+    impact = views[0] if views else None
+    selection = select_test_modules(mandatory=module_names, domain=domain_names,
+                                    impact=impact, candidate_sha=head)
+    print(f"Test selection: {selection['mode']}, {len(selection['modules'])} modules,",
+          f"{len(selection['left_out'])} left out:", "; ".join(selection["reasons"]), flush=True)
+    extra = registry_additions(candidates, impact, candidate_sha=head)
+    selection["modules"] = sorted({*selection["modules"], *extra["added"]})
+    print(f"Test registry: {extra['status']} {extra['reason']}, {len(extra['added'])} modules added,",
+          f"{len(extra['over_budget'])} over the {extra['budget_seconds']:.0f} s budget:",
+          ", ".join(extra["over_budget"]) or "none", flush=True)
+    reuse = reusable_modules(proof, wanted=selection["modules"], always=critical,
+                             since=views[1] if len(views) > 1 else None, candidate_sha=head)
+    print(f"Proof reuse: {len(reuse['modules'])} modules from {reuse['proven_sha']}:",
+          reuse["reason"], flush=True)
+    mandatory = [name for name in selection["modules"] if name not in reuse["modules"]]
+    return {"domains": domains, "selection": selection, "extra": extra,
+            "reuse": reuse, "mandatory": mandatory}
+
+
+def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
+                         proof: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Run every mapped test, all touched tests, and base-anchored CI contracts."""
+    import hashlib
+    import time
+    import unittest
+    from tools.atlas_full_suite_proof import ProofResult, ids
+    from tools.atlas_integrity import _critical_inventory_test_ids
+    from tools.test_audit import stability
+
+    head = _git("rev-parse", "HEAD").strip()
+    chosen = select_domain_tests(plan, root=root, base_sha=base_sha, head=head, proof=proof)
+    domains, selection = chosen["domains"], chosen["selection"]
+    extra, reuse, mandatory = chosen["extra"], chosen["reuse"], chosen["mandatory"]
+    listed = _git("ls-tree", "--name-only", base_sha, "--", stability.QUARANTINE).strip()
+    known = stability.load(root, base=_git("show", f"{base_sha}:{stability.QUARANTINE}") if listed else None,
+                           critical=_critical_inventory_test_ids(root))
+    added, probe = ci_added_code.prepare(_git, root, base_sha, head)
     loader = unittest.TestLoader()
-    suite = unittest.TestSuite([loader.loadTestsFromName(name) for name in mandatory])
+    suites = {name: loader.loadTestsFromName(name) for name in mandatory}
     if loader.errors:
         raise ValueError("Unimportable mandatory domain test: " + "; ".join(loader.errors)[:1000])
-    expected = ids(suite) if mandatory else []
+    expected = ids(unittest.TestSuite(suites.values())) if mandatory else []
     if mandatory and (not expected or len(set(expected)) != len(expected)):
         raise ValueError("Empty or duplicated exact test identities")
+    first = at_risk(root, mandatory, plan["changed_paths"])
     started = time.perf_counter()
-    result = unittest.TextTestRunner(verbosity=2, resultclass=ProofResult).run(suite)
+    with probe:
+        result, stopped = run_ordered(suites, first, known, ProofResult)
     seconds = round(time.perf_counter() - started, 3)
-    statuses = result.completed
-    complete = bool((not mandatory or (len(statuses) == len(expected)
-        and result.testsRun == len(expected)
-        and set(k for k, _ in statuses) == set(expected)
-        and len(set(k for k, _ in statuses)) == len(expected)
-        and all(status == "ok" for _, status in statuses)))
-        and result.wasSuccessful())
+    # A rerun only diagnoses. Any failure outside the quarantine still blocks.
+    unstable = stability.review(stability.unsuccessful(result), known)
+    tolerated = set() if unstable["blocking"] else set(unstable["tests"])
+    completed = result.completed
+    passed = [name for name, status in completed if status == "ok"]
+    # The FULL skips a few tests; the registry may bring one. Never counted as passed.
+    skipped = {name for name, status in completed
+               if status == "skip" and name.rsplit(".", 2)[0] in extra["added"]}
+    complete = (not stopped and not unstable["blocking"] and result.testsRun == len(expected)
+                and len(set(passed)) == len(passed) and tolerated.isdisjoint(passed)
+                and tolerated.union(passed, skipped) == set(expected))
     return {
         "schema_version": 1, "kind": "atlas_domain_tests_exact_sha",
         "candidate_sha": head, "base_sha": base_sha,
@@ -1178,8 +1262,15 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
             _git("show", f"{base_sha}:tools/atlas_integrity_policy.json").encode()
         ).hexdigest(),
         "domains": domains, "required_modules": mandatory,
-        "expected_test_ids": sorted(expected), "successful_test_ids":
-            sorted(k for k, status in statuses if status == "ok"),
+        "selection": {key: value for key, value in selection.items() if key != "modules"},
+        "at_risk_first": first, "stopped_after_at_risk": stopped,
+        "test_registry": extra, "skipped_registry_tests": sorted(skipped),
+        # Green on an earlier commit of this PR; not executed on this SHA.
+        "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
+        "added_code": ci_added_code.review(root, added, probe, complete=complete, reused=len(reuse["modules"])),
+        "environment": environment(),
+        "expected_test_ids": sorted(expected), "successful_test_ids": sorted(passed),
+        "unstable_tests": unstable["tests"], "quarantined_tests": known,
         "tests_run": result.testsRun,
         "duration_seconds": seconds,
         "status": "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED" if complete else "BLOCKED",
@@ -1189,7 +1280,6 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str) -> 
     }
 
 
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-sha", required=True)
@@ -1197,13 +1287,16 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--execute", action="store_true",
                         help="Run exact-SHA selected module tests on this Windows runner")
+    parser.add_argument("--proof", type=Path,
+                        help="Previous green certificate found by tools.ci_pr_proof")
     args = parser.parse_args()
     head = _git("rev-parse", "HEAD").strip()
     if head != args.candidate_sha:
         raise SystemExit("Candidate SHA does not match exact checkout")
     paths, deleted = exact_git_diff(args.base_sha, head)
+    owners = tuple(scope_owners_at(sha, paths) for sha in (args.base_sha, head))
     outcome = plan_domains(base_sha=args.base_sha, candidate_sha=head,
-                           paths=paths, deleted=deleted)
+                           paths=paths, deleted=deleted, scope_owners=owners)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(outcome, indent=2, ensure_ascii=False) + "\n",
                            encoding="utf-8")
@@ -1211,10 +1304,14 @@ def main() -> int:
         print("Modular domain selection BLOCKED:", outcome["reasons"])
         return 1
     if args.execute:
-        evidence = execute_domain_tests(outcome, root=Path.cwd(), base_sha=args.base_sha)
+        evidence = execute_domain_tests(outcome, root=Path.cwd(), base_sha=args.base_sha,
+                                        proof=load_proof(args.proof))
         proof = args.output.with_name("domain_test_evidence.json")
         proof.write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n",
                          encoding="utf-8")
+        from tools.test_audit.stability import announce
+        announce({"tests": evidence["unstable_tests"]}, evidence["quarantined_tests"])
+        ci_added_code.announce(evidence["added_code"])
         if evidence["status"] != "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED":
             print("Modular tests BLOCKED; see", proof)
             return 1

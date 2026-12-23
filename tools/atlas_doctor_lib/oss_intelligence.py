@@ -7,7 +7,6 @@ approved and opted-in diagnostic adapters; a candidate is never certified merely
 because it was selected, detected or named in the study.
 """
 
-from pathlib import Path
 from typing import Any, Iterable
 
 from tools.ai_context import classify_path
@@ -188,7 +187,7 @@ def intelligent_plan(paths: Iterable[str], inventory: dict[str, Any],
     if "test_tools" in scopes:
         native_routes.append("tools.ai_context recommended_tests (existing unittest owner)")
     if "assets" in scopes:
-        native_routes.append("tools.atlas_doctor file-audit (asset review, no deletion)")
+        native_routes.append("tools.atlas_doctor graph file (asset review, no deletion)")
         native_routes.append("tools.atlas_doctor oss --asset-trial (explicit ImageHash comparison, no deletion)")
         native_routes.append("tools.atlas_doctor oss --font-trial (explicit fontTools metadata, no font mutation)")
     if "dependencies" in scopes:

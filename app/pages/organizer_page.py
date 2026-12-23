@@ -34,7 +34,8 @@ from app.constants import (
 )
 from app.services.character_order_service import CharacterOrderService
 from app.services.profile_settings_service import ProfileSettingsService
-from app.storage import clean_auto_group_name, default_profiles, normalize_key, profile_bool, read_json
+from app.core.text import clean_auto_group_name
+from app.storage import default_profiles, normalize_key, profile_bool, read_json
 from app.windows_embed import UnityWindowEventWatcher, scan_unity_sessions
 from app.pages.organizer.character_sessions import CharacterSessionsMixin
 from app.pages.organizer.common import (
@@ -336,14 +337,6 @@ class OrganizerPage(
         if persist:
             self.save_profiles(self.profiles)
         return True
-
-    def radial_session_is_selected(self, session: dict[str, Any]) -> bool:
-        # Before initial configuration, show the current roster as a preview.
-        if KEY_RADIAL_PARTICIPANTS not in self.profiles:
-            return session_is_detected(session)
-        selected = self.profiles.get(KEY_RADIAL_PARTICIPANTS)
-        return (isinstance(selected, list)
-                and radial_roster_key(session) in selected)
 
     def toggle_radial_session(self, session: dict[str, Any]) -> None:
         self.ensure_radial_participants()

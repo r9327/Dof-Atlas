@@ -1,5 +1,4 @@
 """Add optional hunting-zone guidance from the native monster distribution."""
-from collections import defaultdict
 from copy import deepcopy
 from pathlib import Path
 import re

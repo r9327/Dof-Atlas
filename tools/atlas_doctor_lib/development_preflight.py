@@ -29,9 +29,17 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
     sources = [path for path in changed if path.endswith(".py")]
     errors: list[dict[str, str]] = []
     checked = 0
+    deleted = 0
     for name in sources[:MAX_PYTHON_SOURCES]:
         relative = Path(name)
         selected = root / relative
+        safe_name = not (relative.is_absolute() or "\\" in name
+                         or any(part in {".", "..", ""} for part in relative.parts))
+        if safe_name and not selected.exists() and not selected.is_symlink():
+            # Deleted by the diff: nothing to parse; the caller reports it as
+            # a structural change needing review, never as a syntax failure.
+            deleted += 1
+            continue
         if (relative.is_absolute() or "\\" in name
                 or any(part in {".", "..", ""} for part in relative.parts)
                 or selected.is_symlink()
@@ -49,7 +57,7 @@ def _review_python_sources(root: Path, changed: list[str]) -> dict[str, Any]:
             errors.append({"path": name, "reason": type(exc).__name__})
     return {
         "status": "FAIL" if errors else "PARTIAL" if len(sources) > MAX_PYTHON_SOURCES else "PASS",
-        "checked": checked, "source_total": len(sources),
+        "checked": checked, "deleted": deleted, "source_total": len(sources),
         "truncated": len(sources) > MAX_PYTHON_SOURCES,
         "errors": errors[:MAX_PYTHON_SOURCES],
         "scope": "Changed Python sources only, AST syntax; no imports or UI execution.",
@@ -124,16 +132,23 @@ def _run_focused_tests(root: Path, modules: list[str], timeout: int) -> dict[str
 def development_preflight(
     root: Path, *, base_ref: str,
     run_tests: bool = False, max_tests: int = MAX_TARGETED_MODULES,
-    timeout_seconds: int = DEFAULT_TEST_TIMEOUT,
+    timeout_seconds: int | None = DEFAULT_TEST_TIMEOUT, ci_selection: bool = False,
 ) -> dict[str, Any]:
     """Git diff -> bounded syntax/impact planning -> optionally focused unittest.
+
+    With ``ci_selection``, the tests are those of the PR certificate (`local_ci`);
+    the bounded list only remains when that selection cannot be computed.
 
     No application import, graph rebuild, Qt lifecycle, benchmark, or Integrity
     gate. Never returns an unqualified certified/PASS result.
     """
+    from .local_ci import MAX_SECONDS, check, not_covered
     if not 1 <= max_tests <= MAX_TARGETED_MODULES:
         raise ValueError("max_tests must be between 1 and 8")
-    if not 10 <= timeout_seconds <= 180:
+    if ci_selection:
+        if timeout_seconds is not None and not 10 <= timeout_seconds <= MAX_SECONDS:
+            raise ValueError(f"timeout_seconds must be between 10 and {MAX_SECONDS}")
+    elif timeout_seconds is None or not 10 <= timeout_seconds <= 180:
         raise ValueError("timeout_seconds must be between 10 and 180")
     if not base_ref or base_ref.startswith("-"):
         raise ValueError("Explicit safe --base-ref required")
@@ -164,16 +179,24 @@ def development_preflight(
     planning_started = time.perf_counter()
     modules = _select_modules(root, selected, max_tests)
     planning_seconds = round(time.perf_counter() - planning_started, 3)
-    tests = (_run_focused_tests(root, modules["selected"], timeout_seconds)
-             if run_tests else {"status": "NOT_RUN", "modules": modules["selected"],
-                                "tests_executed": False})
+    local = check(root, base_ref, limit=timeout_seconds) if ci_selection and run_tests and changed else None
+    if local and local["execution"]:
+        tests = local["execution"]
+        modules = {"selected": tests["modules"], "total_recommended": len(tests["modules"]),
+                   "truncated": False, "rejected": [], "status": "READY"}
+    else:
+        tests = (_run_focused_tests(root, modules["selected"], timeout_seconds or DEFAULT_TEST_TIMEOUT)
+                 if run_tests else {"status": "NOT_RUN", "modules": modules["selected"],
+                                    "tests_executed": False})
     changed_over_budget = len(changed) > MAX_CHANGED_FILES
     structural_paths = [path for path in changed if path.endswith(".py")
                         and not (root / path).is_file()]
     incomplete = (changed_over_budget or syntax["truncated"]
-                  or modules["status"] != "READY" or bool(structural_paths))
-    failed = (syntax["status"] == "FAIL"
-              or tests["status"] in {"FAIL", "TIMEOUT"})
+                  or modules["status"] != "READY" or bool(structural_paths)
+                  or bool(local) and (not local["execution"] or tests["status"] == "TIMEOUT"))
+    failed = (syntax["status"] == "FAIL" or tests["status"] == "FAIL"
+              or tests["status"] == "TIMEOUT" and not (local and local["execution"])
+              or bool(local) and any(row["status"] == "FAIL" for row in local["quick_checks"]))
     return {
         "schema_version": 1, "kind": "doctor_development_preflight",
         "status": ("FAIL" if failed else "PARTIAL_REVIEW" if incomplete
@@ -186,6 +209,7 @@ def development_preflight(
         "structural_missing_files": structural_paths[:16],
         "syntax": syntax, "targeted_test_selection": modules,
         "targeted_test_execution": tests,
+        **({"ci_selection": {**local, "not_covered": not_covered(local)}} if local else {}),
         "deferred_integrity_groups": required,
         "full_suite_waived": False, "merge_gate_satisfied": False,
         "certified": False, "integrity_executed": False,

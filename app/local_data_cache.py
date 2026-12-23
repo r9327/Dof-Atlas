@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
-from local_dofus_data.config import DEFAULT_CONFIG, ensure_directories
+from local_dofus_data.config import DEFAULT_CONFIG
 from local_dofus_data.utils import save_json_atomic
 
 
@@ -18,14 +17,6 @@ def _compatibility_adapter():
     from local_dofus_data import compatibility_adapter
 
     return compatibility_adapter
-
-
-def ensure_dirs() -> None:
-    ensure_directories(DEFAULT_CONFIG)
-
-
-def atomic_write_json(path: str | Path, payload: Any) -> None:
-    save_json_atomic(path, payload)
 
 
 def search_items(query: str, limit: int = 50) -> list[dict[str, Any]]:
@@ -123,11 +114,6 @@ def cache_api() -> dict[str, int]:
     }
 
 
-def recipe_cache_path(item_id_dofus: int) -> Path:
-    _ = item_id_dofus
-    return DEFAULT_CONFIG.exports_dir / "recipes.json"
-
-
 def load_or_fetch_recipe_index() -> dict[str, Any]:
     recipes = list_recipes()
     result_ids = sorted({recipe.get("result_id") for recipe in recipes if recipe.get("result_id") is not None})
@@ -145,11 +131,6 @@ def load_or_fetch_recipe_index() -> dict[str, Any]:
             for recipe in recipes
         ],
     }
-
-
-def fetch_recipe_index(limit: int = 500) -> dict[str, Any]:
-    _ = limit
-    return load_or_fetch_recipe_index()
 
 
 def sync_local_data_cache() -> dict[str, Any]:

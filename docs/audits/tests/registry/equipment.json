@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "kind": "test_registry",
+ "module": "equipment",
+ "test_files": {
+  "tests.test_equipment_deferred_start": {"seconds": 0.14, "executes": ["app/constants.py", "app/core/file_stamp.py", "app/core/numbers.py", "app/pages/__init__.py", "app/pages/equipment_page.py", "app/ui/__init__.py", "app/ui/components.py", "app/ui/entity_link_roles.py", "app/ui/splash_image.py", "app/ui/unity_palette.py", "app/ui/unity_skin.py"]}
+ },
+ "tests": {
+  "tests.test_equipment_deferred_start.EquipmentDeferredStartTests.test_deferred_start_only_builds_webengine_while_visible": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.005, "protects": ["app/pages/equipment_page.py:EquipmentPage._start_scheduled_web", "app/pages/equipment_page.py:EquipmentPage.__init__", "app/pages/equipment_page.py:EquipmentPage.set_section"]},
+  "tests.test_equipment_deferred_start.EquipmentDeferredStartTests.test_equipment_layout_keeps_indexed_geometry": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/pages/equipment_page.py:EquipmentPage.__init__", "app/pages/equipment_page.py:EquipmentPage.set_section", "app/ui/components.py:AtlasPageTitle.__init__"]},
+  "tests.test_equipment_deferred_start.EquipmentDeferredStartTests.test_equipment_shell_is_navigation_ready_before_webengine": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/pages/equipment_page.py:EquipmentPage.is_navigation_ready", "app/pages/equipment_page.py:EquipmentPage.__init__", "app/pages/equipment_page.py:EquipmentPage.set_section"]},
+  "tests.test_equipment_deferred_start.EquipmentDeferredStartTests.test_equipment_title_inherits_the_universal_ui_index": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/pages/equipment_page.py:EquipmentPage.__init__", "app/pages/equipment_page.py:EquipmentPage.set_section", "app/ui/components.py:AtlasPageTitle.__init__"]},
+  "tests.test_equipment_deferred_start.EquipmentDeferredStartTests.test_webengine_start_is_deferred_after_page_can_paint": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/pages/equipment_page.py:EquipmentPage.release_runtime", "app/pages/equipment_page.py:EquipmentPage.schedule_web_start", "app/pages/equipment_page.py:EquipmentPage.__init__"]}
+ }
+}
