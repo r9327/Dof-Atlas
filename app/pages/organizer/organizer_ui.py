@@ -42,9 +42,7 @@ from app.ui.splash_image import clear_connected_dark_background
 from app.ui.components import clear_unity_widget_layout, refresh_unity_widget_style, set_unity_widget_object_name, set_unity_widget_property, configure_unity_scroll_area
 from app.ui.unity_palette import UNITY_ORGANIZER_METRICS_PX, unity_painted_ui_color
 from app.ui.unity_skin import apply_unity_panel_shadow
-from .glass_material import (
-    OrganizerGlassButton, OrganizerGlassCard,
-)
+from .glass_material import OrganizerGlassButton, OrganizerGlassCard
 from .common import (
     BUTTON_HEIGHT,
     CARD_PADDING,
