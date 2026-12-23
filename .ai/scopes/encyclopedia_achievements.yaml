@@ -3,6 +3,7 @@ scope: encyclopedia_achievements
 kind: feature
 working_set:
   - tests/test_achievement_frozen_detail_runtime.py
+  - tests/test_achievements_lot7.py
   - tests/test_success_pack_preparation.py
   - tests/test_success_pack_view_contract.py
   - app/modules/encyclopedia/views/achievements_view.py

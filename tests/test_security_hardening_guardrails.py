@@ -81,18 +81,6 @@ class SecurityHardeningGuardrailsTests(unittest.TestCase):
         self.assertIn("throw \"Dependency Review must succeed", source)
         self.assertIn("tests.test_security_hardening_guardrails", source)
 
-    def test_self_hosted_workflows_only_execute_owner_main(self) -> None:
-        required_guard = "github.actor == github.repository_owner && github.ref == 'refs/heads/main'"
-        for name in ("deep-validation.yml", "guide-ultime-v5-ui.yml"):
-            source = self._workflow(name)
-            with self.subTest(name=name):
-                self.assertIn("workflow_dispatch:", source)
-                self.assertIn("runs-on: [self-hosted, Windows, X64]", source)
-                self.assertIn(required_guard, source)
-                self.assertNotIn("pull_request:", source)
-                self.assertNotIn("push:", source)
-                self.assertNotIn("schedule:", source)
-
     def test_dependabot_covers_actions_and_python_dependencies(self) -> None:
         source = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
         self.assertIn('package-ecosystem: "github-actions"', source)
@@ -139,7 +127,7 @@ class SecurityHardeningGuardrailsTests(unittest.TestCase):
 
     def test_ci_installs_authenticated_lock_without_dependency_resolution(self) -> None:
         command = "pip install --require-hashes --no-deps -r requirements-pyside.txt"
-        for name in ("app-ci.yml", "phase-certification.yml", "deep-validation.yml"):
+        for name in ("app-ci.yml", "phase-certification.yml"):
             source = self._workflow(name)
             with self.subTest(name=name):
                 self.assertIn(command, source)

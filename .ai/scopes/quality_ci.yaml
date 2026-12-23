@@ -66,6 +66,7 @@ working_set:
   - tests/test_doctor_ci_orchestrator.py
   - tests/test_graphify_workflow_budget.py
   - PHASE_CERTIFICATION.md
+  - DOCTOR_ADAPTIVE_CERTIFICATION.md
   - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tests/test_doctor_local_integration.py
@@ -77,6 +78,7 @@ working_set:
   - tests/test_test_audit_mutation.py
   - tests/test_test_audit_confirm.py
   - tests/test_test_audit_registry.py
+  - tests/test_test_audit_stability.py
   - docs/audits/tests/
   - tools/static_debt_baseline.json
   - tools/static_debt_node/package.json

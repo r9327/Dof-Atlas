@@ -216,7 +216,7 @@ def markdown(rows: dict[str, dict[str, Any]], gaps: list[dict[str, Any]]) -> str
     count = Counter(row["risk"] for row in gaps)
     unused = sum(row["kind"].endswith("citée") for row in gaps if row["risk"] < 5)
     lines += ["", "### Tests manquants", "", f"Dont {unused} fonctions que rien dans l'app ne cite (risques 1 à 4) : "
-              "code peut-être mort, à vérifier avant d'écrire un test.", "", "Fonctions sans protection par niveau de risque : "
+              "vérifiées une à une dans `code-mort.md`.", "", "Fonctions sans protection par niveau de risque : "
               + ", ".join(f"{level} → {count[level]}" for level in range(1, 6)) + "."]
     for level, title in ((1, "Risque 1"), (2, "Risque 2"), (3, "Risque 3")):
         lines += ["", f"#### {title}", "", "| Fichier | Fonction | Constat | Instructions |", "|---|---|---|---:|"]
