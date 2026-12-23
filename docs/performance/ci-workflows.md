@@ -27,7 +27,7 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 
 | Workflow | Déclencheur | Rôle | Coût | Proposition |
 |---|---|---|---|---|
-| `atlas-windows-distribution.yml` | appelé, PR, après `main` | EXE, installeur, publication | 58 × 0,6 min sur PR ; environ 25 min pour publier | Garder, sortir 206 lignes de Python |
+| `atlas-windows-distribution.yml` | appelé, manuel (synchro vers l'app) | Contrats de packaging ; EXE et publication à la demande (#624) | environ 25 min pour publier | Garder, sortir 206 lignes de Python |
 | `atlas-public-release-smoke.yml` | après publication | Installe et démarre la version publiée | 53 après fusion | Garder |
 
 ## Contrats courts
@@ -77,14 +77,15 @@ modules de tests qu'ils nomment ne sont nommés par aucun autre workflow :
 | `atlas-doctor-on-demand.yml` | commentaire, manuel | Diagnostic Doctor sur une PR | démarre à chaque commentaire | Fusionner dans `on-demand` |
 | `atlas-tools-on-demand.yml` | commentaire, manuel | Outils et benchmarks bornés | démarre à chaque commentaire | Fusionner dans `on-demand` |
 
-## Aucun passage en décembre
+## Workflows supprimés
 
-| Workflow | Déclencheur | Rôle | Coût | Proposition |
-|---|---|---|---|---|
-| `deep-validation.yml` | manuel | Validation longue sur PC enregistré | 0 | Supprimer |
-| `guide-ultime-v5-ui.yml` | manuel | Diagnostic des guides sur PC enregistré | 0 | Supprimer |
+Les deux workflows du PC enregistré, `deep-validation` et `guide-ultime-v5-ui`
+(#622), jamais lancés en décembre. Tout tourne maintenant sur les machines de
+GitHub : `tools.atlas_meta_integrity` refuse un workflow sur un PC enregistré. Le
+runner des guides reste lancé par `app-ci`. La validation longue se lance avec
+`python -m tools.atlas_integrity deep`.
 
-Six autres ont été supprimés (#620) : `dev-ui-final-validation`,
+Six autres (#620) : `dev-ui-final-validation`,
 `dev-ui-visual-capture`, `guides-cawotte-live-diagnostic`, `feature_scoped_proof`,
 `documentalist_cross_repo_e2e` et `holding_atlas_updater_e2e`. Leurs tests restent
 dans la suite complète et dans les domaines du certificat. Les captures Dev UI et
@@ -95,6 +96,6 @@ Atlas-Holding ne sont plus joués ; seuls restent les tests des paquets de donn�
 ## Cible validée le 22/12/2026
 
 De 41 à 14 workflows : les dix gardés ci-dessus, plus `contracts`, `focused-qt`,
-`benchmarks` et `on-demand`. Il en reste 35. Les noms des contrôles obligatoires
+`benchmarks` et `on-demand`. Il en reste 33. Les noms des contrôles obligatoires
 sur `main` (`Public PR / Safe Validation` et `Certification Policy / Merge Gate`)
 ne changent pas.

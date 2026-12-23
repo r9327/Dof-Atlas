@@ -27,8 +27,8 @@ from tools.atlas_doctor_lib.impact_tests import tests_views
 REGISTRY = Path(__file__).with_name('ci_routes.json')
 
 
-# What a PR must really touch before it pays for the Windows EXE build and the
-# benchmark campaign (#590). The number of changed files is not a reason.
+# What a PR must really touch before it pays for the benchmark campaign (#590).
+# The campaign checks the packaging contracts; the EXE waits for the App sync. The number of changed files is not a reason.
 # fnmatch `*` crosses directories. test_doctor_ci_orchestrator keeps this
 # inventory in step with the startup and distribution scopes of `.ai/scopes`.
 HEAVY_CI_TRIGGERS: dict[str, tuple[str, ...]] = {
