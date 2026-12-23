@@ -29,6 +29,21 @@ _OPTIONAL_SOURCE_FIELDS = frozenset({("quests_enriched.json", "quests")})
 class QuestSourceError(RuntimeError):
     """Raised when a required quest business source cannot be read safely."""
 
+
+def _publish_index(temporary: Path, target: Path) -> None:
+    """Publish an index whose name already identifies its exact content.
+
+    Windows refuses to replace a file another Atlas process or thread reads.
+    That file is then the same index, published first: keep it.
+    """
+    try:
+        temporary.replace(target)
+    except PermissionError:
+        if not target.is_file():
+            raise
+        LOGGER.debug("Index Quêtes déjà publié par un autre lecteur: %s", target)
+
+
 _JSON_OBJECT_MEMBER_RE = re.compile(
     rb'(?<!\\)"((?:\\.|[^"\\])*)"\s*:\s*'
 )
@@ -332,7 +347,7 @@ class JsonSourceMapping(Mapping):
             try:
                 with gzip.open(temp_path, 'wt', encoding='utf-8', compresslevel=1) as stream:
                     stream.write(json.dumps(offsets, separators=(',', ':')))
-                temp_path.replace(cache)
+                _publish_index(temp_path, cache)
             finally:
                 temp_path.unlink(missing_ok=True)
         if self.disk_backed:
@@ -365,7 +380,7 @@ class JsonSourceMapping(Mapping):
                         ((str(int(key) if self.doduda else key), int(start), int(end))
                          for key, start, end in rows),
                     )
-            temporary_path.replace(disk_index)
+            _publish_index(temporary_path, disk_index)
         finally:
             temporary_path.unlink(missing_ok=True)
         self._disk_index = disk_index
@@ -392,7 +407,7 @@ class JsonSourceMapping(Mapping):
                     stream.write("}" if separator == "," else "{}")
 
                 self._write_disk_index(disk_index, copied_rows())
-            temp_path.replace(cache)
+            _publish_index(temp_path, cache)
         finally:
             temp_path.unlink(missing_ok=True)
 
