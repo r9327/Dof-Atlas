@@ -30,6 +30,8 @@ working_set:
   - tests/test_guide_ultime_route_sheet_ui.py
   - tests/test_guide_ultime_walkthrough.py
   - tests/test_guide_participant_service.py
+  - tests/test_rebuildable_cache_schema_recovery.py
+  - tests/test_guide_manual_bundle_cache.py
   - app/services/guide_participant_service.py
   - app/modules/encyclopedia/views/guides_view.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
