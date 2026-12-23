@@ -91,7 +91,7 @@ def _guide_domain() -> dict[str, object]:
 
     timings: dict[str, float] = {}
     guide_started = perf_counter()
-    from app.modules.encyclopedia.services.guide_ultime_manual_runtime_core import (
+    from app.modules.encyclopedia.services.guide_ultime_manual_runtime_cache import (
         MANUAL_RUNTIME_COMPACT_CACHE,
     )
 
