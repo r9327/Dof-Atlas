@@ -123,8 +123,6 @@ class QuestGraphService:
         self.next_by_quest: dict[int, set[int]] = defaultdict(set)
         self.criterion_previous_by_quest: dict[int, set[int]] = defaultdict(set)
         self.criterion_next_by_quest: dict[int, set[int]] = defaultdict(set)
-        self.context_previous_by_quest: dict[int, set[int]] = defaultdict(set)
-        self.context_next_by_quest: dict[int, set[int]] = defaultdict(set)
         self.alternative_previous_by_quest: dict[int, set[int]] = defaultdict(set)
         self.guide_ids_by_quest: dict[int, set[str]] = defaultdict(set)
         self.achievement_names_by_quest: dict[int, set[str]] = defaultdict(set)
@@ -155,19 +153,6 @@ class QuestGraphService:
             for quest in self.catalog.quests
             if int(quest.id) != quest_id
             and quest_id in self.criterion_references(quest.start_criterion).mandatory_hard_quests
-        )
-
-    def context_previous_ids(self, quest_id: int) -> list[int]:
-        quest_id = int(quest_id)
-        if self._built:
-            return sorted(self.context_previous_by_quest.get(quest_id, set()))
-        quest = self.catalog.by_id.get(quest_id)
-        if quest is None:
-            return []
-        return sorted(
-            previous
-            for previous in self.criterion_references(quest.start_criterion).mandatory_context_quests
-            if previous in self.catalog.by_id and previous != quest_id
         )
 
     def reliable_neighbors(self, quest_id: int, guide_id: str = "") -> tuple[int | None, int | None]:
@@ -508,10 +493,6 @@ class QuestGraphService:
                     self.criterion_next_by_quest[previous].add(quest.id)
                     self.previous_by_quest[quest.id].add(previous)
                     self.next_by_quest[previous].add(quest.id)
-            for previous in refs.mandatory_context_quests:
-                if previous in self.catalog.by_id and previous != quest.id:
-                    self.context_previous_by_quest[quest.id].add(previous)
-                    self.context_next_by_quest[previous].add(quest.id)
             for branch in refs.alternative_branches:
                 for previous in branch.quest_ids:
                     if previous in self.catalog.by_id and previous != quest.id:
@@ -556,13 +537,6 @@ class QuestGraphService:
         cycles = _cycle_components(remaining, children)
         result.extend(sorted(remaining, key=key))
         return result, cycles
-
-    @classmethod
-    def _criterion_quest_ids(cls, criterion: str) -> list[int]:
-        """Compatibility helper: only true, mandatory Qf dependencies."""
-
-        return sorted(cls.criterion_references(criterion).mandatory_hard_quests)
-
 
 def _intersection(values: Iterable[frozenset[int]]) -> frozenset[int]:
     rows = list(values)

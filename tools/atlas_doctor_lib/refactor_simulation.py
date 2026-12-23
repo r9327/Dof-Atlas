@@ -183,16 +183,16 @@ def simulate_refactor(
             raise ValueError("Consolidation destination is not a file")
     else:
         replacement = None
-    impact = agent.reverse_impact_payload(root, normalized, depth=depth)
+    from .impact_engine import graph_view, source_view
+    impact = graph_view(root, normalized, depth=depth)
     # Independent current-source AST evidence remains visible if Graphify is
     # stale. Never use it to override a blocked graph certification gate.
-    from .source_impact import source_reverse_impact
     if not (root / ".git").exists():
         source_impact = {"status": "UNAVAILABLE", "reason": "GIT_WORKTREE_REQUIRED",
                          "consumer_files": [], "safe_to_delete": False}
     else:
         try:
-            source_impact = source_reverse_impact(root, normalized, depth=depth)
+            source_impact = source_view(root, normalized, depth=depth)
         except (OSError, RuntimeError, ValueError) as exc:
             source_impact = {"status": "REVIEW", "reason": type(exc).__name__,
                              "consumer_files": [], "safe_to_delete": False}

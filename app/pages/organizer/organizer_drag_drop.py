@@ -148,13 +148,6 @@ class OrganizerDragDropMixin:
         if event is not None:
             event.accept()
 
-    def session_hover_index(self, global_point: QPoint) -> int | None:
-        for slot, index in self.session_slot_widgets:
-            local = slot.mapFromGlobal(global_point)
-            if slot.rect().contains(local):
-                return index
-        return None
-
     def show_session_drag_ghost(self, row: QWidget, global_point: QPoint) -> None:
         self.clear_session_drag_ghost()
         pixmap = row.grab()
@@ -201,15 +194,6 @@ class OrganizerDragDropMixin:
         self.drag_session_moved = True
         self.render_sessions()
         return True
-
-    def reflow_session_rows(self) -> None:
-        if self.sessions_grid is None:
-            return
-        for widget, index in self.session_slot_widgets:
-            self.sessions_grid.removeWidget(widget)
-            self.sessions_grid.addWidget(widget, index // 2, index % 2)
-        self.sessions_content.updateGeometry()
-        self.sessions_content.update()
 
     def restyle_drag_rows(self) -> None:
         for widget, index in self.session_slot_widgets:

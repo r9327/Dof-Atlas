@@ -131,11 +131,6 @@ class NetworkUiBridge(QObject):
             self._context_signature = None
         return accepted
 
-    def request_calibration(self) -> bool:
-        if self._stopped:
-            return False
-        return self.coordinator.request_start_calibration()
-
     def prepare_capture(self) -> bool:
         if self._stopped:
             return False

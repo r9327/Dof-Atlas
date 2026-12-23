@@ -15,6 +15,17 @@ class ProjectGuardrailsTests(unittest.TestCase):
     def _text(self, relative: str) -> str:
         return read_source(ROOT / relative)
 
+    def _guides_view_text(self) -> str:
+        """The Guides tab and the section and widget modules it was split into."""
+        views = ROOT / "app/modules/encyclopedia/views"
+        parts = [views / "guides_view.py", *sorted(views.glob("guides_*_section.py"))]
+        parts += [
+            views / f"{name}.py"
+            for name in ("guide_detail_rows", "guide_detail_widgets", "guide_quest_vm_access")
+        ]
+        self.assertEqual(len(parts), 8)
+        return "\n".join(path.read_text(encoding="utf-8") for path in parts)
+
     @staticmethod
     def _call_name(node: ast.expr) -> str:
         if isinstance(node, ast.Name):
@@ -76,7 +87,7 @@ class ProjectGuardrailsTests(unittest.TestCase):
         )
 
     def test_guide_catalog_uses_manual_sheet_progress(self) -> None:
-        guides = self._text("app/modules/encyclopedia/views/guides_view.py")
+        guides = self._guides_view_text()
         self.assertIn("route_sheet_progress", guides)
         self.assertNotIn("import *", guides)
         self.assertNotIn(
@@ -103,7 +114,9 @@ class ProjectGuardrailsTests(unittest.TestCase):
         self.assertNotIn('RESOURCE_COLOR = "#', views[0])
 
     def test_quests_hierarchy_style_is_centralized(self) -> None:
-        quests = self._text("app/pages/_quests_page_impl.py")
+        quests = self._text("app/pages/_quests_page_impl.py") + self._text(
+            "app/pages/quest_hierarchy_panel.py"
+        )
         theme = self._text("app/ui/theme.py")
         self.assertNotIn("quest_hierarchy_stylesheet", quests)
         self.assertNotIn("setStyleSheet(", quests)
@@ -114,9 +127,12 @@ class ProjectGuardrailsTests(unittest.TestCase):
     def test_shared_quest_item_row_is_not_imported_from_legacy_guide(self) -> None:
         quests = self._text("app/pages/_quests_page_impl.py")
         detail = self._text("app/modules/encyclopedia/widgets/quest_detail_view.py")
-        guides = self._text("app/modules/encyclopedia/views/guides_view.py")
-        for source in (quests, detail, guides):
+        guides = self._guides_view_text()
+        # V4-21: the page's unreachable items panel is gone; the shared quest
+        # sheet draws the rows, so the page must not build any of its own.
+        for source in (detail, guides):
             self.assertIn("widgets.quest_item_row import item_row", source)
+        self.assertNotIn("item_row(", quests)
         self.assertNotIn("views.guides_view_legacy import item_row", quests)
         self.assertNotIn("_guide_ui().item_row(", detail)
         self.assertNotIn("    item_row,\n", guides)
@@ -173,7 +189,12 @@ class ProjectGuardrailsTests(unittest.TestCase):
             self.assertIn("coordinator_for", source, relative)
             self.assertIn("_ensure_fresh", source, relative)
             self.assertIn("CoordinatedProgressReader", source, relative)
-            self.assertIn("_accept_snapshot_locked(changed=True)", source, relative)
+            # V4-20: one commit owner. Services hand their writer to the shared
+            # commit step; only the coordinator publishes a new generation.
+            self.assertIn("_commit_progress_locked(", source, relative)
+            self.assertNotIn("_accept_snapshot_locked(changed=True)", source, relative)
+            self.assertNotIn("_persist_progress_snapshot_locked(", source, relative)
+        self.assertEqual(coordinator.count("_accept_snapshot_locked(changed=True)"), 1)
 
     def test_ui_does_not_use_legacy_quest_progress_helpers(self) -> None:
         forbidden = ("quest_done", "quest_item_done", "set_quest_done", "set_quest_item_done")
@@ -350,9 +371,9 @@ class ProjectGuardrailsTests(unittest.TestCase):
                 violations.append(path.relative_to(ROOT).as_posix())
         self.assertEqual([], sorted(violations), f"Mutations sys.path interdites dans app/: {violations}")
 
-    def test_global_ci_exists_alongside_guide_ci(self) -> None:
+    def test_global_ci_exists_alongside_guide_runner(self) -> None:
         self.assertTrue((ROOT / ".github/workflows/app-ci.yml").exists())
-        self.assertTrue((ROOT / ".github/workflows/guide-ultime-v5-ui.yml").exists())
+        self.assertTrue((ROOT / "tools/run_guide_ultime_ci.ps1").exists())
 
 
 if __name__ == "__main__":

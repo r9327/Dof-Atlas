@@ -9,7 +9,6 @@ delta on the immutable PR checkout, without credentials or arbitrary commands.
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from tools import ai_context, ci_scope_gate
@@ -85,6 +84,7 @@ DIRECT_OWNERS = {
     "tools/guide_routes/_engine/optimiser-ordre-quetes.py": ("tests.test_guide_routes_dev",),
     "tools/guide_routes/_engine/optimiser-segments-cartes.py": ("tests.test_guide_routes_dev",),
     "tools/guide_routes/_engine/optimiser.py": ("tests.test_guide_routes_dev",),
+    "tools/guide_routes/_engine/ordonner-actions.py": ("tests.test_guide_routes_dev",),
     "tools/guide_routes/_engine/rush-rentable.py": ("tests.test_guide_routes_dev",),
     "tools/guide_routes/_engine/verifier-bilan-parcours.py": ("tests.test_guide_routes_dev",),
     "tools/guide_routes/_engine/verifier-passages-atlas-ensembles.py": ("tests.test_guide_routes_dev",),

@@ -3,7 +3,7 @@
 Root `AGENTS.md` bootstraps; `AI_ENTRYPOINT.md` owns Doctor. For non-trivial
 work, --startup groups context status and work card; AI_CONTEXT is navigation.
 Install local hooks once: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/install_git_hooks.ps1`.
-Pre-commit generates .ai/context_index.json; never edit it manually.
+The context index is computed (`tools.ai_context index`), never committed.
 
 `tools.agent_task_profiles`: recommend economy/balanced/best by task topology,
 honor requested quality, choose lowest-consumption configured tier meeting it.

@@ -1,0 +1,827 @@
+name: Atlas Focused Qt
+
+# Real Qt, Windows and launcher proofs of one feature, seven suites in one file
+# (#590, 4/n). The first job reads which suites the PR touches in
+# tools/atlas_doctor_lib/focused_qt_routes.json; the filter below is their union.
+# Every event starts every touched suite: a newer run cancels the older one.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/doctor-ui.yml'
+      - '.github/workflows/focused-qt.yml'
+      - 'app/core/macro_lock.py'
+      - 'app/core/runtime_state.py'
+      - 'app/craft_preload.py'
+      - 'app/distribution/health.py'
+      - 'app/distribution/install.py'
+      - 'app/distribution/install_location.py'
+      - 'app/distribution/launcher.py'
+      - 'app/distribution/launcher_ui.py'
+      - 'app/distribution/manifest.py'
+      - 'app/distribution/setup.py'
+      - 'app/distribution/startup_trace.py'
+      - 'app/input/hotkeys.py'
+      - 'app/macros/**'
+      - 'app/macros/mirror_input.py'
+      - 'app/macros/zaap.py'
+      - 'app/modules/encyclopedia/providers/dofus_item_provider.py'
+      - 'app/modules/encyclopedia/providers/guide_summary_rows.py'
+      - 'app/modules/encyclopedia/providers/memory_bound_achievement_provider.py'
+      - 'app/modules/encyclopedia/providers/memory_bound_guide_provider.py'
+      - 'app/modules/encyclopedia/providers/quest_provider.py'
+      - 'app/modules/encyclopedia/services/achievement_index_warmup.py'
+      - 'app/modules/encyclopedia/services/guide_*.py'
+      - 'app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py'
+      - 'app/modules/encyclopedia/services/guide_catalog_prebuilt_route.py'
+      - 'app/modules/encyclopedia/services/guide_generated_route_reading.py'
+      - 'app/modules/encyclopedia/services/guide_imported_manual_runtime_service.py'
+      - 'app/modules/encyclopedia/services/guide_prebuilt_rewards.py'
+      - 'app/modules/encyclopedia/services/guide_preparation_model.py'
+      - 'app/modules/encyclopedia/services/guide_source_reading_pages.py'
+      - 'app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py'
+      - 'app/modules/encyclopedia/services/guide_ultime_manual_lines.py'
+      - 'app/modules/encyclopedia/services/guide_ultime_manual_preparation.py'
+      - 'app/modules/encyclopedia/services/guide_ultime_manual_runtime_cache.py'
+      - 'app/modules/encyclopedia/services/guide_ultime_manual_stage_fields.py'
+      - 'app/modules/encyclopedia/views/achievements_view.py'
+      - 'app/modules/encyclopedia/views/ganymede_guide_shell.py'
+      - 'app/modules/encyclopedia/views/guide_catalog_view.py'
+      - 'app/modules/encyclopedia/views/guide_featured_home.py'
+      - 'app/modules/encyclopedia/views/guide_ultime_manual_view.py'
+      - 'app/modules/encyclopedia/views/guides_view.py'
+      - 'app/modules/encyclopedia/views/guide_detail_rows.py'
+      - 'app/modules/encyclopedia/views/guide_detail_widgets.py'
+      - 'app/modules/encyclopedia/views/guide_image_widgets.py'
+      - 'app/modules/encyclopedia/views/guide_quest_vm_access.py'
+      - 'app/modules/encyclopedia/views/guide_titles.py'
+      - 'app/modules/encyclopedia/views/guides_home_section.py'
+      - 'app/modules/encyclopedia/views/guides_info_section.py'
+      - 'app/modules/encyclopedia/views/guides_progress_section.py'
+      - 'app/modules/encyclopedia/views/guides_steps_section.py'
+      - 'app/modules/encyclopedia/views/manual_route_guides_view.py'
+      - 'app/modules/encyclopedia/views/shared_manual_card.py'
+      - 'app/modules/encyclopedia/views/shared_manual_card_combat.py'
+      - 'app/modules/encyclopedia/views/shared_manual_card_text.py'
+      - 'app/modules/encyclopedia/views/shared_manual_guide_view.py'
+      - 'app/modules/encyclopedia/views/shared_manual_objectives.py'
+      - 'app/modules/encyclopedia/views/shared_manual_participants.py'
+      - 'app/modules/encyclopedia/views/shared_manual_preparation.py'
+      - 'app/modules/encyclopedia/views/shared_manual_source_page.py'
+      - 'app/modules/encyclopedia/views/shared_manual_source_view.py'
+      - 'app/modules/encyclopedia/widgets/guide_card.py'
+      - 'app/pages/craft_page.py'
+      - 'app/pages/organizer/**'
+      - 'app/pages/organizer_page.py'
+      - 'app/quest_catalog_details.py'
+      - 'app/quest_index_prebuilt.py'
+      - 'app/quest_source_index.py'
+      - 'app/startup_cache_domain_worker.py'
+      - 'app/startup_cache_warmup.py'
+      - 'app/ui/components.py'
+      - 'app/ui/unity_skin.py'
+      - 'app/ui/world_scan_panel.py'
+      - 'local_dofus_data/normalizer.py'
+      - 'local_dofus_data/repositories.py'
+      - 'scripts/windows/build_guide_rewards.py'
+      - 'scripts/windows/build_guide_routes.py'
+      - 'scripts/windows/build_quest_index.py'
+      - 'scripts/windows/build_repo_update_pointer.py'
+      - 'tests/_pyside_shell_base.py'
+      - 'tests/imported_source_reader_case.py'
+      - 'tests/test_achievement_compact_subprocess_lifecycle.py'
+      - 'tests/test_achievement_frozen_detail_runtime.py'
+      - 'tests/test_atlas_guide_*.py'
+      - 'tests/test_character_pyside_diagnostics.py'
+      - 'tests/test_compact_guide_item_effects.py'
+      - 'tests/test_craft_category_search.py'
+      - 'tests/test_craft_compatibility_adapter.py'
+      - 'tests/test_craft_fixes.py'
+      - 'tests/test_craft_leveling_offline.py'
+      - 'tests/test_craft_minimal_lazy.py'
+      - 'tests/test_distribution_health.py'
+      - 'tests/test_distribution_install_location.py'
+      - 'tests/test_distribution_launcher_branding.py'
+      - 'tests/test_distribution_launcher_noop_offline.py'
+      - 'tests/test_distribution_repo_update_pointer.py'
+      - 'tests/test_distribution_setup.py'
+      - 'tests/test_distribution_smart_update.py'
+      - 'tests/test_doctor_guide_ui_cycle_bench.py'
+      - 'tests/test_doctor_ui.py'
+      - 'tests/test_doctor_ui_ci.py'
+      - 'tests/test_encyclopedia_success_detail_prewarm.py'
+      - 'tests/test_ganymede_guide_shell.py'
+      - 'tests/test_guide_catalog_route_store_relative.py'
+      - 'tests/test_guide_cold_relation_lookup.py'
+      - 'tests/test_guide_entity_identity.py'
+      - 'tests/test_guide_entity_query_reuse.py'
+      - 'tests/test_guide_generated_route_reading.py'
+      - 'tests/test_guide_home_two_columns.py'
+      - 'tests/test_guide_imported_manual_runtime_service.py'
+      - 'tests/test_guide_imported_manual_runtime_ui.py'
+      - 'tests/test_guide_library_home.py'
+      - 'tests/test_guide_manual_contract_row_cache.py'
+      - 'tests/test_guide_manual_selected_validation.py'
+      - 'tests/test_guide_prebuilt_rewards.py'
+      - 'tests/test_guide_prebuilt_route.py'
+      - 'tests/test_guide_preparation_model.py'
+      - 'tests/test_guide_preparation_model_qt.py'
+      - 'tests/test_guide_progress_persistence.py'
+      - 'tests/test_guide_shared_route_contract.py'
+      - 'tests/test_guide_source_objectives_ui.py'
+      - 'tests/test_guide_source_preparation_rows.py'
+      - 'tests/test_guide_source_reader_ui.py'
+      - 'tests/test_guide_source_reading_pages.py'
+      - 'tests/test_guide_source_team_ui.py'
+      - 'tests/test_guide_trusted_source_package.py'
+      - 'tests/test_guide_ultime_manual_runtime_text.py'
+      - 'tests/test_guides_home_render_cache.py'
+      - 'tests/test_hotkeys.py'
+      - 'tests/test_lanyel_shared_manual_ui.py'
+      - 'tests/test_lazy_quests_detail_cache.py'
+      - 'tests/test_organizer*.py'
+      - 'tests/test_organizer_macro_reliability.py'
+      - 'tests/test_organizer_mirror_log_report.py'
+      - 'tests/test_organizer_mirror_ui.py'
+      - 'tests/test_organizer_mirror_windows_benchmark.py'
+      - 'tests/test_pyside_shell.py'
+      - 'tests/test_quest_index_prebuilt.py'
+      - 'tests/test_quest_source_boundaries.py'
+      - 'tests/test_runtime_state.py'
+      - 'tests/test_shared_guide_combat_global_contract.py'
+      - 'tests/test_shell_home_character_compact.py'
+      - 'tests/test_startup_trace.py'
+      - 'tests/test_startup_trace_report.py'
+      - 'tests/test_startup_warmup_subprocess_flags.py'
+      - 'tests/test_success_async_detail_runtime.py'
+      - 'tests/test_unity_skin.py'
+      - 'tests/test_world_scan_async_loading.py'
+      - 'tools/atlas_doctor_lib/doctor_ui.py'
+      - 'tools/atlas_doctor_lib/doctor_ui_ci.py'
+      - 'tools/atlas_doctor_lib/doctor_ui_qt.py'
+      - 'tools/atlas_doctor_lib/guide_ui_cycle_bench.py'
+      - 'tools/atlas_guide_*.py'
+      - 'tools/benchmark_organizer_mirror_windows.py'
+      - 'tools/organizer_mirror_log_report.py'
+      - 'tools/startup_trace_report.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-focused-qt-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Focused Qt / Suites touched by the PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.plan.outputs.suites }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          lfs: false
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Choose the suites
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python -m tools.ci_focused_qt --base "$BASE_SHA"
+
+  guides-phase0:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'guides-phase0')
+    name: Guides / Phase 0 stdlib parity (exact SHA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PYTHONUTF8: '1'
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+          lfs: false
+      - name: Check exact SHA
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Run synthetic import, conformity, storage and sequence gates
+        run: |
+          python -X faulthandler -m unittest discover -v -s tests -p 'test_atlas_guide_*.py'
+          python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_trusted_source_package.py'
+          python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_source_preparation_rows.py'
+          python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_source_reading_pages.py'
+          python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_generated_route_reading.py'
+      - name: Record machine-readable Linux Phase 0 test evidence
+        shell: bash
+        run: |
+          python - <<'PY'
+          import datetime, json, os, pathlib, subprocess
+          actual = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          expected = os.environ["CANDIDATE_SHA"]
+          if actual != expected:
+              raise SystemExit("Phase 0 evidence SHA does not match checked-out source")
+          payload = {
+              "schema_version": 1,
+              "kind": "atlas_guide_phase0_synthetic_test_evidence",
+              "status": "PASS_SYNTHETIC_TESTS_ONLY",
+              "head_sha": actual,
+              "utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "runner_os": os.environ.get("RUNNER_OS"),
+              "run_id": os.environ.get("GITHUB_RUN_ID"),
+              "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "test_suites": ["test_atlas_guide_*.py", "test_guide_trusted_source_package.py (discovery, Qt-free)", "test_guide_source_preparation_rows.py", "test_guide_source_reading_pages.py", "test_guide_generated_route_reading.py"],
+              "real_guide_count": 0,
+              "certified": False,
+              "source_rights_verified": False,
+              "dofus_unity_gameplay_tested": False,
+          }
+          out = pathlib.Path("artifacts/guide_phase0/linux.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Upload synthetic Linux Guide Phase 0 evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlas-guide-phase0-linux-${{ env.CANDIDATE_SHA }}
+          path: artifacts/guide_phase0/linux.json
+          if-no-files-found: error
+
+  guides-phase0-qt:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'guides-phase0')
+    name: Guides / Phase 0 Qt UI (Windows, synthetic)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
+      QTWEBENGINE_DISABLE_SANDBOX: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+          lfs: false
+      - name: Check exact SHA
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_SHA) {
+            throw "Guide Phase 0 checkout differs from branch SHA"
+          }
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned runtime
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise shared Guide UI with fictional guide fixtures
+        id: guide_ui
+        shell: pwsh
+        run: |
+          @'
+          import json, os, unittest
+          from tools.atlas_full_suite_proof import ProofResult
+
+          modules = (
+              "tests.test_guide_shared_route_contract",
+              "tests.test_guide_manual_selected_validation",
+              "tests.test_guide_imported_manual_runtime_ui",
+              "tests.test_guide_source_objectives_ui",
+              "tests.test_guide_source_reader_ui",
+              "tests.test_guide_source_team_ui",
+              "tests.test_guide_preparation_model_qt",
+              "tests.test_guide_ultime_manual_ui_navigation",
+              "tests.test_guide_continuous_route_panel",
+              "tests.test_shared_guide_single_renderer_contract",
+          )
+          suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
+          result = unittest.TextTestRunner(verbosity=2, resultclass=ProofResult).run(suite)
+          if not result.wasSuccessful():
+              raise SystemExit(1)
+
+          prefix = "tests.test_guide_imported_manual_runtime_ui.ImportedSourceRouterQtTests."
+          required = tuple(prefix + method for method in (
+              "test_metadata_only_source_catalog_reuses_both_home_columns",
+              "test_encyclopedia_forwards_lazy_factory_without_home_hydration",
+              "test_lazy_source_factory_only_loads_on_select_and_releases_on_home",
+              "test_factory_owned_runtime_cannot_write_after_home_disposal",
+          ))
+          statuses = {test_id: status for test_id, status in result.completed}
+          missing = [test_id for test_id in required if statuses.get(test_id) != "ok"]
+          if missing:
+              raise SystemExit("Required lazy-loading tests did not pass: " + ", ".join(missing))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("lazy_loading_cases=" + json.dumps(required) + "\n")
+          '@ | python -X faulthandler -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise real on-disk character isolation and pure Guide services
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_guide_progress_persistence tests.test_guide_imported_manual_runtime_service tests.test_guide_trusted_source_package tests.test_guide_entity_identity tests.test_guide_preparation_model tests.test_guide_source_preparation_rows tests.test_guide_source_reading_pages tests.test_guide_generated_route_reading
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record machine-readable Windows Phase 0 test evidence
+        env:
+          LAZY_LOADING_CASES: ${{ steps.guide_ui.outputs.lazy_loading_cases }}
+        shell: pwsh
+        run: |
+          @'
+          import datetime, json, os, pathlib, subprocess
+          actual = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          expected = os.environ["CANDIDATE_SHA"]
+          if actual != expected:
+              raise SystemExit("Phase 0 evidence SHA does not match checked-out source")
+          payload = {
+              "schema_version": 1,
+              "kind": "atlas_guide_phase0_synthetic_test_evidence",
+              "status": "PASS_SYNTHETIC_TESTS_ONLY",
+              "head_sha": actual,
+              "utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "runner_os": os.environ.get("RUNNER_OS"),
+              "run_id": os.environ.get("GITHUB_RUN_ID"),
+              "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "lazy_loading_regression": {
+                  "status": "PASS_SYNTHETIC_TESTS_ONLY",
+                  "successful_test_ids": json.loads(os.environ["LAZY_LOADING_CASES"]),
+              },
+              "test_suites": ["tests.test_guide_shared_route_contract","tests.test_guide_manual_selected_validation","tests.test_guide_imported_manual_runtime_ui","tests.test_guide_source_objectives_ui","tests.test_guide_source_reader_ui","tests.test_guide_source_team_ui","tests.test_guide_preparation_model_qt","tests.test_guide_ultime_manual_ui_navigation","tests.test_guide_continuous_route_panel","tests.test_shared_guide_single_renderer_contract","tests.test_guide_progress_persistence","tests.test_guide_imported_manual_runtime_service","tests.test_guide_trusted_source_package","tests.test_guide_entity_identity","tests.test_guide_preparation_model","tests.test_guide_source_preparation_rows","tests.test_guide_source_reading_pages","tests.test_guide_generated_route_reading"],
+              "real_guide_count": 0,
+              "certified": False,
+              "source_rights_verified": False,
+              "dofus_unity_gameplay_tested": False,
+          }
+          out = pathlib.Path("artifacts/guide_phase0/windows.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload synthetic Windows Guide Phase 0 evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlas-guide-phase0-windows-${{ env.CANDIDATE_SHA }}
+          path: artifacts/guide_phase0/windows.json
+          if-no-files-found: error
+      # Never import, preview, certify or publish a real source guide.
+      # These tests are not Ganymède provenance or DOFUS gameplay evidence.
+
+  guides-visual:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'guides')
+    # Reuse Doctor's production Qt capture engine. It collects real
+    # screenshot PNGs, widget-tree assertions and a hash-verified verdict
+    # as GitHub Actions artifacts. It is NOT a release/full certification.
+    name: Doctor / Guides visual capture pack
+    uses: ./.github/workflows/doctor-ui.yml
+    with:
+      base_ref: main
+      complete_campaign: true
+
+  guides:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'guides') && github.event.pull_request.draft == false
+    # No repeated Windows setup on Draft pushes; focused local contracts only.
+    name: Guides / Selected unit + Qt Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
+      QTWEBENGINE_DISABLE_SANDBOX: '1'
+      PYTHONUTF8: '1'
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout exact PR SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+          lfs: false
+      - name: Verify SHA
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_SHA) {
+            throw "Checkout does not match exact candidate SHA"
+          }
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Pure-stdlib Doctor Guide benchmark contracts
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest discover -s tests -p test_doctor_guide_ui_cycle_bench.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -X faulthandler -m unittest discover -s tests -p test_doctor_ui.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install pinned runtime for focused Qt tests
+        shell: pwsh
+        run: python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+      - name: Materialize only needed public Guide fixture data
+        shell: pwsh
+        run: |
+          git lfs pull --include="tools/doduda/doduda.exe,data/images/misc/dofus_atlas_logo.png" --exclude=""
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m scripts.windows.quest_assets --download
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m scripts.windows.craft_seed --download
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Actual Qt Guide catalogue, Unity icons and compact header
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_guide_library_home tests.test_guide_home_two_columns tests.test_unity_skin tests.test_lanyel_shared_manual_ui.LanyelSharedManualUiTests.test_navigation_and_compact_headers_have_the_requested_hierarchy tests.test_lanyel_shared_manual_ui.LanyelSharedManualUiTests.test_validate_click_without_selected_identity_opens_portrait_picker tests.test_lanyel_shared_manual_ui.LanyelSharedManualUiTests.test_preparation_item_name_is_click_to_copy_even_in_preview tests.test_lanyel_shared_manual_ui.LanyelSharedManualUiTests.test_guide_legend_starts_collapsed_and_can_show_help tests.test_lanyel_shared_manual_ui.LanyelSharedManualUiTests.test_route_progress_advances_when_the_current_sheet_is_validated
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Targeted manual multi-character validation
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_guide_manual_selected_validation
+      - name: Portable Sylvestre release-index integrity and fallback
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_guide_prebuilt_route
+      - name: Relative SQLite cache integrity, missing file, compressed corruption
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_guide_catalog_route_store_relative
+      - name: Read-only Windows cartography placeholder fallback
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_cartography_asset_readonly_fallback
+      - name: Ganymede dynamic cutover and trusted source contracts
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_ganymede_cutover tests.test_ganymede_source_cutovers tests.test_ganymede_trusted_cutovers
+      - name: Real 20 Ganymede trusted cutovers and catalog readiness audit
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_ganymede_live_cutover_inventory
+      - name: Canonical reward precompile / alignment regressions
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_guide_prebuilt_rewards
+      - name: Portable first-boot Quest SQLite index contracts
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_quest_index_prebuilt
+      - name: Batch Quest Guide-evidence parity (no rich Quest hydration)
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_lazy_quests_detail_cache.QuestEvidenceBatchTests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Targeted preparation accounting if present
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath "tests/test_guide_preparation_model.py") {
+            python -X faulthandler -m unittest -v tests.test_guide_preparation_model
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Host "Preparation model not part of this candidate; skipped by scope."
+          }
+      - name: Isolated Qt preparation and atomic Ready tests if present
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath "tests/test_guide_preparation_model_qt.py") {
+            python -X faulthandler -m unittest -v tests.test_guide_preparation_model_qt
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            Write-Host "Focused preparation Qt test not in this candidate."
+          }
+      - name: Real Qt preparation navigation and typed resource filters
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_guide_ultime_manual_ui_navigation.GuideUltimeManualUiNavigationTests.test_preparation_aggregates_exact_participant_needs_and_keeps_stones_in_typed_filters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Nonblocking combat matching and early domain warmup regressions
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_shared_guide_combat_global_contract.SharedGuideCombatHotPathTests tests.test_startup_warmup_subprocess_flags tests.test_guide_cold_relation_lookup tests.test_guide_entity_query_reuse tests.test_compact_guide_item_effects tests.test_achievement_compact_subprocess_lifecycle.AchievementCompactRowIdentityTests tests.test_achievement_compact_subprocess_lifecycle.AchievementNameIndexIntegrityTests tests.test_achievement_frozen_detail_runtime.AchievementFrozenDetailRuntimeTests.test_frozen_success_catalogue_prefers_prebuilt_compact_rows tests.test_achievement_frozen_detail_runtime.AchievementFrozenDetailRuntimeTests.test_frozen_success_missing_or_bad_compact_uses_inprocess_fallback
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Guide line/waypoint and runtime text parity
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_guide_manual_contract_row_cache tests.test_guide_ultime_manual_runtime_text
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: World Map return-to-Home and Qt lifecycle parity
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_world_scan_async_loading tests.test_shell_home_character_compact.ShellWorldScanHibernationTests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Final targeted Success Qt, Guide prerequisite and Quest index regressions
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_success_async_detail_runtime tests.test_encyclopedia_success_detail_prewarm tests.test_guides_home_render_cache tests.test_quest_source_boundaries
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Bounded Unity fallback icon cache
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_lanyel_shared_manual_ui.GuideFallbackIconCacheTests.test_guide_reward_fallback_icon_is_shared_and_bounded
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Reconstructible Craft release regression
+        shell: pwsh
+        run: python -X faulthandler -m unittest -v tests.test_craft_minimal_lazy
+      - name: Guide UI high DPI layout checks (125 and 150 percent)
+        shell: pwsh
+        run: |
+          foreach ($scale in @('1.25', '1.50')) {
+            $env:QT_SCALE_FACTOR = $scale
+            python -X faulthandler -m unittest -v tests.test_guide_home_two_columns tests.test_lanyel_shared_manual_ui.LanyelSharedManualUiTests.test_navigation_and_compact_headers_have_the_requested_hierarchy
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+      - name: Doctor real Guide/catalog 30-cycle time and native RSS
+        shell: pwsh
+        run: |
+          python -X faulthandler -m tools.atlas_doctor_lib.guide_ui_cycle_bench --cycles 30 --output .ai/runtime/atlas_doctor/guide_ui_cycles.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve Doctor Guide cycle metrics even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: doctor-guide-cycles-${{ env.CANDIDATE_SHA }}
+          path: .ai/runtime/atlas_doctor/guide_ui_cycles.json
+          if-no-files-found: warn
+      - name: Provenance summary
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value '## Guides targeted evidence'
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("- Exact PR head: " + $env:CANDIDATE_SHA)
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value '- No FULL, no release certification, no fabricated identity.'
+
+  ganymede:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'ganymede')
+    name: Ganymede / real Qt shell screenshot
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      QT_QPA_PLATFORM: windows
+      PYTHONUTF8: "1"
+    steps:
+      - name: Checkout actual PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          lfs: false
+          persist-credentials: false
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Qt runtime
+        run: python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+      - name: Verify metadata containers and synthetic source-reader fixtures
+        env:
+          ATLAS_GUIDE_RICH_CAPTURE_DIR: artifacts/screenshots
+        run: python -X faulthandler -m unittest -v tests.test_atlas_guide_cawotte_pilot_preview tests.test_ganymede_guide_shell
+      - name: Capture real indexed container at 1280 x 720
+        if: always()
+        shell: bash
+        run: python -m tests.capture_ganymede_shell
+      - name: Upload screenshot, including failed test artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ganymede-real-qt-shell-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/screenshots/*.png
+          if-no-files-found: warn
+
+  organizer:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'organizer')
+    name: Organizer / Exact-SHA Qt and runtime regressions (Windows, synthetic)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
+      QTWEBENGINE_DISABLE_SANDBOX: '1'
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Checkout exact PR SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+          lfs: false
+      - name: Validate exact HEAD before native setup
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_SHA) {
+            throw "Organizer checkout differs from PR HEAD"
+          }
+          Write-Host 'ATLAS_ROOT_TREE_BEGIN'
+          git ls-tree HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host 'ATLAS_ROOT_TREE_END'
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Windows runtime
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test Organizer macro controls, radial and mirror safety
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_organizer_layout tests.test_organizer_character_order tests.test_organizer_next_character tests.test_organizer_speed_presets tests.test_organizer_radial_overlay tests.test_organizer_macro_generation tests.test_runtime_state tests.test_hotkeys
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test input and clipboard regression contracts
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_organizer_sendinput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Recheck legacy active-Mirror and Stop contracts after explicit opt-in
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_organizer_mirror_ui tests.test_organizer_mirror_focus_admission tests.test_organizer_macro_reliability tests.test_organizer_speed_lease tests.test_organizer_stop_hotkey_priority tests.test_organizer_hook_stop_race
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Recheck inherited PySide shell and subprocess Organizer compatibility
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_pyside_shell.PySideShellTests.test_organizer_exports_switch_double_click_hotkey tests.test_pyside_shell.PySideShellTests.test_organizer_quick_actions_reload_and_debug tests.test_character_pyside_diagnostics.CharacterPySideDiagnosticsTests.test_legacy_character_pyside_contracts_emit_full_tracebacks
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Capture genuine Organizer screenshots within AtlasWindow
+        if: always()
+        shell: pwsh
+        env:
+          ATLAS_ORGANIZER_SHELL_DIR: artifacts/organizer-shell
+        run: |
+          python -X faulthandler -m tests.capture_organizer_shell
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload Organizer exact-SHA screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: organizer-shell-${{ env.CANDIDATE_SHA }}
+          path: artifacts/organizer-shell/*
+          if-no-files-found: error
+      # Native Windows offscreen fixtures do not prove delivery in DOFUS Unity,
+      # focus race outcomes on real machines, or 1/2/4/6/8-account latency.
+
+  organizer-mirror:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'organizer-mirror')
+    name: Organizer Miroir / Windows fixture stress
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"
+      QT_QPA_PLATFORM: offscreen
+      QT_OPENGL: software
+    steps:
+      - name: Checkout exact PR HEAD without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          lfs: false
+      - name: Set up pinned Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-pyside.txt
+      - name: Install canonical Atlas dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing input and pointer contract tests
+        shell: pwsh
+        run: |
+          python -m unittest -q tests.test_organizer_mirror_plan tests.test_organizer_sendinput tests.test_organizer_mirror_windows_benchmark tests.test_organizer_mirror_log_report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest -q tests.test_organizer_mirror_ui.OrganizerMirrorIntegrationTests.test_mirror_wheel_collision_inside_atomic_release_reports_lost_gesture_2_to_8
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Cover the precise Win32 focus failures fixed by PR #398 on 2/4/6/8 clients.
+          python -m unittest -q tests.test_organizer_mirror_ui.OrganizerMirrorIntegrationTests.test_mirror_unreadable_final_focus_probes_never_send_to_unknown_window tests.test_organizer_macro_reliability.OrganizerMacroReliabilityTests.test_focus_probe_failure_or_recovery_never_sends_to_later_clients tests.test_organizer_macro_reliability.OrganizerMacroReliabilityTests.test_focus_stolen_between_clients_never_activates_next_window tests.test_organizer_macro_reliability.OrganizerMacroReliabilityTests.test_transient_focus_loss_after_sender_accepts_never_reaches_next_client
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Probe native Windows fixture input (not Unity)
+        shell: pwsh
+        run: |
+          python -m tools.benchmark_organizer_mirror_windows --expected-sha "${{ github.event.pull_request.head.sha }}" --iterations 6 --output artifacts/organizer_windows_stress.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Archive results even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: organizer-windows-fixtures-${{ github.event.pull_request.head.sha }}
+          path: artifacts/organizer_windows_stress.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  craft:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'craft')
+    name: Craft / Exact-SHA Qt tests (Windows, synthetic)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
+      QTWEBENGINE_DISABLE_SANDBOX: '1'
+      PYTHONUTF8: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Checkout exact PR HEAD without credentials or LFS assets
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+          lfs: false
+      - name: Verify immutable candidate SHA
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_SHA) {
+            throw "Craft test checkout differs from PR HEAD"
+          }
+          Write-Host 'ATLAS_ROOT_TREE_BEGIN'
+          git ls-tree HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host 'ATLAS_ROOT_TREE_END'
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Windows runtime dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Execute Craft regressions against exact SHA
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v tests.test_craft_fixes tests.test_craft_leveling_offline tests.test_craft_category_search tests.test_craft_minimal_lazy tests.test_craft_compatibility_adapter
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Synthetic offscreen tests prove code paths, not availability of real
+      # leveling JSON, Git LFS sprites, a clean install or DOFUS interactions.
+
+  launcher:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.suites), 'launcher') && github.event.pull_request.head.repo.full_name == github.repository
+    name: Launcher / Repo update contract (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout exact candidate without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          lfs: false
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Verify checkout SHA
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python -c "import os,subprocess; assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip() == os.environ['EXPECTED_SHA']"
+      - name: Run strict repo update pointer regressions
+        run: python -X faulthandler -m unittest discover -s tests -p test_distribution_repo_update_pointer.py -v
+      - name: Verify transactional slots, rollback and unchanged file reuse
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_distribution_smart_update.py' -v
+      - name: Verify unchanged/offline launcher startup and binary hash reuse
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_distribution_launcher_noop_offline.py' -v
+      - name: Verify existing runtime relocation and Windows link protections
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_distribution_install_location.py' -v
+      - name: Verify packaged Windows prerequisites and per-user setup contracts
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_distribution_setup.py' -v
+      - name: Validate DPI-safe launcher geometry and Unity branding
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_distribution_launcher_branding.py' -v
+      - name: Verify single-window Qt handoff and failed-launch recovery
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_distribution_health.py' -v
+      - name: Validate opt-in startup trace clocks and report (native Windows API)
+        run: python -X faulthandler -m unittest discover -s tests -p 'test_startup_trace*.py' -v
+      - name: State proof boundaries
+        if: always()
+        run: |
+          echo "Repo update pointer contract for ${{ github.event.pull_request.head.sha }}"
+          echo "Source top-level Git tree fingerprints (for context index verification):"
+          git ls-tree HEAD
+          echo "No delta published, installer invoked or Windows Unity app certified"

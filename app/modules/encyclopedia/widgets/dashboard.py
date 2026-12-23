@@ -111,13 +111,6 @@ class EncyclopediaThreePanelDashboard(FixedColumnSplitter):
         super().__init__(Qt.Horizontal, parent)
         self.setObjectName("EncyclopediaThreePanelDashboard")
 
-    def configure_sizes(self, left: int = 180, center: int = 300, right: int = 420) -> None:
-        self.setStretchFactor(0, 0)
-        self.setStretchFactor(1, 1)
-        self.setStretchFactor(2, 2)
-        self.setSizes([left, center, right])
-
-
 class EncyclopediaPanel(QFrame):
     def __init__(self, title: str = "", parent=None) -> None:
         super().__init__(parent)

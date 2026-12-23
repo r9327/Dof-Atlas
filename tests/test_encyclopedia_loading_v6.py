@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from app.modules.encyclopedia.providers import dofus_item_provider
 from app.modules.encyclopedia.providers.dofus_item_provider import DofusItemProvider
 from app.modules.encyclopedia.providers.indexed_guide_provider import IndexedGuideProvider
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
@@ -16,7 +17,7 @@ def test_dofus_item_none_does_not_materialize_catalog(tmp_path: Path) -> None:
     assert provider._loaded is False
 
 
-def test_dofus_items_use_one_lazy_items_payload_for_catalog_and_effects(tmp_path: Path) -> None:
+def test_dofus_items_use_one_lazy_items_payload_for_catalog_and_effects(tmp_path: Path, monkeypatch) -> None:
     def write_payload(relative_path: str, refs: list[dict]) -> None:
         path = tmp_path / relative_path
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -68,15 +69,17 @@ def test_dofus_items_use_one_lazy_items_payload_for_catalog_and_effects(tmp_path
     write_payload("effects.json", [{"rid": 10, "data": {"id": 10, "descriptionId": 300}}])
 
     provider = DofusItemProvider(data_dir=tmp_path)
-    original_read_json = provider._read_json
+    # items.json is streamed one RefIds row at a time (never parsed whole), so
+    # count source passes on the streaming reader rather than _read_json.
+    original_iter_refs = dofus_item_provider._iter_doduda_refs
     item_reads: list[Path] = []
 
-    def track_read_json(path: Path, default):
-        if path == tmp_path / "items.json":
-            item_reads.append(path)
-        return original_read_json(path, default)
+    def track_iter_refs(path: Path, *args, **kwargs):
+        if Path(path) == tmp_path / "items.json":
+            item_reads.append(Path(path))
+        return original_iter_refs(path, *args, **kwargs)
 
-    provider._read_json = track_read_json
+    monkeypatch.setattr(dofus_item_provider, "_iter_doduda_refs", track_iter_refs)
 
     assert provider._loaded is False
     assert item_reads == []

@@ -6,7 +6,6 @@ Python calls/imports and process/file side effects are observable. Native Qt
 signals, C++ allocations and reference ownership are NOT observable without
 explicit test instrumentation or separate platform profilers.
 """
-import argparse
 import hashlib
 import importlib
 import math

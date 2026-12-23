@@ -11,7 +11,6 @@ from contextlib import ExitStack
 import json
 import math
 import os
-import statistics
 import sys
 import threading
 import time
@@ -38,7 +37,9 @@ from app.modules.encyclopedia.views.guide_library_sources import (
 from tools.benchmark_phase8_preload import (
     app_main, git_head, open_encyclopedia, preload_terminal, pump, wait_until,
 )
-from tools.benchmark_phase8_memory import PeakTreeSampler, memory_snapshot
+from tools.benchmark_phase8_memory import (
+    PeakTreeSampler, _consolidate_memory_peaks, memory_snapshot,
+)
 from tools.benchmark_phase8_preload import memory_mb
 from tools.atlas_perf_attribution import (
     SpanAttributor, QtStallStackSampler, TargetedProfile, StartupCpuProfiler, process_io,
@@ -54,6 +55,41 @@ def percentile(values: list[float], percent: float) -> float | None:
         raise ValueError("percent must be between 0 and 100")
     ordered = sorted(values)
     return round(ordered[max(0, math.ceil(percent / 100 * len(ordered)) - 1)], 2)
+
+
+def _logical_io_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize existing parent logical I/O counters, never physical disk bytes."""
+    result: dict[str, Any] = {
+        "scope": "SUCCESSFUL_UNPROFILED_PLAYABLE",
+        "unit": "bytes",
+    }
+    for phase, field in (("open", "open_io"), ("return_home", "home_io")):
+        counters: dict[str, Any] = {}
+        for counter in ("read_bytes", "write_bytes"):
+            observed = [
+                values[counter] for row in rows
+                if isinstance(values := row.get(field), dict)
+                and type(values.get(counter)) is int and values[counter] >= 0
+            ]
+            count = len(observed)
+            planned = len(rows)
+            status = (
+                "NOT_RUN" if not planned else
+                "UNAVAILABLE" if not count else
+                "INCOMPLETE" if count < planned else "OBSERVED"
+            )
+            counters[counter] = {
+                "status": status,
+                "sample_count": count,
+                "planned_samples": planned,
+                "observed_total_bytes": sum(observed) if observed else None,
+                "p50_bytes": percentile(observed, 50),
+                "p95_bytes": percentile(observed, 95),
+                "p99_bytes": percentile(observed, 99),
+                "max_bytes": max(observed) if observed else None,
+            }
+        result[phase] = counters
+    return result
 
 
 def summarize_samples(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -77,6 +113,7 @@ def summarize_samples(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "open_p50_ms": percentile(times, 50),
         "open_p95_ms": percentile(times, 95),
         "open_p99_ms": percentile(times, 99),
+        "parent_logical_io": _logical_io_summary(clean),
         "slowest_guides": [
             {"guide_id": row["guide_id"], "cycle": row["cycle"], "open_ms": row["open_ms"]}
             for row in sorted(clean, key=lambda row: row["open_ms"], reverse=True)[:10]
@@ -311,6 +348,23 @@ def guide_checkpoint_targets(guide: Any, view: Any, count: int) -> list[tuple[st
             for index in indices]
 
 
+def _memory_peak_evidence(
+    tree: PeakTreeSampler, stages: list[dict[str, Any]],
+) -> dict[str, Any]:
+    peaks = _consolidate_memory_peaks(
+        stages,
+        sampled_process_mb=tree.peak_process_rss_mb,
+        sampled_process_evidence=tree.peak_process_sample,
+        sampled_tree_mb=tree.peak_tree_rss_mb,
+        sampled_tree_evidence=tree.peak_tree_sample,
+    )
+    return {
+        "peak_process_tree_mb": peaks["peak_tree_rss_mb"],
+        "peak_atlas_process_mb": peaks["peak_process_rss_mb"],
+        "memory_peaks": peaks,
+    }
+
+
 def run(*, cycles: int, output: Path, timeout: float,
         diagnose_slow_ms: float = 1000.0,
         diagnose_guides: frozenset[str] = frozenset(),
@@ -333,6 +387,20 @@ def run(*, cycles: int, output: Path, timeout: float,
     slow_guides: set[str] = set()
     cpu = CpuRssSampler()
     tree = PeakTreeSampler()
+    memory_stages: list[dict[str, Any]] = []
+
+    def capture_memory(label: str) -> dict[str, Any]:
+        sample = memory_snapshot(label)
+        # Keep scalar observations, not the full process/Qt inventories, for
+        # consolidation at the end of the existing benchmark.
+        memory_stages.append({
+            key: sample.get(key) for key in (
+                "label", "process_rss_mb", "process_peak_rss_mb",
+                "tree_rss_mb", "child_rss_mb", "warmup_rss_mb", "child_count",
+            )
+        })
+        return sample
+
     rows: list[dict[str, Any]] = []
     payload: dict[str, Any] = {
         "schema_version": 1, "git_head": git_head(), "status": "RUNNING",
@@ -341,7 +409,7 @@ def run(*, cycles: int, output: Path, timeout: float,
         "measurement_limits": [
             "Qt offscreen timer delays are not actual display FPS or Windows native message-pump stalls",
             "CPU percentage is process consumption relative to one logical core, not machine-wide use",
-            "Process-tree peak excludes external launcher siblings unless they are descendants",
+            "Process-tree RSS includes descendants and any explicitly tracked launcher warmup; DOFUS is not included",
             "Guide opens measure selection and Qt-ready state, not display scan-out",
             "Ganymede metadata-only entries are not executable Atlas guide routes",
             "Pending Guide previews are measured separately; their routes are NOT_RUN and not certified",
@@ -425,7 +493,7 @@ def run(*, cycles: int, output: Path, timeout: float,
             "select_guide", "_select_guide_standard", "_show_guide_overview_standard",
             "_render_continuous_source_guide", "_render_header", "_render_breadcrumb",
             "_populate_guide_left", "_populate_series_quests",
-            "_populate_guide_navigation", "_populate_guide_info",
+            "_populate_guide_info",
             "ensure_guide_ultime_view",
         )))
         hooks.enter_context(attributor.instrument(ManualRouteGuidesView, (
@@ -458,9 +526,12 @@ def run(*, cycles: int, output: Path, timeout: float,
                 }
                 rows.append(row)
                 try:
-                    before = memory_snapshot("deep_before")
+                    tree.set_phase(phase + ":before")
+                    before = capture_memory(phase + ":before")
                     row["rss_before_mb"] = before["process_rss_mb"]
+                    row["tree_before_mb"] = before["tree_rss_mb"]
                     cpu.set_phase(phase + ":open")
+                    tree.set_phase(phase + ":open")
                     open_cpu = time.process_time()
                     began = time.perf_counter()
                     before_io = process_io()
@@ -509,6 +580,7 @@ def run(*, cycles: int, output: Path, timeout: float,
                         for label, change in targets[:checkpoints]:
                             subphase = phase + ":checkpoint:" + label
                             cpu.set_phase(subphase)
+                            tree.set_phase(subphase)
                             watchdog.begin(subphase)
                             lag.start()
                             point_started = time.perf_counter()
@@ -516,7 +588,7 @@ def run(*, cycles: int, output: Path, timeout: float,
                                 with attributor.active(subphase):
                                     change()
                                     pump(app, 0.04)
-                                detail = memory_snapshot("deep_checkpoint")
+                                detail = capture_memory(subphase)
                                 row["checkpoints"].append({
                                     "label": label, "status": "PASS",
                                     "elapsed_ms": round((time.perf_counter() - point_started) * 1000, 2),
@@ -536,10 +608,12 @@ def run(*, cycles: int, output: Path, timeout: float,
                                 row["checkpoints"][-1]["stall_stacks"] = watchdog.get(subphase)
                                 watchdog.end()
                     cpu.set_phase(phase + ":checkpoint")
-                    detail = memory_snapshot("deep_detail")
+                    tree.set_phase(phase + ":detail")
+                    detail = capture_memory(phase + ":detail")
                     row["rss_detail_mb"] = detail["process_rss_mb"]
                     row["tree_detail_mb"] = detail["tree_rss_mb"]
                     cpu.set_phase(phase + ":home")
+                    tree.set_phase(phase + ":home")
                     watchdog.begin(phase + ":home")
                     lag.start()
                     began = time.perf_counter()
@@ -556,7 +630,8 @@ def run(*, cycles: int, output: Path, timeout: float,
                         row["home_io"] = io_delta(home_io_before, process_io())
                     row["home_method_hotspots"] = attributor.top(phase + ":home")
                     cpu.set_phase(phase + ":home-checkpoint")
-                    home = memory_snapshot("deep_home")
+                    tree.set_phase(phase + ":home-checkpoint")
+                    home = capture_memory(phase + ":home-checkpoint")
                     row["rss_home_mb"] = home["process_rss_mb"]
                     row["tree_home_mb"] = home["tree_rss_mb"]
                     # Re-enter the same real UI in the next sample; don't mock rendering.
@@ -585,6 +660,7 @@ def run(*, cycles: int, output: Path, timeout: float,
                         row["recovery_error"] = str(recovery_exc)
                 finally:
                     cpu.set_phase("between_guides")
+                    tree.set_phase("between_guides")
                     if cycle == 1 and (row.get("status") != "PASS" or
                             float(row.get("open_ms") or 0) >= diagnose_slow_ms):
                         slow_guides.add(guide_id)
@@ -599,8 +675,7 @@ def run(*, cycles: int, output: Path, timeout: float,
         lag.timer.stop()
         cpu.close()
         tree.stop()
-        payload["peak_process_tree_mb"] = round(tree.peak_tree_rss_mb, 2)
-        payload["peak_atlas_process_mb"] = round(tree.peak_process_rss_mb, 2)
+        payload.update(_memory_peak_evidence(tree, memory_stages))
         payload["summary"] = summarize_samples(rows)
         payload["coverage_complete"] = (
             len(rows) == payload.get("atlas_catalogue_count", -1) * cycles

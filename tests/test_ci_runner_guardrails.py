@@ -38,7 +38,6 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
 
         for label, source in (("app-ci.yml", app), ("phase-certification.yml", public_pr)):
             self.assertIn("runs-on: windows-latest", source, label)
-            self.assertNotIn("runs-on: [self-hosted, Windows, X64]", source, label)
             self.assertNotIn(FEATURE_BRANCH, source, label)
 
         self.assertIn("workflow_call:", app)
@@ -46,17 +45,6 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
         self.assertNotIn("pull_request:", app)
         self.assertIn("pull_request:", public_pr)
         self.assertNotIn("pull_request_target:", public_pr)
-
-    def test_internal_self_hosted_workflows_are_manual_only(self) -> None:
-        owner_main_guard = "github.actor == github.repository_owner && github.ref == 'refs/heads/main'"
-        for name in ("guide-ultime-v5-ui.yml", "deep-validation.yml"):
-            source = self._workflow(name)
-            self.assertIn("workflow_dispatch:", source, name)
-            self.assertIn("runs-on: [self-hosted, Windows, X64]", source, name)
-            self.assertIn(owner_main_guard, source, name)
-            self.assertNotIn("pull_request:", source, name)
-            self.assertNotIn("push:", source, name)
-            self.assertNotIn("schedule:", source, name)
 
     def test_ruleset_template_uses_real_blocking_job_names(self) -> None:
         payload = json.loads(
@@ -75,18 +63,6 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
             for item in rules["required_status_checks"]["parameters"]["required_status_checks"]
         }
         self.assertIn("Public PR / Safe Validation", contexts)
-
-    def test_deep_workflow_is_manual_seeded_and_full_strength(self) -> None:
-        source = self._workflow("deep-validation.yml")
-        self.assertIn("workflow_dispatch:", source)
-        self.assertNotIn("schedule:", source)
-        self.assertIn("runs-on: [self-hosted, Windows, X64]", source)
-        self.assertIn("tools.atlas_integrity deep", source)
-        self.assertIn("--base-ref HEAD^", source)
-        self.assertIn("pip install --require-hashes --no-deps -r requirements-pyside.txt", source)
-        self.assertIn("git lfs pull --include=", source)
-        self.assertIn("doduda.exe", source)
-        self.assertIn("QuestCatalog.load()", source)
 
     def test_public_pinned_benchmarks_do_not_require_unused_lfs_inputs(self) -> None:
         for name in (
@@ -123,17 +99,10 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
         self.assertIn("python --version", app)
         self.assertNotIn("& py -3.13 --version", app)
 
-        for name in ("guide-ultime-v5-ui.yml", "deep-validation.yml"):
-            source = self._workflow(name)
-            self.assertIn("& py -3.13 --version", source, name)
-            self.assertNotIn("actions/setup-python", source, name)
-
     def test_canonical_lock_ci_keeps_full_git_history(self) -> None:
         for name in (
             "app-ci.yml",
             "phase-certification.yml",
-            "guide-ultime-v5-ui.yml",
-            "deep-validation.yml",
         ):
             source = self._workflow(name)
             self.assertIn("fetch-depth: 0", source, name)
@@ -321,35 +290,12 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
             "phase-certification.yml",
             "doctor-runtime-perf.yml",
             "graphify-map.yml",
-            "guide-ultime-v5-ui.yml",
         ):
             source = self._workflow(name)
             self.assertIn("retention-days: 4", source, name)
 
         certification = self._workflow("phase-certification.yml")
         self.assertIn("retention-days: 30", certification)
-        deep = self._workflow("deep-validation.yml")
-        self.assertIn("retention-days: 30", deep)
-
-    def test_detailed_guide_ci_materializes_only_its_visual_fixture(self) -> None:
-        source = self._workflow("guide-ultime-v5-ui.yml")
-        self.assertIn("lfs: false", source)
-        self.assertNotIn("lfs: true", source)
-        self.assertIn(
-            'git lfs pull --include="data/encyclopedia/images/quests/1653/**"',
-            source,
-        )
-        self.assertIn("unmaterialized LFS pointer", source)
-
-    def test_detailed_guide_ci_is_manual_only_and_delegates_to_local_runner(self) -> None:
-        source = self._workflow("guide-ultime-v5-ui.yml")
-        self.assertIn("workflow_dispatch:", source)
-        self.assertNotIn("pull_request:", source)
-        self.assertNotIn("push:", source)
-        self.assertIn(GUIDE_RUNNER, source)
-        self.assertNotIn("tests.test_guide_ultime_ocre_registry_runtime", source)
-        self.assertNotIn("tools.audit_guide_ultime_canonical_lock", source)
-        self.assertNotIn("tools.validate_guide_ultime_manual_bundle", source)
 
     def test_canonical_dependency_audit_uses_module_invocation_without_path_hack(self) -> None:
         relative = Path(*CANONICAL_DEPENDENCY_MODULE.split(".")).with_suffix(".py")
@@ -360,10 +306,8 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
 
         app_source = self._workflow("app-ci.yml")
         local_source = self._local_runner()
-        guide_source = self._workflow("guide-ultime-v5-ui.yml")
         self.assertIn(GUIDE_RUNNER, app_source)
         self.assertIn('"-m", "tools.audit_guide_ultime_canonical_dependencies"', local_source)
-        self.assertIn(GUIDE_RUNNER, guide_source)
 
     def test_route_hook_checks_reference_existing_modules(self) -> None:
         audit_name = "audit_guide_ultime_manual_route_hooks.py"
@@ -375,13 +319,11 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
         self.assertTrue((ROOT / "tests" / "test_guide_ultime_manual_route_hooks.py").is_file())
 
         app_source = self._workflow("app-ci.yml")
-        guide_source = self._workflow("guide-ultime-v5-ui.yml")
         local_source = self._local_runner()
 
         self.assertIn(GUIDE_RUNNER, app_source)
         self.assertIn("tools.audit_guide_ultime_manual_route_hooks", local_source)
         self.assertIn(test_module, local_source)
-        self.assertIn(GUIDE_RUNNER, guide_source)
         for label, source in (
             ("app-ci.yml", app_source),
             ("run_guide_ultime_ci.ps1", local_source),
@@ -443,10 +385,9 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
             local_source,
         )
 
-    def test_manual_workflow_and_local_runner_share_one_guide_entrypoint(self) -> None:
-        guide_source = self._workflow("guide-ultime-v5-ui.yml")
+    def test_app_ci_and_local_runner_share_one_guide_entrypoint(self) -> None:
         local_source = self._local_runner()
-        self.assertIn(GUIDE_RUNNER, guide_source)
+        self.assertIn(GUIDE_RUNNER, self._workflow("app-ci.yml"))
         self.assertGreaterEqual(len(self._test_modules(local_source)), 20)
         self.assertIn("tools.audit_guide_ultime_canonical_lock", local_source)
         self.assertIn("tools.audit_guide_ultime_canonical_dependencies", local_source)
@@ -462,17 +403,13 @@ class CiRunnerGuardrailsTests(unittest.TestCase):
     def test_runtime_audit_rejects_unsupported_canonical_fields(self) -> None:
         app_source = self._workflow("app-ci.yml")
         local_source = self._local_runner()
-        guide_source = self._workflow("guide-ultime-v5-ui.yml")
         self.assertIn(GUIDE_RUNNER, app_source)
         self.assertIn("audit_guide_ultime_manual_runtime", local_source)
         self.assertIn("--strict-fields", local_source)
-        self.assertIn(GUIDE_RUNNER, guide_source)
 
     def test_every_explicit_ci_reference_exists(self) -> None:
         sources = {
             "app-ci.yml": self._workflow("app-ci.yml"),
-            "guide-ultime-v5-ui.yml": self._workflow("guide-ultime-v5-ui.yml"),
-            "deep-validation.yml": self._workflow("deep-validation.yml"),
             "run_guide_ultime_ci.ps1": self._local_runner(),
         }
         for label, source in sources.items():

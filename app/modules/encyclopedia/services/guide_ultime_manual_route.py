@@ -290,6 +290,145 @@ def _expand_route_hooks(
     return result
 
 
+# One structural operation: kind, authored entry, resolved stage, import reference.
+_StructuralOp = tuple[str, dict[str, Any], dict[str, Any], str | None]
+
+
+def _patch_stages(source: dict[str, Any], stages: list[dict[str, Any]], path: Path) -> None:
+    by_id = {str(row.get("id") or ""): index for index, row in enumerate(stages)}
+
+    for stage_id, patch in (source.get("stage_patches") or {}).items():
+        if not isinstance(patch, dict):
+            raise ValueError(f"Patch invalide pour {stage_id!r} dans {path.name}")
+        if stage_id not in by_id:
+            raise KeyError(f"Étape patchée absente: {stage_id!r} dans {path.name}")
+        stages[by_id[stage_id]] = _apply_stage_patch(stages[by_id[stage_id]], patch)
+
+
+def _remove_stages(
+    source: dict[str, Any], stages: list[dict[str, Any]], path: Path,
+) -> list[dict[str, Any]]:
+    removals = source.get("stage_removals", []) or []
+    if not isinstance(removals, list) or not all(isinstance(value, str) and value.strip() for value in removals):
+        raise ValueError(f"stage_removals invalide dans {path.name}")
+    removal_ids = [value.strip() for value in removals]
+    if len(removal_ids) != len(set(removal_ids)):
+        raise ValueError(f"stage_removals contient des doublons dans {path.name}: {removal_ids}")
+    if removal_ids:
+        current_ids = {str(row.get("id") or "").strip() for row in stages}
+        unknown = sorted(set(removal_ids) - current_ids)
+        if unknown:
+            raise KeyError(f"Étapes à retirer absentes dans {path.name}: {unknown}")
+        removal_set = set(removal_ids)
+        stages = [row for row in stages if str(row.get("id") or "").strip() not in removal_set]
+    return stages
+
+
+def _structural_operations(
+    source: dict[str, Any],
+    path: Path,
+    *,
+    _seen: set[Path],
+    _memo: dict[tuple[Path, bool], dict[str, Any]] | None,
+) -> list[_StructuralOp]:
+    imports = source.get("stage_imports", []) or []
+    if not isinstance(imports, list):
+        raise ValueError(f"stage_imports invalide dans {path.name}")
+
+    # Imported stages and local insertions may deliberately anchor to another
+    # operation declared later (cross-chapter causal moves). Resolve all source
+    # rows first, then repeatedly insert every operation whose anchor is already
+    # present. If a complete pass makes no progress, the remaining anchor graph
+    # is invalid/cyclic and resolution fails loudly.
+    structural_ops: list[_StructuralOp] = []
+    for entry in imports:
+        if not isinstance(entry, dict):
+            raise ValueError(f"stage_imports contient une entrée invalide dans {path.name}: {entry!r}")
+        filename = str(entry.get("file") or "").strip()
+        stage_id = str(entry.get("stage_id") or "").strip()
+        if not filename or not stage_id:
+            raise ValueError(f"Import de stage incomplet dans {path.name}: {entry!r}")
+        import_path = (path.parent / filename).resolve()
+        if not import_path.is_file():
+            raise FileNotFoundError(f"Fichier de stage importé absent: {import_path}")
+        imported = load_manual_chapter(import_path, _seen=_seen, _memo=_memo)
+        imported_stage = next(
+            (row for row in imported.get("stages", []) or [] if isinstance(row, dict) and str(row.get("id") or "").strip() == stage_id),
+            None,
+        )
+        if imported_stage is None:
+            raise KeyError(f"Étape importée absente {stage_id!r} dans {filename}")
+        new_stage = dict(imported_stage)
+        new_id = str(entry.get("new_id") or "").strip()
+        if new_id:
+            new_stage["id"] = new_id
+        new_stage = _apply_stage_patch(new_stage, entry)
+        structural_ops.append(("import", entry, new_stage, f"{filename}#{stage_id}"))
+
+    for insertion in source.get("insertions", []) or []:
+        if not isinstance(insertion, dict) or not isinstance(insertion.get("stage"), dict):
+            raise ValueError(f"Insertion invalide dans {path.name}: {insertion!r}")
+        structural_ops.append(("insertion", insertion, dict(insertion["stage"]), None))
+    return structural_ops
+
+
+def _insert_stages(
+    structural_ops: list[_StructuralOp], stages: list[dict[str, Any]], path: Path,
+) -> list[str]:
+    """Insert every operation at its anchor and return the resolved import references."""
+    imported_sources: list[str] = []
+    pending = list(structural_ops)
+    while pending:
+        deferred: list[_StructuralOp] = []
+        progress = False
+        for kind, entry, new_stage, import_ref in pending:
+            try:
+                _insert_anchored_stage(stages, entry, new_stage, source_name=path.name)
+            except KeyError:
+                deferred.append((kind, entry, new_stage, import_ref))
+                continue
+            progress = True
+            if kind == "import" and import_ref:
+                imported_sources.append(import_ref)
+        if not deferred:
+            break
+        if not progress:
+            unresolved = [
+                {
+                    "id": str(stage.get("id") or ""),
+                    "after": str(entry.get("after") or ""),
+                    "before": str(entry.get("before") or ""),
+                }
+                for _kind, entry, stage, _ref in deferred
+            ]
+            raise KeyError(f"Ancres structurelles non résolues dans {path.name}: {unresolved}")
+        pending = deferred
+    return imported_sources
+
+
+def _order_stages(
+    source: dict[str, Any], stages: list[dict[str, Any]], path: Path,
+) -> list[dict[str, Any]]:
+    requested_order = source.get("stage_order")
+    if requested_order is not None:
+        if not isinstance(requested_order, list) or not all(isinstance(value, str) and value.strip() for value in requested_order):
+            raise ValueError(f"stage_order invalide dans {path.name}")
+        requested_ids = [value.strip() for value in requested_order]
+        current_ids = [str(row.get("id") or "").strip() for row in stages]
+        if len(requested_ids) != len(set(requested_ids)):
+            raise ValueError(f"stage_order contient des doublons dans {path.name}: {requested_ids}")
+        missing = sorted(set(current_ids) - set(requested_ids))
+        unknown = sorted(set(requested_ids) - set(current_ids))
+        if len(requested_ids) != len(current_ids) or missing or unknown:
+            raise ValueError(
+                f"stage_order doit contenir exactement toutes les étapes de {path.name}; "
+                f"absentes={missing}, inconnues={unknown}"
+            )
+        rows_by_id = {str(row.get("id") or "").strip(): row for row in stages}
+        stages = [rows_by_id[stage_id] for stage_id in requested_ids]
+    return stages
+
+
 def _load_manual_chapter_uncached(
     path: Path,
     *,
@@ -349,114 +488,11 @@ def _load_manual_chapter_uncached(
             result[key] = value
 
     stages = [row for row in result.get("stages", []) if isinstance(row, dict)]
-    by_id = {str(row.get("id") or ""): index for index, row in enumerate(stages)}
-
-    for stage_id, patch in (source.get("stage_patches") or {}).items():
-        if not isinstance(patch, dict):
-            raise ValueError(f"Patch invalide pour {stage_id!r} dans {path.name}")
-        if stage_id not in by_id:
-            raise KeyError(f"Étape patchée absente: {stage_id!r} dans {path.name}")
-        stages[by_id[stage_id]] = _apply_stage_patch(stages[by_id[stage_id]], patch)
-
-    removals = source.get("stage_removals", []) or []
-    if not isinstance(removals, list) or not all(isinstance(value, str) and value.strip() for value in removals):
-        raise ValueError(f"stage_removals invalide dans {path.name}")
-    removal_ids = [value.strip() for value in removals]
-    if len(removal_ids) != len(set(removal_ids)):
-        raise ValueError(f"stage_removals contient des doublons dans {path.name}: {removal_ids}")
-    if removal_ids:
-        current_ids = {str(row.get("id") or "").strip() for row in stages}
-        unknown = sorted(set(removal_ids) - current_ids)
-        if unknown:
-            raise KeyError(f"Étapes à retirer absentes dans {path.name}: {unknown}")
-        removal_set = set(removal_ids)
-        stages = [row for row in stages if str(row.get("id") or "").strip() not in removal_set]
-
-    imports = source.get("stage_imports", []) or []
-    if not isinstance(imports, list):
-        raise ValueError(f"stage_imports invalide dans {path.name}")
-
-    # Imported stages and local insertions may deliberately anchor to another
-    # operation declared later (cross-chapter causal moves). Resolve all source
-    # rows first, then repeatedly insert every operation whose anchor is already
-    # present. If a complete pass makes no progress, the remaining anchor graph
-    # is invalid/cyclic and resolution fails loudly.
-    structural_ops: list[tuple[str, dict[str, Any], dict[str, Any], str | None]] = []
-    for entry in imports:
-        if not isinstance(entry, dict):
-            raise ValueError(f"stage_imports contient une entrée invalide dans {path.name}: {entry!r}")
-        filename = str(entry.get("file") or "").strip()
-        stage_id = str(entry.get("stage_id") or "").strip()
-        if not filename or not stage_id:
-            raise ValueError(f"Import de stage incomplet dans {path.name}: {entry!r}")
-        import_path = (path.parent / filename).resolve()
-        if not import_path.is_file():
-            raise FileNotFoundError(f"Fichier de stage importé absent: {import_path}")
-        imported = load_manual_chapter(import_path, _seen=seen, _memo=_memo)
-        imported_stage = next(
-            (row for row in imported.get("stages", []) or [] if isinstance(row, dict) and str(row.get("id") or "").strip() == stage_id),
-            None,
-        )
-        if imported_stage is None:
-            raise KeyError(f"Étape importée absente {stage_id!r} dans {filename}")
-        new_stage = dict(imported_stage)
-        new_id = str(entry.get("new_id") or "").strip()
-        if new_id:
-            new_stage["id"] = new_id
-        new_stage = _apply_stage_patch(new_stage, entry)
-        structural_ops.append(("import", entry, new_stage, f"{filename}#{stage_id}"))
-
-    for insertion in source.get("insertions", []) or []:
-        if not isinstance(insertion, dict) or not isinstance(insertion.get("stage"), dict):
-            raise ValueError(f"Insertion invalide dans {path.name}: {insertion!r}")
-        structural_ops.append(("insertion", insertion, dict(insertion["stage"]), None))
-
-    imported_sources: list[str] = []
-    pending = list(structural_ops)
-    while pending:
-        deferred: list[tuple[str, dict[str, Any], dict[str, Any], str | None]] = []
-        progress = False
-        for kind, entry, new_stage, import_ref in pending:
-            try:
-                _insert_anchored_stage(stages, entry, new_stage, source_name=path.name)
-            except KeyError:
-                deferred.append((kind, entry, new_stage, import_ref))
-                continue
-            progress = True
-            if kind == "import" and import_ref:
-                imported_sources.append(import_ref)
-        if not deferred:
-            break
-        if not progress:
-            unresolved = [
-                {
-                    "id": str(stage.get("id") or ""),
-                    "after": str(entry.get("after") or ""),
-                    "before": str(entry.get("before") or ""),
-                }
-                for _kind, entry, stage, _ref in deferred
-            ]
-            raise KeyError(f"Ancres structurelles non résolues dans {path.name}: {unresolved}")
-        pending = deferred
-
-    requested_order = source.get("stage_order")
-    if requested_order is not None:
-        if not isinstance(requested_order, list) or not all(isinstance(value, str) and value.strip() for value in requested_order):
-            raise ValueError(f"stage_order invalide dans {path.name}")
-        requested_ids = [value.strip() for value in requested_order]
-        current_ids = [str(row.get("id") or "").strip() for row in stages]
-        if len(requested_ids) != len(set(requested_ids)):
-            raise ValueError(f"stage_order contient des doublons dans {path.name}: {requested_ids}")
-        missing = sorted(set(current_ids) - set(requested_ids))
-        unknown = sorted(set(requested_ids) - set(current_ids))
-        if len(requested_ids) != len(current_ids) or missing or unknown:
-            raise ValueError(
-                f"stage_order doit contenir exactement toutes les étapes de {path.name}; "
-                f"absentes={missing}, inconnues={unknown}"
-            )
-        rows_by_id = {str(row.get("id") or "").strip(): row for row in stages}
-        stages = [rows_by_id[stage_id] for stage_id in requested_ids]
-
+    _patch_stages(source, stages, path)
+    stages = _remove_stages(source, stages, path)
+    structural_ops = _structural_operations(source, path, _seen=seen, _memo=_memo)
+    imported_sources = _insert_stages(structural_ops, stages, path)
+    stages = _order_stages(source, stages, path)
     result["stages"] = stages
     result["stage_count"] = len(stages)
     resolved_from = list(result.get("_resolved_from", []) or [])
