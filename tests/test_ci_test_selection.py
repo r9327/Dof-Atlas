@@ -15,9 +15,10 @@ from tools.atlas_doctor_lib import ci_orchestrator
 
 from tools.atlas_doctor_lib.ci_proof_reuse import environment
 from tools.atlas_doctor_lib.ci_test_selection import (
-    JOB_ENTRYPOINTS, select_test_modules, unreached_jobs,
+    JOB_ENTRYPOINTS, registry_additions, registry_candidates, select_test_modules, unreached_jobs,
 )
 from tools.atlas_doctor_lib.ci_orchestrator import select_workflows
+from tools.test_audit import registry
 
 ROOT = Path(__file__).resolve().parents[1]
 HEAD = "a" * 40
@@ -67,6 +68,64 @@ class TestSelectionTests(unittest.TestCase):
         chosen = self.select(impact(elsewhere="IMPACTED", hit="IMPACTED"))
         self.assertEqual(chosen["impacted_outside_domains"], sorted(modules("elsewhere")))
         self.assertNotIn("tests.test_elsewhere", chosen["modules"])
+
+
+class RegistrySelectionTests(unittest.TestCase):
+    """The registry adds measured tests of other domains and can never remove one."""
+
+    def candidates(self, files, selected=frozenset(), changed=("app/a.py",), absent=()):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tests").mkdir()
+            for name in files.keys() - set(absent):
+                (root / f"tests/test_{name}.py").touch()
+            rows = {f"tests.test_{name}": {"module": "craft", "seconds": cost, "executes": paths}
+                    for name, (cost, paths) in files.items()}
+            registry.write({"tests": {}, "test_files": rows}, root / "docs/audits/tests/registry")
+            return registry_candidates(root, list(changed), modules(*selected))
+
+    def test_only_unselected_existing_modules_that_ran_a_changed_file(self):
+        found = self.candidates({
+            "ran": (1.5, ["app/a.py", "app/b.py"]), "other": (1.0, ["app/b.py"]),
+            "chosen": (1.0, ["app/a.py"]), "gone": (1.0, ["app/a.py"])},
+            selected=("chosen",), absent=("gone",))
+        self.assertEqual(found, {"status": "READ", "reason": "", "costs": {"tests.test_ran": 1.5}})
+
+    def test_an_absent_or_unreadable_registry_changes_nothing_and_says_so(self):
+        for broken in (None, "{", "[]", '{"kind": "test_registry", "schema_version": 2}',
+                       '{"kind": "test_registry", "schema_version": 1}',
+                       '{"kind": "test_registry", "schema_version": 1, "module": "m", "tests": {},'
+                       ' "test_files": {"tests.test_x": {"executes": ["app/a.py"]}}}'):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                if broken is not None:
+                    path = root / "docs/audits/tests/registry/craft.json"
+                    path.parent.mkdir(parents=True)
+                    path.write_text(broken, encoding="utf-8")
+                found = registry_candidates(root, ["app/a.py"], set())
+                self.assertEqual((found["status"], found["costs"]), ("UNAVAILABLE", {}))
+                self.assertTrue(found["reason"])
+
+    def add(self, costs, report, **options):
+        found = {"status": "READ", "reason": "", "costs": {f"tests.test_{n}": c for n, c in costs.items()}}
+        return registry_additions(found, report, candidate_sha=HEAD, **options)
+
+    def test_only_a_proof_of_the_engine_discards_a_candidate(self):
+        costs = {"hit": 1.0, "far": 1.0, "scan": 1.0, "unknown": 1.0}
+        verdicts = {"hit": "IMPACTED", "far": "NOT_REACHED", "scan": "UNDECIDABLE"}
+        extra = self.add(costs, impact(**verdicts))
+        self.assertEqual(set(extra["added"]), modules("hit", "scan", "unknown"))
+        self.assertEqual(extra["unreached"], ["tests.test_far"])
+        for doubt in (None, impact(status="UNCERTAIN", **verdicts), impact(head="d" * 40, **verdicts)):
+            with self.subTest(doubt=doubt):
+                self.assertEqual(set(self.add(costs, doubt)["added"]), modules(*costs))
+
+    def test_the_cheapest_run_first_and_the_others_are_listed(self):
+        extra = self.add({"big": 50.0, "small": 2.0, "mid": 20.0, "exact": 38.0}, None)
+        self.assertEqual(extra["added"], {"tests.test_small": 2.0, "tests.test_mid": 20.0,
+                                          "tests.test_exact": 38.0})
+        self.assertEqual(extra["over_budget"], {"tests.test_big": 50.0})
+        self.assertEqual(extra["budget_seconds"], 60.0)
 
 
 class JobSelectionTests(unittest.TestCase):
@@ -180,7 +239,7 @@ class JobSelectionTests(unittest.TestCase):
 class DomainRunnerTests(unittest.TestCase):
     """The certificate really runs the selection, on a synthetic tests package."""
 
-    def run_certificate(self, report, proof=None, since=None):
+    def run_certificate(self, report, proof=None, since=None, measured=None, outcome=None):
         ran, self.asked = [], []
 
         def engine(root, *, base_refs):
@@ -190,10 +249,11 @@ class DomainRunnerTests(unittest.TestCase):
         package = types.ModuleType("tests")
         package.__path__ = []
         loaded = {"tests": package}
-        for name in ("floor", "near", "far"):
+        for name in ("floor", "near", "far", "craft"):
             module = types.ModuleType(f"tests.test_{name}")
             case = type("Case", (unittest.TestCase,), {
-                "test_it": lambda self, name=name: ran.append(name)})
+                "test_it": lambda self, name=name: (
+                    ran.append(name), outcome and name == "craft" and outcome(self))})
             case.__module__ = module.__name__
             module.Case = case
             setattr(package, f"test_{name}", module)
@@ -214,6 +274,8 @@ class DomainRunnerTests(unittest.TestCase):
         with patch.dict(sys.modules, loaded), \
                 patch.object(certification, "_git", side_effect=lambda *args: answers[args]), \
                 patch.object(certification, "tests_views", side_effect=engine), \
+                patch.object(certification, "registry_candidates", return_value={
+                    "status": "READ", "reason": "", "costs": measured or {}}), \
                 patch.object(certification, "_module_sources",
                              return_value=["tests.test_near", "tests.test_far"]):
             evidence = certification.execute_domain_tests(
@@ -232,6 +294,35 @@ class DomainRunnerTests(unittest.TestCase):
         ran, evidence = self.run_certificate(impact(status="UNCERTAIN", far="NOT_REACHED"))
         self.assertEqual(sorted(ran), ["far", "floor", "near"])
         self.assertEqual(evidence["selection"]["mode"], "BROAD")
+
+    def test_a_measured_test_of_another_domain_really_runs_and_can_block(self):
+        report = impact(floor="IMPACTED", near="IMPACTED", far="IMPACTED", craft="IMPACTED")
+        measured = {"tests.test_craft": 2.0}
+        ran, evidence = self.run_certificate(report, measured=measured)
+        self.assertEqual(sorted(ran), ["craft", "far", "floor", "near"])
+        self.assertEqual(evidence["test_registry"]["added"], measured)
+        self.assertIn("tests.test_craft", evidence["required_modules"])
+        self.assertEqual(evidence["status"], "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED")
+        with patch("tools.test_audit.stability.review.__defaults__", (lambda _test: False,)):
+            _ran, evidence = self.run_certificate(
+                report, measured=measured, outcome=lambda case: case.fail("broken"))
+        self.assertEqual(evidence["status"], "BLOCKED")
+
+    def test_a_skip_is_tolerated_only_from_the_registry_and_never_counted_as_passed(self):
+        def skip(case):
+            case.skipTest("Windows only")
+
+        report = impact(floor="IMPACTED", near="IMPACTED", far="IMPACTED", craft="IMPACTED")
+        _ran, evidence = self.run_certificate(report, measured={"tests.test_craft": 2.0}, outcome=skip)
+        self.assertEqual(evidence["skipped_registry_tests"], ["tests.test_craft.Case.test_it"])
+        self.assertNotIn("tests.test_craft.Case.test_it", evidence["successful_test_ids"])
+        self.assertEqual(evidence["status"], "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED")
+
+    def test_a_candidate_proven_out_of_reach_is_not_run(self):
+        report = impact(floor="IMPACTED", near="IMPACTED", far="IMPACTED", craft="NOT_REACHED")
+        ran, evidence = self.run_certificate(report, measured={"tests.test_craft": 2.0})
+        self.assertNotIn("craft", ran)
+        self.assertEqual(evidence["test_registry"]["unreached"], ["tests.test_craft"])
 
     def proof(self, **changes):
         origin = {"proven_sha": "c" * 40, "run_id": 7, "proven_at": "2026-12-22T10:00:00Z"}

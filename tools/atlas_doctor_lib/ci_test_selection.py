@@ -3,7 +3,8 @@
 A PR declares domains; each domain has a broad list of test modules. Doctor's
 impact engine then removes only the modules it proves unable to reach the
 change. The mandatory floor (critical groups of the base policy, CI registry,
-changed tests) is never reduced, and any doubt keeps the broad list.
+changed tests) is never reduced, and any doubt keeps the broad list. The test
+registry (#589) then adds tests of other domains measured running a changed file.
 """
 from __future__ import annotations
 
@@ -11,7 +12,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from tools.test_audit import registry
+
 from .impact_tests import IMPACTED, NOT_REACHED
+
+REGISTRY_SECONDS = 60.0  # Measured cost the registry may add to one PR.
 
 # Code each specialist job runs against the product. A job leaves the plan only
 # when none of it can reach the change; tests keep this in step with the YAML.
@@ -114,6 +119,39 @@ def select_test_modules(*, mandatory: set[str], domain: set[str],
         "impacted_outside_domains": sorted(impacted - mandatory - domain),
         "reasons": ["Domain tests proven unable to reach the change are left out"],
     }
+
+
+def registry_candidates(root: Path, changed_paths: list[str], selected: set[str]) -> dict[str, Any]:
+    """Unselected test modules measured running a changed file, with their cost.
+
+    The registry can only add: absent or unreadable, it changes nothing and says so.
+    """
+    try:
+        loaded = registry.load(root / "docs" / "audits" / "tests" / "registry")
+        if not loaded["test_files"]:
+            raise ValueError("empty or absent")
+        costs = {name: float(cost) for name, cost in registry.tests_executing(loaded, changed_paths).items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return {"status": "UNAVAILABLE", "reason": f"{type(error).__name__}: {error}"[:300], "costs": {}}
+    return {"status": "READ", "reason": "", "costs": {
+        name: cost for name, cost in costs.items() if name not in selected
+        and (root / (name.replace(".", "/") + ".py")).is_file()}}
+
+
+def registry_additions(candidates: Mapping[str, Any], impact: Mapping[str, Any] | None, *,
+                       candidate_sha: str, budget: float = REGISTRY_SECONDS) -> dict[str, Any]:
+    """Cheapest candidates first within the budget; the others stay listed."""
+    impact = impact or {}
+    verdicts = {} if _doubt(impact, candidate_sha) else impact["tests"]
+    unreached = {name for name in candidates["costs"]
+                 if verdicts.get(name, {}).get("verdict") == NOT_REACHED}
+    added: dict[str, float] = {}
+    over_budget: dict[str, float] = {}
+    for name, cost in sorted(candidates["costs"].items(), key=lambda row: (row[1], row[0])):
+        if name not in unreached:
+            (added if sum(added.values()) + cost <= budget else over_budget)[name] = cost
+    return {"status": candidates["status"], "reason": candidates["reason"], "budget_seconds": budget,
+            "added": added, "over_budget": over_budget, "unreached": sorted(unreached)}
 
 
 def unreached_jobs(impact: Mapping[str, Any] | None, *, candidate_sha: str) -> frozenset[str]:

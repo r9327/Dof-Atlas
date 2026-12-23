@@ -19,7 +19,7 @@ from typing import Any, Iterable, Mapping
 from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
 from tools.atlas_doctor_lib.ci_test_selection import (
     changed_test_paths as _changed_domain_test_paths, domain_test_modules as _module_sources,
-    select_test_modules,
+    registry_additions, registry_candidates, select_test_modules,
 )
 from tools.atlas_doctor_lib.impact_tests import tests_views
 
@@ -1216,12 +1216,19 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     refs = [base_sha]
     if proof and proof.get("status") == "FOUND" and not proof.get("identical_tree"):
         refs.append(proof["proven_sha"])
-    views = tests_views(root, base_refs=refs) if domain_names - module_names else []
+    candidates = registry_candidates(root, plan["changed_paths"], module_names | domain_names)
+    views = (tests_views(root, base_refs=refs)
+             if domain_names - module_names or candidates["costs"] else [])
     impact = views[0] if views else None
     selection = select_test_modules(mandatory=module_names, domain=domain_names,
                                     impact=impact, candidate_sha=head)
     print(f"Test selection: {selection['mode']}, {len(selection['modules'])} modules,",
           f"{len(selection['left_out'])} left out:", "; ".join(selection["reasons"]), flush=True)
+    extra = registry_additions(candidates, impact, candidate_sha=head)
+    selection["modules"] = sorted({*selection["modules"], *extra["added"]})
+    print(f"Test registry: {extra['status']} {extra['reason']}, {len(extra['added'])} modules added,",
+          f"{len(extra['over_budget'])} over the {extra['budget_seconds']:.0f} s budget:",
+          ", ".join(extra["over_budget"]) or "none", flush=True)
     reuse = reusable_modules(proof, wanted=selection["modules"], always=critical,
                              since=views[1] if len(views) > 1 else None, candidate_sha=head)
     print(f"Proof reuse: {len(reuse['modules'])} modules from {reuse['proven_sha']}:",
@@ -1243,10 +1250,14 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     # A rerun only diagnoses. Any failure outside the quarantine still blocks.
     unstable = stability.review(stability.unsuccessful(result), known)
     tolerated = set() if unstable["blocking"] else set(unstable["tests"])
-    passed = [name for name, status in result.completed if status == "ok"]
+    completed = result.completed
+    passed = [name for name, status in completed if status == "ok"]
+    # The FULL skips a few tests; the registry may bring one. Never counted as passed.
+    skipped = {name for name, status in completed
+               if status == "skip" and name.rsplit(".", 2)[0] in extra["added"]}
     complete = (not unstable["blocking"] and result.testsRun == len(expected)
                 and len(set(passed)) == len(passed) and tolerated.isdisjoint(passed)
-                and tolerated.union(passed) == set(expected))
+                and tolerated.union(passed, skipped) == set(expected))
     return {
         "schema_version": 1, "kind": "atlas_domain_tests_exact_sha",
         "candidate_sha": head, "base_sha": base_sha,
@@ -1255,6 +1266,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
         ).hexdigest(),
         "domains": domains, "required_modules": mandatory,
         "selection": {key: value for key, value in selection.items() if key != "modules"},
+        "test_registry": extra, "skipped_registry_tests": sorted(skipped),
         # Green on an earlier commit of this PR; not executed on this SHA.
         "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
         "environment": environment(),
