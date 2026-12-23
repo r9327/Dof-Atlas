@@ -46,6 +46,8 @@ class NormalizeTextCanonicalBoundaryTests(unittest.TestCase):
             "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
             "app/modules/encyclopedia/providers/guide_summary_rows.py",
             "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",
+            "app/modules/encyclopedia/services/guide_ultime_manual_lines.py",
+            "app/modules/encyclopedia/services/guide_ultime_manual_preparation.py",
             "app/modules/encyclopedia/services/guide_ultime_player_policy.py",
         )
         for relative in view_paths:

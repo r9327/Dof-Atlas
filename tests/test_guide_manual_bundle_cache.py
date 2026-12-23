@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from app.modules.encyclopedia.services import guide_ultime_manual_runtime_cache as manual_cache
 from app.modules.encyclopedia.services import guide_ultime_manual_runtime_core as manual_runtime
 from app.modules.encyclopedia.services.guide_ultime_manual_runtime_service import (
     GuideUltimeManualRuntimeService,
@@ -85,11 +86,11 @@ class GuideManualBundleCacheTests(unittest.TestCase):
         catalog = Catalog()
         provider = Provider(catalog)
         service = SimpleNamespace(quest_provider=provider)
-        signature = manual_runtime._manual_bundle_catalog_signature(service)
+        signature = manual_cache._manual_bundle_catalog_signature(service)
         self.assertEqual(signature[0], "catalog")
         self.assertIs(signature[1](), catalog)
         self.assertEqual(
-            manual_runtime._manual_bundle_catalog_signature(service), signature
+            manual_cache._manual_bundle_catalog_signature(service), signature
         )
 
         # Store the actual signature as a global cache key, then release its
@@ -134,10 +135,10 @@ class GuideManualBundleCacheTests(unittest.TestCase):
             stored = json.loads(sidecar.read_text(encoding="utf-8"))
             self.assertEqual(
                 stored["cards"],
-                manual_runtime._manual_runtime_json_encode(service.cards),
+                manual_cache._manual_runtime_json_encode(service.cards),
             )
             self.assertEqual(
-                manual_runtime._manual_runtime_json_decode(stored["cards"])[0][
+                manual_cache._manual_runtime_json_decode(stored["cards"])[0][
                     "_manual_stage_payload"
                 ],
                 encoded_sheet,

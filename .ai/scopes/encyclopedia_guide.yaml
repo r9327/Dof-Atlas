@@ -30,6 +30,8 @@ working_set:
   - tests/test_guide_ultime_route_sheet_ui.py
   - tests/test_guide_ultime_walkthrough.py
   - tests/test_guide_participant_service.py
+  - tests/test_rebuildable_cache_schema_recovery.py
+  - tests/test_guide_manual_bundle_cache.py
   - app/services/guide_participant_service.py
   - app/modules/encyclopedia/views/guides_view.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
@@ -40,6 +42,10 @@ working_set:
   - app/modules/encyclopedia/views/guide_ultime_universal_view.py
   - app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_lines.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_preparation.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_runtime_cache.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_stage_fields.py
   - tests/test_guide_manual_route_cache.py
   - tests/test_guide_manual_contract_row_cache.py
   - tests/test_lanyel_shared_manual_ui.py
