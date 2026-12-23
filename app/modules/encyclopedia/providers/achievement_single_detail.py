@@ -1,6 +1,6 @@
-"""Build one rich Success in the disposable detail worker (Atlas V4-23).
+"""Build one rich Success without converting the catalogue (Atlas V4-23).
 
-The worker used to rebuild the whole Success catalogue to print one detail.
+Used by the disposable detail worker and, in the packaged app, in process.
 ``AchievementProvider._load`` stays the only converter: it simply receives the
 rows of the requested Success and of the Successes it references. Any doubt
 returns ``None`` and the caller keeps the complete catalogue load.
@@ -149,7 +149,7 @@ def load_single_detail(
 ) -> Achievement | None:
     """Return the same detail as a complete load, or ``None`` to request one.
 
-    Only for the disposable worker: ``provider`` then holds a partial catalogue.
+    ``provider`` must be a throwaway one: it then holds a partial catalogue.
     """
     # Offsets already prepared by the Quest/Guide warmup.
     cache_root = ROOT_DIR / ".cache" / "dofus_atlas" / "quest_details_v1" / "source_offsets"
@@ -171,4 +171,20 @@ def load_single_detail(
             selected_sources.close()
 
 
-__all__ = ["load_single_detail"]
+def load_rich_detail(
+    provider_class: type[MemoryBoundAchievementProvider], data_dir: Path, achievement_id: int,
+) -> Achievement | None:
+    """One rich Success from throwaway providers: targeted, else complete."""
+    detail = load_single_detail(provider_class(data_dir=data_dir), achievement_id)
+    if detail is None:
+        # Indexed one-pass loader, like the compact-cache builder; the detail
+        # still comes from the canonical source-backed renderer.
+        provider = provider_class(data_dir=data_dir)
+        provider._load_disposable_worker_fast()
+        provider._loaded = True
+        provider.prepare_detail_sources()
+        detail = provider._get_detail_in_process(achievement_id)
+    return detail
+
+
+__all__ = ["load_rich_detail", "load_single_detail"]

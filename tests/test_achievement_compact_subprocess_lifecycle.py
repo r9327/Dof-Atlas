@@ -1865,7 +1865,7 @@ class AchievementDetailWorkerFastPathTests(unittest.TestCase):
         provider._get_detail_in_process.return_value = detail
         output = io.StringIO()
         with (
-            patch("app.modules.encyclopedia.providers.memory_bound_achievement_provider.load_single_detail", return_value=None),
+            patch("app.modules.encyclopedia.providers.achievement_single_detail.load_single_detail", return_value=None),
             patch(
                 "app.modules.encyclopedia.providers.memory_bound_achievement_provider.MemoryBoundAchievementProvider",
                 return_value=provider,
@@ -1892,7 +1892,7 @@ class AchievementDetailWorkerFastPathTests(unittest.TestCase):
         provider._get_detail_in_process.return_value = None
         output = io.StringIO()
         with (
-            patch("app.modules.encyclopedia.providers.memory_bound_achievement_provider.load_single_detail", return_value=None),
+            patch("app.modules.encyclopedia.providers.achievement_single_detail.load_single_detail", return_value=None),
             patch(
                 "app.modules.encyclopedia.providers.memory_bound_achievement_provider.MemoryBoundAchievementProvider",
                 return_value=provider,
