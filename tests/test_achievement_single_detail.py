@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.modules.encyclopedia.achievement_catalog_policy import RETAINED_TOP_CATEGORY_IDS
+from app.modules.encyclopedia.models.achievement import Achievement
 from app.modules.encyclopedia.providers import achievement_single_detail as single
 from app.modules.encyclopedia.providers import memory_bound_achievement_provider as mod
 
@@ -85,22 +86,29 @@ class SingleDetailTests(unittest.TestCase):
     def _provider(self) -> mod.MemoryBoundAchievementProvider:
         return mod.MemoryBoundAchievementProvider(data_dir=self.data)
 
-    def _complete(self, achievement_id: int):
+    def _targeted(self, achievement_id: int) -> Achievement:
+        detail = single.load_single_detail(self._provider(), achievement_id)
+        assert detail is not None
+        return detail
+
+    def _complete(self, achievement_id: int) -> Achievement:
         provider = self._provider()
         provider._load_disposable_worker_fast()
         provider._loaded = True
         provider.prepare_detail_sources()
-        return provider._get_detail_in_process(achievement_id)
+        detail = provider._get_detail_in_process(achievement_id)
+        assert detail is not None
+        return detail
 
     def test_targeted_detail_equals_the_complete_catalogue_detail(self) -> None:
         for achievement_id in (10, 11, 12, 13):
             with self.subTest(achievement_id=achievement_id):
-                targeted = single.load_single_detail(self._provider(), achievement_id)
-                self.assertIsNotNone(targeted)
-                self.assertEqual(asdict(targeted), asdict(self._complete(achievement_id)))
+                self.assertEqual(
+                    asdict(self._targeted(achievement_id)), asdict(self._complete(achievement_id)),
+                )
 
     def test_chain_keeps_transitive_links_rewards_and_undeclared_objectives(self) -> None:
-        detail = single.load_single_detail(self._provider(), 10)
+        detail = self._targeted(10)
         self.assertEqual({item.id for item in detail.objectives}, {100, 101})
         self.assertEqual([ref.entity_id for ref in detail.resolved_linked_quests], [50])
         self.assertEqual([ref.entity_id for ref in detail.resolved_linked_dungeons], [71, 7])

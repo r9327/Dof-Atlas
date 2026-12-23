@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.constants import ROOT_DIR
 from app.core.numbers import optional_int as safe_int
+from app.modules.encyclopedia.providers.achievement_provider import AchievementProvider
 from app.modules.encyclopedia.providers.achievement_source_rows import (
     ACHIEVEMENT_CRITERION_RE,
     MONSTER_CRITERION_RE,
@@ -123,6 +124,26 @@ def _select_rows(data_dir: Path, cache_root: Path, achievement_id: int) -> dict[
         sources.close()
 
 
+def _convert_selected(
+    provider: MemoryBoundAchievementProvider, sources: QuestSources, achievement_id: int,
+) -> Achievement | None:
+    """Run the canonical converter, then the canonical detail, on ``sources``."""
+    provider._sources.close()
+    provider._sources = sources
+    provider._entries = None
+    provider._catalog_loading = True
+    try:
+        AchievementProvider._load(provider)
+    finally:
+        provider._catalog_loading = False
+    provider._finish_in_process_catalogue()
+    provider._loaded = True
+    # Finishing the catalogue reset the sources: rewards need the same ones.
+    provider._sources = sources
+    provider._detail_sources_ready = True
+    return provider._get_detail_in_process(achievement_id)
+
+
 def load_single_detail(
     provider: MemoryBoundAchievementProvider, achievement_id: int,
 ) -> Achievement | None:
@@ -138,7 +159,7 @@ def load_single_detail(
         if selected is None:
             return None
         selected_sources = _SelectedRowSources(cache_root, selected)
-        return provider.load_selected_detail(selected_sources, achievement_id)
+        return _convert_selected(provider, selected_sources, achievement_id)
     except (OSError, ValueError, TypeError, KeyError, CycleError, sqlite3.Error, QuestSourceError):
         LOGGER.warning(
             "Success %s: targeted detail unavailable, loading the complete catalogue",

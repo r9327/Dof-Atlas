@@ -711,22 +711,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
             self._catalog_loading = False
         self._finish_in_process_catalogue()
 
-    def load_selected_detail(self, sources: QuestSources, achievement_id: int) -> Achievement | None:
-        """Disposable worker only: convert the selected rows, then one rich detail."""
-        self._sources.close()
-        self._sources = sources
-        self._entries = None
-        self._catalog_loading = True
-        try:
-            super()._load()
-        finally:
-            self._catalog_loading = False
-        self._finish_in_process_catalogue()
-        self._loaded = True
-        self._sources = sources
-        self._detail_sources_ready = True
-        return self._get_detail_in_process(achievement_id)
-
     def _install_compact_rows(
         self,
         categories: dict[int, AchievementCategory],
