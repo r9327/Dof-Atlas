@@ -1865,6 +1865,7 @@ class AchievementDetailWorkerFastPathTests(unittest.TestCase):
         provider._get_detail_in_process.return_value = detail
         output = io.StringIO()
         with (
+            patch("app.modules.encyclopedia.providers.memory_bound_achievement_provider.load_single_detail", return_value=None),
             patch(
                 "app.modules.encyclopedia.providers.memory_bound_achievement_provider.MemoryBoundAchievementProvider",
                 return_value=provider,
@@ -1873,7 +1874,8 @@ class AchievementDetailWorkerFastPathTests(unittest.TestCase):
         ):
             self.assertEqual(_dump_default_detail(123), 0)
 
-        ctor.assert_called_once()
+        # One partial attempt, then a fresh provider for the complete fallback.
+        self.assertEqual(ctor.call_count, 2)
         provider._load_disposable_worker_fast.assert_called_once_with()
         provider._load_in_process.assert_not_called()
         self.assertTrue(provider._loaded)
@@ -1890,6 +1892,7 @@ class AchievementDetailWorkerFastPathTests(unittest.TestCase):
         provider._get_detail_in_process.return_value = None
         output = io.StringIO()
         with (
+            patch("app.modules.encyclopedia.providers.memory_bound_achievement_provider.load_single_detail", return_value=None),
             patch(
                 "app.modules.encyclopedia.providers.memory_bound_achievement_provider.MemoryBoundAchievementProvider",
                 return_value=provider,

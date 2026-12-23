@@ -30,6 +30,7 @@ from app.modules.encyclopedia.providers.achievement_provider import (
     AchievementProvider as BaseAchievementProvider,
     safe_int,
 )
+from app.modules.encyclopedia.providers.achievement_single_detail import load_single_detail
 from app.quest_source_index import QuestSources, SelectedJsonValueMapping
 from app.core.text import normalize_key as normalize_text
 
@@ -709,6 +710,22 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         finally:
             self._catalog_loading = False
         self._finish_in_process_catalogue()
+
+    def load_selected_detail(self, sources: QuestSources, achievement_id: int) -> Achievement | None:
+        """Disposable worker only: convert the selected rows, then one rich detail."""
+        self._sources.close()
+        self._sources = sources
+        self._entries = None
+        self._catalog_loading = True
+        try:
+            super()._load()
+        finally:
+            self._catalog_loading = False
+        self._finish_in_process_catalogue()
+        self._loaded = True
+        self._sources = sources
+        self._detail_sources_ready = True
+        return self._get_detail_in_process(achievement_id)
 
     def _install_compact_rows(
         self,
@@ -1934,7 +1951,9 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
                 except (ValueError, TypeError, KeyError):
                     continue
                 raw_progress = value.get("progress_objectives")
-                if isinstance(raw_progress, list) and raw_progress:
+                # An empty list is an answer too: treating it as missing re-read
+                # the whole compact file for every Success without objective.
+                if isinstance(raw_progress, list):
                     encoded = json.dumps(
                         raw_progress,
                         ensure_ascii=False,
@@ -2419,15 +2438,19 @@ def _build_compact_cache_unlocked(path: Path) -> int:
 
 
 def _dump_default_detail(achievement_id: int) -> int:
-    provider = MemoryBoundAchievementProvider(data_dir=RAW_QUEST_DATA_DIR)
-    # This is a disposable child process, just like the compact-cache builder.
-    # Reuse its indexed one-pass loader instead of scanning text IDs and then
-    # rebuilding the entire rich catalogue through _load_in_process().
-    # The detail still comes from the canonical source-backed renderer below.
-    provider._load_disposable_worker_fast()
-    provider._loaded = True
-    provider.prepare_detail_sources()
-    detail = provider._get_detail_in_process(int(achievement_id))
+    # One Success needs only its own rows and those of the Successes it links.
+    detail = load_single_detail(
+        MemoryBoundAchievementProvider(data_dir=RAW_QUEST_DATA_DIR), int(achievement_id),
+    )
+    if detail is None:
+        # Complete fallback. This is a disposable child process, just like the
+        # compact-cache builder: reuse its indexed one-pass loader. The detail
+        # still comes from the canonical source-backed renderer below.
+        provider = MemoryBoundAchievementProvider(data_dir=RAW_QUEST_DATA_DIR)
+        provider._load_disposable_worker_fast()
+        provider._loaded = True
+        provider.prepare_detail_sources()
+        detail = provider._get_detail_in_process(int(achievement_id))
     if detail is None:
         return 2
     print(

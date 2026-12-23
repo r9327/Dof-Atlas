@@ -39,6 +39,7 @@ UI_CONSUMERS = {
     "app/modules/encyclopedia/widgets/achievement_detail_widget.py": ("achievement-detail",),
     "app/modules/encyclopedia/providers/achievement_provider.py": (*ALL_GUIDES, "achievement-detail"),
     "app/modules/encyclopedia/providers/achievement_source_rows.py": (*ALL_GUIDES, "achievement-detail"),
+    "app/modules/encyclopedia/providers/achievement_single_detail.py": (*ALL_GUIDES, "achievement-detail"),
     "app/modules/encyclopedia/services/link_service.py": ("guide-quests",),
     "app/pages/quests_page.py": ("guide-quests",),
     "app/pages/lazy_quests_page.py": ("guide-quests",),
