@@ -86,6 +86,26 @@ et les budgets RAM/preload PASS sur le même SHA exact. Une route SCOPED et un
 verdict Doctor vert signifient seulement VALIDATED ; ils n'autorisent pas la
 fusion automatique et ne certifient pas une phase.
 
+## Commentaire d'échec sur une PR rouge (#628)
+
+`Atlas PR Failure Report` écrit un seul commentaire par PR rouge : la vraie cause
+d'abord (job, étape, test, fichier, ligne, message), les échecs en cascade repliés.
+Un échec sans explication sûre est montré comme « non certain », jamais caché. Une
+PR toujours verte n'a pas de commentaire.
+
+Il passe à « Résolu » quand chaque workflow qui était rouge a réussi sur le dernier
+commit. Un workflow réservé aux brouillons, ou dont les fichiers ont quitté la PR,
+ne tourne plus : sur une PR Ready, le succès de `Phase Certification` le remplace.
+Un passage annulé ou en cours ne résout rien.
+
+Ce commentaire est une aide à la lecture : il ne change aucun verdict et sa panne
+ne bloque rien. Le workflow part de `main`, sur la fin des autres
+(`workflow_run`), et n'exécute jamais de code de la PR. Un premier job analyse en
+lecture seule. Le second, seul à écrire (`pull-requests: write`), n'a pas de
+checkout. Les journaux et les noms sont du texte non fiable : une ligne, taille
+limitée, sans mention ni lien. Un nouveau workflow lancé par une PR doit être
+ajouté à sa liste ; un test le vérifie.
+
 ## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)
 
 L'EXE et l'installateur ne sont construits ni sur une PR ni après une fusion :
