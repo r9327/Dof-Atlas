@@ -15,7 +15,6 @@ from typing import Any
 from app.constants import (
     CLIENT_INDEX_JSON,
     DATA_DIR,
-    KEY_SESSION_ORDER,
     NETWORK_CHARACTER_BINDINGS_FILE,
     PROFILE_FILE,
     QUEST_PROGRESS_FILE,

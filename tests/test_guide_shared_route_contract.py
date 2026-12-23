@@ -362,7 +362,7 @@ class TestSharedRouteContract(unittest.TestCase):
     def test_shared_renderer_source_section_precedence_is_local_not_a_fork(self):
         file = (
             Path(__file__).resolve().parents[1]
-            / "app/modules/encyclopedia/views/shared_manual_guide_view.py"
+            / "app/modules/encyclopedia/views/shared_manual_card.py"
         )
         tree = ast.parse(file.read_text(encoding="utf-8"))
         widget = next(

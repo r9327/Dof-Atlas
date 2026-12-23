@@ -36,6 +36,16 @@ class DevelopmentPreflightContracts(unittest.TestCase):
             self.assertEqual(result["status"], "FAIL")
             self.assertEqual(result["errors"][0]["reason"], "SyntaxError")
 
+    def test_deleted_source_is_structural_not_syntax_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "kept.py").write_text("x = 1\n")
+            result = _review_python_sources(root, ["kept.py", "renamed_away.py"])
+            self.assertEqual(result["status"], "PASS")
+            self.assertEqual((result["checked"], result["deleted"]), (1, 1))
+            unsafe = _review_python_sources(root, ["../outside.py"])
+            self.assertEqual(unsafe["errors"][0]["reason"], "UNSAFE_OR_MISSING_SOURCE")
+
     def test_filtered_modules_never_run_outside_tests(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

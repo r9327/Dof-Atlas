@@ -50,23 +50,12 @@ class AchievementListModel(QAbstractListModel):
             return QSize(260, 48)
         return None
 
-    def set_achievements(self, achievements: list[Achievement]) -> None:
-        self.beginResetModel()
-        self.achievements = list(achievements)
-        self.endResetModel()
-
     def set_progress(self, progress: ProgressState) -> None:
         self.progress = progress
         if self.achievements:
             top_left = self.index(0, 0)
             bottom_right = self.index(len(self.achievements) - 1, 0)
             self.dataChanged.emit(top_left, bottom_right, [Qt.DisplayRole])
-
-    def achievement_at(self, index: QModelIndex) -> Achievement | None:
-        if not index.isValid() or index.row() < 0 or index.row() >= len(self.achievements):
-            return None
-        return self.achievements[index.row()]
-
 
 class ResultList(QListView):
     def __init__(self, parent=None) -> None:

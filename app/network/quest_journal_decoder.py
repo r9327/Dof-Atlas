@@ -197,10 +197,6 @@ class QuestJournalDecoder:
         return rows[0]
 
     @staticmethod
-    def _decode_packed_positive_varints(payload: bytes) -> tuple[int, ...] | None:
-        return decode_packed_positive_varints(payload)
-
-    @staticmethod
     def _dedupe(values: list[int]) -> tuple[int, ...]:
         return tuple(dict.fromkeys(values))
 

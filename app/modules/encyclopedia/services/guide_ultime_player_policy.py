@@ -191,7 +191,8 @@ def line_acquires_resource(text: str, resource_name: str) -> bool:
     for clause in _ACQUISITION_CLAUSE_SPLIT_RE.split(str(text or "")):
         if not clause:
             continue
-        if _resource_name_matches(clause, resource_name) and _ACQUIRE_RE.search(clause):
+        # The verb is far cheaper to find than the normalized item phrase.
+        if _ACQUIRE_RE.search(clause) and _resource_name_matches(clause, resource_name):
             return True
     return False
 

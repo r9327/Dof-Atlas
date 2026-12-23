@@ -3,7 +3,6 @@ from __future__ import annotations
 import difflib
 import logging
 from pathlib import Path
-from datetime import datetime
 from typing import Any, Callable
 
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer
@@ -21,7 +20,6 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMenu,
     QMessageBox,
-    QPushButton,
     QScrollArea,
     QSizePolicy,
     QSpinBox,
@@ -41,20 +39,17 @@ from app.core.craft_selection import (
 )
 from app.constants import (
     CRAFT_SELECTION_FILE,
-    HARVEST_ASSET_REPORT,
     HARVEST_JOBS,
     JOB_ORDER,
     JOB_RESOURCE_GROUPS,
     LEVELING_FILE,
     ROOT_DIR,
 )
+from app.core.item_identity import item_id
 from app.storage import (
     IconCache,
     canonical_job_name,
-    display_path,
     existing_route_path,
-    item_id,
-    local_image_path,
     normalize_key,
     read_json,
     route_path_for,
@@ -630,17 +625,9 @@ class CraftPage(QWidget):
     def hydrate_runtime(self, preload: dict[str, Any]) -> bool:
         if self._runtime_ready:
             return True
-        if not isinstance(preload, dict) or not isinstance(preload.get("items"), list):
-            return False
-        # An empty list is expected for a valid lazy SQLite catalogue, but
-        # not for the absent/corrupt-catalogue fallback.
-        if preload.get("_skipped_reason") or preload.get("errors"):
-            return False
-        if preload.get("_prepared") is False:
-            return False
-        if not preload.get("items") and not (
-            preload.get("_lazy_items") and preload.get("_prepared") is True
-        ):
+        from app.craft_preload import craft_preload_ready
+
+        if not craft_preload_ready(preload):
             return False
         self.retry_preload_button.setVisible(False)
         self.preload = preload
@@ -943,13 +930,6 @@ class CraftPage(QWidget):
         self.refresh_selection()
         self.status_callback(f"Ajoute: {item.get('name', 'Objet')}")
 
-    def remove_selected(self) -> None:
-        entry = self.selection_list.currentItem()
-        if not entry:
-            return
-        ident = entry.data(Qt.UserRole)
-        self.remove_selection_item(ident)
-
     def remove_selection_item(self, ident: int) -> None:
         before = dict(self.selection)
         self.selection.pop(ident, None)
@@ -1218,42 +1198,6 @@ class CraftPage(QWidget):
                 return clone
         return {"name": resource_name, "level": "?", "_missing_local_item": True}
 
-    def write_harvest_asset_report(self) -> None:
-        rows = []
-        missing_images = 0
-        missing_routes = 0
-        for job_name, resources in JOB_RESOURCE_GROUPS.items():
-            for resource_name, _tag in resources:
-                item = self.find_job_resource(job_name, resource_name)
-                image_path = local_image_path(item)
-                route_path = existing_route_path(canonical_job_name(job_name), resource_name, 1)
-                row = {
-                    "job": job_name,
-                    "resource": resource_name,
-                    "matched_item": item.get("name", ""),
-                    "item_id": item_id(item),
-                    "image_path": display_path(image_path),
-                    "image_exists": bool(image_path),
-                    "route_path": display_path(route_path),
-                    "route_exists": bool(route_path),
-                    "missing_local_item": bool(item.get("_missing_local_item")),
-                }
-                if not row["image_exists"]:
-                    missing_images += 1
-                if not row["route_exists"]:
-                    missing_routes += 1
-                rows.append(row)
-        write_json(
-            HARVEST_ASSET_REPORT,
-            {
-                "generated_at": datetime.now().isoformat(timespec="seconds"),
-                "resources": len(rows),
-                "missing_images": missing_images,
-                "missing_routes": missing_routes,
-                "rows": rows,
-            },
-        )
-
     def guide_for_job(self, job_name: str) -> dict[str, Any] | None:
         key = normalize_key(job_name)
         for name, guide in (self.guides.get("guides") or {}).items():
@@ -1278,23 +1222,6 @@ class CraftPage(QWidget):
                 for name, resources in JOB_RESOURCE_GROUPS.items()
             )
         return False
-
-    def job_icon_source(self, job: dict[str, Any]) -> dict[str, Any]:
-        if job.get("image_path"):
-            return job
-        key = normalize_key(job.get("name"))
-        fallbacks = {
-            "alchimiste": ("Alchimiste", "Ortie"),
-            "bucheron": ("Bucheron", "Frene"),
-            "mineur": ("Mineur", "Fer"),
-            "paysan": ("Paysan", "Ble"),
-            "pecheur": ("Pecheur", "Goujon"),
-            "chasseur": ("Chasseur", "Viande Fraiche"),
-        }
-        fallback = fallbacks.get(key)
-        if fallback:
-            return self.find_job_resource(fallback[0], fallback[1])
-        return job
 
     def refresh_jobs(self) -> None:
         signature = (

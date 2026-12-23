@@ -123,13 +123,6 @@ class GuideProvider:
         errors.extend(self._circular_prerequisite_errors(guide))
         return errors
 
-    def resolve_step(self, step: GuideStep) -> GuideStep:
-        return step
-
-    def get_linked_entities(self, guide_id: str) -> list[EntityRef]:
-        guide = self.get_by_id(guide_id)
-        return list(guide.linked_entities) if guide is not None else []
-
     def get_guides_for_entity(self, entity_type: str, entity_id: int) -> list[Guide]:
         self._ensure_loaded()
         return list(self._by_entity.get((str(entity_type), int(entity_id)), []))
@@ -631,6 +624,12 @@ class GuideProvider:
             )
         return tuple(sections)
 
+    def _achievement_name(self, achievement_id: int) -> str | None:
+        """Single achievement-name lookup shared by context links and steps."""
+
+        achievement = self.achievement_provider.get_by_id(int(achievement_id))
+        return achievement.name if achievement is not None else None
+
     def _context_entities(self, payload: dict[str, Any], sections: tuple[GuideSection, ...]) -> tuple[tuple[EntityRef, ...], list[str]]:
         refs: dict[tuple[str, int], EntityRef] = {}
         errors: list[str] = []
@@ -639,11 +638,11 @@ class GuideProvider:
             achievement_id = safe_int(raw_id)
             if achievement_id is None:
                 return
-            achievement = self.achievement_provider.get_by_id(achievement_id)
-            if achievement is None:
+            name = self._achievement_name(achievement_id)
+            if name is None:
                 errors.append(f"succes contextuel inexistant: {achievement_id}")
                 return
-            refs.setdefault(("achievement", achievement.id), EntityRef("achievement", achievement.id, achievement.name))
+            refs.setdefault(("achievement", achievement_id), EntityRef("achievement", achievement_id, name))
 
         root_ids = payload.get("linked_achievement_ids", [])
         if isinstance(root_ids, list):
@@ -718,10 +717,10 @@ class GuideProvider:
                 return EntityRef("quest", entity_id, title or f"Quete {entity_id}"), False, [f"quete inexistante: {entity_id}"]
             return EntityRef("quest", entity_id, quest.name), True, []
         if step_type == "achievement":
-            achievement = self.achievement_provider.get_by_id(entity_id)
-            if achievement is None:
+            name = self._achievement_name(entity_id)
+            if name is None:
                 return EntityRef("achievement", entity_id, title or f"Succes {entity_id}"), False, [f"succes inexistant: {entity_id}"]
-            return EntityRef("achievement", entity_id, achievement.name), True, []
+            return EntityRef("achievement", entity_id, name), True, []
         if step_type in FUTURE_ENTITY_LABELS:
             label = title or f"{FUTURE_ENTITY_LABELS[step_type]} {entity_id}"
             return EntityRef(step_type, entity_id, label), False, [f"module non encore disponible: {step_type}"]

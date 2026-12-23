@@ -28,6 +28,7 @@ SOURCE_FILES = (
     "app/modules/encyclopedia/views/guide_catalog_view.py",
     "app/modules/encyclopedia/views/guide_featured_home.py",
     "app/modules/encyclopedia/views/guides_view.py",
+    "app/modules/encyclopedia/views/guide_image_widgets.py",
     "scripts/windows/package_release.py",
     "tools/assets/inspect_unity_assets.py",
     "tools/assets/clean_unity_wallpaper.py",

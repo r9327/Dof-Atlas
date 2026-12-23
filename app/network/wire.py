@@ -79,10 +79,6 @@ class ProtobufAnyStreamDecoder:
         self.max_type_bytes = max(32, int(max_type_bytes))
         self._buffer = bytearray()
 
-    @property
-    def buffered_bytes(self) -> int:
-        return len(self._buffer)
-
     def reset(self) -> None:
         self._buffer.clear()
 

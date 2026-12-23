@@ -4,7 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 
-from app.modules.encyclopedia.views.guides_view import GUIDE_ULTIME_LEGACY_ID, GuidesView
+from app.modules.encyclopedia.views.guide_titles import GUIDE_ULTIME_LEGACY_ID
+from app.modules.encyclopedia.views.guides_view import GuidesView
 
 
 class _ReloadProbe:
