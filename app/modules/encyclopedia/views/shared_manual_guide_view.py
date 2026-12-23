@@ -195,13 +195,32 @@ def _source_objectives_layout(layout: QVBoxLayout, *, dungeon: bool = False) -> 
     return content
 
 
-def _disable_stale_source_objective(*controls) -> None:
+def _write_source_objective(is_current, write, *controls) -> bool:
+    """Write one displayed objective, or lock its controls when it changed.
+
+    The service refuses unauthorized writes by itself. This only covers the
+    screen: a source action edited since the sheet was drawn, before the click
+    or during the authorization callback, must not stay clickable.
+    """
+    try:
+        if is_current():
+            write()
+            if is_current():
+                return True
+    except (ValueError, KeyError, TypeError):
+        # The source objective disappeared during a callback.
+        pass
     for control in controls:
         control.setEnabled(False)
         control.setToolTip("Objectif modifié : rouvrez la fiche pour actualiser les commandes.")
+    return False
 
 
-def _source_monster_control(layout, item, *, read_count=None, write_count=None, is_current=None) -> bool:
+def _always_current() -> bool:
+    return True
+
+
+def _source_monster_control(layout, item, *, read_count=None, write_count=None, is_current=_always_current) -> bool:
     target = source_monster_target(item)
     if target is None:
         return False
@@ -244,18 +263,10 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None, 
 
     def save(amount: int) -> None:
         nonlocal saved
-        if write_count is not None:
-            try:
-                if is_current is None or is_current():
-                    write_count(amount, saved)
-                    if is_current is None or is_current():
-                        saved = read_count()
-                        refresh()
-                        return
-            except (ValueError, KeyError, TypeError):
-                # The source contract may have disappeared during a callback.
-                pass
-            _disable_stale_source_objective(check, count)
+        if write_count is not None and _write_source_objective(
+            is_current, lambda: write_count(amount, saved), check, count,
+        ):
+            saved = read_count()
         refresh()
 
     check.setEnabled(write_count is not None)
@@ -268,7 +279,7 @@ def _source_monster_control(layout, item, *, read_count=None, write_count=None, 
 
 def _source_dungeon_checks(
     layout, dungeon_id: int, runs: list[dict[str, Any]], *, completed=None, update=None,
-    is_current=None,
+    is_current=_always_current,
 ) -> None:
     achievements = dungeon_achievement_labels(dungeon_id)
     if not achievements:
@@ -296,15 +307,7 @@ def _source_dungeon_checks(
         check.setEnabled(update is not None)
         if update is not None:
             def save(value, aid=achievement_id, box=check):
-                try:
-                    current = is_current is None or is_current()
-                    if current:
-                        update(dungeon_id, aid, value)
-                        current = is_current is None or is_current()
-                    if not current:
-                        _disable_stale_source_objective(box)
-                except (ValueError, KeyError, TypeError):
-                    _disable_stale_source_objective(box)
+                _write_source_objective(is_current, lambda: update(dungeon_id, aid, value), box)
                 with QSignalBlocker(box):
                     box.setChecked(completed(aid))
             check.toggled.connect(save)
@@ -948,19 +951,11 @@ class SharedGuideManualCard(GuideUltimeManualCard):
 
         def save(checked: bool) -> None:
             nonlocal saved
-            # The service rechecks route authorization, hard gates and the
-            # expected persisted value even if this widget is stale.
-            try:
-                current = self._source_objective_is_current(action_id)
-                if current:
-                    write(*args, checked, expected=saved)
-                    current = self._source_objective_is_current(action_id)
-                if current:
-                    saved = read(*args)
-                else:
-                    _disable_stale_source_objective(check)
-            except (ValueError, KeyError, TypeError):
-                _disable_stale_source_objective(check)
+            if _write_source_objective(
+                lambda: self._source_objective_is_current(action_id),
+                lambda: write(*args, checked, expected=saved), check,
+            ):
+                saved = read(*args)
             with QSignalBlocker(check):
                 check.setChecked(saved)
 
@@ -3358,17 +3353,9 @@ class SharedGuideManualView(GuideUltimeManualView):
         ):
             self._render_window()
             return
-        if card.get("manual_review_only") is True:
-            self._render_window()
-            return
         self.service.reload_progress()
-        stage_snapshot = getattr(service, "source_stage_write_snapshot", None)
-        stage_current = getattr(service, "source_stage_write_snapshot_current", None)
-        source_stage = None
-        snapshot = None
-        if callable(stage_snapshot) and callable(stage_current):
-            source_stage = service.page_key(card, index)
-            snapshot = stage_snapshot(source_stage)
+        take_snapshot = getattr(service, "source_stage_write_snapshot", None)
+        snapshot = take_snapshot(service.page_key(card, index)) if callable(take_snapshot) else None
         statuses = self._validation_status(card, index)
         if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
             self._render_window()
@@ -3408,12 +3395,12 @@ class SharedGuideManualView(GuideUltimeManualView):
         ):
             self._render_window()
             return
-        # A callback may change the gate contract without replacing the
-        # visible card. Every team status must still refer to the same gates.
-        if (card.get("manual_review_only") is True
-                or (source_stage is not None and not stage_current(
-                    source_stage, snapshot, require_gates=checked,
-                ))):
+        # Every team status must still refer to the prerequisites it was read from.
+        if card.get("manual_review_only") is True or (
+            snapshot is not None and not service.source_stage_write_snapshot_current(
+                page_key(card, index), snapshot, require_gates=checked,
+            )
+        ):
             self._render_window()
             return
         try:

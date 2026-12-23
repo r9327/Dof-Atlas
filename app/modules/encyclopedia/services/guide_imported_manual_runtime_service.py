@@ -183,53 +183,45 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         raise ValueError("Unknown source action for objective")
 
     def source_stage_write_snapshot(self, stage: str) -> tuple:
-        """Capture the exact gate contract before any per-character evaluation."""
-        card = self._canonical_cards[stage]
-        return (
-            self.guide_id, self.route, card, self._gate_evaluator,
-            copy.deepcopy(card.get("hard_runtime_gates")),
-        )
+        """Prerequisite contract of a stage, taken before anyone evaluates it."""
+        gates = self._canonical_cards[stage].get("hard_runtime_gates")
+        return self._gate_evaluator, copy.deepcopy(gates)
 
     def source_stage_write_snapshot_current(
         self, stage: str, snapshot: tuple, *, require_gates: bool = True,
     ) -> bool:
-        """After authorization, refuse stale evaluations (including team clicks)."""
-        guide_id, route, card, evaluator, gates = snapshot
+        """The one write rule on a stage: same identity, playable, same gates.
+
+        Called after the gate evaluation and the authorization, because both
+        are guide callbacks that may change the stage they are asked about.
+        """
+        card = self._canonical_cards[stage]
         return (
             not self._retired
-            and self.route is route
-            and self.guide_id == self.progress_id == guide_id
-            and self._canonical_cards.get(stage) is card
             and card.get("manual_stage_id") == stage
             and card.get("manual_review_only") is not True
-            and (not require_gates or (
-                self._gate_evaluator is evaluator
-                and card.get("hard_runtime_gates") == gates
-            ))
+            and (not require_gates or self.source_stage_write_snapshot(stage) == snapshot)
         )
 
     def _source_stage_write_allowed(
         self, character: str, stage: str, *, require_gates: bool = True,
     ) -> bool:
-        card = self._canonical_cards[stage]
-        if card.get("manual_review_only") is True:
-            return False
         snapshot = self.source_stage_write_snapshot(stage)
-        if require_gates and self.manual_order_choice_blocking(character, card):
+        if require_gates and self.manual_order_choice_blocking(
+            character, self._canonical_cards[stage],
+        ):
             return False
-        return (
-            self.can_write_progress()
-            and self.source_stage_write_snapshot_current(
-                stage, snapshot, require_gates=require_gates,
-            )
+        return self.can_write_progress() and self.source_stage_write_snapshot_current(
+            stage, snapshot, require_gates=require_gates,
         )
 
     def _source_objective_write_allowed(
         self, character: str, stage: str, action_id: str, blocks: tuple,
     ) -> bool:
-        if not self._source_stage_write_allowed(character, stage):
-            return False
-        return self.source_objective_snapshot_current(stage, action_id, blocks)
+        return (
+            self._source_stage_write_allowed(character, stage)
+            and self.source_objective_snapshot_current(stage, action_id, blocks)
+        )
 
     def source_objective_snapshot_current(
         self, stage: str, action_id: str, blocks: tuple,
@@ -277,8 +269,6 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         self, character: str, stage: str, action_id: str, item_id: str,
         checked: bool, *, expected: bool,
     ) -> bool:
-        if self._retired:
-            return False
         character = require_character_key(character)
         if type(checked) is not bool or type(expected) is not bool:
             raise ValueError("Source checklist requires boolean states")
@@ -315,8 +305,6 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         self, character: str, stage: str, action_id: str, item_id: str,
         amount: int, *, expected: int,
     ) -> bool:
-        if self._retired:
-            return False
         blocks = tuple(self._source_objective_blocks(stage, action_id))
         objective, required = self._source_monster_objective(stage, action_id, item_id, blocks=blocks)
         if not self._source_objective_write_allowed(character, stage, action_id, blocks):
@@ -330,8 +318,6 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
         self, character: str, stage: str, action_id: str, dungeon_id: int,
         achievement_id: int, completed: bool,
     ) -> bool:
-        if self._retired:
-            return False
         character = require_character_key(character)
         blocks = tuple(self._source_objective_blocks(stage, action_id))
         entries = (block.get("item", block) for _, block in blocks)
