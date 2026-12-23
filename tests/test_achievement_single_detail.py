@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 import unittest
 from dataclasses import asdict
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.modules.encyclopedia.achievement_catalog_policy import RETAINED_TOP_CATEGORY_IDS
@@ -138,6 +140,39 @@ class SingleDetailTests(unittest.TestCase):
         ):
             self.assertEqual(mod._dump_default_detail(10), 0)
         self.assertEqual(json.loads(printed.call_args.args[0])["id"], 10)
+
+    def _packaged(self) -> mod.MemoryBoundAchievementProvider:
+        """Packaged app on a compact catalogue: IDs only, no rich row resident."""
+        provider = self._provider()
+        provider._loaded = True
+        provider._compact_retained_ids = (10, 11, 12, 13, 20, 21)
+        return provider
+
+    def test_packaged_app_with_compact_catalogue_opens_the_complete_detail(self) -> None:
+        # 20 loops with 21: the targeted load refuses it, the complete one answers.
+        for achievement_id in (10, 13, 20):
+            with (
+                self.subTest(achievement_id=achievement_id),
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(mod.MemoryBoundAchievementProvider, "_summary_by_id",
+                             return_value=SimpleNamespace(id=achievement_id)),
+                patch.object(mod.subprocess, "run", side_effect=AssertionError("no child")),
+            ):
+                provider = self._packaged()
+                detail = provider.get_detail_by_id(achievement_id)
+                assert detail is not None
+                self.assertEqual(asdict(detail), asdict(self._complete(achievement_id)))
+                # The resident provider keeps one detail, never a catalogue.
+                self.assertEqual(provider._by_id, {})
+                self.assertIs(provider.get_detail_by_id(achievement_id), detail)
+
+    def test_packaged_app_reports_an_unknown_success_without_any_load(self) -> None:
+        with (
+            patch.object(sys, "frozen", True, create=True),
+            patch.object(mod.MemoryBoundAchievementProvider, "_summary_by_id", return_value=None),
+            patch.object(mod, "load_rich_detail", side_effect=AssertionError("load")),
+        ):
+            self.assertIsNone(self._packaged().get_detail_by_id(999))
 
 
 class CompatibilityCatalogueTests(unittest.TestCase):
