@@ -242,7 +242,7 @@ class DomainRunnerTests(unittest.TestCase):
     def run_certificate(self, report, proof=None, since=None, measured=None, outcome=None):
         ran, self.asked = [], []
 
-        def engine(root, *, base_refs):
+        def engine(root, *, base_refs, candidate):
             self.asked.append(list(base_refs))
             return [report, since][:len(base_refs)]
 

@@ -31,7 +31,7 @@ def _history(root: Path) -> Counter[str]:
     return failures
 
 
-def _costs(root: Path) -> dict[str, float]:
+def measured_costs(root: Path) -> dict[str, float]:
     return {name: float(row["seconds"])
             for name, row in registry.load(root / "docs" / "audits" / "tests" / "registry")["test_files"].items()}
 
@@ -43,7 +43,7 @@ def at_risk(root: Path, modules: Collection[str], changed_paths: Iterable[str],
     touched = {path.removesuffix(".py").replace("/", ".") for path in changed_paths}
     changed = [name for name in movable if name in touched]
     try:
-        failures, costs = _history(root), _costs(root)
+        failures, costs = _history(root), measured_costs(root)
         reason = ""
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         failures, costs, reason = Counter(), {}, f"{type(error).__name__}: {error}"[:300]

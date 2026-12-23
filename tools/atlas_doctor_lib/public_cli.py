@@ -48,8 +48,10 @@ def add_agent_options(parser: argparse.ArgumentParser) -> None:
                         help='Lancer le diagnostic OSS approuvé pour un check, consultatif uniquement.')
     parser.add_argument('--no-oss', action='store_true',
                         help='Désactiver les diagnostics OSS lors de check --run-tests.')
-    parser.add_argument('--max-tests', type=int, choices=range(1, 9), default=8)
-    parser.add_argument('--timeout-seconds', type=int, choices=range(10, 181), default=90)
+    parser.add_argument('--max-tests', type=int, choices=range(1, 9), default=None, metavar='1..8',
+                        help='Liste courte au lieu de la sélection de la CI.')
+    parser.add_argument('--timeout-seconds', type=int, choices=range(10, 1801), default=None, metavar='10..1800',
+                        help='Durée maximale des tests ; par défaut, selon leur coût mesuré.')
 
 
 def add_public_commands(sub: Any) -> None:

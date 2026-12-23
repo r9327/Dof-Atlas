@@ -27,6 +27,7 @@ TESTS = (
     'atlas_doctor_agent_protocol',
     # The engine and policy choosing a PR's tests and jobs.
     'atlas_doctor_impact_tests', 'ci_test_selection', 'ci_pr_proof', 'ci_proof_reuse',
+    'agent_check_local_ci',  # Same selection engine before the push.
     'ci_test_order',  # At-risk tests first; a red certificate stops early.
     'ci_lfs_cache',  # Main-only LFS cache, verified by SHA-256.
     'ci_failure_report',  # Untrusted logs, single comment per red PR.

@@ -16,6 +16,7 @@ import tarfile
 import tempfile
 from typing import Any, Iterable, Mapping
 
+from tools.atlas_doctor_lib.ci_baseline import baseline_obligations
 from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
 from tools.atlas_doctor_lib.ci_test_order import at_risk, run_ordered
 from tools.atlas_doctor_lib.ci_test_selection import (
@@ -1135,17 +1136,9 @@ def exact_git_diff(base_sha: str, candidate_sha: str) -> tuple[list[str], list[s
     return changed, deleted
 
 
-def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
-                         proof: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Run every mapped test, all touched tests, and base-anchored CI contracts."""
-    import hashlib
-    import time
-    import unittest
-    from tools.atlas_full_suite_proof import ProofResult, ids
-    from tools.atlas_integrity import _critical_inventory_test_ids
-    from tools.test_audit import stability
-
-    head = _git("rev-parse", "HEAD").strip()
+def select_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str, head: str,
+                        proof: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The exact modules this certificate runs. `agent check` calls it as well."""
     if plan.get("status") != "READY_TO_EXECUTE" or plan.get("candidate_sha") != head:
         raise ValueError("No valid exact-SHA domain plan")
     if plan.get("base_sha") != base_sha or plan.get("deleted_paths") or plan.get("unknown_paths"):
@@ -1153,47 +1146,9 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     domains = plan.get("domains")
     if not isinstance(domains, list) or not domains or len(domains) != len(set(domains)):
         raise ValueError("No closed-world domain inventory")
-    # Baseline policy and baseline CI contract registry must remain an exact
-    # lower bound even when the PR changes its own candidate routing code.
-    import ast
-    baseline_ci_registry = _git("show", f"{base_sha}:tools/atlas_doctor_lib/ci_tooling_scope.py")
-    parsed = ast.parse(baseline_ci_registry)
-    previous_tests = None
-    for node in parsed.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "TESTS" for target in node.targets
-        ):
-            previous_tests = ast.literal_eval(node.value)
-    if (not isinstance(previous_tests, tuple) or not previous_tests
-            or any(not isinstance(item, str) for item in previous_tests)):
-        raise ValueError("Cannot independently authenticate original CI test registry")
-    from tools.atlas_doctor_lib.ci_tooling_scope import TESTS as candidate_ci_tests
-    if not set(previous_tests) <= set(candidate_ci_tests):
-        raise ValueError("Candidate removed mandatory baseline CI contracts")
-    prior = json.loads(_git("show", f"{base_sha}:tools/atlas_integrity_policy.json"))
-    if prior.get("schema_version") != 1:
-        raise ValueError("Unrecognized baseline policy")
-    base_ci = prior.get("groups", {}).get("CI_INTEGRITY", {}).get("modules")
-    if not isinstance(base_ci, list) or not base_ci:
-        raise ValueError("Missing original CI certification obligations")
-    module_names: set[str] = set()
+    module_names, previous_tests = baseline_obligations(
+        _git, base_sha=base_sha, domains=domains, groups=BASELINE_GROUPS)
     domain_names: set[str] = set()
-    for domain in domains:
-        if domain == "metadata":
-            continue
-        if domain not in BASELINE_GROUPS:
-            raise ValueError("Unrecognized domain has no baseline obligations")
-        for group_name in BASELINE_GROUPS[domain]:
-            group = prior.get("groups", {}).get(group_name)
-            if (not isinstance(group, dict) or group.get("runner") != "unittest_modules"
-                    or not group.get("critical") or not isinstance(group.get("modules"), list)
-                    or not group["modules"] or any(
-                        not isinstance(n, str) or not n.startswith("tests.test_")
-                        for n in group["modules"])):
-                raise ValueError("Baseline critical domain group missing: " + group_name)
-            module_names.update(group["modules"])
-    if "ci" in domains:
-        module_names.update(base_ci)
     critical = frozenset(module_names)  # Never reused from an earlier commit.
     if "ci" in domains:
         for name in previous_tests:
@@ -1218,7 +1173,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     if proof and proof.get("status") == "FOUND" and not proof.get("identical_tree"):
         refs.append(proof["proven_sha"])
     candidates = registry_candidates(root, plan["changed_paths"], module_names | domain_names)
-    views = (tests_views(root, base_refs=refs)
+    views = (tests_views(root, base_refs=refs, candidate=head)
              if domain_names - module_names or candidates["costs"] else [])
     impact = views[0] if views else None
     selection = select_test_modules(mandatory=module_names, domain=domain_names,
@@ -1235,6 +1190,24 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     print(f"Proof reuse: {len(reuse['modules'])} modules from {reuse['proven_sha']}:",
           reuse["reason"], flush=True)
     mandatory = [name for name in selection["modules"] if name not in reuse["modules"]]
+    return {"domains": domains, "selection": selection, "extra": extra,
+            "reuse": reuse, "mandatory": mandatory}
+
+
+def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
+                         proof: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Run every mapped test, all touched tests, and base-anchored CI contracts."""
+    import hashlib
+    import time
+    import unittest
+    from tools.atlas_full_suite_proof import ProofResult, ids
+    from tools.atlas_integrity import _critical_inventory_test_ids
+    from tools.test_audit import stability
+
+    head = _git("rev-parse", "HEAD").strip()
+    chosen = select_domain_tests(plan, root=root, base_sha=base_sha, head=head, proof=proof)
+    domains, selection = chosen["domains"], chosen["selection"]
+    extra, reuse, mandatory = chosen["extra"], chosen["reuse"], chosen["mandatory"]
     listed = _git("ls-tree", "--name-only", base_sha, "--", stability.QUARANTINE).strip()
     known = stability.load(root, base=_git("show", f"{base_sha}:{stability.QUARANTINE}") if listed else None,
                            critical=_critical_inventory_test_ids(root))
