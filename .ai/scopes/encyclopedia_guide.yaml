@@ -6,6 +6,7 @@ working_set:
   - app/modules/encyclopedia/views/guide_catalog_view.py
   - tests/test_guide_catalog_view.py
   - tests/test_guides_lazy_ultime_runtime.py
+  - tests/test_guides_phase3.py
   - tests/test_guide_ultime_manual_preview.py
   - tests/test_guide_ultime_manual_clickable_entities.py
   - tests/test_shared_guide_single_renderer_contract.py
@@ -13,6 +14,7 @@ working_set:
   - tests/test_guide_ultime_v5_ui.py
   - app/modules/encyclopedia/views/guide_continuous_route_panel.py
   - tests/test_guide_continuous_route_panel.py
+  - tests/test_guide_runtime_contract.py
   - app/modules/encyclopedia/providers/memory_bound_guide_provider.py
   - tests/test_guide_cold_relation_lookup.py
   - app/modules/encyclopedia/services/guide_route_naming.py
@@ -130,6 +132,8 @@ working_set:
   - app/modules/encyclopedia/services/guide_continuous_preparation.py
   - app/modules/encyclopedia/services/guide_criterion_scope.py
   - app/modules/encyclopedia/services/guide_ganymede_cutover.py
+  - tests/test_ganymede_cutover_contract.py
+  - tests/test_ganymede_cutover.py
   - app/modules/encyclopedia/services/guide_ganymede_plan_input.py
   - app/modules/encyclopedia/services/guide_ganymede_preparation.py
   - app/modules/encyclopedia/services/guide_path_profiles.py

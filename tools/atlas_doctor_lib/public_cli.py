@@ -48,8 +48,10 @@ def add_agent_options(parser: argparse.ArgumentParser) -> None:
                         help='Lancer le diagnostic OSS approuvé pour un check, consultatif uniquement.')
     parser.add_argument('--no-oss', action='store_true',
                         help='Désactiver les diagnostics OSS lors de check --run-tests.')
-    parser.add_argument('--max-tests', type=int, choices=range(1, 9), default=8)
-    parser.add_argument('--timeout-seconds', type=int, choices=range(10, 181), default=90)
+    parser.add_argument('--max-tests', type=int, choices=range(1, 9), default=None, metavar='1..8',
+                        help='Liste courte au lieu de la sélection de la CI.')
+    parser.add_argument('--timeout-seconds', type=int, choices=range(10, 1801), default=None, metavar='10..1800',
+                        help='Durée maximale des tests ; par défaut, selon leur coût mesuré.')
 
 
 def add_public_commands(sub: Any) -> None:
@@ -58,7 +60,7 @@ def add_public_commands(sub: Any) -> None:
         add_agent_options(parser)
         if name == "explain":
             parser.add_argument('--view', choices=VIEWS, default='auto',
-                                help='Impact view: auto (plan + impact), source, graph, consumers, change.')
+                                help='Impact view: auto (plan + impact), source, graph, consumers, change, tests.')
             parser.add_argument('--depth', type=int, choices=(1, 2), default=2)
             parser.add_argument('--symbol', help='Top-level symbol for the graph view.')
             parser.add_argument('--rule', help='Explain a static debt / architecture ratchet rule.')
@@ -108,9 +110,9 @@ def command_explain(root: Path, args: argparse.Namespace) -> dict[str, Any]:
             print(f"{payload['rule']} ({payload['tool'] or 'inconnu'}) : {payload['why']}")
             print(f"Dette de départ : {payload['baseline_total']}")
         return payload
-    if not args.paths and args.view != "change":
+    if not args.paths and args.view not in {"change", "tests"}:
         return {"schema_version": 1, "kind": "doctor_explain", "status": "BLOCKED",
-                "exit_code": 2, "reason": "Give paths, --view change or --rule."}
+                "exit_code": 2, "reason": "Give paths, --view change, --view tests or --rule."}
     if args.view == "auto":
         from tools.atlas_doctor import command_agent
         args.agent_action = "explain"
@@ -127,7 +129,8 @@ def command_explain(root: Path, args: argparse.Namespace) -> dict[str, Any]:
                 "status": "BLOCKED", "exit_code": 2, "reason": str(exc)}
     status = payload.get("status")
     payload["exit_code"] = (2 if status == "BLOCKED"
-                            else 1 if status in {"REVIEW"} and args.view in {"graph", "change"}
+                            else 1 if (status == "REVIEW" and args.view in {"graph", "change"}
+                                      or status == "UNCERTAIN")
                             else 0)
     if not args.json:
         print(f"Doctor explain --view {args.view} : {status}")

@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
+import sys
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -180,8 +184,110 @@ class PublicPrCiGuardrailsTests(unittest.TestCase):
         self.assertIn("fetch-depth: 0", self.source)
         self.assertIn("persist-credentials: false", self.source)
 
-    def test_required_status_context_name_is_stable(self) -> None:
-        self.assertIn("name: Public PR / Safe Validation", self.source)
+
+class RequiredCheckTests(unittest.TestCase):
+    """GitHub counts a skipped job as green: no required name may ever be skipped."""
+
+    NAMES = {
+        "Public PR / Safe Validation": ("phase-certification.yml", "safe-validation"),
+        "Certification Policy / Merge Gate": ("phase-certification.yml", "certification-policy"),
+        "Doctor / CI Verdict": ("phase-certification.yml", "doctor-verdict"),
+        "Atlas Delivery Guard / Delivery Contract": ("delivery-guard.yml", "delivery-contract"),
+    }
+
+    @staticmethod
+    def job(workflow: str, name: str) -> str:
+        source = (WORKFLOW.parent / workflow).read_text(encoding="utf-8")
+        return re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [\w-]+:\n|\Z)", source)[1]
+
+    @staticmethod
+    def evaluate(expression: str, *, draft: bool, plan: str = "success") -> object:
+        """The few GitHub expressions these four jobs use; anything else is an error."""
+        text = expression.strip().removeprefix("${{").removesuffix("}}")
+        for github, python in (
+            ("github.event.pull_request.draft == false", str(not draft)),
+            ("!github.event.pull_request.draft", str(not draft)),
+            ("github.event.pull_request.draft", str(draft)),
+            ("github.event_name != 'pull_request'", "False"),
+            ("github.event_name == 'pull_request'", "True"),
+            ("needs.doctor-plan.result == 'success'", str(plan == "success")),
+            ("always()", "True"), ("&&", " and "), ("||", " or "),
+        ):
+            text = text.replace(github, python)
+        return eval(text.strip(), {"__builtins__": {}})  # Text of this repository only.
+
+    def shown(self, body: str, **state: object) -> tuple[str, bool]:
+        """Displayed name, and whether the job really runs."""
+        name = re.search(r"(?m)^    name: (.+)$", body)[1]
+        condition = re.search(r"(?m)^    if: (.+)$", body)[1]
+        shown = self.evaluate(name, **state) if name.startswith("${{") else name
+        return str(shown), bool(self.evaluate(condition, **state))
+
+    def green_for_github(self, body: str, required: str, **state: object) -> bool:
+        """GitHub's rule for a job that did not run: present under this name = green."""
+        name, runs = self.shown(body, **state)
+        return name == required and not runs
+
+    def test_a_ready_pr_runs_every_required_check_under_its_exact_name(self) -> None:
+        for required, where in self.NAMES.items():
+            for plan in ("success", "failure", "cancelled", "skipped"):
+                with self.subTest(required=required, plan=plan):
+                    self.assertEqual(self.shown(self.job(*where), draft=False, plan=plan), (required, True))
+
+    def test_a_draft_never_shows_a_required_check(self) -> None:
+        for required, where in self.NAMES.items():
+            with self.subTest(required=required):
+                name, runs = self.shown(self.job(*where), draft=True)
+                self.assertFalse(runs)
+                self.assertNotIn(name, self.NAMES)
+                self.assertFalse(self.green_for_github(self.job(*where), required, draft=True))
+
+    def test_the_former_workflows_are_detected_as_falsely_green(self) -> None:
+        for required, where in self.NAMES.items():
+            former = re.sub(r"(?m)^    name: .+$", "    name: " + required, self.job(*where))
+            with self.subTest(required=required):
+                self.assertTrue(self.green_for_github(former, required, draft=True))
+        gate = self.job(*self.NAMES["Certification Policy / Merge Gate"])
+        former = re.sub(r"(?m)^(    if: .+)$", r"\1 && needs.doctor-plan.result == 'success'", gate)
+        self.assertTrue(self.green_for_github(former, "Certification Policy / Merge Gate", draft=False, plan="failure"))
+
+    def test_no_other_job_uses_a_required_name(self) -> None:
+        for required in self.NAMES:
+            found = [path.name for path in WORKFLOW.parent.glob("*.yml")
+                     for line in path.read_text(encoding="utf-8").splitlines()
+                     if re.match(r"    name: ", line) and required in line]
+            self.assertEqual(found, [self.NAMES[required][0]], required)
+
+    def test_merge_gate_fails_first_when_the_plan_failed(self) -> None:
+        gate = self.job(*self.NAMES["Certification Policy / Merge Gate"])
+        first = gate.split("    steps:\n", 1)[1].split("      - name:")[1]
+        self.assertIn("DOCTOR_PLAN_RESULT: ${{ needs.doctor-plan.result }}", first)
+        self.assertIn('run: test "$DOCTOR_PLAN_RESULT" = success', first)
+
+    def test_safe_validation_requires_the_static_debt_ratchet(self) -> None:
+        body = self.job(*self.NAMES["Public PR / Safe Validation"])
+        self.assertRegex(body, r"needs: \[[^]]*\bstatic_debt\b")
+        script = textwrap.dedent(body.split("        run: |\n", 1)[1])
+        for result, code in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1), (None, 1)):
+            jobs = {"doctor-plan": {"result": "success"}, "static_debt": {"result": result}}
+            if result is None:
+                del jobs["static_debt"]
+            env = {**os.environ, "DOCTOR_REQUIRED": "[]", "DOCTOR_RESULTS": json.dumps(jobs)}
+            with self.subTest(result=result):
+                done = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True)
+                self.assertEqual(done.returncode, code, done.stderr)
+
+    def test_static_debt_runs_once_on_a_draft_and_once_on_a_ready_pr(self) -> None:
+        called = self.job("phase-certification.yml", "static_debt")
+        self.assertIn("uses: ./.github/workflows/static-debt.yml", called)
+        self.assertIn("      required: true\n", called)
+        condition = re.search(r"(?m)^    if: (.+)$", called)[1]
+        self.assertEqual([self.evaluate(condition, draft=draft) for draft in (True, False)], [False, True])
+        source = (WORKFLOW.parent / "static-debt.yml").read_text(encoding="utf-8")
+        self.assertIn("    if: inputs.required || github.event_name == 'workflow_dispatch' || "
+                      "github.event.pull_request.draft\n", source)
+        # Same PR number: only this suffix keeps one from cancelling the other.
+        self.assertRegex(source, r"(?m)^  group: .*-\$\{\{ inputs\.required && 'required' \|\| 'draft' \}\}$")
 
 
 if __name__ == "__main__":

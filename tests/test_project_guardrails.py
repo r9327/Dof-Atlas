@@ -357,9 +357,9 @@ class ProjectGuardrailsTests(unittest.TestCase):
                 violations.append(path.relative_to(ROOT).as_posix())
         self.assertEqual([], sorted(violations), f"Mutations sys.path interdites dans app/: {violations}")
 
-    def test_global_ci_exists_alongside_guide_ci(self) -> None:
+    def test_global_ci_exists_alongside_guide_runner(self) -> None:
         self.assertTrue((ROOT / ".github/workflows/app-ci.yml").exists())
-        self.assertTrue((ROOT / ".github/workflows/guide-ultime-v5-ui.yml").exists())
+        self.assertTrue((ROOT / "tools/run_guide_ultime_ci.ps1").exists())
 
 
 if __name__ == "__main__":

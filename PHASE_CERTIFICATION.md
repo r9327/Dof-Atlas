@@ -86,21 +86,99 @@ et les budgets RAM/preload PASS sur le même SHA exact. Une route SCOPED et un
 verdict Doctor vert signifient seulement VALIDATED ; ils n'autorisent pas la
 fusion automatique et ne certifient pas une phase.
 
-## EXE Windows et benchmarks : seulement si la PR les concerne (#590)
+## Tests à risque en premier (#590, 10/n)
 
-Sur une PR, la campagne `Doctor / EXE and benchmarks for impacting changes`
-(EXE, installateur, RAM, preload, parcours chronométrés) est sélectionnée par
+- Le certificat d'une PR lance d'abord les modules que la PR modifie, puis ceux qui
+  ont attrapé de vrais échecs en CI, les plus rentables d'abord, dans environ 90 s de
+  coût mesuré (`tools/atlas_doctor_lib/ci_test_order.py`).
+- Un échec parmi eux arrête le certificat : les autres modules sont `NOT_RUN`,
+  le certificat reste `BLOCKED` et la preuve le dit (`stopped_after_at_risk`).
+- Une PR verte lance exactement les mêmes tests qu'avant. Sans historique lisible,
+  seul l'ordre de la PR change. Un module connu pour dépendre de l'ordre garde sa
+  place et porte le numéro de son issue (`ORDER_SENSITIVE`).
+
+Un nouveau commit ou une nouvelle fusion arrête vraiment la certification dépassée :
+le job n'utilise pas `always()`, que GitHub n'interrompt jamais. Un certificat annulé
+n'est pas une preuve : les verdicts tournent toujours et restent rouges.
+## Code ajouté sans test (#590, 15/n)
+
+- Le certificat d'une PR signale les lignes ajoutées dans des fonctions de l'app ou
+  des outils qu'aucun de ses tests n'exécute : dix annotations au plus sur la PR, le
+  reste dans le résumé (`tools/atlas_doctor_lib/ci_added_code.py`). C'est un
+  signalement : le verdict ne change jamais.
+- Non vu : code lancé dans un autre processus ou un job spécialisé, PR qui prend la
+  FULL. Si des modules sont réutilisés d'un commit précédent, la mesure est
+  `PARTIAL` et rien n'est annoté.
+- La mutation du code récent se lance à la main sous Linux :
+  `python -m tools.test_audit.nightly --since "24 hours ago"`. Elle n'est pas
+  encore planifiée.
+
+## Images LFS en cache pour la validation complète (#590, 11/n)
+
+La validation complète a besoin des 73 041 images LFS de `data/` (2,4 Go), qui
+changent très rarement. `main` les garde en cache ; les validations suivantes les
+relisent. Chaque objet restauré est recontrôlé par son SHA-256
+(`python -m tools.ci_lfs_cache verify`), puis `git lfs pull` tourne toujours et
+télécharge ce qui manque. Seul `main` écrit ce cache. Absent, expiré ou refusé, il
+ne coûte que du temps : aucun test ni contrôle ne change.
+
+## Commentaire d'échec sur une PR rouge (#628)
+
+`Atlas PR Failure Report` écrit un seul commentaire par PR rouge : la vraie cause
+d'abord (job, étape, test, fichier, ligne, message), les échecs en cascade repliés.
+Un échec sans explication sûre est montré comme « non certain », jamais caché. Une
+PR toujours verte n'a pas de commentaire.
+
+Il passe à « Résolu » quand chaque workflow qui était rouge a réussi sur le dernier
+commit. Un workflow réservé aux brouillons, ou dont les fichiers ont quitté la PR,
+ne tourne plus : sur une PR Ready, le succès de `Phase Certification` le remplace.
+Un passage annulé ou en cours ne résout rien.
+
+Ce commentaire est une aide à la lecture : il ne change aucun verdict et sa panne
+ne bloque rien. Le workflow part de `main`, sur la fin des autres
+(`workflow_run`), et n'exécute jamais de code de la PR. Un premier job analyse en
+lecture seule. Le second, seul à écrire (`pull-requests: write`), n'a pas de
+checkout. Les journaux et les noms sont du texte non fiable : une ligne, taille
+limitée, sans mention ni lien. Un nouveau workflow lancé par une PR doit être
+ajouté à sa liste ; un test le vérifie.
+
+## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)
+
+L'EXE et l'installateur ne sont construits ni sur une PR ni après une fusion :
+ils le sont quand le propriétaire demande la synchronisation vers
+`Dof-Atlas-App`, sur un `main` certifié (`docs/distribution/SETUP.md`). Un EXE en
+échec bloque la publication. Sur une PR, l'EXE est donc NOT_RUN, jamais PASS.
+
+Sur une PR, la campagne `Doctor / Benchmarks for impacting changes`
+(contrats de packaging, RAM, preload, parcours chronométrés) est sélectionnée par
 ce que la PR touche, jamais par son nombre de fichiers : packaging, démarrage,
 dépendances ou données livrées. L'inventaire exécutable est
 `HEAVY_CI_TRIGGERS` dans `tools/atlas_doctor_lib/ci_orchestrator.py` ; un test
 échoue si un fichier des scopes démarrage ou distribution n'y figure pas.
+Exception (#623) : un JSON de `data/` que la publication réemballe sans
+recompiler ne lance pas la campagne. Son contenu reste validé ; son effet sur la
+RAM et le préchargement est NOT_RUN sur la PR.
 
 Hors de ces impacts, les benchmarks RAM, preload et runtime ne tournent que si
 leur propre code change, si le périmètre est inconnu, ou pour le canari HIGH
 qui les exige comme preuve. Restent inchangés : Doctor FAST, parcours
 utilisateur, scénarios UI, Graphify, revue de dépendances, Merge Gate, FULL et
-benchmarks sur `main` après fusion, EXE de release et lancements manuels.
+benchmarks sur `main` après fusion et lancements manuels.
 Un benchmark non sélectionné est NOT_RUN, jamais PASS.
+Dans le certificat d'une PR, le moteur d'impact de Doctor retire les tests de
+domaine et les jobs Doctor UI, providers et JSON dont il prouve qu'ils ne peuvent
+pas atteindre le changement. Les groupes critiques de la base, le registre CI et
+les tests modifiés tournent toujours. Au moindre doute, la sélection large reste
+entière. La FULL à la fusion n'est pas concernée. Le registre des tests ajoute, dans la
+limite de 60 s, des tests d'autres domaines mesurés en train d'exécuter un fichier
+modifié ; il n'en retire jamais (`docs/audits/tests/registre.md`).
+
+Quand un commit précédent de la même branche a déjà un certificat vert, un module
+de tests ou un de ces jobs n'est pas relancé si le moteur prouve que rien de ce
+qui a changé depuis ne l'atteint, ou si l'arbre Git est identique. Les groupes
+critiques de la base tournent toujours. `tools/ci_pr_proof.py` authentifie cette
+preuve auprès de GitHub ; toute preuve douteuse est refusée et tout est relancé.
+`reused_modules` donne le SHA et le run d'origine de chaque module non relancé.
 Mesures et rejeu : `docs/performance/ci-impact-selection.md`.
 
 ## Réutilisation contrôlée des tests dans la FULL
@@ -296,6 +374,18 @@ it shows what was and was not checked, but cannot manufacture a Phase PASS.
 The authoritative Phase verdict still comes only from Atlas Integrity FULL,
 the critical Guide/data evidence and the phase verdict engine.
 
+
+## Un contrôle sauté n'est pas un contrôle vert (#629)
+
+GitHub compte un job sauté comme réussi. Sur un brouillon, `Public PR / Safe
+Validation`, `Certification Policy / Merge Gate`, `Doctor / CI Verdict` et `Atlas
+Delivery Guard / Delivery Contract` ne tournent pas : GitHub les affiche alors
+sous l'expression brute de leur nom, donc le contrôle exigé reste absent et GitHub attend. Sur une
+PR Ready, les quatre noms sont inchangés et les jobs s'exécutent toujours. Si le
+plan Doctor échoue, est annulé ou sauté, le Merge Gate tourne et échoue.
+
+Sur une PR Ready, `Static Debt` est lancé par `Phase Certification` et `Safe
+Validation` exige sa réussite. Sur un brouillon, il tourne seul, comme avant.
 
 ## Certification Policy / Merge Gate (AT-026)
 

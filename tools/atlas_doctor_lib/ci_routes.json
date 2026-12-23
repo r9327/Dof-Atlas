@@ -14,7 +14,7 @@
     "tools/ai_context.py",
     "tools/git_hook.py",
     ".githooks/**",
-    ".github/workflows/ai-context-ci.yml"
+    ".github/workflows/contracts.yml"
   ],
   "app-ci": [
     "app/**",
@@ -56,6 +56,7 @@
     "scripts/windows/export_app_repository.py",
     "scripts/windows/certify_app_export.py",
     "scripts/windows/atlas_launcher_entry.py",
+    "scripts/windows/app_sync_branch.py",
     "tests/test_distribution_*.py",
     "main.py",
     "launch.py",
@@ -76,7 +77,7 @@
     "app/quest_source_index.py",
     "local_dofus_data/**",
     "tests/test_encyclopedia_provider_lazy_boundary.py",
-    ".github/workflows/encyclopedia-provider-import.yml"
+    ".github/workflows/contracts.yml"
   ],
   "graphify-map": [
     "app/**",
@@ -89,6 +90,7 @@
     "tools/graphify.py",
     "tools/agent_graph.py",
     ".graphifyignore",
+    "tests/test_atlas_doctor_full_scope.py",
     ".github/workflows/graphify-map.yml"
   ],
   "graphify-targeted-ci": [
@@ -96,7 +98,7 @@
     "tools/**",
     "tests/**",
     ".ai/context_index.json",
-    ".github/workflows/graphify-targeted-ci.yml"
+    ".github/workflows/contracts.yml"
   ],
   "json-focused-data-contract": [
     "tools/atlas_json_*.py",
@@ -106,7 +108,57 @@
     "tests/test_guide_prerequisite_lookup.py",
     "data/encyclopedia/quests/*.json",
     "data/large_file_contracts.json",
-    ".github/workflows/json-focused-data-contract.yml"
+    ".github/workflows/contracts.yml"
+  ],
+  "on-demand-tools": [
+    "tools/atlas_tools_on_demand.py",
+    "tools/doctor_pr_on_demand.py",
+    "tools/atlas_doctor_lib/agent_protocol.py",
+    "tests/test_atlas_doctor_agent_protocol.py",
+    "tools/doctor_dev_lot.py",
+    "tools/doctor_oss_wheels.py",
+    "tools/atlas_json_benchmark.py",
+    "tools/atlas_doctor_lib/oss_router.py",
+    "tools/atlas_doctor_lib/oss_intelligence.py",
+    "tools/setup_doctor_oss.ps1",
+    "tests/test_atlas_tools_on_demand.py",
+    "tests/test_doctor_pr_on_demand.py",
+    "tests/test_doctor_dev_lot.py",
+    "tests/test_ci_domain_certification.py",
+    "tests/test_doctor_oss_wheels.py",
+    "tests/test_doctor_oss_hypothesis.py",
+    "tests/test_atlas_json_benchmark.py",
+    "tests/test_doctor_oss_routing.py",
+    "tests/test_doctor_oss_live.py",
+    "tests/test_doctor_oss_intelligence.py",
+    "tests/test_doctor_auto_oss.py",
+    ".github/workflows/atlas-tools-on-demand.yml",
+    ".github/workflows/contracts.yml"
+  ],
+  "on-demand-tools-windows": [
+    "tools/atlas_tools_on_demand.py",
+    "tools/doctor_pr_on_demand.py",
+    "tools/atlas_doctor_lib/agent_protocol.py",
+    "tests/test_atlas_doctor_agent_protocol.py",
+    "tools/doctor_dev_lot.py",
+    "tools/doctor_oss_wheels.py",
+    "tools/atlas_json_benchmark.py",
+    "tools/atlas_doctor_lib/oss_router.py",
+    "tools/atlas_doctor_lib/oss_intelligence.py",
+    "tools/setup_doctor_oss.ps1",
+    "tests/test_atlas_tools_on_demand.py",
+    "tests/test_doctor_pr_on_demand.py",
+    "tests/test_doctor_dev_lot.py",
+    "tests/test_ci_domain_certification.py",
+    "tests/test_doctor_oss_wheels.py",
+    "tests/test_doctor_oss_hypothesis.py",
+    "tests/test_atlas_json_benchmark.py",
+    "tests/test_doctor_oss_routing.py",
+    "tests/test_doctor_oss_live.py",
+    "tests/test_doctor_oss_intelligence.py",
+    "tests/test_doctor_auto_oss.py",
+    ".github/workflows/atlas-tools-on-demand.yml",
+    ".github/workflows/contracts.yml"
   ],
   "phase8-memory-benchmark": [
     "app/**",
