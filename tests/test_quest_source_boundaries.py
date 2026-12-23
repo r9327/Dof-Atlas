@@ -8,6 +8,7 @@ import tracemalloc
 import unittest
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
 from app.quest_source_index import QuestSourceError, QuestSources
 
@@ -514,6 +515,39 @@ class QuestSourceBoundaryTests(unittest.TestCase):
                         len(sources.mapping(source, "entries"))
                 finally:
                     sources.close()
+
+    def test_index_already_published_and_open_elsewhere_is_reused(self) -> None:
+        # Windows: WinError 5 when another reader holds the target file.
+        for disk_backed in (False, True):
+            with self.subTest(disk_backed=disk_backed), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source = root / "source.json"
+                source.write_text('{"entries": {"1": "un", "2": "deux"}}', encoding="utf-8")
+
+                def lose_the_race(temporary, target):
+                    target.write_bytes(temporary.read_bytes())
+                    raise PermissionError(13, "Access is denied")
+
+                sources = QuestSources(root / "cache", disk_backed=disk_backed)
+                try:
+                    with patch.object(Path, "replace", autospec=True, side_effect=lose_the_race):
+                        self.assertEqual(dict(sources.mapping(source, "entries")), {"1": "un", "2": "deux"})
+                finally:
+                    sources.close()
+                self.assertEqual(list((root / "cache").glob("*.tmp")), [])
+
+    def test_unwritable_index_folder_still_reports_the_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text('{"entries": {"1": "un"}}', encoding="utf-8")
+            sources = QuestSources(root / "cache")
+            try:
+                with patch.object(Path, "replace", side_effect=PermissionError(13, "denied")):
+                    with self.assertRaises(PermissionError):
+                        len(sources.mapping(source, "entries"))
+            finally:
+                sources.close()
 
 
 if __name__ == "__main__":
