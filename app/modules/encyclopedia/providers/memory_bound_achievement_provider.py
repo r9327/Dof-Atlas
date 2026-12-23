@@ -702,7 +702,7 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
             ROOT_DIR / ".cache" / "dofus_atlas" / "quest_details_v1" / "source_offsets"
         )
         self._sources.close()
-        self._sources = QuestSources(shared_source_offsets)
+        self._sources = QuestSources(shared_source_offsets, disk_backed=True)
         self._entries = None
         self._catalog_loading = True
         try:

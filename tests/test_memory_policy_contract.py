@@ -508,7 +508,7 @@ def test_achievement_provider_releases_reconstructible_source_maps() -> None:
         source.index("def _install_compact_rows(")
     ]
     assert '"quest_details_v1" / "source_offsets"' in fast_loader
-    assert "self._sources = QuestSources(shared_source_offsets)" in fast_loader
+    assert "self._sources = QuestSources(shared_source_offsets, disk_backed=True)" in fast_loader
 
 
 def test_guide_same_character_assignment_does_not_rerender_route() -> None:
