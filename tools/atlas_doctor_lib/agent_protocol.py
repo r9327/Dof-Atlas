@@ -339,10 +339,11 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "139bfb20ab348108d833307298cc0a7341e606f4",
+        "cec5950db517ef862a5b1dc94769a95d442debaf",
         {
             "## Principe": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
+            "## Tests à risque en premier (#590, 10/n)": "BEFORE_READY",
             "## Commentaire d'échec sur une PR rouge (#628)": "BEFORE_READY",
             "## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)": "BEFORE_READY",
             "## Réutilisation contrôlée des tests dans la FULL": "BEFORE_READY",

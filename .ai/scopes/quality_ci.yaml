@@ -88,6 +88,8 @@ working_set:
   - tests/test_atlas_doctor_impact_engine.py
   - tests/test_atlas_doctor_impact_tests.py
   - tests/test_ci_test_selection.py
+  - tools/atlas_doctor_lib/ci_test_order.py
+  - tests/test_ci_test_order.py
   - tools/ci_workflows.py
   - tests/test_ci_workflows.py
   - docs/performance/ci-workflows.md

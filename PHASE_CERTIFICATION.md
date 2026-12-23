@@ -86,6 +86,17 @@ et les budgets RAM/preload PASS sur le même SHA exact. Une route SCOPED et un
 verdict Doctor vert signifient seulement VALIDATED ; ils n'autorisent pas la
 fusion automatique et ne certifient pas une phase.
 
+## Tests à risque en premier (#590, 10/n)
+
+- Le certificat d'une PR lance d'abord les modules que la PR modifie, puis ceux qui
+  ont attrapé de vrais échecs en CI, les plus rentables d'abord, dans environ 90 s de
+  coût mesuré (`tools/atlas_doctor_lib/ci_test_order.py`).
+- Un échec parmi eux arrête le certificat : les autres modules sont `NOT_RUN`,
+  le certificat reste `BLOCKED` et la preuve le dit (`stopped_after_at_risk`).
+- Une PR verte lance exactement les mêmes tests qu'avant. Sans historique lisible,
+  seul l'ordre de la PR change. Un module connu pour dépendre de l'ordre garde sa
+  place et porte le numéro de son issue (`ORDER_SENSITIVE`).
+
 ## Commentaire d'échec sur une PR rouge (#628)
 
 `Atlas PR Failure Report` écrit un seul commentaire par PR rouge : la vraie cause

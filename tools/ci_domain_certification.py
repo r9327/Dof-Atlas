@@ -17,6 +17,7 @@ import tempfile
 from typing import Any, Iterable, Mapping
 
 from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
+from tools.atlas_doctor_lib.ci_test_order import at_risk, run_ordered
 from tools.atlas_doctor_lib.ci_test_selection import (
     changed_test_paths as _changed_domain_test_paths, domain_test_modules as _module_sources,
     registry_additions, registry_candidates, select_test_modules,
@@ -1238,14 +1239,15 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     known = stability.load(root, base=_git("show", f"{base_sha}:{stability.QUARANTINE}") if listed else None,
                            critical=_critical_inventory_test_ids(root))
     loader = unittest.TestLoader()
-    suite = unittest.TestSuite([loader.loadTestsFromName(name) for name in mandatory])
+    suites = {name: loader.loadTestsFromName(name) for name in mandatory}
     if loader.errors:
         raise ValueError("Unimportable mandatory domain test: " + "; ".join(loader.errors)[:1000])
-    expected = ids(suite) if mandatory else []
+    expected = ids(unittest.TestSuite(suites.values())) if mandatory else []
     if mandatory and (not expected or len(set(expected)) != len(expected)):
         raise ValueError("Empty or duplicated exact test identities")
+    first = at_risk(root, mandatory, plan["changed_paths"])
     started = time.perf_counter()
-    result = unittest.TextTestRunner(verbosity=2, resultclass=ProofResult).run(suite)
+    result, stopped = run_ordered(suites, first, known, ProofResult)
     seconds = round(time.perf_counter() - started, 3)
     # A rerun only diagnoses. Any failure outside the quarantine still blocks.
     unstable = stability.review(stability.unsuccessful(result), known)
@@ -1255,7 +1257,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     # The FULL skips a few tests; the registry may bring one. Never counted as passed.
     skipped = {name for name, status in completed
                if status == "skip" and name.rsplit(".", 2)[0] in extra["added"]}
-    complete = (not unstable["blocking"] and result.testsRun == len(expected)
+    complete = (not stopped and not unstable["blocking"] and result.testsRun == len(expected)
                 and len(set(passed)) == len(passed) and tolerated.isdisjoint(passed)
                 and tolerated.union(passed, skipped) == set(expected))
     return {
@@ -1266,6 +1268,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
         ).hexdigest(),
         "domains": domains, "required_modules": mandatory,
         "selection": {key: value for key, value in selection.items() if key != "modules"},
+        "at_risk_first": first, "stopped_after_at_risk": stopped,
         "test_registry": extra, "skipped_registry_tests": sorted(skipped),
         # Green on an earlier commit of this PR; not executed on this SHA.
         "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
@@ -1279,7 +1282,6 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
         "phase_certified": False, "merge_authorized": False,
         "note": "Only domain tests. Independent required specialists and host CI verdict must also PASS.",
     }
-
 
 
 def main() -> int:
