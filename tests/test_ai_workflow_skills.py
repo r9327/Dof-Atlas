@@ -92,7 +92,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("tests/test_ai_workflow_skills.py", manifest)
         scopes = (ROOT / ".ai/context-map.yaml").read_text(encoding="utf-8")
         self.assertIn("tests.test_ai_workflow_skills", scopes)
-        workflow = (ROOT / ".github/workflows/ai-context-ci.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         self.assertIn("test_ai_workflow_skills.py", workflow)
 
     def test_provider_instructions_route_to_doctor_and_catalog(self) -> None:

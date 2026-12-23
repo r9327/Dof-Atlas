@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import gzip
 import json
 import sqlite3
 import tempfile
+import tracemalloc
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -409,6 +411,74 @@ class QuestSourceBoundaryTests(unittest.TestCase):
                 self.assertTrue(any("optionnelle" in message for message in logs.output))
             finally:
                 sources.close()
+
+    def test_disk_index_streams_the_same_offsets_as_the_in_memory_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Source order must survive, and a repeated key behaves like a dict.
+            entries = root / "entries.json"
+            entries.write_text(
+                '{"entries": {"10": "dix", "9": "vieux", "2": {"a": [1, 2]}, "9": "neuf"}}',
+                encoding="utf-8",
+            )
+            rows = root / "rows.json"
+            rows.write_text(
+                json.dumps({"references": {"RefIds": [
+                    {"rid": 1, "data": {"id": 30, "name": "x"}},
+                    {"rid": 2, "data": {"id": 4, "name": "y"}},
+                ]}}),
+                encoding="utf-8",
+            )
+            read: dict[bool, tuple[object, ...]] = {}
+            for disk_backed in (False, True):
+                cache = root / f"cache_{disk_backed}"
+                sources = QuestSources(cache, disk_backed=disk_backed)
+                try:
+                    read[disk_backed] = (
+                        list(sources.mapping(entries, "entries").items()),
+                        list(sources.rows(rows).items()),
+                        {path.name: list(json.loads(gzip.decompress(path.read_bytes())).items())
+                         for path in cache.glob("*.json.gz")},
+                    )
+                finally:
+                    sources.close()
+            self.assertEqual(read[True], read[False])
+            self.assertEqual(
+                read[True][0], [("10", "dix"), ("9", "neuf"), ("2", {"a": [1, 2]})]
+            )
+            self.assertEqual([key for key, _row in read[True][1]], [30, 4])
+
+    def test_disk_index_never_holds_the_whole_source_in_memory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "language.json"
+            source.write_text(
+                json.dumps({"entries": {str(key): "mot" for key in range(60_000)}}),
+                encoding="utf-8",
+            )
+            sources = QuestSources(root / "cache", disk_backed=True)
+            tracemalloc.start()
+            try:
+                self.assertEqual(sources.mapping(source, "entries")["59999"], "mot")
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+                sources.close()
+            # The former dictionary of offsets alone exceeded 10 MiB here.
+            self.assertLess(peak, 4 * 1024 * 1024)
+
+    def test_malformed_source_leaves_no_partial_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "broken.json"
+            source.write_text('{"entries": {"1": "un", "2": "deux" "3"', encoding="utf-8")
+            sources = QuestSources(root / "cache", disk_backed=True)
+            try:
+                with self.assertRaises(QuestSourceError):
+                    len(sources.mapping(source, "entries"))
+            finally:
+                sources.close()
+            self.assertEqual(list((root / "cache").iterdir()), [])
 
 
 if __name__ == "__main__":

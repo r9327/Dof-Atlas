@@ -104,7 +104,6 @@ def run(output: Path, cycles: int) -> dict:
             from PySide6.QtCore import QCoreApplication, QEvent, Qt
             from PySide6.QtTest import QTest
             from PySide6.QtWidgets import QWidget, QPushButton
-            from shiboken6 import isValid
             from tools.atlas_doctor_lib.doctor_ui_qt import build_scene, settle
             from app.modules.encyclopedia.constants import GUIDES_TAB
             from app.modules.encyclopedia.views.guide_catalog_view import GuideCatalogView

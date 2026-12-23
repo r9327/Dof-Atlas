@@ -24,14 +24,13 @@ from app.modules.encyclopedia.services import (
     QuestProgressService,
 )
 from app.modules.encyclopedia.services.guide_quest_view_model import (
-    clean_requirement_line,
     clean_text,
     quest_items_from_objectives,
     quest_rewards,
     quest_solution_blocks,
     quest_solution_steps,
 )
-from app.quest_catalog import QuestCatalog, QuestRecord, array_value, doduda_rows, normalize_text, read_json_file, safe_int
+from app.quest_catalog import QuestCatalog, QuestRecord, normalize_text, read_json_file, safe_int
 
 
 DEFAULT_OUTPUT = ROOT_DIR / "artifacts" / "quests_guides_audit.json"
@@ -927,10 +926,6 @@ def normalize_path(path: str) -> str:
         return ""
     candidate = Path(text)
     return str(candidate.resolve()) if candidate.exists() else text
-
-
-def is_quest_image_path(path: str) -> bool:
-    return "data/encyclopedia/images/quests" in str(path).replace("\\", "/").casefold()
 
 
 def issue_for_quest(severity: str, category: str, quest: QuestRecord, field: str, reason: str, evidence: str = "", auto_fix: str = "") -> Issue:

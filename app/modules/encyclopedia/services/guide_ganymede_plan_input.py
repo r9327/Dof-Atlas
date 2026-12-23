@@ -7,6 +7,7 @@ verified quest objectives and participant state before automatic scheduling.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 from app.core.character_identity import require_character_key
 
@@ -114,7 +115,7 @@ def prepare_ganymede_plan_input(
     *,
     atlas_guide_ids: Iterable[str] | None = None,
     french_label_evidence: Mapping[str, object] | None = None,
-) -> dict[str, object]:
+) -> dict[str, Any]:
     """Preserve every source action occurrence without fabricating facts.
 
     Participants are explicitly selected (including zero); inventory remains

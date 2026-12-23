@@ -147,7 +147,9 @@ class GuideUltimeV5UITests(unittest.TestCase):
         source = (Path(__file__).parents[1] / "app/modules/encyclopedia/views/guides_view.py").read_text(encoding="utf-8")
         self.assertIn("GuideUltimeManualRuntimeService", source)
         self.assertIn("SharedGuideManualView", source)
-        self.assertIn('GUIDE_ULTIME_LEGACY_ID = "guide_complet"', source)
+        titles = (Path(__file__).parents[1] / "app/modules/encyclopedia/views/guide_titles.py").read_text(encoding="utf-8")
+        self.assertIn('GUIDE_ULTIME_LEGACY_ID = "guide_complet"', titles)
+        self.assertIn("GUIDE_ULTIME_LEGACY_ID", source)
         self.assertNotIn("guides_view_legacy", source)
 
     # 3. Guide ↔ Quêtes : même fichier/source de vérité

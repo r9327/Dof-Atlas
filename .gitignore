@@ -95,3 +95,4 @@ graphify-out/
 
 # Dérivé local du fond DOFUS Unity : jamais publier sans droits.
 /app/assets/themes/dofus_unity/background_selection_clean.png
+tools/static_debt_node/node_modules/

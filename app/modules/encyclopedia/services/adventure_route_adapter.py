@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -22,7 +21,6 @@ from app.modules.encyclopedia.services.guide_criterion_scope import (
 )
 
 
-QF_RE = re.compile(r"\bQf\s*=\s*(\d+)", re.IGNORECASE)
 PL_RE = re.compile(r"\bPL\s*>\s*(\d+)", re.IGNORECASE)
 PS_RE = re.compile(r"\bPs\s*=\s*(\d+)", re.IGNORECASE)
 PA_RE = re.compile(r"\bPa\s*=\s*(\d+)", re.IGNORECASE)

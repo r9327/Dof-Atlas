@@ -6,11 +6,16 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "app/modules/encyclopedia/views/shared_manual_guide_view.py"
+VIEWS = ROOT / "app/modules/encyclopedia/views"
+SOURCE = VIEWS / "shared_manual_guide_view.py"
 
 
 def _source() -> str:
     return SOURCE.read_text(encoding="utf-8")
+
+
+def _reader_source() -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(VIEWS.glob("shared_manual_*.py")))
 
 
 
@@ -25,7 +30,7 @@ class SharedGuideVisualFlowContractTests(unittest.TestCase):
 
 
     def test_detached_combat_fallback_is_gone(self) -> None:
-        source = _source()
+        source = _reader_source()
         assert "_add_unmatched_combats(root)" not in source
         assert "def _add_unmatched_combats" not in source
 
@@ -45,7 +50,7 @@ class SharedGuideVisualFlowContractTests(unittest.TestCase):
 
 
     def test_combat_rows_use_neutral_translucent_shared_style(self) -> None:
-        source = _source()
+        source = _reader_source()
         assert "GuideManualCombatInlineText" in source
         assert "GuideManualCombatInlineRow" in source
         theme = (ROOT / "app/ui/theme.py").read_text(encoding="utf-8")
@@ -53,6 +58,7 @@ class SharedGuideVisualFlowContractTests(unittest.TestCase):
         assert "background: @GLASS_SUBTLE_SURFACE;" in combat_style
         # Imported sources have their own dungeon objectives. The shared
         # legacy card must not reintroduce a detached dungeon section.
-        card_source = source.split("class SharedGuideManualCard(", 1)[1]
-        assert '"GuideManualDungeonSection"' not in card_source
+        for path in VIEWS.glob("shared_manual_*.py"):
+            if path.name != "shared_manual_objectives.py":
+                assert '"GuideManualDungeonSection"' not in path.read_text(encoding="utf-8"), path.name
         assert "_source_objectives_layout(layout, dungeon=True)" in source

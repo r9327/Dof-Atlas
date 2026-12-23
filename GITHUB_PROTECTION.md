@@ -70,8 +70,7 @@ These repository-admin settings are not applied merely because the JSON/policy f
 
 - Every external GitHub Action is pinned to an immutable 40-character commit SHA.
 - Checkout credentials are never persisted after checkout.
-- Automatic public CI runs only on GitHub-hosted runners.
-- Self-hosted workflows are manual-only and additionally require the repository owner dispatching trusted `main` code.
+- Every workflow, automatic or manual, runs only on GitHub-hosted runners. `tools.atlas_meta_integrity` rejects any self-hosted or unknown runner label.
 - Workflow `GITHUB_TOKEN` permissions are read-only.
 - Python runtime dependencies and transitives are pinned and authenticated with SHA-256 hashes.
 - Dependabot covers GitHub Actions and Python dependencies.

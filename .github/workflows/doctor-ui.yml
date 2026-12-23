@@ -134,7 +134,7 @@ jobs:
           # Explicitly supplied one-guide runtime and real Guide catalogue
           # router: denial, lazy shared rendering, per-character progress and
           # revocation. Still fabricated fixtures, never Ganymede data.
-          python -X faulthandler -m unittest -v tests.test_guide_imported_manual_runtime_service tests.test_guide_imported_manual_runtime_ui.ImportedSourceRouterQtTests
+          python -X faulthandler -m unittest -v tests.test_guide_imported_manual_runtime_service tests.test_guide_imported_manual_runtime_ui.ImportedSourceRouterQtTests tests.test_guide_source_objectives_ui tests.test_guide_source_reader_ui tests.test_guide_source_team_ui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run one session for the union of selected scenarios
         run: python -X faulthandler -m tools.atlas_doctor_lib.doctor_ui_ci run --candidate-sha "$env:CANDIDATE_SHA"

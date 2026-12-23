@@ -464,16 +464,6 @@ def upsert_map(
         return row_to_dict(row) or {}
 
 
-def replace_view_children(view_key: str) -> None:
-    init_db()
-    clean_key = str(view_key or "").strip()
-    if not clean_key:
-        raise ValueError("view_key obligatoire.")
-    with connection_scope() as connection:
-        connection.execute("DELETE FROM maps WHERE view_key = ?", (clean_key,))
-        connection.execute("DELETE FROM map_links WHERE from_view_key = ?", (clean_key,))
-
-
 def _set_map_status(view_key: str, x: int, y: int, status: str) -> dict[str, Any]:
     init_db()
     clean_key = str(view_key or "").strip()
@@ -577,31 +567,6 @@ def get_maps_for_view(view_key: str) -> list[dict[str, Any]]:
             _map_select_clause()
             + " WHERE maps.view_key = ? ORDER BY maps.y ASC, maps.x ASC",
             (str(view_key),),
-        ).fetchall()
-        return [row_to_dict(row) or {} for row in rows]
-
-
-def get_maps_around(view_key: str, center_x: int, center_y: int, radius: int = 10) -> list[dict[str, Any]]:
-    init_db()
-    radius = max(0, int(radius or 0))
-    center_x = int(center_x)
-    center_y = int(center_y)
-    with connection_scope() as connection:
-        rows = connection.execute(
-            _map_select_clause()
-            + """
-            WHERE maps.view_key = ?
-              AND maps.x BETWEEN ? AND ?
-              AND maps.y BETWEEN ? AND ?
-            ORDER BY maps.y ASC, maps.x ASC
-            """,
-            (
-                str(view_key),
-                center_x - radius,
-                center_x + radius,
-                center_y - radius,
-                center_y + radius,
-            ),
         ).fetchall()
         return [row_to_dict(row) or {} for row in rows]
 

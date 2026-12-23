@@ -412,8 +412,3 @@ def load_settings() -> AtlasSettings:
         radial_hotkey=str(profile.get(KEY_RADIAL_HOTKEY) or "").strip().upper(),
         radial_enabled=profile_bool(profile, KEY_RADIAL_ENABLED, True),
     )
-
-
-def assert_zaap_timings_unchanged(settings: AtlasSettings | None = None) -> bool:
-    timings = (settings or load_settings()).zaap_timings
-    return timings == ZaapTimings()

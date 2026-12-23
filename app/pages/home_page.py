@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
@@ -33,9 +33,8 @@ from app.ui.network_bridge import network_ui_bridge
 if TYPE_CHECKING:
     from app.modules.encyclopedia.models import Guide, GuideStep
     from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider
-    from app.modules.encyclopedia.services import (
-        AchievementProgressService,
-        GuideProgressCalculator,
+    from app.modules.encyclopedia.services import AchievementProgressService, GuideProgressCalculator
+    from app.modules.encyclopedia.services.guide_ultime_manual_runtime_core import (
         GuideUltimeManualRuntimeService,
     )
     from app.quest_catalog import QuestCatalog

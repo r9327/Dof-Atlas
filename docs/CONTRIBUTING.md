@@ -53,6 +53,19 @@ py -3.13 -m unittest tests.test_module_concerne
 py -3.13 -X utf8 -m tools.atlas_doctor agent check <chemins> --base-ref origin/main --run-tests --json
 ```
 
+Avec `--run-tests`, `agent check` lance les modules que le certificat de la PR
+lancerait, choisis par le même moteur sur l’état présent du dossier (fichiers non
+commités compris), les tests à risque en premier, plus l’index IA, les références
+des workflows et la dette statique. `--base-ref origin/main` donne la sélection de
+la PR entière ; `HEAD`, celle du travail non commité.
+
+- Lisez `not_covered` : il nomme ce qui n’a pas tourné ou manque sur la machine
+  (graphe Graphify, images LFS, catalogue des quêtes, `pyright`, modules coupés
+  par la limite) et la commande pour le préparer.
+- La durée maximale suit le coût mesuré des tests, 30 min au plus ;
+  `--timeout-seconds` la fixe. Une exécution coupée donne `REVIEW`, jamais `PASS`.
+- `--max-tests 1..8` garde l’ancienne liste courte, sans la sélection de la CI.
+
 Avant la PR, exécutez la validation indiquée par le plan. Ne lancez pas FULL par
 réflexe : FAST et les suites ciblées servent au feedback de développement ; les
 workflows de certification restent l’autorité pour le SHA fusionné.

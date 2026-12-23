@@ -137,7 +137,6 @@ def _public_lazy_exports(root: Path, target: str) -> list[dict[str, Any]]:
 
 def inspect_consumer_sites(root: Path, target: str) -> dict[str, Any]:
     """Search actual source candidates, without loading application modules."""
-    from tools import agent
     root = root.resolve()
     value = Path(target.replace("\\", "/"))
     if value.is_absolute() or ".." in value.parts or value.suffix != ".py":
@@ -221,7 +220,8 @@ def inspect_consumer_sites(root: Path, target: str) -> dict[str, Any]:
     static = {"status": "NOT_RUN", "confirmed_relationships": []}
     if (root / target).is_file():
         try:
-            static = agent.reverse_impact_payload(root, [target], depth=1)
+            from .impact_engine import graph_view
+            static = graph_view(root, [target], depth=1)
         except (RuntimeError, ValueError) as exc:
             static = {"status": "REVIEW", "reason": str(exc), "confirmed_relationships": []}
     confirmed = static.get("confirmed_relationships", [])
