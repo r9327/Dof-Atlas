@@ -58,6 +58,7 @@ class StartupWorkerSubprocessFlagsTests(unittest.TestCase):
             "app/quest_source_index.py",
             "app/startup_cache_domain_worker.py",
             "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
+            "app/modules/encyclopedia/providers/guide_summary_rows.py",
             "app/modules/encyclopedia/providers/dofus_item_provider.py",
             "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
             "app/startup_cache_warmup.py",

@@ -59,6 +59,7 @@ MEMORY_GUIDE_PROVIDER = (
     / "providers"
     / "memory_bound_guide_provider.py"
 )
+GUIDE_SUMMARY_ROWS = MEMORY_GUIDE_PROVIDER.with_name("guide_summary_rows.py")
 MEMORY_ACHIEVEMENT_PROVIDER = (
     ROOT
     / "app"
@@ -1268,7 +1269,7 @@ def test_guide_home_uses_virtualized_delegate_instead_of_widget_forest() -> None
     assert "def get_guides_for_entity" in provider
     install = provider[
         provider.index("def _install_summaries"):
-        provider.index("def _summary_from_compact_row")
+        provider.index("def _build_compact_guide_cache")
     ]
     assert "self._by_entity = defaultdict(list)" in install
     assert "for entity_key, guide_ids in by_entity_ids.items()" not in install
@@ -1330,9 +1331,10 @@ def test_guide_compact_home_rows_skip_rich_entity_decode() -> None:
     source = MEMORY_GUIDE_PROVIDER.read_text(encoding="utf-8")
     assert "_GUIDE_COMPACT_SCHEMA = 2" in source
 
-    summary = source[
-        source.index("def _summary_payload"):
-        source.index("def _entity_index_payload")
+    rows = GUIDE_SUMMARY_ROWS.read_text(encoding="utf-8")
+    summary = rows[
+        rows.index("def _summary_payload"):
+        rows.index("def _entity_index_payload")
     ]
     assert '"progress_quest_ids"' in summary
     assert '"steps": [' not in summary
@@ -1348,14 +1350,14 @@ def test_guide_compact_home_rows_skip_rich_entity_decode() -> None:
 
     entity_lookup = source[
         source.index("def get_guides_for_entity"):
-        source.index("def _progress_quest_ids_from_row")
+        source.index("def _load(self)")
     ]
     assert '\'"kind":"entity_index"\' not in line' in entity_lookup
     assert 'row.get("kind") != "entity_index"' in entity_lookup
 
 
 def test_guide_home_summary_stays_metadata_only() -> None:
-    provider = MEMORY_GUIDE_PROVIDER.read_text(encoding="utf-8")
+    provider = GUIDE_SUMMARY_ROWS.read_text(encoding="utf-8")
     summary = provider[
         provider.index("def _summary_from_compact_row"):
         provider.index("def _summary_from_payload")
@@ -1364,7 +1366,7 @@ def test_guide_home_summary_stays_metadata_only() -> None:
     assert "GuideSection(" not in summary
     assert "EntityRef(" not in summary
     assert "dofus_item_provider.get_by_id" not in summary
-    assert "def progress_quest_ids_for" in provider
+    assert "def progress_quest_ids_for" in MEMORY_GUIDE_PROVIDER.read_text(encoding="utf-8")
 
     calculator = (
         ROOT
