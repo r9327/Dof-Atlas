@@ -536,6 +536,30 @@ class QuestSourceBoundaryTests(unittest.TestCase):
                     sources.close()
                 self.assertEqual(list((root / "cache").glob("*.tmp")), [])
 
+    def test_index_being_published_elsewhere_is_awaited(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text('{"entries": {"1": "un"}}', encoding="utf-8")
+            pending = []
+
+            def other_reader_is_publishing(temporary, target):
+                pending.append((target, temporary.read_bytes()))
+                raise PermissionError(13, "Access is denied")
+
+            def publish(_seconds):
+                target, content = pending.pop()
+                target.write_bytes(content)
+
+            sources = QuestSources(root / "cache")
+            try:
+                with patch.object(Path, "replace", autospec=True, side_effect=other_reader_is_publishing), \
+                        patch("app.quest_source_index.sleep", side_effect=publish):
+                    self.assertEqual(dict(sources.mapping(source, "entries")), {"1": "un"})
+            finally:
+                sources.close()
+            self.assertEqual(pending, [])
+
     def test_unwritable_index_folder_still_reports_the_failure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
