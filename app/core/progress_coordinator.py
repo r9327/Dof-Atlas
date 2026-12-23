@@ -56,7 +56,6 @@ class InterProcessResourceLock:
         try:
             self.lock_path.parent.mkdir(parents=True, exist_ok=True)
             handle = self.lock_path.open("a+b")
-            self._ensure_lock_byte(handle)
             while True:
                 try:
                     self._try_os_lock(handle)
@@ -67,6 +66,9 @@ class InterProcessResourceLock:
                     if monotonic() >= deadline:
                         raise self._timeout_error() from exc
                     sleep(min(LOCK_RETRY_SECONDS, max(0.0, deadline - monotonic())))
+            # Windows permits locking beyond EOF. Initialize only after winning
+            # the OS lock, otherwise concurrent first writers can hit EACCES.
+            self._ensure_lock_byte(handle)
             self._handle = handle
             self._owner_thread_id = threading.get_ident()
             self._depth = 1
@@ -354,6 +356,17 @@ class CoordinatedProgressReader:
             self._seen_generation = -1
             self._coordinated_invalidate()
             raise
+
+    def _commit_progress_locked(self, writer) -> None:
+        """Single commit step shared by every progress mutation.
+
+        Caller holds ``self._coordinator.lock`` and has reloaded, then mutated
+        ``self.progress``. This validates, writes atomically through ``writer``
+        and publishes exactly one new generation. A failed write publishes
+        nothing and forces the next read to reload from disk.
+        """
+        self._persist_progress_snapshot_locked(writer)
+        self._accept_snapshot_locked(changed=True)
 
     def _ensure_fresh(self) -> None:
         if self._seen_generation == self._coordinator.generation:

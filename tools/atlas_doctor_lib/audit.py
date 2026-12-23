@@ -787,7 +787,7 @@ def run_audit(
             recommendation = (
                 'Conserver avec son contrat/test; le nom seul ne prouve jamais du code mort.'
                 if references
-                else 'Prouver le wiring dynamique ou supprimer le symbole apres reverse-impact.'
+                else 'Prouver le wiring dynamique ou supprimer le symbole apres explain --view graph.'
             )
             issues.append(Issue(rule, 'legacy', 'INFO', confidence, path, lineno, title, f'{name} contient {marker}; references={references}', recommendation))
 

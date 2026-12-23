@@ -11,13 +11,11 @@ from pathlib import Path
 from threading import local
 from typing import Any, Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QColor, QIcon, QKeySequence, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QAbstractItemView,
-    QCheckBox,
-    QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -26,15 +24,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMainWindow,
     QMenu,
-    QMessageBox,
-    QScrollArea,
     QSizePolicy,
-    QSplashScreen,
-    QSpinBox,
-    QStackedWidget,
-    QSystemTrayIcon,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -43,14 +34,7 @@ from PySide6.QtWidgets import (
 from app.constants import (
     BOOTSTRAP_STATUS_FILE,
     KEY_DEBUG_MODE,
-    KEY_SCRIPT_SPEED,
     KEY_SESSION_ORDER,
-    KEY_STOP_SCRIPT_HOTKEY,
-    KEY_SWITCH_CHARACTER,
-    KEY_SWITCH_CLICK,
-    KEY_SWITCH_DOUBLE_CLICK,
-    KEY_SWITCH_MOVEMENT,
-    KEY_TOPMOST,
     KEY_TRAVEL_TEXT,
     KEY_ZAAP_CLICK_LOCKED,
     KEY_ZAAP_CLICK_POSITION,

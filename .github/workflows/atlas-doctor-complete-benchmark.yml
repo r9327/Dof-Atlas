@@ -84,10 +84,12 @@ jobs:
       complete_campaign: true
 
   native-distribution:
-    name: Doctor / build actual EXE, installer, update and SHA256 candidate
+    # A PR checks the packaging contracts only. The EXE is built when the owner
+    # synchronises Dof-Atlas-App, or by a manual run of this campaign.
+    name: Doctor / packaging contracts (EXE on manual runs only)
     uses: ./.github/workflows/atlas-windows-distribution.yml
     with:
-      full_candidate: true
+      full_candidate: ${{ github.event_name == 'workflow_dispatch' }}
 
   graphify:
     name: Doctor / complete Graphify AST and edges
@@ -293,7 +295,10 @@ jobs:
               "not_covered_on_github_hosted_qt_offscreen": [
                   "8 real DOFUS clients (Organizer multi-client fixture stress is separate; Atlas is single-instance)",
                   "physically constrained low-end Windows hardware (one-core simulation measured separately)",
-                  "Human-visible GPU/FPS/DPI UI is NOT covered (Qt offscreen; actual EXE/installer are executed separately)",
+                  "Human-visible GPU/FPS/DPI UI is NOT covered (Qt offscreen)",
+                  "Windows EXE/installer: " + ("built and executed by the packaging job"
+                      if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+                      else "NOT RUN on a pull request, built at the App synchronisation"),
                   "Real public network update/download/rollback NOT covered (offline signed candidate + update contracts tested)",
                   "all clicks and mutations inside every business page",
                   "placeholder business features not implemented",
