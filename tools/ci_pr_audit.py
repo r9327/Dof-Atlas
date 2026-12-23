@@ -9,6 +9,7 @@ import re
 import subprocess
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
+UNAVAILABLE = "Evidence unavailable"
 
 
 def safe(value: object) -> str:
@@ -241,7 +242,7 @@ def inspect_drift(repository: str, number: int, *, api=github_api) -> dict:
             status, reason = "SYNC_RECOMMENDED", "Base advanced; synchronize before drift accumulates"
         report.update(status=status, reason=reason)
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
-        report.update(status="UNKNOWN", reason=f"Evidence unavailable ({type(exc).__name__})")
+        report.update(status="UNKNOWN", reason=f"{UNAVAILABLE} ({type(exc).__name__})")
     return report
 
 
@@ -302,11 +303,15 @@ def run_drift(args) -> int:
         stream.write(render_drift(report))
         if report.get("status") == "UNKNOWN":
             stream.write("\nPR inventory unavailable — UNKNOWN, not clean.\n")
+    # On main the subject is every open PR: their conflicts are the observation, not a
+    # defect of main. Only an observation that could not be made is red there.
+    sweep = args.pr_number is None
     blocked = report.get("status") == "UNKNOWN"
     for row in report["pull_requests"]:
         if row["status"] != "UP_TO_DATE":
             print(f"::warning title=PR branch drift::PR #{row['pr']} {row['status']}")
-        blocked |= row["status"] in {"CONFLICT", "REVIEW_REQUIRED", "UNKNOWN", "STALE"}
+        blocked |= (row["reason"].startswith(UNAVAILABLE) if sweep else
+                    row["status"] in {"CONFLICT", "REVIEW_REQUIRED", "UNKNOWN", "STALE"})
     return 1 if blocked else 0
 
 

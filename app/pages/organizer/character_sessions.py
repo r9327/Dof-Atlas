@@ -12,7 +12,6 @@ from app.constants import (
     KEY_DEBUG_MODE,
     KEY_DOUBLE_CLICK_HOTKEY,
     KEY_PRIMARY_WINDOW,
-    KEY_SCRIPT_SPEED,
     KEY_SESSION_ORDER,
     KEY_STOP_SCRIPT_HOTKEY,
     KEY_NEXT_CHARACTER_HOTKEY,
@@ -30,8 +29,8 @@ from app.core.file_stamp import resolved_mtime_size_stamp
 from app.core.character_identity import iter_verified_character_bindings
 from app.quest_catalog import is_generic_dofus_client_name
 from app.services.profile_settings_service import ProfileSettingsService
+from app.core.text import clean_auto_group_name
 from app.storage import (
-    clean_auto_group_name,
     default_profiles,
     format_zaap_ratio,
     invoke_compatible_callback,
@@ -167,11 +166,6 @@ class CharacterSessionsMixin:
         current[KEY_SESSION_ORDER] = list(self.character_order_service.load_order())
         self.profiles = current
         self._profiles_baseline = dict(current)
-
-    def reload_profiles_and_export(self) -> None:
-        self.profiles = self.load_profiles()
-        self.export_client_index()
-        self.request_sessions_render()
 
     def refresh_sessions_and_export(self, render: bool = False) -> bool:
         self.profiles = self.load_profiles()
@@ -337,14 +331,6 @@ class CharacterSessionsMixin:
         seen = set()
         return [key for key in keys if key and not (key in seen or seen.add(key))]
 
-    def saved_session_order_map(self) -> dict[str, int]:
-        return {
-            key: index
-            for index, key in enumerate(
-                self.character_order_service.load_order()[:SESSION_SLOT_COUNT]
-            )
-        }
-
     def apply_saved_session_order(self, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return self.build_session_slots(sessions)
 
@@ -391,22 +377,6 @@ class CharacterSessionsMixin:
         self.profiles[KEY_SESSION_SLOT_ASSIGNMENTS] = current_slots
         if hasattr(self, "_profiles_baseline"):
             self._profiles_baseline[KEY_SESSION_SLOT_ASSIGNMENTS] = current_slots
-
-    def primary_session(self) -> dict[str, Any] | None:
-        primary = str(self.profiles.get(KEY_PRIMARY_WINDOW, ""))
-        if not primary:
-            return None
-        primary_matched = False
-        for session in self.sessions:
-            name = session_name(session)
-            hwnd = session_hwnd(session)
-            if not name or hwnd <= 0:
-                continue
-            if self.session_is_primary(name, hwnd, primary, session):
-                if primary.startswith("hwnd:") or not primary_matched:
-                    return session
-                primary_matched = True
-        return None
 
     def launch_auto_group(self) -> None:
         self.capture_target = None
@@ -691,32 +661,6 @@ class CharacterSessionsMixin:
             and normalize_key(clean_auto_group_name(session_name(row))) == legacy_key
         ]
         return len(matches) == 1 and matches[0] is session
-
-    def rebind_primary_preference(self) -> None:
-        primary = str(self.profiles.get(KEY_PRIMARY_WINDOW, "")).strip()
-        if not primary or primary.startswith("character:"):
-            return
-        matches = [
-            session
-            for session in self.sessions
-            if session_is_detected(session)
-            and self.session_is_primary(
-                session_name(session),
-                session_hwnd(session),
-                primary,
-                session,
-            )
-        ]
-        if len(matches) != 1:
-            return
-        token = self.primary_token_for_session(
-            session_name(matches[0]),
-            session_hwnd(matches[0]),
-            matches[0],
-        )
-        if token and token != primary:
-            self.profiles[KEY_PRIMARY_WINDOW] = token
-            self.save_profiles(self.profiles)
 
     def set_primary_window(self, session: dict[str, Any] | str) -> None:
         current = str(self.profiles.get(KEY_PRIMARY_WINDOW, ""))

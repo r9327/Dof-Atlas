@@ -16,6 +16,7 @@ from typing import Any
 SCHEMA_VERSION = 1
 HOT_ROUND_TRIPS = 5
 ENVIRONMENT_KEYS = ("platform", "python", "pyside", "qt_qpa_platform")
+_IDLE_CAPACITY_METRIC = "idle_parent_cpu_machine_capacity_percent"
 
 
 def milliseconds(started: float) -> float:
@@ -134,13 +135,37 @@ def _wait_until_with_ui_block(
     raise RuntimeError(f"Timeout while waiting for {description} ({timeout:.1f}s).")
 
 
-def _measure_idle_cpu_percent(app: Any, seconds: float = 1.0) -> float:
+def _valid_logical_cpu_count(count: object) -> bool:
+    return type(count) is int and count > 0
+
+
+def _measure_idle_cpu(
+    app: Any, seconds: float = 1.0, *, logical_cpu_count: int | None,
+) -> dict[str, float | None]:
+    """Measure parent CPU once, with both time and a nominal machine denominator."""
     wall_started = time.perf_counter()
     cpu_started = time.process_time()
     _pump_events(app, seconds)
-    wall_elapsed = max(time.perf_counter() - wall_started, 1e-9)
-    cpu_elapsed = max(time.process_time() - cpu_started, 0.0)
-    return round((cpu_elapsed / wall_elapsed) * 100.0, 2)
+    wall_elapsed = time.perf_counter() - wall_started
+    cpu_elapsed = time.process_time() - cpu_started
+    one_core = (
+        100.0 * cpu_elapsed / wall_elapsed
+        if 0 < wall_elapsed < float("inf") and 0 <= cpu_elapsed < float("inf")
+        else None
+    )
+    return {
+        "idle_cpu_sample_seconds": seconds,
+        "idle_cpu_observed_seconds": round(wall_elapsed, 6)
+        if 0 <= wall_elapsed < float("inf") else None,
+        "idle_cpu_process_seconds": round(cpu_elapsed, 6)
+        if 0 <= cpu_elapsed < float("inf") else None,
+        "idle_cpu_percent_one_core": round(one_core, 2) if one_core is not None else None,
+        _IDLE_CAPACITY_METRIC: (
+            round(one_core / logical_cpu_count, 4)
+            if one_core is not None and _valid_logical_cpu_count(logical_cpu_count)
+            else None
+        ),
+    }
 
 
 def _current_encyclopedia_page(window: Any) -> Any | None:
@@ -376,7 +401,8 @@ def measure_sample(root: Path) -> dict[str, Any]:
 
         _pump_events(app, 0.1)
         rss_after_round_trips_mb = current_rss_mb()
-        idle_cpu_percent_one_core = _measure_idle_cpu_percent(app, 1.0)
+        logical_cpu_count = os.cpu_count()
+        idle_cpu = _measure_idle_cpu(app, 1.0, logical_cpu_count=logical_cpu_count)
 
         metrics = {
             "startup_constructor_ms": constructor_ms,
@@ -410,8 +436,7 @@ def measure_sample(root: Path) -> dict[str, Any]:
             "rss_after_first_guide_detail_mb": rss_after_first_guide_detail_mb,
             "rss_after_all_views_mb": rss_after_all_views_mb,
             "rss_after_round_trips_mb": rss_after_round_trips_mb,
-            "idle_cpu_percent_one_core": idle_cpu_percent_one_core,
-            "idle_cpu_sample_seconds": 1.0,
+            **idle_cpu,
         }
         return {
             "schema_version": SCHEMA_VERSION,
@@ -422,6 +447,7 @@ def measure_sample(root: Path) -> dict[str, Any]:
                 "pyside": pyside_version,
                 "qt_qpa_platform": os.environ.get("QT_QPA_PLATFORM", ""),
                 "git_head": git_head(root),
+                "logical_cpu_count": logical_cpu_count,
             },
             "metrics": metrics,
             "success_catalogue": {
@@ -469,37 +495,57 @@ _SUCCESS_DISTRIBUTION_METRICS = (
 )
 
 
-def _achievement_distributions(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Descriptive nearest-rank percentiles; never confuse 3 runs with a stable p99."""
+def _cost_distributions(
+    samples: list[dict[str, Any]],
+    *,
+    metrics: tuple[str, ...] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Describe observed costs; a small or incomplete sample is not a stable tail."""
+
+    observations: dict[str, list[float]] = {}
+    for sample in samples:
+        for metric, value in _flatten_numeric(sample.get("metrics") or {}).items():
+            if (
+                _is_cost_metric(metric)
+                and (metrics is None or metric in metrics)
+                and 0 <= value < float("inf")
+            ):
+                observations.setdefault(metric, []).append(value)
+
+    def rank(ordered: list[float], pct: int) -> float:
+        # ceil(n * pct / 100) - 1, without Python's round-to-even.
+        return round(ordered[(len(ordered) * pct + 99) // 100 - 1], 3)
+
+    def quality(count: int, minimum: int) -> str:
+        if count != len(samples):
+            return "INCOMPLETE"
+        return "DESCRIPTIVE_ONLY" if count < minimum else "SAMPLED"
 
     output: dict[str, dict[str, Any]] = {}
-    for metric in _SUCCESS_DISTRIBUTION_METRICS:
-        values = sorted(
-            float(value)
-            for sample in samples
-            for value in [(sample.get("metrics") or {}).get(metric)]
-            if isinstance(value, (int, float))
-            and not isinstance(value, bool)
-            and 0 <= float(value) < float("inf")
-        )
-        if not values:
-            continue
-
-        def rank(pct: int) -> float:
-            # ceil(n * pct / 100) - 1, without Python's round-to-even.
-            index = max(0, min(len(values) - 1, (len(values) * pct + 99) // 100 - 1))
-            return round(values[index], 3)
-
+    for metric, values in sorted(observations.items()):
+        values.sort()
+        count = len(values)
+        if metric.endswith("_mb"):
+            unit = "MB"  # Legacy field name; measured RSS uses MiB.
+        elif metric.endswith("_percent_one_core"):
+            unit = "% one core"
+        elif metric == _IDLE_CAPACITY_METRIC:
+            unit = "% machine capacity (parent)"
+        elif metric.endswith("_percent"):
+            unit = "%"
+        else:
+            unit = "ms"
         output[metric] = {
-            "unit": "MB" if metric.endswith("_mb") else "ms",
-            "sample_count": len(values),
+            "unit": unit,
+            "sample_count": count,
             "planned_samples": len(samples),
-            "p50": rank(50),
-            "p95": rank(95),
-            "p99": rank(99),
-            # At <100 samples nearest-rank p99 is usually only the observed
-            # maximum, not a reliable 99th percentile population estimate.
-            "p99_quality": "DESCRIPTIVE_ONLY" if len(values) < 100 else "SAMPLED",
+            "min": round(values[0], 3),
+            "p50": rank(values, 50),
+            "p95": rank(values, 95),
+            "p99": rank(values, 99),
+            "max": round(values[-1], 3),
+            "p95_quality": quality(count, 20),
+            "p99_quality": quality(count, 100),
         }
     return output
 
@@ -520,7 +566,10 @@ def _success_catalogue_strata(samples: list[dict[str, Any]]) -> dict[str, dict[s
             label = "UNKNOWN"
         groups.setdefault(label, []).append(sample)
     return {
-        label: {"sample_count": len(rows), "distributions": _achievement_distributions(rows)}
+        label: {
+            "sample_count": len(rows),
+            "distributions": _cost_distributions(rows, metrics=_SUCCESS_DISTRIBUTION_METRICS),
+        }
         for label, rows in sorted(groups.items())
     }
 
@@ -531,10 +580,24 @@ def aggregate_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
     environment = dict(samples[0].get("environment") or {})
     # A p95 across different code revisions or Qt environments is not
     # evidence for any exact-SHA certification.
-    for index, sample in enumerate(samples[1:], 2):
+    for index, sample in enumerate(samples, 1):
         observed = sample.get("environment") or {}
+        cpu_count = observed.get("logical_cpu_count")
+        if (
+            (cpu_count is not None and not _valid_logical_cpu_count(cpu_count))
+            or cpu_count != environment.get("logical_cpu_count")
+        ):
+            raise ValueError(f"Runtime sample {index} has mixed or invalid logical_cpu_count.")
+        if (
+            not _valid_logical_cpu_count(cpu_count)
+            and (sample.get("metrics") or {}).get(_IDLE_CAPACITY_METRIC) is not None
+        ):
+            raise ValueError(f"Runtime sample {index} has CPU capacity evidence without a denominator.")
         for key in (*ENVIRONMENT_KEYS, "git_head"):
-            if observed.get(key) != environment.get(key):
+            value = observed.get(key)
+            if not isinstance(value, str) or value.strip().lower() in {"", "unknown"}:
+                raise ValueError(f"Runtime sample {index} has missing or invalid {key}.")
+            if value != environment.get(key):
                 raise ValueError(
                     f"Runtime sample {index} differs on {key}; "
                     "refusing mixed-SHA/environment benchmark."
@@ -547,7 +610,7 @@ def aggregate_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
         "environment": environment,
         "sample_count": len(samples),
         "samples": samples,
-        "distributions": _achievement_distributions(samples),
+        "distributions": _cost_distributions(samples),
         "success_catalogue_strata": _success_catalogue_strata(samples),
         "medians": medians,
         # Doctor compare/report historically reads benchmark.after. Keep that
@@ -613,6 +676,18 @@ def compare_to_baseline(
         for key in ENVIRONMENT_KEYS
         if current_environment.get(key) != baseline_environment.get(key)
     ]
+    current_count = current_environment.get("logical_cpu_count")
+    baseline_count = baseline_environment.get("logical_cpu_count")
+    if any(count is not None and not _valid_logical_cpu_count(count)
+           for count in (current_count, baseline_count)):
+        mismatches.append("logical_cpu_count")
+    elif current_count is not None and baseline_count is not None and current_count != baseline_count:
+        mismatches.append("logical_cpu_count")
+    # Legacy evidence has no denominator. Keep common old costs comparable,
+    # but never estimate capacity-normalized CPU from it.
+    capacity_comparable = (
+        _valid_logical_cpu_count(current_count) and current_count == baseline_count
+    )
     if mismatches:
         return {
             "status": "UNAVAILABLE",
@@ -625,7 +700,9 @@ def compare_to_baseline(
     baseline_values = _flatten_numeric(_baseline_medians(baseline))
     rows: list[dict[str, Any]] = []
     for metric in sorted(current_values.keys() & baseline_values.keys()):
-        if not _is_cost_metric(metric):
+        if not _is_cost_metric(metric) or (
+            metric == _IDLE_CAPACITY_METRIC and not capacity_comparable
+        ):
             continue
         before = baseline_values[metric]
         after = current_values[metric]

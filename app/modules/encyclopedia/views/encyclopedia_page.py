@@ -8,22 +8,20 @@ from queue import Empty, Queue
 from threading import Event, Thread, current_thread
 from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QTabWidget, QVBoxLayout, QWidget
 
 from app.background_work import background_io_priority
 from app.core.character_identity import is_character_key
 from app.constants import CLIENT_INDEX_JSON, CRAFT_SELECTION_FILE, PROFILE_FILE, QUEST_PROGRESS_FILE
 from app.modules.encyclopedia.constants import (
-    ACHIEVEMENTS_TAB, ARCHMONSTERS_TAB, DEFAULT_TAB, DUNGEONS_TAB,
-    ENCYCLOPEDIA_TABS, GUIDES_TAB, MONSTERS_TAB, QUESTS_TAB, WANTED_TAB, BESTIARY_TABS,
+    ACHIEVEMENTS_TAB, DEFAULT_TAB, ENCYCLOPEDIA_TABS, GUIDES_TAB, QUESTS_TAB, BESTIARY_TABS,
 )
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.services import (
     EncyclopediaService,
     QuestGraphService,
     QuestProgressService,
-    build_related_encyclopedia_data,
 )
 from app.modules.encyclopedia.services.lazy_progress_service import (
     ACHIEVEMENT_PROGRESS_FILE,
@@ -36,20 +34,17 @@ from app.modules.encyclopedia.views.related_preload_state import (
     RelatedPreloadGate,
     RelatedPreloadState,
 )
-from app.pages.quest_character_cache import (
+from app.services.quest_character_cache import (
     quest_character_source_signature, cached_load_quest_characters as load_quest_characters,
 )
 from app.ui.components import (
-    AtlasComboBox, AtlasPageTitle, AtlasUnavailablePage, set_unity_widget_property,
+    AtlasComboBox, AtlasUnavailablePage, set_unity_widget_property,
     populate_character_combo, select_character_combo_key,
 )
 from app.quest_catalog import QuestCharacter
 
 if TYPE_CHECKING:
     from app.modules.encyclopedia.views.achievements_view import AchievementsView
-    from app.modules.encyclopedia.views.deferred_achievement_guides_view import (
-        DeferredAchievementGuidesView,
-    )
     from app.pages.lazy_quests_page import LazyQuestsPage
     from app.pages.quests_page import QuestsPage
     from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import (
@@ -108,10 +103,6 @@ def _resolve_progressive_quests_page_type() -> type:
 
 def _is_achievements_view(widget: object) -> bool:
     return type(widget).__name__ == "AchievementsView"
-
-
-def _is_guides_view(widget: object) -> bool:
-    return type(widget).__name__ in {"GuideCatalogView", "DeferredAchievementGuidesView"}
 
 
 def _has_embedded_search(widget: object) -> bool:
@@ -473,11 +464,6 @@ class EncyclopediaPage(QWidget):
             return
         self.quest_page.set_character_key(self.current_character_key)
 
-    def on_search_changed(self, text: str) -> None:
-        widget = self.tabs.currentWidget()
-        if _is_guides_view(widget):
-            widget.set_search_text(text)
-
     def _on_tab_changed_base(self, index: int) -> None:
         if index < 0:
             return
@@ -513,10 +499,6 @@ class EncyclopediaPage(QWidget):
         active = (label if label is not None else self.current_tab_label()) == GUIDES_TAB
         tab_bar = self.tabs.tabBar()
         set_unity_widget_property(tab_bar, "guideActive", active)
-
-    def _sync_search_visibility_base(self) -> None:
-        """Compatibility hook: the Encyclopedia no longer has global search."""
-        return
 
     def navigate_to_entity(self, entity_type: str, entity_id: int | str, **context: object) -> bool:
         entity_type = str(entity_type)
@@ -908,10 +890,6 @@ class EncyclopediaPage(QWidget):
             return
 
         self._on_tab_changed_base(index)
-
-    def _sync_search_visibility_indexed(self) -> None:
-        # Individual Quêtes, Succès and Sommaire searches remain untouched.
-        self._sync_search_visibility_base()
 
     def _on_tab_changed_indexed_runtime(self, index: int) -> None:
         if index < 0:

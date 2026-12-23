@@ -7,6 +7,7 @@ working_set:
   - tests/test_network_application_coordinator.py
   - tests/test_network_wire.py
   - app/ui/network_bridge.py
+  - app/core/network_presentation.py
 shared_dependencies:
   - persistence_identity
   - windows_qt_runtime

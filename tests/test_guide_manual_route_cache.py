@@ -536,7 +536,7 @@ class GuideManualRouteCacheTests(unittest.TestCase):
         self.assertEqual(raw, originals)
 
     def test_catalog_start_metadata_skips_unneeded_image_file_probes(self) -> None:
-        from app.modules.encyclopedia.services import guide_quest_view_model as model
+        from app.modules.encyclopedia.services import guide_quest_start as model
         quest = SimpleNamespace(
             level_min=100, zones=("Astrub",), steps=(),
             source_info={

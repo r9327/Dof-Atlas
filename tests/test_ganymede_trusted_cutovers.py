@@ -134,8 +134,9 @@ class TrustedCutoverBuilderTests(unittest.TestCase):
             prepare_trusted_cutover(self.preview)
 
     def test_candidate_labels_are_not_canonical_evidence(self):
-        self.preview["sections"][0]["steps"][0]["verified_actions"] = []
-        with self.assertRaises(ValueError):
+        step = self.preview["sections"][0]["steps"][0]
+        step["verified_actions"] = step["source_action_candidates"]
+        with self.assertRaisesRegex(ValueError, "Unverified action"):
             prepare_trusted_cutover(self.preview)
 
     def test_unreviewed_automatic_actions_cannot_be_activated(self):

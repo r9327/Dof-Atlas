@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import gzip
 import json
 import sqlite3
 import tempfile
+import tracemalloc
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -409,6 +411,109 @@ class QuestSourceBoundaryTests(unittest.TestCase):
                 self.assertTrue(any("optionnelle" in message for message in logs.output))
             finally:
                 sources.close()
+
+    def test_disk_index_streams_the_same_offsets_as_the_in_memory_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Source order must survive, and a repeated key behaves like a dict.
+            entries = root / "entries.json"
+            entries.write_text(
+                '{"entries": {"10": "dix", "9": "vieux", "2": {"a": [1, 2]}, "9": "neuf"}}',
+                encoding="utf-8",
+            )
+            rows = root / "rows.json"
+            rows.write_text(
+                json.dumps({"references": {"RefIds": [
+                    {"rid": 1, "data": {"id": 30, "name": "x"}},
+                    {"rid": 2, "data": {"id": 4, "name": "y"}},
+                ]}}),
+                encoding="utf-8",
+            )
+            read: dict[bool, tuple[object, ...]] = {}
+            for disk_backed in (False, True):
+                cache = root / f"cache_{disk_backed}"
+                sources = QuestSources(cache, disk_backed=disk_backed)
+                try:
+                    read[disk_backed] = (
+                        list(sources.mapping(entries, "entries").items()),
+                        list(sources.rows(rows).items()),
+                        {path.name: list(json.loads(gzip.decompress(path.read_bytes())).items())
+                         for path in cache.glob("*.json.gz")},
+                    )
+                finally:
+                    sources.close()
+            self.assertEqual(read[True], read[False])
+            self.assertEqual(
+                read[True][0], [("10", "dix"), ("9", "neuf"), ("2", {"a": [1, 2]})]
+            )
+            self.assertEqual([key for key, _row in read[True][1]], [30, 4])
+
+    def test_disk_index_never_holds_the_whole_source_in_memory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "language.json"
+            source.write_text(
+                json.dumps({"entries": {str(key): "mot" for key in range(60_000)}}),
+                encoding="utf-8",
+            )
+            sources = QuestSources(root / "cache", disk_backed=True)
+            tracemalloc.start()
+            try:
+                self.assertEqual(sources.mapping(source, "entries")["59999"], "mot")
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+                sources.close()
+            # The former dictionary of offsets alone exceeded 10 MiB here.
+            self.assertLess(peak, 4 * 1024 * 1024)
+
+    def test_malformed_source_leaves_no_partial_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "broken.json"
+            source.write_text('{"entries": {"1": "un", "2": "deux" "3"', encoding="utf-8")
+            sources = QuestSources(root / "cache", disk_backed=True)
+            try:
+                with self.assertRaises(QuestSourceError):
+                    len(sources.mapping(source, "entries"))
+            finally:
+                sources.close()
+            self.assertEqual(list((root / "cache").iterdir()), [])
+
+    def test_native_shortcuts_keep_every_awkward_value(self) -> None:
+        # Quotes, escapes, brackets and long texts fall on many buffer ends.
+        texts = ["", "é", '"', "\\", '\\"', "{", "}]", "a,b", ":", "\n", "mot " * 40, "x" * 70_000]
+        entries: dict[str, object] = {}
+        for number in range(6_000):
+            text = texts[number % 11] + texts[number // 11 % 11]
+            entries[f"{number}{text}"] = (
+                text, {"a": [text, {"b": [[], {}]}]}, [[text], text], number, None, text,
+            )[number % 6]
+        entries["long"] = texts[-1]
+        entries["last"] = "fin"
+        for style in ({}, {"indent": 1}, {"separators": (",", ":"), "ensure_ascii": False}):
+            with self.subTest(style=style), tempfile.TemporaryDirectory() as tmp:
+                source = Path(tmp) / "source.json"
+                source.write_text(json.dumps({"entries": entries}, **style), encoding="utf-8")
+                sources = QuestSources(Path(tmp) / "cache")
+                try:
+                    self.assertEqual(list(sources.mapping(source, "entries").items()),
+                                     list(entries.items()))
+                finally:
+                    sources.close()
+
+    def test_native_shortcuts_still_refuse_malformed_values(self) -> None:
+        for broken in ('"1": {"a": [1}]', '"1": "un" "2": "deux"', '"1": "un", "2": ["x"',
+                       '"1" "un", "2": "deux"', '"1": "un", "2": "deux'):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as tmp:
+                source = Path(tmp) / "broken.json"
+                source.write_text('{"entries": {' + broken + "}}", encoding="utf-8")
+                sources = QuestSources(Path(tmp) / "cache")
+                try:
+                    with self.assertRaises(QuestSourceError):
+                        len(sources.mapping(source, "entries"))
+                finally:
+                    sources.close()
 
 
 if __name__ == "__main__":

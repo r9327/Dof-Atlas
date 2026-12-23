@@ -1,0 +1,438 @@
+"""Team of the Guide reader: portraits, progress and sheet validation."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from PySide6.QtCore import QSignalBlocker
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from app.core.character_identity import is_character_key
+from app.core.numbers import clamped_percent
+from app.modules.encyclopedia.views.guide_ultime_manual_view import (
+    GuideUltimeManualView,
+)
+from app.ui.components import (
+    clear_unity_widget_layout,
+    AtlasGuideParticipantPortrait,
+    atlas_guide_symbol_icon as _guide_symbol_icon,
+)
+from app.ui.theme import PALETTE
+
+
+
+class ParticipantsView(GuideUltimeManualView):
+    """Selected characters and their validation of the current sheet."""
+
+    # Set by the concrete reader when it builds its widgets.
+    participants_button: Any
+    participants_layout: Any
+    validation_host: Any
+    _participant_buttons: Any
+    _preparation_quantity_drafts: Any
+    if TYPE_CHECKING:
+        def _sync_compact_action_labels(self) -> None: ...
+        def _render_window(self, *, reset_scroll: bool = False) -> None: ...
+
+    def _participant_source_signature(self) -> tuple[object, ...]:
+        from app.services.quest_character_cache import quest_character_source_signature
+
+        service = self.participant_service
+        profile_path = getattr(service, "profile_path", None)
+        client_index_path = getattr(service, "client_index_path", None)
+        binding_path = getattr(service, "binding_path", None)
+        if any(path is None for path in (profile_path, client_index_path, binding_path)):
+            # Some in-memory participant providers expose no files. Never
+            # guess a source signature or turn their absence into a UI crash.
+            return ("in_memory_participants", id(service))
+        return quest_character_source_signature(
+            profile_path,
+            client_index_path,
+            binding_path=binding_path,
+        )
+
+    @staticmethod
+    def _participant_roster_signature(characters) -> tuple:
+        return tuple(
+            (character.key, character.label, getattr(character, "class_key", ""))
+            for character in characters
+        )
+
+    def _refresh_participant_controls(self) -> None:
+        characters = tuple(self.participant_service.available_characters())
+        source = self._participant_source_signature()
+        roster = self._participant_roster_signature(characters)
+        if (source != getattr(self, "_last_participant_source_signature", None)
+                or roster != getattr(self, "_last_participant_roster_signature", None)):
+            self._refresh_participants_panel(characters=characters, source=source)
+        else:
+            self._refresh_participant_progress(characters=characters)
+
+    def _refresh_participants_panel(self, *, characters=None, source=None) -> None:
+        characters = (tuple(self.participant_service.available_characters())
+                      if characters is None else characters)
+        self._last_participant_source_signature = (
+            self._participant_source_signature() if source is None else source
+        )
+        self._last_participant_roster_signature = self._participant_roster_signature(characters)
+        clear_unity_widget_layout(self.participants_layout, detach_widgets=False, hide_widgets=True)
+        self._participant_buttons.clear()
+        selected = set(self.selected_participant_keys())
+        for character in characters:
+            progress = self._participant_progress(character.key)
+            button = AtlasGuideParticipantPortrait(
+                character.key,
+                progress=progress,
+            )
+            button.setChecked(character.key in selected)
+            icon_path, class_label = self._participant_icon(character)
+            if icon_path:
+                from app.modules.encyclopedia.services.image_service import ENCYCLOPEDIA_IMAGE_SERVICE
+                pixmap = ENCYCLOPEDIA_IMAGE_SERVICE.load_scaled(Path(icon_path), button.iconSize())
+                if not pixmap.isNull():
+                    button.setIcon(QIcon(pixmap))
+            if button.icon().isNull():
+                button.setIcon(
+                    _guide_symbol_icon(button, "people", color=PALETTE["TEXT_SOFT"])
+                )
+            button.setProperty("guideClassLabel", class_label)
+            button.set_participant_tooltip(self._participant_tooltip(character, class_label, progress))
+            button.setAccessibleName(character.label)
+            button.toggled.connect(
+                lambda checked, key=character.key: self._participant_toggled(key, checked)
+            )
+            self._participant_buttons[character.key] = button
+            self.participants_layout.addWidget(button)
+        if not characters:
+            empty = QLabel("Aucun personnage vérifié")
+            empty.setObjectName("GuideParticipantsEmpty")
+            self.participants_layout.addWidget(empty)
+        self.participants_layout.addStretch(1)
+        self._sync_compact_action_labels()
+
+    @staticmethod
+    def _participant_tooltip(character, class_label: str, progress: int | None) -> str:
+        status = "en ligne" if character.connected else "hors ligne"
+        progress_label = f"{progress} %" if progress is not None else "progression inconnue"
+        return (
+            f"{character.label} · {class_label or 'classe inconnue'} · "
+            f"{progress_label} · {status}"
+        )
+
+    def _refresh_participant_progress(self, *, characters=None) -> None:
+        """Refresh saved selection, status and progress without recreating portraits."""
+        if characters is None:
+            characters = self.participant_service.available_characters()
+        selected = set(self.selected_participant_keys())
+        for character in characters:
+            button = self._participant_buttons.get(character.key)
+            if button is None:
+                continue
+            checked = character.key in selected
+            if button.isChecked() != checked:
+                with QSignalBlocker(button):
+                    button.setChecked(checked)
+            progress = self._participant_progress(character.key)
+            button.set_percent(progress)
+            class_label = str(button.property("guideClassLabel") or "")
+            button.set_participant_tooltip(self._participant_tooltip(character, class_label, progress))
+        self._sync_compact_action_labels()
+
+    def _sync_participant_step_completion(
+        self, card: dict[str, Any] | None = None, index: int = 0,
+    ) -> None:
+        for key, button in self._participant_buttons.items():
+            button.set_step_completed(
+                card is not None and is_character_key(key) and self._card_complete(key, card, index)
+            )
+
+    def _participant_icon(self, character) -> tuple[str, str]:
+        """Render portraits from the verified identity, never a window-name guess."""
+        from app.pages.organizer.common import (
+            DOFUS_CLASS_DEFINITIONS,
+            class_icon_candidates,
+        )
+
+        class_key = str(getattr(character, "class_key", "") or "").strip().casefold()
+        definition = DOFUS_CLASS_DEFINITIONS.get(class_key)
+        if not definition:
+            return "", ""
+        label = str(definition["label"])
+        for path in class_icon_candidates(class_key):
+            if path.is_file():
+                return str(path), label
+        return "", label
+
+    def _participant_progress(self, character_key: str) -> int | None:
+        try:
+            completed, total = self.service.route_sheet_progress(character_key)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
+        return clamped_percent(completed, total) if total > 0 else None
+
+    def _progress_participant_keys(self) -> tuple[str, ...]:
+        # A global character is a browsing context, never implicit consent to
+        # change that character's saved progression.
+        known = {row.key for row in self.participant_service.available_characters()}
+        return tuple(key for key in self.selected_participant_keys() if key in known)
+
+    def _card_complete(self, character_key: str, card: dict[str, Any], index: int) -> bool:
+        state_getter = getattr(self.service, "card_state", None)
+        if callable(state_getter):
+            try:
+                return bool(state_getter(character_key, card, index).complete)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                pass
+        automatic = getattr(self.service, "card_auto_complete", None)
+        checked = getattr(self.service, "page_checked", None)
+        return bool(
+            (callable(automatic) and automatic(character_key, card))
+            or (callable(checked) and checked(character_key, card, index))
+        )
+
+    def _completion_flags(self, character_key: str) -> bytes:
+        getter = getattr(self.service, "route_completion_flags", None)
+        if callable(getter):
+            flags = getter(character_key)
+            if len(flags) == len(self.service.cards):
+                return flags
+        return bytes(
+            self._card_complete(character_key, card, index)
+            for index, card in enumerate(self.service.cards)
+        )
+
+    def _participant_toggled(self, character_key: str, checked: bool) -> None:
+        selected = list(self.selected_participant_keys())
+        if checked and character_key not in selected:
+            selected.append(character_key)
+        elif not checked:
+            selected = [key for key in selected if key != character_key]
+        self.participant_service.save_selected_keys(selected)
+        self._sync_compact_action_labels()
+        self._preparation_loaded = False
+        self._preparation_needs = ()
+        self._preparation_preview = ()
+        # Counts belong to the previous team composition, not the new one.
+        # Keep quantity drafts session-local but never apply the old team's
+        # stock to a different participant selection.
+        self._preparation_quantity_drafts.clear()
+        self._preparation_visible_limit = 80
+        self._refresh_header()
+        # Selection changes must immediately replace the live Valider control.
+        self._render_window()
+
+    def _actual_index_for_participants(self) -> int | None:
+        keys = self._progress_participant_keys()
+        if not keys or not self.service.cards:
+            return None
+        indexes: list[int] = []
+        for character_key in keys:
+            try:
+                done, total = self.service.route_sheet_progress(character_key)
+                if total <= 0:
+                    return None  # Unknown route: do not invent a current sheet.
+                if done >= total:
+                    continue  # All sheets completed: no phantom final-sheet target.
+                indexes.append(int(self.service.first_incomplete_index(character_key)))
+            except (AttributeError, KeyError, TypeError, ValueError):
+                return None
+        return max(0, min(len(self.service.cards) - 1, min(indexes))) if indexes else None
+
+    def _follow_active_after_progress_change(self) -> None:
+        previous = self.active_index
+        # Every progress edit can change the remaining inventory, including
+        # the *final* sheet completion where there is no next active index.
+        # Invalidate before the end-of-route branch so an open À préparer
+        # drawer never keeps requirements from a finished route.
+        self._preparation_loaded = False
+        self._preparation_needs = ()
+        self._preparation_preview = ()
+        actual_index = self._actual_index_for_participants()
+        self._refresh_participant_controls()
+        if actual_index is None:
+            # End-of-route and empty-selection transitions must replace the
+            # live validation button, not keep its previous checked/label state.
+            self._refresh_header()
+            self._render_window()
+            return
+        self.active_index = actual_index
+        moved = self.view_index == previous and actual_index != previous
+        if moved:
+            self.view_index = actual_index
+        self._refresh_header()
+        self._render_window(reset_scroll=moved)
+
+    @staticmethod
+    def _common_sheet_count(keys, cards, is_complete) -> int:
+        """Count sheet identities completed by ALL selected characters."""
+        return sum(
+            1 for index, card in enumerate(cards)
+            if all(is_complete(key, card, index) for key in keys)
+        )
+
+    def _validation_status(self, card: dict[str, Any], index: int):
+        keys = self._progress_participant_keys()
+        statuses = []
+        for key in keys:
+            automatic = bool(self.service.card_auto_complete(key, card))
+            manual = bool(self.service.page_checked(key, card, index))
+            blocking = getattr(self.service, "manual_order_choice_blocking", None)
+            blocked = bool(callable(blocking) and blocking(key, card))
+            statuses.append((key, automatic, manual, blocked))
+        return statuses
+
+    def _sync_validation_control(self, button: QPushButton, card: dict[str, Any], index: int) -> bool:
+        statuses = self._validation_status(card, index)
+        all_done = bool(statuses) and all(auto or manual for _, auto, manual, _ in statuses)
+        blocked = any(blocked and not (auto or manual) for _, auto, manual, blocked in statuses)
+        reversible = any(manual for _, _, manual, _ in statuses)
+        batcher = getattr(getattr(self.service, "guide_progress", None), "set_manual_steps_for_characters", None)
+        page_key = getattr(self.service, "page_key", None)
+        enabled = (not statuses) or (bool(statuses) and callable(batcher) and callable(page_key)
+                                   and not blocked and (not all_done or reversible))
+        if not statuses:
+            label, hint = "Valider", "Choisissez d'abord un personnage avec le bouton portrait ; ce clic ouvre le sélecteur."
+        elif blocked:
+            source_reason = getattr(self.service, "manual_validation_block_reason", None)
+            if callable(source_reason):
+                label, hint = "Prérequis à vérifier", str(source_reason())
+            else:
+                label, hint = "Choisir l’ordre", "Une fiche de la sélection est bloquée : terminez le choix d’ordre avant de valider."
+        elif all_done and reversible:
+            label, hint = "Valider", "Retirer uniquement les coches manuelles ; les preuves automatiques sont conservées."
+        elif all_done:
+            label, hint = "Valider", "Fiche déjà validée automatiquement pour tous les personnages sélectionnés."
+        else:
+            label, hint = "Valider", "Valider la fiche pour les personnages sélectionnés qui en ont besoin."
+        if statuses and (not callable(batcher) or not callable(page_key)):
+            hint = "Sauvegarde multi-personnages indisponible : aucune écriture autorisée."
+        source_authorized = getattr(self.service, "can_write_progress", None)
+        authorized = not callable(source_authorized) or source_authorized() is True
+        if not authorized:
+            # The shared renderer also serves staged source previews. A route
+            # that was never certified or was revoked must not write through
+            # the direct GuideProgressService multi-character batch method.
+            enabled = False
+            hint = "Parcours source non autorisé : validation désactivée."
+        with QSignalBlocker(button):
+            button.setChecked(all_done)
+            button.setText(label)
+            button.setEnabled(enabled)
+            button.setToolTip(hint)
+        return authorized
+
+    def _page_toggled_for_participants(
+        self, card: dict[str, Any], index: int, checked: bool,
+        *, expected_keys: tuple[str, ...] | None = None,
+    ) -> None:
+        service = self.service
+        # Ignore deferred signals from an old card after navigation.
+        if index != self.view_index or index >= len(self.service.cards) or self.service.cards[index] is not card:
+            return
+        source_authorized = getattr(self.service, "can_write_progress", None)
+        if callable(source_authorized) and (
+            source_authorized() is not True or self.service is not service
+            or index != self.view_index or index >= len(self.service.cards)
+            or self.service.cards[index] is not card
+        ):
+            self._render_window()
+            return
+        self.service.reload_progress()
+        take_snapshot = getattr(service, "source_stage_write_snapshot", None)
+        snapshot = take_snapshot(service.page_key(card, index)) if callable(take_snapshot) else None
+        statuses = self._validation_status(card, index)
+        if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
+            self._render_window()
+            return
+        all_done = bool(statuses) and all(auto or manual for _, auto, manual, _ in statuses)
+        blocked = any(blocked and not (auto or manual) for _, auto, manual, blocked in statuses)
+        if not statuses:
+            # A visible "Valider" must never silently write to the browsing
+            # character. Open the explicit portrait selector on first click.
+            self.participants_button.setChecked(True)
+            self._render_window()
+            return
+        if blocked or checked == all_done:
+            self._render_window()
+            return
+        # A mixed team click fills only incomplete manual states; undo removes
+        # only manually checked states without erasing quest/success evidence.
+        targets = (
+            tuple(key for key, auto, manual, _ in statuses if not auto and not manual)
+            if checked else tuple(key for key, _, manual, _ in statuses if manual)
+        )
+        batcher = getattr(getattr(self.service, "guide_progress", None), "set_manual_steps_for_characters", None)
+        page_key = getattr(self.service, "page_key", None)
+        if not targets or not callable(batcher) or not callable(page_key):
+            self._render_window()
+            return
+        from app.modules.encyclopedia.services.guide_ultime_generated_service import GUIDE_ULTIME_PROGRESS_ID
+        progress_id = str(getattr(self.service, "progress_id", None) or GUIDE_ULTIME_PROGRESS_ID)
+        # The source gate evaluator can call external code. Recheck approval
+        # and the explicit team after evaluation and immediately before CAS.
+        if callable(source_authorized) and (
+            source_authorized() is not True
+            or self.service is not service
+            or self._progress_participant_keys() != tuple(row[0] for row in statuses)
+            or index != self.view_index or index >= len(self.service.cards)
+            or self.service.cards[index] is not card
+        ):
+            self._render_window()
+            return
+        # Every team status must still refer to the prerequisites it was read from.
+        if card.get("manual_review_only") is True or (
+            snapshot is not None and not service.source_stage_write_snapshot_current(
+                page_key(card, index), snapshot, require_gates=checked,
+            )
+        ):
+            self._render_window()
+            return
+        try:
+            batcher(
+                targets, progress_id, page_key(card, index), checked,
+                expected_completed={key: manual for key, _, manual, _ in statuses if key in targets},
+            )
+        except RuntimeError:
+            # Another instance updated the same page after we read its state.
+            # The compare-and-swap service rejects the entire stale batch.
+            self.validation_host.setToolTip("Progression modifiée ailleurs ; l’état a été rechargé.")
+        finally:
+            self._follow_active_after_progress_change()
+
+    def _add_manual_order_choice(self, card: dict[str, Any]) -> None:
+        # Order selection is per character and can be irreversible. Unlike
+        # ordinary page validation, never write an unselected browsing
+        # character's Order or apply one click to multiple profiles.
+        keys = self._progress_participant_keys()
+        required = getattr(self.service, "manual_order_choice_required", None)
+        if not callable(required) or not any(required(key, card) for key in keys):
+            return
+        if len(keys) != 1:
+            notice = QFrame()
+            notice.setObjectName("GuideManualOrderChoice")
+            layout = QVBoxLayout(notice)
+            layout.setContentsMargins(14, 11, 14, 11)
+            label = QLabel(
+                "Choisis un seul personnage dans le sélecteur pour définir son Ordre Bonta."
+            )
+            label.setObjectName("GuideManualOrderDetail")
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            self.cards_layout.addWidget(notice)
+            return
+        super()._add_manual_order_choice(card, character_key=keys[0])
+
+    def _select_manual_order(
+        self, order_name: str, character_key: str | None = None,
+    ) -> None:
+        keys = self._progress_participant_keys()
+        if len(keys) != 1 or character_key != keys[0]:
+            return
+        self.service.set_bonta_order(character_key, order_name)
+        self._follow_active_after_progress_change()

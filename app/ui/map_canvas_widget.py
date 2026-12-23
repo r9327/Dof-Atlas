@@ -100,10 +100,6 @@ class MapCanvasWidget(QWidget):
         self.placeholder_text = text or ""
         self.update()
 
-    def reset_zoom(self) -> None:
-        self._fit_pending = True
-        self.update()
-
     def select_map_coord(self, x: int, y: int) -> None:
         self._selected_coord = (int(x), int(y))
         self._selected_link_id = None

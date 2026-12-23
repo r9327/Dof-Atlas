@@ -82,13 +82,13 @@ Lire `AI_ENTRYPOINT.md` pour les règles d'autorité et
 - Guide Ultime manuel : respecter le manifeste et les chapitres canoniques définis par les guardrails.
 - Une PR verte n'est pas une certification de phase ; le SHA exact doit passer le workflow de certification prévu.
 
-## Index automatique
+## Index calculé
 
-`.ai/context_index.json` contient des empreintes Git compactes de **tout le niveau racine du dépôt**, fichiers et répertoires compris. Chaque sous-arbre est représenté par son SHA Git : créer, modifier, supprimer ou renommer un fichier n'importe où sous ce sous-arbre change donc automatiquement l'empreinte correspondante.
+`py -3.13 -m tools.ai_context index` affiche des empreintes Git compactes de **tout le niveau racine du dépôt**, fichiers et répertoires compris. Chaque sous-arbre est représenté par son SHA Git : créer, modifier, supprimer ou renommer un fichier n'importe où sous ce sous-arbre change donc automatiquement l'empreinte correspondante.
 
-Seul `.ai/` est exclu de l'empreinte pour éviter que `context_index.json` se référence lui-même. L'index ne contient pas une liste de dizaines de milliers de fichiers.
+Seul `.ai/` est exclu de l'empreinte. L'index ne contient pas une liste de dizaines de milliers de fichiers.
 
-Le hook `pre-commit` le régénère automatiquement à partir de l'arbre réellement staged. Ne pas l'éditer manuellement.
+Il n'est jamais commité : `ai_context check` échoue si `.ai/context_index.json` revient, `ai_context sync` le retire.
 
 ## Routage et impact
 

@@ -139,10 +139,6 @@ class ProfileSettingsService:
         _payload, changed = self.update_values({str(key): value})
         return changed
 
-    def remove_value(self, key: str) -> bool:
-        _payload, changed = self.update_values(remove_keys=(str(key),))
-        return changed
-
     def set_selected_character(self, character_key: str) -> bool:
         if character_key == "":
             return self.set_value(KEY_SELECTED_CHARACTER, "")

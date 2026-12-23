@@ -60,14 +60,21 @@ def build_local_leveling_suggestions(
         with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
             candidates = db.execute(
                 """
-                SELECT r.level, r.result_name_fr, COUNT(ri.id) AS ingredient_count
+                SELECT r.level, r.result_name_fr, COUNT(ri.id) AS ingredient_count,
+                       r.result_ankama_id
                 FROM recipes AS r
                 JOIN recipe_ingredients AS ri ON ri.recipe_id = r.id
                 WHERE r.job_name = ? COLLATE NOCASE
                   AND r.level BETWEEN 1 AND 200
                   AND r.result_name_fr <> ''
-                GROUP BY r.id, r.level, r.result_name_fr
-                ORDER BY r.level, ingredient_count, r.result_name_fr
+                  AND typeof(r.result_ankama_id) = 'integer'
+                  AND r.result_ankama_id > 0
+                  AND EXISTS (
+                      SELECT 1 FROM items AS i
+                      WHERE i.ankama_id = r.result_ankama_id
+                  )
+                GROUP BY r.id, r.level, r.result_name_fr, r.result_ankama_id
+                ORDER BY r.level, ingredient_count, r.result_name_fr, r.result_ankama_id
                 """,
                 (job_name,),
             ).fetchall()
@@ -75,25 +82,44 @@ def build_local_leveling_suggestions(
         return None
 
     entries = []
-    previous_name = None
+    previous_id = None
     # Only suggest a recipe once its real required level has been reached.
+    # A translated name is not an identity: two recipes can be homonyms.
     for level in (1, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200):
         available = [row for row in candidates if row[0] <= level]
         if not available:
             continue
-        recipe_level, recipe_name, ingredient_count = min(
-            available, key=lambda row: (-row[0], row[2], row[1])
+        recipe_level, recipe_name, ingredient_count, ident = min(
+            available, key=lambda row: (-row[0], row[2], row[1], row[3])
         )
-        if recipe_name == previous_name:
+        if ident == previous_id:
             continue
-        previous_name = recipe_name
+        previous_id = ident
         entries.append({
             "level_range": f"Niv. {level}+",
-            "craft": {"name": recipe_name, "quantity": 1},
+            "craft": {"name": recipe_name, "quantity": 1, "ankama_id": ident},
             "recipe_level": recipe_level,
             "ingredient_types": ingredient_count,
         })
     return {"source": "atlas-local", "kind": "craft", "entries": entries} if entries else None
+
+
+def craft_preload_ready(payload: object) -> bool:
+    """Whether a Craft preload payload can hydrate the page.
+
+    An empty item list is expected for a prepared lazy SQLite catalogue, but
+    not for the absent/corrupt-catalogue fallback. Shared by the shell factory
+    and ``CraftPage.hydrate_runtime`` so both decide the same way.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+        return False
+    if payload.get("_skipped_reason") or payload.get("errors"):
+        return False
+    if payload.get("_prepared") is False:
+        return False
+    return bool(payload.get("items")) or (
+        bool(payload.get("_lazy_items")) and payload.get("_prepared") is True
+    )
 
 
 def build_compact_craft_preload() -> dict[str, object]:

@@ -1,0 +1,8 @@
+{
+  "name": "dofus-atlas-static-debt",
+  "private": true,
+  "description": "Pinned Pyright for the static-debt ratchet (tools/static_debt.py). CI only.",
+  "devDependencies": {
+    "pyright": "1.1.414"
+  }
+}

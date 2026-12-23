@@ -1,12 +1,10 @@
-# Dofus Atlas — fichiers IA générés
+# Dofus Atlas — contexte IA
 
-`context_index.json` est généré par `py -3.13 -m tools.ai_context sync` et automatiquement resynchronisé par le hook `pre-commit`.
+L'index de contexte est calculé à la demande par `py -3.13 -m tools.ai_context index`. Il n'est plus stocké dans Git : ce fichier entrait en conflit à chaque fusion (#613). Une branche qui porte encore `context_index.json` le retire avec `py -3.13 -m tools.ai_context sync`, même au milieu d'une fusion en conflit ; le hook `pre-commit` le fait aussi.
 
-Il stocke une empreinte Git compacte de chaque entrée du niveau racine du dépôt. Pour un répertoire, son SHA de tree change dès qu'un fichier suivi est créé, modifié, supprimé ou renommé n'importe où dessous.
+Il donne une empreinte Git compacte de chaque entrée du niveau racine du dépôt. Pour un répertoire, son SHA de tree change dès qu'un fichier suivi est créé, modifié, supprimé ou renommé n'importe où dessous.
 
-`.ai/` est volontairement exclu de l'empreinte pour éviter une auto-référence de `context_index.json`.
-
-Ne pas éditer `context_index.json` manuellement.
+`.ai/` est exclu de l'empreinte.
 
 ## Manifests de scopes
 

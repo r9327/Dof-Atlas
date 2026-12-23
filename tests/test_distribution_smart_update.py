@@ -51,10 +51,11 @@ def multipart_fixture(root: Path):
 
 
 class ReuseInstallerTests(unittest.TestCase):
-    def _package(self, root: Path, sha: str, version: str, *, change: bytes):
+    def _package(self, root: Path, sha: str, version: str, *, change: bytes,
+                 entrypoint: bytes = b"MZ-unchanged-release-entrypoint"):
         app = root / "frozen"
         app.mkdir(exist_ok=True)
-        (app / "AtlasApp.exe").write_bytes(b"MZ-unchanged-release-entrypoint")
+        (app / "AtlasApp.exe").write_bytes(entrypoint)
         (app / "same.dat").write_bytes(b"unchanged immutable reference bytes" * 100)
         (app / "changed.dat").write_bytes(change)
         archive, manifest_path = package_release(
@@ -292,18 +293,21 @@ class ReuseInstallerTests(unittest.TestCase):
     def test_pending_rollback_is_idempotent_and_restores_metadata(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            first, original = self._package(root, "a" * 40, "v1", change=b"old")
+            first, original = self._package(root, "a" * 40, "v1", change=b"old", entrypoint=b"MZ-old")
             runtime = root / "runtime"
             install_release(runtime, first, original)
             mark_healthy(runtime)
             old = read_state(runtime)
-            second, newer = self._package(root, "b" * 40, "v2", change=b"new")
+            second, newer = self._package(root, "b" * 40, "v2", change=b"new", entrypoint=b"MZ-new release")
             install_release(runtime, second, newer)
             self.assertTrue(rollback_pending(runtime))
             rolled_back = read_state(runtime)
             self.assertFalse(rolled_back["pending"])
             self.assertEqual(rolled_back["active"], old["active"])
             self.assertEqual(rolled_back["source_sha"], old["source_sha"])
+            self.assertEqual(rolled_back["entrypoint_size"], old["entrypoint_size"])
+            self.assertEqual(rolled_back["entrypoint_sha256"], old["entrypoint_sha256"])
+            self.assertEqual(install.active_executable(runtime).read_bytes(), b"MZ-old")
             self.assertEqual(rolled_back["blocked_source_sha"], newer.source_sha)
             self.assertFalse(rollback_pending(runtime))
             self.assertEqual(read_state(runtime), rolled_back)
@@ -1048,33 +1052,24 @@ class ParallelTransferTests(unittest.TestCase):
 
 
 class FrozenCandidateWorkflowTests(unittest.TestCase):
-    def test_windows_candidate_runs_only_for_exact_reviewed_pr_branch(self):
+    def test_windows_candidate_is_verified_and_only_a_request_reads_the_publisher_token(self):
         workflow = (
             Path(__file__).resolve().parents[1] /
             ".github/workflows/atlas-windows-distribution.yml"
         ).read_text(encoding="utf-8")
-        self.assertIn(
-            "github.head_ref == 'feat/smart-download-safe-cow-install-20261027'",
-            workflow,
-        )
-        self.assertIn(
-            "github.head_ref == 'perf/launcher-v2-startup-audit-20261028'",
-            workflow,
-        )
-        # This grants only an unpublished exact-SHA candidate artifact;
-        # the Stable release path still requires workflow_run on main.
+        # A candidate is only an unpublished exact-SHA artifact; the Stable
+        # release path requires an explicit request on a certified main.
         self.assertIn("Validate full candidate ZIP and manifest integrity", workflow)
         self.assertIn("Upload unmerged full Windows distribution candidate", workflow)
-        self.assertIn("github.event.action == 'ready_for_review'", workflow)
         self.assertIn("atlas-windows-full-candidate-", workflow)
-        # Draft/ready-for-review may only read the previous public manifest.
+        # A candidate may only read the previous public manifest.
         # Actual frozen delta must be independently checked and preserved as a
         # candidate artifact, never published from a review branch.
-        self.assertIn("github.event_name == 'workflow_run' && secrets.ATLAS_DISTRIBUTION_TOKEN || github.token", workflow)
+        self.assertIn("inputs.publish == true && secrets.ATLAS_DISTRIBUTION_TOKEN || github.token", workflow)
         self.assertIn("DELTA_NOT_GENERATED:", workflow)
         self.assertIn("_verify_delta_members(delta_path, manifest)", workflow)
         self.assertIn("            dist-release/atlas-delta.zip", workflow)
-        self.assertIn("if: github.event_name == 'workflow_run'", workflow)
+        self.assertIn("if: inputs.publish == true", workflow)
         self.assertIn("--repo r9327/Dof-Atlas-App", workflow)
 
 

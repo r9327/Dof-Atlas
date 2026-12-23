@@ -1625,9 +1625,9 @@ def export_interactive_graph(root: Path, *, trace_path: Path | None = None,
             return {"status": "BLOCKED", "reason": historical_trend["reason"]}
     focused_impact = None
     if focused:
-        from .source_impact import source_reverse_impact
+        from .impact_engine import source_view
         try:
-            focused_impact = source_reverse_impact(root, focused, depth=2)
+            focused_impact = source_view(root, focused, depth=2)
         except (OSError, RuntimeError, ValueError) as exc:
             return {"status": "BLOCKED", "reason": f"Focused AST impact: {type(exc).__name__}"}
         if focused_impact.get("status") not in {"SOURCE_CONFIRMED", "REVIEW"}:
