@@ -352,9 +352,10 @@ class UnityPaletteTests(unittest.TestCase):
         from pathlib import Path
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
         root = Path(__file__).resolve().parents[1]
-        source = (
-            root / "app/modules/encyclopedia/views/shared_manual_guide_view.py"
-        ).read_text(encoding="utf-8")
+        source = "\n".join(
+            path.read_text(encoding="utf-8") for path in
+            sorted((root / "app/modules/encyclopedia/views").glob("shared_manual_*.py"))
+        )
         gallery = (root / "app/pages/dev_ui_page.py").read_text(encoding="utf-8")
         component = (
             root / "app/ui/components.py"
@@ -549,6 +550,7 @@ class UnityPaletteTests(unittest.TestCase):
             "app/pages/craft_page.py",
             "app/pages/_quests_page_impl.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
+            "app/pages/quest_hierarchy_panel.py",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -559,7 +561,10 @@ class UnityPaletteTests(unittest.TestCase):
                 ):
                     self.assertNotIn(f'.setObjectName("{name}")', source)
         craft = (root / paths[0]).read_text(encoding="utf-8")
-        quests = (root / paths[1]).read_text(encoding="utf-8")
+        # V4-21: the Quests breadcrumb lives in the hierarchy mixin.
+        quests = (root / paths[1]).read_text(encoding="utf-8") + (
+            root / paths[3]
+        ).read_text(encoding="utf-8")
         guides = (root / paths[2]).read_text(encoding="utf-8")
         self.assertIn('variant="primary"', craft)
         self.assertIn('variant="secondary"', craft)
@@ -582,7 +587,7 @@ class UnityPaletteTests(unittest.TestCase):
         )
         root = Path(__file__).resolve().parents[1]
         sources = {
-            "app/pages/_quests_page_impl.py": (
+            "app/pages/quest_detail_html.py": (
                 "@FONT_BODY", "@FONT_CONTENT_H1",
                 "@FONT_CONTENT_H2", "@FONT_CONTENT_H3",
             ),

@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
+from app.modules.encyclopedia.services.guide_generated_route_reading import _native_review_ids
 
 SOURCE_PAGE_TARGET_LINES = 18
 
@@ -168,12 +169,13 @@ def authored_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
 
 
 def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
-    """Read-only Cawotte pilot pages using its existing source action labels.
+    """Read-only review pages using existing source or generated action labels.
 
-    Prerequisites/materials remain in their own tabs. No candidate action
-    gains gameplay authority; original source IDs and 64 cards remain intact.
+    Original source IDs remain intact. Generated native identities are only
+    evidence; no candidate action gains gameplay authority.
     """
     result: list[dict[str, Any]] = []
+    seen_native: set[str] = set()
     for source_index, card in enumerate(cards):
         if card.get("manual_review_only") is not True or not card.get("source_step_id"):
             raise ValueError("Preview pagination requires typed review-only source IDs")
@@ -184,9 +186,15 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
         for source_action_index, row in enumerate(rows):
             if not isinstance(row, dict):
                 raise ValueError("Invalid authored preview action")
+            native_ids = _native_review_ids(row)
             text = str(row.get("text") or "").strip()
             if not text:
+                if native_ids:
+                    raise ValueError("Native review action has no instruction")
                 continue
+            if seen_native.intersection(native_ids):
+                raise ValueError("Repeated native action in review")
+            seen_native.update(native_ids)
             position = str(row.get("position") or "").strip()
             runs: list[dict[str, Any]] = []
             match = BRACKETED_POSITION_RE.fullmatch(position)
@@ -197,13 +205,17 @@ def review_candidate_reading_blocks(cards: Any) -> tuple[dict[str, Any], ...]:
                     "href": "travel-copy:" + target,
                 })
                 runs.append({"text": " · ", "role": "plain"})
-            runs.append({"text": text, "role": "plain"})
-            result.append({
+            role = "warning" if row.get("kind") == "warning" else "plain"
+            runs.append({"text": text, "role": role})
+            entry = {
                 "source_index": source_index,
                 "source_step_id": str(card["source_step_id"]),
                 "source_action_index": source_action_index,
                 "block": {"type": "paragraph", "runs": runs},
-            })
+            }
+            if native_ids:
+                entry["native_action_ids"] = native_ids
+            result.append(entry)
     return tuple(result)
 
 

@@ -39,7 +39,6 @@ from app.modules.encyclopedia.services.guide_quest_view_model import (
     quest_start_info,
 )
 from app.quest_catalog import doduda_rows
-from tools.guide_ultime_scope_v5 import mandatory_qf_ids, residual_qf_alternatives
 
 
 ARTIFACTS = ROOT / "artifacts"

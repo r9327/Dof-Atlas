@@ -1,0 +1,212 @@
+"""Build the normalized ``atlas.ganymede_guide/v1`` document of one guide.
+
+Quest blocks carry Ganymède's own quest number (``questid``), which is not a
+DofusDB ID. A block is resolved when it names exactly one DofusDB quest
+itself (``same_block``) or when other blocks across all guides pair the same
+Ganymède number with exactly one DofusDB ID (``crosswalk``). Conflicting
+pairs are ``ambiguous``; no pair at all is ``absent``. Nothing is inferred.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import hashlib
+import json
+from collections import Counter, defaultdict
+
+from tools.ganymede_guides.actions import classify
+from tools.ganymede_guides.segments import Segment, split_step
+from tools.ganymede_guides.source import SourceGuide
+
+FORMAT = "atlas.ganymede_guide/v1"
+SCHEMA_VERSION = 1
+Crosswalk = dict[int, list[int]]
+
+
+_NAMING_STATUSES = ("start", "end", "setup")
+
+
+def _names_block(seg: Segment) -> bool:
+    """Whether this body segment's quest tag names its own block.
+
+    Start, end and setup bodies name their quest; an in-progress body only
+    does so when the tag opens it. Elsewhere a quest tag may cite another
+    quest and is kept as a plain reference.
+    """
+    if seg.block_status in _NAMING_STATUSES:
+        return True
+    for piece in seg.pieces:
+        if isinstance(piece, str):
+            if piece.strip():
+                return False
+        else:
+            return piece.kind == "quest"
+    return False
+
+
+def _block_own_quests(segments: tuple[Segment, ...]) -> dict[int, int | None]:
+    found: dict[int, set[int]] = defaultdict(set)
+    for seg in segments:
+        if seg.kind == "block_body" and seg.block_number is not None and _names_block(seg):
+            found[seg.block_number].update(r.dofusdb_id for r in seg.refs
+                                           if r.kind == "quest" and r.dofusdb_id is not None)
+    numbers = {s.block_number for s in segments if s.block_number is not None}
+    return {n: (next(iter(found[n])) if len(found[n]) == 1 else None) for n in numbers}
+
+
+def quest_pairs(guide: SourceGuide) -> list[tuple[int, int]]:
+    """Observed (Ganymède quest number, DofusDB quest ID) pairs of one guide."""
+    pairs: list[tuple[int, int]] = []
+    for step in guide.steps:
+        segments = split_step(step.markup).segments
+        owns = _block_own_quests(segments)
+        seen: set[int] = set()
+        for seg in segments:
+            number = seg.block_number
+            if number is None or number in seen or seg.ganymede_quest_id is None:
+                continue
+            seen.add(number)
+            own = owns.get(number)
+            if own is not None:
+                pairs.append((seg.ganymede_quest_id, own))
+    return pairs
+
+
+def build_crosswalk(guides: list[SourceGuide]) -> Crosswalk:
+    table: dict[int, set[int]] = defaultdict(set)
+    for guide in guides:
+        for gid, dofusdb in quest_pairs(guide):
+            table[gid].add(dofusdb)
+    return {gid: sorted(ids) for gid, ids in sorted(table.items())}
+
+
+def _quest_context(seg: Segment, own: int | None, crosswalk: Crosswalk) -> dict[str, Any]:
+    gid = seg.ganymede_quest_id
+    context: dict[str, Any] = {"ganymede_quest_id": gid, "dofusdb_quest_id": None}
+    if own is not None:
+        context.update(dofusdb_quest_id=own, resolution="same_block")
+    elif gid is None:
+        context.update(resolution="absent", reason="quest_block_without_number")
+    elif len(crosswalk.get(gid, [])) == 1:
+        context.update(dofusdb_quest_id=crosswalk[gid][0], resolution="crosswalk")
+    elif crosswalk.get(gid):
+        context.update(resolution="ambiguous", candidates=crosswalk[gid])
+    else:
+        context.update(resolution="absent", reason="no_dofusdb_quest_tag_observed")
+    return context
+
+
+def build_step(guide_id: int, step, crosswalk: Crosswalk) -> dict[str, Any]:
+    parsed = split_step(step.markup)
+    owns = _block_own_quests(parsed.segments)
+    actions: list[dict[str, Any]] = []
+    bodies_seen: set[int] = set()
+    for seg in parsed.segments:
+        first_body = False
+        if seg.kind == "block_body" and seg.block_number is not None:
+            first_body = seg.block_number not in bodies_seen
+            bodies_seen.add(seg.block_number)
+        own = owns.get(seg.block_number) if seg.block_number is not None else None
+        action = classify(seg, first_body_of_block=first_body, own_quest=own, guide_id=guide_id)
+        if action is None:
+            continue
+        ordered: dict[str, Any] = {"n": len(actions) + 1, **action}
+        if seg.block_number is not None:
+            ordered["quest_block"] = seg.block_number
+            ordered["quest"] = _quest_context(seg, own, crosswalk)
+        actions.append(ordered)
+    position = None
+    if step.x is not None and step.y is not None:
+        position = {"world": step.world, "x": step.x, "y": step.y}
+    out: dict[str, Any] = {
+        "step": step.order,
+        "stable_id": f"ganymede_{guide_id}_s{step.order:04d}",
+        "position": position,
+        "actions": actions,
+    }
+    if parsed.unreadable_refs:
+        out["unreadable_refs"] = parsed.unreadable_refs
+    if not actions:
+        out["no_action_reason"] = "no_factual_action_in_source_step"
+    return out
+
+
+def dump_lines(data: dict[str, Any], list_key: str) -> str:
+    """Stable JSON text: readable header, then one line per ``list_key`` entry.
+
+    Keeps the files small and their diffs one line per step (or guide row).
+    """
+    head = {k: v for k, v in data.items() if k != list_key}
+    text = json.dumps(head, ensure_ascii=False, indent=2)
+    rows = [json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in data[list_key]]
+    body = "[\n    " + ",\n    ".join(rows) + "\n  ]" if rows else "[]"
+    return text[:-2] + f',\n  "{list_key}": {body}\n}}\n'
+
+
+def fingerprint(guide_id: int, steps: list[dict[str, Any]]) -> str:
+    canonical = json.dumps({"guide_id": guide_id, "steps": steps}, ensure_ascii=False,
+                           sort_keys=True, separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def guide_coverage(steps: list[dict[str, Any]], listed: int | None,
+                   source_orders: list[int]) -> dict[str, Any]:
+    actions = [a for s in steps for a in s["actions"]]
+    refs = [r for a in actions for r in a["refs"]]
+    contexts = [a["quest"] for a in actions if "quest" in a]
+    by_kind: dict[str, int] = defaultdict(int)
+    for r in refs:
+        by_kind[r["kind"]] += 1
+    by_type: dict[str, int] = defaultdict(int)
+    for a in actions:
+        by_type[a["type"]] += 1
+    resolution: dict[str, int] = defaultdict(int)
+    for c in contexts:
+        resolution[c["resolution"]] += 1
+    without_id = [a for a in actions if not a["refs"]
+                  and not (a.get("quest") or {}).get("dofusdb_quest_id")]
+    extracted = {s["step"] for s in steps}
+    top = max([*source_orders, listed or 0])
+    return {
+        "index_listed_steps": listed,
+        "source_steps": len(source_orders),
+        "extracted_steps": len(steps),
+        "missing_steps": [n for n in source_orders if n not in extracted],
+        "source_order_gaps": [n for n in range(1, top + 1) if n not in set(source_orders)],
+        "index_delta": None if listed is None else len(source_orders) - listed,
+        "steps_without_action": sum(1 for s in steps if not s["actions"]),
+        "actions": len(actions),
+        "checklist_actions": sum(1 for a in actions if a["checklist"]),
+        "actions_by_type": dict(sorted(by_type.items())),
+        "refs_by_kind": dict(sorted(by_kind.items())),
+        "item_or_monster_refs_without_quantity": sum(
+            1 for r in refs if r["kind"] in ("item", "monster") and r.get("quantity") is None),
+        "quest_context_by_resolution": dict(sorted(resolution.items())),
+        "actions_without_id": len(without_id),
+        "actions_without_id_by_type": dict(sorted(Counter(a["type"] for a in without_id).items())),
+        "npc_ids_absent": sum(1 for a in actions if "npc" in a),
+        "unreadable_refs": sum(s.get("unreadable_refs", 0) for s in steps),
+    }
+
+
+def build_guide(guide: SourceGuide, index_row: dict[str, Any], crosswalk: Crosswalk,
+                retrieved_on: str | None) -> dict[str, Any]:
+    steps = [build_step(guide.guide_id, step, crosswalk) for step in guide.steps]
+    listed = index_row.get("listed_step_count")
+    coverage = guide_coverage(steps, listed if type(listed) is int else None,
+                              [step.order for step in guide.steps])
+    coverage["fingerprint"] = fingerprint(guide.guide_id, steps)
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "format": FORMAT,
+        "source": {
+            "name": "Ganymède",
+            "guide_id": guide.guide_id,
+            "source_url": f"https://ganymede-app.com/guides/{guide.guide_id}",
+            "source_updated_at": guide.updated_at,
+            "retrieved_on": retrieved_on,
+            "editorial_text_stored": False,
+        },
+        "coverage": coverage,
+        "steps": steps,
+    }

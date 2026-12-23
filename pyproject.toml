@@ -1,0 +1,21 @@
+# Static-analysis configuration only: Dofus Atlas is not packaged from this
+# file and it declares no dependencies (runtime lock: requirements-pyside.txt;
+# analyser lock: requirements-static.txt + tools/static_debt_node/).
+# The debt these analysers report is ratcheted by tools/static_debt.py against
+# tools/static_debt_baseline.json: a rule's total may only go down.
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.vulture]
+paths = ["app", "tools", "main.py"]
+min_confidence = 80
+
+[tool.pyright]
+include = ["app", "tools", "main.py"]
+pythonVersion = "3.13"
+pythonPlatform = "Linux"
+typeCheckingMode = "standard"

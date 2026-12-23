@@ -34,10 +34,12 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
 
     def test_optimized_and_imported_guide_actions_do_not_inject_bullets(self) -> None:
         source = Path(
-            "app/modules/encyclopedia/views/shared_manual_guide_view.py"
+            "app/modules/encyclopedia/views/shared_manual_card.py"
         ).read_text(encoding="utf-8")
         self.assertIn('prefix = "⚠ " if kind == "warning" else ""', source)
-        self.assertNotIn('else "• "', source)
+        reader = Path("app/modules/encyclopedia/views").glob("shared_manual_*.py")
+        for module in reader:
+            self.assertNotIn('else "• "', module.read_text(encoding="utf-8"))
 
     def test_public_and_legacy_imports_share_one_canonical_implementation(self) -> None:
         self.assertIs(guide_manual_stylesheet, canonical_manual_stylesheet)
@@ -63,12 +65,17 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
     def test_phase2_views_do_not_install_page_level_stylesheets(self) -> None:
         guarded_views = (
             "app/modules/encyclopedia/views/achievements_view.py",
+            "app/modules/encyclopedia/views/achievement_alignment_panel.py",
+            "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
+            "app/modules/encyclopedia/views/achievement_navigation.py",
             "app/modules/encyclopedia/views/guides_view.py",
             "app/modules/encyclopedia/views/guide_ultime_generated_view.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/modules/encyclopedia/widgets/quest_item_row.py",
             "app/pages/_quests_page_impl.py",
+            "app/pages/quest_detail_html.py",
+            "app/pages/quest_hierarchy_panel.py",
         )
         for path in guarded_views:
             with self.subTest(path=path):
@@ -85,7 +92,7 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
         guide = Path("app/modules/encyclopedia/views/guides_view.py").read_text(
             encoding="utf-8"
         )
-        quest = Path("app/pages/_quests_page_impl.py").read_text(
+        quest = Path("app/pages/quest_detail_html.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("color:@TEXT_SOFT", guide)

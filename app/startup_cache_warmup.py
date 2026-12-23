@@ -89,6 +89,8 @@ _DOMAIN_IMPLEMENTATION_FILES = {
         "app/startup_cache_domain_worker.py",
         "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
         "app/modules/encyclopedia/providers/achievement_provider.py",
+        "app/modules/encyclopedia/providers/achievement_source_rows.py",
+        "app/modules/encyclopedia/providers/achievement_single_detail.py",
         "app/modules/encyclopedia/services/achievement_index_warmup.py",
         "app/quest_source_index.py",
     ),

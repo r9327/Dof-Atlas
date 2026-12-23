@@ -1,15 +1,23 @@
 from __future__ import annotations
 
+import ast
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import textwrap
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from tools.atlas_doctor_lib.ci_orchestrator import plan_ci, select_workflows, large_change_benchmark
+from scripts.windows import repackage_data_only
+from tools.atlas_doctor_lib.ci_test_selection import CONTRACTS
+from tools.atlas_doctor_lib.ci_orchestrator import (
+    heavy_ci_impact, json_content_only, plan_ci, select_workflows)
+from tools.atlas_doctor_lib.ci_tooling_scope import TESTS
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPED = {'route': 'SCOPED'}
@@ -20,18 +28,202 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
     def select(self, paths, *, route=SCOPED, event='pull_request', ui=UI_NONE, deleted=()):
         return select_workflows(paths, event=event, phase_route=route, ui_plan=ui, deleted=deleted)
 
-    def test_large_changes_require_full_benchmark_before_certification(self):
-        files = ['app/modules/encyclopedia/providers/p%d.py' % i for i in range(6)]
-        files += ['tools/atlas_doctor_lib/extra%d.py' % i for i in range(7)]
-        selected = self.select(files, route={'route': 'FULL'})
-        self.assertTrue(selected['benchmark_first'])
-        self.assertEqual(selected['benchmark_selection']['reason'], 'LARGE_PRODUCT_RUNTIME_DIFF')
-        self.assertTrue(selected['phase'])
-        self.assertTrue(selected['outputs']['benchmark_first'])
+    def test_exe_and_benchmarks_follow_what_the_pr_touches_not_its_size(self):
+        # L24 (#523): 12 files, 4 of them progression services. Used to rebuild the EXE.
+        progression = [
+            '.ai/context_index.json', '.ai/scopes/encyclopedia_guide.yaml',
+            '.ai/scopes/persistence_identity.yaml', '.ai/scopes/project_docs.yaml',
+            'app/core/progress_coordinator.py',
+            'app/modules/encyclopedia/services/guide_progress_service.py',
+            'app/modules/encyclopedia/services/quest_progress_service.py',
+            'app/modules/encyclopedia/services/serialized_achievement_progress_service.py',
+            'docs/plans/atlas-v4-20-progression.md',
+            'tests/test_guide_continuous_navigation.py',
+            'tests/test_progress_single_commit_owner.py', 'tests/test_project_guardrails.py',
+        ]
+        many = ['app/modules/encyclopedia/providers/p%d.py' % i for i in range(40)]
+        for paths in (progression, many):
+            plan = self.select(paths, route={'route': 'FULL'})
+            self.assertFalse(plan['benchmark_first'])
+            for name in ('phase8-memory-benchmark', 'phase8-preload-benchmark',
+                         'doctor-runtime-perf', 'atlas-windows-distribution'):
+                self.assertFalse(plan['workflows'][name]['selected'], name)
+            # Behaviour validation is not a benchmark: it stays mandatory.
+            self.assertTrue(plan['full'])
+            self.assertTrue(plan['phase'])
+            self.assertTrue(plan['workflows']['doctor-certification']['selected'])
+            self.assertTrue(plan['workflows']['graphify-map']['selected'])
 
-    def test_large_product_benchmark_deduplicates_canonical_specialists(self):
+    def test_one_impacting_file_is_enough_for_the_exe_and_benchmarks(self):
+        for category, path in (
+            ('packaging', 'app/distribution/install.py'),
+            ('packaging', 'scripts/windows/quest_assets_lock.json'),
+            ('packaging', 'DOFUS.bat'),
+            ('startup', 'main.py'), ('startup', 'app/startup_cache_warmup.py'),
+            ('startup', 'app/startup_new_module.py'),
+            ('dependencies', 'requirements-pyside.txt'),
+            ('shipped_data', 'data/dofus_atlas_world.db'),
+            ('shipped_data', 'data/images/items/capes/1.png'),
+        ):
+            for change in ({'paths': [path]}, {'paths': ['app/a.py'], 'deleted': [path]}):
+                with self.subTest(path=path, change=change):
+                    plan = self.select(route={'route': 'FULL'}, **change)
+                    self.assertTrue(plan['benchmark_first'])
+                    self.assertEqual(plan['benchmark_selection']['triggers'], {category: [path]})
+                    self.assertEqual(plan['benchmark_selection']['reason'], 'IMPACT: ' + category)
+
+    def test_json_content_does_not_pay_for_the_benchmark_campaign(self):
+        guide = 'data/routes/guide_ultime_manual/manifest_v1.json'
+        quest = 'data/encyclopedia/quests/quests.json'
+        for paths, deleted in (([guide], ()), ([guide, quest], ()), ([guide], (quest,))):
+            with self.subTest(paths=paths, deleted=deleted):
+                self.assertFalse(heavy_ci_impact(paths, event='pull_request', deleted=deleted)['selected'])
+        plan = self.select([guide, quest], route={'route': 'FULL'})
+        self.assertFalse(plan['benchmark_first'])
+        for name in ('phase8-memory-benchmark', 'phase8-preload-benchmark',
+                     'doctor-runtime-perf', 'atlas-windows-distribution'):
+            self.assertFalse(plan['workflows'][name]['selected'], name)
+        # The content itself is still validated.
+        self.assertTrue(plan['phase'] and plan['full'])
+        self.assertTrue(plan['workflows']['json-focused-data-contract']['selected'])
+        # Any other shipped file keeps the campaign, and is the only stated reason.
+        for shipped in ('data/images/items/capes/1.png', 'data/dofus_atlas_world.db', 'main.py'):
+            with self.subTest(shipped=shipped):
+                mixed = heavy_ci_impact([guide, shipped], event='pull_request')
+                self.assertTrue(mixed['selected'])
+                self.assertEqual([shipped], sum(mixed['triggers'].values(), []))
+
+    def test_json_exception_is_exactly_what_a_release_repacks(self):
+        def repacked(path: str) -> bool:
+            # Past the path check, the empty fixture fails on something else.
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                manifest = root / 'manifest.json'
+                manifest.write_text('{}', encoding='utf-8')
+                with patch.object(repackage_data_only, 'parse_manifest', return_value=SimpleNamespace(
+                        schema_version=1, source_sha='a' * 40, archive_parts=None)):
+                    try:
+                        repackage_data_only.repackage_data_only(
+                            root / 'missing.zip', manifest, root, [path], root / 'out', 'b' * 40, '1')
+                    except FileNotFoundError:
+                        return True
+                    except ValueError as error:
+                        self.assertIn('Not an independently publishable JSON path', str(error))
+                        return False
+            self.fail('the missing previous release was accepted')
+
+        tracked = subprocess.run(['git', 'ls-files', 'data/*.json'], cwd=ROOT, capture_output=True,
+                                 text=True, encoding='utf-8', check=True).stdout.splitlines()
+        self.assertGreater(len(tracked), 100)
+        edge = ['data/A.JSON', 'data/local/zaaps.json', 'data/local/other.json', 'data/quest_progress.json',
+                'data/tools/x.json', 'data/assets/themes/dofus_unity/x.json', 'data/../main.json',
+                'data/x.json.py', 'data/x.webp', 'data/x.db', 'data/AGENTS.md', 'config/x.json', 'mydata/x.json']
+        verdicts = {path: repacked(path) for path in tracked + edge}
+        self.assertEqual({path: json_content_only(path) for path in verdicts}, verdicts)
+        self.assertEqual({True, False}, set(verdicts.values()))
+
+    def test_heavy_triggers_cover_startup_and_distribution_scopes(self):
+        for scope in ('startup_lifecycle', 'distribution_launcher'):
+            listed = re.findall(r'^  - (\S+)$', (ROOT / f'.ai/scopes/{scope}.yaml').read_text(
+                encoding='utf-8').split('shared_dependencies:')[0], re.M)
+            shipped = [p for p in listed if not p.startswith('tests/')]
+            self.assertTrue(shipped)
+            for path in shipped:
+                with self.subTest(scope=scope, path=path):
+                    self.assertTrue(heavy_ci_impact([path], event='pull_request')['selected'])
+
+    def test_main_push_and_benchmark_changes_keep_their_benchmarks(self):
+        pushed = self.select(['app/core/json_store.py'], event='push')
+        self.assertTrue(pushed['full'])
+        self.assertFalse(pushed['benchmark_first'])
+        self.assertTrue(pushed['workflows']['phase8-memory-benchmark']['selected'])
+        self.assertTrue(pushed['workflows']['phase8-preload-benchmark']['selected'])
+        for path, name in (
+            ('tools/benchmark_phase8_memory.py', 'phase8-memory-benchmark'),
+            ('tools/benchmark_phase8_preload.py', 'phase8-preload-benchmark'),
+            ('tools/atlas_doctor_lib/perf.py', 'doctor-runtime-perf'),
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(self.select([path], route={'route': 'FULL'})['workflows'][name]['selected'])
+
+    def test_known_removal_keeps_specialists_but_unknown_scope_also_keeps_benchmarks(self):
+        from tools.ci_domain_certification import plan_domains
+        kept, removed = 'app/services/quest_character_cache.py', 'app/pages/quest_character_cache.py'
+        for owners, benchmarks in (
+            (({kept: 'encyclopedia_quests', removed: 'encyclopedia_quests'},), False),
+            ((), True),
+        ):
+            domain = plan_domains(base_sha='a' * 40, candidate_sha='b' * 40, scope_owners=owners,
+                                  paths=[removed, kept], deleted=[removed])
+            plan = select_workflows([kept], event='pull_request', phase_route={'route': 'FULL'},
+                                    ui_plan=UI_NONE, deleted=[removed], domain_plan=domain)
+            with self.subTest(owners=owners):
+                self.assertTrue(plan['full'])
+                self.assertTrue(plan['specialist_fallback'])
+                self.assertTrue(plan['workflows']['json-focused-data-contract']['selected'])
+                self.assertFalse(plan['benchmark_first'])
+                for name in ('phase8-memory-benchmark', 'phase8-preload-benchmark', 'doctor-runtime-perf'):
+                    self.assertEqual(plan['workflows'][name]['selected'], benchmarks, name)
+
+    def test_planner_reads_the_same_scope_ownership_as_the_certification_runner(self):
+        from unittest.mock import patch
+        head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        path = 'tests/test_data_store_query_plans.py'  # Owned only through .ai/scopes.
+        with (tempfile.TemporaryDirectory() as folder,
+              patch('tools.atlas_doctor_lib.ci_orchestrator._git', side_effect=lambda _r, *a: {
+                  'status': ''}.get(a[0], head)),
+              patch('tools.atlas_doctor_lib.ci_orchestrator.changed_paths', return_value=([path], []))):
+            report = plan_ci(ROOT, base_ref=head, candidate_sha=head, event='pull_request',
+                             output=Path(folder) / 'plan.json')
+        self.assertEqual(report['domain_plan']['unknown_paths'], [])
+        self.assertEqual(report['domain_plan']['scope_routed_paths'], [path])
+
+    def test_every_pull_request_workflow_cancels_superseded_runs(self):
+        checked = []
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            header = path.read_text(encoding='utf-8').split('\njobs:', 1)[0]
+            if not re.search(r'^  pull_request:', header, re.M):
+                continue
+            filters = re.findall(r"^ +- ['\"]?([^'\"\s]*[/.][^'\"\s]*)['\"]?$", header, re.M)
+            if filters == [f'.github/workflows/{path.name}']:
+                continue  # Runs only while that workflow itself is being edited.
+            checked.append(path.stem)
+            with self.subTest(workflow=path.name):
+                block = re.search(r'^concurrency:\n(?:  .*\n)+', header + '\n', re.M)
+                self.assertIsNotNone(block)
+                self.assertRegex(block[0], r'group: .*(pull_request\.number|github\.ref)')
+                self.assertIn('cancel-in-progress: true', block[0])
+        # The exact list, so that no workflow can escape this check unnoticed.
+        self.assertEqual(checked, [
+            'atlas-exhaustive-benchmark', 'atlas-short-full-app', 'delivery-guard',
+            'focused-qt', 'guides-final-phase8-memory', 'phase-certification',
+            'scoped-pr-ci', 'static-debt',
+        ])
+
+    def test_ci_tooling_tests_never_import_the_qt_test_package(self):
+        # `Doctor / Focused CI Evidence` runs them without PySide6; `tests/__init__.py` needs it.
+        for name in TESTS:
+            source = (ROOT / f'tests/test_{name}.py').read_text(encoding='utf-8')
+            found = [alias.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Import)
+                     for alias in node.names]
+            found += [node.module or '' for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)]
+            self.assertFalse({item.partition('.')[0] for item in found} & {'tests', 'PySide6'}, name)
+
+    def test_a_superseded_certification_is_stopped_and_never_counts(self):
+        central = (ROOT / '.github/workflows/phase-certification.yml').read_text(encoding='utf-8')
+        certify = central.split('\n  certify:\n', 1)[1].split('    steps:', 1)[0]
+        condition = ' '.join(certify.split('    if: >-\n', 1)[1].split('    name:', 1)[0].split())
+        # GitHub never stops a running job whose own condition holds after a cancellation.
+        self.assertTrue(condition.startswith('!cancelled() && '), condition)
+        self.assertNotIn('always()', condition)
+        for name in ('doctor-verdict', 'safe-validation', 'certification-policy'):
+            job = central.split(f'\n  {name}:\n', 1)[1].split('    steps:', 1)[0]
+            self.assertIn('    if: always() && ', job, name)
+            self.assertIn('certify', job.split('needs: [', 1)[1].split(']', 1)[0], name)
+
+    def test_campaign_deduplicates_canonical_specialists(self):
         paths = [
-            *('app/core/large_feature_%d.py' % i for i in range(8)),
+            'app/preload.py',
             '.github/workflows/atlas-doctor-complete-benchmark.yml',
             '.github/workflows/phase8-preload-benchmark.yml',
             'tools/atlas_doctor_lib/ci_orchestrator.py',
@@ -56,15 +248,14 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertFalse(self.select(
             ['tools/atlas_doctor_lib/ci_orchestrator.py', '.github/workflows/phase-certification.yml'],
             route={'route': 'FULL'})['benchmark_first'])
-        self.assertFalse(large_change_benchmark(['app/core/a.py'] * 14, event='pull_request')['selected'])
-        self.assertFalse(large_change_benchmark(
-            ['app/core/%d.py' % i for i in range(12)], event='push')['selected'])
+        self.assertFalse(heavy_ci_impact(['main.py'], event='push')['selected'])
+        self.assertFalse(heavy_ci_impact(['data/AGENTS.md'], event='pull_request')['selected'])
 
     def test_deletions_are_counted_and_benchmark_not_faked_by_risk(self):
-        d = ['app/core/%d.py' % i for i in range(8)]
-        self.assertTrue(large_change_benchmark([], deleted=d, event='pull_request')['selected'])
-        self.assertFalse(large_change_benchmark([], deleted=d, event='pull_request',
-                                                  tooling_only=True)['selected'])
+        d = ['app/startup_preflight.py']
+        self.assertTrue(heavy_ci_impact([], deleted=d, event='pull_request')['selected'])
+        self.assertFalse(heavy_ci_impact([], deleted=d, event='pull_request',
+                                         tooling_only=True)['selected'])
         self.assertFalse(self.select(['app/core/json_store.py'], route={'route':'FULL'})['benchmark_first'])
 
     def test_benchmark_first_workflow_is_explicitly_sequenced_and_not_double_triggered(self):
@@ -88,8 +279,10 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
     def test_mixed_docs_and_code_does_not_hide_code_impact(self):
         p = self.select(['docs/usage.md', 'app/preload.py'])
         self.assertTrue(p['phase'])
-        self.assertTrue(p['workflows']['phase8-preload-benchmark']['selected'])
-        self.assertTrue(p['workflows']['phase8-memory-benchmark']['selected'])
+        self.assertTrue(p['benchmark_first'])
+        for name in ('phase8-preload-benchmark', 'phase8-memory-benchmark'):
+            self.assertIn('COVERED_BY_REQUIRED_DOCTOR_COMPLETE_SAME_SHA',
+                          p['workflows'][name]['reasons'][0])
 
     def test_high_smart_canary_keeps_phase_and_specialists_but_not_full(self):
         from tools.atlas_doctor_lib.high_smart_scope import HIGH_SOURCE
@@ -164,7 +357,10 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
             r = select_workflows(paths, event='pull_request', phase_route={'route': 'FULL'},
                                  ui_plan=UI_NONE, tooling_scope=False, domain_plan=domain)
             with self.subTest(paths=paths):
-                self.assertTrue(r['workflows'][required]['selected'])
+                job = r['workflows'][required]
+                self.assertTrue(job['selected'] or (
+                    r['outputs']['benchmark_first'] and
+                    'COVERED_BY_REQUIRED_DOCTOR_COMPLETE_SAME_SHA' in job['reasons'][0]))
 
     def test_unknown_or_untrusted_domain_cannot_disable_specialists(self):
         paths = ['tools/atlas_doctor_lib/ci_orchestrator.py']
@@ -237,8 +433,8 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertTrue(p['full'])
         self.assertTrue(p['phase'])
         self.assertFalse(p['specialist_fallback'])
-        self.assertTrue(p['workflows']['phase8-memory-benchmark']['selected'])
-        self.assertTrue(p['workflows']['phase8-preload-benchmark']['selected'])
+        self.assertFalse(p['workflows']['phase8-memory-benchmark']['selected'])
+        self.assertFalse(p['workflows']['phase8-preload-benchmark']['selected'])
         self.assertFalse(p['workflows']['json-focused-data-contract']['selected'])
         self.assertFalse(p['workflows']['atlas-windows-distribution']['selected'])
         self.assertFalse(p['workflows']['doctor-runtime-perf']['selected'])
@@ -258,8 +454,8 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertTrue(routed['full'])  # Never waive the mandatory FULL.
         self.assertFalse(routed['specialist_fallback'])
         self.assertTrue(routed['workflows']['doctor-ui']['selected'])
-        self.assertTrue(routed['workflows']['phase8-memory-benchmark']['selected'])
-        self.assertTrue(routed['workflows']['phase8-preload-benchmark']['selected'])
+        self.assertFalse(routed['workflows']['phase8-memory-benchmark']['selected'])
+        self.assertFalse(routed['workflows']['phase8-preload-benchmark']['selected'])
         self.assertFalse(routed['workflows']['atlas-windows-distribution']['selected'])
         self.assertFalse(routed['workflows']['json-focused-data-contract']['selected'])
         self.assertFalse(routed['workflows']['encyclopedia-provider-import']['selected'])
@@ -568,28 +764,16 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
 
     def test_single_automatic_entry_and_no_required_public_check_rename(self):
         registry = json.loads((ROOT / 'tools/atlas_doctor_lib/ci_routes.json').read_text(encoding='utf-8'))
+        file_of = {name: 'contracts' if name in CONTRACTS else name for name in registry}
         for name in registry:
-            source = (ROOT / f'.github/workflows/{name}.yml').read_text(encoding='utf-8')
+            source = (ROOT / f'.github/workflows/{file_of[name]}.yml').read_text(encoding='utf-8')
             trigger = source.split('permissions:', 1)[0]
             self.assertIn('  workflow_call:', trigger, name)
-            if name == 'atlas-windows-distribution':
-                # Deliberate exception: an unpublished, allowlisted Windows
-                # candidate is built once when a reviewed PR leaves Draft.
-                # Only Doctor Phase owns automatic application certification.
-                self.assertIn(
-                    '  pull_request:\n    types: [ready_for_review]\n'
-                    '    branches: [main]\n',
-                    trigger, name,
-                )
-                self.assertEqual(trigger.count('  pull_request:'), 1)
-                self.assertIn("github.event.action == 'ready_for_review'", source)
-                self.assertIn("github.head_ref == 'perf/atlas-global-optimization-backlog-20261030'", source)
-                self.assertIn('github.event_name == \'workflow_dispatch\'', source)
-            else:
-                self.assertNotIn('  pull_request:', trigger, name)
+            self.assertNotIn('  pull_request:', trigger, name)
             self.assertNotIn('  push:', trigger, name)
         central = (ROOT / '.github/workflows/phase-certification.yml').read_text(encoding='utf-8')
-        self.assertIn('name: Public PR / Safe Validation', central)
+        # The exact name on every Ready PR; evaluated in test_public_pr_ci_guardrails.
+        self.assertIn("|| 'Public PR / Safe Validation' }}", central)
         self.assertNotIn('      - edited\n', central)
         self.assertNotIn('      - converted_to_draft\n', central)
         self.assertIn('name: Require successful Doctor plan', central)
@@ -611,7 +795,8 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertIn('pr-fast-validation', required_public)
         self.assertIn('certify', required_public)
         for name in registry:
-            self.assertIn(name.replace('-', '_'), required_public)
+            self.assertIn(file_of[name].replace('-', '_'), required_public)
+        self.assertIn('static_debt', required_public)
 
 
 if __name__ == '__main__':

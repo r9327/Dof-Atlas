@@ -8,22 +8,20 @@ from queue import Empty, Queue
 from threading import Event, Thread, current_thread
 from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QTabWidget, QVBoxLayout, QWidget
 
 from app.background_work import background_io_priority
 from app.core.character_identity import is_character_key
 from app.constants import CLIENT_INDEX_JSON, CRAFT_SELECTION_FILE, PROFILE_FILE, QUEST_PROGRESS_FILE
 from app.modules.encyclopedia.constants import (
-    ACHIEVEMENTS_TAB, ARCHMONSTERS_TAB, DEFAULT_TAB, DUNGEONS_TAB,
-    ENCYCLOPEDIA_TABS, GUIDES_TAB, MONSTERS_TAB, QUESTS_TAB, WANTED_TAB, BESTIARY_TABS,
+    ACHIEVEMENTS_TAB, DEFAULT_TAB, ENCYCLOPEDIA_TABS, GUIDES_TAB, QUESTS_TAB, BESTIARY_TABS,
 )
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.services import (
     EncyclopediaService,
     QuestGraphService,
     QuestProgressService,
-    build_related_encyclopedia_data,
 )
 from app.modules.encyclopedia.services.lazy_progress_service import (
     ACHIEVEMENT_PROGRESS_FILE,
@@ -36,20 +34,17 @@ from app.modules.encyclopedia.views.related_preload_state import (
     RelatedPreloadGate,
     RelatedPreloadState,
 )
-from app.pages.quest_character_cache import (
+from app.services.quest_character_cache import (
     quest_character_source_signature, cached_load_quest_characters as load_quest_characters,
 )
 from app.ui.components import (
-    AtlasComboBox, AtlasPageTitle, AtlasUnavailablePage, set_unity_widget_property,
+    AtlasComboBox, AtlasUnavailablePage, set_unity_widget_property,
     populate_character_combo, select_character_combo_key,
 )
 from app.quest_catalog import QuestCharacter
 
 if TYPE_CHECKING:
     from app.modules.encyclopedia.views.achievements_view import AchievementsView
-    from app.modules.encyclopedia.views.deferred_achievement_guides_view import (
-        DeferredAchievementGuidesView,
-    )
     from app.pages.lazy_quests_page import LazyQuestsPage
     from app.pages.quests_page import QuestsPage
     from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import (

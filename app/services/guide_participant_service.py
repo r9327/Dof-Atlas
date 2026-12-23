@@ -13,7 +13,7 @@ from app.core.json_store import read_json_resilient
 from app.core.file_stamp import file_revision
 from app.core.profile_settings import default_profiles
 from app.quest_catalog import QuestCharacter
-from app.pages.quest_character_cache import cached_load_quest_characters as load_quest_characters
+from app.services.quest_character_cache import cached_load_quest_characters as load_quest_characters
 from app.services.profile_settings_service import ProfileSettingsService
 
 

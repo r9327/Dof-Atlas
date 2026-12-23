@@ -23,7 +23,15 @@ working_set:
   - tools/dev_ui_snapshot.py
   - tests/test_components.py
   - app/ui/entity_link_roles.py
+  - app/core/entity_link_categories.py
   - tests/test_guide_style_single_source.py
+  - tests/test_popup_interaction_inventory.py
+  - tests/test_pyside_shell.py
+  - tests/test_ui_foundation.py
+  - app/core/numbers.py
+  - app/core/text.py
+  - app/ui/__init__.py
+  - scripts/windows/runtime_visual_assets.py
 shared_dependencies: []
 context_entries:
   - main.py

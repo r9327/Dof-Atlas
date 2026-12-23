@@ -11,7 +11,13 @@ WIDGETS = ROOT / "app/modules/encyclopedia/widgets"
 UI_STYLES = ROOT / "app/ui/styles"
 LEGACY = VIEWS / "guide_ultime_manual_view.py"
 SHARED = VIEWS / "shared_manual_guide_view.py"
+# One reader, one responsibility per module: contracts cover all of them.
+READER_MODULES = sorted(VIEWS.glob("shared_manual_*.py"))
 ROUTER = VIEWS / "manual_route_guides_view.py"
+
+
+def _reader_source() -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in READER_MODULES)
 
 
 def _class_methods(path: Path, class_name: str) -> set[str]:
@@ -39,13 +45,13 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
         self.assertNotIn("resizeEvent", shell_methods)
         self.assertNotIn("showEvent", shell_methods)
         self.assertNotIn("_refit_review_cards", shell_methods)
-        self.assertIn("AtlasImagePopup(", SHARED.read_text(encoding="utf-8"))
+        self.assertIn("AtlasImagePopup(", _reader_source())
 
     def test_only_shared_guide_classes_own_visual_composition(self) -> None:
         legacy_view = _class_methods(LEGACY, "GuideUltimeManualView")
         legacy_card = _class_methods(LEGACY, "GuideUltimeManualCard")
         shared_view = _class_methods(SHARED, "SharedGuideManualView")
-        shared_card = _class_methods(SHARED, "SharedGuideManualCard")
+        shared_card = _class_methods(VIEWS / "shared_manual_card.py", "SharedGuideManualCard")
 
         assert "_build_ui" not in legacy_view
         assert "_render_window" not in legacy_view
@@ -85,7 +91,7 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
 
     def test_shared_renderer_is_guide_agnostic(self) -> None:
         """The concrete renderer must not know whether it renders Lanyel or Guide Succès."""
-        source = SHARED.read_text(encoding="utf-8").casefold()
+        source = _reader_source().casefold()
         assert "dofus_sylvestre" not in source
         assert "lanyel" not in source
         assert "sylvestre" not in source
@@ -109,7 +115,7 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
         the indexed Guide header controls; metadata-only rows stay disabled."""
         continuous_router = (VIEWS / "guides_view.py").read_text(encoding="utf-8")
         continuous = (VIEWS / "guide_continuous_route_panel.py").read_text(encoding="utf-8")
-        shared = SHARED.read_text(encoding="utf-8")
+        shared = _reader_source()
         assert "SharedGuideManualView(" in continuous_router
         assert "ContinuousGuideRoutePanel(" in continuous_router
         assert 'replacement_status") == "TRUSTED_SOURCE_STEPS"' in continuous_router
@@ -153,7 +159,7 @@ class SharedGuideSingleRendererContractTests(unittest.TestCase):
 
     def test_all_authored_source_pages_share_one_to_one_universal_policy(self) -> None:
         """No Cawotte-specific page composition or author-specific styling."""
-        shared = SHARED.read_text(encoding="utf-8")
+        shared = _reader_source()
         shell = (VIEWS / "ganymede_guide_shell.py").read_text(encoding="utf-8")
         stylesheet = (ROOT / "app/ui/theme.py").read_text(encoding="utf-8")
         assert "return range(begin, min(total, begin + 1))" in shared

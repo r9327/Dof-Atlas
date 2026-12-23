@@ -1,0 +1,89 @@
+name: Atlas Auto Merge
+
+# One PR at a time, delivered switched off (#661). Switch: the repository variable
+# ATLAS_AUTO_MERGE. Any value other than "on", or no variable, stops everything.
+# Rules and settings: docs/delivery/AUTO_MERGE.md. A manual run only simulates.
+on:
+  workflow_run:
+    # What can make a PR ready or main green; a test keeps this list complete.
+    workflows:
+      - Atlas Delivery Guard
+      - Atlas Exhaustive Guide Performance
+      - Atlas Focused Qt
+      - Atlas Short Complete App Journey
+      - Dofus Atlas Application CI
+      - Guides / Final Phase 8 RAM Proof
+      - Phase Certification
+      - Scoped PR Feedback
+      - Static Debt Ratchet
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never two decisions at once. Only the newest waiting run is useful.
+  group: atlas-auto-merge
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    if: github.event_name == 'workflow_dispatch' || vars.ATLAS_AUTO_MERGE == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+    steps:
+      - name: Checkout trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          lfs: false
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Simulate, read only
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m tools.ci_auto_merge --summary "$GITHUB_STEP_SUMMARY" --output "$GITHUB_OUTPUT"
+
+  act:
+    needs: decide
+    if: >-
+      github.event_name == 'workflow_run' && vars.ATLAS_AUTO_MERGE == 'on' &&
+      (needs.decide.outputs.action == 'merge' || needs.decide.outputs.action == 'update')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the only write token. The owner limits this environment to main.
+    environment: auto-merge
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    steps:
+      - name: Checkout trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          lfs: false
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Decide again, then do this one thing
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ATLAS_AUTO_MERGE: ${{ vars.ATLAS_AUTO_MERGE }}
+          ATLAS_MERGE_TOKEN: ${{ secrets.ATLAS_MERGE_TOKEN }}
+        run: python -m tools.ci_auto_merge --execute --summary "$GITHUB_STEP_SUMMARY"
