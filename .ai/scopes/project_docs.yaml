@@ -24,6 +24,7 @@ working_set:
   - docs/plans/atlas-v4-18-encyclopedie-core.md
   - docs/plans/atlas-v4-19-sqlite.md
   - docs/plans/atlas-v4-20-progression.md
+  - docs/plans/atlas-v4-21-quetes.md
 shared_dependencies: []
 context_entries:
   - AI_ENTRYPOINT.md

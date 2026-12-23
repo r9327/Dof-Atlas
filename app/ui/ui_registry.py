@@ -158,6 +158,8 @@ UI_CONSUMER_INDEX = {
     "Quêtes": {
         "paths": (
             "app/pages/_quests_page_impl.py",
+            "app/pages/quest_hierarchy_panel.py",
+            "app/pages/quest_detail_html.py",
             "app/pages/quests_page.py",
             "app/pages/lazy_quests_page.py",
             "app/modules/encyclopedia/widgets/quest_detail_view.py",

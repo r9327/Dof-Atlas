@@ -103,7 +103,9 @@ class ProjectGuardrailsTests(unittest.TestCase):
         self.assertNotIn('RESOURCE_COLOR = "#', views[0])
 
     def test_quests_hierarchy_style_is_centralized(self) -> None:
-        quests = self._text("app/pages/_quests_page_impl.py")
+        quests = self._text("app/pages/_quests_page_impl.py") + self._text(
+            "app/pages/quest_hierarchy_panel.py"
+        )
         theme = self._text("app/ui/theme.py")
         self.assertNotIn("quest_hierarchy_stylesheet", quests)
         self.assertNotIn("setStyleSheet(", quests)
@@ -115,8 +117,11 @@ class ProjectGuardrailsTests(unittest.TestCase):
         quests = self._text("app/pages/_quests_page_impl.py")
         detail = self._text("app/modules/encyclopedia/widgets/quest_detail_view.py")
         guides = self._text("app/modules/encyclopedia/views/guides_view.py")
-        for source in (quests, detail, guides):
+        # V4-21: the page's unreachable items panel is gone; the shared quest
+        # sheet draws the rows, so the page must not build any of its own.
+        for source in (detail, guides):
             self.assertIn("widgets.quest_item_row import item_row", source)
+        self.assertNotIn("item_row(", quests)
         self.assertNotIn("views.guides_view_legacy import item_row", quests)
         self.assertNotIn("_guide_ui().item_row(", detail)
         self.assertNotIn("    item_row,\n", guides)

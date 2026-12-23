@@ -237,7 +237,18 @@ def test_quest_catalog_defers_rich_detail_view_until_selection() -> None:
     assert "guide_quest_view_model import" not in runtime_imports
     assert 'kwargs.setdefault("defer_detail_view", True)' in canonical
     assert "def _ensure_quest_detail_view" in base
-    assert "QuestDetailDeferred" in base
+    # V4-21: the hierarchy/detail splitter (and its deferred placeholder) and
+    # the HTML fiche helpers live in their own modules; keep them lazy too.
+    hierarchy = (ROOT / "app" / "pages" / "quest_hierarchy_panel.py").read_text(encoding="utf-8")
+    fiche = (ROOT / "app" / "pages" / "quest_detail_html.py").read_text(encoding="utf-8")
+    assert "QuestDetailDeferred" in hierarchy
+    for split_source in (hierarchy, fiche):
+        split_imports = split_source.split("if TYPE_CHECKING:", 1)[0]
+        assert "widgets.quest_detail_view import" not in split_imports
+        assert "from app.modules.encyclopedia.widgets import" not in split_imports
+        assert "guide_quest_view_model import" not in split_imports.replace(
+            "from app.modules.encyclopedia.services import guide_quest_view_model", ""
+        )
 
 
 def test_success_progress_sync_streams_compact_rows() -> None:
