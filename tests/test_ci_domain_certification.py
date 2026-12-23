@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from subprocess import CalledProcessError
 
@@ -1046,7 +1047,12 @@ class ModularDomainRoutingTests(unittest.TestCase):
 
     def test_shared_manual_guide_view_requires_guide_and_ui_contracts(self):
         path = "app/modules/encyclopedia/views/shared_manual_guide_view.py"
-        self.assertEqual(owners_for(path), frozenset({"guides", "ui"}))
+        views = Path(__file__).resolve().parents[1] / "app/modules/encyclopedia/views"
+        modules = sorted(views.glob("shared_manual_*.py"))
+        self.assertGreater(len(modules), 1)
+        for module in modules:
+            self.assertEqual(owners_for("app/modules/encyclopedia/views/" + module.name),
+                             frozenset({"guides", "ui"}), module.name)
         plan = self.route([path, "app/pages/craft_page.py"])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")
         self.assertEqual(plan["domains"], ["craft", "guides", "ui"])

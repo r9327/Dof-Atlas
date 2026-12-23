@@ -539,12 +539,9 @@ def test_shared_manual_card_does_not_materialize_lines_before_sections() -> None
         / "modules"
         / "encyclopedia"
         / "views"
-        / "shared_manual_guide_view.py"
+        / "shared_manual_card.py"
     ).read_text(encoding="utf-8")
-    constructor = source[
-        source.index("class SharedGuideManualCard"):
-        source.index("def _render_window", source.index("class SharedGuideManualCard"))
-    ]
+    constructor = source[source.index("class SharedGuideManualCard"):]
     section_pos = constructor.index('section_provider = getattr(service, "manual_sections_for_card"')
     line_pos = constructor.index('line_provider = getattr(service, "manual_lines_for_card"')
     assert section_pos < line_pos

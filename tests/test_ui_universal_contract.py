@@ -818,9 +818,11 @@ class UiUniversalContractTests(unittest.TestCase):
             "app/modules/encyclopedia/views/achievement_alignment_panel.py": (
                 "apply_unity_panel_shadow(panel)",
             ),
+            "app/modules/encyclopedia/views/shared_manual_preparation.py": (
+                "AtlasGuidePreparationPanel(",
+            ),
             "app/modules/encyclopedia/views/shared_manual_guide_view.py": (
                 "AtlasGuideReadingNav(",
-                "AtlasGuidePreparationPanel(",
                 "AtlasGuideReadingHeader(",
                 "AtlasGuideSheetHeader(",
             ),

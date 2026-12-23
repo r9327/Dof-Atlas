@@ -34,10 +34,12 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
 
     def test_optimized_and_imported_guide_actions_do_not_inject_bullets(self) -> None:
         source = Path(
-            "app/modules/encyclopedia/views/shared_manual_guide_view.py"
+            "app/modules/encyclopedia/views/shared_manual_card.py"
         ).read_text(encoding="utf-8")
         self.assertIn('prefix = "⚠ " if kind == "warning" else ""', source)
-        self.assertNotIn('else "• "', source)
+        reader = Path("app/modules/encyclopedia/views").glob("shared_manual_*.py")
+        for module in reader:
+            self.assertNotIn('else "• "', module.read_text(encoding="utf-8"))
 
     def test_public_and_legacy_imports_share_one_canonical_implementation(self) -> None:
         self.assertIs(guide_manual_stylesheet, canonical_manual_stylesheet)

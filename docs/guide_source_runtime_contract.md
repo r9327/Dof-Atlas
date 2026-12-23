@@ -314,7 +314,8 @@ a full original source export.
 
 The offline generator keeps its separate `succes` and `dofus` editorial
 plans and `native_action_ids` on proven reading rows. The shared reading
-projection `generated_route_review_cards` accepts only an explicit
+projection `generated_route_review_cards` (module
+`guide_generated_route_reading.py`) accepts only an explicit
 `non_certifie: true` plan. It replaces only the exact disjoint reference
 ranges of proven action blocks, preserves the other instructions and
 their dungeon-achievement anchors, and exposes the proven map/coordinates
@@ -382,10 +383,11 @@ Targeted, source-only tests (Python 3.13):
 ```powershell
 py -3.13 -m unittest -v tests.test_guide_imported_manual_runtime_service
 py -3.13 -m unittest -v tests.test_guide_imported_manual_runtime_ui.ImportedSourceRouterQtTests
+py -3.13 -m unittest -v tests.test_guide_source_objectives_ui tests.test_guide_source_reader_ui tests.test_guide_source_team_ui
 py -3.13 -m unittest -v tests.test_guide_manual_selected_validation.ImportedSourceSharedManualUiTests
 ```
 
-The first suite belongs to the lightweight Scoped PR Feedback owner. Both
+The first suite belongs to the lightweight Scoped PR Feedback owner. The
 Qt suites run on Windows in the reused focused Doctor UI proof. Run
 `tools.atlas_doctor agent plan/check/validate` on changed paths, consult
 Graphify for the **exact final HEAD**, and carry out the complete

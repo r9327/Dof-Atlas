@@ -14,7 +14,7 @@ from app.modules.encyclopedia.services.adventure_route_engine import (
     RouteProfile, RouteProgress, format_route_step,
 )
 
-from app.modules.encyclopedia.services.guide_source_reading_pages import (
+from app.modules.encyclopedia.services.guide_generated_route_reading import (
     native_action_review_cards as review_cards,
 )
 

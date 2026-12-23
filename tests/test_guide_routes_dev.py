@@ -1909,8 +1909,9 @@ class AutomaticDialogueOrderTests(unittest.TestCase):
     def test_published_action_blocks_preserve_native_ids_and_original_fallback(self):
         from copy import deepcopy
         import json
+        from app.modules.encyclopedia.services.guide_generated_route_reading import generated_route_review_cards
         from app.modules.encyclopedia.services.guide_source_reading_pages import (
-            generated_route_review_cards, paginate_authored_blocks, review_candidate_reading_blocks,
+            paginate_authored_blocks, review_candidate_reading_blocks,
         )
 
         plans = {}
