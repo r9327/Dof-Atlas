@@ -99,6 +99,8 @@ working_set:
   - docs/delivery/DELIVERY_GUARD.md
   - tests/test_public_pr_ci_guardrails.py
   - tests/test_security_hardening_guardrails.py
+  - tools/ci_lfs_cache.py
+  - tests/test_ci_lfs_cache.py
   - tests/test_ci_failure_report.py
   - tests/test_ci_proof_reuse.py
   - tests/test_doctor_cli_surface.py

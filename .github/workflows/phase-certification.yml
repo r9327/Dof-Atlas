@@ -464,6 +464,28 @@ jobs:
             --output "artifacts/phase_certification/domain_plan.json" --execute
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # 73 000 images rarely change: main keeps them, every certification reads them.
+      - name: Name the exact LFS images
+        id: lfs_key
+        if: (github.event_name != 'pull_request' || steps.pr_removals.outputs.required == 'true') && steps.route.outputs.run_full == 'true'
+        continue-on-error: true
+        run: python -m tools.ci_lfs_cache key
+
+      - name: Restore the LFS images
+        id: lfs_cache
+        if: steps.lfs_key.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.lfs_key.outputs.key }}
+          restore-keys: atlas-lfs-data-v1-
+
+      - name: Verify the restored LFS images
+        if: steps.lfs_cache.outputs.cache-matched-key != ''
+        continue-on-error: true
+        run: python -m tools.ci_lfs_cache verify
+
       - name: Materialize certification LFS fixtures
         id: lfs
         if: (github.event_name != 'pull_request' || steps.pr_removals.outputs.required == 'true') && steps.route.outputs.run_full == 'true'
@@ -496,6 +518,15 @@ jobs:
           print("Certification LFS fixtures materialized")
           '@ | python - 2>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Before the long tests: the next merge may cancel this run.
+      - name: Keep the LFS images for the next certifications
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lfs.outcome == 'success' && steps.lfs_key.outputs.key != '' && steps.lfs_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.lfs_key.outputs.key }}
 
       - name: Materialize local Dofus catalog
         id: catalog
