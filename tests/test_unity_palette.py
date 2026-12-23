@@ -352,9 +352,10 @@ class UnityPaletteTests(unittest.TestCase):
         from pathlib import Path
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
         root = Path(__file__).resolve().parents[1]
-        source = (
-            root / "app/modules/encyclopedia/views/shared_manual_guide_view.py"
-        ).read_text(encoding="utf-8")
+        source = "\n".join(
+            path.read_text(encoding="utf-8") for path in
+            sorted((root / "app/modules/encyclopedia/views").glob("shared_manual_*.py"))
+        )
         gallery = (root / "app/pages/dev_ui_page.py").read_text(encoding="utf-8")
         component = (
             root / "app/ui/components.py"

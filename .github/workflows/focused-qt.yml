@@ -34,6 +34,7 @@ on:
       - 'app/modules/encyclopedia/services/guide_*.py'
       - 'app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py'
       - 'app/modules/encyclopedia/services/guide_catalog_prebuilt_route.py'
+      - 'app/modules/encyclopedia/services/guide_generated_route_reading.py'
       - 'app/modules/encyclopedia/services/guide_imported_manual_runtime_service.py'
       - 'app/modules/encyclopedia/services/guide_prebuilt_rewards.py'
       - 'app/modules/encyclopedia/services/guide_preparation_model.py'
@@ -46,7 +47,15 @@ on:
       - 'app/modules/encyclopedia/views/guide_ultime_manual_view.py'
       - 'app/modules/encyclopedia/views/guides_view.py'
       - 'app/modules/encyclopedia/views/manual_route_guides_view.py'
+      - 'app/modules/encyclopedia/views/shared_manual_card.py'
+      - 'app/modules/encyclopedia/views/shared_manual_card_combat.py'
+      - 'app/modules/encyclopedia/views/shared_manual_card_text.py'
       - 'app/modules/encyclopedia/views/shared_manual_guide_view.py'
+      - 'app/modules/encyclopedia/views/shared_manual_objectives.py'
+      - 'app/modules/encyclopedia/views/shared_manual_participants.py'
+      - 'app/modules/encyclopedia/views/shared_manual_preparation.py'
+      - 'app/modules/encyclopedia/views/shared_manual_source_page.py'
+      - 'app/modules/encyclopedia/views/shared_manual_source_view.py'
       - 'app/modules/encyclopedia/widgets/guide_card.py'
       - 'app/pages/craft_page.py'
       - 'app/pages/organizer/**'
@@ -66,6 +75,7 @@ on:
       - 'scripts/windows/build_quest_index.py'
       - 'scripts/windows/build_repo_update_pointer.py'
       - 'tests/_pyside_shell_base.py'
+      - 'tests/imported_source_reader_case.py'
       - 'tests/test_achievement_compact_subprocess_lifecycle.py'
       - 'tests/test_achievement_frozen_detail_runtime.py'
       - 'tests/test_atlas_guide_*.py'
@@ -92,6 +102,7 @@ on:
       - 'tests/test_guide_cold_relation_lookup.py'
       - 'tests/test_guide_entity_identity.py'
       - 'tests/test_guide_entity_query_reuse.py'
+      - 'tests/test_guide_generated_route_reading.py'
       - 'tests/test_guide_home_two_columns.py'
       - 'tests/test_guide_imported_manual_runtime_service.py'
       - 'tests/test_guide_imported_manual_runtime_ui.py'
@@ -104,8 +115,11 @@ on:
       - 'tests/test_guide_preparation_model_qt.py'
       - 'tests/test_guide_progress_persistence.py'
       - 'tests/test_guide_shared_route_contract.py'
+      - 'tests/test_guide_source_objectives_ui.py'
       - 'tests/test_guide_source_preparation_rows.py'
+      - 'tests/test_guide_source_reader_ui.py'
       - 'tests/test_guide_source_reading_pages.py'
+      - 'tests/test_guide_source_team_ui.py'
       - 'tests/test_guide_trusted_source_package.py'
       - 'tests/test_guide_ultime_manual_runtime_text.py'
       - 'tests/test_guides_home_render_cache.py'
@@ -199,6 +213,7 @@ jobs:
           python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_trusted_source_package.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_source_preparation_rows.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_source_reading_pages.py'
+          python -X faulthandler -m unittest discover -v -s tests -p 'test_guide_generated_route_reading.py'
       - name: Record machine-readable Linux Phase 0 test evidence
         shell: bash
         run: |
@@ -217,7 +232,7 @@ jobs:
               "runner_os": os.environ.get("RUNNER_OS"),
               "run_id": os.environ.get("GITHUB_RUN_ID"),
               "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
-              "test_suites": ["test_atlas_guide_*.py", "test_guide_trusted_source_package.py (discovery, Qt-free)", "test_guide_source_preparation_rows.py", "test_guide_source_reading_pages.py"],
+              "test_suites": ["test_atlas_guide_*.py", "test_guide_trusted_source_package.py (discovery, Qt-free)", "test_guide_source_preparation_rows.py", "test_guide_source_reading_pages.py", "test_guide_generated_route_reading.py"],
               "real_guide_count": 0,
               "certified": False,
               "source_rights_verified": False,
@@ -280,6 +295,9 @@ jobs:
               "tests.test_guide_shared_route_contract",
               "tests.test_guide_manual_selected_validation",
               "tests.test_guide_imported_manual_runtime_ui",
+              "tests.test_guide_source_objectives_ui",
+              "tests.test_guide_source_reader_ui",
+              "tests.test_guide_source_team_ui",
               "tests.test_guide_preparation_model_qt",
               "tests.test_guide_ultime_manual_ui_navigation",
               "tests.test_guide_continuous_route_panel",
@@ -308,7 +326,7 @@ jobs:
       - name: Exercise real on-disk character isolation and pure Guide services
         shell: pwsh
         run: |
-          python -X faulthandler -m unittest -v tests.test_guide_progress_persistence tests.test_guide_imported_manual_runtime_service tests.test_guide_trusted_source_package tests.test_guide_entity_identity tests.test_guide_preparation_model tests.test_guide_source_preparation_rows tests.test_guide_source_reading_pages
+          python -X faulthandler -m unittest -v tests.test_guide_progress_persistence tests.test_guide_imported_manual_runtime_service tests.test_guide_trusted_source_package tests.test_guide_entity_identity tests.test_guide_preparation_model tests.test_guide_source_preparation_rows tests.test_guide_source_reading_pages tests.test_guide_generated_route_reading
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Record machine-readable Windows Phase 0 test evidence
         env:
@@ -334,7 +352,7 @@ jobs:
                   "status": "PASS_SYNTHETIC_TESTS_ONLY",
                   "successful_test_ids": json.loads(os.environ["LAZY_LOADING_CASES"]),
               },
-              "test_suites": ["tests.test_guide_shared_route_contract","tests.test_guide_manual_selected_validation","tests.test_guide_imported_manual_runtime_ui","tests.test_guide_preparation_model_qt","tests.test_guide_ultime_manual_ui_navigation","tests.test_guide_continuous_route_panel","tests.test_shared_guide_single_renderer_contract","tests.test_guide_progress_persistence","tests.test_guide_imported_manual_runtime_service","tests.test_guide_trusted_source_package","tests.test_guide_entity_identity","tests.test_guide_preparation_model","tests.test_guide_source_preparation_rows","tests.test_guide_source_reading_pages"],
+              "test_suites": ["tests.test_guide_shared_route_contract","tests.test_guide_manual_selected_validation","tests.test_guide_imported_manual_runtime_ui","tests.test_guide_source_objectives_ui","tests.test_guide_source_reader_ui","tests.test_guide_source_team_ui","tests.test_guide_preparation_model_qt","tests.test_guide_ultime_manual_ui_navigation","tests.test_guide_continuous_route_panel","tests.test_shared_guide_single_renderer_contract","tests.test_guide_progress_persistence","tests.test_guide_imported_manual_runtime_service","tests.test_guide_trusted_source_package","tests.test_guide_entity_identity","tests.test_guide_preparation_model","tests.test_guide_source_preparation_rows","tests.test_guide_source_reading_pages","tests.test_guide_generated_route_reading"],
               "real_guide_count": 0,
               "certified": False,
               "source_rights_verified": False,

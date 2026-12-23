@@ -27,6 +27,14 @@ ALL_GUIDES = DEFAULT_SCENARIOS
 # Maintained runtime edges: imports alone do not describe signal destinations.
 UI_CONSUMERS = {
     "app/modules/encyclopedia/views/shared_manual_guide_view.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_card.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_card_combat.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_card_text.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_objectives.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_participants.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_preparation.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_source_page.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_source_view.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/guide_ultime_manual_view.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/manual_route_guides_view.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/deferred_achievement_guides_view.py": ALL_GUIDES,
