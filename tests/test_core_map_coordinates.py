@@ -18,7 +18,7 @@ class NormalizeCoordinatePairTests(unittest.TestCase):
                 "BRACKETED_POSITION_RE as TRAVEL_COORD_RE",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py":
                 "BRACKETED_POSITION_RE as _COORD_RE",
-            "app/modules/encyclopedia/services/guide_quest_view_model.py":
+            "app/modules/encyclopedia/services/guide_quest_text.py":
                 "BRACKETED_POSITION_RE as COORD_RE",
         }
         for relative_path, source_alias in consumers.items():

@@ -1048,33 +1048,24 @@ class ParallelTransferTests(unittest.TestCase):
 
 
 class FrozenCandidateWorkflowTests(unittest.TestCase):
-    def test_windows_candidate_runs_only_for_exact_reviewed_pr_branch(self):
+    def test_windows_candidate_is_verified_and_only_a_request_reads_the_publisher_token(self):
         workflow = (
             Path(__file__).resolve().parents[1] /
             ".github/workflows/atlas-windows-distribution.yml"
         ).read_text(encoding="utf-8")
-        self.assertIn(
-            "github.head_ref == 'feat/smart-download-safe-cow-install-20261027'",
-            workflow,
-        )
-        self.assertIn(
-            "github.head_ref == 'perf/launcher-v2-startup-audit-20261028'",
-            workflow,
-        )
-        # This grants only an unpublished exact-SHA candidate artifact;
-        # the Stable release path still requires workflow_run on main.
+        # A candidate is only an unpublished exact-SHA artifact; the Stable
+        # release path requires an explicit request on a certified main.
         self.assertIn("Validate full candidate ZIP and manifest integrity", workflow)
         self.assertIn("Upload unmerged full Windows distribution candidate", workflow)
-        self.assertIn("github.event.action == 'ready_for_review'", workflow)
         self.assertIn("atlas-windows-full-candidate-", workflow)
-        # Draft/ready-for-review may only read the previous public manifest.
+        # A candidate may only read the previous public manifest.
         # Actual frozen delta must be independently checked and preserved as a
         # candidate artifact, never published from a review branch.
-        self.assertIn("github.event_name == 'workflow_run' && secrets.ATLAS_DISTRIBUTION_TOKEN || github.token", workflow)
+        self.assertIn("inputs.publish == true && secrets.ATLAS_DISTRIBUTION_TOKEN || github.token", workflow)
         self.assertIn("DELTA_NOT_GENERATED:", workflow)
         self.assertIn("_verify_delta_members(delta_path, manifest)", workflow)
         self.assertIn("            dist-release/atlas-delta.zip", workflow)
-        self.assertIn("if: github.event_name == 'workflow_run'", workflow)
+        self.assertIn("if: inputs.publish == true", workflow)
         self.assertIn("--repo r9327/Dof-Atlas-App", workflow)
 
 

@@ -7,7 +7,6 @@ from typing import Any, Callable
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (
     QFrame,
-    QHBoxLayout,
     QLabel,
     QScrollArea,
     QSizePolicy,
@@ -517,16 +516,3 @@ class QuestDetailView(QWidget):
             result = self.open_prerequisite_callback(int(quest_id))
             return result is not False
         return self.open_related_quest(int(quest_id))
-
-    def open_entity(self, entity_type: str, entity_id: int | str) -> bool:
-        if self.navigate_entity_callback is None:
-            return False
-        return bool(
-            self.navigate_entity_callback(
-                str(entity_type),
-                entity_id,
-                source=self.context.host,
-                guide_id=self.context.guide_id,
-                achievement_id=self.context.achievement_id,
-            )
-        )

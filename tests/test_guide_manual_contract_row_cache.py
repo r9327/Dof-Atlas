@@ -37,7 +37,7 @@ class GuideManualContractRowCacheTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         source = (
             root / "app" / "modules" / "encyclopedia" / "views"
-            / "shared_manual_guide_view.py"
+            / "shared_manual_card.py"
         ).read_text(encoding="utf-8")
         module = ast.parse(source)
         renderer = next(
@@ -172,7 +172,7 @@ class GuideManualContractRowCacheTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         path = (
             root / "app" / "modules" / "encyclopedia" / "views"
-            / "shared_manual_guide_view.py"
+            / "shared_manual_card.py"
         )
         module = ast.parse(path.read_text(encoding="utf-8"))
         render = next(

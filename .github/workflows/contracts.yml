@@ -1,0 +1,483 @@
+name: Atlas Contracts
+
+# Short contracts, one job each, with the same steps as the six workflows they
+# replace (#590, 4/n). Phase Certification calls it once with the contracts its
+# plan selected; the last job requires the success of each of them.
+on:
+  workflow_call:
+    inputs:
+      selected:
+        description: JSON list of contract names
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      selected:
+        description: JSON list of contract names
+        required: true
+        default: '["ai-context-ci", "encyclopedia-provider-import", "graphify-targeted-ci", "json-focused-data-contract", "signature-report", "on-demand-tools", "on-demand-tools-windows"]'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-contracts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ai-context:
+    if: contains(fromJSON(inputs.selected), 'ai-context-ci')
+    name: AI Context / Targeted Validation
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
+      QTWEBENGINE_DISABLE_SANDBOX: "1"
+      PYTHONUNBUFFERED: "1"
+      PYTHONUTF8: "1"
+      CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            .ai
+            .agents
+            .githooks
+            .github
+            data/routes/guide_ultime_manual
+            docs
+            tests
+            tools
+          sparse-checkout-cone-mode: true
+
+      - name: Verify exact candidate checkout
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:CANDIDATE_SHA) {
+            throw "AI context checkout mismatch: expected $env:CANDIDATE_SHA, got $actual"
+          }
+          Write-Host "AI context candidate SHA: $actual"
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Compile ROAD IA Python files
+        shell: pwsh
+        run: python -m compileall -q tools/ai_context.py tools/git_hook.py tests/test_ai_context.py
+
+      - name: Verify the context index is not stored
+        shell: pwsh
+        run: python -m tools.ai_context check
+
+      - name: Run targeted ROAD IA tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p "test_ai_context.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p "test_repository_git_hooks.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p "test_ai_workflow_skills.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  provider-import:
+    if: contains(fromJSON(inputs.selected), 'encyclopedia-provider-import')
+    name: Python provider import side-effect contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          lfs: false
+      - name: Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Run three fresh-process import contracts
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          python -X faulthandler -m unittest discover -s tests -p "test_encyclopedia_provider_lazy_boundary.py" -v
+
+  architecture:
+    if: contains(fromJSON(inputs.selected), 'graphify-targeted-ci')
+    name: Graphify / Focused Code Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          lfs: false
+          persist-credentials: false
+
+      - name: Verify SHA
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Verify real developer preflight latency (no validation suites)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from tools.atlas_doctor_lib.development_preflight import development_preflight
+          # Review the true PR diff; HEAD~1 on a merge-commit branch
+          # is an old feature head and wrongly treats merged main as changes.
+          result = development_preflight(Path.cwd(), base_ref="origin/main")
+          elapsed = result.get("duration_seconds", 0)
+          print(f"Doctor development preflight: {result['status']} in {elapsed}s")
+          if result.get("integrity_executed") or result.get("tests_executed"):
+              raise SystemExit("Development preflight accidentally ran heavyweight validation")
+          if result.get("certified") or result.get("merge_gate_satisfied"):
+              raise SystemExit("Development preflight incorrectly certified release")
+          if result["status"] not in {"PLANNED", "PARTIAL_REVIEW", "NO_CHANGES"}:
+              raise SystemExit("Developer preflight failed source review")
+          if elapsed > 10:
+              raise SystemExit(f"Developer preflight exceeded 10s budget: {elapsed}s")
+          with open("graphify-dev-check-metrics.json", "w", encoding="utf-8") as output:
+              json.dump({"candidate_sha": result["candidate_sha"],
+                         "elapsed_seconds": elapsed,
+                         "changed_files": result["changed_count"],
+                         "certified": False}, output)
+          PY
+
+      - name: Compile touched architecture files
+        shell: bash
+        run: |
+          python -m compileall -q \
+            app/modules/encyclopedia/services/guide_criterion_scope.py \
+            app/craft_preload.py \
+            app/core/item_identity.py \
+            app/modules/encyclopedia/services/adventure_route_adapter.py \
+            app/modules/encyclopedia/views/guides_view.py \
+            app/modules/encyclopedia/widgets \
+            tools/atlas_doctor.py \
+            tools/atlas_doctor_lib \
+            tools/guide_ultime_scope_v5.py \
+            tests/test_guide_canonical_button_imports.py \
+            tests/test_guide_criterion_scope_boundary.py
+
+      - name: Run focused architecture and compatibility tests
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -p "test_atlas_doctor_graph_audit.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_graph_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_runtime_file_focus.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_change_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_deep_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_runtime_observation.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_test_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_scenario_coverage.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_trace_regressions.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_boundary_intelligence.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_resource_lifecycle.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_qt_integration.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_impact_engine.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_scenario_trends.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_capabilities.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_graph_ui.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_live_graph.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_dev_events.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_development_preflight.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_file_coverage.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_consumer_sites.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_isolate_triage.py" -v
+          python -m unittest discover -s tests -p "test_graphify_workflow_budget.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_refactor_simulation.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_function_inventory.py" -v
+          python -m unittest discover -s tests -p "test_atlas_doctor_integrated_investigation.py" -v
+          python -m unittest discover -s tests -p "test_guide_canonical_button_imports.py" -v
+          python -m unittest discover -s tests -p "test_craft_lightweight_import_boundary.py" -v
+          python -m unittest discover -s tests -p "test_guide_criterion_scope_boundary.py" -v
+          python -m unittest discover -s tests -p "test_normalize_text_canonical_boundary.py" -v
+          python -m unittest discover -s tests -p "test_guide_ultime_v5_scope.py" -v
+          python -m unittest discover -s tests -p "test_guide_tools_status.py" -v
+          python -m unittest discover -s tests -p "test_guide_tools_no_versioned_wrappers.py" -v
+
+  json-data:
+    if: contains(fromJSON(inputs.selected), 'json-focused-data-contract')
+    name: JSON / Parity and Lookup Comparison
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
+      QTWEBENGINE_DISABLE_SANDBOX: "1"
+      CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+          lfs: false
+      - name: Verify candidate SHA
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne "$env:CANDIDATE_SHA") {
+            throw "JSON test checkout SHA mismatch"
+          }
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-pyside.txt
+      - name: Install pinned application dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --no-deps -r requirements-pyside.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run focused JSON/Guide tests
+        shell: pwsh
+        run: |
+          python -X faulthandler -m unittest -v `
+            tests.test_atlas_json_inventory `
+            tests.test_atlas_json_shards `
+            tests.test_atlas_json_benchmark `
+            tests.test_guide_prerequisite_lookup `
+            tests.test_quest_source_boundaries
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify entire canonical Quest data and produce comparison
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "artifacts/lot4" | Out-Null
+          python -m tools.atlas_json_inventory --include-local --output artifacts/lot4/json_inventory.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.atlas_json_shards --output .cache/dofus_atlas/quests_shards
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.atlas_json_benchmark --shards .cache/dofus_atlas/quests_shards --sample-count 64 --output artifacts/lot4/json_comparison.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stats = Get-Content -LiteralPath artifacts/lot4/json_comparison.json -Raw | ConvertFrom-Json
+          if ($stats.lookup_values_equal -ne $true -or $stats.runtime_consumers_changed -ne $false) {
+            throw "JSON source/derived parity or runtime contract changed"
+          }
+          Write-Host "Actual matched records: $($stats.record_count)"
+          Write-Host "Offsets lookup (seconds): $($stats.source_offset_lookup_seconds)"
+          Write-Host "Derived lookup (seconds): $($stats.derived_shard_lookup_seconds)"
+      - name: Upload JSON evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: json-focused-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/lot4/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  signature:
+    if: contains(fromJSON(inputs.selected), 'signature-report')
+    name: Signature / Informational
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - name: Report commit signature without blocking CI
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const sha = context.payload.pull_request?.head?.sha ?? context.sha;
+            let status = "❓ CHECK UNAVAILABLE";
+            let reason = "GitHub could not determine signature status.";
+
+            try {
+              const { data } = await github.rest.repos.getCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: sha,
+              });
+              const verification = data.commit?.verification;
+              if (verification?.verified) {
+                status = "✅ VERIFIED";
+                reason = verification.reason ?? "valid";
+              } else if (verification?.signature) {
+                status = "⚠️ UNVERIFIED";
+                reason = verification.reason ?? "unknown";
+              } else {
+                status = "➖ UNSIGNED";
+                reason = verification?.reason ?? "unsigned";
+              }
+            } catch (error) {
+              reason = `lookup failed: ${error.message}`;
+              core.warning(reason);
+            }
+
+            await core.summary
+              .addHeading("Commit signature (informational)")
+              .addRaw(`${status}\n\n`)
+              .addTable([
+                [{ data: "Commit", header: true }, sha],
+                [{ data: "Status", header: true }, status],
+                [{ data: "Reason", header: true }, reason],
+              ])
+              .addRaw("\nThis check is informational only and never blocks CI, merge, or publication.\n")
+              .write();
+
+            core.notice(`${status} — ${sha} — ${reason}`);
+
+  on-demand-tools:
+    name: Atlas Tools / Targeted Contracts
+    if: contains(fromJSON(inputs.selected), 'on-demand-tools')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact PR candidate with no credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          lfs: false
+          fetch-depth: 0
+      - name: Verify immutable candidate SHA
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Set up stdlib-only Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Validate on-demand workflows using pinned actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 \
+            .github/workflows/atlas-tools-on-demand.yml \
+            .github/workflows/contracts.yml
+      - name: Exercise strict command router and authorized exact-SHA modes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_atlas_tools_on_demand.py -v
+          python -m unittest discover -s tests -p test_doctor_pr_on_demand.py -v
+          python -m unittest discover -s tests -p test_atlas_doctor_agent_protocol.py -v
+          python -m unittest discover -s tests -p test_ai_context.py -v
+          python -m unittest discover -s tests -p test_agent_planner_metadata.py -v
+          python -m unittest discover -s tests -p test_doctor_dev_lot.py -v
+          python -m unittest discover -s tests -p test_ci_domain_certification.py -v
+      - name: Test opted-in Doctor OSS adapters without installing packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_doctor_oss_wheels.py -v
+          python -m unittest discover -s tests -p test_doctor_oss_routing.py -v
+          python -m unittest discover -s tests -p test_doctor_oss_live.py -v
+          python -m unittest discover -s tests -p test_doctor_oss_intelligence.py -v
+          python -m unittest discover -s tests -p test_doctor_auto_oss.py -v
+      - name: Verify opt-in JSON comparison parity and bounded reads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_atlas_json_benchmark.py -v
+      - name: State evidence boundary
+        if: always()
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          {
+            echo "## Atlas Tools — contract tests only"
+            echo "- Candidate SHA: $SOURCE_SHA"
+            echo "- No application/Qt/Windows runtime executed"
+            echo "- No Doctor Phase Certification or benchmarks executed"
+            echo "- PR Draft status does not grant certification"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  on-demand-tools-windows:
+    name: Atlas Tools / Windows Optional Tools
+    # Explicit developer/CI verification only; no Atlas runtime install.
+    if: contains(fromJSON(inputs.selected), 'on-demand-tools-windows')
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact PR candidate without stored credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          lfs: false
+      - name: Set up Python 3.13 x64
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          architecture: x64
+      - name: Check exact candidate and wheel-safety tests
+        shell: pwsh
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if ((git rev-parse HEAD) -ne $env:EXPECTED_SHA) { throw "Stale checkout" }
+          python -m unittest discover -s tests -p test_doctor_oss_wheels.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise pinned optional Hypothesis property tests (developer only)
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: --no-input "hypothesis==6.170.15" "sortedcontainers==2.4.0"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_doctor_oss_hypothesis.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise explicit pinned hash-verified developer install and live diagnostics
+        shell: pwsh
+        run: |
+          ./tools/setup_doctor_oss.ps1 -Install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record the certification boundary
+        if: always()
+        shell: pwsh
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          "- Exact PR SHA: $env:CANDIDATE_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "- Windows hosted runner / Python 3.13 (NOT user's Windows PC)" >> $env:GITHUB_STEP_SUMMARY
+          "- Installed only developer Ruff/zizmor into ephemeral CI; not Atlas runtime" >> $env:GITHUB_STEP_SUMMARY
+          "- No DOFUS client, GUI recipe, Phase Certification, or benchmark claim" >> $env:GITHUB_STEP_SUMMARY
+
+  verdict:
+    name: Contracts / Verdict
+    # A called workflow is green when a job it needed was skipped: check each one.
+    if: always()
+    needs: [ai-context, provider-import, architecture, json-data, signature, on-demand-tools, on-demand-tools-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require the success of every selected contract
+        shell: python
+        env:
+          SELECTED: ${{ inputs.selected }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          import json, os
+          jobs = {"ai-context-ci": "ai-context", "encyclopedia-provider-import": "provider-import",
+                  "graphify-targeted-ci": "architecture", "json-focused-data-contract": "json-data",
+                  "signature-report": "signature", "on-demand-tools": "on-demand-tools",
+                  "on-demand-tools-windows": "on-demand-tools-windows"}
+          selected, results = json.loads(os.environ["SELECTED"]), json.loads(os.environ["RESULTS"])
+          if not isinstance(selected, list) or not selected or not set(selected) <= set(jobs):
+              raise SystemExit(f"Unknown or empty contract selection: {selected!r}")
+          for name in selected:
+              if results[jobs[name]]["result"] != "success":
+                  raise SystemExit(f"{name}: {results[jobs[name]]['result']}")
+          print("Selected contracts succeeded:", ", ".join(selected))

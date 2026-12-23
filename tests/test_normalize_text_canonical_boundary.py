@@ -31,17 +31,23 @@ class NormalizeTextCanonicalBoundaryTests(unittest.TestCase):
     def test_encyclopedia_normalization_only_consumers_import_core_directly(self) -> None:
         view_paths = (
             "app/modules/encyclopedia/views/guides_view.py",
-            "app/modules/encyclopedia/views/achievements_view.py",
+            "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
             "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py",
-            "app/modules/encyclopedia/views/shared_manual_guide_view.py",
+            "app/modules/encyclopedia/views/shared_manual_card.py",
+            "app/modules/encyclopedia/views/shared_manual_card_combat.py",
+            "app/modules/encyclopedia/views/shared_manual_objectives.py",
             "app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py",
             "app/modules/encyclopedia/services/guide_ultime_ocre_registry.py",
             "app/modules/encyclopedia/services/guide_path_profiles.py",
+            "app/modules/encyclopedia/services/guide_path_profile_data.py",
             "app/modules/encyclopedia/providers/guide_provider.py",
             "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
             "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
+            "app/modules/encyclopedia/providers/guide_summary_rows.py",
             "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",
+            "app/modules/encyclopedia/services/guide_ultime_manual_lines.py",
+            "app/modules/encyclopedia/services/guide_ultime_manual_preparation.py",
             "app/modules/encyclopedia/services/guide_ultime_player_policy.py",
         )
         for relative in view_paths:

@@ -8,7 +8,6 @@ preserve commit identities and compare stable file/symbol labels rather than
 unstable clustering IDs.
 """
 import ast
-import json
 import re
 import subprocess
 from collections import Counter, defaultdict

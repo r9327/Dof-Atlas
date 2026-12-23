@@ -66,7 +66,6 @@ class AtlasMetaIntegrityTests(unittest.TestCase):
         for relative in (
             ".github/workflows/app-ci.yml",
             ".github/workflows/phase-certification.yml",
-            ".github/workflows/guide-ultime-v5-ui.yml",
             "tools/atlas_doctor_lib/ci_routes.json",
             "tools/atlas_integrity.py",
             "tools/atlas_integrity_policy.json",
@@ -154,8 +153,26 @@ class AtlasMetaIntegrityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             issues = check_ci_contracts(Path(tmp))
         self.assertTrue(any("app-ci.yml" in issue for issue in issues), issues)
-        self.assertTrue(any("guide-ultime-v5-ui.yml" in issue for issue in issues), issues)
         self.assertTrue(any("run_guide_ultime_ci.ps1" in issue for issue in issues), issues)
+
+    def test_any_workflow_on_a_registered_machine_is_blocked(self) -> None:
+        refused = ("runs-on: [self-hosted, Windows, X64]", "runs-on: self-hosted", "runs-on: my-pc",
+                   "runs-on: [Windows, X64]", "runs-on:\n      - self-hosted", "runs-on:\n      group: pc",
+                   "'runs-on': my-pc", "{runs-on: my-pc}", "runs-on: ${{ inputs.runner }}",
+                   "runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, my-pc]")
+        accepted = ("runs-on: windows-latest", "runs-on: ubuntu-24.04  # not self-hosted",
+                    "runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, windows-latest]")
+        for suffix in ("yml", "yaml"):
+            for runner in (*refused, *accepted):
+                with self.subTest(runner=runner, suffix=suffix), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    self._write_ci_fixture(root)
+                    before = check_ci_contracts(root)
+                    (root / f".github/workflows/new.{suffix}").write_text(
+                        f"on: workflow_dispatch\njobs:\n  one:\n    {runner}\n", encoding="utf-8")
+                    issues = [issue for issue in check_ci_contracts(root) if issue not in before]
+                    self.assertEqual(runner in refused, bool(issues), issues)
+                    self.assertTrue(all(f"new.{suffix}" in issue for issue in issues), issues)
 
     def test_conditional_full_discovery_step_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tools.phase8_deep_comparison import SHA, compare_deep_first_use
+
 
 def number(value):
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and -1e15 < value < 1e15 else None
@@ -14,7 +16,27 @@ def number(value):
 def comparable(a, b):
     keys = ("qt_platform", "cycles", "one_core_requested",
             "idle_seconds_requested", "home_stabilization_wait_ms", "expected_routes")
-    return all(a.get(k) == b.get(k) for k in keys) and a.get("status") == b.get("status") == "PASS"
+    for report in (a, b):
+        if not isinstance(report, dict) or report.get("status") != "PASS":
+            return False
+        head = report.get("git_head")
+        platform = report.get("qt_platform")
+        cycles = report.get("cycles")
+        routes = report.get("expected_routes")
+        if (
+            not isinstance(head, str) or not SHA.fullmatch(head)
+            or not isinstance(platform, str) or not platform.strip()
+            or type(cycles) is not int or cycles <= 0
+            or type(report.get("one_core_requested")) is not bool
+            or not isinstance(routes, list) or not routes
+            or not all(isinstance(route, str) and route.strip() for route in routes)
+        ):
+            return False
+        for key in ("idle_seconds_requested", "home_stabilization_wait_ms"):
+            value = number(report.get(key))
+            if value is None or value < 0:
+                return False
+    return a["git_head"] != b["git_head"] and all(a[key] == b[key] for key in keys)
 
 
 def comparable_phase8_first_use(
@@ -30,13 +52,26 @@ def comparable_phase8_first_use(
     if not isinstance(current, dict) or not isinstance(previous, dict):
         return {"status": "NOT_COMPARABLE", "reason": "Missing Phase 8 metrics"}
     if (
-        current_env is None or previous_env is None
-        or current_env != previous_env
+        not isinstance(current_env, dict) or current_env != previous_env
+        or not all(isinstance(current_env.get(key), str)
+                   for key in ("platform", "python", "qt_qpa_platform"))
+        or not current_env["platform"].strip() or not current_env["python"].strip()
         or current.get("git_head") != sha
     ):
         return {"status": "NOT_COMPARABLE",
                 "reason": "Different environment or mismatched candidate SHA"}
-    from tools.phase8_deep_comparison import compare_deep_first_use
+    # Equal missing IDs are not an identified fixture. An empty Qt platform
+    # string, in contrast, is an explicitly recorded default configuration.
+    for metrics in (current, previous):
+        fixture = metrics.get("deep_first_content")
+        if (
+            not isinstance(fixture, dict)
+            or type(fixture.get("quest_id")) is not int
+            or type(fixture.get("achievement_id")) is not int
+            or not isinstance(fixture.get("guide_id"), str)
+            or not fixture["guide_id"].strip()
+        ):
+            return {"status": "NOT_COMPARABLE", "reason": "Missing or invalid detail fixture"}
     try:
         result = compare_deep_first_use(
             previous, current, base_sha=previous.get("git_head"),
@@ -81,6 +116,8 @@ def repeated_phase8_first_use(
     samples: list[float] = []
     run_ids: set[str] = set()
     expected_env = None
+    expected_runner = None
+    expected_detail_ids = None
     base_sha = None
     for index, (baseline, candidate) in enumerate(zip(baseline_runs, candidate_runs)):
         if not isinstance(baseline, dict) or not isinstance(candidate, dict):
@@ -90,10 +127,15 @@ def repeated_phase8_first_use(
         a_id = candidate.get("run_id")
         runner = baseline.get("runner_id")
         if (not isinstance(b_id, str) or not b_id or b_id != a_id
-                or b_id in run_ids or not isinstance(runner, str) or not runner
+                or b_id in run_ids or not isinstance(runner, str) or not runner.strip()
                 or candidate.get("runner_id") != runner):
             return {"status": "NOT_COMPARABLE",
                     "reason": f"Missing, duplicate or cross-run identities for pair {index}",
+                    "certified_gain": False}
+        if expected_runner is None:
+            expected_runner = runner
+        elif runner != expected_runner:
+            return {"status": "NOT_COMPARABLE", "reason": f"Mixed runner identities at pair {index}",
                     "certified_gain": False}
         run_ids.add(b_id)
         env = baseline.get("environment")
@@ -124,7 +166,14 @@ def repeated_phase8_first_use(
                     "reason": f"Invalid benchmark accounting in pair {index}: "
                               + str(comparison.get("reason", "unknown")),
                     "certified_gain": False}
-        samples.append(float(comparison["details"]["net_full_first_use_gain_ms"]))
+        details = comparison["details"]
+        if expected_detail_ids is None:
+            expected_detail_ids = details["detail_ids"]
+        elif details["detail_ids"] != expected_detail_ids:
+            return {"status": "NOT_COMPARABLE",
+                    "reason": f"Mixed detail fixtures at pair {index}",
+                    "certified_gain": False}
+        samples.append(float(details["net_full_first_use_gain_ms"]))
 
     direction = (
         "REPEATED_FASTER" if all(value > 0 for value in samples)
@@ -156,7 +205,7 @@ def optimization_report(sha: str, app: dict, hub: dict | None = None,
                         phase8_baseline: dict | None = None,
                         phase8_baseline_runs: list[dict] | None = None,
                         phase8_candidate_runs: list[dict] | None = None) -> dict[str, Any]:
-    if len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+    if not isinstance(sha, str) or not SHA.fullmatch(sha):
         raise ValueError("Full immutable hexadecimal SHA required")
     hub, guides = hub or {}, guides or {}
     same_sha = app.get("git_head") == sha
@@ -257,7 +306,7 @@ def optimization_report(sha: str, app: dict, hub: dict | None = None,
             "NOT_RUN", "Provide same-SHA exhaustive Doctor guide evidence; startup cProfile remains opt-in")
     comparison = {"status": "NOT_RUN", "reason": "No baseline provided"}
     if baseline is not None:
-        if not valid or len(str(baseline.get("git_head") or "")) != 40 or not comparable(app, baseline):
+        if not valid or not comparable(app, baseline):
             comparison = {"status": "NOT_COMPARABLE",
                           "reason": "Mismatched SHA, run result, scenario or measurement settings"}
         else:

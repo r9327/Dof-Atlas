@@ -132,7 +132,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
         self.assertTrue(pixmap.save(str(image), "PNG"))
 
         with patch(
-            "app.modules.encyclopedia.views.shared_manual_guide_view.item_icon_path",
+            "app.modules.encyclopedia.views.shared_manual_preparation.item_icon_path",
             return_value=image,
         ) as resolver:
             item = view._copyable_preparation_item("Potion de rappel", "Potion de rappel", 12003)
@@ -142,7 +142,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
         missing_id = view._copyable_preparation_item("Objet inconnu", "Objet inconnu", None)
         self.assertTrue(missing_id.icon().isNull())
         with patch(
-            "app.modules.encyclopedia.views.shared_manual_guide_view.item_icon_path",
+            "app.modules.encyclopedia.views.shared_manual_preparation.item_icon_path",
             return_value=None,
         ):
             missing_artwork = view._copyable_preparation_item(
@@ -572,7 +572,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
         self.assertEqual((refreshed.value(), refreshed.maximum()), (6, 6))
 
     def test_legacy_noncanonical_ready_key_keeps_binary_ui_without_count_editor(self):
-        from app.modules.encyclopedia.views.shared_manual_guide_view import _PreparationNeed
+        from app.modules.encyclopedia.views.shared_manual_preparation import _PreparationNeed
 
         self.participants.save_selected_keys(("character:1",))
         view = self._view()
@@ -641,9 +641,8 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
 
     def test_local_typed_item_image_is_inline_and_keeps_copy_link(self):
         from unittest.mock import patch
-        from app.modules.encyclopedia.views.shared_manual_guide_view import (
-            SharedGuideManualCard, _guide_entity_icon_path,
-        )
+        from app.modules.encyclopedia.views.shared_manual_card_text import _guide_entity_icon_path
+        from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualCard
         from app.core.entity_identity import canonical_entity_key
 
         with tempfile.TemporaryDirectory() as folder:
@@ -651,7 +650,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
             image.write_bytes(b"not-decoded-by-this-contract")
             source = {"items": [{"item_id": 123, "name": "Poudre fictive", "quantity": 2}]}
             original = '<a href="item-copy:Poudre%20fictive" style="color:green">Poudre fictive</a>'
-            with patch("app.modules.encyclopedia.views.shared_manual_guide_view._guide_entity_icon_path",
+            with patch("app.modules.encyclopedia.views.shared_manual_card_text._guide_entity_icon_path",
                        return_value=image) as resolver:
                 decorated = SharedGuideManualCard._inline_source_item_images(original, source)
             self.assertIn('<img src="file:', decorated)
@@ -666,7 +665,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
             SharedGuideManualCard,
         )
         rendered = '<a href="item-copy:Poudre%20fictive">Poudre fictive</a>'
-        with patch("app.modules.encyclopedia.views.shared_manual_guide_view._guide_entity_icon_path",
+        with patch("app.modules.encyclopedia.views.shared_manual_card_text._guide_entity_icon_path",
                    return_value=None):
             self.assertEqual(SharedGuideManualCard._inline_source_item_images(
                 rendered, {"items": [{"item_id": 123, "name": "Poudre fictive"}]}
