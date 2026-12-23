@@ -40,6 +40,10 @@ working_set:
   - app/modules/encyclopedia/views/guide_ultime_universal_view.py
   - app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_lines.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_preparation.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_runtime_cache.py
+  - app/modules/encyclopedia/services/guide_ultime_manual_stage_fields.py
   - tests/test_guide_manual_route_cache.py
   - data/routes/guide_ultime_manual/
   - app/modules/encyclopedia/tools/audit_quests_guides.py

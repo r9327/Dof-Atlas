@@ -1114,7 +1114,7 @@ def test_atlas_manual_guide_disables_bundle_copy_and_wrapper_duplicate_snapshots
 
     core_stage = core_source[
         core_source.index("def _stage_to_card"):
-        core_source.index("def manual_sections_for_card")
+        core_source.index("def card_quest_ids")
     ]
     assert '"manual_stage_data": stage' in core_stage
     assert '"manual_chapter_preparation": chapter_preparation or []' in core_stage
