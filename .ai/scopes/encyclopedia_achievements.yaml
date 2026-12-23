@@ -13,6 +13,7 @@ working_set:
   - app/modules/encyclopedia/achievement_catalog_policy.py
   - app/modules/encyclopedia/providers/achievement_provider.py
   - app/modules/encyclopedia/providers/achievement_source_rows.py
+  - app/modules/encyclopedia/providers/achievement_single_detail.py
   - app/modules/encyclopedia/providers/memory_bound_achievement_provider.py
   - tests/test_achievement_compact_subprocess_lifecycle.py
   - app/modules/encyclopedia/services/serialized_achievement_progress_service.py
@@ -21,6 +22,7 @@ working_set:
   - app/modules/encyclopedia/widgets/filter_panel.py
   - tests/test_achievements_view.py
   - tests/test_achievements_view_split.py
+  - tests/test_achievement_single_detail.py
   - tests/test_normalize_text_canonical_boundary.py
   - tests/test_optimized_achievements_batching.py
   - tests/test_success_async_detail_runtime.py
