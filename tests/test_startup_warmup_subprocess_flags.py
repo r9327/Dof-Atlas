@@ -52,12 +52,13 @@ class StartupWorkerSubprocessFlagsTests(unittest.TestCase):
     def test_quest_and_guide_source_changes_trigger_windows_focused_proof(self):
         workflow = (
             Path(__file__).resolve().parents[1]
-            / ".github" / "workflows" / "guides-focused-proof.yml"
+            / ".github" / "workflows" / "focused-qt.yml"
         ).read_text(encoding="utf-8")
         for source in (
             "app/quest_source_index.py",
             "app/startup_cache_domain_worker.py",
             "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
+            "app/modules/encyclopedia/providers/guide_summary_rows.py",
             "app/modules/encyclopedia/providers/dofus_item_provider.py",
             "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
             "app/startup_cache_warmup.py",

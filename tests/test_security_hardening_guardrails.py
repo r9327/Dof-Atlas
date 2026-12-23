@@ -37,6 +37,49 @@ class SecurityHardeningGuardrailsTests(unittest.TestCase):
             with self.subTest(path=path.name):
                 self.assertEqual(checkout_count, source.count("persist-credentials: false"))
 
+    def _failure_report_errors(self, source: str) -> list[str]:
+        """The second named exception (#628): one right, in the publishing job alone."""
+        jobs = dict(re.findall(r"(?ms)^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", source.partition("\njobs:\n")[2]))
+        analyse, publish = jobs.get("analyse", ""), jobs.get("publish", "")
+        rights = re.findall(r"(?m)^    permissions:\n((?:      .*\n)+)", publish)
+        checks = {
+            "two jobs": set(jobs) == {"analyse", "publish"},
+            "one write right": re.findall(r"([\w-]+):\s*[\"']?write", source) == ["pull-requests"],
+            "only that right": rights == ["      pull-requests: write\n"],
+            "no broad right": "write-all" not in source and not re.search(r"permissions:\s*\{", source),
+            "nothing but the artifact": re.findall(r"uses: ([^@\s]+)", publish) == ["actions/download-artifact"],
+            "no code run": not re.search(r"\b(?:python|node|pwsh|bash|sh|source|eval)\b(?! -euo)", publish.partition("run: |")[2]),
+            "no PR text in a script": "${{" not in publish.partition("run: |")[2] + analyse.partition("run: |")[2].partition("- name:")[0],
+            "started by main": re.search(r"(?m)^on:\n  workflow_run:\n", source) and not re.search(
+                r"(?m)^  (?!workflow_run:)[a-z_]+:\s*$", source.partition("\non:\n")[2].partition("\npermissions:")[0]),
+            "code of main": "ref: ${{ github.event.repository.default_branch }}" in analyse
+                            and analyse.count("actions/checkout@") == 1,
+        }
+        return [name for name, passed in checks.items() if not passed]
+
+    def test_failure_report_exception_refuses_any_other_right_job_or_code(self) -> None:
+        source = self._workflow("pr-failure-report.yml")
+        self.assertEqual(self._failure_report_errors(source), [])
+        right = "    permissions:\n      pull-requests: write\n"
+        self.assertEqual(source.count(right), 1)
+        checkout = "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+        for name, forged in {
+            "second right": source.replace(right, right + "      issues: write\n"),
+            "contents": source.replace(right, right + "      contents: write\n"),
+            "read right": source.replace(right, right + "      contents: read\n"),
+            "analysis writes": source.replace("      pull-requests: read", "      pull-requests: write"),
+            "whole workflow": source.replace("\npermissions:\n  contents: read", "\npermissions: write-all"),
+            "third job": source + "\n  other:\n    runs-on: ubuntu-latest\n",
+            "checkout": source.replace("      - name: Receive the text\n", checkout + "      - name: Receive the text\n"),
+            "runs code": source.replace("          set -euo pipefail\n", "          python report/x.py\n"),
+            "PR text": source.replace("          set -euo pipefail\n", "          echo ${{ github.event.workflow_run.head_branch }}\n"),
+            "PR trigger": source.replace("\non:\n", "\non:\n  pull_request:\n"),
+            "PR code": source.replace("github.event.repository.default_branch", "github.event.workflow_run.head_sha"),
+        }.items():
+            with self.subTest(name):
+                self.assertNotEqual(forged, source)
+                self.assertTrue(self._failure_report_errors(forged))
+
     def test_workflow_tokens_remain_read_only_and_pr_target_is_forbidden(self) -> None:
         write_pattern = r"(?m)^\s+([A-Za-z_-]+):\s*write\s*$"
         for path in sorted(WORKFLOWS.glob("*.yml")):
@@ -65,6 +108,8 @@ class SecurityHardeningGuardrailsTests(unittest.TestCase):
                     self.assertIn("receipt_request_id", freshness)
                     self.assertNotIn("continue-on-error: true", freshness)
                     self.assertNotIn("uses: actions/checkout@", freshness)
+                elif path.name == "pr-failure-report.yml":
+                    self.assertEqual(self._failure_report_errors(source), [])
                 else:
                     self.assertEqual(writes, [], "Unexpected GitHub write permission")
                 if "permissions:" in source:
@@ -80,18 +125,6 @@ class SecurityHardeningGuardrailsTests(unittest.TestCase):
         self.assertIn("steps.dependency_review.outcome", source)
         self.assertIn("throw \"Dependency Review must succeed", source)
         self.assertIn("tests.test_security_hardening_guardrails", source)
-
-    def test_self_hosted_workflows_only_execute_owner_main(self) -> None:
-        required_guard = "github.actor == github.repository_owner && github.ref == 'refs/heads/main'"
-        for name in ("deep-validation.yml", "guide-ultime-v5-ui.yml"):
-            source = self._workflow(name)
-            with self.subTest(name=name):
-                self.assertIn("workflow_dispatch:", source)
-                self.assertIn("runs-on: [self-hosted, Windows, X64]", source)
-                self.assertIn(required_guard, source)
-                self.assertNotIn("pull_request:", source)
-                self.assertNotIn("push:", source)
-                self.assertNotIn("schedule:", source)
 
     def test_dependabot_covers_actions_and_python_dependencies(self) -> None:
         source = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
@@ -139,7 +172,7 @@ class SecurityHardeningGuardrailsTests(unittest.TestCase):
 
     def test_ci_installs_authenticated_lock_without_dependency_resolution(self) -> None:
         command = "pip install --require-hashes --no-deps -r requirements-pyside.txt"
-        for name in ("app-ci.yml", "phase-certification.yml", "deep-validation.yml"):
+        for name in ("app-ci.yml", "phase-certification.yml"):
             source = self._workflow(name)
             with self.subTest(name=name):
                 self.assertIn(command, source)

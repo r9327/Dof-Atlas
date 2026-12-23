@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import ast
+import math
 import unittest
 from collections import namedtuple
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -290,3 +292,69 @@ class WindowsProcessLineageTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("peak_target_mb = 220.0", workflow)
         self.assertIn("peak_hard_limit_mb = hard_limit(peak_target_mb)", workflow)
+
+
+class MemoryPeakConsolidationTests(unittest.TestCase):
+    def _consolidate(self, stages, *, parent=100.0, tree=150.0):
+        module = ast.parse(BENCHMARK.read_text(encoding="utf-8"))
+        names = {"_rss_observation", "_parent_peak_observation", "_consolidate_memory_peaks"}
+        methods = [
+            node for node in module.body
+            if isinstance(node, ast.FunctionDef) and node.name in names
+        ]
+        namespace = {"math": math, "Any": Any}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(BENCHMARK), "exec"), namespace)
+        return namespace["_consolidate_memory_peaks"](
+            stages,
+            sampled_process_mb=parent,
+            sampled_process_evidence={"phase": "sampled_parent", "source": "parent_high_water"},
+            sampled_tree_mb=tree,
+            sampled_tree_evidence={"phase": "sampled_tree", "tree_rss_mb": tree},
+        )
+
+    def test_checkpoint_can_raise_published_peak_without_adding_unrelated_peaks(self):
+        result = self._consolidate([
+            {"label": "warmup", "tree_rss_mb": 240, "process_rss_mb": 100,
+             "warmup_rss_mb": 140},
+            {"label": "detail", "tree_rss_mb": 190, "process_rss_mb": 180},
+        ])
+        self.assertEqual(result["peak_tree_rss_mb"], 240)
+        self.assertEqual(result["peak_tree_sample"]["phase"], "warmup")
+        self.assertEqual(result["peak_tree_sample"]["source"], "checkpoint")
+        self.assertEqual(result["checkpoint_tree_peak_rss_mb"], 240)
+        self.assertEqual(result["sampler_tree_peak_rss_mb"], 150)
+        self.assertTrue(result["checkpoint_exceeds_sampler_tree_peak"])
+        self.assertEqual(result["peak_process_rss_mb"], 180)
+
+    def test_sampler_peak_is_not_reduced_by_smaller_checkpoints(self):
+        result = self._consolidate([{"label": "home", "tree_rss_mb": 125}], tree=210)
+        self.assertEqual(result["peak_tree_rss_mb"], 210)
+        self.assertEqual(result["peak_tree_sample"]["source"], "sampler")
+        self.assertFalse(result["checkpoint_exceeds_sampler_tree_peak"])
+
+    def test_native_parent_high_water_is_a_lower_bound_not_a_concurrent_tree(self):
+        result = self._consolidate([
+            {"label": "detail", "tree_rss_mb": 200, "process_rss_mb": 100,
+             "process_peak_rss_mb": 260, "child_rss_mb": 100},
+        ])
+        self.assertEqual(result["peak_tree_rss_mb"], 260)
+        self.assertEqual(result["peak_process_rss_mb"], 260)
+        self.assertEqual(result["peak_tree_sample"]["source"], "parent_high_water")
+        self.assertNotIn("child_rss_mb", result["peak_tree_sample"])
+        self.assertEqual(result["checkpoint_tree_peak_rss_mb"], 200)
+
+    def test_invalid_observations_cannot_replace_valid_evidence(self):
+        result = self._consolidate([
+            {"tree_rss_mb": value, "process_peak_rss_mb": value}
+            for value in (True, None, -1, math.nan, math.inf, "900")
+        ], parent=170, tree=150)
+        self.assertEqual(result["peak_tree_rss_mb"], 170)
+        self.assertEqual(result["peak_tree_sample"]["phase"], "sampled_parent")
+        self.assertEqual(result["checkpoint_tree_peak_rss_mb"], 0)
+
+    def test_measure_uses_consolidated_peak_for_the_existing_gate(self):
+        source = BENCHMARK.read_text(encoding="utf-8")
+        measure = source[source.index("def measure("):source.index("def parse_args(")]
+        self.assertIn("**_consolidate_memory_peaks(", measure)
+        self.assertIn("sampled_process_evidence=sampler.peak_process_sample", measure)
+        self.assertNotIn('"peak_tree_rss_mb": round(sampler.peak_tree_rss_mb', measure)

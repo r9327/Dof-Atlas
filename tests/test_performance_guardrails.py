@@ -48,11 +48,13 @@ class PerformanceGuardrailTests(unittest.TestCase):
     def test_large_quest_catalog_keeps_leaf_widgets_lazy(self) -> None:
         source = _source("app/pages/quests_page.py")
         self.assertIn("_MIN_LAZY_QUESTS = 500", source)
-        impl = "app/pages/_quests_page_impl.py"
+        # V4-21: hierarchy navigation lives in the mixin inherited by QuestsPage.
+        impl = "app/pages/quest_hierarchy_panel.py"
+        self.assertIn("QuestHierarchyMixin, QWidget", _source("app/pages/_quests_page_impl.py"))
         self.assertIn("itemExpanded.connect(self.on_hierarchy_item_expanded)", _source(impl))
-        expanded = _method_node(impl, "QuestsPage", "on_hierarchy_item_expanded")
+        expanded = _method_node(impl, "QuestHierarchyMixin", "on_hierarchy_item_expanded")
         self.assertIn("_materialize_hierarchy_series", _called_attributes(expanded))
-        series = _method_node(impl, "QuestsPage", "_materialize_hierarchy_series")
+        series = _method_node(impl, "QuestHierarchyMixin", "_materialize_hierarchy_series")
         self.assertIn("QTreeWidgetItem", _called_attributes(series))
 
     def test_quests_page_does_not_render_last_detail_during_construction(self) -> None:

@@ -133,7 +133,7 @@ class GuidePositionPresentationTests(unittest.TestCase):
     def test_route_coordinate_lookup_skips_start_map_image_reads(self):
         quest = SimpleNamespace(steps=())
         with patch(
-            "app.modules.encyclopedia.services.guide_quest_view_model.quest_start_info",
+            "app.modules.encyclopedia.services.guide_quest_start.quest_start_info",
             return_value=QuestStartInfo(position="[5,6]"),
         ) as start:
             self.assertEqual(first_position_from_quest(quest), "[5,6]")

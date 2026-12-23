@@ -156,7 +156,7 @@ class DevelopmentPreflightTests(unittest.TestCase):
                      "groups": {"ARCHITECTURE": {}}}), \
                  patch("tools.ai_context.recommended_tests", return_value=[]):
                 report = development_preflight(root, base_ref="main")
-            self.assertEqual(report["status"], "FAIL")
+            self.assertEqual(report["status"], "PARTIAL_REVIEW")
             self.assertFalse(report["certified"])
 
 

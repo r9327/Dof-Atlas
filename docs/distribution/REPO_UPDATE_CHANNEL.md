@@ -84,7 +84,7 @@ ces tests. Les exigences LV2/NRU et contrôles de certification demeurent ouvert
 ## Candidat gelé Windows — vérification du delta sans publication
 
 Le job Windows existant `atlas-windows-distribution.yml`, en mode
-`full_candidate` ou après passage explicite `ready_for_review`, peut lire
+`full_candidate`, peut lire
 **sans jeton de publication APP** le manifeste de la dernière Release
 certifiée. Lorsqu'il dispose d'une base compatible, le même packager
 construit `atlas-delta.zip` avec le vrai bundle PyInstaller, puis le job

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 from app.core.numbers import optional_int as _safe_int
-from app.core.map_coordinates import BRACKETED_POSITION_RE as COORD_RE, extract_bracketed_coordinates, SENTINEL_COORD
+from app.core.map_coordinates import extract_bracketed_coordinates, SENTINEL_COORD
 
 from app.core.map_coordinates import quest_launch_position_evidence
 from app.quest_catalog import native_quest_start_evidence

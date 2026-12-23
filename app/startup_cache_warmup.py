@@ -70,6 +70,7 @@ _DOMAIN_IMPLEMENTATION_FILES = {
     "guide": (
         "app/startup_cache_domain_worker.py",
         "app/modules/encyclopedia/providers/memory_bound_guide_provider.py",
+        "app/modules/encyclopedia/providers/guide_summary_rows.py",
         "app/modules/encyclopedia/providers/dofus_item_provider.py",
         "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",
         "app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py",
@@ -89,6 +90,8 @@ _DOMAIN_IMPLEMENTATION_FILES = {
         "app/startup_cache_domain_worker.py",
         "app/modules/encyclopedia/providers/memory_bound_achievement_provider.py",
         "app/modules/encyclopedia/providers/achievement_provider.py",
+        "app/modules/encyclopedia/providers/achievement_source_rows.py",
+        "app/modules/encyclopedia/providers/achievement_single_detail.py",
         "app/modules/encyclopedia/services/achievement_index_warmup.py",
         "app/quest_source_index.py",
     ),

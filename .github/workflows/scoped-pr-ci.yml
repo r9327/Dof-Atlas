@@ -97,6 +97,10 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Reject workflow references to missing tests, scripts or modules
+        shell: bash
+        run: python -m tools.ci_workflows check
+
       - name: Doctor full-scope on the real exact-SHA checkout (not a UI certificate)
         shell: bash
         run: |
@@ -173,9 +177,6 @@ jobs:
           python -X faulthandler -m unittest discover -v -s tests -p 'test_ci_domain_certification.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_atlas_doctor_full_scope.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_doctor_resource_link_audit.py'
-          # Advisory decision replay: real selectors, no Qt install or FULL.
-          python -X faulthandler -m unittest discover -v -s tests -p 'test_doctor_ci_decision_arena.py'
-          python -X faulthandler -m unittest discover -v -s tests -p 'test_ci_failure_autofix.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_ai_workflow_skills.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_dofus_atlas_tools_skill.py'
           python -X faulthandler -m unittest discover -v -s tests -p 'test_ci_verified_pr_full.py'

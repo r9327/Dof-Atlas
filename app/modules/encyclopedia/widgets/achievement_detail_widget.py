@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QProgressBar, QSizePoli
 from app.modules.encyclopedia.models.achievement import Achievement, AchievementObjective
 from app.modules.encyclopedia.models.entity_ref import EntityRef
 from app.modules.encyclopedia.services.achievement_progress_logic import (
-    achievement_objective_counts_for_progress, achievement_progress_snapshot,
+    achievement_progress_snapshot,
 )
 from app.modules.encyclopedia.services.serialized_achievement_progress_service import AchievementProgressService
 from app.modules.encyclopedia.widgets.achievement_entity_section import AchievementEntitySection
@@ -202,10 +202,6 @@ class AchievementDetailWidget(QFrame):
             self._add_entity_section(layout, "Monstres", self.linked_monsters)
             self._add_entity_section(layout, "Donjons", self.linked_dungeons)
         self._add_entity_section(layout, "Succès liés", achievement.linked_achievements)
-
-    @staticmethod
-    def _counts_for_progress(achievement: Achievement, objective: AchievementObjective) -> bool:
-        return achievement_objective_counts_for_progress(achievement, objective)
 
     @classmethod
     def _show_objective(cls, achievement: Achievement, objective: AchievementObjective) -> bool:

@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "kind": "test_registry",
+ "module": "travel",
+ "test_files": {
+  "tests.test_guide_travel_preflight": {"seconds": 0.11, "executes": ["app/core/map_coordinates.py", "app/core/numbers.py", "app/input/input_state.py", "app/macros/input_tools.py", "app/macros/mirror_plan.py", "app/macros/travel.py", "app/macros/zaap.py", "app/windows/focus.py", "app/windows/timing.py", "app/windows/unity_windows.py"]}
+ },
+ "tests": {
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_compound_travel_dispatches_two_chat_commands": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.001, "protects": ["app/macros/travel.py:TravelMacro._run.context_changed", "app/macros/travel.py:TravelMacro._run.interrupted", "app/macros/travel.py:TravelMacro._run"]},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_focus_stolen_after_zaap_never_sends_following_travel": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.001, "protects": ["app/macros/travel.py:TravelMacro._run.context_changed", "app/macros/travel.py:TravelMacro._run.interrupted", "app/macros/travel.py:TravelMacro._run"]},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_invalid_command_never_reports_accepted_request": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/macros/travel.py:TravelMacro.run_async", "app/macros/travel.py:TravelMacro.__init__", "app/core/map_coordinates.py:normalize_guide_travel_command"]},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_invalid_coordinates_fail_without_throwing": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/core/map_coordinates.py:normalize_guide_travel_command", "app/core/map_coordinates.py:travel_command_from_pair", "app/core/map_coordinates.py:normalize_coordinate_pair"]},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_macro_parsers_reexport_the_qt_free_coordinate_contract": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": []},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_mutated_organizer_roster_before_worker_prevents_misdirected_input": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.001, "protects": ["app/macros/travel.py:TravelMacro.run_async", "app/macros/travel.py:TravelMacro._run", "app/macros/travel.py:TravelMacro.__init__"]},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_profile_changed_between_clients_stops_broadcast": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.001, "protects": ["app/macros/travel.py:TravelMacro._run.context_changed", "app/macros/travel.py:TravelMacro._run.interrupted", "app/macros/travel.py:TravelMacro._run"]},
+  "tests.test_guide_travel_preflight.TravelMacroContractTests.test_zaap_parser_shares_travel_coordinate_rules": {"verdict": "garder", "proof": "aucune", "reason": "Aucun mutant essayé sur ce test : valeur non prouvée.", "seconds": 0.0, "protects": ["app/core/map_coordinates.py:parse_zaap_command", "app/core/map_coordinates.py:normalize_coordinate_pair"]}
+ }
+}

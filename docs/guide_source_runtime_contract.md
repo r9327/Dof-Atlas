@@ -261,11 +261,18 @@ source JSON after the producer has established rights and provenance.
   fixed category buckets or fabricates Atlas sub-steps. Explicit source
   preparation indexes move presentation into the dedicated panel without
   modifying the original step snapshot.
-- Per-action source checklist boxes are currently **read-only** in the preview;
-  they are not falsely wired to Quest completion. A future certified action
-  progress contract must own user-specific checkbox persistence. If a guide
-  needs unsupported behavior, importing it stays blocked rather than
-  pretending fidelity.
+- Ordinary authored checklist items are interactive only in the authorized
+  shared reader; reviews and preparation-only instructions remain read-only.
+  The original rich label and links are retained beside the checkbox.
+  `GuideProgressService.source_objective_count` stores the player's boolean
+  as 0/1 under the guide/character and stable stage/action/item key with the
+  suffix `check`, disjoint from native monster counts. Source `checked` flags
+  remain evidence, never initial player progress. Authorization and hard
+  gates are rechecked on every write; compare-and-swap and a fresh read
+  restore the actual persisted state after a rejected or stale click.
+  An ordinary check never completes a Quest, Achievement or whole source
+  sheet; those keep their own validation contracts. Unsupported source
+  behavior remains blocked rather than pretending fidelity.
 
 Run `python -m tools.atlas_guide_importer --source authorized_guides.json
 --partial --output artifacts/authorized-preview.json` for an explicitly
@@ -296,9 +303,56 @@ a full original source export.
   A missing, failing or unqualified evaluator is not success.
 - Both the manual progress setter and the shared multi-character validation
   button recheck runtime authorization on each write. Revocation must not
-  leave a stale clickable page able to mutate progress.
+  leave a stale clickable page able to mutate progress. A review-only stage
+  rejects both completion and undo, including a queued team click or a stage
+  that becomes read-only during the final authorization callback. Objective
+  writers also recheck the review-only flag after authorization.
 - Locked progress navigation, preparation status and other manual states
   remain scoped to the source Guide's own progress identity.
+
+## Generated-route review boundary (#458 / #464)
+
+The offline generator keeps its separate `succes` and `dofus` editorial
+plans and `native_action_ids` on proven reading rows. The shared reading
+projection `generated_route_review_cards` (module
+`guide_generated_route_reading.py`) accepts only an explicit
+`non_certifie: true` plan. It replaces only the exact disjoint reference
+ranges of proven action blocks, preserves the other instructions and
+their dungeon-achievement anchors, and exposes the proven map/coordinates
+from native action evidence. A caller may explicitly request the original
+reference route, or select individual blocks in the editorial export via
+`reference_block_starts`, identified by their first quest IDs. Unknown,
+duplicate and invalid selections are rejected; the other blocks must still
+pass the optimized review checks. Even an optimized block must keep readable
+original instructions. A damaged block never silently becomes a successful
+optimized review. Optimized review requires the explicit
+`blocs_actions_ordonnes` inventory of the editorial export (an empty list
+is valid). The compact reference export has no such inventory and is
+accepted only with `reference=True`. The adaptive page projection retains each
+native ID in order, including every distinct objective of a grouped combat.
+It rechecks the original/retained/calculated action inventory and the relative
+order within every quest. The generator and reader share one pure presentation
+function: archived cards must exactly replay their action labels, preparation,
+context, grouped combats and exit connection from the supplied native evidence.
+Shared combat groups must describe distinct quests and contiguous native
+combat objectives (type 6), on the same map, for the same monster. The
+group's quantity is the maximum of the original required amounts, not a sum
+or arbitrary count. An explicit in-game validation requirement is mandatory.
+The reader rejects contradictory, duplicated or foreign group identities,
+and keeps each member's authored context before the shared combat line
+without adding progress identities to context rows.
+This verifies presentation fidelity, not independent source certification.
+Archived reading rows accept only the generator's
+typed action, note or warning fields; structured coordinates come from the
+checked native halt, not an arbitrary extra row field. Preparation, conditions
+and other context do not acquire native objective IDs. Warnings use the
+canonical source warning palette in the real read-only Qt page.
+
+These are developer review cards and presentation identities, not a
+runtime service, player-progress keys, a certificate or a live catalogue
+entry. The shared reader must remain read-only until the generated route's
+conditions, identities, fallback and native progression have been qualified.
+No existing authorized source route or its source-first invariants change.
 
 ## Exact trust boundary
 
@@ -329,10 +383,11 @@ Targeted, source-only tests (Python 3.13):
 ```powershell
 py -3.13 -m unittest -v tests.test_guide_imported_manual_runtime_service
 py -3.13 -m unittest -v tests.test_guide_imported_manual_runtime_ui.ImportedSourceRouterQtTests
+py -3.13 -m unittest -v tests.test_guide_source_objectives_ui tests.test_guide_source_reader_ui tests.test_guide_source_team_ui
 py -3.13 -m unittest -v tests.test_guide_manual_selected_validation.ImportedSourceSharedManualUiTests
 ```
 
-The first suite belongs to the lightweight Scoped PR Feedback owner. Both
+The first suite belongs to the lightweight Scoped PR Feedback owner. The
 Qt suites run on Windows in the reused focused Doctor UI proof. Run
 `tools.atlas_doctor agent plan/check/validate` on changed paths, consult
 Graphify for the **exact final HEAD**, and carry out the complete
@@ -687,11 +742,11 @@ certification et livraison.
 
 This diagnostic has a manual trigger only. The read-only parser can run before the independent B4 receipts or an external licensing document are available; it is not staging, installation, or certification. Use the local parser-only command in the active conformity plan. The Windows Qt diagnostic keeps its screenshots on the ephemeral runner, alongside the transient source pages and media.
 
-The targeted guides-cawotte-live-diagnostic.yml GitHub workflow makes
+Run locally, with `ATLAS_LIVE_CAWOTTE=1`, it makes
 one transient public request per source page (7) and fetches only authored
 guide images needed by the parser. It verifies all 64 article boundaries,
 candidate coordinates, rich content parsing and the canonical route
-projector. The parser-only job keeps source pages and media transient and does not upload content artifacts. Neither job sets rights_verified/reference_verified, writes progress or installs a route; neither **can** authorize publication.
+projector. The parser-only run keeps source pages and media transient and does not upload content artifacts. Neither run sets rights_verified/reference_verified, writes progress or installs a route; neither **can** authorize publication.
 
 A PASS here demonstrates the technical parser can consume the currently
 public source shape. Version selection (2205 English vs 24 French), semantic prerequisite review, independent source comparison, UI visual parity and Windows/DOFUS validation remain distinct technical checks. Rights/licensing concerns apply to content distribution, not this parser-only diagnostic. A FAILED job

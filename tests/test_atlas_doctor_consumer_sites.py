@@ -22,7 +22,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
         subprocess.run(["git","add","-A"],cwd=self.root,check=True)
 
     def test_dynamic_and_qt_are_leads_not_proof_of_dead_code(self):
-        with patch("tools.agent.reverse_impact_payload",return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view",return_value={
                 "status":"REVIEW","confirmed_relationships":[]}):
             report=inspect_consumer_sites(self.root,"app/target.py")
         kinds={row["kind"] for row in report["dynamic_leads"]}
@@ -34,7 +34,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
     def test_nonliteral_import_is_explicitly_unknown(self):
         (self.root/"app/caller.py").write_text("from importlib import import_module\n"
                                               "target = import_module(prefix + 'target')\n")
-        with patch("tools.agent.reverse_impact_payload",return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view",return_value={
                 "status":"PASS","confirmed_relationships":[]}):
             report=inspect_consumer_sites(self.root,"app/target.py")
         self.assertIn("DYNAMIC_IMPORT_UNRESOLVED",[x["kind"] for x in report["dynamic_leads"]])
@@ -43,7 +43,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
         (self.root/'app/caller.py').write_text(
             "from importlib import import_module\n"
             "target = import_module(prefix + suffix)\n")
-        with patch('tools.agent.reverse_impact_payload', return_value={
+        with patch('tools.atlas_doctor_lib.impact_engine.graph_view', return_value={
                 'status': 'PASS', 'confirmed_relationships': []}):
             report = inspect_consumer_sites(self.root, 'app/target.py')
         self.assertIn('DYNAMIC_IMPORT_UNRESOLVED',
@@ -55,7 +55,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
             "a = load(prefix + suffix)\n"
             "b = load(name='app.' + 'target')\n"
         )
-        with patch("tools.agent.reverse_impact_payload", return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []}):
             report = inspect_consumer_sites(self.root, "app/target.py")
         kinds = {item["kind"] for item in report["dynamic_leads"]}
@@ -74,7 +74,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
             "load = import_module('app.target')\n"
         )
         subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
-        with patch("tools.agent.reverse_impact_payload", return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []}):
             report = inspect_consumer_sites(self.root, "app/target.py")
         self.assertTrue(report["truncated"])
@@ -91,7 +91,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
             "x = import_module('app.target')\n"
             "signal.connect(target_worker)\n"
         )
-        with patch("tools.agent.reverse_impact_payload", return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []}):
             report = inspect_consumer_sites(self.root, "app/target.py")
         self.assertEqual(report["dynamic_leads"], [])
@@ -102,7 +102,7 @@ class DoctorConsumerSiteTests(unittest.TestCase):
             "import importlib as loader\n"
             "x = loader.import_module('app.target')\n"
         )
-        with patch("tools.agent.reverse_impact_payload", return_value={
+        with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []}):
             report = inspect_consumer_sites(self.root, "app/target.py")
         self.assertEqual([row["kind"] for row in report["dynamic_leads"]],

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton
 
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services import QuestGraphService, QuestHierarchyService
+from app.modules.encyclopedia.services.guide_quest_view_model import quest_activity_labels
 from app.pages.quests_page import QuestsPage
 from app.quest_catalog import QuestAchievementSeries, QuestCatalog, QuestRecord
 from app.storage import KEY_SESSION_ORDER
@@ -65,6 +66,52 @@ class QuestHierarchyServiceTests(unittest.TestCase):
 
         self.assertEqual(hierarchy.path_for(1).series.name, "Suite précise")
         self.assertEqual(hierarchy.path_for(1, "achievement:1").series.name, "Méta")
+
+    def test_suite_without_category_joins_the_most_frequent_one_of_its_quests(self):
+        def category_of(*categories: str) -> str:
+            rows = [quest(index, f"Quête {index}", name) for index, name in enumerate(categories, 1)]
+            catalog = QuestCatalog(rows, achievement_series=(
+                QuestAchievementSeries(7, "Suite", "", 0, tuple(row.id for row in rows)),
+            ))
+            graph = QuestGraphService(QuestProvider(catalog=catalog))
+            path = QuestHierarchyService(catalog, graph).build().path_for(1, "achievement:7")
+            return path.category.name
+
+        self.assertEqual(category_of("Astrub", "Pandala", " Pandala "), "Pandala")
+        # A tie must not depend on quest order: the first name wins.
+        self.assertEqual(category_of("Pandala", "Astrub"), "Astrub")
+        self.assertEqual(category_of("Astrub", "Pandala"), "Astrub")
+        self.assertEqual(category_of(""), "Autres quêtes")
+
+
+class QuestInfoPreparationTests(unittest.TestCase):
+    """Without prepared data, the quest's own notes announce the fights."""
+
+    @staticmethod
+    def labels(*info: str) -> tuple[str, ...]:
+        return quest_activity_labels(None, QuestRecord(
+            id=1, name="Quête", category="Test", level_min=1, level_max=1,
+            start_criterion="", info=list(info),
+        ))
+
+    def test_each_kind_of_fight_has_its_own_label_and_count(self):
+        for info, expected in (
+            ("3 objectifs de combat", "3 x combats"),
+            ("Combat obligatoire", "1 x combat"),
+            ("2 objectifs avec combat de groupe", "2 x combats en groupe"),
+            ("Quête de groupe", "1 x combat en groupe"),
+            ("À faire en groupe", "1 x combat en groupe"),
+            ("2 objectifs dans un donjon en groupe", "1 x Donjon"),
+        ):
+            with self.subTest(info=info):
+                self.assertEqual(self.labels(info), (expected,))
+
+    def test_other_notes_announce_nothing_and_a_label_is_not_repeated(self):
+        self.assertEqual(self.labels("Aucun combat", "Parler au PNJ", "PZ=1", ""), ())
+        self.assertEqual(
+            self.labels("Combat obligatoire", "Combat contre un bouftou", "Donjon"),
+            ("1 x combat", "1 x Donjon"),
+        )
 
 
 class QuestsPageHierarchyTests(unittest.TestCase):

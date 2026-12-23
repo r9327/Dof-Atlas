@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from app.modules.encyclopedia.services.quest_graph_service import QuestGraphService
-from app.quest_catalog import QuestCatalog, QuestRecord, normalize_text
+from app.quest_catalog import QuestCatalog, normalize_text
 
 
 @dataclass(frozen=True, slots=True)
