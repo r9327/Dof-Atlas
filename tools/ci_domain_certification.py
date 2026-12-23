@@ -1250,9 +1250,10 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     # A rerun only diagnoses. Any failure outside the quarantine still blocks.
     unstable = stability.review(stability.unsuccessful(result), known)
     tolerated = set() if unstable["blocking"] else set(unstable["tests"])
-    passed = [name for name, status in result.completed if status == "ok"]
+    completed = result.completed
+    passed = [name for name, status in completed if status == "ok"]
     # The FULL skips a few tests; the registry may bring one. Never counted as passed.
-    skipped = {name for name, status in result.completed
+    skipped = {name for name, status in completed
                if status == "skip" and name.rsplit(".", 2)[0] in extra["added"]}
     complete = (not unstable["blocking"] and result.testsRun == len(expected)
                 and len(set(passed)) == len(passed) and tolerated.isdisjoint(passed)
