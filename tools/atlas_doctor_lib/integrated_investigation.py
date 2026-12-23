@@ -100,7 +100,7 @@ def investigate_files(root: Path, paths: list[str], *,
                       graph_ui: bool = False) -> dict[str, Any]:
     """One small, opt-in cross-engine investigation without tests or rebuild."""
     from .deep_intelligence import scan_sources
-    from .source_impact import source_reverse_impact
+    from .impact_engine import source_view
     from .resource_lifecycle import inspect_resource_lifecycle
     from .boundary_intelligence import layer_boundary_review
     from .architecture import graph_status
@@ -127,7 +127,7 @@ def investigate_files(root: Path, paths: list[str], *,
     boundary = layer_boundary_review(root, requested)
     resources = inspect_resource_lifecycle(root, requested)
     try:
-        consumers = source_reverse_impact(root, requested, depth=2)
+        consumers = source_view(root, requested, depth=2)
     except (OSError, RuntimeError, ValueError) as exc:
         consumers = {"status": "UNAVAILABLE", "reason": type(exc).__name__,
                      "consumer_files": [], "safe_to_delete": False}

@@ -100,6 +100,47 @@ def signed_source_start_ids(
     return tuple(sorted(unique))
 
 
+def _review_step_start(
+    step: Mapping[str, object],
+    starts: list[Mapping[str, object]],
+    source_starts: Mapping[int, int],
+    by_quest: Mapping[int, list[RouteAction]],
+    canonical_map_positions: Mapping[int, tuple[int, int]],
+) -> dict[str, object]:
+    """Compare one source quest start with its single canonical Atlas start."""
+    quest_id = starts[0].get("quest_id") if len(starts) == 1 else None
+    action: RouteAction | None = None
+    if len(starts) != 1:
+        status, reason = "BLOCKED_SOURCE_AMBIGUOUS", "Multiple quest starts in source stage"
+    elif type(quest_id) is not int or quest_id <= 0:
+        status, reason = "BLOCKED_QUEST_ID", "Source quest start lacks positive integer ID"
+    elif source_starts[quest_id] != 1:
+        status, reason = "BLOCKED_SOURCE_REPEATED", "Quest start repeats across stages"
+    elif not (matches := by_quest.get(quest_id, ())):
+        status, reason = "BLOCKED_ATLAS_MISSING", "No canonical start for this quest ID"
+    elif len(matches) != 1:
+        status, reason = "BLOCKED_ATLAS_AMBIGUOUS", "Canonical quest has duplicate starts"
+    else:
+        action = matches[0]
+        try:
+            _validate_start_correspondence(step, action, canonical_map_positions)
+        except ValueError as exc:
+            status, reason = "BLOCKED_LOCATION_UNVERIFIED", str(exc)
+        else:
+            status = "CANDIDATE_REQUIRES_APPROVAL"
+            reason = "Exact quest, single source action and Atlas map agree"
+    return {
+        "source_step_id": step["id"],
+        "source_step_number": step["source_step_number"],
+        "source_observed_coordinates": step["source_coordinates_mentioned"],
+        "quest_id": quest_id,
+        "canonical_action_id": action.action_id if action is not None else None,
+        "canonical_map_id": action.location.map_id if action is not None else None,
+        "status": status,
+        "reason": reason,
+    }
+
+
 def review_signed_ganymede_start_candidates(
     guides_dir: Path,
     atlas_guide_id: str,
@@ -157,42 +198,9 @@ def review_signed_ganymede_start_candidates(
         ]
         if not starts:
             continue
-        quest_id = starts[0].get("quest_id") if len(starts) == 1 else None
-        action_id: str | None = None
-        map_id: int | None = None
-        if len(starts) != 1:
-            status, reason = "BLOCKED_SOURCE_AMBIGUOUS", "Multiple quest starts in source stage"
-        elif type(quest_id) is not int or quest_id <= 0:
-            status, reason = "BLOCKED_QUEST_ID", "Source quest start lacks positive integer ID"
-        elif source_starts[quest_id] != 1:
-            status, reason = "BLOCKED_SOURCE_REPEATED", "Quest start repeats across stages"
-        else:
-            matches = by_quest.get(quest_id, ())
-            if not matches:
-                status, reason = "BLOCKED_ATLAS_MISSING", "No canonical start for this quest ID"
-            elif len(matches) != 1:
-                status, reason = "BLOCKED_ATLAS_AMBIGUOUS", "Canonical quest has duplicate starts"
-            else:
-                action = matches[0]
-                action_id = action.action_id
-                map_id = action.location.map_id
-                try:
-                    _validate_start_correspondence(step, action, canonical_map_positions)
-                except ValueError as exc:
-                    status, reason = "BLOCKED_LOCATION_UNVERIFIED", str(exc)
-                else:
-                    status = "CANDIDATE_REQUIRES_APPROVAL"
-                    reason = "Exact quest, single source action and Atlas map agree"
-        entries.append({
-            "source_step_id": step["id"],
-            "source_step_number": step["source_step_number"],
-            "source_observed_coordinates": step["source_coordinates_mentioned"],
-            "quest_id": quest_id,
-            "canonical_action_id": action_id,
-            "canonical_map_id": map_id,
-            "status": status,
-            "reason": reason,
-        })
+        entries.append(_review_step_start(
+            step, starts, source_starts, by_quest, canonical_map_positions,
+        ))
     return {
         "schema_version": 1,
         "status": "REVIEW_ONLY_NO_AUTOMATIC_TRAVEL",

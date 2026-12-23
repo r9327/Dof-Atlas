@@ -192,8 +192,7 @@ class GuideProgressService(CoordinatedProgressReader):
                         counts.pop(guide, None)
                     if not counts:
                         character.pop("preparation_counts", None)
-            self._save_unlocked()
-            self._accept_snapshot_locked(changed=True)
+            self._commit_locked()
             return True
 
     def _read_preparation_counts_map(
@@ -236,8 +235,7 @@ class GuideProgressService(CoordinatedProgressReader):
                     guides.pop(guide, None)
                 if not guides:
                     owner.pop("source_objective_counts", None)
-            self._save_unlocked()
-            self._accept_snapshot_locked(changed=True)
+            self._commit_locked()
             return True
 
     def _source_objective_counts(self, character: str, guide: str) -> dict[str, int]:
@@ -288,8 +286,9 @@ class GuideProgressService(CoordinatedProgressReader):
                 else:
                     guide_steps.pop(str(guide_id), None)
             if changed:
-                self._save_unlocked()
-            self._accept_snapshot_locked(changed=changed)
+                self._commit_locked()
+            else:
+                self._accept_snapshot_locked(changed=False)
             return changed
 
     def set_manual_step_completed(
@@ -307,8 +306,7 @@ class GuideProgressService(CoordinatedProgressReader):
         """Persist a deliberate compatibility snapshot only when it is current."""
         with self._coordinator.lock:
             self._require_current_snapshot_locked("Guide")
-            self._save_unlocked()
-            self._accept_snapshot_locked(changed=True)
+            self._commit_locked()
 
     def _validate_write_snapshot(self) -> None:
         super()._validate_write_snapshot()
@@ -316,8 +314,8 @@ class GuideProgressService(CoordinatedProgressReader):
         if invalid is not None:
             raise ValueError(invalid)
 
-    def _save_unlocked(self) -> None:
-        self._persist_progress_snapshot_locked(
+    def _commit_locked(self) -> None:
+        self._commit_progress_locked(
             lambda: write_json_atomic(self.path, self.progress),
         )
 

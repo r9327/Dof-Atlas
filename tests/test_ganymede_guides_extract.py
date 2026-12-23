@@ -1,0 +1,307 @@
+"""Ganymède guide extractor contract on invented fixture pages (no source text)."""
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+import tools.ganymede_guides.__main__ as cli
+from tools.ganymede_guides import source
+from tools.ganymede_guides.actions import ACTION_TYPES
+from tools.ganymede_guides.extract import build_crosswalk, build_guide, build_step, fingerprint
+from tools.ganymede_guides.segments import split_step
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ganymede_guides"
+PAGE_1 = (FIXTURES / "guide_901_page1.html").read_text(encoding="utf-8")
+PAGE_2 = (FIXTURES / "guide_901_page2.html").read_text(encoding="utf-8")
+LEGACY = (FIXTURES / "guide_902_legacy_div.html").read_text(encoding="utf-8")
+# Words present only in the fixtures' written text and entity display names.
+WRITTEN_WORDS = ("Invented", "intro", "keeper", "Mysterious", "lever", "Thing", "Quest name",
+                 "Lair", "Beast", "Gift", "colour", "Other guide", "bell", "the key", "example.invalid")
+FREE_STRING_KEYS = {"world", "source_url", "source_updated_at", "retrieved_on", "fingerprint"}
+
+
+def _guides():
+    g901 = source.merge_pages(901, [PAGE_1, PAGE_2])
+    g902 = source.merge_pages(902, [LEGACY])
+    return g901, g902
+
+
+def _docs():
+    g901, g902 = _guides()
+    crosswalk = build_crosswalk([g901, g902])
+    return (build_guide(g901, {"listed_step_count": 3}, crosswalk, "2026-12-21"),
+            build_guide(g902, {"listed_step_count": 4}, crosswalk, "2026-12-21"))
+
+
+def _strings(node, key=None):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from _strings(v, k)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _strings(v, key)
+    elif isinstance(node, str):
+        yield key, node
+
+
+class SourcePageTests(unittest.TestCase):
+    def test_pagination_merges_overlapping_pages(self) -> None:
+        guide = source.merge_pages(901, [PAGE_1, PAGE_2])
+        self.assertEqual([s.order for s in guide.steps], [1, 2, 3])
+        self.assertEqual(guide, source.merge_pages(901, [PAGE_2, PAGE_1]))
+
+    def test_conflicting_copies_of_a_step_are_rejected(self) -> None:
+        altered = PAGE_2.replace("Mysterious thing", "Changed thing")
+        broken = PAGE_1.replace("Talk to the keeper to begin", "Talk to someone to begin")
+        with self.assertRaisesRegex(ValueError, "conflicting copies"):
+            source.merge_pages(901, [broken, altered])
+
+    def test_legacy_div_format_and_order_gap(self) -> None:
+        guide = source.merge_pages(902, [LEGACY])
+        self.assertEqual([s.order for s in guide.steps], [1, 2, 4])
+
+    def test_wrong_guide_or_missing_data_is_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "does not describe guide 999"):
+            source.parse_page(PAGE_1, 999)
+        with self.assertRaisesRegex(ValueError, "no embedded guide data"):
+            source.parse_page("<html><div id=\"app\"></div></html>", 901)
+
+    def test_string_coordinates_are_numbers(self) -> None:
+        step = source.merge_pages(901, [PAGE_1]).steps[1]
+        self.assertEqual((step.world, step.x, step.y), ("Alpha", 5, -6))
+
+
+class ActionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.doc901, self.doc902 = _docs()
+        self.steps = {s["step"]: s for s in self.doc901["steps"]}
+
+    def test_multi_action_step_keeps_order_and_ids_per_action(self) -> None:
+        actions = self.steps[2]["actions"]
+        self.assertEqual([a["type"] for a in actions],
+                         ["quest_start", "combat", "dungeon", "deliver", "do_quest", "interact", "quest_end"])
+        self.assertEqual([a["n"] for a in actions], list(range(1, 8)))
+        self.assertEqual(actions[1]["refs"], [{"kind": "monster", "dofusdb_id": 201, "quantity": 4}])
+        self.assertEqual(actions[1]["coords"], [[3, 3]])
+        self.assertEqual(actions[3]["refs"], [{"kind": "item", "dofusdb_id": 14, "quantity": 5}])
+        self.assertEqual(actions[0]["refs"], [])  # the block's own quest is context, not a ref
+
+    def test_nested_markup_inside_a_checkbox(self) -> None:
+        dungeon = self.steps[2]["actions"][2]
+        self.assertEqual(dungeon["refs"], [{"kind": "dungeon", "dofusdb_id": 301}])
+        self.assertEqual(dungeon["type_basis"], "tag:dungeon")
+
+    def test_quantities_before_and_after_items(self) -> None:
+        refs = [a["refs"][0] for a in self.steps[1]["actions"][:3]]
+        self.assertEqual([(r["dofusdb_id"], r["quantity"]) for r in refs], [(11, 3), (12, 2), (13, 1)])
+        self.assertEqual(self.steps[1]["actions"][2]["type"], "craft")
+
+    def test_coordinates_zaap_and_relative_moves(self) -> None:
+        move, relative = self.steps[1]["actions"][3:5]
+        self.assertEqual((move["type"], move["coords"], move["zaap"]), ("move", [[2, -3]], [4, -5]))
+        self.assertEqual(relative["relative"], {"maps": 2, "direction": "up-left"})
+        self.assertEqual(self.steps[1]["position"], {"world": "Alpha", "x": 1, "y": -2})
+        self.assertIsNone(self.steps[3]["position"])
+
+    def test_guide_links_mentions_and_unknown(self) -> None:
+        mention, follow, unknown = self.steps[3]["actions"]
+        self.assertEqual((mention["type"], mention["checklist"]), ("mention", False))
+        self.assertEqual(follow["refs"], [{"kind": "guide", "ganymede_guide_id": 903, "ganymede_step": 4}])
+        self.assertEqual((unknown["type"], unknown["type_basis"]), ("unknown", "no_typed_signal"))
+
+    def test_link_to_a_step_of_the_same_guide_is_a_cross_reference(self) -> None:
+        step = source.SourceStep(None, 1, None, None, None,
+                                 '<checkbox>See <guide id="901" step="3">here</guide></checkbox>'
+                                 '<checkbox>See <guide id="903" step="1">there</guide></checkbox>')
+        own, other = build_step(901, step, {})["actions"]
+        self.assertEqual((own["type"], own["type_basis"]), ("mention", "same_guide_link"))
+        self.assertEqual(own["refs"], [{"kind": "guide", "ganymede_guide_id": 901, "ganymede_step": 3}])
+        self.assertEqual(other["type"], "follow_guide")
+
+    def test_npc_is_marked_absent_never_guessed(self) -> None:
+        start = self.steps[2]["actions"][0]
+        self.assertEqual(start["npc"], {"id": None, "status": "absent", "reason": "no_npc_tag_in_source"})
+
+    def test_every_type_is_declared(self) -> None:
+        for doc in (self.doc901, self.doc902):
+            for step in doc["steps"]:
+                for action in step["actions"]:
+                    self.assertIn(action["type"], ACTION_TYPES)
+
+    def test_image_tags_are_ignored(self) -> None:
+        parsed = split_step('<image url="https://example.invalid/a.png"></image><checkbox>x</checkbox>')
+        self.assertEqual(len(parsed.segments), 1)
+        self.assertEqual(parsed.unreadable_refs, 0)
+
+    def test_entity_without_identifier_is_counted(self) -> None:
+        parsed = split_step('<checkbox>Take <item dofusdb="">?</item></checkbox>')
+        self.assertEqual(parsed.unreadable_refs, 1)
+
+
+class QuestResolutionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.doc901, self.doc902 = _docs()
+
+    def test_same_block_crosswalk_ambiguous(self) -> None:
+        step2 = self.doc901["steps"][1]["actions"]
+        self.assertEqual(step2[0]["quest"]["resolution"], "same_block")
+        self.assertEqual(step2[1]["quest"], {"ganymede_quest_id": 51, "dofusdb_quest_id": 7002,
+                                             "resolution": "crosswalk"})
+        bell = self.doc902["steps"][1]["actions"][1]["quest"]
+        self.assertEqual((bell["resolution"], bell["candidates"]), ("ambiguous", [7060, 7061]))
+        self.assertIsNone(bell["dofusdb_quest_id"])
+
+    def test_in_progress_body_citing_another_quest_is_not_a_pair(self) -> None:
+        # Block 52 cites quest 7999 but is resolved to 7052 from guide 902.
+        cited = self.doc901["steps"][1]["actions"][4]
+        self.assertEqual(cited["refs"], [{"kind": "quest", "dofusdb_id": 7999}])
+        self.assertEqual(cited["quest"]["dofusdb_quest_id"], 7052)
+
+    def test_absent_without_any_pair(self) -> None:
+        g901, _ = _guides()
+        doc = build_guide(g901, {"listed_step_count": 3}, build_crosswalk([g901]), None)
+        cited = doc["steps"][1]["actions"][4]["quest"]
+        self.assertEqual((cited["resolution"], cited["reason"]), ("absent", "no_dofusdb_quest_tag_observed"))
+
+
+class CoverageAndTextTests(unittest.TestCase):
+    def test_coverage_lists_every_gap(self) -> None:
+        doc901, doc902 = _docs()
+        self.assertEqual(doc901["coverage"]["missing_steps"], [])
+        self.assertEqual(doc901["coverage"]["index_delta"], 0)
+        self.assertEqual(doc902["coverage"]["source_order_gaps"], [3])
+        self.assertEqual(doc902["coverage"]["index_delta"], -1)
+        self.assertEqual(doc902["coverage"]["quest_context_by_resolution"], {"ambiguous": 1, "same_block": 3})
+
+    def test_two_runs_give_identical_fingerprints(self) -> None:
+        first, second = _docs(), _docs()
+        self.assertEqual(json.dumps(first), json.dumps(second))
+        self.assertTrue(first[0]["coverage"]["fingerprint"].startswith("sha256:"))
+        self.assertNotEqual(first[0]["coverage"]["fingerprint"], first[1]["coverage"]["fingerprint"])
+
+    def test_no_written_text_is_stored(self) -> None:
+        for doc in _docs():
+            dumped = json.dumps(doc, ensure_ascii=False)
+            for word in WRITTEN_WORDS:
+                self.assertNotIn(word, dumped)
+            for key, value in _strings(doc):
+                if key in FREE_STRING_KEYS:
+                    continue
+                self.assertRegex(value, r"^[A-Za-zè0-9_:./\-]+$", f"{key}={value!r}")
+                self.assertLessEqual(len(value), 64, key)
+
+
+class FetchAndCacheTests(unittest.TestCase):
+    def test_fetch_stops_when_all_steps_are_present(self) -> None:
+        calls = []
+
+        def fake(guide_id, page, *, timeout):
+            calls.append(page)
+            return PAGE_1
+
+        pages = source.fetch_guide(901, 2, timeout=1, delay=2, sleep=lambda s: None, fetch=fake)
+        self.assertEqual((len(pages), calls), (1, [1]))
+
+    def test_fetch_requires_a_polite_delay(self) -> None:
+        with self.assertRaisesRegex(ValueError, "minimum delay"):
+            source.fetch_guide(901, 2, timeout=1, delay=0.5, fetch=lambda *a, **k: PAGE_1)
+
+    def test_fetch_rejects_redirects_to_another_host(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.geturl.return_value = "https://elsewhere.invalid/guides/901"
+        with mock.patch.object(source, "urlopen", return_value=response):
+            with self.assertRaisesRegex(ValueError, "unexpected redirect"):
+                source.fetch_page(901, 1, timeout=1)
+
+    def test_cache_round_trip_and_tamper_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            source.write_cache(cache, 901, [PAGE_1, PAGE_2], "2026-12-21")
+            cached = source.read_cache(cache, 901)
+            assert cached is not None
+            pages, meta = cached
+            self.assertEqual((pages, meta["retrieved_on"]), ([PAGE_1, PAGE_2], "2026-12-21"))
+            first = (cache / "901-p1.html.gz").read_bytes()
+            source.write_cache(cache, 901, [PAGE_1, PAGE_2], "2026-12-21")
+            self.assertEqual(first, (cache / "901-p1.html.gz").read_bytes())
+            (cache / "901-p2.html.gz").write_bytes((cache / "901-p1.html.gz").read_bytes())
+            with self.assertRaisesRegex(ValueError, "cache does not match"):
+                source.read_cache(cache, 901)
+
+
+class CommittedDataTests(unittest.TestCase):
+    """The versioned extraction matches its own fingerprints and stores no text."""
+
+    DATA = Path(__file__).resolve().parents[1] / "data/encyclopedia/guides/ganymede_extracted"
+
+    def test_every_index_guide_has_one_consistent_file(self) -> None:
+        index_ids = {row["ganymede_guide_id"] for row in source.load_index()}
+        files = {int(p.stem) for p in self.DATA.glob("[0-9]*.json")}
+        self.assertEqual(files, index_ids)
+        report = json.loads((self.DATA / "_completeness.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["summary"]["extracted_guides"], len(index_ids))
+        self.assertTrue(report["summary"]["all_deterministic"])
+        for gid in sorted(files):
+            doc = json.loads((self.DATA / f"{gid}.json").read_text(encoding="utf-8"))
+            with self.subTest(guide=gid):
+                self.assertEqual(doc["format"], "atlas.ganymede_guide/v1")
+                self.assertFalse(doc["source"]["editorial_text_stored"])
+                self.assertEqual(doc["coverage"]["fingerprint"], fingerprint(gid, doc["steps"]))
+                self.assertEqual(doc["coverage"]["missing_steps"], [])
+                for key, value in _strings(doc):
+                    if key in FREE_STRING_KEYS:
+                        continue
+                    self.assertRegex(value, r"^[A-Za-zè0-9_:./\-]+$", f"{key}={value!r}")
+                    self.assertLessEqual(len(value), 64, key)
+
+
+class CliTests(unittest.TestCase):
+    def _run(self, tmp: Path, *extra: str) -> tuple[int, dict]:
+        index = tmp / "index.json"
+        index.write_text(json.dumps({"guides": [
+            {"ganymede_guide_id": 901, "listed_step_count": 3},
+            {"ganymede_guide_id": 902, "listed_step_count": 4},
+            {"ganymede_guide_id": 903, "listed_step_count": 5},
+        ]}), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = cli.main(["--index", str(index), "--cache-dir", str(tmp / "cache"),
+                             "--output-dir", str(tmp / "out"), "--json", *extra])
+        return code, json.loads(out.getvalue())
+
+    def test_read_only_by_default_then_explicit_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            source.write_cache(tmp / "cache", 901, [PAGE_1, PAGE_2], "2026-12-21")
+            source.write_cache(tmp / "cache", 902, [LEGACY], "2026-12-21")
+            code, report = self._run(tmp)
+            self.assertEqual(code, 1)
+            self.assertFalse((tmp / "out").exists())
+            self.assertEqual(report["gaps"], {
+                "not_extracted:not_cached": [903],
+                "source_order_gaps": [902],
+                "source_step_count_differs_from_index": [902],
+            })
+            self.assertTrue(report["summary"]["all_deterministic"])
+            self.assertEqual(report["summary"]["extracted_steps"], 6)
+            code, _ = self._run(tmp, "--write")
+            files = sorted(p.name for p in (tmp / "out").iterdir())
+            self.assertEqual(files, ["901.json", "902.json", "_completeness.json", "_quest_crosswalk.json"])
+            crosswalk = json.loads((tmp / "out" / "_quest_crosswalk.json").read_text(encoding="utf-8"))
+            self.assertEqual(crosswalk["rows"], [{"from": 0, "pairs": {
+                "50": [7001], "51": [7002], "52": [7052], "60": [7060, 7061]}}])
+
+    def test_refresh_requires_fetch(self) -> None:
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
+                mock.patch("sys.stderr", io.StringIO()):
+            cli.main(["--refresh"])
+
+
+if __name__ == "__main__":
+    unittest.main()

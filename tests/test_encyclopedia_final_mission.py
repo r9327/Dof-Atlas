@@ -16,7 +16,7 @@ from app.constants import KEY_SESSION_ORDER
 from app.modules.encyclopedia.constants import ACHIEVEMENTS_TAB, ENCYCLOPEDIA_TABS
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.views import EncyclopediaPage
-from app.modules.encyclopedia.views.guides_view import QuestLine
+from app.modules.encyclopedia.views.guide_detail_rows import QuestLine
 from app.quest_catalog import load_quest_progress, set_quest_done
 
 ROOT = Path(__file__).resolve().parents[1]
