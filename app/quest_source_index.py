@@ -33,6 +33,18 @@ _JSON_OBJECT_MEMBER_RE = re.compile(
     rb'(?<!\\)"((?:\\.|[^"\\])*)"\s*:\s*'
 )
 
+# Native shortcuts of the offset scanner. Each one only accepts text that is
+# complete in the current buffer; anything else goes through the reader below.
+_STRING = rb'"(?:[^"\\]++|\\.)*+"'
+_ATOMS = rb'(?:[^"{}\[\]]++|' + _STRING + rb')'
+_JSON_FLAT_RUN_RE = re.compile(
+    rb'(?:' + _ATOMS + rb'|\{' + _ATOMS + rb'*+\}|\[' + _ATOMS + rb'*+\])*+', re.DOTALL,
+)
+_JSON_TEXT_MEMBER_RE = re.compile(
+    rb'[\t\n\r ]*+(' + _STRING + rb')[\t\n\r ]*+:[\t\n\r ]*+(' + _STRING + rb')[\t\n\r ]*+,',
+    re.DOTALL,
+)
+
 
 def read_selected_json_object_values(
     path: Path,
@@ -460,6 +472,7 @@ class JsonSourceMapping(Mapping):
                 return value
 
         whitespace = {9, 10, 13, 32}
+        text_members = container_open == ord("{") and not self.doduda
         closing = ord("}") if container_open == ord("{") else ord("]")
         reader = _Reader(self.path, container_start)
         values = self.path.open("rb")
@@ -475,8 +488,6 @@ class JsonSourceMapping(Mapping):
         # Regex and bytes.find run in native code: rich Quest enrichment can
         # contain tens of megabytes of quoted text. Avoid a Python iteration
         # for each byte without changing JSON nesting or disk/cache contracts.
-        structural_token = re.compile(rb'["{}\[\]]')
-
         def read_string_span() -> tuple[int, int]:
             start_pos = reader.tell()
             if reader.get() != ord('"'):
@@ -524,11 +535,10 @@ class JsonSourceMapping(Mapping):
                     # inside strings are skipped by the escape-aware parser.
                     if not reader._fill():
                         raise ValueError("Unterminated JSON value")
-                    token = structural_token.search(reader.buffer, reader.index)
-                    if token is None:
-                        reader.index = len(reader.buffer)
-                        continue
-                    reader.index = token.start()
+                    if stack:
+                        reader.index = _JSON_FLAT_RUN_RE.match(reader.buffer, reader.index).end()
+                        if reader.index == len(reader.buffer):
+                            continue
                     value = reader.peek()
                     if value == ord('"'):
                         read_string_span()
@@ -560,6 +570,14 @@ class JsonSourceMapping(Mapping):
 
         try:
             while True:
+                while text_members and reader._fill() and (
+                    member := _JSON_TEXT_MEMBER_RE.match(reader.buffer, reader.index)
+                ):
+                    reader.index = member.end()
+                    yield (
+                        json.loads(member.group(1)),
+                        reader.base + member.start(2), reader.base + member.end(2),
+                    )
                 skip_space()
                 value = reader.peek()
                 if value is None:
