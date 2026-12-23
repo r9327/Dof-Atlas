@@ -6,12 +6,10 @@ from typing import TYPE_CHECKING, Any, Callable
 from PySide6.QtCore import QModelIndex, Qt, QUrl
 from PySide6.QtWidgets import (
     QApplication,
-    QFrame,
     QLabel,
     QLineEdit,
     QListView,
     QListWidget,
-    QSpinBox,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -20,7 +18,6 @@ from PySide6.QtWidgets import (
 from app.constants import CLIENT_INDEX_JSON, CRAFT_SELECTION_FILE, PROFILE_FILE, QUEST_PROGRESS_FILE
 from app.core.character_identity import is_character_key
 from app.core.numbers import format_grouped_int
-from app.core.json_store import InvalidPersistentJsonError
 from app.core.file_stamp import mtime_ctime_size_stamp
 from app.core.craft_selection import selection_item_id as owned_item_identifier  # noqa: F401  (re-export)
 from app.services.quest_character_cache import cached_load_quest_characters as load_quest_characters
@@ -48,18 +45,14 @@ from app.quest_catalog import (
 )
 from app.storage import IconCache, read_json
 from app.ui.components import (
-    AtlasBreadcrumb, AtlasComboBox, configure_unity_number_spinbox, restore_unity_number_value, populate_character_combo, select_character_combo_key,
+    AtlasBreadcrumb, AtlasComboBox, populate_character_combo, select_character_combo_key,
 )
 from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX, UNITY_SPACING_PX
 from app.pages.quest_detail_html import (
-    _quest_vm,
-    clear_layout,
     empty_detail_html,
     load_owned_items,
     normalize_owned_items,
     quest_detail_html,
-    quest_required_items,
-    save_owned_item_quantity,
     travel_command_from_url,
 )
 # Compatibility re-exports: these names lived here before V4-21 and are
@@ -69,14 +62,17 @@ from app.pages.quest_detail_html import (  # noqa: F401
     achievement_context_section as achievement_context_section,
     achievement_reward_label as achievement_reward_label,
     clean_requirement_line as clean_requirement_line,
+    clear_layout as clear_layout,
     guides_section as guides_section,
     is_alteration_objective as is_alteration_objective,
     linkify_travel_coordinates as linkify_travel_coordinates,
     list_section as list_section,
     local_image_url as local_image_url,
     objective_html as objective_html,
+    quest_required_items as quest_required_items,
     reward_label as reward_label,
     rewards_section as rewards_section,
+    save_owned_item_quantity as save_owned_item_quantity,
     steps_section as steps_section,
 )
 from app.pages.quest_hierarchy_panel import QUEST_HIERARCHY_OPEN_WIDTH, QuestHierarchyMixin
@@ -91,16 +87,6 @@ QUEST_GEOMETRY = UNITY_MODULE_GEOMETRY_PX["quests"]
 
 if TYPE_CHECKING:
     from app.modules.encyclopedia.widgets.quest_detail_view import QuestDetailView
-
-
-def _display_item(*args, **kwargs):
-    return _quest_vm().DisplayItem(*args, **kwargs)
-
-
-def _quest_item_row(*args, **kwargs):
-    from app.modules.encyclopedia.widgets.quest_item_row import item_row
-
-    return item_row(*args, **kwargs)
 
 
 KEY_LAST_SELECTED_QUEST_ID = "encyclopedia_last_quest_id"
@@ -254,7 +240,6 @@ class QuestsPage(QuestHierarchyMixin, QWidget):
         self._rendered_hierarchy = None
         self.current_mode = "TOUTES"
         self.refreshing = False
-        self.object_rows_refreshing = False
         self.icon_cache = IconCache(24)
 
         root = QVBoxLayout(self)
@@ -300,8 +285,6 @@ class QuestsPage(QuestHierarchyMixin, QWidget):
         self.copy_feedback = QLabel("")
         self.copy_feedback.setObjectName("MutedLabel")
         self.copy_feedback.setVisible(False)
-        self.quest_items_panel = QFrame(self)
-        self.quest_items_panel.setVisible(False)
 
     def _build_search_ui(self, root: QVBoxLayout) -> None:
         self.search = QLineEdit()
@@ -458,9 +441,6 @@ class QuestsPage(QuestHierarchyMixin, QWidget):
 
     def on_mode_changed(self, text: str) -> None:
         self.current_mode = text or "TOUTES"
-        self.refresh_quests()
-
-    def on_hide_done_toggled(self, _checked: bool) -> None:
         self.refresh_quests()
 
     def refresh_external_progress(self) -> None:
@@ -716,7 +696,6 @@ class QuestsPage(QuestHierarchyMixin, QWidget):
     def show_quest_detail(self, quest_id: int) -> None:
         quest = self.catalog.by_id.get(int(quest_id))
         if not quest:
-            self.quest_items_panel.setVisible(False)
             self.clear_detail_columns()
             return
         done = self.is_quest_done(quest.id)
@@ -774,82 +753,3 @@ class QuestsPage(QuestHierarchyMixin, QWidget):
     def set_copy_feedback(self, text: str) -> None:
         self.copy_feedback.setText(text)
         self.copy_feedback.setVisible(True)
-
-    def refresh_quest_items_panel(self, quest: QuestRecord) -> None:
-        clear_layout(self.quest_items_layout)
-        items = quest_required_items(quest)
-        self.quest_items_panel.setVisible(bool(items))
-        self.object_rows_refreshing = True
-        for item in items:
-            self.quest_items_layout.addWidget(self.create_quest_item_row(quest, item))
-        self.quest_items_layout.addStretch(1)
-        self.object_rows_refreshing = False
-
-    def create_quest_item_row(self, quest: QuestRecord, item: dict[str, Any]) -> QWidget:
-        item_id_value = int(item["item_id"])
-        required = max(1, int(item["quantity"]))
-        owned = min(required, int(self.owned_items.get(item_id_value, 0)))
-        display_item = _display_item(
-            item_id=item_id_value,
-            name=str(item["name"]),
-            image_path=str(item.get("image_path") or ""),
-        )
-        row = _quest_item_row(
-            display_item,
-            checked=self.quest_progress_service.is_item_completed(
-                self.current_character_key,
-                quest.id,
-                item_id_value,
-            ),
-            on_toggle=lambda checked, qid=quest.id, iid=item_id_value: self.set_quest_item_checked(qid, iid, checked),
-            on_copy=self.copy_quest_item_name,
-        )
-        row.setObjectName("QuestItemRow")
-        layout = row.layout()
-        required_label = QLabel(f"/ {format_grouped_int(required)}")
-        required_label.setObjectName("MutedLabel")
-        quantity = configure_unity_number_spinbox(
-            QSpinBox(), minimum=0, maximum=required,
-            value=owned, object_name="QuestItemQuantity",
-            centered=True,
-        )
-        quantity.valueChanged.connect(lambda value, data=dict(item), maximum=required: self.set_owned_item_quantity(data, value, maximum))
-        layout.addWidget(quantity)
-        layout.addWidget(required_label)
-        return row
-
-    def set_quest_item_checked(self, quest_id: int, item_id_value: int, checked: bool) -> None:
-        if self.object_rows_refreshing:
-            return
-        self.quest_progress_service.set_item_completed(
-            self.current_character_key,
-            int(quest_id),
-            int(item_id_value),
-            bool(checked),
-        )
-        self.progress = self.quest_progress_service.progress
-        if self.selected_quest_id == int(quest_id):
-            self.show_quest_detail(int(quest_id))
-
-    def copy_quest_item_name(self, name: str) -> None:
-        QApplication.clipboard().setText(name)
-        self.set_copy_feedback(f"Copie objet: {name}")
-        self.status_callback(f"Copie objet: {name}")
-
-    def set_owned_item_quantity(self, item: dict[str, Any], value: int, maximum: int) -> None:
-        if self.object_rows_refreshing:
-            return
-        quantity = max(0, min(int(value or 0), int(maximum)))
-        ident = int(item["item_id"])
-        try:
-            save_owned_item_quantity(item, quantity, self.owned_items_path)
-        except (InvalidPersistentJsonError, OSError, TimeoutError) as exc:
-            counter = self.sender()
-            if isinstance(counter, QSpinBox):
-                restore_unity_number_value(counter, min(counter.maximum(), self.owned_items.get(ident, 0)))
-            self.status_callback(f"Quantité non enregistrée : {exc}")
-            return
-        if quantity > 0:
-            self.owned_items[ident] = quantity
-        else:
-            self.owned_items.pop(ident, None)

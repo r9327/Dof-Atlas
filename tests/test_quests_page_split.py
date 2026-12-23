@@ -77,6 +77,14 @@ class QuestsPageSplitTests(unittest.TestCase):
                 self.assertTrue(hasattr(quests_page, name))
         self.assertTrue(callable(impl.owned_item_identifier))
 
+    def test_large_data_contracts_match_the_shipped_files(self) -> None:
+        # The enriched quests changed seven times without its contract (audit #524).
+        from tools.atlas_doctor_lib.audit import _validated_large_file_contracts
+
+        contracts, errors = _validated_large_file_contracts(ROOT)
+        self.assertEqual(errors, [])
+        self.assertIn("data/encyclopedia/quests/quests_enriched.json", contracts)
+
 
 if __name__ == "__main__":
     unittest.main()

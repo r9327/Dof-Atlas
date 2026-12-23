@@ -353,7 +353,8 @@ class UiUniversalContractTests(unittest.TestCase):
         quests = (
             REPO_ROOT / "app/pages/_quests_page_impl.py"
         ).read_text(encoding="utf-8")
-        self.assertIn("quantity = configure_unity_number_spinbox(", quests)
+        # V4-21: the only counter belonged to the unreachable items panel.
+        self.assertNotIn("QSpinBox(", quests)
         self.assertNotIn(
             'quantity.setFixedWidth(QUEST_GEOMETRY["item_quantity_width"])',
             quests,

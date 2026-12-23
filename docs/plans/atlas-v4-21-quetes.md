@@ -29,7 +29,7 @@ Revalider HEAD, dépendances, chemins, consommateurs et règles avant édition ;
 Découpage à comportement constant, aucune ligne de logique réécrite :
 - `app/pages/quest_hierarchy_panel.py` (≈ 390 lignes) : `QuestHierarchyMixin` (construction du splitter hiérarchie/détail, repli de colonne, matérialisation catégorie → série → quête, sélection, fil d'Ariane, focus) et les constantes `HIERARCHY_*_ROLE` / `QUEST_HIERARCHY_*_WIDTH`. `QuestsPage(QuestHierarchyMixin, QWidget)` : mêmes noms de méthodes, donc les sous-classes et appelants ne changent pas. Les attributs de l'hôte sont déclarés sous `TYPE_CHECKING` pour pyright, sans effet à l'exécution.
 - `app/pages/quest_detail_html.py` (≈ 360 lignes) : rendu HTML des fiches (prérequis, étapes, objectifs, récompenses, succès, guides, coordonnées) et persistance des objets possédés, avec l'accès paresseux au view-model.
-- `app/pages/_quests_page_impl.py` (855 lignes) garde le montage, la recherche, la sélection, la progression et le panneau d'objets. Il **réexporte explicitement** chaque nom déplacé, pour que la surface d'import d'avant reste identique.
+- `app/pages/_quests_page_impl.py` (855 lignes au découpage, moins de 760 après le retrait du code mort) garde le montage, la recherche, la sélection, la progression et le panneau d'objets. Il **réexporte explicitement** chaque nom déplacé, pour que la surface d'import d'avant reste identique.
 - `quests_page.py` importe ses réexports depuis leurs nouveaux modules. `app/ui/ui_registry.py` liste les deux nouveaux fichiers parmi les consommateurs UI Quêtes. Propriété : les deux modules sont rattachés à `encyclopedia_quests`.
 - **Garde-fous** : repointés vers le fichier qui porte désormais le code, sans aucune assertion retirée. Trois sont étendus aux nouveaux fichiers : absence de `setStyleSheet` et de style local, absence de repli implicite sur un slot de personnage, imports paresseux.
 
@@ -40,6 +40,19 @@ Découpage à comportement constant, aucune ligne de logique réécrite :
 - **Ratchet statique** :
   - atlas, ruff et vulture : PASS. `file-over-1000-lines` passe de 64 598 à 63 091, F401 de 75 à 74, imports inutilisés vulture de 3 à 2.
   - pyright : aucune nouvelle dette du lot. Le `reportMissingImports` de `tools/atlas_doctor_lib/webengine_lifecycle_scenario.py` est identique sur main ; il vient d'un module optionnel absent localement.
+
+## Audit de #524 : suite donnée
+Base : `origin/main` `1d7ea2da`. Graphe Graphify du commit exact `b5a27b61b` : aucun appelant pour chaque fonction retirée ; recherche du nom dans tout le dépôt : seulement les rapports d'audit.
+
+| Point | Suite |
+|---|---|
+| SHA de `quests_enriched.json` différent du contrat | Corrigé. L'historique tranche : le contrat décrivait l'état du 09/09 (`9ee134eee`) ; sept corrections voulues des quêtes (25 et 26/11, jusqu'à `6847299d3`) ont changé le fichier sans le contrat. Données inchangées, contrat remis à jour, test ajouté. |
+| `context_previous_ids`, `_criterion_quest_ids` | Retirées, avec les deux index de contexte que plus rien ne lisait. |
+| `QuestDetailView.open_entity`, `_decode_packed_positive_varints`, `on_hide_done_toggled` | Retirées. |
+| `refresh_quest_items_panel` | Retirée avec le panneau d'objets caché et les six fonctions qu'elle seule appelait. Ce panneau ne pouvait pas s'afficher : il utilisait `quest_items_layout`, créé nulle part. L'enregistrement des quantités (`save_owned_item_quantity`) est gardé et testé. Deux garde-fous lisaient le texte de ce panneau : la règle est gardée (ligne d'objet partagée, aucun compteur brut) et vise le code qui affiche les lignes. |
+| Import `owned_item_identifier` | Gardé : réexport utilisé par `tests/test_owned_items_normalization.py`. |
+| Cycle d'imports de `quest_catalog`, 74 fichiers dépendants, complexité de `QuestCatalog._load_source` | Reporté : #665. |
+| Reste du code mort Quêtes de `docs/audits/tests/code-mort.md` | Reporté : #665. |
 
 ## Recette (ATV4-214)
 Manuelle Windows : `DEFERRED` vers le suivi commun #502, qui décrit le scénario Quêtes ATV4-214. Les preuves hors écran ne la certifient pas.
