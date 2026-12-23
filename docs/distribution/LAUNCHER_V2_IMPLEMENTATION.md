@@ -4,8 +4,7 @@ Ce document décrit le **code candidat de la PR #285**. Il ne constitue ni un
 certificat de performance ni une permission de publier la Release stable.
 Le contrat et ses exigences numérotées restent dans
 [`launcher-v2-startup-contract.md`](../performance/launcher-v2-startup-contract.md)
-et dans l'issue #286. Le protocole de mesure est dans
-[`launcher-v2-trace-lot1.md`](../performance/launcher-v2-trace-lot1.md).
+et dans l'issue #286.
 
 ## Flux de livraison DEV → APP
 

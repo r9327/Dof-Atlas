@@ -9,7 +9,6 @@ working_set:
   - .ai/context-map.yaml
   - docs/AI_AGENT_RULES.md
   - ROAD_IA.md
-  - docs/AI_READING_P0.md
   - tests/test_ai_context.py
   - CLAUDE.md
   - .github/copilot-instructions.md
@@ -104,7 +103,6 @@ working_set:
   - tests/test_ci_focused_qt.py
   - tests/capture_ganymede_shell.py
   - docs/performance/ci-workflows.md
-  - docs/performance/ci-failure-report.md
   - tests/test_ci_pr_proof.py
   - tools/ci_failure_report.py
   - tools/ci_auto_merge.py
@@ -123,8 +121,6 @@ working_set:
   - tests/test_atlas_doctor_refactor_simulation.py
   - tests/test_doctor_evidence_contracts.py
   - GRAPHIFY.md
-  - docs/agentic/DOCTOR_5_ENGINES_ROADMAP.md
-  - docs/agentic/GRAPHIFY_117_STAGED_CLEANUP.md
   - .agents/skills/safe-architecture-cleanup/SKILL.md
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py

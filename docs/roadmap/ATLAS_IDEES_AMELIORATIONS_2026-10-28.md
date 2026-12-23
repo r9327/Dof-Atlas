@@ -68,7 +68,7 @@ Ces statuts d'inventaire ne sont **ni** les verdicts Doctor (`PASS`, `REVIEW`, `
 | --- | --- | --- |
 | D25 | **Guide qui explique l'ordre de ses étapes** (P2) | Afficher prérequis et raison du prochain jalon à partir des données structurées canoniques, pas de texte explicatif inventé. |
 | D26 | **Détection de parcours impossibles** (P1) | Repérer cycles, exigences manquantes ou étapes inaccessibles sur les données réellement disponibles ; l'absence de données n'est pas un parcours impossible prouvé. |
-| D27 | **Préparation de ressources contextualisée** (P2) | Agréger métiers, consommables et ressources à garder pour une séquence du Guide ; vérifier les fonctionnalités déjà prévues dans `PR_GUIDE_OPTIPLANNER_V2_20261018.md`. |
+| D27 | **Préparation de ressources contextualisée** (P2) | Agréger métiers, consommables et ressources à garder pour une séquence du Guide. |
 | D28 | **Reprise exacte de session** (P1) | Tester fermeture/crash/réouverture sur la bonne fiche et le bon personnage ; conserver les ID stables du Guide et la progression. |
 | D29 | **Recherche universelle progressive** (P2) | Explorer une recherche commune Guide/Quêtes/Succès/ressources, avec index léger et détails à la demande, sans second catalogue. |
 | D30 | **Historique explicable des mutations métier** (P2) | Évaluer la traçabilité bornée d'une validation (qui, quel état, quelles surfaces invalidées), sans EventBus ni journal non borné. |
@@ -78,7 +78,7 @@ Ces statuts d'inventaire ne sont **ni** les verdicts Doctor (`PASS`, `REVIEW`, `
 | ID | Piste | Vérification / valeur attendue |
 | --- | --- | --- |
 | E31 | **Rejeu reproductible des migrations** (P0 si manque) | Ouvrir d'anciens formats sur fixtures représentatives et vérifier conservation, compatibilité, idempotence et secours après interruption. |
-| E32 | **Update et rollback sûrs** (P1) | Tester coupure, verrou Windows et migration de données pendant la mise à jour ; vérifier la PR #248 et `FAST_DELTA_UPDATES_ATLAS_V1.md` avant toute autre initiative. |
+| E32 | **Update et rollback sûrs** (P1) | Tester coupure, verrou Windows et migration de données pendant la mise à jour ; vérifier la PR #248 avant toute autre initiative. |
 | E33 | **Export de diagnostic anonymisé** (P2) | Concevoir un export explicite et opt-in, sans données personnelles inutiles, avec contrôle des fichiers inclus et taille bornée. |
 | E34 | **Sobriété en arrière-plan** (P2) | Mesurer les timers, threads, I/O et WebViews lorsque l'application est inactive ; arrêter uniquement les travaux non indispensables. |
 | E35 | **Traçabilité des versions distribuées** (P1) | Relier binaire, SHA, dépendances, état exact de certification et compatibilité des données ; ne pas publier sans preuves de release. |

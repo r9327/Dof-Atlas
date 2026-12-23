@@ -20,7 +20,6 @@ QUALITY_ROOT_FILES = frozenset(
         "AI_CONTEXT.md",
         "AI_ENTRYPOINT.md",
         "docs/AI_AGENT_RULES.md",
-        "docs/AI_READING_P0.md",
         "docs/doctor-on-demand-pr.md",
         "CLAUDE.md",
         ".cursor/rules/atlas-doctor.mdc",

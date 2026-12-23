@@ -82,7 +82,7 @@ SCOPE_DOMAINS: dict[str, frozenset[str]] = {
 # decision for PHASE_CERTIFICATION.md or any executable policy change.
 REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
-    "ROAD_IA.md", "docs/AI_READING_P0.md", "docs/AI_AGENT_RULES.md",
+    "ROAD_IA.md", "docs/AI_AGENT_RULES.md",
     "DEVELOPMENT_GUARDRAILS.md",  # Reviewed canonical development instructions, not runtime.
     "GRAPHIFY.md",  # Canonical architecture/agent instruction (not runtime)
     ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
@@ -128,12 +128,6 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
 INFRA_PATHS = frozenset({
     ".ai/context_index.json", "README.md",
     ".gitattributes", ".gitignore",
-})
-# Exact, non-executable PR #303 Doctor audit registries. Their changes require
-# CI/domain review; unrelated JSON files remain unknown and fail closed.
-PR303_AUDIT_JSON_PATHS = frozenset({
-    "docs/performance/pr303-audit-candidats-20261031.json",
-    "docs/performance/pr303-audit-commits-20261031.json",
 })
 CI_FILES = frozenset({
     "tools/atlas_integrity.py", "tools/atlas_integrity_policy.json",
@@ -578,7 +572,7 @@ def owners_for(path: str) -> frozenset[str]:
     if (path in DOCTOR_PERF_TOOLS or path in DOCTOR_OSS_INSTALL_PATHS
             or path in DOCTOR_OSS_CONTEXT_PATHS):
         return frozenset({"ci"})
-    if path in CI_FILES or path in PR303_AUDIT_JSON_PATHS or path.startswith("tools/atlas_doctor_lib/"):
+    if path in CI_FILES or path.startswith("tools/atlas_doctor_lib/"):
         return frozenset({"ci"})
     if path == "tools/setup_doctor_oss.ps1":
         # Explicitly reviewed, opt-in developer-only Ruff/zizmor bootstrap.

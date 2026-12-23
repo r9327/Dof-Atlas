@@ -16,11 +16,9 @@ Le contrat #361 conserve les 19 IDs GIMP. #363 livre le socle partagé.
 Après sa fusion, Cawotte est le premier des 95 guides suivis dans #451.
 GIMP-007 et GIMP-017 sont reportés à la recette indépendante #362. Ils restent
 requis avant l’activation de Cawotte et le passage au guide suivant.
-Le journal archivé conserve les décisions et résultats à leurs SHA d’origine.
 [Contrat #361](https://github.com/r9327/Dof-Atlas/issues/361),
 [recette #362](https://github.com/r9327/Dof-Atlas/issues/362),
-[suivi #451](https://github.com/r9327/Dof-Atlas/issues/451),
-[journal archivé](archive/pr-363-history-2026-12-01.md).
+[suivi #451](https://github.com/r9327/Dof-Atlas/issues/451).
 
 Réutiliser le manifeste canonique, le registre révocable, le vérificateur
 indépendant, l'extracteur, le comparateur, le publieur transactionnel, le

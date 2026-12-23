@@ -66,7 +66,7 @@ jours ; un nouvel SHA invalide toute preuve précédente.
 
 ### IA-P0 — NEXT — Lecture IA compacte et fiable
 
-Le [lot P0](docs/AI_READING_P0.md) (#446 / #448) livre le bootstrap compact,
+Le lot P0 (#446 / #448) livre le bootstrap compact,
 le préflight groupé, les plages exactes et différentielles, le plan distant
 borné et la mesure des payloads. Clôturer les contrôles du candidat avant
 fusion; ne pas déclarer DONE avant intégration. La décision du 03/12 autorise
