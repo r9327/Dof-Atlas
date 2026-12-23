@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.windows import repackage_data_only
+from tools.atlas_doctor_lib.ci_test_selection import CONTRACTS
 from tools.atlas_doctor_lib.ci_orchestrator import (
     heavy_ci_impact, json_content_only, plan_ci, select_workflows)
 from tools.atlas_doctor_lib.ci_tooling_scope import TESTS
@@ -758,8 +759,9 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
 
     def test_single_automatic_entry_and_no_required_public_check_rename(self):
         registry = json.loads((ROOT / 'tools/atlas_doctor_lib/ci_routes.json').read_text(encoding='utf-8'))
+        file_of = {name: 'contracts' if name in CONTRACTS else name for name in registry}
         for name in registry:
-            source = (ROOT / f'.github/workflows/{name}.yml').read_text(encoding='utf-8')
+            source = (ROOT / f'.github/workflows/{file_of[name]}.yml').read_text(encoding='utf-8')
             trigger = source.split('permissions:', 1)[0]
             self.assertIn('  workflow_call:', trigger, name)
             self.assertNotIn('  pull_request:', trigger, name)
@@ -788,7 +790,7 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertIn('pr-fast-validation', required_public)
         self.assertIn('certify', required_public)
         for name in registry:
-            self.assertIn(name.replace('-', '_'), required_public)
+            self.assertIn(file_of[name].replace('-', '_'), required_public)
         self.assertIn('static_debt', required_public)
 
 

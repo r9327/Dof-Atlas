@@ -57,19 +57,15 @@ jobs:
       full: ${{ steps.plan.outputs.full }}
       benchmark_first: ${{ steps.plan.outputs.benchmark_first }}
       tooling_only: ${{ steps.plan.outputs.tooling_only }}
-      ai_context_ci: ${{ steps.plan.outputs.ai_context_ci }}
+      contracts: ${{ steps.plan.outputs.contracts }}
       app_ci: ${{ steps.plan.outputs.app_ci }}
       atlas_windows_distribution: ${{ steps.plan.outputs.atlas_windows_distribution }}
       doctor_certification: ${{ steps.plan.outputs.doctor_certification }}
       doctor_runtime_perf: ${{ steps.plan.outputs.doctor_runtime_perf }}
       doctor_ui: ${{ steps.plan.outputs.doctor_ui }}
-      encyclopedia_provider_import: ${{ steps.plan.outputs.encyclopedia_provider_import }}
       graphify_map: ${{ steps.plan.outputs.graphify_map }}
-      graphify_targeted_ci: ${{ steps.plan.outputs.graphify_targeted_ci }}
-      json_focused_data_contract: ${{ steps.plan.outputs.json_focused_data_contract }}
       phase8_memory_benchmark: ${{ steps.plan.outputs.phase8_memory_benchmark }}
       phase8_preload_benchmark: ${{ steps.plan.outputs.phase8_preload_benchmark }}
-      signature_report: ${{ steps.plan.outputs.signature_report }}
     steps:
       - name: Checkout exact Doctor candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -264,7 +260,7 @@ jobs:
     # must finish successfully BEFORE allocating a costly FULL runner.
     # No cycle: certify and the two final verdict jobs are not prerequisites.
     name: Doctor / Pre-FULL Contract Gate
-    needs: [doctor-plan, doctor-benchmark-first, pr-fast-validation, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
+    needs: [doctor-plan, doctor-benchmark-first, pr-fast-validation, contracts, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, graphify_map, phase8_memory_benchmark, phase8_preload_benchmark]
     if: always() && github.event_name == 'pull_request' && needs.doctor-plan.result == 'success' && needs.doctor-plan.outputs.phase == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -1272,10 +1268,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  ai_context_ci:
+  contracts:
     needs: doctor-plan
-    if: needs.doctor-plan.outputs.ai_context_ci == 'true'
-    uses: ./.github/workflows/ai-context-ci.yml
+    if: needs.doctor-plan.result == 'success'
+    uses: ./.github/workflows/contracts.yml
+    with:
+      selected: ${{ needs.doctor-plan.outputs.contracts }}
   app_ci:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.app_ci == 'true'
@@ -1298,22 +1296,10 @@ jobs:
     uses: ./.github/workflows/doctor-ui.yml
     with:
       base_ref: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base_ref }}
-  encyclopedia_provider_import:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.encyclopedia_provider_import == 'true'
-    uses: ./.github/workflows/encyclopedia-provider-import.yml
   graphify_map:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.graphify_map == 'true'
     uses: ./.github/workflows/graphify-map.yml
-  graphify_targeted_ci:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.graphify_targeted_ci == 'true'
-    uses: ./.github/workflows/graphify-targeted-ci.yml
-  json_focused_data_contract:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.json_focused_data_contract == 'true'
-    uses: ./.github/workflows/json-focused-data-contract.yml
   phase8_memory_benchmark:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.phase8_memory_benchmark == 'true'
@@ -1324,10 +1310,6 @@ jobs:
     uses: ./.github/workflows/phase8-preload-benchmark.yml
     with:
       base_ref: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base_ref }}
-  signature_report:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.signature_report == 'true'
-    uses: ./.github/workflows/signature-report.yml
   static_debt:
     # Every Ready PR; Safe Validation requires its success.
     needs: doctor-plan
@@ -1340,7 +1322,7 @@ jobs:
     # GitHub counts a skipped job as green: a Draft never shows the required name.
     name: ${{ github.event.pull_request.draft && 'Draft / no Safe Validation' || 'Public PR / Safe Validation' }}
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false
-    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report, static_debt]
+    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, contracts, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, graphify_map, phase8_memory_benchmark, phase8_preload_benchmark, static_debt]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -1367,7 +1349,7 @@ jobs:
   doctor-verdict:
     name: ${{ github.event.pull_request.draft && 'Draft / no CI Verdict' || 'Doctor / CI Verdict' }}
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
-    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, safe-validation, certification-policy, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
+    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, safe-validation, certification-policy, contracts, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, graphify_map, phase8_memory_benchmark, phase8_preload_benchmark]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

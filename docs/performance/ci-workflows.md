@@ -35,12 +35,7 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 
 | Workflow | Déclencheur | Rôle | Coût | Proposition |
 |---|---|---|---|---|
-| `ai-context-ci.yml` | appelé | Index IA et hooks Git | appelé | Fusionner dans `contracts` |
-| `encyclopedia-provider-import.yml` | appelé | Imports des providers sans effet de bord | appelé | Fusionner dans `contracts` |
-| `graphify-targeted-ci.yml` | appelé | Contrats d'architecture | appelé | Fusionner dans `contracts` |
-| `json-focused-data-contract.yml` | appelé | Parité des données JSON | appelé | Fusionner dans `contracts` |
-| `signature-report.yml` | appelé | Signature du commit, informatif | appelé | Fusionner dans `contracts` |
-| `atlas-tools-on-demand-contracts.yml` | PR (outils) | Contrats des commandes à la demande | 139 × 1,5 min | Fusionner dans `contracts` |
+| `contracts.yml` | appelé | Index IA et hooks, imports des providers, architecture, parité JSON, signature ; contrats des commandes à la demande | appelé | Garder |
 
 ## Preuves Qt ciblées
 
@@ -80,6 +75,13 @@ modules de tests qu'ils nomment ne sont nommés par aucun autre workflow :
 
 ## Workflows supprimés
 
+Six contrats courts, regroupés dans `contracts.yml` avec les mêmes étapes :
+`ai-context-ci`, `encyclopedia-provider-import`, `graphify-targeted-ci`,
+`json-focused-data-contract`, `signature-report` et
+`atlas-tools-on-demand-contracts`. Doctor choisit toujours chaque contrat à part ;
+`Contracts / Verdict` échoue si un contrat choisi n'a pas réussi. Les contrats des commandes à la demande passent par ce choix :
+obligatoires sur une PR Ready, ils ne tournent plus sur un brouillon.
+
 Les deux workflows du PC enregistré, `deep-validation` et `guide-ultime-v5-ui`
 (#622), jamais lancés en décembre. Tout tourne maintenant sur les machines de
 GitHub : `tools.atlas_meta_integrity` refuse un workflow sur un PC enregistré. Le
@@ -96,7 +98,7 @@ Atlas-Holding ne sont plus joués ; seuls restent les tests des paquets de donn�
 
 ## Cible validée le 22/12/2026
 
-De 41 à 15 workflows : les onze gardés ci-dessus, plus `contracts`, `focused-qt`,
-`benchmarks` et `on-demand`. Il en reste 34. Les noms des contrôles obligatoires
+De 41 à 15 workflows : les onze gardés ci-dessus, `contracts` (fait), puis
+`focused-qt`, `benchmarks` et `on-demand`. Il en reste 29. Les noms des contrôles obligatoires
 sur `main` (`Public PR / Safe Validation` et `Certification Policy / Merge Gate`)
 ne changent pas.

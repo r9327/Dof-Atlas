@@ -18,6 +18,17 @@ from .impact_tests import IMPACTED, NOT_REACHED
 
 REGISTRY_SECONDS = 60.0  # Measured cost the registry may add to one PR.
 
+# Selected separately, run together by contracts.yml: contract -> name of its check.
+CONTRACTS = {
+    "ai-context-ci": "AI Context / Targeted Validation",
+    "encyclopedia-provider-import": "Python provider import side-effect contracts",
+    "graphify-targeted-ci": "Graphify / Focused Code Contracts",
+    "json-focused-data-contract": "JSON / Parity and Lookup Comparison",
+    "signature-report": "Signature / Informational",
+    "on-demand-tools": "Atlas Tools / Targeted Contracts",
+    "on-demand-tools-windows": "Atlas Tools / Windows Optional Tools",
+}
+
 # Code each specialist job runs against the product. A job leaves the plan only
 # when none of it can reach the change; tests keep this in step with the YAML.
 JOB_ENTRYPOINTS: dict[str, tuple[str, ...]] = {

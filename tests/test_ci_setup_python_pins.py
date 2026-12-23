@@ -3,7 +3,6 @@ from pathlib import Path
 import unittest
 
 WORKFLOWS = (
-    "ai-context-ci.yml",
     "app-ci.yml",
     "atlas-doctor-complete-benchmark.yml",
     "atlas-exhaustive-benchmark.yml",
@@ -14,11 +13,9 @@ WORKFLOWS = (
     "doctor-certification.yml",
     "doctor-runtime-perf.yml",
     "doctor-ui.yml",
-    "encyclopedia-provider-import.yml",
+    "contracts.yml",
     "graphify-map.yml",
-    "graphify-targeted-ci.yml",
     "guides-focused-proof.yml",
-    "json-focused-data-contract.yml",
     "phase-certification.yml",
     "phase8-memory-benchmark.yml",
     "phase8-preload-benchmark.yml",
