@@ -224,6 +224,10 @@ jobs restent soumis à leur déclencheur habituel.
   les preuves avant de reprendre. GitHub peut retourner mergeable=null.
   La limite de 300 fichiers de compare est explicitement signalée.
 
+Après un push sur main, le contrôle liste ces états sans échouer : les conflits des
+PR ouvertes ne sont pas un défaut de main (#660). Il n'est rouge que si la liste ou
+une PR n'a pas pu être lue. Sur une PR, sa propre dérive reste rouge.
+
 Les chemins partagés ne sont pas nécessairement des conflits. GitHub
 compare les deux côtés depuis leur ancêtre commun; ce n'est pas un graphe
 de dépendances métier. Examiner aussi les dépendances explicites des PR
