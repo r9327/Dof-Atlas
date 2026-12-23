@@ -17,3 +17,32 @@ py -3.13 -m unittest tests.test_achievements_view tests.test_achievement_provide
 ```
 
 Tests candidats, non exécutés. Revalider HEAD, dépendances, chemins, consommateurs et règles avant édition ; plan Doctor réel et Graphify exact-SHA obligatoires pour le structurel. Préserver données, comportement, UI Unity, `character:<id>`, offline et budgets #366. Contrat #488 = autorité ; aucune nouvelle fonctionnalité, aucun registre concurrent. Draft jusqu'aux preuves et à la certification requises.
+
+## Réalisation
+
+| Fichier | Rôle | Lignes |
+|---|---|---|
+| `views/achievements_view.py` | montage, hydratation, chargement et affichage de la fiche | 1 331 → 553 |
+| `views/achievement_catalogue_panel.py` | catégories, recherche, liste affichée par lots | 490 |
+| `views/achievement_alignment_panel.py` | suivi de l'Ordre d'alignement | 233 |
+| `views/achievement_navigation.py` | liens directs et liens vers les autres onglets | 197 |
+| `providers/achievement_provider.py` | chargement, index, fiches | 1 023 → 639 |
+| `providers/achievement_source_rows.py` | conversion des lignes brutes en modèles | 410 |
+
+Méthodes déplacées à l'identique (comparaison AST avec `main`). Même classe publique, même nom de journal, mêmes chargements à la demande. Aucun stockage ni progression modifiés. `achievement_source_rows.py` rejoint l'empreinte du cache de démarrage Succès : le cache se régénère une fois.
+
+Preuve de données : 2 775 succès, 133 catégories et 2 775 fiches détaillées, récompenses comprises, donnent la même empreinte avant et après.
+
+## Audit #525
+
+| Point | Décision |
+|---|---|
+| `AchievementsView.on_embedded_quest_progress_changed` | retiré : aucun appel (Graphify exact-SHA et recherche dans le dépôt) |
+| `AchievementDetailWidget._counts_for_progress` | retiré : même preuve |
+| Exception avalée à la fermeture de la vue | tracée en `debug`, comportement identique |
+| `get_linked_achievements` (deux fournisseurs) et son index jamais lu | retirés : même preuve |
+| `AchievementFilterPanel.filters` | retiré : même preuve |
+| `widgets/result_list.py`, sans consommateur | reporté (#665) : export public figé par un test, suppression de fichier hors certification modulaire |
+| `memory_bound_achievement_provider.py` (2 483 lignes) | découpage reporté (#665) : cache compact et sous-processus, lot à part |
+
+Recette Windows / DOFUS : `NOT_RUN`, suivi #502.

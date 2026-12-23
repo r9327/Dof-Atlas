@@ -270,13 +270,15 @@ def test_success_progress_sync_streams_compact_rows() -> None:
 
 
 def test_success_catalog_keeps_alignment_route_profiles_cold() -> None:
-    source = (
-        ROOT / "app" / "modules" / "encyclopedia" / "views" / "achievements_view.py"
-    ).read_text(encoding="utf-8")
-    runtime_imports = source.split("def _alignment_order_achievement_ranks", 1)[0]
-    assert "guide_path_profiles import ORDER_QUEST_IDS" not in runtime_imports
-    assert "achievement_catalog_policy import (" not in runtime_imports
-    assert "def _order_quest_ids" in source
+    views = ROOT / "app" / "modules" / "encyclopedia" / "views"
+    source = (views / "achievements_view.py").read_text(encoding="utf-8")
+    # V4-22: the alignment table lives in its own module, still loaded lazily.
+    alignment = (views / "achievement_alignment_panel.py").read_text(encoding="utf-8")
+    runtime_imports = alignment.split("def _alignment_order_achievement_ranks", 1)[0]
+    for eager in (runtime_imports, source):
+        assert "guide_path_profiles import" not in eager
+        assert "achievement_catalog_policy import" not in eager
+    assert "def _order_quest_ids" in alignment
     initializer = source[
         source.index("def _initialize_achievements_view"):
         source.index("def show_runtime_loading")
@@ -286,12 +288,12 @@ def test_success_catalog_keeps_alignment_route_profiles_cold() -> None:
 
 
 def test_success_list_materializes_only_visible_batches() -> None:
-    source = (
-        ROOT / "app" / "modules" / "encyclopedia" / "views" / "achievements_view.py"
-    ).read_text(encoding="utf-8")
+    views = ROOT / "app" / "modules" / "encyclopedia" / "views"
+    page = (views / "achievements_view.py").read_text(encoding="utf-8")
+    source = (views / "achievement_catalogue_panel.py").read_text(encoding="utf-8")
     provider = MEMORY_ACHIEVEMENT_PROVIDER.read_text(encoding="utf-8")
     assert "_INITIAL_RESULT_ROWS = 16" in source
-    assert "verticalScrollBar().valueChanged.connect" in source
+    assert "verticalScrollBar().valueChanged.connect" in page
     assert "def _maybe_render_more_achievement_rows" in source
     assert 'getattr(self.provider, "catalogue_ids", None)' in source
     assert 'getattr(self.provider, "catalogue_row_by_id", None)' in source
@@ -409,7 +411,12 @@ def test_guide_catalog_defers_detail_and_manual_engines() -> None:
     assert "achievement_detail_widget import" not in achievement_source.split(
         "_achievement_detail_widget_type", 1
     )[0]
-    assert "achievement_entity_section import" not in achievement_source.split(
+    # V4-22: the entity row is built by the alignment module, never by the page.
+    alignment_source = (
+        ROOT / "app" / "modules" / "encyclopedia" / "views" / "achievement_alignment_panel.py"
+    ).read_text(encoding="utf-8")
+    assert "achievement_entity_section import" not in achievement_source
+    assert "achievement_entity_section import" not in alignment_source.split(
         "_achievement_entity_row_type", 1
     )[0]
 

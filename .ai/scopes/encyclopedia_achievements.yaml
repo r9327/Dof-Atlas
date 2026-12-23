@@ -7,8 +7,12 @@ working_set:
   - tests/test_success_pack_preparation.py
   - tests/test_success_pack_view_contract.py
   - app/modules/encyclopedia/views/achievements_view.py
+  - app/modules/encyclopedia/views/achievement_alignment_panel.py
+  - app/modules/encyclopedia/views/achievement_catalogue_panel.py
+  - app/modules/encyclopedia/views/achievement_navigation.py
   - app/modules/encyclopedia/achievement_catalog_policy.py
   - app/modules/encyclopedia/providers/achievement_provider.py
+  - app/modules/encyclopedia/providers/achievement_source_rows.py
   - app/modules/encyclopedia/providers/memory_bound_achievement_provider.py
   - tests/test_achievement_compact_subprocess_lifecycle.py
   - app/modules/encyclopedia/services/serialized_achievement_progress_service.py
@@ -16,6 +20,7 @@ working_set:
   - app/modules/encyclopedia/widgets/achievement_detail_widget.py
   - app/modules/encyclopedia/widgets/filter_panel.py
   - tests/test_achievements_view.py
+  - tests/test_achievements_view_split.py
   - tests/test_encyclopedia_success_detail_prewarm.py
   - app/modules/encyclopedia/models/achievement.py
   - app/modules/encyclopedia/services/achievement_index_warmup.py

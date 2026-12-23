@@ -344,7 +344,7 @@ class UiUniversalContractTests(unittest.TestCase):
             self.assertIn("self.character_selector = AtlasComboBox()", source)
             self.assertNotIn("self.character_selector.setSizePolicy(", source)
         achievements = (
-            REPO_ROOT / "app/modules/encyclopedia/views/achievements_view.py"
+            REPO_ROOT / "app/modules/encyclopedia/views/achievement_alignment_panel.py"
         ).read_text(encoding="utf-8")
         self.assertNotIn("AdjustToMinimumContentsLengthWithIcon", achievements)
         self.assertIn("combo = AtlasComboBox()", achievements)
@@ -815,7 +815,7 @@ class UiUniversalContractTests(unittest.TestCase):
                 "apply_unity_panel_shadow(toolbar)",
                 "apply_unity_panel_shadow(self.detail_panel)",
             ),
-            "app/modules/encyclopedia/views/achievements_view.py": (
+            "app/modules/encyclopedia/views/achievement_alignment_panel.py": (
                 "apply_unity_panel_shadow(panel)",
             ),
             "app/modules/encyclopedia/views/shared_manual_guide_view.py": (
