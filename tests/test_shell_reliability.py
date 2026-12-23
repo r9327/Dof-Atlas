@@ -21,6 +21,98 @@ from app.preload import StartupPreloader
 from main import AtlasWindow
 
 
+class AbandonedPreloadPriorityTests(unittest.TestCase):
+    """V4-09: a page the user left must not keep its preload in the foreground."""
+
+    def _shell(self, *tasks: str, pending: str = ""):
+        return type("Shell", (), {
+            "preload_user_tasks": set(tasks),
+            "preload_state_lock": Lock(),
+            "pending_page_name": pending,
+            "preload_retry_priority": {task: True for task in tasks},
+        })()
+
+    def test_leaving_craft_or_quests_drops_their_user_priority(self) -> None:
+        shell = self._shell("craft", "quests", "encyclopedia")
+        main.release_abandoned_preload_priority(shell, "Home")
+        self.assertEqual(shell.preload_user_tasks, set())
+        self.assertEqual(shell.preload_retry_priority,
+                         {"craft": False, "quests": False, "encyclopedia": False})
+
+    def test_visible_or_pending_owner_and_unknown_tasks_keep_priority(self) -> None:
+        shell = self._shell("craft", "quests", "encyclopedia", "other")
+        main.release_abandoned_preload_priority(shell, "Craft")
+        self.assertEqual(shell.preload_user_tasks, {"craft", "other"})
+        shell = self._shell("craft", pending="Craft")
+        main.release_abandoned_preload_priority(shell, "Home")
+        self.assertEqual(shell.preload_user_tasks, {"craft"})
+
+    def test_runtime_starts_once_the_abandoned_craft_page_is_left(self) -> None:
+        started: list[str] = []
+        deferred: list[object] = []
+        shell = self._shell("craft")
+        shell.quit_requested = False
+        shell._background_services_stopped = False
+        shell.start_runtime = lambda: None
+        shell._schedule_owned_callback = lambda _delay, callback: deferred.append(callback)
+        shell._runtime_client_mapping_signature = lambda: "client"
+        shell._ensure_runtime = lambda: type("Runtime", (), {
+            "start": lambda _self: started.append("runtime")})()
+        AtlasWindow.start_runtime(shell)
+        self.assertEqual((started, len(deferred)), ([], 1))
+        main.release_abandoned_preload_priority(shell, "Home")
+        AtlasWindow.start_runtime(shell)
+        self.assertEqual(started, ["runtime"])
+
+
+    def test_bridged_user_start_lets_the_live_mark_decide_priority(self) -> None:
+        from app import background_work
+        from app.background_work import PreloadUserTaskSet
+
+        # Cleanup even if an assertion fails: the mark is process-wide.
+        self.addCleanup(background_work.release_preload_user_priority, "craft")
+
+        class ImmediateThread:
+            def __init__(self, *, target, name: str, daemon: bool) -> None:
+                self.target = target
+
+            def start(self) -> None:
+                self.target()
+
+        class Timer:
+            def start(self) -> None:
+                return None
+
+        seen: list[dict] = []
+
+        @contextmanager
+        def priority(**kwargs):
+            seen.append(kwargs)
+            yield
+
+        for tasks in (PreloadUserTaskSet(), set()):
+            shell = type("Shell", (), {
+                "preload_started": False,
+                "preload_finished": True,
+                "preload_states": {"craft": main.PRELOAD_IDLE},
+                "preload_state_lock": Lock(),
+                "preload_user_tasks": tasks,
+                "preload_queue": Queue(),
+                "preload_poll_timer": Timer(),
+                "refresh_preload_popup": lambda self: None,
+            })()
+            with (
+                patch.object(main, "Thread", ImmediateThread),
+                patch.object(main, "background_io_priority", priority),
+                patch.object(main, "build_craft_preload", return_value={"items": [1]}),
+                patch("app.background_work.promote_background_thread", return_value=False),
+            ):
+                AtlasWindow.start_preload(shell, "craft", user_requested=True)
+        # Bridged: the registry mark (cleared if the page was left first)
+        # decides; a plain set keeps the historical forced foreground.
+        self.assertEqual(seen, [{"foreground": False}, {"foreground": True}])
+
+
 class ShellReliabilityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

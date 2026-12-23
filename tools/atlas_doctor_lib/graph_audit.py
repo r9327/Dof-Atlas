@@ -6,7 +6,6 @@ Graph nodes and Leiden communities are candidates, not proof of dead code.
 Only a verified present-day Python import can become a blocking finding.
 No implicit graph rebuild, imports of application modules, or source mutation.
 """
-import ast
 import hashlib
 import json
 from collections import Counter, defaultdict

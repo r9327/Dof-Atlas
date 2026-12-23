@@ -1,0 +1,59 @@
+{
+ "schema_version": 1,
+ "kind": "ci_trend_reference",
+ "thresholds": {
+  "pr_median": {
+   "percent": 25,
+   "minutes": 3
+  },
+  "pr_max": {
+   "percent": 10,
+   "minutes": 10
+  },
+  "windows_per_pr": {
+   "percent": 50,
+   "minutes": 3
+  },
+  "linux_per_pr": {
+   "percent": 50,
+   "minutes": 3
+  },
+  "job": {
+   "percent": 50,
+   "minutes": 2
+  },
+  "unstable": 2,
+  "quarantined": 2
+ },
+ "values": {
+  "pr_median": 14.5,
+  "pr_max": 82.8,
+  "windows_per_pr": 17.8,
+  "linux_per_pr": 5.7
+ },
+ "jobs": {
+  "Certification Policy / Merge Gate (linux)": 0.4,
+  "Doctor / CI Plan (linux)": 0.7,
+  "Doctor / CI Verdict (linux)": 0.1,
+  "Doctor / PR FAST (windows)": 3.0,
+  "Doctor / Pre-FULL Contract Gate (linux)": 0.1,
+  "Phase Certification / Domain or Release Validation (windows)": 6.9,
+  "Public PR / Safe Validation (linux)": 0.1,
+  "ai_context_ci / AI Context / Targeted Validation (windows)": 0.6,
+  "doctor_certification / Doctor / Fast Policy & Coverage (linux)": 0.5,
+  "doctor_certification / Doctor / Windows User Journey Contracts (windows)": 2.8,
+  "doctor_runtime_perf / Doctor Runtime Benchmark (windows)": 3.4,
+  "doctor_ui / Doctor UI / Selected real Qt scenarios (windows)": 3.8,
+  "doctor_ui / Doctor UI / Stdlib impact plan (linux)": 0.9,
+  "doctor_ui / Doctor UI / Verdict (linux)": 0.4,
+  "encyclopedia_provider_import / Python provider import side-effect contracts (linux)": 0.4,
+  "graphify_map / Graphify / AST Code Map (linux)": 3.0,
+  "graphify_targeted_ci / Graphify / Focused Code Contracts (linux)": 0.6,
+  "json_focused_data_contract / JSON / Parity and Lookup Comparison (windows)": 2.2,
+  "signature_report / Signature / Informational (linux)": 0.1
+ },
+ "since": "2026-11-29",
+ "until": "2026-12-22",
+ "runs": 100,
+ "costed_runs": 30
+}

@@ -584,7 +584,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._by_quest = defaultdict(list)
         self._image_indexes.clear()
         self._detail_cache_id = None
@@ -645,7 +644,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._image_indexes.clear()
 
     def _finish_in_process_catalogue(self) -> None:
@@ -748,7 +746,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._image_indexes.clear()
         self._reset_sources()
 
@@ -868,7 +865,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._progress_objectives = {}
         self._compact_external_index = offsets
         self._compact_retained_ids = retained_ids
@@ -2198,10 +2194,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         achievement = self._summary_by_id(int(achievement_id))
         return list(achievement.linked_dungeons) if achievement is not None else []
 
-    def get_linked_achievements(self, achievement_id: int):
-        self._ensure_loaded()
-        achievement = self._summary_by_id(int(achievement_id))
-        return list(achievement.linked_achievements) if achievement is not None else []
 
 
 def _dump_compact_default_catalogue() -> int:

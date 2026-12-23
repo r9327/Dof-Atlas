@@ -102,7 +102,7 @@ def dev_event(
         "truncated": truncated, "recommended_tests": tests[:MAX_TESTS],
         "tests_truncated": len(tests) > MAX_TESTS,
         "automatic_tests_executed": False, "graph_rebuilt": False,
-        "next_action": "Review structural consumers in Doctor change-plan before deletion/rename."
+        "next_action": "Review structural consumers with Doctor explain --view change before deletion/rename."
         if deltas else "Proceed with the existing policy-required targeted validation.",
         "limits": "Hints only; Git staged content may differ from worktree. No code-deadness proof.",
     }

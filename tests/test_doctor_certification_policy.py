@@ -220,7 +220,7 @@ class PolicyAndPassportTests(unittest.TestCase):
         for contract in (
             "pr-fast-validation", "doctor_certification", "doctor_ui",
             "phase8_memory_benchmark", "phase8_preload_benchmark",
-            "ai_context_ci", "graphify_targeted_ci",
+            "contracts",
         ):
             self.assertIn(contract, preflight)
         self.assertIn("if actual != 'success':", preflight)

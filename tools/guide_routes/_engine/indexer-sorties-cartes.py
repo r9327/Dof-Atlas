@@ -1,5 +1,5 @@
 """Read cardinal map exits and explicit neighbor IDs from pinned PC assets."""
-from collections import Counter, defaultdict, deque
+from collections import defaultdict, deque
 from hashlib import sha1,sha256
 from pathlib import Path
 import argparse

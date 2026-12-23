@@ -158,6 +158,8 @@ UI_CONSUMER_INDEX = {
     "Quêtes": {
         "paths": (
             "app/pages/_quests_page_impl.py",
+            "app/pages/quest_hierarchy_panel.py",
+            "app/pages/quest_detail_html.py",
             "app/pages/quests_page.py",
             "app/pages/lazy_quests_page.py",
             "app/modules/encyclopedia/widgets/quest_detail_view.py",
@@ -168,6 +170,9 @@ UI_CONSUMER_INDEX = {
     "Succès": {
         "paths": (
             "app/modules/encyclopedia/views/achievements_view.py",
+            "app/modules/encyclopedia/views/achievement_alignment_panel.py",
+            "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
+            "app/modules/encyclopedia/views/achievement_navigation.py",
             "app/modules/encyclopedia/views/deferred_achievement_guides_view.py",
             "app/modules/encyclopedia/widgets/filter_panel.py",
             "app/modules/encyclopedia/widgets/achievement_entity_section.py",

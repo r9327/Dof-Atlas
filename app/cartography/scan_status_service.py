@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-from typing import Any
-
-from PySide6.QtGui import QColor
+from typing import TYPE_CHECKING, Any
 
 import app.cartography.world_db as world_db
 
+if TYPE_CHECKING:
+    from PySide6.QtGui import QColor
+
 STATUS_COLORS = {
-    "unknown": QColor("#303946"),
-    "unverified": QColor("#D71920"),
-    "verified": QColor("#16C766"),
-    "current": QColor("#2F8CFF"),
-    "suspect": QColor("#F8C84E"),
+    "unknown": "#303946",
+    "unverified": "#D71920",
+    "verified": "#16C766",
+    "current": "#2F8CFF",
+    "suspect": "#F8C84E",
 }
 
 
@@ -22,7 +23,10 @@ def normalize_status(status: str | None) -> str:
     return value if value in STATUS_COLORS else "unknown"
 
 
-def get_status_color(status: str | None, alpha: int = 130) -> QColor:
+def get_status_color(status: str | None, alpha: int = 130) -> "QColor":
+    # Qt only for painting: DB status helpers stay importable without it.
+    from PySide6.QtGui import QColor
+
     color = QColor(STATUS_COLORS[normalize_status(status)])
     color.setAlpha(max(0, min(255, int(alpha))))
     return color

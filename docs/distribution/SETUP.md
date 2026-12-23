@@ -25,8 +25,29 @@ Créer la variable Actions `ATLAS_DISTRIBUTION_ENABLED` avec la valeur
 compilation Windows, intégrité manifeste, QtWebEngine, workers, migration des
 profils, installation vierge, reconnexion réseau, interruption et rollback.
 
-Le workflow distribue uniquement après la réussite de la certification
-`Phase Certification` de la branche `main` sur le SHA courant exact.
+Le workflow ne distribue que sur demande, et seulement si la certification
+`Phase Certification` de `main` a réussi sur le SHA courant exact.
+
+## Sortir une version
+
+Une fusion dans `main` ne construit et ne publie rien. L'EXE se fait au moment
+de la synchronisation vers l'app :
+
+1. Attendre que la certification de `main` soit verte.
+2. GitHub, Actions, « Atlas Windows Distribution », « Run workflow » sur `main`,
+   case « Synchroniser » cochée.
+3. La [PR permanente #4](https://github.com/r9327/Dof-Atlas-App/pull/4) reçoit la
+   source exacte, puis l'EXE est construit et testé.
+4. **EXE en échec** : rien n'est publié, la version précédente reste en place.
+   Réparer dans `r9327/Dof-Atlas`, jamais dans l'app, puis relancer.
+5. **EXE vert** : la version est publiée dans `Dof-Atlas-App`.
+
+Le résultat s'ajoute à la PR #4 sous forme de commit vide avec le lien du run.
+Elle reste ouverte et en brouillon : le workflow ne la ferme, ne la fusionne et
+ne réécrit jamais son historique. Si seuls des JSON de `data/` ont changé, l'EXE
+précédent est réutilisé.
+
+Case décochée : EXE de diagnostic, sans synchronisation ni publication.
 
 ## Parcours du lanceur unique
 
@@ -88,7 +109,7 @@ Aucune mise à jour ne doit provenir d'un simple push non certifié.
 automatiquement une version téléchargeable. La Release stable est créée
 uniquement après un résultat `Phase Certification` réussi sur le SHA exact
 et quand `ATLAS_DISTRIBUTION_ENABLED=true` avec un jeton de publication
-valide. Un échec de CI bloque donc volontairement les mises à jour du lanceur.
+valide, lorsque la synchronisation est demandée. Un échec de CI bloque donc volontairement les mises à jour du lanceur.
 Ne pas contourner ce garde-fou pour débloquer une mise à jour.
 
 ## Fonctionnement
@@ -98,8 +119,8 @@ L'application `AtlasApp.exe` est stockée sous le dossier des versions et
 n'est pas proposée comme raccourci. Les données utilisateur résident dans
 `%LOCALAPPDATA%/DofusAtlas/user`, hors des dossiers remplacés.
 
-Les builds manuels produisent des artefacts candidats, **jamais** une Release
-stable automatique. Le dépôt secondaire et le jeton restent à configurer.
+Seule une synchronisation demandée sur un `main` certifié publie une Release
+stable ; les autres builds restent des artefacts candidats. Le dépôt secondaire et le jeton restent à configurer.
 
 ## État de certification du candidat
 
@@ -175,8 +196,8 @@ de base. Chaque fichier réutilisé est vérifié contre le nouveau manifeste.
 En cas d'échec, le ZIP intégral constitue la voie de secours. Cela diminue
 la quantité téléchargée, sans mettre à jour les fichiers d'un processus actif.
 
-**JSON indépendants du binaire :** lorsqu'un commit certifié sur `main`
-ne modifie que les JSON publiables sous `data/`, le workflow choisit le job
+**JSON indépendants du binaire :** lorsque la synchronisation ne porte que
+sur des JSON publiables sous `data/`, le workflow choisit le job
 `json-only-release` au lieu du build PyInstaller. Il repart du bundle Windows
 déjà certifié, vérifie ses fichiers contre le manifeste, applique uniquement
 les JSON modifiés, puis génère le ZIP complet et le différentiel. L'exécutable

@@ -4,6 +4,7 @@ import argparse
 import ctypes
 from ctypes import wintypes
 import json
+import math
 import os
 import sys
 import threading
@@ -28,7 +29,7 @@ if str(TOOLS) not in sys.path:
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 
-from benchmark_phase8_preload import (
+from tools.benchmark_phase8_preload import (
     app_main,
     encyclopedia_ready,
     git_head,
@@ -37,7 +38,6 @@ from benchmark_phase8_preload import (
     open_page,
     preload_terminal,
     pump,
-    wait_until,
 )
 from app.modules.encyclopedia.constants import ACHIEVEMENTS_TAB, GUIDES_TAB, QUESTS_TAB
 
@@ -386,6 +386,70 @@ def _parent_runtime_diagnostics(
     }
 
 
+def _rss_observation(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value) if math.isfinite(value) and value >= 0 else 0.0
+
+
+def _parent_peak_observation(sample: dict[str, Any], phase: str) -> tuple[float, dict[str, Any]]:
+    current = _rss_observation(sample.get("process_rss_mb"))
+    high_water = _rss_observation(sample.get("process_peak_rss_mb"))
+    peak = max(current, high_water)
+    return peak, {
+        "label": sample.get("label"),
+        "phase": phase,
+        "source": "parent_high_water" if high_water > current else "parent_snapshot",
+        "process_rss_mb": round(current, 2),
+        "process_peak_rss_mb": round(high_water, 2),
+        "tree_rss_mb": round(peak, 2),
+    }
+
+
+def _consolidate_memory_peaks(
+    stages: list[dict[str, Any]],
+    *,
+    sampled_process_mb: float,
+    sampled_process_evidence: dict[str, Any],
+    sampled_tree_mb: float,
+    sampled_tree_evidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Consolidate observations; never sum non-simultaneous high-water values."""
+    parent_peak = _rss_observation(sampled_process_mb)
+    parent_evidence = sampled_process_evidence
+    checkpoint_peak = 0.0
+    checkpoint_evidence: dict[str, Any] = {}
+    for stage in stages:
+        phase = str(stage.get("label") or "")
+        tree = _rss_observation(stage.get("tree_rss_mb"))
+        if tree > checkpoint_peak:
+            checkpoint_peak = tree
+            checkpoint_evidence = {**stage, "phase": phase, "source": "checkpoint"}
+        process, evidence = _parent_peak_observation(stage, phase)
+        if process > parent_peak:
+            parent_peak, parent_evidence = process, evidence
+
+    sampled_tree = _rss_observation(sampled_tree_mb)
+    tree_peak, tree_evidence = max(
+        (
+            (sampled_tree, {**sampled_tree_evidence, "source": "sampler"}),
+            (checkpoint_peak, checkpoint_evidence),
+            (parent_peak, parent_evidence),
+        ),
+        key=lambda observation: observation[0],
+    )
+    return {
+        "peak_process_rss_mb": round(parent_peak, 2),
+        "peak_process_sample": parent_evidence,
+        "peak_tree_rss_mb": round(tree_peak, 2),
+        "peak_tree_sample": tree_evidence,
+        "sampler_tree_peak_rss_mb": round(sampled_tree, 2),
+        "checkpoint_tree_peak_rss_mb": round(checkpoint_peak, 2),
+        "checkpoint_tree_peak_sample": checkpoint_evidence,
+        "checkpoint_exceeds_sampler_tree_peak": checkpoint_peak > sampled_tree,
+    }
+
+
 class PeakTreeSampler:
     def __init__(self, interval_seconds: float = 0.05) -> None:
         self.interval_seconds = max(0.02, float(interval_seconds))
@@ -394,6 +458,7 @@ class PeakTreeSampler:
         self._lock = threading.Lock()
         self._phase = "startup"
         self.peak_process_rss_mb = 0.0
+        self.peak_process_sample: dict[str, Any] = {}
         self.peak_tree_rss_mb = 0.0
         self.peak_tree_sample: dict[str, Any] = {}
         self.warmup_worker_seen = False
@@ -411,8 +476,7 @@ class PeakTreeSampler:
     def _run(self) -> None:
         while not self._stop.wait(self.interval_seconds):
             sample = memory_snapshot("sample")
-            process_rss = float(sample.get("process_rss_mb") or 0.0)
-            tree_rss = float(sample.get("tree_rss_mb") or process_rss)
+            tree_rss = _rss_observation(sample.get("tree_rss_mb"))
             external_pid_text = os.environ.get("DOFUS_ATLAS_WARMUP_PID", "").strip()
             external_pid = int(external_pid_text) if external_pid_text.isdecimal() else 0
             warmup_worker_seen = any(
@@ -424,7 +488,10 @@ class PeakTreeSampler:
                 if warmup_worker_seen:
                     self.warmup_worker_seen = True
                 phase = self._phase
-                self.peak_process_rss_mb = max(self.peak_process_rss_mb, process_rss)
+                process_peak, evidence = _parent_peak_observation(sample, phase)
+                if process_peak > self.peak_process_rss_mb:
+                    self.peak_process_rss_mb = process_peak
+                    self.peak_process_sample = evidence
                 if tree_rss > self.peak_tree_rss_mb:
                     self.peak_tree_rss_mb = tree_rss
                     self.peak_tree_sample = {**sample, "phase": phase}
@@ -602,24 +669,6 @@ def measure(*, navigation_cycles: int = 2, include_heavy_views: bool = False) ->
     startup_stage = _capture(app, stages, "startup_stabilized", 0.25)
     module_baseline = set(sys.modules)
     startup_stage["runtime_diagnostics"] = _parent_runtime_diagnostics(window)
-    if defer_tree_sampler:
-        startup_peak = float(
-            startup_stage.get("process_peak_rss_mb")
-            or startup_stage.get("process_rss_mb")
-            or 0.0
-        )
-        sampler.peak_process_rss_mb = max(
-            sampler.peak_process_rss_mb,
-            startup_peak,
-        )
-        if startup_peak > sampler.peak_tree_rss_mb:
-            sampler.peak_tree_rss_mb = startup_peak
-            sampler.peak_tree_sample = {
-                **startup_stage,
-                "tree_rss_mb": round(startup_peak, 2),
-                "phase": "startup",
-            }
-
     sampler.set_phase("preload")
     preload_deadline = time.perf_counter() + 90.0
     preload_seen: set[str] = set()
@@ -642,22 +691,6 @@ def measure(*, navigation_cycles: int = 2, include_heavy_views: bool = False) ->
                         # part of Atlas' process tree. Once Quest preload is
                         # terminal, Atlas may start its own short-lived workers,
                         # so tree sampling becomes meaningful again.
-                        parent_peak = float(
-                            ready_stage.get("process_peak_rss_mb")
-                            or ready_stage.get("process_rss_mb")
-                            or 0.0
-                        )
-                        sampler.peak_process_rss_mb = max(
-                            sampler.peak_process_rss_mb,
-                            parent_peak,
-                        )
-                        if parent_peak > sampler.peak_tree_rss_mb:
-                            sampler.peak_tree_rss_mb = parent_peak
-                            sampler.peak_tree_sample = {
-                                **ready_stage,
-                                "tree_rss_mb": round(parent_peak, 2),
-                                "phase": "preload_parent",
-                            }
                         sampler.start()
                         defer_tree_sampler = False
         if time.perf_counter() >= preload_deadline:
@@ -831,9 +864,13 @@ def measure(*, navigation_cycles: int = 2, include_heavy_views: bool = False) ->
         "git_head": git_head(),
         "timings": timings,
         "stages": stages,
-        "peak_process_rss_mb": round(sampler.peak_process_rss_mb, 2),
-        "peak_tree_rss_mb": round(sampler.peak_tree_rss_mb, 2),
-        "peak_tree_sample": sampler.peak_tree_sample,
+        **_consolidate_memory_peaks(
+            stages,
+            sampled_process_mb=sampler.peak_process_rss_mb,
+            sampled_process_evidence=sampler.peak_process_sample,
+            sampled_tree_mb=sampler.peak_tree_rss_mb,
+            sampled_tree_evidence=sampler.peak_tree_sample,
+        ),
         "navigation_cycles": navigation_cycles,
         "include_heavy_views": include_heavy_views,
         "round_trip_home_drift_mb": {

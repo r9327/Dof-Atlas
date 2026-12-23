@@ -10,12 +10,11 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 from xml.etree import ElementTree
 
 from app.constants import DATA_DIR, ROOT_DIR
 from app.modules.encyclopedia.tools.enrich_quests import (
-    DPLN_BASE,
     DPLN_SITEMAP_URL,
     MetaParser,
     TokenParser,

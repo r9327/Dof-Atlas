@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import unittest
 
+from app.core.entity_link_categories import (
+    ENTITY_LINK_CATEGORIES, GUIDE_SOURCE_HIGHLIGHT_CATEGORIES,
+)
 from app.ui.entity_link_roles import (
+    GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES,
     ENTITY_LINK_COLOR_ROLES,
     GUIDE_ENTITY_LINK_ROLES,
     entity_link_colors,
@@ -19,6 +23,12 @@ class EntityLinkRolesTests(unittest.TestCase):
             role: f"#{index + 1:06x}"
             for index, role in enumerate(dict.fromkeys(ENTITY_LINK_COLOR_ROLES.values()))
         }
+
+    def test_ui_roles_cover_exactly_the_core_category_vocabulary(self) -> None:
+        # Services validate against the core vocabulary; the UI must color
+        # every category it names, in the same order, and nothing else.
+        self.assertEqual(tuple(ENTITY_LINK_COLOR_ROLES), ENTITY_LINK_CATEGORIES)
+        self.assertEqual(tuple(GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES), GUIDE_SOURCE_HIGHLIGHT_CATEGORIES)
 
     def test_one_shared_category_index_no_guide_copy(self) -> None:
         self.assertIs(GUIDE_ENTITY_LINK_ROLES, ENTITY_LINK_COLOR_ROLES)
