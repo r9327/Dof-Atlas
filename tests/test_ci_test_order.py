@@ -13,6 +13,7 @@ from tools.atlas_doctor_lib import ci_test_order as order
 from tools.atlas_full_suite_proof import ProofResult, ids
 
 ROOT = Path(__file__).resolve().parents[1]
+B, H = "a" * 40, "b" * 40  # Synthetic commits.
 
 
 class AtRiskTests(unittest.TestCase):
@@ -106,7 +107,6 @@ class RunOrderedTests(unittest.TestCase):
 
 class CertificateTests(unittest.TestCase):
     def test_a_stopped_certificate_is_blocked_even_if_every_executed_test_is_tolerated(self) -> None:
-        from tests.test_ci_domain_certification import B, H  # Same synthetic identities.
         import sys
         import types
         from tools import ci_domain_certification as domain
