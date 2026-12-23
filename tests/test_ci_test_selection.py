@@ -15,7 +15,7 @@ from tools.atlas_doctor_lib import ci_orchestrator
 
 from tools.atlas_doctor_lib.ci_proof_reuse import environment
 from tools.atlas_doctor_lib.ci_test_selection import (
-    JOB_ENTRYPOINTS, registry_additions, registry_candidates, select_test_modules, unreached_jobs,
+    CONTRACTS, JOB_ENTRYPOINTS, registry_additions, registry_candidates, select_test_modules, unreached_jobs,
 )
 from tools.atlas_doctor_lib.ci_orchestrator import select_workflows
 from tools.test_audit import registry
@@ -148,7 +148,10 @@ class JobSelectionTests(unittest.TestCase):
         # The stdlib planning job of Doctor UI tests the planner, not the product.
         planner = {"tests/test_doctor_ui.py", "tests/test_doctor_ui_ci.py"}
         for job, declared in JOB_ENTRYPOINTS.items():
-            text = (ROOT / f".github/workflows/{job}.yml").read_text(encoding="utf-8")
+            shared = job in CONTRACTS
+            text = (ROOT / f".github/workflows/{'contracts' if shared else job}.yml").read_text(encoding="utf-8")
+            if shared:  # Only this contract's own job.
+                text = re.split(r"(?m)^  [\w-]+:\n", text.split(f"    name: {CONTRACTS[job]}\n", 1)[1])[0]
             found = {f"tests/{name}.py" for name in re.findall(r"\btest_\w+", text)
                      if (ROOT / f"tests/{name}.py").is_file()}
             found |= {name.replace(".", "/") + ".py" for name in
@@ -191,7 +194,7 @@ class JobSelectionTests(unittest.TestCase):
     def test_a_change_of_the_job_itself_always_runs_it(self):
         craft = "app/pages/craft_page.py"
         self.assertTrue(self.plan([craft], ui=["validator-smoke"])["doctor-ui"]["selected"])
-        workflow = ".github/workflows/encyclopedia-provider-import.yml"
+        workflow = ".github/workflows/contracts.yml"
         paths = ["app/quest_catalog.py", workflow]
         self.assertTrue(self.plan(paths)["encyclopedia-provider-import"]["selected"])
 

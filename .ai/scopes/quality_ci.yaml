@@ -97,6 +97,7 @@ working_set:
   - tests/test_ci_added_code.py
   - tools/ci_workflows.py
   - tests/test_ci_workflows.py
+  - tests/test_ci_contracts.py
   - docs/performance/ci-workflows.md
   - docs/performance/ci-failure-report.md
   - tests/test_ci_pr_proof.py

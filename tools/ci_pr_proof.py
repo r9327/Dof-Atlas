@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from tools.atlas_doctor_lib.ci_test_selection import CONTRACTS
 from tools.atlas_doctor_lib.impact_tests import ENGINE_FILES
 
 WORKFLOW = ".github/workflows/phase-certification.yml"
@@ -81,8 +82,10 @@ def _green_jobs(body: dict[str, Any], head: str) -> list[str]:
                        for step in certificates[0].get("steps") or [])):
         raise Refused("NO_GREEN_CERTIFICATE")
     outcomes: dict[str, set[str]] = {}
+    contracts = {check: name for name, check in CONTRACTS.items()}
     for job in jobs:
-        caller, called, _name = str(job.get("name")).partition(" / ")
+        caller, called, name = str(job.get("name")).partition(" / ")
+        caller = contracts.get(name, "") if caller == "contracts" else caller
         if called:
             outcomes.setdefault(caller.replace("_", "-"), set()).add(job.get("conclusion"))
     return sorted(name for name, seen in outcomes.items()

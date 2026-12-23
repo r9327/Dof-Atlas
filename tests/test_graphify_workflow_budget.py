@@ -109,10 +109,10 @@ class GraphifyWorkflowBudgetTests(unittest.TestCase):
                           high["workflows"][name]["reasons"][0])
 
     def test_focused_ci_still_runs_on_every_dev_push(self):
-        code = (ROOT / ".github/workflows/graphify-targeted-ci.yml").read_text(encoding="utf-8")
+        code = (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_call:", code)
         central = (ROOT / ".github/workflows/phase-certification.yml").read_text(encoding="utf-8")
-        self.assertIn("uses: ./.github/workflows/graphify-targeted-ci.yml", central)
+        self.assertIn("uses: ./.github/workflows/contracts.yml", central)
         self.assertIn("test_atlas_doctor_dev_events.py", code)
         self.assertIn("test_atlas_doctor_live_graph.py", code)
 

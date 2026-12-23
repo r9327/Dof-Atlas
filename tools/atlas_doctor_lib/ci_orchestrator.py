@@ -21,7 +21,7 @@ from tools.phase_adaptive_gate import critical_changed
 from tools.atlas_doctor_lib.doctor_ui_ci import classify_ui
 from tools.atlas_doctor_lib.ci_tooling_scope import eligible as tooling_eligible, QT_DETECTOR_PATHS
 from tools.atlas_doctor_lib.high_smart_scope import eligible as high_smart_eligible
-from tools.atlas_doctor_lib.ci_test_selection import JOB_ENTRYPOINTS, unreached_jobs
+from tools.atlas_doctor_lib.ci_test_selection import CONTRACTS, JOB_ENTRYPOINTS, unreached_jobs
 from tools.atlas_doctor_lib.ci_proof_reuse import load_proof, reusable_jobs
 from tools.atlas_doctor_lib.impact_tests import tests_views
 
@@ -98,6 +98,7 @@ def heavy_ci_impact(paths: list[str], *, event: str, deleted=(),
 def _job_itself_changed(name: str, paths: list[str], ui_plan: dict) -> bool:
     """The job must run to prove its own change, whatever the product impact."""
     return (f'.github/workflows/{name}.yml' in paths
+            or ('.github/workflows/contracts.yml' in paths and name in CONTRACTS)
             or (name == 'doctor-ui' and 'validator-smoke' in ui_plan.get('selected_scenarios', ())))
 
 
@@ -370,7 +371,12 @@ def command_ci(root: Path, args) -> dict:
     report = plan_ci(root, base_ref=args.base_ref, candidate_sha=args.expected_sha,
                      event=args.event, output=args.output, proof=proof)
     report['required_jobs'] = ['certify'] if report['phase'] else ['focused-validation']
-    report['required_jobs'] += [name.replace('-', '_') for name, row in report['workflows'].items() if row['selected']]
+    chosen = [name for name, row in report['workflows'].items() if row['selected']]
+    # One call runs every selected contract; its own verdict requires each of them.
+    report['contracts'] = [name for name in chosen if name in CONTRACTS]
+    report['required_jobs'] += [name.replace('-', '_') for name in chosen if name not in CONTRACTS]
+    if report['contracts']:
+        report['required_jobs'].append('contracts')
     if args.event == 'pull_request':
         report['required_jobs'].append('pr-fast-validation')
         if report['benchmark_first']:
@@ -379,7 +385,8 @@ def command_ci(root: Path, args) -> dict:
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     if args.github_output:
         with args.github_output.open('a', encoding='utf-8') as stream:
-            stream.write('required_jobs=' + json.dumps(report['required_jobs']) + '\n')
+            for key in ('required_jobs', 'contracts'):
+                stream.write(key + '=' + json.dumps(report[key]) + '\n')
             for key, selected in report['outputs'].items():
                 stream.write(f'{key}={str(selected).lower()}\n')
     if not args.json:

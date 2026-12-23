@@ -801,7 +801,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(owners_for(path), frozenset({"ci"}))
         plan = self.route(list(new_paths) + [
-            ".github/workflows/ai-context-ci.yml", ".ai/context_index.json",
+            ".github/workflows/contracts.yml", ".ai/context_index.json",
         ])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")
         self.assertEqual(plan["unknown_paths"], [])
