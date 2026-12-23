@@ -339,6 +339,18 @@ The authoritative Phase verdict still comes only from Atlas Integrity FULL,
 the critical Guide/data evidence and the phase verdict engine.
 
 
+## Un contrôle sauté n'est pas un contrôle vert (#629)
+
+GitHub compte un job sauté comme réussi. Sur un brouillon, `Public PR / Safe
+Validation`, `Certification Policy / Merge Gate`, `Doctor / CI Verdict` et `Atlas
+Delivery Guard / Delivery Contract` ne tournent pas : GitHub les affiche alors
+sous l'expression brute de leur nom, donc le contrôle exigé reste absent et GitHub attend. Sur une
+PR Ready, les quatre noms sont inchangés et les jobs s'exécutent toujours. Si le
+plan Doctor échoue, est annulé ou sauté, le Merge Gate tourne et échoue.
+
+Sur une PR Ready, `Static Debt` est lancé par `Phase Certification` et `Safe
+Validation` exige sa réussite. Sur un brouillon, il tourne seul, comme avant.
+
 ## Certification Policy / Merge Gate (AT-026)
 
 The pull-request workflow exposes exactly one additional job/check context:

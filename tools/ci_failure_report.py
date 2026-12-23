@@ -74,8 +74,8 @@ def workflow_jobs(text: str) -> dict[str, dict[str, Any]]:
 
 
 def _job_id(name: str, jobs: dict[str, dict[str, Any]]) -> str | None:
-    for key, row in jobs.items():
-        if name in (key, row["name"]):
+    for key, row in jobs.items():  # A name may be chosen: ${{ draft && 'a' || 'b' }}.
+        if name in (key, row["name"], *re.findall(r"(?:&&|\|\|) '([^']+)'", row["name"])):
             return key
     for key, row in jobs.items():  # Called workflow: "caller / job".
         if name.startswith((key + " / ", row["name"] + " / ")):

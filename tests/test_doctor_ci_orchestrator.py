@@ -742,7 +742,8 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
             self.assertNotIn('  pull_request:', trigger, name)
             self.assertNotIn('  push:', trigger, name)
         central = (ROOT / '.github/workflows/phase-certification.yml').read_text(encoding='utf-8')
-        self.assertIn('name: Public PR / Safe Validation', central)
+        # The exact name on every Ready PR; evaluated in test_public_pr_ci_guardrails.
+        self.assertIn("|| 'Public PR / Safe Validation' }}", central)
         self.assertNotIn('      - edited\n', central)
         self.assertNotIn('      - converted_to_draft\n', central)
         self.assertIn('name: Require successful Doctor plan', central)
@@ -765,6 +766,7 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertIn('certify', required_public)
         for name in registry:
             self.assertIn(name.replace('-', '_'), required_public)
+        self.assertIn('static_debt', required_public)
 
 
 if __name__ == '__main__':

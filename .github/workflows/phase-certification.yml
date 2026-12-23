@@ -1179,9 +1179,10 @@ jobs:
     # Hard fail-closed host verification of the exact PR domain certificate.
     # Branch-protection/ruleset updates remain a separate admin operation;
     # this local status must NOT succeed when evidence is missing.
-    name: Certification Policy / Merge Gate
+    # GitHub counts a skipped job as green: a Draft never shows the required name.
+    name: ${{ github.event.pull_request.draft && 'Draft / no Merge Gate' || 'Certification Policy / Merge Gate' }}
     needs: [doctor-plan, safe-validation, certify]
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.doctor-plan.result == 'success'
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1189,6 +1190,12 @@ jobs:
       actions: read
       pull-requests: read
     steps:
+      - name: Require successful Doctor plan
+        shell: bash
+        env:
+          DOCTOR_PLAN_RESULT: ${{ needs.doctor-plan.result }}
+        run: test "$DOCTOR_PLAN_RESULT" = success
+
       - name: Checkout exact certification policy candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1289,11 +1296,19 @@ jobs:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.signature_report == 'true'
     uses: ./.github/workflows/signature-report.yml
+  static_debt:
+    # Every Ready PR; Safe Validation requires its success.
+    needs: doctor-plan
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    uses: ./.github/workflows/static-debt.yml
+    with:
+      required: true
 
   safe-validation:
-    name: Public PR / Safe Validation
+    # GitHub counts a skipped job as green: a Draft never shows the required name.
+    name: ${{ github.event.pull_request.draft && 'Draft / no Safe Validation' || 'Public PR / Safe Validation' }}
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false
-    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
+    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report, static_debt]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -1313,10 +1328,12 @@ jobs:
           for name in required:
               if jobs.get(name, {}).get('result') != 'success':
                   raise SystemExit('Required CI did not succeed: ' + name)
+          if jobs.get('static_debt', {}).get('result') != 'success':
+              raise SystemExit('Static debt did not succeed')
           print('Doctor selected CI: PASS. FULL/phase certification requires its own exact-SHA evidence.')
 
   doctor-verdict:
-    name: Doctor / CI Verdict
+    name: ${{ github.event.pull_request.draft && 'Draft / no CI Verdict' || 'Doctor / CI Verdict' }}
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, safe-validation, certification-policy, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
     runs-on: ubuntu-latest

@@ -17,17 +17,25 @@ on:
       - "pyproject.toml"
       - "requirements-static.txt"
       - ".github/workflows/static-debt.yml"
+  workflow_call:
+    inputs:
+      required:
+        description: Called by Phase Certification for a Ready PR
+        required: true
+        type: boolean
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dof-atlas-static-debt-${{ github.event.pull_request.number || github.ref }}
+  group: dof-atlas-static-debt-${{ github.event.pull_request.number || github.ref }}-${{ inputs.required && 'required' || 'draft' }}
   cancel-in-progress: true
 
 jobs:
   ratchet:
+    # On a Ready PR, Phase Certification calls this file: no second run here.
+    if: inputs.required || github.event_name == 'workflow_dispatch' || github.event.pull_request.draft
     name: Static Debt / Ruff, Vulture, Pyright, Atlas rules ratchet
     runs-on: ubuntu-latest
     timeout-minutes: 20
