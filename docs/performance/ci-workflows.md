@@ -22,7 +22,6 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 | `doctor-ui.yml` | appelé | Scénarios Qt choisis par impact | appelé | Garder |
 | `app-ci.yml` | appelé, après `main` | Suite complète et cycle de vie après fusion | 53 après fusion | Garder |
 | `graphify-map.yml` | appelé | Graphe exact du dépôt | appelé | Garder, sortir 168 lignes de Python |
-| `doctor-full-scope-graphify.yml` | PR (Doctor) | Relance `graphify-map.yml` sans rien ajouter | 34 × 3,1 min | Fusionner dans `graphify-map.yml` |
 
 ## Distribution
 
@@ -70,6 +69,11 @@ ne le sont par aucun autre workflow.
 
 ## Workflows supprimés
 
+`doctor-full-scope-graphify` relançait `graphify-map.yml` sur des chemins que Doctor
+envoie déjà à ce même contrôle : le graphe était construit deux fois sur une PR Ready.
+Son seul chemin en plus, `tests/test_atlas_doctor_full_scope.py`, est dans
+`ci_routes.json`.
+
 Sept preuves Qt, regroupées dans `focused-qt.yml` : `guides-363-phase0`,
 `guides-focused-proof`, `ganymede-real-shell-screenshot`, `organizer-focused-qt`,
 `organizer-mirror-windows-stress`, `craft-focused-qt` et
@@ -100,6 +104,6 @@ Atlas-Holding ne sont plus joués ; seuls restent les tests des paquets de donn�
 ## Cible validée le 22/12/2026
 
 De 41 à 15 workflows : les onze gardés ci-dessus, `contracts` et `focused-qt` (faits), puis
-`benchmarks` et `on-demand`. Il en reste 23. Les noms des contrôles obligatoires
+`benchmarks` et `on-demand`. Il en reste 22. Les noms des contrôles obligatoires
 sur `main` (`Public PR / Safe Validation` et `Certification Policy / Merge Gate`)
 ne changent pas.
