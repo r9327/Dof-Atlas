@@ -1519,6 +1519,8 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 return 'TESTS = ("doctor_ci_orchestrator",)'
             if args == ("ls-tree", "--name-only", B, "--", stability.QUARANTINE):
                 return ""
+            if "-U0" in args and args[-3:] == (f"{B}...{H}", "--", "*.py"):
+                return ""  # Report of untested added code: never a trust input.
             raise AssertionError("Unanticipated Git trust input: " + str(args))
         plan = self.route(["app/pages/craft_page.py"])
         name = "tests.test_domain_mock_case.Fixture.test_domain"

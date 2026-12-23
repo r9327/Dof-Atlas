@@ -339,11 +339,12 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "c07fd0f0e4638708a335b42cba2df221973ff778",
+        "4ce7e68b8ad867df896a7d16b6f65cafcedb85c6",
         {
             "## Principe": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
             "## Tests à risque en premier (#590, 10/n)": "BEFORE_READY",
+            "## Code ajouté sans test (#590, 15/n)": "BEFORE_READY",
             "## Images LFS en cache pour la validation complète (#590, 11/n)": "BEFORE_READY",
             "## Commentaire d'échec sur une PR rouge (#628)": "BEFORE_READY",
             "## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)": "BEFORE_READY",

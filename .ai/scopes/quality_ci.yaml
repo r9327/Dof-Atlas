@@ -93,6 +93,8 @@ working_set:
   - tools/atlas_doctor_lib/local_ci.py
   - tools/atlas_doctor_lib/ci_baseline.py
   - tests/test_agent_check_local_ci.py
+  - tools/atlas_doctor_lib/ci_added_code.py
+  - tests/test_ci_added_code.py
   - tools/ci_workflows.py
   - tests/test_ci_workflows.py
   - docs/performance/ci-workflows.md

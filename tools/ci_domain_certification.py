@@ -16,6 +16,7 @@ import tarfile
 import tempfile
 from typing import Any, Iterable, Mapping
 
+from tools.atlas_doctor_lib import ci_added_code
 from tools.atlas_doctor_lib.ci_baseline import baseline_obligations
 from tools.atlas_doctor_lib.ci_proof_reuse import environment, load_proof, reusable_modules
 from tools.atlas_doctor_lib.ci_test_order import at_risk, run_ordered
@@ -1211,6 +1212,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
     listed = _git("ls-tree", "--name-only", base_sha, "--", stability.QUARANTINE).strip()
     known = stability.load(root, base=_git("show", f"{base_sha}:{stability.QUARANTINE}") if listed else None,
                            critical=_critical_inventory_test_ids(root))
+    added, probe = ci_added_code.prepare(_git, root, base_sha, head)
     loader = unittest.TestLoader()
     suites = {name: loader.loadTestsFromName(name) for name in mandatory}
     if loader.errors:
@@ -1220,7 +1222,8 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
         raise ValueError("Empty or duplicated exact test identities")
     first = at_risk(root, mandatory, plan["changed_paths"])
     started = time.perf_counter()
-    result, stopped = run_ordered(suites, first, known, ProofResult)
+    with probe:
+        result, stopped = run_ordered(suites, first, known, ProofResult)
     seconds = round(time.perf_counter() - started, 3)
     # A rerun only diagnoses. Any failure outside the quarantine still blocks.
     unstable = stability.review(stability.unsuccessful(result), known)
@@ -1245,6 +1248,7 @@ def execute_domain_tests(plan: dict[str, Any], *, root: Path, base_sha: str,
         "test_registry": extra, "skipped_registry_tests": sorted(skipped),
         # Green on an earlier commit of this PR; not executed on this SHA.
         "reused_modules": reuse["modules"], "reuse_reason": reuse["reason"],
+        "added_code": ci_added_code.review(root, added, probe, complete=complete, reused=len(reuse["modules"])),
         "environment": environment(),
         "expected_test_ids": sorted(expected), "successful_test_ids": sorted(passed),
         "unstable_tests": unstable["tests"], "quarantined_tests": known,
@@ -1288,6 +1292,7 @@ def main() -> int:
                          encoding="utf-8")
         from tools.test_audit.stability import announce
         announce({"tests": evidence["unstable_tests"]}, evidence["quarantined_tests"])
+        ci_added_code.announce(evidence["added_code"])
         if evidence["status"] != "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED":
             print("Modular tests BLOCKED; see", proof)
             return 1
