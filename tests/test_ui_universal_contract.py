@@ -206,7 +206,7 @@ class UiUniversalContractTests(unittest.TestCase):
 
     def test_fallback_item_icon_has_one_painter_owner(self):
         from app.ui.guide_glyphs import atlas_icon
-        from app.modules.encyclopedia.views.guides_view import atlas_icon as guide_icon
+        from app.modules.encyclopedia.views.guide_detail_widgets import atlas_icon as guide_icon
         from app.modules.encyclopedia.widgets.quest_item_row import _fallback_item_icon
         self.assertIs(guide_icon, atlas_icon)
         self.assertIs(_fallback_item_icon.__globals__["atlas_icon"], atlas_icon)
@@ -269,6 +269,7 @@ class UiUniversalContractTests(unittest.TestCase):
             "app/modules/encyclopedia/views/achievements_view.py",
             "app/modules/encyclopedia/views/guide_catalog_view.py",
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
             "app/ui/map_canvas_widget.py", "app/ui/world_scan_panel.py",
         )
         for path in paths:
@@ -493,7 +494,7 @@ class UiUniversalContractTests(unittest.TestCase):
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
 
         source = (
-            REPO_ROOT / "app/modules/encyclopedia/views/guides_view.py"
+            REPO_ROOT / "app/modules/encyclopedia/views/guide_detail_rows.py"
         ).read_text(encoding="utf-8")
         self.assertEqual(UNITY_CONTROL_SIZES_PX["guide_tree_state_width"], 18)
         from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX

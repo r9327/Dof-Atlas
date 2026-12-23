@@ -401,7 +401,19 @@ def test_guide_catalog_defers_detail_and_manual_engines() -> None:
         ROOT / "app" / "modules" / "encyclopedia" / "views" / "achievements_view.py"
     ).read_text(encoding="utf-8")
 
-    guide_runtime_imports = guide_source.split("if TYPE_CHECKING:", 1)[0]
+    # V4-26: the page is split; its section and widget modules stay cold too.
+    guide_views = ROOT / "app" / "modules" / "encyclopedia" / "views"
+    guide_parts = sorted(guide_views.glob("guides_*_section.py")) + [
+        guide_views / f"{name}.py"
+        for name in (
+            "guide_detail_rows", "guide_detail_widgets", "guide_image_widgets", "guide_titles",
+        )
+    ]
+    assert len(guide_parts) == 8
+    guide_runtime_imports = "".join(
+        part.split("if TYPE_CHECKING:", 1)[0]
+        for part in (guide_source, *(path.read_text(encoding="utf-8") for path in guide_parts))
+    )
     manual_runtime_imports = manual_source.split("if TYPE_CHECKING:", 1)[0]
     assert "guide_quest_view_model import" not in guide_runtime_imports
     assert "guide_ultime_manual_view import" not in guide_runtime_imports
@@ -550,18 +562,19 @@ def test_shared_manual_card_does_not_materialize_lines_before_sections() -> None
 
 
 def test_guide_navigation_materializes_only_one_chapter_at_a_time() -> None:
+    steps = GUIDES_VIEW.with_name("guides_steps_section.py").read_text(encoding="utf-8")
     source = GUIDES_VIEW.read_text(encoding="utf-8")
-    initializer = source[
-        source.index("def _ensure_chapters_initialized"):
-        source.index("@staticmethod", source.index("def _ensure_chapters_initialized"))
+    initializer = steps[
+        steps.index("def _ensure_chapters_initialized"):
+        steps.index("@staticmethod", steps.index("def _ensure_chapters_initialized"))
     ]
     assert "self.expanded_chapters[guide.id] = {selected[1].id}" in initializer
     assert "for chapter in part.chapters" in initializer
     assert "self.expanded_chapters[guide.id] = (" in initializer
 
-    toggle = source[
-        source.index("def toggle_chapter"):
-        source.index("def step_for_quest", source.index("def toggle_chapter"))
+    toggle = steps[
+        steps.index("def toggle_chapter"):
+        steps.index("def step_for_quest", steps.index("def toggle_chapter"))
     ]
     assert "opened.add(" not in toggle
     assert "self.expanded_chapters[guide.id] = {str(chapter_id)}" in toggle
@@ -1105,7 +1118,7 @@ def test_atlas_manual_guide_disables_bundle_copy_and_wrapper_duplicate_snapshots
     guides_source = (ROOT / "app/modules/encyclopedia/views/guides_view.py").read_text(encoding="utf-8")
     runtime_open = guides_source[
         guides_source.index("def ensure_guide_ultime_view"):
-        guides_source.index("def _refresh_guide_ultime_home_labels")
+        guides_source.index("def select_guide(")
     ]
     assert "compact = self._compact_guide_ultime_runtime" in runtime_open
     assert "cache_manual_bundle=not compact" in runtime_open
@@ -1246,13 +1259,14 @@ def test_guide_home_uses_virtualized_delegate_instead_of_widget_forest() -> None
     source = (
         ROOT / "app" / "modules" / "encyclopedia" / "views" / "guides_view.py"
     ).read_text(encoding="utf-8")
-    home = source[
-        source.index("def build_home_page"):
-        source.index("def build_detail_page")
+    home_source = GUIDES_VIEW.with_name("guides_home_section.py").read_text(encoding="utf-8")
+    home = home_source[
+        home_source.index("def build_home_page"):
+        home_source.index("def _on_home_guide_clicked")
     ]
-    refresh = source[
-        source.index("def _refresh_home_uncached"):
-        source.index("def _initial_home_progress_uncached")
+    refresh = home_source[
+        home_source.index("def _refresh_home_uncached"):
+        home_source.index("def _initial_home_progress_uncached")
     ]
     assert "QListView()" in home
     assert "GuideCardDelegate" in home
@@ -1303,7 +1317,7 @@ def test_guide_home_defers_quest_runtime_until_needed() -> None:
 
     detail_page = source[
         source.index("def _ensure_detail_page"):
-        source.index("def build_home_page")
+        source.index("def build_detail_page")
     ]
     assert "self._ensure_detail_runtime()" in detail_page
 

@@ -591,7 +591,7 @@ class UnityPaletteTests(unittest.TestCase):
                 "@FONT_BODY", "@FONT_CONTENT_H1",
                 "@FONT_CONTENT_H2", "@FONT_CONTENT_H3",
             ),
-            "app/modules/encyclopedia/views/guides_view.py": (
+            "app/modules/encyclopedia/views/guide_detail_widgets.py": (
                 "@FONT_CONTENT_H3", "color:@TEXT_SOFT", "color:@YELLOW",
             ),
             "app/pages/character_page.py": (

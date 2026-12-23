@@ -143,13 +143,6 @@ class GuideListModel(QAbstractListModel):
             return Qt.ItemIsEnabled
         return super().flags(index)
 
-    def set_guides(self, guides: list[Guide]) -> None:
-        self.beginResetModel()
-        self._icon_cache.clear()
-        self.guides = list(guides)
-        self.entries = self._grouped_entries(self.guides)
-        self.endResetModel()
-
     def set_home_column(self, guides: list[Guide], column: str) -> None:
         """Partition Home without materializing a QWidget for every guide."""
         if column == "left":

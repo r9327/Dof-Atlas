@@ -32,6 +32,15 @@ working_set:
   - tests/test_guide_participant_service.py
   - app/services/guide_participant_service.py
   - app/modules/encyclopedia/views/guides_view.py
+  - app/modules/encyclopedia/views/guide_detail_rows.py
+  - app/modules/encyclopedia/views/guide_detail_widgets.py
+  - app/modules/encyclopedia/views/guide_image_widgets.py
+  - app/modules/encyclopedia/views/guide_quest_vm_access.py
+  - app/modules/encyclopedia/views/guide_titles.py
+  - app/modules/encyclopedia/views/guides_home_section.py
+  - app/modules/encyclopedia/views/guides_info_section.py
+  - app/modules/encyclopedia/views/guides_progress_section.py
+  - app/modules/encyclopedia/views/guides_steps_section.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
   - app/modules/encyclopedia/views/guide_ultime_generated_view.py
   - app/modules/encyclopedia/services/image_service.py

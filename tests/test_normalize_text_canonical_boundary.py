@@ -31,6 +31,10 @@ class NormalizeTextCanonicalBoundaryTests(unittest.TestCase):
     def test_encyclopedia_normalization_only_consumers_import_core_directly(self) -> None:
         view_paths = (
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guides_info_section.py",
+            "app/modules/encyclopedia/views/guides_steps_section.py",
+            "app/modules/encyclopedia/views/guide_detail_widgets.py",
+            "app/modules/encyclopedia/views/guide_titles.py",
             "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
             "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py",

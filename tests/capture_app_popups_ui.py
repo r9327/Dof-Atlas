@@ -27,7 +27,7 @@ def capture(output: Path) -> dict[str, object]:
         LevelingDialog,
         RouteDialog,
     )
-    from app.modules.encyclopedia.views.guides_view import SolutionImageLabel
+    from app.modules.encyclopedia.views.guide_image_widgets import SolutionImageLabel
     from app.pages.dev_ui_page import DevUiPage
     from app.storage import ZaapWidget
     from app.ui.theme import atlas_stylesheet

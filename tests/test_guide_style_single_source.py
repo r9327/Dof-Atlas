@@ -69,6 +69,15 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
             "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
             "app/modules/encyclopedia/views/achievement_navigation.py",
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guides_home_section.py",
+            "app/modules/encyclopedia/views/guides_info_section.py",
+            "app/modules/encyclopedia/views/guides_progress_section.py",
+            "app/modules/encyclopedia/views/guides_steps_section.py",
+            "app/modules/encyclopedia/views/guide_detail_rows.py",
+            "app/modules/encyclopedia/views/guide_detail_widgets.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
+            "app/modules/encyclopedia/views/guide_titles.py",
+            "app/modules/encyclopedia/views/guide_quest_vm_access.py",
             "app/modules/encyclopedia/views/guide_ultime_generated_view.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
@@ -89,7 +98,7 @@ class GuideStyleSingleSourceTests(unittest.TestCase):
         from app.ui.theme import render_theme_template
         from app.ui.unity_palette import UNITY_TYPOGRAPHY
 
-        guide = Path("app/modules/encyclopedia/views/guides_view.py").read_text(
+        guide = Path("app/modules/encyclopedia/views/guide_detail_widgets.py").read_text(
             encoding="utf-8"
         )
         quest = Path("app/pages/quest_detail_html.py").read_text(

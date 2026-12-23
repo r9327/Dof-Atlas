@@ -14,7 +14,7 @@ class NormalizeCoordinatePairTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         consumers = {
-            "app/modules/encyclopedia/views/guides_view.py":
+            "app/modules/encyclopedia/views/guide_detail_widgets.py":
                 "BRACKETED_POSITION_RE as TRAVEL_COORD_RE",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py":
                 "BRACKETED_POSITION_RE as _COORD_RE",
