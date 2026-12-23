@@ -303,8 +303,9 @@ jobs:
     # FULL. A failed selected benchmark must prevent a wasted 120-minute job,
     # not merely turn Public PR / Safe Validation red after the FULL finishes.
     needs: [doctor-plan, pre-full-gate]
+    # Not always(): GitHub never stops such a job, and a superseded FULL kept main busy.
     if: >-
-      always() &&
+      !cancelled() &&
       needs.doctor-plan.result == 'success' &&
       needs.doctor-plan.outputs.phase == 'true' &&
       (github.event_name != 'pull_request' ||

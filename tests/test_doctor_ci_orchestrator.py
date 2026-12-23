@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from unittest.mock import patch
 from scripts.windows import repackage_data_only
 from tools.atlas_doctor_lib.ci_orchestrator import (
     heavy_ci_impact, json_content_only, plan_ci, select_workflows)
+from tools.atlas_doctor_lib.ci_tooling_scope import TESTS
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPED = {'route': 'SCOPED'}
@@ -191,6 +193,27 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
                 self.assertRegex(block[0], r'group: .*(pull_request\.number|github\.ref)')
                 self.assertIn('cancel-in-progress: true', block[0])
         self.assertGreaterEqual(checked, 15)
+
+    def test_ci_tooling_tests_never_import_the_qt_test_package(self):
+        # `Doctor / Focused CI Evidence` runs them without PySide6; `tests/__init__.py` needs it.
+        for name in TESTS:
+            source = (ROOT / f'tests/test_{name}.py').read_text(encoding='utf-8')
+            found = [alias.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Import)
+                     for alias in node.names]
+            found += [node.module or '' for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)]
+            self.assertFalse({item.partition('.')[0] for item in found} & {'tests', 'PySide6'}, name)
+
+    def test_a_superseded_certification_is_stopped_and_never_counts(self):
+        central = (ROOT / '.github/workflows/phase-certification.yml').read_text(encoding='utf-8')
+        certify = central.split('\n  certify:\n', 1)[1].split('    steps:', 1)[0]
+        condition = ' '.join(certify.split('    if: >-\n', 1)[1].split('    name:', 1)[0].split())
+        # GitHub never stops a running job whose own condition holds after a cancellation.
+        self.assertTrue(condition.startswith('!cancelled() && '), condition)
+        self.assertNotIn('always()', condition)
+        for name in ('doctor-verdict', 'safe-validation', 'certification-policy'):
+            job = central.split(f'\n  {name}:\n', 1)[1].split('    steps:', 1)[0]
+            self.assertIn('    if: always() && ', job, name)
+            self.assertIn('certify', job.split('needs: [', 1)[1].split(']', 1)[0], name)
 
     def test_campaign_deduplicates_canonical_specialists(self):
         paths = [

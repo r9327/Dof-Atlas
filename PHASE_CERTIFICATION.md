@@ -97,6 +97,10 @@ fusion automatique et ne certifient pas une phase.
   seul l'ordre de la PR change. Un module connu pour dépendre de l'ordre garde sa
   place et porte le numéro de son issue (`ORDER_SENSITIVE`).
 
+Un nouveau commit ou une nouvelle fusion arrête vraiment la certification dépassée :
+le job n'utilise pas `always()`, que GitHub n'interrompt jamais. Un certificat annulé
+n'est pas une preuve : les verdicts tournent toujours et restent rouges.
+
 ## Images LFS en cache pour la validation complète (#590, 11/n)
 
 La validation complète a besoin des 73 041 images LFS de `data/` (2,4 Go), qui
