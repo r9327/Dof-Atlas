@@ -339,7 +339,7 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "9c565b2f4482de1c56c0e26341d9582828049402",
+        "63c09943cbb610ad8627a30a312cfec0ea5b2a34",
         {
             "## Principe": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
