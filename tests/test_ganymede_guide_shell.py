@@ -429,7 +429,7 @@ class GanymedeGuideShellTests(unittest.TestCase):
         source = shell.service.cards[0]["manual_runtime_metadata"]["source_step"]
         self.assertEqual(source["actions"][0]["rich_blocks"][1]["runs"][0]["href"],
                          "https://example.org/quest/827")
-        with patch("app.modules.encyclopedia.views.shared_manual_guide_view.QDesktopServices") as desktop:
+        with patch("app.modules.encyclopedia.views.shared_manual_card_text.QDesktopServices") as desktop:
             quest_label.linkActivated.emit("https://example.org/quest/827")
             desktop.openUrl.assert_not_called()
         self.assertIsNotNone(shell.findChild(QLabel, "GuideManualSourceChecklistText"))

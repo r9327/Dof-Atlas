@@ -92,7 +92,7 @@ class GuideParticipantServiceTests(unittest.TestCase):
 
     def test_available_participants_reuse_shared_roster_without_retaining_revoked_ids(self):
         from unittest.mock import patch
-        from app.pages import quest_character_cache as cache
+        from app.services import quest_character_cache as cache
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             bindings = root / "bindings.json"

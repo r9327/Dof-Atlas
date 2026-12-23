@@ -111,7 +111,7 @@ class DoctorEvidenceContractsTests(unittest.TestCase):
             )
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
-            with patch("tools.agent.reverse_impact_payload", return_value={
+            with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []
             }):
                 result = inspect_consumer_sites(root, "app/widgets/widget.py")
@@ -126,7 +126,7 @@ class DoctorEvidenceContractsTests(unittest.TestCase):
                 "__all__ = ['Widget']\n"
                 "def __getattr__(name): return None\n", encoding="utf-8"
             )
-            with patch("tools.agent.reverse_impact_payload", return_value={
+            with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []
             }):
                 stub = inspect_consumer_sites(root, "app/widgets/widget.py")
@@ -137,7 +137,7 @@ class DoctorEvidenceContractsTests(unittest.TestCase):
                 "_LAZY_EXPORT_MODULES = {'Widget': 'widget'}\n"
                 "__all__ = ['Widget']\n", encoding="utf-8"
             )
-            with patch("tools.agent.reverse_impact_payload", return_value={
+            with patch("tools.atlas_doctor_lib.impact_engine.graph_view", return_value={
                 "status": "PASS", "confirmed_relationships": []
             }):
                 missing = inspect_consumer_sites(root, "app/widgets/widget.py")

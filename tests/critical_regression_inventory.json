@@ -214,14 +214,6 @@
       }
     },
     {
-      "id": "GUIDE_CI_WORKFLOW",
-      "category": "ci",
-      "owner": {
-        "kind": "workflow",
-        "path": ".github/workflows/guide-ultime-v5-ui.yml"
-      }
-    },
-    {
       "id": "GUIDE_CANONICAL_RUNNER",
       "category": "ci",
       "owner": {
@@ -324,14 +316,6 @@
         "kind": "python_test",
         "path": "tests/test_critical_coverage.py",
         "symbol": "CriticalCoverageTests.test_thresholds_are_nonzero_and_owned_by_real_modules_and_tests"
-      }
-    },
-    {
-      "id": "DEEP_VALIDATION_WORKFLOW",
-      "category": "ci",
-      "owner": {
-        "kind": "workflow",
-        "path": ".github/workflows/deep-validation.yml"
       }
     }
   ]

@@ -27,7 +27,7 @@ from app.modules.encyclopedia.providers import (
 from app.modules.encyclopedia.services import AchievementProgressService, GuideProgressService, QuestGraphService
 from app.modules.encyclopedia.tools import list_dofus_items
 from app.modules.encyclopedia.views import EncyclopediaPage
-from app.modules.encyclopedia.views.guides_view import QuestLine
+from app.modules.encyclopedia.views.guide_detail_rows import QuestLine
 from app.modules.encyclopedia.widgets import GUIDE_GROUP_ROLE
 from app.quest_catalog import QuestCatalog, QuestRecord, QuestStep, load_quest_progress, set_quest_done
 from app.storage import AtlasButton

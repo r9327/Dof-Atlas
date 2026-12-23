@@ -142,10 +142,8 @@ def _reference_paths(tracked: Iterable[str]) -> list[str]:
     return rows
 
 
-def _python_shape(source: str) -> dict[str, Any]:
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+def _python_shape(tree: ast.Module | None, nodes: Iterable[ast.AST]) -> dict[str, Any]:
+    if tree is None:
         return {"parse_error": True, "has_main": False, "imports_tools": False}
     has_main = any(
         isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "main"
@@ -153,7 +151,7 @@ def _python_shape(source: str) -> dict[str, Any]:
     )
     has_main_guard = False
     imports_tools = False
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.If):
             try:
                 test = ast.unparse(node.test)
@@ -223,14 +221,10 @@ def _tool_module_path(module: str) -> str | None:
     return module.replace(".", "/") + ".py"
 
 
-def _python_tool_import_paths(source: str) -> set[str]:
+def _python_tool_import_paths(nodes: Iterable[ast.AST]) -> set[str]:
     """Return explicit tools/*.py imports without executing repository code."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return set()
     result: set[str] = set()
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 relative = _tool_module_path(alias.name)
@@ -281,15 +275,12 @@ def _command_tool_paths(tokens: Iterable[str]) -> set[str]:
     return result
 
 
-def _python_tool_invocation_paths(source: str) -> set[str]:
+def _python_tool_invocation_paths(nodes: Iterable[ast.AST]) -> set[str]:
     """Return tools explicitly executed through Python process APIs."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return set()
     result: set[str] = set()
     command_variables: dict[str, set[str]] = {}
-    for node in ast.walk(tree):
+    call_arguments: list[ast.AST] = []
+    for node in nodes:
         if isinstance(node, ast.Assign) and isinstance(node.value, (ast.List, ast.Tuple)):
             paths = _command_tool_paths(_literal_command_tokens(node.value))
             for target in node.targets:
@@ -297,32 +288,29 @@ def _python_tool_invocation_paths(source: str) -> set[str]:
                     command_variables[target.id] = paths
         elif isinstance(node, ast.Return) and isinstance(node.value, (ast.List, ast.Tuple)):
             result.update(_command_tool_paths(_literal_command_tokens(node.value)))
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        try:
-            function_name = ast.unparse(node.func).casefold()
-        except Exception:
-            function_name = ""
-        if function_name not in _PYTHON_EXECUTION_CALLS or not node.args:
-            continue
-        argument = node.args[0]
+        elif isinstance(node, ast.Call) and node.args:
+            function = node.func
+            if (
+                isinstance(function, ast.Attribute)
+                and isinstance(function.value, ast.Name)
+                and f"{function.value.id}.{function.attr}".casefold() in _PYTHON_EXECUTION_CALLS
+            ):
+                call_arguments.append(node.args[0])
+
+    # Resolve calls only after seeing every assignment, as in the two-pass scan.
+    for argument in call_arguments:
         result.update(_command_tool_paths(_literal_command_tokens(argument)))
         if isinstance(argument, ast.Name):
             result.update(command_variables.get(argument.id, set()))
     return result
 
 
-def _python_tool_contract_paths(source: str, tool_paths: Iterable[str]) -> set[str]:
+def _python_tool_contract_paths(nodes: Iterable[ast.AST], tool_paths: Iterable[str]) -> set[str]:
     """Find tests that inspect a tool file instead of merely naming it."""
 
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return set()
     result: set[str] = set()
-    tools = {path.replace('\\', '/'): path for path in tool_paths}
-    for node in ast.walk(tree):
+    tools = {path.replace('\\', '/'): (path, Path(path.replace('\\', '/')).name) for path in tool_paths}
+    for node in nodes:
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         if node.func.attr not in {'read_text', 'read_bytes', 'is_file', 'exists', 'stat'}:
@@ -332,9 +320,11 @@ def _python_tool_contract_paths(source: str, tool_paths: Iterable[str]) -> set[s
             for child in ast.walk(node.func.value)
             if isinstance(child, ast.Constant) and isinstance(child.value, str)
         ]
+        if not values:
+            continue
         evidence = '/'.join(value for value in values if value)
-        for normalized, original in tools.items():
-            if normalized in evidence or Path(normalized).name in values:
+        for normalized, (original, basename) in tools.items():
+            if normalized in evidence or basename in values:
                 result.add(original)
     return result
 
@@ -486,17 +476,23 @@ def _reference_counts(
         if not text:
             continue
         suffix = Path(relative).suffix.casefold()
-        imported_tools = _python_tool_import_paths(text) if suffix == ".py" else set()
-        invoked_tools = (
-            _python_tool_invocation_paths(text)
-            if suffix == ".py"
-            else _text_tool_invocation_paths(text, tool_paths)
-        )
-        contracted_tools = (
-            _python_tool_contract_paths(text, tool_paths)
-            if suffix == ".py" and relative.startswith("tests/")
-            else set()
-        )
+        imported_tools: set[str] = set()
+        invoked_tools: set[str] = set()
+        contracted_tools: set[str] = set()
+        if suffix == ".py":
+            # One parse and breadth-first traversal feed the independent queries.
+            try:
+                tree = ast.parse(text)
+            except SyntaxError:
+                pass  # Invalid Python contributes only textual reference evidence.
+            else:
+                nodes = list(ast.walk(tree))
+                imported_tools = _python_tool_import_paths(nodes)
+                invoked_tools = _python_tool_invocation_paths(nodes)
+                if relative.startswith("tests/"):
+                    contracted_tools = _python_tool_contract_paths(nodes, tool_paths)
+        else:
+            invoked_tools = _text_tool_invocation_paths(text, tool_paths)
         corpus[relative] = (text, imported_tools, invoked_tools, contracted_tools)
 
     result: dict[str, dict[str, Any]] = {}
@@ -595,14 +591,10 @@ def _suggestion(row: dict[str, Any], version_members: set[str]) -> str:
     return "keep_or_review_manually"
 
 
-def _has_sys_path_mutation(source: str) -> bool:
+def _has_sys_path_mutation(nodes: Iterable[ast.AST]) -> bool:
     """Detect executable sys.path mutations without matching audit literals."""
 
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return False
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         if node.func.attr not in {"append", "insert", "extend"}:
@@ -626,7 +618,15 @@ def _tool_row(
 ) -> dict[str, Any]:
     source = _read_text(root, path)
     suffix = Path(path).suffix.casefold()
-    shape = _python_shape(source) if suffix == ".py" else {
+    parsed = None
+    if suffix == ".py":
+        try:
+            parsed = ast.parse(source)
+        except SyntaxError:
+            pass
+    # Reuse the same traversal for independent inventory predicates.
+    nodes = tuple(ast.walk(parsed)) if parsed is not None else ()
+    shape = _python_shape(parsed, nodes) if suffix == ".py" else {
         "parse_error": False,
         "has_main": False,
         "imports_tools": False,
@@ -637,21 +637,19 @@ def _tool_row(
         marker in lowered for marker in _MUTATION_GATES
     )
     if suffix == ".py":
-        try:
-            parsed = ast.parse(source)
-        except SyntaxError:
-            parsed = None
         cwd_dependency = bool(
             parsed
             and any(
                 isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in {"cwd", "getcwd"}
                 and _expression_name(node.func) in {"Path.cwd", "pathlib.Path.cwd", "os.getcwd"}
-                for node in ast.walk(parsed)
+                for node in nodes
             )
         )
     else:
         cwd_dependency = "get-location" in lowered or "$pwd" in lowered
-    path_hack = suffix == ".py" and _has_sys_path_mutation(source)
+    path_hack = suffix == ".py" and _has_sys_path_mutation(nodes)
     row = {
         "path": path,
         "kind": suffix.lstrip("."),

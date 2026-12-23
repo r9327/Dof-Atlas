@@ -63,7 +63,7 @@ class ChangeIntelligenceTests(unittest.TestCase):
                 "test_command": ["py", "-3.13", "-m", "unittest", "tests.test_example"]}
         with patch("tools.agent.plan_payload", return_value=plan), \
              patch("tools.atlas_doctor_lib.architecture.graph_status", return_value={"status": "STALE", "reason": "Rebuild required"}), \
-             patch("tools.agent.reverse_impact_payload", side_effect=AssertionError("stale graph must not be used")):
+             patch("tools.atlas_doctor_lib.impact_engine.graph_view", side_effect=AssertionError("stale graph must not be used")):
             result = build_change_plan(self.root, base_ref=self.base)
         self.assertEqual(result["status"], "REVIEW")
         self.assertFalse(result["tests_executed"])

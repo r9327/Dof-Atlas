@@ -30,6 +30,7 @@ from app.modules.encyclopedia.providers.achievement_provider import (
     AchievementProvider as BaseAchievementProvider,
     safe_int,
 )
+from app.modules.encyclopedia.providers.achievement_single_detail import load_rich_detail
 from app.quest_source_index import QuestSources, SelectedJsonValueMapping
 from app.core.text import normalize_key as normalize_text
 
@@ -584,7 +585,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._by_quest = defaultdict(list)
         self._image_indexes.clear()
         self._detail_cache_id = None
@@ -645,7 +645,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._image_indexes.clear()
 
     def _finish_in_process_catalogue(self) -> None:
@@ -748,7 +747,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._image_indexes.clear()
         self._reset_sources()
 
@@ -868,7 +866,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         self._linked_quests = {}
         self._linked_monsters = {}
         self._linked_dungeons = {}
-        self._linked_achievements = {}
         self._progress_objectives = {}
         self._compact_external_index = offsets
         self._compact_retained_ids = retained_ids
@@ -1938,7 +1935,9 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
                 except (ValueError, TypeError, KeyError):
                     continue
                 raw_progress = value.get("progress_objectives")
-                if isinstance(raw_progress, list) and raw_progress:
+                # An empty list is an answer too: treating it as missing re-read
+                # the whole compact file for every Success without objective.
+                if isinstance(raw_progress, list):
                     encoded = json.dumps(
                         raw_progress,
                         ensure_ascii=False,
@@ -2010,6 +2009,10 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         achievement_id = int(achievement_id)
         if self._detail_cache_id == achievement_id and self._detail_cache is not None:
             return self._detail_cache
+        if self._compact_retained_ids and achievement_id not in self._by_id:
+            # Packaged app on the compact catalogue: no rich row is resident.
+            known = self._summary_by_id(achievement_id) is not None
+            return load_rich_detail(MemoryBoundAchievementProvider, self.data_dir, achievement_id) if known else None
         if not self._detail_sources_ready:
             raise RuntimeError(
                 "Sources de détail Succès non préparées ; load_all() doit être exécuté "
@@ -2198,10 +2201,6 @@ class MemoryBoundAchievementProvider(BaseAchievementProvider):
         achievement = self._summary_by_id(int(achievement_id))
         return list(achievement.linked_dungeons) if achievement is not None else []
 
-    def get_linked_achievements(self, achievement_id: int):
-        self._ensure_loaded()
-        achievement = self._summary_by_id(int(achievement_id))
-        return list(achievement.linked_achievements) if achievement is not None else []
 
 
 def _dump_compact_default_catalogue() -> int:
@@ -2427,15 +2426,7 @@ def _build_compact_cache_unlocked(path: Path) -> int:
 
 
 def _dump_default_detail(achievement_id: int) -> int:
-    provider = MemoryBoundAchievementProvider(data_dir=RAW_QUEST_DATA_DIR)
-    # This is a disposable child process, just like the compact-cache builder.
-    # Reuse its indexed one-pass loader instead of scanning text IDs and then
-    # rebuilding the entire rich catalogue through _load_in_process().
-    # The detail still comes from the canonical source-backed renderer below.
-    provider._load_disposable_worker_fast()
-    provider._loaded = True
-    provider.prepare_detail_sources()
-    detail = provider._get_detail_in_process(int(achievement_id))
+    detail = load_rich_detail(MemoryBoundAchievementProvider, RAW_QUEST_DATA_DIR, int(achievement_id))
     if detail is None:
         return 2
     print(

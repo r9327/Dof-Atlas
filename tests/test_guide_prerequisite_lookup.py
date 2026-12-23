@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.modules.encyclopedia.services import guide_path_profiles
+from app.modules.encyclopedia.services import guide_criterion_references, guide_path_profiles
 from app.modules.encyclopedia.services.guide_path_profiles import GuidePathResolver
 
 
@@ -93,7 +93,7 @@ class GuidePrerequisiteLookupTests(unittest.TestCase):
         )
         self.assertEqual(guide_path_profiles.mandatory_references(""), (set(), set()))
         self.assertGreaterEqual(
-            guide_path_profiles._cached_mandatory_references.cache_info().hits, 1,
+            guide_criterion_references._cached_mandatory_references.cache_info().hits, 1,
         )
 
     def test_exact_loose_and_prefixed_text_keep_same_quest_ids(self) -> None:
