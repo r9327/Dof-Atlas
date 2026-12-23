@@ -33,10 +33,7 @@ from app.ui.network_bridge import network_ui_bridge
 if TYPE_CHECKING:
     from app.modules.encyclopedia.models import Guide, GuideStep
     from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider
-    from app.modules.encyclopedia.services import (
-        AchievementProgressService,
-        GuideProgressCalculator,
-    )
+    from app.modules.encyclopedia.services import AchievementProgressService, GuideProgressCalculator
     from app.modules.encyclopedia.services.guide_ultime_manual_runtime_core import (
         GuideUltimeManualRuntimeService,
     )
