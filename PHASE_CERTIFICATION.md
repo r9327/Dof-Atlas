@@ -97,6 +97,15 @@ fusion automatique et ne certifient pas une phase.
   seul l'ordre de la PR change. Un module connu pour dépendre de l'ordre garde sa
   place et porte le numéro de son issue (`ORDER_SENSITIVE`).
 
+## Images LFS en cache pour la validation complète (#590, 11/n)
+
+La validation complète a besoin des 73 041 images LFS de `data/` (2,4 Go), qui
+changent très rarement. `main` les garde en cache ; les validations suivantes les
+relisent. Chaque objet restauré est recontrôlé par son SHA-256
+(`python -m tools.ci_lfs_cache verify`), puis `git lfs pull` tourne toujours et
+télécharge ce qui manque. Seul `main` écrit ce cache. Absent, expiré ou refusé, il
+ne coûte que du temps : aucun test ni contrôle ne change.
+
 ## Commentaire d'échec sur une PR rouge (#628)
 
 `Atlas PR Failure Report` écrit un seul commentaire par PR rouge : la vraie cause
