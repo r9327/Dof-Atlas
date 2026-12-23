@@ -192,6 +192,18 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
                 self.assertIn('cancel-in-progress: true', block[0])
         self.assertGreaterEqual(checked, 15)
 
+    def test_a_superseded_certification_is_stopped_and_never_counts(self):
+        central = (ROOT / '.github/workflows/phase-certification.yml').read_text(encoding='utf-8')
+        certify = central.split('\n  certify:\n', 1)[1].split('    steps:', 1)[0]
+        condition = ' '.join(certify.split('    if: >-\n', 1)[1].split('    name:', 1)[0].split())
+        # GitHub never stops a running job whose own condition holds after a cancellation.
+        self.assertTrue(condition.startswith('!cancelled() && '), condition)
+        self.assertNotIn('always()', condition)
+        for name in ('doctor-verdict', 'safe-validation', 'certification-policy'):
+            job = central.split(f'\n  {name}:\n', 1)[1].split('    steps:', 1)[0]
+            self.assertIn('    if: always() && ', job, name)
+            self.assertIn('certify', job.split('needs: [', 1)[1].split(']', 1)[0], name)
+
     def test_campaign_deduplicates_canonical_specialists(self):
         paths = [
             'app/preload.py',
