@@ -5,12 +5,12 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
 from app.constants import JOB_RESOURCE_GROUPS, REPORTS_DIR
+from app.core.item_identity import item_id
 from app.storage import (
     ZaapWidget,
     canonical_job_name,
     display_path,
     existing_route_path,
-    item_id,
     key_sequence_to_hotkey,
     local_data_cache,
     local_image_path,

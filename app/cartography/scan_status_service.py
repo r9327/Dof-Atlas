@@ -32,13 +32,6 @@ def get_status_color(status: str | None, alpha: int = 130) -> "QColor":
     return color
 
 
-def get_map_status(view_key: str, x: int, y: int) -> str:
-    for row in world_db.get_maps_for_view(view_key):
-        if int(row.get("x") or 0) == int(x) and int(row.get("y") or 0) == int(y):
-            return normalize_status(str(row.get("status") or "unknown"))
-    return "unknown"
-
-
 def mark_verified(view_key: str, x: int, y: int) -> dict[str, Any]:
     return world_db.mark_map_verified(view_key, x, y)
 
