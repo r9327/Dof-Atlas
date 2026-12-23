@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -36,6 +37,18 @@ class CoreTextTests(unittest.TestCase):
 
     def test_strip_accents_preserves_text_shape(self):
         self.assertEqual(strip_accents("Été à Brâkmar"), "Ete a Brakmar")
+
+    def test_strip_accents_drops_exactly_the_combining_marks(self):
+        # Reference definition, compared on every character Unicode can hold.
+        for start in range(0, 0x110000, 0x1000):
+            text = "".join(map(chr, range(start, start + 0x1000)))
+            with self.subTest(start=hex(start)):
+                expected = "".join(
+                    ch for ch in unicodedata.normalize("NFKD", text)
+                    if not unicodedata.combining(ch)
+                )
+                # A plain assertEqual would diff thousands of characters.
+                self.assertTrue(strip_accents(text) == expected)
 
     def test_normalize_words_preserves_guide_route_matching(self):
         self.assertEqual(normalize_words("  Épée : BAÏS -- 2  "), "epee bais 2")
