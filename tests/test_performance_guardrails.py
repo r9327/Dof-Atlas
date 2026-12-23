@@ -48,11 +48,13 @@ class PerformanceGuardrailTests(unittest.TestCase):
     def test_large_quest_catalog_keeps_leaf_widgets_lazy(self) -> None:
         source = _source("app/pages/quests_page.py")
         self.assertIn("_MIN_LAZY_QUESTS = 500", source)
-        impl = "app/pages/_quests_page_impl.py"
+        # V4-21: hierarchy navigation lives in the mixin inherited by QuestsPage.
+        impl = "app/pages/quest_hierarchy_panel.py"
+        self.assertIn("QuestHierarchyMixin, QWidget", _source("app/pages/_quests_page_impl.py"))
         self.assertIn("itemExpanded.connect(self.on_hierarchy_item_expanded)", _source(impl))
-        expanded = _method_node(impl, "QuestsPage", "on_hierarchy_item_expanded")
+        expanded = _method_node(impl, "QuestHierarchyMixin", "on_hierarchy_item_expanded")
         self.assertIn("_materialize_hierarchy_series", _called_attributes(expanded))
-        series = _method_node(impl, "QuestsPage", "_materialize_hierarchy_series")
+        series = _method_node(impl, "QuestHierarchyMixin", "_materialize_hierarchy_series")
         self.assertIn("QTreeWidgetItem", _called_attributes(series))
 
     def test_quests_page_does_not_render_last_detail_during_construction(self) -> None:
@@ -182,7 +184,7 @@ class PerformanceGuardrailTests(unittest.TestCase):
         self.assertIn("def schedule_web_start", source)
 
     def test_guide_images_keep_file_io_and_decode_off_ui_delivery(self) -> None:
-        relative_path = "app/modules/encyclopedia/views/guides_view.py"
+        relative_path = "app/modules/encyclopedia/views/guide_image_widgets.py"
         source = _source(relative_path)
         guide_worker = _function_node(relative_path, "_decode_guide_image")
         solution_worker = _function_node(relative_path, "_decode_solution_image")
@@ -232,7 +234,7 @@ class PerformanceGuardrailTests(unittest.TestCase):
         self.assertIn('"schema_version": 4', source)
 
     def test_qimage_decode_emits_non_blocking_debug_measurement(self) -> None:
-        source = _source("app/modules/encyclopedia/views/guides_view.py")
+        source = _source("app/modules/encyclopedia/views/guide_image_widgets.py")
         self.assertIn("def _decode_solution_image", source)
         self.assertIn("scaled image decode kind=solution width=%d height=%d worker_ms=%.3f", source)
 

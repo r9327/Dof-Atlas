@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from tools import ai_context, ci_scope_gate
+from tools import ci_scope_gate
 from tools.atlas_integrity import classify_risk
 from tools.atlas_doctor_lib.high_smart_scope import eligible as high_smart_eligible, REQUIRED_TESTS
 
@@ -184,8 +184,8 @@ def plan(
             reasons.append("IMPACT_BUDGET_EXCEEDED")
         else:
             if impact_provider is None:
-                from tools.atlas_doctor_lib.source_impact import source_reverse_impact
-                impact_provider = lambda selected_root, selected: source_reverse_impact(
+                from tools.atlas_doctor_lib.impact_engine import source_view
+                impact_provider = lambda selected_root, selected: source_view(
                     selected_root, selected, depth=2
                 )
             try:

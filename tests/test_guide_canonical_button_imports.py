@@ -8,6 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE_BUTTON_CONSUMERS = (
     "app/modules/encyclopedia/views/guides_view.py",
+    "app/modules/encyclopedia/views/guides_info_section.py",
+    "app/modules/encyclopedia/views/guides_steps_section.py",
+    "app/modules/encyclopedia/views/guide_detail_widgets.py",
     "app/modules/encyclopedia/widgets/dashboard.py",
     "app/modules/encyclopedia/widgets/entity_link_button.py",
 )

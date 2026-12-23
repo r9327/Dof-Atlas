@@ -16,12 +16,6 @@ from typing import Any, Callable, Iterable
 import re
 
 from app.modules.encyclopedia.services.guide_criterion_scope import (
-    ATOM_RE,
-    CriterionAlternative,
-    CriterionAtom,
-    _combine_and,
-    _split_top_level,
-    _strip_outer_parentheses,
     criterion_alternatives,
     mandatory_qf_ids,
     qf_alternative_sets,

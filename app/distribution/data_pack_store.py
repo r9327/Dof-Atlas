@@ -11,7 +11,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import shutil
 import tempfile
 
 from .data_pack_plan import (

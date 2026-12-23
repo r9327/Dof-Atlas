@@ -8,12 +8,9 @@ from types import SimpleNamespace
 from PySide6.QtWidgets import QApplication, QLabel
 from unittest.mock import patch
 
-from app.modules.encyclopedia.views.guides_view import (
-    GUIDE_ULTIME_LEGACY_ID,
-    GUIDE_ULTIME_TITLE,
-    CollapsibleInfoSection,
-    GuidesView,
-)
+from app.modules.encyclopedia.views.guide_detail_rows import CollapsibleInfoSection
+from app.modules.encyclopedia.views.guide_titles import GUIDE_ULTIME_LEGACY_ID, GUIDE_ULTIME_TITLE
+from app.modules.encyclopedia.views.guides_view import GuidesView
 
 
 class _GuidesCacheHarness(GuidesView):

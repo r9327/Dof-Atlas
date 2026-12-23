@@ -3,6 +3,7 @@ scope: input_hotkeys
 kind: shared_infrastructure
 working_set:
   - app/input/
+  - tests/test_character_hotkey_mapping.py
 shared_dependencies:
   - windows_qt_runtime
 context_entries: []

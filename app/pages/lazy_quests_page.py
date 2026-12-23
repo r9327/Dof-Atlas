@@ -7,7 +7,7 @@ from threading import Thread
 from PySide6.QtCore import QTimer
 
 from app.core.file_stamp import mtime_ctime_size_stamp_or_zero
-from app.pages.quest_character_cache import quest_character_source_signature
+from app.services.quest_character_cache import quest_character_source_signature
 from app.pages.quests_page import (
     MIN_QUEST_SEARCH_CHARS,
     QuestsPage,

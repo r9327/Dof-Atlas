@@ -206,7 +206,7 @@ class UiUniversalContractTests(unittest.TestCase):
 
     def test_fallback_item_icon_has_one_painter_owner(self):
         from app.ui.guide_glyphs import atlas_icon
-        from app.modules.encyclopedia.views.guides_view import atlas_icon as guide_icon
+        from app.modules.encyclopedia.views.guide_detail_widgets import atlas_icon as guide_icon
         from app.modules.encyclopedia.widgets.quest_item_row import _fallback_item_icon
         self.assertIs(guide_icon, atlas_icon)
         self.assertIs(_fallback_item_icon.__globals__["atlas_icon"], atlas_icon)
@@ -238,7 +238,7 @@ class UiUniversalContractTests(unittest.TestCase):
         self.assertNotIn("self.global_progress_bar.setTextVisible(False)", manual)
 
     def test_quests_breadcrumb_rebuild_shares_layout_cleanup_without_new_widget(self):
-        source = (REPO_ROOT / "app/pages/_quests_page_impl.py").read_text(encoding="utf-8")
+        source = (REPO_ROOT / "app/pages/quest_hierarchy_panel.py").read_text(encoding="utf-8")
         self.assertIn("clear_unity_widget_layout(self.breadcrumb_layout)", source)
         self.assertIn('AtlasButton("Quêtes", variant="guide_breadcrumb")', source)
 
@@ -269,6 +269,7 @@ class UiUniversalContractTests(unittest.TestCase):
             "app/modules/encyclopedia/views/achievements_view.py",
             "app/modules/encyclopedia/views/guide_catalog_view.py",
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
             "app/ui/map_canvas_widget.py", "app/ui/world_scan_panel.py",
         )
         for path in paths:
@@ -344,7 +345,7 @@ class UiUniversalContractTests(unittest.TestCase):
             self.assertIn("self.character_selector = AtlasComboBox()", source)
             self.assertNotIn("self.character_selector.setSizePolicy(", source)
         achievements = (
-            REPO_ROOT / "app/modules/encyclopedia/views/achievements_view.py"
+            REPO_ROOT / "app/modules/encyclopedia/views/achievement_alignment_panel.py"
         ).read_text(encoding="utf-8")
         self.assertNotIn("AdjustToMinimumContentsLengthWithIcon", achievements)
         self.assertIn("combo = AtlasComboBox()", achievements)
@@ -353,7 +354,8 @@ class UiUniversalContractTests(unittest.TestCase):
         quests = (
             REPO_ROOT / "app/pages/_quests_page_impl.py"
         ).read_text(encoding="utf-8")
-        self.assertIn("quantity = configure_unity_number_spinbox(", quests)
+        # V4-21: the only counter belonged to the unreachable items panel.
+        self.assertNotIn("QSpinBox(", quests)
         self.assertNotIn(
             'quantity.setFixedWidth(QUEST_GEOMETRY["item_quantity_width"])',
             quests,
@@ -492,7 +494,7 @@ class UiUniversalContractTests(unittest.TestCase):
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
 
         source = (
-            REPO_ROOT / "app/modules/encyclopedia/views/guides_view.py"
+            REPO_ROOT / "app/modules/encyclopedia/views/guide_detail_rows.py"
         ).read_text(encoding="utf-8")
         self.assertEqual(UNITY_CONTROL_SIZES_PX["guide_tree_state_width"], 18)
         from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX
@@ -814,12 +816,14 @@ class UiUniversalContractTests(unittest.TestCase):
                 "apply_unity_panel_shadow(toolbar)",
                 "apply_unity_panel_shadow(self.detail_panel)",
             ),
-            "app/modules/encyclopedia/views/achievements_view.py": (
+            "app/modules/encyclopedia/views/achievement_alignment_panel.py": (
                 "apply_unity_panel_shadow(panel)",
+            ),
+            "app/modules/encyclopedia/views/shared_manual_preparation.py": (
+                "AtlasGuidePreparationPanel(",
             ),
             "app/modules/encyclopedia/views/shared_manual_guide_view.py": (
                 "AtlasGuideReadingNav(",
-                "AtlasGuidePreparationPanel(",
                 "AtlasGuideReadingHeader(",
                 "AtlasGuideSheetHeader(",
             ),

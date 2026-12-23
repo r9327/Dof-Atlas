@@ -25,18 +25,20 @@ from app.modules.encyclopedia.services import (
 )
 from app.modules.encyclopedia.services import related_data_service
 from app.modules.encyclopedia.views import EncyclopediaPage, GuidesView
-from app.modules.encyclopedia.views.guides_view import (
+from app.modules.encyclopedia.views.guide_detail_rows import (
+    CollapsibleInfoSection,
+    GuideCollapsedStepsRail,
+    QuestLine,
+)
+from app.modules.encyclopedia.views.guide_detail_widgets import activity_icon_key
+from app.modules.encyclopedia.views.guide_image_widgets import (
     DOFUS_CARD_HEIGHT,
     DOFUS_CARD_MAX_WIDTH,
     DofusGuideGrid,
-    CollapsibleInfoSection,
-    GuideCollapsedStepsRail,
     GuideHomeCard,
-    QuestLine,
     SolutionImageLabel,
-    activity_icon_key,
-    item_row,
 )
+from app.modules.encyclopedia.views.guide_quest_vm_access import item_row
 from app.modules.encyclopedia.widgets.achievement_entity_section import AchievementEntityRow
 from app.modules.encyclopedia.services.guide_quest_view_model import (
     DisplayItem,
@@ -49,6 +51,7 @@ from app.modules.encyclopedia.services.guide_quest_view_model import (
 )
 from app.storage import AtlasButton
 from app.quest_catalog import QuestCatalog, QuestRecord, QuestSolutionBlock, QuestStep, load_quest_progress, normalize_text, quest_done, set_quest_done
+from tests.helpers import wait_for_qt
 
 TURQUOISE_ACHIEVEMENT_ID = 1385
 TURQUOISE_GUIDE_ID = "dofus_turquoise"
@@ -505,20 +508,15 @@ class GuidePhase3Tests(unittest.TestCase):
             achievements_view = page.ensure_achievements_view()
             self.assertTrue(achievements_view.select_achievement(TURQUOISE_ACHIEVEMENT_ID))
 
-            linked_quest = None
-            for _attempt in range(500):
-                linked_quest = next(
-                    (
-                        row
-                        for row in achievements_view.findChildren(AchievementEntityRow)
-                        if row.entity.entity_type == "quest"
-                        and int(row.entity.entity_id) == 1653
-                    ),
-                    None,
-                )
-                if linked_quest is not None:
-                    break
-                QTest.qWait(10)
+            linked_quest = wait_for_qt(lambda: next(
+                (
+                    row
+                    for row in achievements_view.findChildren(AchievementEntityRow)
+                    if row.entity.entity_type == "quest"
+                    and int(row.entity.entity_id) == 1653
+                ),
+                None,
+            ))
             self.assertIsNotNone(
                 linked_quest,
                 "le détail asynchrone du succès n'a pas été rendu",
