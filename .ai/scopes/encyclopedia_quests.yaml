@@ -3,6 +3,7 @@ scope: encyclopedia_quests
 kind: feature
 working_set:
   - data/encyclopedia/quests/quests_enriched.json
+  - data/large_file_contracts.json
   - app/pages/quests_page.py
   - app/pages/_quests_page_impl.py
   - app/pages/quest_detail_html.py
