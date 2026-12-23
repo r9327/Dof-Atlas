@@ -588,9 +588,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
                     "github.event.pull_request.draft == false }}",
                     content,
                 )
-        focused = (workflows / "guides-focused-proof.yml").read_text(encoding="utf-8")
-        self.assertIn("types: [synchronize, ready_for_review]", focused)
-        self.assertIn("if: ${{ github.event.pull_request.draft == false }}", focused)
+        focused = (workflows / "focused-qt.yml").read_text(encoding="utf-8")
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", focused)
+        self.assertIn("'guides') && github.event.pull_request.draft == false\n", focused)
 
     def test_pr303_late_preload_and_doctor_paths_have_reviewed_owners(self):
         # The exact seven unknown paths surfaced by the SHA-specific Draft

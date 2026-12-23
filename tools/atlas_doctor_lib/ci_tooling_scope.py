@@ -32,6 +32,7 @@ TESTS = (
     'ci_added_code',  # Added code that no test executes: report only.
     'ci_lfs_cache',  # Main-only LFS cache, verified by SHA-256.
     'ci_contracts',  # One workflow, one verdict per selected contract.
+    'ci_focused_qt',  # Suites touched by the PR, same paths as before.
     'ci_failure_report',  # Untrusted logs, single comment per red PR.
     'doctor_pr_on_demand',  # Executed whenever CI tooling scope is certified.
     'atlas_tools_on_demand',  # Safe read-only and Windows benchmark allowlist.
