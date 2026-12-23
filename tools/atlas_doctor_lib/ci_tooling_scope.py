@@ -33,6 +33,7 @@ TESTS = (
     'ci_lfs_cache',  # Main-only LFS cache, verified by SHA-256.
     'ci_contracts',  # One workflow, one verdict per selected contract.
     'ci_focused_qt',  # Suites touched by the PR, same paths as before.
+    'ci_auto_merge',  # One PR at a time, switched off by default.
     'ci_failure_report',  # Untrusted logs, single comment per red PR.
     'doctor_pr_on_demand',  # Executed whenever CI tooling scope is certified.
     'atlas_tools_on_demand',  # Safe read-only and Windows benchmark allowlist.
@@ -46,6 +47,7 @@ OWNERS = frozenset({
     'tools/atlas_doctor_lib/agent_protocol.py',
     'tools/ci_main_phase_evidence.py', 'tools/ci_verified_pr_full.py',
     'tools/ci_required_certification.py', 'tools/ci_failure_report.py', 'tools/ci_lfs_cache.py',
+    'tools/ci_auto_merge.py',
     'tests/test_ai_context.py',
     *(f'tests/test_{name}.py' for name in TESTS),
 })
