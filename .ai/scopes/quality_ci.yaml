@@ -106,6 +106,9 @@ working_set:
   - docs/performance/ci-failure-report.md
   - tests/test_ci_pr_proof.py
   - tools/ci_failure_report.py
+  - tools/ci_auto_merge.py
+  - tests/test_ci_auto_merge.py
+  - docs/delivery/AUTO_MERGE.md
   - docs/delivery/DELIVERY_GUARD.md
   - tests/test_public_pr_ci_guardrails.py
   - tests/test_security_hardening_guardrails.py

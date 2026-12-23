@@ -136,8 +136,9 @@ nom : le statut exigé reste absent, jamais vert (#629, constaté sur la PR #649
 3. Même page : choisir GitHub Actions comme source de `Public PR / Safe
    Validation`. Sans source, n'importe quelle application peut publier ce statut.
 4. Garder « branche à jour avec `main` » : déjà active.
-5. En dernier : Settings > General > « Allow auto-merge », aujourd'hui désactivé.
-   GitHub fusionne alors une PR dès que tous ses statuts exigés sont verts.
+5. Laisser « Allow auto-merge » désactivé : ce bouton compte un contrôle sauté comme
+   vert et ignore l'état de `main`. La fusion automatique du dépôt, ses règles et ses
+   réglages sont dans [AUTO_MERGE.md](AUTO_MERGE.md) (#661).
 
 Une issue non modifiable cryptographiquement, une protection des edits d'issue
 et une attestation humaine signée ne sont PAS implémentées par cette v1.

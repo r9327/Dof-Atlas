@@ -17,6 +17,7 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 | `delivery-guard.yml` | PR | Contrat de livraison | 692 × 0,5 min | Garder |
 | `scoped-pr-ci.yml` | PR Draft, `main` | Retour rapide en Draft, dérive des branches | 444 × 1,1 min | Garder |
 | `pr-failure-report.yml` | après chaque workflow de PR | Un commentaire par PR rouge, avec la vraie cause (#628) | nouveau, moins de 1 min | Garder |
+| `auto-merge.yml` | après chaque validation, manuel (simulation) | Fusion automatique, une PR à la fois (#661) | désactivé | Garder |
 | `static-debt.yml` | PR Draft (code), appelé sur PR Ready | Cliquet Ruff, Vulture, Pyright, règles Atlas | 66 × 1,6 min | Garder |
 | `doctor-certification.yml` | appelé | Tests adaptés au risque, parcours utilisateur | appelé | Garder |
 | `doctor-ui.yml` | appelé | Scénarios Qt choisis par impact | appelé | Garder |
