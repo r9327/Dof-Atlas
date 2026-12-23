@@ -14,8 +14,8 @@ WORKFLOWS = (
     "doctor-runtime-perf.yml",
     "doctor-ui.yml",
     "contracts.yml",
+    "focused-qt.yml",
     "graphify-map.yml",
-    "guides-focused-proof.yml",
     "phase-certification.yml",
     "phase8-memory-benchmark.yml",
     "phase8-preload-benchmark.yml",
@@ -50,7 +50,7 @@ class DeadWorkflowTriggerTests(unittest.TestCase):
             self.assertFalse((ROOT / name).exists(), name)
 
     def test_guides_phase0_ignores_ai_index_only_changes(self):
-        text = (ROOT / "guides-363-phase0.yml").read_text(encoding="utf-8")
+        text = (ROOT / "focused-qt.yml").read_text(encoding="utf-8")
         self.assertNotIn(".ai/context_index.json", text)
         self.assertIn("'tools/atlas_guide_*.py'", text)
 

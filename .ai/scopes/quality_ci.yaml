@@ -98,6 +98,10 @@ working_set:
   - tools/ci_workflows.py
   - tests/test_ci_workflows.py
   - tests/test_ci_contracts.py
+  - tools/ci_focused_qt.py
+  - tools/atlas_doctor_lib/focused_qt_routes.json
+  - tests/test_ci_focused_qt.py
+  - tests/capture_ganymede_shell.py
   - docs/performance/ci-workflows.md
   - docs/performance/ci-failure-report.md
   - tests/test_ci_pr_proof.py

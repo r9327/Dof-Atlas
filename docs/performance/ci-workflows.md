@@ -39,20 +39,15 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 
 ## Preuves Qt ciblées
 
-Ces sept workflows choisissent leurs tests par une liste de chemins écrite à la
-main, alors que Doctor UI et le certificat les choisissent par impact. 59 des 79
-modules de tests qu'ils nomment ne sont nommés par aucun autre workflow :
-à comparer avec la sélection par impact avant de fusionner, pour ne rien perdre.
+`focused-qt.yml` réunit les sept anciens workflows, un job par suite. Son premier job
+lit les suites touchées par la PR dans `tools/atlas_doctor_lib/focused_qt_routes.json`
+(`tools/ci_focused_qt.py`). Les listes de chemins, les étapes et les machines sont
+celles d'avant. Les choisir par impact reste à étudier : 59 des 79 modules nommés ici
+ne le sont par aucun autre workflow.
 
 | Workflow | Déclencheur | Rôle | Coût | Proposition |
 |---|---|---|---|---|
-| `guides-363-phase0.yml` | PR (guides) | Import et lecture des guides | 302 × 2,1 min | Fusionner dans `focused-qt` |
-| `guides-focused-proof.yml` | PR (guides) | Tests Qt des guides et captures | 116 × 5,5 min | Fusionner dans `focused-qt` |
-| `ganymede-real-shell-screenshot.yml` | PR (Ganymède) | Capture de la vue Ganymède | 100 × 1,9 min | Fusionner dans `focused-qt`, sortir 232 lignes de Python |
-| `organizer-focused-qt.yml` | PR (Organizer) | Tests Qt de l'Organizer | 58 × 1,9 min | Fusionner dans `focused-qt` |
-| `organizer-mirror-windows-stress.yml` | PR (Organizer) | Miroir sous Windows réel | 26 × 1,9 min | Fusionner dans `focused-qt` |
-| `craft-focused-qt.yml` | PR (Craft) | Tests Qt du Craft | 19 × 1,6 min | Fusionner dans `focused-qt` |
-| `launcher-repo-update-contract.yml` | PR (launcher) | Mise à jour du launcher | 7 × 1,0 min | Fusionner dans `focused-qt` |
+| `focused-qt.yml` | PR (guides, Ganymède, Organizer, Craft, launcher) | Tests Qt, Windows et captures de la partie touchée | 1,0 à 5,5 min selon la suite | Garder |
 
 ## Mesures
 
@@ -74,6 +69,12 @@ modules de tests qu'ils nomment ne sont nommés par aucun autre workflow :
 | `atlas-tools-on-demand.yml` | commentaire, manuel | Outils et benchmarks bornés | démarre à chaque commentaire | Fusionner dans `on-demand` |
 
 ## Workflows supprimés
+
+Sept preuves Qt, regroupées dans `focused-qt.yml` : `guides-363-phase0`,
+`guides-focused-proof`, `ganymede-real-shell-screenshot`, `organizer-focused-qt`,
+`organizer-mirror-windows-stress`, `craft-focused-qt` et
+`launcher-repo-update-contract`. La capture Ganymède est dans
+`tests/capture_ganymede_shell.py`.
 
 Six contrats courts, regroupés dans `contracts.yml` avec les mêmes étapes :
 `ai-context-ci`, `encyclopedia-provider-import`, `graphify-targeted-ci`,
@@ -98,7 +99,7 @@ Atlas-Holding ne sont plus joués ; seuls restent les tests des paquets de donn�
 
 ## Cible validée le 22/12/2026
 
-De 41 à 15 workflows : les onze gardés ci-dessus, `contracts` (fait), puis
-`focused-qt`, `benchmarks` et `on-demand`. Il en reste 29. Les noms des contrôles obligatoires
+De 41 à 15 workflows : les onze gardés ci-dessus, `contracts` et `focused-qt` (faits), puis
+`benchmarks` et `on-demand`. Il en reste 23. Les noms des contrôles obligatoires
 sur `main` (`Public PR / Safe Validation` et `Certification Policy / Merge Gate`)
 ne changent pas.

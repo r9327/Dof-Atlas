@@ -8,16 +8,10 @@ on:
     workflows:
       - Atlas Delivery Guard
       - Atlas Exhaustive Guide Performance
+      - Atlas Focused Qt
       - Atlas Short Complete App Journey
-      - Craft / Focused Windows Qt
       - Doctor Full-Scope / Graphify Exact SHA
-      - Ganymede / real Qt shell screenshot
       - Guides / Final Phase 8 RAM Proof
-      - Guides / Focused Windows Proof
-      - Guides 363 / Phase-0 branch qualification
-      - Launcher Repo Update — Scoped Contract
-      - Organizer / Focused Windows Qt
-      - Organizer Miroir — Windows fixture stress (development only)
       - Phase Certification
       - Scoped PR Feedback
       - Static Debt Ratchet

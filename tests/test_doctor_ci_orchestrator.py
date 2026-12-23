@@ -179,7 +179,7 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
         self.assertEqual(report['domain_plan']['scope_routed_paths'], [path])
 
     def test_every_pull_request_workflow_cancels_superseded_runs(self):
-        checked = 0
+        checked = []
         for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
             header = path.read_text(encoding='utf-8').split('\njobs:', 1)[0]
             if not re.search(r'^  pull_request:', header, re.M):
@@ -187,13 +187,18 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
             filters = re.findall(r"^ +- ['\"]?([^'\"\s]*[/.][^'\"\s]*)['\"]?$", header, re.M)
             if filters == [f'.github/workflows/{path.name}']:
                 continue  # Runs only while that workflow itself is being edited.
-            checked += 1
+            checked.append(path.stem)
             with self.subTest(workflow=path.name):
                 block = re.search(r'^concurrency:\n(?:  .*\n)+', header + '\n', re.M)
                 self.assertIsNotNone(block)
                 self.assertRegex(block[0], r'group: .*(pull_request\.number|github\.ref)')
                 self.assertIn('cancel-in-progress: true', block[0])
-        self.assertGreaterEqual(checked, 15)
+        # The exact list, so that no workflow can escape this check unnoticed.
+        self.assertEqual(checked, [
+            'atlas-exhaustive-benchmark', 'atlas-short-full-app', 'delivery-guard',
+            'doctor-full-scope-graphify', 'focused-qt', 'guides-final-phase8-memory', 'phase-certification',
+            'scoped-pr-ci', 'static-debt',
+        ])
 
     def test_ci_tooling_tests_never_import_the_qt_test_package(self):
         # `Doctor / Focused CI Evidence` runs them without PySide6; `tests/__init__.py` needs it.
