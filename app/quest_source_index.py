@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
 from threading import RLock
+from time import sleep
 
 from app.constants import LOGGER
 from app.core.numbers import optional_int
@@ -33,15 +34,19 @@ class QuestSourceError(RuntimeError):
 def _publish_index(temporary: Path, target: Path) -> None:
     """Publish an index whose name already identifies its exact content.
 
-    Windows refuses to replace a file another Atlas process or thread reads.
-    That file is then the same index, published first: keep it.
+    Windows refuses to replace a file another Atlas process or thread reads or
+    is publishing. That file is then the same index: keep it. A folder that
+    really denies writing never shows one, and still fails.
     """
     try:
         temporary.replace(target)
     except PermissionError:
-        if not target.is_file():
-            raise
-        LOGGER.debug("Index Quêtes déjà publié par un autre lecteur: %s", target)
+        for _attempt in range(25):
+            if target.is_file():
+                LOGGER.debug("Index Quêtes déjà publié par un autre lecteur: %s", target)
+                return
+            sleep(0.02)
+        raise
 
 
 _JSON_OBJECT_MEMBER_RE = re.compile(
