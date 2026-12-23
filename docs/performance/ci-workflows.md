@@ -16,6 +16,7 @@ attente comprise. « appelé » : lancé par un autre workflow, compté avec lui
 | `phase-certification.yml` | PR Ready, `main` | Choix des jobs, certificat, Merge Gate, CI Verdict | 91 × 15,9 min | Garder, sortir le Python et les scripts du YAML |
 | `delivery-guard.yml` | PR | Contrat de livraison | 692 × 0,5 min | Garder |
 | `scoped-pr-ci.yml` | PR Draft, `main` | Retour rapide en Draft, dérive des branches | 444 × 1,1 min | Garder |
+| `pr-failure-report.yml` | après chaque workflow de PR | Un commentaire par PR rouge, avec la vraie cause (#628) | nouveau, moins de 1 min | Garder |
 | `static-debt.yml` | PR (code) | Cliquet Ruff, Vulture, Pyright, règles Atlas | 66 × 1,6 min | Garder |
 | `doctor-certification.yml` | appelé | Tests adaptés au risque, parcours utilisateur | appelé | Garder |
 | `doctor-ui.yml` | appelé | Scénarios Qt choisis par impact | appelé | Garder |
@@ -95,7 +96,7 @@ Atlas-Holding ne sont plus joués ; seuls restent les tests des paquets de donn�
 
 ## Cible validée le 22/12/2026
 
-De 41 à 14 workflows : les dix gardés ci-dessus, plus `contracts`, `focused-qt`,
-`benchmarks` et `on-demand`. Il en reste 33. Les noms des contrôles obligatoires
+De 41 à 15 workflows : les onze gardés ci-dessus, plus `contracts`, `focused-qt`,
+`benchmarks` et `on-demand`. Il en reste 34. Les noms des contrôles obligatoires
 sur `main` (`Public PR / Safe Validation` et `Certification Policy / Merge Gate`)
 ne changent pas.
