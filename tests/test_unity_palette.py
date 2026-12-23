@@ -551,6 +551,7 @@ class UnityPaletteTests(unittest.TestCase):
             "app/pages/_quests_page_impl.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/pages/quest_hierarchy_panel.py",
+            "app/pages/craft_leveling_dialog.py",
         )
         for path in paths:
             with self.subTest(path=path):

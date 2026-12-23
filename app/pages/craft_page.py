@@ -46,6 +46,9 @@ from app.constants import (
     ROOT_DIR,
 )
 from app.core.item_identity import item_id
+from app.pages.craft_leveling_dialog import (
+    LevelingDialog, leveling_quantity, resolve_leveling_item,
+)
 from app.storage import (
     IconCache,
     canonical_job_name,
@@ -244,88 +247,6 @@ class ItemSetDialog(AtlasDialog):
         for item in self.item_set.get("items", []):
             self.add_callback(item, 1)
         self.accept()
-
-
-class LevelingDialog(AtlasDialog):
-    def __init__(self, job_name: str, guide: dict[str, Any], find_item_callback, add_craft_callback, parent: QWidget | None = None):
-        super().__init__(parent, density="compact")
-        self.find_item_callback = find_item_callback
-        self.add_craft_callback = add_craft_callback
-        self.icon_cache = IconCache(28)
-        self.setAccessibleName("LevelingDialog")
-        local = guide.get("source") == "atlas-local"
-        harvest = local and guide.get("kind") == "harvest"
-        self.setWindowTitle(f"{job_name} — Repères locaux" if local else f"{job_name} 0-200")
-        self.resize(*CRAFT_GEOMETRY["leveling_dialog_size"])
-        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-
-        root = self.content_layout
-        self.add_header(f"{job_name} — Repères locaux" if local else f"{job_name} 0-200")
-        if local:
-            note = QLabel(
-                "Ressources classées par progression, sans palier XP ni quantité garantie."
-                if harvest else
-                "Recettes du catalogue local accessibles par niveau. "
-                "1 exemplaire est proposé par défaut : ce n'est pas une route XP optimisée."
-            )
-            note.setObjectName("MutedLabel")
-            note.setWordWrap(True)
-            root.addWidget(note)
-        rows = self.add_scroll_rows()
-        rows.setContentsMargins(0, 0, 0, 0)
-        rows.setSpacing(5)
-        entries = guide.get("entries") or []
-        if not entries:
-            empty = QLabel("Aucun guide leveling local pour ce métier.")
-            empty.setAlignment(Qt.AlignCenter)
-            rows.addWidget(empty)
-        for entry in entries:
-            craft = entry.get("craft") or {}
-            item = self.find_item_callback(craft.get("name", ""))
-            row = QFrame()
-            row.setObjectName("ListRow")
-            layout = QHBoxLayout(row)
-            layout.setContentsMargins(8, 5, 8, 5)
-            layout.setSpacing(8)
-            icon = QLabel()
-            box = CRAFT_GEOMETRY["leveling_icon_box"]
-            icon.setFixedSize(box, box)
-            icon.setAlignment(Qt.AlignCenter)
-            if item:
-                icon.setPixmap(self.icon_cache.icon_for_item(item).pixmap(28, 28))
-            layout.addWidget(icon)
-            level = QLabel(str(entry.get("level_range", "")))
-            level.setObjectName("LevelBadge")
-            level.setFixedWidth(CRAFT_GEOMETRY["leveling_level_badge_width"])
-            level.setAlignment(Qt.AlignCenter)
-            layout.addWidget(level)
-            recipe = QLabel(
-                f"Récolter : {craft.get('name', '')}" if harvest
-                else f"{craft.get('quantity', 1)} x {craft.get('name', '')}"
-            )
-            recipe.setObjectName("CompactLabel")
-            recipe.setWordWrap(False)
-            layout.addWidget(recipe, 1)
-            add = AtlasButton("Copier" if harvest else "+", variant="primary")
-            add.setFixedSize(
-                CRAFT_GEOMETRY["leveling_copy_action_width"] if harvest
-                else CRAFT_GEOMETRY["leveling_add_action_width"],
-                CRAFT_GEOMETRY["leveling_action_height"],
-            )
-            if harvest:
-                add.clicked.connect(
-                    lambda _checked=False, name=craft.get("name", ""):
-                    QApplication.clipboard().setText(name)
-                )
-            else:
-                add.clicked.connect(lambda _checked=False, target=craft: self.add_craft_callback(target))
-            layout.addWidget(add)
-            rows.addWidget(row)
-        rows.addStretch(1)
-
-        close = AtlasButton("Fermer", variant="secondary")
-        close.clicked.connect(self.accept)
-        self.add_action_row(close)
 
 
 class RouteImageLabel(QLabel):
@@ -1359,11 +1280,16 @@ class CraftPage(QWidget):
         exec_transient_dialog(dialog)
 
     def add_leveling_craft(self, craft: dict[str, Any]) -> None:
-        item = self.find_item_by_name((craft or {}).get("name", ""))
-        if not item or item_id(item) is None:
-            self.status_callback(f"Objet introuvable en base locale: {(craft or {}).get('name', 'Objet leveling')}")
+        craft = craft or {}
+        quantity = leveling_quantity(craft)
+        if quantity is None:
+            self.status_callback(f"Quantité leveling invalide : {craft.get('name', 'Objet leveling')}")
             return
-        self.add_item(item, int((craft or {}).get("quantity") or 1))
+        item = resolve_leveling_item(craft, self.find_item_by_name)
+        if not item or item_id(item) is None:
+            self.status_callback(f"Objet introuvable en base locale: {craft.get('name', 'Objet leveling')}")
+            return
+        self.add_item(item, quantity)
 
     def show_route(self, job_name: str, item: dict[str, Any]) -> None:
         dialog = RouteDialog(canonical_job_name(job_name), item, self)
