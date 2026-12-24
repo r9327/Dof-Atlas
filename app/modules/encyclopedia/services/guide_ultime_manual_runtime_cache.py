@@ -109,19 +109,6 @@ def _manual_runtime_quest_signature(service: Any) -> int:
     return int(zlib.crc32(payload) & 0xFFFFFFFF)
 
 
-def _manual_runtime_json_encode(value: Any) -> Any:
-    if isinstance(value, (bytes, bytearray)):
-        return {"__atlas_bytes_hex__": bytes(value).hex()}
-    if isinstance(value, dict):
-        return {
-            str(key): _manual_runtime_json_encode(item)
-            for key, item in value.items()
-        }
-    if isinstance(value, (list, tuple)):
-        return [_manual_runtime_json_encode(item) for item in value]
-    return value
-
-
 def _manual_runtime_json_default(value: Any) -> Any:
     """Encode only non-JSON byte payloads; avoid cloning the entire route.
 

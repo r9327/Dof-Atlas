@@ -11,7 +11,7 @@ from app.core.text import normalize_key as normalize_text
 from app.modules.encyclopedia.models import EntityRef, Guide, GuideSection, GuideStep
 from app.modules.encyclopedia.providers.achievement_provider import safe_int
 from app.modules.encyclopedia.providers.guide_provider import DOFUS_UNKNOWN_ICON, GUIDE_COMPLETENESS_STATUSES
-from app.modules.encyclopedia.providers.indexed_guide_provider import IndexedGuideProvider, _drop_nested_raw
+from app.modules.encyclopedia.providers.indexed_guide_provider import IndexedGuideProvider
 
 _INDEXED_ENTITY_TYPES = frozenset(
     {"quest", "achievement", "dungeon", "monster", "wanted", "archmonster"}
@@ -307,15 +307,3 @@ class GuideSummaryProvider(IndexedGuideProvider):
             raw={"source_file": source_file},
         )
         return summary, entity_keys
-
-    @staticmethod
-    def _compact_detail_raw(guide: Guide) -> None:
-        object.__setattr__(guide, "raw", _drop_nested_raw(guide.raw, "sections", "parts"))
-        for section in guide.sections:
-            object.__setattr__(section, "raw", _drop_nested_raw(section.raw, "steps"))
-        for part in guide.parts:
-            object.__setattr__(part, "raw", _drop_nested_raw(part.raw, "chapters"))
-            for chapter in part.chapters:
-                object.__setattr__(chapter, "raw", _drop_nested_raw(chapter.raw, "series"))
-                for series in chapter.series:
-                    object.__setattr__(series, "raw", _drop_nested_raw(series.raw, "steps"))

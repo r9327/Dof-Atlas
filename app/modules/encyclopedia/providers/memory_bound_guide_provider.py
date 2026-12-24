@@ -212,7 +212,7 @@ class MemoryBoundGuideProvider(GuideSummaryProvider):
         guide = super()._load_guide(path, order, catalog_entry)
         if guide is None:
             return None
-        self._compact_detail_raw(guide)
+        self._compact_raw(guide)
         self._detail_cache_id = key
         self._detail_cache = guide
         return guide
@@ -764,11 +764,6 @@ def _dump_compact_default_guides() -> int:
     )
     provider._load_in_process()
     for guide in provider._guides:
-        entity_keys = {
-            entity_key
-            for entity_key, guides in provider._by_entity.items()
-            if any(candidate.id == guide.id for candidate in guides)
-        }
         print(
             json.dumps(
                 _summary_payload(guide),

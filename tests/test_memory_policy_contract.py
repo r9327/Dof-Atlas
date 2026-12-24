@@ -673,7 +673,7 @@ def test_guide_name_resolution_uses_prebuilt_index_without_nested_worker() -> No
     source = INDEXED_GUIDE_PROVIDER.read_text(encoding="utf-8")
     resolver = source[
         source.index("def _achievement_name_index"):
-        source.index("def _drop_nested_raw")
+        source.index("_TYPED_CHILDREN")
     ]
     assert "achievement_names.json" in source
     assert "subprocess.run" not in resolver
@@ -810,7 +810,8 @@ def test_manual_guide_route_is_precompiled_inside_existing_guide_worker() -> Non
     worker = MEMORY_GUIDE_PROVIDER.read_text(encoding="utf-8")
 
     assert 'app.guide_manual_preload' not in shell
-    assert "MANUAL_RUNTIME_COMPACT_CACHE" in core
+    cache = GUIDE_MANUAL_CORE.with_name("guide_ultime_manual_runtime_cache.py")
+    assert "MANUAL_RUNTIME_COMPACT_CACHE = (" in cache.read_text(encoding="utf-8")
     assert "restore_manual_runtime_compact_cache(self)" in core
     assert "_build_manual_runtime_compact_cache_in_worker" in worker
     assert "write_manual_runtime_compact_cache(service)" in worker
@@ -1423,48 +1424,11 @@ class MemoryPolicyContractUnittest(unittest.TestCase):
     """Expose pytest-style memory policy contracts to Doctor's unittest runner."""
 
     def test_memory_policy_contracts(self) -> None:
-        test_equipment_runtime_does_not_embed_qt_webengine()
-        test_encyclopedia_public_facade_routes_to_memory_bound_page()
-        test_encyclopedia_runtime_constructs_provider_through_memory_facade()
-        test_encyclopedia_quest_surface_defers_success_and_guide_widgets()
-        test_quests_surface_avoids_eager_widget_barrel_import()
-        test_guide_catalog_surface_defers_rich_guide_module_until_selection()
-        test_quest_catalog_defers_rich_detail_view_until_selection()
-        test_success_progress_sync_streams_compact_rows()
-        test_success_catalog_keeps_alignment_route_profiles_cold()
-        test_success_list_materializes_only_visible_batches()
-        test_achievement_sync_uses_compact_alignment_guide_ids()
-        test_guide_home_worker_keeps_quest_catalogue_and_graph_cold()
-        test_guide_catalog_defers_detail_and_manual_engines()
-        test_memory_bound_page_hibernates_widgets_and_reconstructible_runtime()
-        test_achievement_provider_releases_reconstructible_source_maps()
-        test_services_facade_keeps_progress_runtime_lazy()
-        test_related_index_warmup_runs_outside_long_lived_atlas_process()
-        test_dofus_item_extraction_does_not_parse_monolithic_sources_in_parent()
-        test_guide_name_resolution_uses_prebuilt_index_without_nested_worker()
-        test_guide_provider_releases_reconstructible_catalogue()
-        test_encyclopedia_preload_workers_do_not_capture_parent_payloads()
-        test_launcher_prewarms_reconstructible_caches_before_long_lived_atlas()
-        test_disk_only_preload_does_not_import_home_encyclopedia_runtime()
-        test_quest_preload_keeps_all_rich_catalogues_off_heap()
-        test_craft_preload_and_runtime_are_sqlite_bounded()
-        test_home_release_collects_deleted_widget_cycles_without_working_set_trim()
-        test_preload_retry_reuses_one_qtimer_per_task()
-        test_idle_shell_keeps_macro_runtime_cold_without_clients()
-        test_idle_network_poll_does_not_drain_empty_queues()
-        test_background_related_preload_keeps_runtime_imports_out_of_parent()
-        test_shell_announces_explicit_encyclopedia_tab_before_showing_page()
-        test_memory_page_prefers_explicit_tab_over_hidden_current_tab()
-        test_home_release_clears_loaded_manual_guide_bundle_cache_without_importing_it()
-        test_atlas_manual_guide_disables_bundle_copy_and_wrapper_duplicate_snapshots()
-        test_guide_auto_validation_uses_streamed_success_name_index_first()
-        test_guide_manual_runtime_uses_sqlite_quest_name_index_before_catalogue()
-        test_success_catalogue_keeps_rich_objectives_out_of_resident_rows()
-        test_guide_home_uses_virtualized_delegate_instead_of_widget_forest()
-        test_guide_home_defers_quest_runtime_until_needed()
-        test_guide_home_thumbnails_use_bounded_encyclopedia_cache()
-        test_guide_home_reads_sparse_compact_rows_without_runtime_worker()
-        test_guide_compact_home_rows_skip_rich_entity_decode()
-        test_guide_home_summary_stays_metadata_only()
-        test_guide_compact_worker_never_loads_dofus_item_corpus()
-        test_dofus_item_worker_streams_monolithic_doduda_sources()
+        contracts = {
+            name: value for name, value in globals().items()
+            if name.startswith("test_") and callable(value)
+        }
+        self.assertGreaterEqual(len(contracts), 56)
+        for name, contract in contracts.items():
+            with self.subTest(contract=name):
+                contract()

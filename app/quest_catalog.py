@@ -9,6 +9,7 @@ from time import perf_counter
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -702,7 +703,14 @@ def add_unique(values: list[str], value: str) -> None:
 
 
 def load_character_xp_table(data_dir: Path) -> dict[int, int]:
-    rows = doduda_keyed_rows(data_dir / "char_xp_mappings.json")
+    """Read once per version of the file: every quest load asks for it."""
+    path = data_dir / "char_xp_mappings.json"
+    return dict(_character_xp_table(path, mtime_size_stamp_optional(path)))
+
+
+@lru_cache(maxsize=2)
+def _character_xp_table(path: Path, _stamp: tuple[int, int] | None) -> dict[int, int]:
+    rows = doduda_keyed_rows(path)
     table: dict[int, int] = {}
     for level, row in rows.items():
         value = safe_float(row.get("experiencePoints"))

@@ -110,6 +110,28 @@ class _Route(GuideUltimeRuntimeService):
         return self.complete.index(False)
 
 
+class CompactRawTests(unittest.TestCase):
+    def test_no_level_keeps_a_second_copy_of_its_children(self) -> None:
+        from app.modules.encyclopedia.providers.guide_provider import GuideProvider
+        from app.modules.encyclopedia.models import Guide, GuideSection
+
+        old = GuideSection(
+            id="s", title="S", description="", order=1, steps=(),
+            raw={"steps": [{"id": "a"}], "linked_achievement_ids": [7]},
+        )
+        parts = GuideProvider._parts_from_sections((old,))
+        guide = Guide(
+            id="g", title="G", category="c", sections=(old,), parts=parts,
+            raw={"sections": [1], "parts": [2], "category": "c"},
+        )
+        guides.MemoryBoundGuideProvider._compact_raw(guide)
+
+        self.assertEqual(guide.raw, {"category": "c"})
+        chapter = parts[0].chapters[0]
+        for node in (old, parts[0], chapter, chapter.series[0]):
+            self.assertEqual(node.raw, {"linked_achievement_ids": [7]})
+
+
 class ActiveRouteCardTests(unittest.TestCase):
     def test_current_sheet_is_the_first_incomplete_even_after_later_ones(self) -> None:
         self.assertEqual(

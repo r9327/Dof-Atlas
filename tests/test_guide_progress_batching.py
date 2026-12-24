@@ -4,7 +4,7 @@ import unittest
 
 from app.modules.encyclopedia.services.guide_progress_calculator import GuideProgressCalculator
 from app.modules.encyclopedia.services.guide_quest_view_model import (
-    _local_trackable_objective_ids, trackable_quest_objective_ids,
+    trackable_quest_objective_ids,
 )
 from app.quest_catalog import QuestObjective, QuestRecord, QuestStep
 
@@ -45,7 +45,6 @@ class GuideProgressBatchingTests(unittest.TestCase):
         )
         expected = (10, 11)
         self.assertEqual(trackable_quest_objective_ids(quest), expected)
-        self.assertEqual(_local_trackable_objective_ids(quest), expected)
         self.assertEqual(GuideProgressCalculator.trackable_objective_ids(quest), expected)
 
     def test_empty_progress_does_not_read_persistence(self) -> None:
