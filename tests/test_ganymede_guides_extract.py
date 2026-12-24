@@ -214,7 +214,7 @@ class ActionTests(unittest.TestCase):
         self.assertFalse(any("more" in unit for unit in first["units"]))
         self.assertEqual(again["units"][0]["path"], [{"do": "talk", "same": True}, {"do": "say", "text": 900}])
         self.assertTrue(again["units"][1]["advice"])  # a tip is not an order
-        self.assertEqual(unknown["units"], [{"more": 4}])  # flagged, its words are not kept
+        self.assertEqual(unknown["units"], [{"more": 4, "miss": True}])  # flagged, its words are not kept
         self.assertNotIn("zorble", json.dumps(step))
 
     def test_entity_without_identifier_is_counted(self) -> None:

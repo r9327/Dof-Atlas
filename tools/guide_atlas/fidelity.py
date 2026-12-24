@@ -57,6 +57,8 @@ def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Toke
                     out.append(("guide", catalog.title(fact["guide"])))
                 if fact.get("step"):
                     out.append(("step", fact["step"]))
+            if fact.get("quantity") and not named and fact.get("name"):
+                out.append(("x", fact["quantity"]))
             if fact["do"] == "steps":
                 out += [("step", fact[key]) for key in ("first", "last") if key in fact]
     return out
@@ -133,7 +135,7 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
             missing, added = Counter(wanted) - Counter(found), Counter(found) - Counter(wanted)
             problems.append(f"action {action['n']} : " + (
                 f"il manque {list(missing)[:4]}, en trop {list(added)[:4]}" if missing or added else "ordre différent"))
-        if action["n"] not in covered and any("more" in unit or "path" not in unit for unit in units) and not any(line.get("r") for line in mine):
+        if action["n"] not in covered and any("miss" in unit or "path" not in unit for unit in units) and not any(line.get("r") for line in mine):
             problems.append(f"action {action['n']} : lue en partie, sans astérisque")
     return problems
 

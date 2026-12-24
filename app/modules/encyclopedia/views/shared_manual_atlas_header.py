@@ -10,7 +10,6 @@ from typing import Any, NamedTuple
 
 from PySide6.QtWidgets import QFrame, QHBoxLayout
 
-from app.modules.encyclopedia.services.guide_atlas_route import source_runs
 from app.ui.components import set_unity_progress_counts
 from app.ui.guide_fields import AtlasGuideNote, AtlasGuideRichLine, AtlasGuideTick
 

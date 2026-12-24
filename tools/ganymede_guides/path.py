@@ -32,6 +32,9 @@ _BAG = {"quest items": "quest_items", "quest items tab": "quest_items", "consuma
         "inventory": "inventory", "resources": "resources"}
 # Ordered alternation: at one place in the unit, the first pattern that matches wins.
 _AGAIN = re.compile(r"\b(?:again|once more)\b")
+_VERBS = {"equip": "equip", "wear": "equip", "put": "equip", "buy": "buy", "purchase": "buy", "craft": "craft", "give": "give", "bring": "give",
+          "use": "use_item", "prepare": "prepare", "plan": "prepare", "kill": "beat", "defeat": "beat", "beat": "beat",
+          "complete": "complete", "finish": "complete", "check": "have", "make": "have", "verify": "have"}
 _ANSWER = "\x04{}\x05"  # an answer already recognised, in place of its words
 _FACTS = tuple((code, re.compile(pattern)) for code, pattern in (
     ("answer", r"\x04(?P<id>\d+)\x05"),
@@ -100,6 +103,7 @@ _FACTS = tuple((code, re.compile(pattern)) for code, pattern in (
     ("craft", r"\b(?:craft|make|create|fabricate)(?:ing)? (?:yourself )?" + _DET + _REF.format("ref")),
     ("buy", r"\b(?:buy|purchase)(?:ing)? " + _DET + _REF.format("ref")),
     ("equip", r"\b(?:equip|wear|put on)(?:ping|ing)? " + _DET + _REF.format("ref")),
+    ("by_name", r"\b(?P<verb>equip|wear|put on|buy|purchase|craft|give|bring|obtain|get|receive|retrieve|drop|recover|collect|use|prepare|plan for|bring|kill|defeat|beat|complete|finish|(?:check|make sure|verify)(?: that)? you (?:still |already )?have)(?: at least)? (?:the |a |an |your |him |her |them |some )*(?:(?P<count>\d{1,4}) ?x? )?(?P<thing>[a-z][^.,;:!?()\[\]\x02\x04\n]{3,60})"),
     ("capture", r"\b(?:captur(?:e|ing)|captures? of) " + _DET + _REF.format("ref")),
     ("challenge", r"\b(?:do|complete) a challenge (?:on|against) " + _DET + _REF.format("ref")),
     ("facing", r"\byou (?:will )?(?:face|fight) (?:against )?" + _DET + _REF.format("ref")),
@@ -182,6 +186,22 @@ _COMMON = frozenset("""the and then you your are is be this that these those it 
     map maps quest quests item items guide guides dungeon position area below above following called named using
     placed located present usable finally either sure still together already called""".split())
 
+# Among the unread words, those that change what to do: a refusal, a condition, another gesture.
+_TELLING = frozenset("""if not don dont never no without unless except until before only instead otherwise avoid enough
+    obtain get buy find craft make capture kill use finish complete reach offer unlock defeat hand equip wear
+    collect gather harvest retrieve recover receive bring place put drop pick exchange trade sell pay save open close push pull
+    click talk speak ask answer choose select validate join leave exit enter climb travel return keep wait send take
+    transform fight beat win escape hide search inspect prepare help cast attack cross""".split())
+
+# A sentence that tells something and asks nothing: "This guide covers...", "You obtain the achievement...".
+_TOLD = re.compile(r"^\W*(?:\d\W+)?(?:(?:in )?(?:this|these|here|there|the (?:goal|title|next part|respawn|number|following part|alteration|quests? (?:in|of|below)))\b"
+                   r"|you (?:have |will |are |can |also |now |just |then )*(?:obtain|obtained|started|finished|completed|get|find|unlock|unlocked|be|now|going)\b"
+                   r"|thank|objectives?\b|goal|recommended|it is (?:recommended|possible|not|necessary to be)|congratulations|various|list of|guide content"
+                   r"|explanations?|by reaching|possible|once you have obtained|if you are level|for the level|for information|as a reward|achievements?\b)")
+_GESTURES = frozenset({"at", "walk", "zaap", "zaapi", "click", "talk", "say", "choose", "enter", "exit", "use_item", "fight", "solo_fight",
+                       "group_fight", "ride", "give", "start_quest", "end_quest", "steps", "see", "run_guide", "whole_guide"})
+# "to make them leave", "you obtain a success", "[MG9]": why, what follows, or a guide code. The gesture is complete without.
+_PURPOSE = re.compile(r"\b(?:to|you|which|that|will|it|this) (?:will |also |then |now )?[a-z]+\b|\[? ?\b[a-z]{2}\d{1,3}\b ?\]?|\bnext step\b")
 
 # The source writes a few places otherwise than the game.
 _ALIASES = {"breeders' village": "breeder village", "dune of bones": "dunes of bones", "bone dune": "dunes of bones", "grobe island": "grobe",
@@ -407,6 +427,11 @@ def _fact(code: str, match: re.Match[str], names: GameNames
     if code == "beside_it":
         fact, stop, unsaid_words = _with_stop(_thing_fact("place", groups["what"], names), match.start(), end)
         return ({**fact, "rel": groups["way"]} if fact and fact.get("at") else None), stop, unsaid_words
+    if code == "by_name":
+        called, used = _official(groups["thing"], names, 2, places=False)
+        verb = _VERBS.get(str(groups["verb"]).split()[0], "obtain")
+        count = {"quantity": int(groups["count"])} if groups["count"] else {}
+        return ({"do": verb, "name": called, **count}, match.start("thing") + used, "") if called else (None, 0, "")
     if code in ("in_place", "near", "return_place"):
         return *_named(match, names), ""
     if "what" in groups:
@@ -467,7 +492,8 @@ def read_units(segment: Segment, names: GameNames, speaker: list[int] | None = N
     """The segment's units in order, each with its own facts.
 
     ``path`` (ordered facts), ``when`` (conditions), ``advice`` (not an
-    order) and ``more`` (how many words stay unread; the unit is incomplete).
+    order), ``more`` (how many words stay unread) and ``miss`` (some of them
+    may change what to do).
     ``speaker`` is the NPC of the previous line: "continue speaking to him".
     """
     text = units.linear(segment)
@@ -513,6 +539,11 @@ def _read(unit: units.Unit, names: GameNames, speakers: list[int]) -> dict[str, 
     left = [word for chunk in rest for word in _WORD.findall(chunk) if word not in _COMMON]
     if left or unnamed or not facts:
         out["more"] = len(left)
+        told = [word for chunk in rest for word in _WORD.findall(_PURPOSE.sub(" ", chunk)) if word not in _COMMON]
+        if not facts or any(word in _TELLING for word in told):
+            if _TOLD.match(text) and not any(fact["do"] in _GESTURES for fact in facts):
+                out["advice"] = True
+            out["miss"] = True  # what stays unread may change what to do; other words only describe
     return out
 
 

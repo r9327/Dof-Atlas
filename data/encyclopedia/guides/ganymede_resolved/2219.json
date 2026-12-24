@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "format": "atlas.ganymede_resolved/v1",
-  "source": {"guide_id":2219,"extracted_fingerprint":"sha256:996ce15328558e73c38c1e6c4a0ce46475b25623175ea01ec5ba3544989d8e23","game_release":"dofusdude/dofus3-main@3.7.10.10"},
+  "source": {"guide_id":2219,"extracted_fingerprint":"sha256:afde5a04e2f1da5347e23647b39267d24a1af40ecd557efefd8b02c5eea95110","game_release":"dofusdude/dofus3-main@3.7.10.10"},
   "coverage": {"by_field":{"map":{"ambiguous":16,"resolved":5,"unknown":2},"npc":{"resolved":9},"objective":{"ambiguous":1,"resolved":2,"unknown":3},"quest":{"resolved":11},"ref:item":{"resolved":5},"ref:monster":{"resolved":3}},"steps_by_world_status":{"ambiguous":7},"contradictions":[],"unresolved":{"map:ambiguous:candidates":["ganymede_2219_s0001.1","ganymede_2219_s0001.2","ganymede_2219_s0001.3","ganymede_2219_s0001.4","ganymede_2219_s0002.1","ganymede_2219_s0003.2","ganymede_2219_s0003.3","ganymede_2219_s0003.4","ganymede_2219_s0003.5","ganymede_2219_s0003.6","ganymede_2219_s0003.8","ganymede_2219_s0005.1","ganymede_2219_s0006.3","ganymede_2219_s0006.4","ganymede_2219_s0006.5","ganymede_2219_s0007.3"],"map:unknown:no_map_in_game_fact":["ganymede_2219_s0003.7"],"map:unknown:several_coordinates_in_action":["ganymede_2219_s0004.1"],"objective:ambiguous:candidates":["ganymede_2219_s0003.7"],"objective:unknown:no_matching_objective_in_quest":["ganymede_2219_s0003.3","ganymede_2219_s0003.4","ganymede_2219_s0003.5"]}},
   "fingerprint": "sha256:17e28ee1d013af3aa4276f02eba45d5dab4a9b4becd0a859ed88c1973ad6e4ac",
   "steps": [

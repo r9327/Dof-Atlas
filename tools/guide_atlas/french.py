@@ -27,7 +27,7 @@ VERBS = {
     "exchange": "échanger", "unlock": "débloquer", "lose": "vous perdez", "enter_ref": "entrer dans",
     "allows": "ce guide permet d'obtenir", "like": "comme indiqué dans", "until": "jusqu'à", "from_to": "depuis",
     "against": "contre", "front_ref": "devant", "needless": "inutile si vous avez déjà", "drop_in": "déposer", "only_in": "uniquement dans",
-    "have_all": "vérifier que vous avez les ressources de", "once": "après avoir obtenu ou vaincu",
+    "have_all": "vérifier que vous avez les ressources de", "complete": "terminer", "once": "après avoir obtenu ou vaincu",
 }
 FIXED = {
     "wait": "attendre", "equip_idol": "équiper les idoles avant le combat", "or": "ou", "follower": "(personnage qui vous suit)",
@@ -84,6 +84,8 @@ class French:
         for kind in KINDS:
             if kind in fact:
                 return entity(self.facts, kind, fact[kind], fact.get("quantity"))
+        if "guide" not in fact and fact.get("name"):  # the source names it without a game ID
+            return [[(f"{fact['quantity']} × " if fact.get("quantity") else "") + f"« {self.facts.text(fact['name'])} »"]]
         if "guide" not in fact:
             return []
         step = f"étape {fact['step']}" if fact.get("step") else ""

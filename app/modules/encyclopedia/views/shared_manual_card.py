@@ -88,6 +88,7 @@ class SharedGuideManualCard(CombatCard):
         # Reuse the detached reading blocks of the mounted sheet. No second
         # route or progress cache is retained beyond this widget.
         self._source_objective_snapshots: dict[str, tuple] = {}
+        self.source_rows = []
         self._last_route_position_key = ""
         # Source steps form one continuous reading surface. Their identities
         # stay on each Qt sheet for Doctor, navigation and persistence.
@@ -539,6 +540,8 @@ class SharedGuideManualCard(CombatCard):
                 allow_objectives = not review_only and section_key != "prepare"
                 if allow_objectives:
                     self._source_objective_snapshots[action_id] = source_entries
+                if first_visible_is_text:
+                    self.source_rows.append((target_layout, target_layout.count() - 1))
                 if first_visible_is_text and allow_objectives:
                     self._add_source_dungeon(target_layout, source_rich[0]["runs"], action_id)
                 followups = source_rich[1:] if first_visible_is_text else source_rich

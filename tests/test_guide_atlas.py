@@ -7,7 +7,7 @@ import re
 import unittest
 
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import catalog
+from tools.guide_atlas import catalog, travel
 from tools.guide_atlas.build import build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load
@@ -18,6 +18,14 @@ from tools.guide_atlas.lines import Writer
 
 def _json(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _at(x: int, y: int) -> dict:
+    return {"do": "at", "to": [x, y]}
+
+
+def _walk(maps: int, to: str) -> dict:
+    return {"do": "walk", "maps": maps, "to": to}
 
 
 class GuideAtlasTests(unittest.TestCase):
@@ -116,6 +124,93 @@ class GuideAtlasTests(unittest.TestCase):
         text, _, _ = self._written({"path": [{"do": "talk", "npcs": [393]}, {"do": "say", "text": 824076}]})
         self.assertEqual(len(text), 1)
         self.assertRegex(text[0], r"^Parler à .+, répondre « Demander ")
+
+    # -- travel: the only thing left out of the source -----------------------------
+    def _travel(self, *units: list[dict], start=(-6, -3), after=None, world="Douze", **flags) -> tuple[list[dict], list[str]]:
+        """The facts left in the first of two steps, and what the control says of it."""
+        step = {"step": 1, "position": {"world": world, "x": start[0], "y": start[1]},
+                "actions": [{"n": n, "units": [{"path": path, **(flags if n == len(units) else {})}]}
+                            for n, path in enumerate(units, 1)]}
+        steps = [step]
+        if after:
+            steps.append({"step": 2, "position": {"world": world, "x": after[0], "y": after[1]}, "actions": []})
+        simple = travel.simplify(steps, self.facts)[0]
+        left = [fact for action in simple["actions"] for unit in action["units"] for fact in unit["path"]]
+        return left, travel.lost(step, simple, self.facts)
+
+    def test_an_outdoor_way_becomes_its_arrival_once(self) -> None:
+        left, problems = self._travel([_walk(1, "left")], [_walk(2, "down")], after=(-7, -1))
+        self.assertEqual((left, problems), ([_at(-7, -1)], []))
+        zaap = next(key for key, place in self.facts.zaaps.items() if key[0][0] == "subareas" and (place[0] + 1, place[1]) in self.facts.outside)
+        x, y = self.facts.zaaps[zaap]
+        left, problems = self._travel([{"do": "zaap", "subareas": list(zaap[0][1])}, _walk(1, "right")], after=(x + 1, y))
+        self.assertEqual((left, problems), ([_at(x + 1, y)], []))
+
+    def test_one_leaves_the_house_before_travelling(self) -> None:
+        house = [{"do": "enter", "at": "maison"}]
+        left, problems = self._travel(house, [_at(-7, -3)], [{"do": "exit"}], [_walk(1, "left")], after=(-7, -3))
+        self.assertEqual((left, problems), ([*house, {"do": "exit"}, _at(-7, -3)], []))
+
+    def test_a_way_inside_or_uncertain_or_in_another_world_is_kept(self) -> None:
+        cave, way = [{"do": "enter", "at": "grotte"}], [_walk(1, "left")]
+        self.assertEqual(self._travel(cave, way)[0], [*cave, *way])
+        self.assertEqual(self._travel(way, after=(20, 20))[0], way)  # the next step is elsewhere
+        self.assertEqual(self._travel(way, start=(-600, -600))[0], way)  # no such map in the game
+        self.assertEqual(self._travel(way, after=(-7, -3), world="Xelorium")[0], way)
+        self.assertEqual(self._travel(way, after=(-7, -3), miss=True, more=2)[0], way)  # something there was not read
+
+    def test_the_control_blocks_anything_else_that_goes(self) -> None:
+        talk = {"do": "talk", "npcs": [393]}
+        step = {"position": {"world": "Douze", "x": -6, "y": -3},
+                "actions": [{"n": 1, "units": [{"path": [_walk(1, "left")]}, {"path": [talk]}, {"path": [_at(-9, -3)]}]}]}
+
+        def said(*path: dict) -> list[str]:
+            return travel.lost(step, {**step, "actions": [{"n": 1, "units": [{"path": list(path)}]}]}, self.facts)
+
+        self.assertEqual(said(_at(-7, -3), talk, _at(-9, -3)), [])
+        self.assertTrue(said(_at(-7, -3), _at(-9, -3)))  # the dialogue is lost
+        self.assertTrue(said(_at(-7, -3), talk))  # a position of the source is lost
+        self.assertTrue(said(_at(-8, -3), talk, _at(-9, -3)))  # a position nobody wrote
+        source = _json(GUIDES / "ganymede_extracted/2211.json")
+        guide = _json(cli.OUTPUT / "2211.json")
+        guide["steps"][5]["lines"].pop(2)  # "Sortir"
+        self.assertIn("étape 6", " | ".join(blocking(guide, source, self.facts)))
+
+    # -- ticks and stars ------------------------------------------------------------
+    def test_only_a_listed_object_or_monster_has_its_own_tick(self) -> None:
+        ticked = 0
+        for path in cli.OUTPUT.glob("[0-9]*.json"):
+            for step in _json(path)["steps"]:
+                for line in step["lines"]:
+                    if line.get("check"):
+                        ticked += 1
+                        self.assertNotRegex(line["t"][0][0], r"^(Sortir|Aller|Prendre le zaap|Parler)", path.name)
+        self.assertGreater(ticked, 1000)
+
+    def test_a_star_needs_a_missing_picture_or_information(self) -> None:
+        def marks(*units: dict, image: int = 0) -> list[tuple[str, list[str]]]:
+            source = {"n": 1, "type": "move", "checklist": False, "refs": [], "units": list(units)}
+            if image:
+                source["image"] = {"count": image}
+            return [("".join(run[0] for run in line.runs), line.review)
+                    for line in Writer(self.facts, 2212).write(source, {"n": 1, "refs": []})]
+
+        self.assertEqual(marks({"path": [{"do": "enter", "at": "boutique"}]}, image=1), [("Entrer dans la boutique", [])])
+        self.assertEqual(marks({"path": [{"do": "exit"}], "more": 3}), [("Sortir", [])])  # the words left change nothing
+        self.assertEqual(marks({"path": [{"do": "exit"}], "more": 3, "miss": True}), [("Sortir", ["detail"])])
+        self.assertEqual(marks({"path": [{"do": "click", "at": "levier"}]}, image=1), [("Cliquer sur le levier", ["capture"])])
+        self.assertEqual(marks({"path": [{"do": "click", "at": "levier"}]}, {"path": [{"do": "side", "side": "center"}]}),
+                         [("Cliquer sur le levier au centre", [])])
+
+    def test_counts_tell_pictures_informations_and_advice_apart(self) -> None:
+        for row in _json(cli.OUTPUT / "index.json")["guides"]:
+            marks = [set(line["r"]) for step in _json(cli.OUTPUT / f"{row['id']}.json")["steps"]
+                     for line in step["lines"] if "r" in line]
+            told = [mark for mark in marks if "conseil" not in mark]
+            self.assertEqual(row["counts"]["to_review"], len(told))
+            self.assertEqual(row["counts"]["photos"], sum("capture" in mark for mark in told))
+            self.assertEqual(row["counts"]["infos"], sum(bool(mark - {"capture"}) for mark in told))
+            self.assertEqual(row["counts"]["advice"], len(marks) - len(told))
 
     def test_what_is_unknown_is_marked_not_guessed(self) -> None:
         source = {"n": 1, "type": "npc_talk", "checklist": False, "refs": [], "units": [{"path": [{"do": "talk", "npcs": []}], "more": 0}]}

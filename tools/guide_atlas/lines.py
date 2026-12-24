@@ -25,6 +25,7 @@ PRECISIONS = frozenset({
     "front_ref", "kamas", "see_below", "or", "needless", "only_in", "each_room", "waves", "sidekick", "same_time", "key", "surface",
     "by_visit", "next_step_for", "capture_list", "alignment", "beside_it",
 })
+HOW = ("à ", "au ", "en ", "sur ", "dans ", "devant", "derrière", "sous ", "avec ", "entre ", "le plus", "(", "près")
 # What may stay on the line of the gesture before it, and the word between them.
 FOLLOWS: dict[str, dict[str, str]] = {
     "talk": {**dict.fromkeys(ANSWERS, ", "), **dict.fromkeys(QUESTS | FIGHTS, " pour "), "quest_opens": " : ",
@@ -35,7 +36,13 @@ FOLLOWS: dict[str, dict[str, str]] = {
 FOLLOWS.update({code: FOLLOWS["talk"] for code in ANSWERS})
 FOLLOWS["obtain"] = dict.fromkeys(QUESTS, " pour ")
 NEEDS_PICTURE = frozenset({"path_below", "place_below"})
-SHOWN_BY_IMAGE = frozenset({"click", "enter", "exit", "through", "up", "down", "ride", "stand", "see_below"})
+# A picture helps to find these; "enter the shop" says enough by itself.
+SHOWN_BY_IMAGE = frozenset({"click", "through", "stand", "see_below", "path_follow"})
+WAYS_IN = frozenset({"enter", "exit", "up", "down"})  # the same, only when the place is not named
+# A line made of these alone is a piece of the gesture above it.
+PIECES = frozenset({"side", "furthest", "farther", "in_place", "place", "beside_it", "surface"})
+TAKES_PIECES = frozenset({"click", "enter", "exit", "through", "up", "down", "stand", "see_below", "path_follow", "walk", "go", "at", "obtain", "use_item"})
+LISTED = frozenset({"ref", "have", "prepare", "obtain", "craft", "buy", "give", "beat", "capture", "exchange", "challenge", "facing"})
 COUNTED = frozenset({"prepare", "have", "obtain", "give", "buy", "craft"})
 # Verb of a game objective about an item or a monster (quest_objectives.typeId).
 OBJECTIVES = {2: "montrer", 3: "rapporter", 6: "vaincre", 8: "utiliser", 12: "rapporter l'âme de", 14: "vaincre", 16: "vaincre",
@@ -47,7 +54,32 @@ class Line:
     runs: list[Run] = field(default_factory=list)
     review: list[str] = field(default_factory=list)
     facts: list[dict[str, Any]] = field(default_factory=list)
+    missed: bool = False  # the source says more, and it matters
     lead: bool = False  # ends with ":" and announces a list
+
+    @property
+    def piece(self) -> bool:
+        """"The potion", "in the middle, twice": where or on what, not what to do."""
+        return (bool(self.facts) and not self.lead and not self.missed and self.review == ["detail"]
+                and all(fact["do"] in PIECES for fact in self.facts))
+
+    def take(self, piece: Line) -> bool:
+        """The piece finishes this line when its gesture has a place."""
+        if not any(fact["do"] in TAKES_PIECES for fact in self.facts) or self.lead and len(self.facts) > 1 or "conseil" in self.review:
+            return False
+        ends = self.runs[-1] == [" :"] or len(self.runs[-1]) == 1 and self.runs[-1][0].endswith(" :")
+        first = piece.runs[0] if len(piece.runs[0]) > 1 else [piece.runs[0][0][:1].lower() + piece.runs[0][0][1:]]
+        self.runs = tidy([*self.runs, [" " if ends or any(first[0].startswith(word) for word in HOW) else " : "], first, *piece.runs[1:]])
+        self.lead = False
+        if "capture" in piece.review:
+            self.flag("capture")
+        return True
+
+    @property
+    def listed(self) -> bool:
+        """A thing to have or a monster to beat: the only lines with their own tick."""
+        first = next((fact for fact in self.facts if fact["do"] not in PIECES), {})
+        return first.get("do") in LISTED and ("item" in first or "monster" in first)
 
     def flag(self, reason: str) -> None:
         if reason and reason not in self.review:
@@ -95,17 +127,33 @@ class Writer:
         when = [CONDITIONS[key] for key in unit.get("when", ()) if path or "more" in unit]
         if when:
             lines[0].runs = [[", ".join(when) + (" : " if when[-1] in ("but", "objectif") else ", ")], *lines[0].runs]
-        if "more" in unit:
+        if unit.get("miss"):
             lines[0].flag("detail")
+            lines[0].missed = True
         if unit.get("list"):
             self.listing = True
-            if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "more" not in unit:
+            if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "miss" not in unit:
                 lines[-1].review = []  # the title of the list below
             lines[-1].lead = True
             lines[-1].runs = [*lines[-1].runs, [" :"]]
         for line in lines:
             line.runs = tidy(line.runs)
+            if self._alone(line):
+                line.lead = False
+                line.runs, line.review = [[UNREAD]], ["detail"]
         return lines
+
+    def _alone(self, line: Line) -> bool:
+        """Words that need a gesture nobody read ("or", "at 5 %"): said as such, a name kept."""
+        if not line.facts or any(fact["do"] not in PRECISIONS for fact in line.facts) or line.piece or not line.review:
+            return False
+        said = "".join(run[0] for run in line.runs)
+        if any(len(run) > 1 for run in line.runs) or any(char.isdigit() for char in said):
+            if line.facts[0]["do"] == "near" and len(line.runs) > 1 and line.runs[0] == ["Avec "]:
+                line.runs = line.runs[1:]
+            line.runs = tidy([["À préciser : "], *line.runs])
+            return False
+        return True
 
     @staticmethod
     def _phrase(fact: dict[str, Any], _unit: dict[str, Any]) -> Line:
@@ -121,12 +169,12 @@ class Writer:
             code = fact["do"]
             runs, reason = self.french.say(fact)
             line.flag(reason)
-            if code in COUNTED and "item" in fact and "quantity" not in fact:
+            if code in COUNTED and "item" in fact and "quantity" not in fact and all(row["do"] != "follower" for row in group):
                 line.flag("quantite")
             if len(line.runs) == 0 and code == "near" and len(group) > 1 and not reason:
                 runs = runs[1:]  # "Some One (Tavern) at [1,2]"
             if len(line.runs) == 0 and code == "in_place" and not fact.get("times"):
-                runs = [[runs[0][0].strip("()")]]
+                runs = [[runs[0][0].removeprefix("(").removesuffix(")") if runs[0][0].startswith("(") else runs[0][0]]]
             if code == "at" and before == "at":
                 runs = [position(fact["to"])]
             if code == "at" and before and before not in WALKS and before != "at":
@@ -215,10 +263,11 @@ class Writer:
         if not action.get("image"):
             return
         for line in lines:
-            if any(fact["do"] in SHOWN_BY_IMAGE for fact in line.facts):
+            if any(fact["do"] in SHOWN_BY_IMAGE or fact["do"] in WAYS_IN and not fact.get("at") and not fact.get("name")
+                   and not fact.get("side") for fact in line.facts):
                 line.flag("capture")
                 return
-        if lines and lines[-1].review:
+        if lines and set(lines[-1].review) & {"detail", "objet", "lieu"}:
             lines[-1].flag("capture")
 
 
@@ -270,7 +319,7 @@ def _joined(lines: list[Line]) -> list[Line]:
     out: list[Line] = []
     for line in lines:
         last = out[-1] if out else None
-        if last and is_unread(line) and is_unread(last):
+        if last and is_unread(line) and is_unread(last) or last and line.piece and last.take(line):
             continue
         walks = [fact["do"] in WALKS for fact in line.facts]
         if (last and walks and all(walks) and last.facts and all(fact["do"] in WALKS for fact in last.facts)

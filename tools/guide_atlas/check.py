@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import fidelity
+from tools.guide_atlas import fidelity, travel
 from tools.guide_atlas.facts import Facts
 
 TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
@@ -22,8 +22,12 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
     wanted = [(step["stable_id"], step["step"]) for step in extracted["steps"]]
     if [(step["id"], step["n"]) for step in guide["steps"]] != wanted:
         problems.append("étapes ou ordre différents de la source")
-    for step, source in zip(guide["steps"], extracted["steps"]):
+    simple = travel.simplify(extracted["steps"], facts)
+    for step, original, source in zip(guide["steps"], extracted["steps"], simple):
         where = f"étape {step['n']}"
+        problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts)]
+        problems += [f"{where} : case sur une ligne sans objet ni monstre" for line in step["lines"]
+                     if line.get("check") and not any(run[1] in ("item", "monster", "boss") if len(run) > 1 else " n° " in run[0] for run in line["t"])]
         place = source.get("position")
         if step["at"] != ([place["x"], place["y"]] if place else None):
             problems.append(f"{where} : position différente")

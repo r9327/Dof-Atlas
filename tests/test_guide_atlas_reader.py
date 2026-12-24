@@ -6,9 +6,10 @@ import json
 import unittest
 from types import SimpleNamespace
 
-from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QApplication, QCheckBox, QLabel
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton
 
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
@@ -17,8 +18,10 @@ from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_D
 from app.modules.encyclopedia.services.guide_atlas_route import (
     ACTION, REVIEW_LABELS, step_card_source, step_views, to_review,
 )
-from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, step_line_cost
-from app.modules.encyclopedia.views.shared_manual_atlas_edit import capture_bytes
+from app.modules.encyclopedia.services.guide_source_reading_pages import (
+    paginate_whole_steps, source_monster_target, step_line_cost,
+)
+from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, capture_bytes
 from app.modules.encyclopedia.widgets.guide_card import GuideListModel
 from app.ui.guide_fields import AtlasGuideRichLine
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
@@ -90,7 +93,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
                 service.set_manual_checked(FIRST, stage, True)
                 box = next(((card["manual_stage_id"], line["id"])
                             for card, step in zip(service.cards, service.atlas_guide["steps"], strict=True)
-                            for line in step["lines"] if line.get("check")), None)
+                            for line in step["lines"] if line.get("check") and not self._is_counted(card, line["id"])), None)
                 if box:
                     self.assertTrue(service.set_source_checklist_checked(
                         FIRST, box[0], ACTION, box[1], True, expected=False))
@@ -104,6 +107,13 @@ class AtlasGuideReaderTests(unittest.TestCase):
                 if box:
                     self.assertTrue(service.source_checklist_checked(FIRST, box[0], ACTION, box[1]))
                     self.assertFalse(service.source_checklist_checked(SECOND, box[0], ACTION, box[1]))
+
+    @staticmethod
+    def _is_counted(card: dict, line: str) -> bool:
+        """"5 × this monster": the shared reader counts them instead of a plain tick."""
+        blocks = card["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]
+        return any(item["id"] == line and source_monster_target(item)
+                   for block in blocks if block["type"] == "checklist" for item in block["items"])
 
     def test_the_catalogue_lists_them_with_their_review_count(self) -> None:
         library = AtlasGuideLibrary(edits=GuideEdits(self.root / "edits"))
@@ -139,21 +149,22 @@ class AtlasGuideReaderTests(unittest.TestCase):
         view = reader.open(2212)
         service = view.service
         before = service.lines_to_review()
-        marked = next((index, item) for index in service.steps_to_review() for item in service.step_lines(index)
-                      if item.reasons and any(run[1:2] == ["npc"] for run in item.runs))
+        marked = next((index, item) for index, item in service.infos_to_do()
+                      if any(run[1:2] == ["npc"] for run in item.runs))
         index, name = marked[0], next(run[0] for run in marked[1].runs if run[1:2] == ["npc"])
         view._show_index(index)
         view.atlas_tools.edit_button.setChecked(True)
-        editor = next(line for line in view.atlas_tools.step_editor.lines if line.view.key == marked[1].key)
-        key = editor.view.key
+        key = marked[1].key
+        self._click(view, index, key)
+        editor = view.atlas_tools.editor
         self.assertTrue(editor.add_capture(_picture()))
-        editor = next(line for line in view.atlas_tools.step_editor.lines if line.view.key == key)
         editor.text.setText(f"Parler à {name} près du vase bleu")
-        editor.validate()
-        view.atlas_tools.step_editor.tip.setText("Prendre la potion avant")
-        view.atlas_tools.step_editor.tip_button.click()
+        editor.save_button.click()
+        view.atlas_tools.steps[index].tip_button.click()
+        view.atlas_tools.editor.text.setText("Prendre la potion avant")
+        view.atlas_tools.editor.save_button.click()
         self.assertEqual(service.lines_to_review(), before - 1)
-        self.assertIn(f"* {before - 1} à modifier", view.atlas_tools.review_button.text())
+        self.assertEqual(view.atlas_tools.infos_button.text(), f"Infos à compléter · {len(service.infos_to_do())}")
 
         restarted = self.start()
         again = restarted.open(2212).service
@@ -305,7 +316,8 @@ class AtlasGuideReaderTests(unittest.TestCase):
                 for run in block.get("runs", ()):
                     self.assertNotIn("à modifier", run["text"])
                     self.assertEqual("*" in run["text"], run.get("role") == "review")
-        view.atlas_tools.review_button.setChecked(True)
+        view.atlas_tools.edit_button.setChecked(True)
+        view.atlas_tools.infos_button.setChecked(True)
         listed = [html.unescape(label.text()) for label in view.content.findChildren(AtlasGuideRichLine)]
         self.assertGreater(len(listed), 10)
         self.assertTrue(all(any(reason in text for reason in REVIEW_LABELS.values()) for text in listed[:10]))
@@ -317,8 +329,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
     def test_a_new_generation_keeps_the_own_text_and_marks_a_changed_line(self) -> None:
         reader = self.start()
         service = reader.open(2212).service
-        index = service.steps_to_review()[0]
-        view = next(item for item in service.step_lines(index) if item.reasons)
+        index, view = service.infos_to_do()[0]
         service.save_line(index, view, text="Mon texte", capture=None, done=True)
         guide = json.loads((ATLAS_GUIDES_DIR / "2212.json").read_text(encoding="utf-8"))
         edits = GuideEdits(self.root / "edits").lines("2212")
@@ -330,15 +341,111 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertEqual((changed.runs, changed.reasons), ([["Mon texte"]], ["source"]))
         self.assertEqual(to_review(guide, edits), left + 1)
 
-    def test_captures_to_do_give_step_position_and_what_to_show(self) -> None:
+    # -- editing in place --------------------------------------------------------
+    def _row(self, view, index: int, key: str):
+        if index in view.atlas_tools.steps:
+            return view.atlas_tools.steps[index].rows[key]
+        layout, place = view.step_pages.sheets[index].source_rows[view.service.shown_rows(index).index(key)]
+        return layout.itemAt(place).widget()
+
+    def _click(self, view, index: int, key: str) -> None:
+        QTest.mouseClick(self._row(view, index, key), Qt.LeftButton)
+        QTest.qWait(1)
+
+    def test_reading_shows_the_edit_button_and_nothing_else_of_it(self) -> None:
+        view = self.start().open(2211)
+        tools = view.atlas_tools
+        for index in range(len(view.service.cards)):
+            view._show_index(index)
+            words = [button.text() for button in view.content.findChildren(QPushButton) if button.isVisibleTo(view)]
+            self.assertFalse({"Enregistrer", "Coller une capture", "Annuler", "+ Astuce"} & set(words))
+            shown = " ".join(label.text() for label in view.content.findChildren(QLabel))
+            self.assertNotIn("Conseil à écrire", shown)  # listed for the owner, never read by the player
+            self.assertNotIn("Emplacement de capture", shown)
+        self.assertTrue(tools.edit_button.isVisibleTo(view))
+        self.assertFalse(tools.photos_button.isVisibleTo(view) or tools.infos_button.isVisibleTo(view))
+        self.assertIsNone(tools.editor)
+
+    def test_a_click_opens_only_that_line_and_cancel_changes_nothing(self) -> None:
+        view = self.start().open(2211)
+        view._show_index(5)
+        first, second = view.service.step_lines(5)[0].key, view.service.step_lines(5)[2].key
+        self._click(view, 5, first)
+        self.assertIsNone(view.atlas_tools.editor)  # reading: a click edits nothing
+        view.atlas_tools.edit_button.setChecked(True)
+        self.assertEqual(view.content.findChildren(LineEditor), [])
+        self._click(view, 5, first)
+        self._click(view, 5, second)
+        editor = view.atlas_tools.editor
+        self.assertEqual((editor.view.key, editor.text.text()), (second, "Sortir"))
+        self.assertFalse(self._row(view, 5, first).isHidden())
+        editor.text.setText("Autre texte")
+        editor.add_capture(_picture())
+        editor.cancel_button.click()
+        QTest.qWait(1)
+        self.assertIsNone(view.atlas_tools.editor)
+        self.assertEqual(view.service.edits, {})
+        view.atlas_tools.edit_button.setChecked(False)
+        self.assertEqual(view.atlas_tools.steps, {})
+
+    def test_photos_to_do_goes_to_each_missing_picture_in_turn(self) -> None:
         view = self.start().open(2212)
-        todo = view.service.captures_to_do()
-        self.assertTrue(todo)
-        view.atlas_tools.captures_button.setChecked(True)
-        self.assertIn(f"Captures à faire · {len(todo)}", view.atlas_tools.captures_button.text())
-        view.atlas_tools._open_capture_step(todo[-1][0])
-        self.assertEqual(view.view_index, todo[-1][0])
-        self.assertTrue(view.atlas_tools.edit_button.isChecked())
+        tools, service = view.atlas_tools, view.service
+        todo = [(index, item.key) for index, item in service.photos_to_do()]
+        self.assertGreater(len(todo), 2)
+        tools.edit_button.setChecked(True)
+        self.assertEqual(tools.photos_button.text(), f"Photos à faire · {len(todo)}")
+        for index, key in todo[:2]:
+            tools.photos_button.click()
+            self.assertIn(index, view.step_pages.rendered)
+            self.assertEqual(tools.editor.view.key, key)
+        editor = tools.editor
+        editor.text.setText("Cliquer ici")
+        editor.save_button.click()  # new words alone do not replace the picture
+        self.assertEqual(len(service.photos_to_do()), len(todo))
+        QTest.qWait(1)
+        view.atlas_tools.open_line(*todo[1])
+        tools.editor.add_capture(_picture())
+        tools.editor.save_button.click()
+        QTest.qWait(1)
+        self.assertEqual(tools.photos_button.text(), f"Photos à faire · {len(todo) - 1}")
+        tools.photos_button.click()
+        self.assertEqual(tools.editor.view.key, todo[2][1])
+
+    def test_an_advice_is_written_from_the_list_then_read_in_its_place(self) -> None:
+        view = self.start().open(2211)
+        tools, service = view.atlas_tools, view.service
+        index, advice = service.advice_to_write()[0]
+        self.assertNotIn(advice.key, service.shown_rows(index))
+        tools.edit_button.setChecked(True)
+        tools.open_line(index, advice.key)
+        tools.editor.text.setText("Garder la potion pour la fin")
+        tools.editor.save_button.click()
+        QTest.qWait(1)
+        self.assertIn(advice.key, service.shown_rows(index))
+        self.assertIn("Garder la potion pour la fin", self._row(view, index, advice.key).text())
+
+    def test_every_step_tick_is_in_one_column_beside_its_first_line(self) -> None:
+        view = self.start().open(2211)
+        window = view.window()
+        window.resize(1180, 900)
+        window.show()
+        self.addCleanup(window.hide)
+        view._show_index(5)
+        QTest.qWait(20)
+        pages = view.step_pages
+        self.assertGreater(len(pages.rendered), 1)
+        self.assertEqual(len({tick.mapTo(view.content, tick.rect().topLeft()).x() for tick in pages.ticks.values()}), 1)
+        for index, tick in pages.ticks.items():
+            layout, place = pages.sheets[index].source_rows[0]
+            line = layout.itemAt(place).widget()
+            middle = tick.mapTo(view.content, tick.rect().center()).y()
+            self.assertLessEqual(abs(line.mapTo(view.content, line.rect().center()).y() - middle), 4)
+        view._show_index(4)  # a list of objects: its own boxes share a second column
+        QTest.qWait(20)
+        boxes = [box for box in pages.sheets[4].findChildren(QCheckBox, "GuideManualSourceChecklist")]
+        self.assertGreater(len(boxes), 5)
+        self.assertEqual(len({box.mapTo(view.content, box.rect().topLeft()).x() for box in boxes}), 1)
 
     def test_an_unreadable_picture_is_refused_and_a_large_one_is_reduced(self) -> None:
         self.assertEqual(capture_bytes(QImage()), b"")

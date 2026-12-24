@@ -10,12 +10,14 @@ from typing import Any
 
 from app.core.doduda_rows import array_rows, keyed_rows, rows_by_id
 from tools.ganymede_guides.npc_names import GAME_DIR
+from tools.guide_atlas import travel
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ROOT / "data/encyclopedia/guides"
 TABLES = ("items", "item_types", "monsters", "npcs", "quests", "quest_objectives", "subareas", "areas",
           "dungeons", "achievements", "jobs", "recipes", "maps_information")
 SOUL_STONE_TYPES = frozenset({83, 85})
+TWELVE = 1  # maps_information.worldMap of the World of the Twelve
 QUEST_CATEGORY = 3  # item_types.categoryId of quest objects
 
 
@@ -48,6 +50,17 @@ class Facts:
     @cached_property
     def _bosses(self) -> frozenset[int]:
         return frozenset(int(boss) for row in self.tables["dungeons"].values() for boss in array_rows(row.get("bosses")))
+
+    @cached_property
+    def outside(self) -> frozenset[tuple[int, int]]:
+        """Positions of the World of the Twelve that have a map: /travel reaches them."""
+        return frozenset((int(row["posX"]), int(row["posY"])) for row in self.tables["maps_information"].values()
+                         if row.get("worldMap") == TWELVE)
+
+    @cached_property
+    def zaaps(self) -> dict[tuple[Any, ...], tuple[int, int]]:
+        paths = sorted((GUIDES / "ganymede_extracted").glob("[0-9]*.json"))
+        return travel.learn_zaaps(json.loads(path.read_text(encoding="utf-8")) for path in paths)
 
     def item_type(self, item: int) -> int:
         return int((self.tables["items"].get(item) or {}).get("typeId") or 0)

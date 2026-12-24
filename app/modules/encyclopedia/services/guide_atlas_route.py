@@ -15,8 +15,9 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import projec
 
 ACTION = "etape"
 OWN_TIP = "astuce"
+PHOTO, ADVICE = "capture", "conseil"
 REVIEW_LABELS = {
-    "detail": "le guide d'origine en dit plus que ce qui est écrit ici",
+    "detail": "condition, nom ou geste à préciser",
     "lieu": "lieu à nommer",
     "objet": "objet à cliquer à nommer",
     "pnj": "PNJ à nommer",
@@ -27,7 +28,7 @@ REVIEW_LABELS = {
     "ecart": "le guide d'origine et le jeu ne disent pas la même chose",
     "role": "chose citée sans dire quoi en faire",
     "conseil": "conseil du guide d'origine à écrire avec tes mots",
-    "capture": "capture à ajouter",
+    "capture": "photo à ajouter",
     "source": "cette ligne a changé depuis ta version",
 }
 _MIME = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
@@ -76,14 +77,24 @@ class LineView:
     def reasons(self) -> list[str]:
         if self.edit and self.edit.get("source") != self.fingerprint:
             return ["source"]
+        photo = PHOTO in self.line.get("r", ()) and not self.edit.get("capture")
         if self.edit.get("done"):
-            return []
-        return [reason for reason in self.line.get("r", ())
-                if not (reason == "capture" and self.edit.get("capture"))]
+            # Kept as it was written: nothing is missing. New words do not replace the picture.
+            return [PHOTO] if photo and self.edit.get("text") else []
+        return [reason for reason in self.line.get("r", ()) if reason != PHOTO or photo]
 
     @property
-    def wants_capture(self) -> bool:
-        return bool(self.line.get("img")) and not self.edit.get("capture")
+    def wants_photo(self) -> bool:
+        return PHOTO in self.reasons and not self.is_unwritten_advice
+
+    @property
+    def is_unwritten_advice(self) -> bool:
+        """An advice of the source nobody has written yet: listed for the owner, never read by the player."""
+        return ADVICE in self.line.get("r", ()) and not self.edit.get("text")
+
+    @property
+    def wants_info(self) -> bool:
+        return bool(set(self.reasons) - {PHOTO}) and not self.is_unwritten_advice
 
 
 def why(reasons: list[str]) -> str:
@@ -105,7 +116,8 @@ def step_card_source(step: dict[str, Any], edits: dict[str, dict[str, Any]], sto
         blocks.append({"type": "paragraph", "runs": source_runs([["Mon astuce : "], [own_tip]])})
     blocks += [{"type": "paragraph", "runs": source_runs(tip["t"])} for tip in step["tips"]]
     for view in step_views(step, edits):
-        _add_line(blocks, view, store)
+        if not view.is_unwritten_advice:
+            _add_line(blocks, view, store)
     return {
         "source_step_id": step["id"], "title": step["title"],
         "actions": [{"action_id": ACTION, "kind": "quest", "text": "".join(run["text"] for run in lead),
@@ -129,8 +141,6 @@ def _add_line(blocks: list[dict[str, Any]], view: LineView, store: GuideEdits) -
         blocks.append({"type": "paragraph", "runs": runs})
     if view.edit.get("capture"):
         blocks.append(_capture_block(store.capture_path(view.edit["capture"])))
-    elif view.line.get("img") and "capture" not in reasons:
-        blocks.append({"type": "paragraph", "runs": source_runs([["Emplacement de capture (facultatif)"]])})
 
 
 def _capture_block(path: Path | None) -> dict[str, Any]:
@@ -147,9 +157,22 @@ def guide_route(guide: dict[str, Any], edits: dict[str, dict[str, Any]], store: 
     })
 
 
+def shown_rows(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[str]:
+    """The key behind each displayed row of ``step_card_source``, in the same order; "" when it is not a line."""
+    rows = [""]
+    if edits.get(f"{step['id']}/{OWN_TIP}", {}).get("text"):
+        rows.append(f"{step['id']}/{OWN_TIP}")
+    rows += [""] * len(step["tips"])
+    for view in step_views(step, edits):
+        if not view.is_unwritten_advice:
+            rows += [view.key, *([""] if view.edit.get("capture") else [])]
+    return rows
+
+
 def to_review(guide: dict[str, Any], edits: dict[str, dict[str, Any]]) -> int:
-    return sum(bool(view.reasons) for step in guide["steps"] for view in step_views(step, edits))
+    """Lines that miss a picture or an information; the advice to write is not one."""
+    return sum(view.wants_photo or view.wants_info for step in guide["steps"] for view in step_views(step, edits))
 
 
-__all__ = ["ACTION", "LineView", "OWN_TIP", "REVIEW_LABELS", "guide_route", "source_runs", "step_card_source",
+__all__ = ["ACTION", "LineView", "OWN_TIP", "REVIEW_LABELS", "guide_route", "shown_rows", "source_runs", "step_card_source",
            "step_views", "to_review", "why"]

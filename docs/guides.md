@@ -54,7 +54,7 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
   les candidats du jeu, et refuse un objectif choisi par élimination s'il nomme un autre PNJ.
 - Parcours : `path` donne les gestes de chaque ligne dans l'ordre (entrer, monter, cliquer,
   parler, répondre, zaap, cartes à parcourir), avec des codes d'Atlas (`places.py`) et des IDs
-  du jeu. `more` signale une ligne qui dit plus que ces faits, `tips` une astuce non reprise.
+  du jeu. `more` : mots non lus; `miss` : ils comptent; `tips` : astuce non reprise.
 - Images : on note seulement qu'une action a une image (`image.count`, `relation`), jamais
   l'image ni son adresse.
 - Quantités : celle du guide, sinon celle de l'objectif de quête qui nomme l'objet ou le
@@ -111,7 +111,7 @@ Le registre de production et ce témoin n'existent pas encore.
 ## Les 95 guides pas à pas
 
 `tools.guide_atlas` écrit un fichier par guide dans `data/encyclopedia/guides/atlas_guides/`
-et leur index (empreinte, compteurs). Mêmes étapes et même ordre que la source; phrases et
+et leur index. Mêmes étapes et même ordre que la source; phrases et
 astuces écrites par Atlas; noms et IDs du jeu; aucun texte, image ni lien d'origine.
 
 ```powershell
@@ -119,17 +119,18 @@ py -3.13 -m tools.guide_atlas           # contrôle, n'écrit rien
 py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 ```
 
-- Contrôle action par action avec la source : un écart bloque. Une action mal comprise garde
-  un `*` fluo, sa raison au survol et dans « à modifier ». Jamais deviné.
-- « Modifier » : texte, astuce, capture, gardés hors Git dans `data/local/guide_edits/`; une
-  régénération n'y touche pas. Si la ligne d'Atlas a changé, le `*` revient et la version du
-  propriétaire reste affichée.
-- Pages de 8 à 16 lignes, étape jamais coupée. Une case par étape; « Valider » coche les
-  étapes affichées, « Annuler » revient. Réouverture à la première étape non faite.
+- Contrôle action par action avec la source : un écart bloque. Seule exception, `travel.py` :
+  un déplacement extérieur sûr devient sa position d'arrivée.
+- `*` fluo : photo ou information manquante, raison au survol. Un conseil à écrire n'est
+  jamais montré au joueur.
+- « Modifier » : la ligne cliquée s'ouvre sur place. Textes et captures restent dans
+  `data/local/guide_edits/`, hors Git; une régénération n'y touche pas. Si la ligne d'Atlas a
+  changé, le `*` revient et la version du propriétaire reste affichée.
+- Pages de 8 à 16 lignes, étape jamais coupée. Une case par étape, une par objet ou monstre
+  listé; « Valider » coche la page, « Annuler » revient.
 - En-tête : « Ressources » et « À faire », replié après la première page, choix retenu.
 - Personnages connectés seulement; un déconnecté ne reçoit rien et garde sa progression.
-- Un fichier qui ne correspond pas à l'index ne s'ouvre pas. Retour arrière : annuler le
-  commit; la progression n'est pas touchée.
+- Un fichier différent de l'index ne s'ouvre pas.
 
 ## Générateur de parcours
 

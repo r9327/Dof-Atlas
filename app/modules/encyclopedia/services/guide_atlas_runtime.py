@@ -1,11 +1,12 @@
 """One opened Atlas guide: the shared runtime, its header and the owner's edits."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from app.modules.encyclopedia.services.guide_atlas_edits import line_fingerprint
 from app.modules.encyclopedia.services.guide_atlas_route import (
-    OWN_TIP, LineView, guide_route, step_card_source, step_views, to_review,
+    OWN_TIP, LineView, guide_route, shown_rows, step_card_source, step_views, to_review,
 )
 from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import ImportedSourceManualRuntimeService
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
@@ -41,12 +42,20 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
     def lines_to_review(self) -> int:
         return to_review(self.atlas_guide, self.edits)
 
-    def steps_to_review(self) -> list[int]:
-        return [index for index in range(len(self.cards)) if any(view.reasons for view in self.step_lines(index))]
+    def _lines(self, wanted: Callable[[LineView], bool]) -> list[tuple[int, LineView]]:
+        return [(index, view) for index in range(len(self.cards)) for view in self.step_lines(index) if wanted(view)]
 
-    def captures_to_do(self) -> list[tuple[int, LineView]]:
-        return [(index, view) for index in range(len(self.cards)) for view in self.step_lines(index)
-                if view.wants_capture]
+    def photos_to_do(self) -> list[tuple[int, LineView]]:
+        return self._lines(lambda view: view.wants_photo)
+
+    def infos_to_do(self) -> list[tuple[int, LineView]]:
+        return self._lines(lambda view: view.wants_info)
+
+    def advice_to_write(self) -> list[tuple[int, LineView]]:
+        return self._lines(lambda view: view.is_unwritten_advice and bool(view.reasons))
+
+    def shown_rows(self, index: int) -> list[str]:
+        return shown_rows(self.atlas_guide["steps"][index], self.edits)
 
     def save_line(self, index: int, view: LineView, *, text: str, capture: str | None, done: bool) -> None:
         """Text equal to the guide's own is not an edit: the line keeps following the guide."""

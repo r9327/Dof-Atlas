@@ -190,6 +190,7 @@ class SourceObjectivesCard(SourceTextCard):
     character_key: str
     _source_stage_id: Any
     _source_objective_snapshots: dict[str, tuple]
+    source_rows: list[tuple[QVBoxLayout, int]]  # where each displayed source block was laid, in order
 
     def _can_edit_source_objectives(self) -> bool:
         cached = getattr(self, "_source_objectives_editable", None)
@@ -302,6 +303,7 @@ class SourceObjectivesCard(SourceTextCard):
     ) -> None:
         """Display actionable source blocks in order."""
         for block in blocks:
+            self.source_rows.append((target_layout, target_layout.count()))
             kind = block["type"]
             if kind in {"paragraph", "heading"}:
                 runs = block["runs"]
@@ -318,6 +320,8 @@ class SourceObjectivesCard(SourceTextCard):
             elif kind == "checklist_item":
                 item = block["item"]
                 if allow_objectives and self._add_source_monster(target_layout, item, action_id):
+                    rows = target_layout.itemAt(target_layout.count() - 1).widget().layout()  # one panel for them all
+                    self.source_rows[-1] = (rows, rows.count() - 1)
                     continue
                 label = QLabel()
                 label.setObjectName("GuideManualSourceChecklistText")

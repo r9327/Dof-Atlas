@@ -11,15 +11,16 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import catalog, header, tips
+from tools.guide_atlas import catalog, header, tips, travel
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, entity
-from tools.guide_atlas.lines import UNREAD, Line, Writer
+from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
 
 FORMAT = "atlas.guide/v1"
+GOING = travel.WAY | {"at", "go", "exit"}
 # Why a line carries "*". The reader shows the French label.
 REASONS = {
-    "detail": "le guide d'origine en dit plus que ce qui est écrit ici",
+    "detail": "condition, nom ou geste à préciser",
     "role": "dire quoi faire de cet objet ou de ce monstre",
     "conseil": "conseil du guide d'origine à réécrire",
     "lieu": "lieu à nommer",
@@ -44,7 +45,9 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     advice = tips.tips(pairs, facts, top)
     gaps = {entry["at"]: entry for entry in resolved["coverage"]["contradictions"] if entry.get("review")}
     writer = Writer(facts, number)
-    steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], [])) for step, solved in pairs]
+    simple = travel.simplify(extracted["steps"], facts)
+    steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
+             for step, (_, solved) in zip(simple, pairs, strict=True)]
     title, category = catalog.GUIDES[number]
     guide = {
         "format": FORMAT, "id": catalog.atlas_id(number), "title": title, "category": category,
@@ -64,12 +67,27 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     writer.new_step()
     for action, fact in zip(step["actions"], solved["actions"], strict=True):
         new = _rows(action, fact, writer, gaps.get(f"{step['stable_id']}.{action['n']}"))
+        if rows and new and new[0]["line"].piece and "gap" not in new[0] and rows[-1]["line"].take(new[0]["line"]):
+            rows[-1]["t"] = rows[-1]["line"].runs
+            rows[-1]["with"] = [*rows[-1].get("with", ()), action["n"], *new[0].get("with", ())]
+            if "img" in new[0]:
+                rows[-1]["img"] = rows[-1].get("img", 0) + new[0]["img"]
+            if rows[-1]["line"].review:
+                rows[-1]["r"] = rows[-1]["line"].review
+            new = new[1:]
         if rows and new and _unread(new[0]) and rows[-1]["t"] == new[0]["t"] and _unread(rows[-1]):  # said once, and it says for which lines
             rows[-1]["with"] = [*rows[-1].get("with", ()), action["n"], *new[0].get("with", ())]
             if "img" in new[0]:
                 rows[-1]["img"] = rows[-1].get("img", 0) + new[0]["img"]
             new = new[1:]
         rows += new
+    for row, after in zip(rows, [*rows[1:], None], strict=True):
+        # A colon that announced the picture of the source, or that nothing follows.
+        alone = "img" in row or after is None or any(fact["do"] in GOING for fact in after["line"].facts[:1])
+        if alone and row["t"][-1][0].endswith(" :"):
+            row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0][:-2]]])
+        if row.pop("line").piece:
+            row["t"] = tidy([["À repérer : "], [row["t"][0][0][:1].lower() + row["t"][0][0][1:], *row["t"][0][1:]], *row["t"][1:]])
     if not rows:
         written = any(action.get("units") for action in step["actions"])
         rows = [{"id": "a0", "t": [["Passer à l'étape suivante."]]} if written else
@@ -111,9 +129,10 @@ def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
     pictured = [index for index, line in enumerate(lines) if "capture" in line.review]
     shown = (pictured or [0])[0] if action.get("image") else -1
     for index, line in enumerate(lines):
-        row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{index}" if index else ""), "t": line.runs}
-        if action["checklist"]:
+        row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{index}" if index else ""), "t": line.runs, "line": line}
+        if action["checklist"] and line.listed:
             row["check"] = 1
+            line.review = [reason for reason in line.review if reason != "role"]  # a list to tick says enough by itself
         if line.review:
             row["r"] = line.review
         if index == shown:
@@ -139,7 +158,12 @@ def _gap(gap: Mapping[str, Any], facts: Facts) -> str:
 def _counts(steps: list[dict[str, Any]]) -> dict[str, Any]:
     lines = [line for step in steps for line in step["lines"]]
     reasons = Counter(reason for line in lines for reason in line.get("r", ()))
-    return {"steps": len(steps), "lines": len(lines), "to_review": sum("r" in line for line in lines),
+    marks = [set(line.get("r", ())) for line in lines]
+    missing = [mark for mark in marks if mark and "conseil" not in mark]  # an advice to write is counted apart
+    return {"steps": len(steps), "lines": len(lines), "to_review": len(missing),
+            "photos": sum("capture" in mark for mark in missing),
+            "infos": sum(bool(mark - {"capture"}) for mark in missing),
+            "advice": sum("conseil" in mark for mark in marks),
             "reasons": dict(sorted(reasons.items())), "captures": sum("img" in line for line in lines),
             "tips": sum(len(step["tips"]) for step in steps)}
 

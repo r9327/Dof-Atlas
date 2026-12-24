@@ -22,6 +22,7 @@ class AtlasStepPages:
         self.view = view
         self.rendered = range(0)
         self.ticks: dict[int, AtlasGuideTick] = {}
+        self.sheets: dict[int, Any] = {}
         self._pages: tuple[range, ...] = ()
         self._key: tuple[int, int] | None = None
         self._undo: list[tuple[int, tuple[str, ...]]] = []
@@ -49,7 +50,8 @@ class AtlasStepPages:
     def jump(self, value: int) -> None:
         """A typed step number, or one arrow click: the page before or after."""
         jump, page = self.view.page_jump, self.current()
-        if value == page.start + 1 - jump.singleStep() and not jump.lineEdit().isModified():
+        # One arrow click below the first step stops at 1.
+        if value == max(1, page.start + 1 - jump.singleStep()) and not jump.lineEdit().isModified():
             self.turn(-1)
         else:
             self.view._show_index(value - 1)
@@ -70,6 +72,7 @@ class AtlasStepPages:
     def render(self, *, reset_scroll: bool) -> None:
         view = self.view
         self.ticks.clear()
+        self.sheets.clear()
         self.rendered = self.current()
         shown = None
         for number in self.rendered:
@@ -94,7 +97,13 @@ class AtlasStepPages:
             beside.addStretch(1)
             layout.addLayout(beside)
             sheet = view._mount_sheet(number, show_header_title=False)
+            self.sheets[number] = sheet
             sheet.page_check.hide()
+            for panel in sheet.findChildren(QFrame, "GuideManualCombatSection"):
+                # Boxes of monsters and of objects share one column: no frame of their own.
+                panel.setObjectName("GuideManualLineRow")
+                panel.setGraphicsEffect(None)
+                panel.layout().setContentsMargins(0, 0, 0, 0)
             sheet.setMinimumHeight(0)  # several sheets share the page: each keeps its real height
             layout.addWidget(sheet, 1)
             view.cards_layout.addWidget(row)
