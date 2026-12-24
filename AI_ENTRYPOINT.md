@@ -2,12 +2,14 @@
 
 Root `AGENTS.md` is the bootstrap; Doctor is the control plane, the agent
 owns code. This detailed protocol is not a second unconditional startup read.
+Subject docs: `README.md` § Documentation; read only the touched subject and
+update that doc in the same PR.
 
 ## Required loop
 
 Before resuming an open main-targeting PR, inspect exact HEAD/base/merge-base,
 ahead/behind, mergeability and dependency changes via the
-[branch drift preflight](docs/doctor-on-demand-pr.md#préflight-de-divergence-des-pr--436).
+[branch drift preflight](docs/outils.md#dérive-dune-pr).
 Reconcile merged dependencies, overlap or conflicts before dependent edits.
 Unknown/stale ≠ PASS; never force-push or blanket ours/theirs.
 
@@ -20,17 +22,49 @@ if requested. --include-rules includes exact missing BEFORE_EDIT text;
 --received-rules accepts explicit retained ranges only in the same active
 context; absent/changed text is read again. No proof transferred. Omit
 --compact for detail; remote PR drift remains separate. Use --structural for moves/deletion,
-dependency/cycle/architecture work; exact-SHA Graphify required before edits.
+dependency/cycle/architecture work: § Graphify before edits.
 Use agent explain for unclear routes; resolve REVIEW/BLOCKED, never guess.
-On GitHub-only without Python, follow docs/doctor-on-demand-pr.md and its
+On GitHub-only without Python, follow docs/outils.md and its
 exact-SHA/freshness artifact procedure; source or old artifacts are not tool
 execution.
 
+Phase-sized change, major feature, migration or structural refactor: derive scope from
+the repository, then generate a compact spec, never a second source of truth nor a user
+questionnaire; trivial or small targeted changes need none:
+`py -3.13 -m tools.work_spec --objective "..." --scope <scope> [--structural] --json`
+
 ### Specialist diagnostics
 
-Other Draft tools/benchmarks use docs/atlas-tools-on-demand.md
+Other Draft tools/benchmarks use docs/outils.md
 (/atlas tools, audit, ponytail, oss, bounded bench); no Windows/real DOFUS
 or phase proof by implication.
+
+## Graphify (structure and consumers)
+
+Mandatory for non-trivial structural work: refactor, deletion, move, dependencies,
+cycles, consumer discovery, architecture cleanup, blast radius, tool consolidation.
+Optional for trivial edits that do not change structure. It complements source, tests
+and contracts, and never replaces them.
+
+1. Identify the exact candidate SHA and use a graph built from that same SHA.
+2. Run `agent plan --structural`: it requires a current graph, never starts a scan.
+3. Inspect relevant nodes, hubs, cycles, communities; find likely consumers and impact
+   paths with `explain --view graph <paths>`.
+4. Confirm important relationships, inferred edges above all, in current source, runtime
+   consumers and tests before editing.
+5. After a meaningful structural change, regenerate and compare the affected area.
+
+Never justify deletion or decoupling from text search alone, nor from the graph alone:
+reports do not certify the absence of dynamic or indirect consumers. A cleaner graph never
+justifies a functional, performance or persistence regression.
+
+Local checkout: refresh the graph locally. GitHub-only: use the `Graphify Code Map`
+artifact of the exact SHA (Draft: `/atlas graphify [SHA]`). Neither: say so and stop before
+a risky structural refactor. Absent, unverified, stale or invalid graph is never PASS.
+
+`tools/agent.py` owns plans, Doctor diagnostics, `tools/graphify.py` the single pinned
+command sequence, `tools.atlas_integrity` validation. Never run `graphify hook install`:
+Atlas owns its Git hooks. Commands and limits: docs/outils.md § Graphify.
 
 ## Machine-readable tool execution contract
 
@@ -75,7 +109,7 @@ Every non-trivial agent consumes `ai_tool_workflow` in
 
 - tools/setup_doctor_oss.ps1 checks Ruff/zizmor
   without installation by default; -Install is separate, explicit developer
-  opt-in; neither is a runtime dependency. docs/doctor-oss-routing.md owns
+  opt-in; neither is a runtime dependency. docs/outils.md owns
   details. 34 catalog candidates ≠ 34 installed. Only approved adapters
   auto-run; keep #313 tool integration and #346 real-PC Windows evidence open.
 
@@ -107,5 +141,4 @@ action or before editing behavior they govern (replan on expansion). Changes
 to CI, validation selection or certification require full PHASE_CERTIFICATION.md
 before editing, even in a context-only path. Reading does not change
 edit authorization. AGENTS.md, docs/AI_AGENT_RULES.md,
-DEVELOPMENT_GUARDRAILS.md, ZERO_TRUST_RULES.md and PHASE_CERTIFICATION.md
-remain authoritative.
+DEVELOPMENT_GUARDRAILS.md and PHASE_CERTIFICATION.md remain authoritative.

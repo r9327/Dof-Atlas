@@ -17,9 +17,6 @@ class WorldService:
     def import_manifest(self) -> dict[str, Any]:
         return map_view_manifest.import_map_view_manifest()
 
-    def import_seed(self) -> dict[str, Any]:
-        return self.import_manifest()
-
     def get_map_views(self) -> list[dict[str, Any]]:
         return world_db.get_map_views()
 

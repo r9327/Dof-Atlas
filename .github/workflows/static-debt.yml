@@ -17,17 +17,25 @@ on:
       - "pyproject.toml"
       - "requirements-static.txt"
       - ".github/workflows/static-debt.yml"
+  workflow_call:
+    inputs:
+      required:
+        description: Called by Phase Certification for a Ready PR
+        required: true
+        type: boolean
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dof-atlas-static-debt-${{ github.event.pull_request.number || github.ref }}
+  group: dof-atlas-static-debt-${{ github.event.pull_request.number || github.ref }}-${{ inputs.required && 'required' || 'draft' }}
   cancel-in-progress: true
 
 jobs:
   ratchet:
+    # On a Ready PR, Phase Certification calls this file: no second run here.
+    if: inputs.required || github.event_name == 'workflow_dispatch' || github.event.pull_request.draft
     name: Static Debt / Ruff, Vulture, Pyright, Atlas rules ratchet
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -36,6 +44,7 @@ jobs:
         with:
           persist-credentials: false
           lfs: false
+          fetch-depth: 2 # HEAD^1 of the pull request merge commit is its base
 
       - name: Set up Python 3.13
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -50,9 +59,11 @@ jobs:
 
       - name: Static debt may only go down
         shell: bash
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'HEAD' }}
         run: |
           set +e
-          python -X utf8 -m tools.static_debt --json > static-debt.json
+          python -X utf8 -m tools.static_debt --json --base-ref "$BASE_REF" > static-debt.json
           status=$?
           set -e
           python -X utf8 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -64,6 +75,8 @@ jobs:
           for row in report.get("regressions", []):
               files = ", ".join(f"{item['path']} {item['baseline']}->{item['current']}" for item in row["grown_files"])
               print(f"- **REGRESSION** {row['tool']} `{row['rule']}` {row['baseline']} -> {row['current']}: {files}")
+          for row in report.get("loosened_baseline", []):
+              print(f"- **BASELINE RAISED** {row['tool']} `{row['rule']}` {row['baseline']} -> {row['current']}")
           for error in report.get("errors", []):
               print(f"- **ERROR** {error}")
           PY

@@ -9,11 +9,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import QApplication, QLineEdit, QListWidget, QWidget
 
-from app.modules.encyclopedia.views.achievements_view import (
-    AchievementsView,
+from app.modules.encyclopedia.views.achievement_catalogue_panel import (
     COMPLETED_ROLE,
     _RESULT_BATCH_SIZE,
 )
+from app.modules.encyclopedia.views.achievements_view import AchievementsView
 
 
 class _FakeProvider:

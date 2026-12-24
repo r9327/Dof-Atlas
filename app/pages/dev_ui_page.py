@@ -2145,7 +2145,7 @@ class DevUiPage(QWidget):
         counts_title.setObjectName("PanelTitle")
         section.addWidget(counts_title)
         craft_dialog_count = sum(
-            path == "app/pages/craft_page.py" and label.endswith("Dialog")
+            path.startswith("app/pages/craft_") and label.endswith("Dialog")
             for label, path in UI_CONSUMER_INDEX["Popups et dialogues"]["surfaces"]
         )
         self.preview_shared_ui_counts = _muted_label(

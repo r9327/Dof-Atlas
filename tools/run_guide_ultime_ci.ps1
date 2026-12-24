@@ -203,7 +203,8 @@ try {
         "tests.test_guide_ultime_manual_boss_fusions",
         "tests.test_guide_ultime_temporal_registry",
         "tests.test_guide_ultime_manual_level_191_200",
-        "tests.test_guide_ultime_manual_level_191_200_v4"
+        "tests.test_guide_ultime_manual_level_191_200_v4",
+        "tests.test_guide_ultime_manual_post_200"
     )
 
     Invoke-PythonCheck "03b_canonical_lock_audit" @("-m", "tools.audit_guide_ultime_canonical_lock", "--strict", "--output", ".\artifacts\ci_guide_ultime_logs\canonical_lock.json")

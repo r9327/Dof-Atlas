@@ -49,7 +49,6 @@ CRITICAL_PATHS = frozenset({
     ".github/workflows/scoped-pr-ci.yml",
     ".github/workflows/phase-certification.yml",
     "PHASE_CERTIFICATION.md",
-    "DOCTOR_ADAPTIVE_CERTIFICATION.md",
     "tools/ci_guide_full_evidence.py",
     "tools/run_guide_ultime_ci.ps1",
     "tests/test_guides_catalog_fill.py",

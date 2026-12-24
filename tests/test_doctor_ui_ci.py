@@ -137,7 +137,7 @@ class DoctorUiSelectionTests(unittest.TestCase):
         doctor = (root / ".github/workflows/doctor-ui.yml").read_text(
             encoding="utf-8"
         )
-        focused = (root / ".github/workflows/guides-focused-proof.yml").read_text(
+        focused = (root / ".github/workflows/focused-qt.yml").read_text(
             encoding="utf-8"
         )
         name = "Verify staged source cards in canonical Qt reader (synthetic only)"
@@ -186,7 +186,7 @@ class DoctorUiSelectionTests(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/doctor-ui.yml", focused)
         self.assertIn("complete_campaign: true", focused)
         self.assertIn("- '.github/workflows/doctor-ui.yml'", focused)
-        self.assertIn("if: ${{ github.event.pull_request.draft == false }}", focused)
+        self.assertIn("'guides') && github.event.pull_request.draft == false\n", focused)
 
     def test_both_real_renderers_selected_for_shared_view(self):
         plan = self.plan("app/modules/encyclopedia/views/shared_manual_guide_view.py")

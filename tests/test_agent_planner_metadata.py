@@ -67,7 +67,7 @@ class MetadataPlannerTests(unittest.TestCase):
                     policy=self.policy, catalog_report=self.report, structural=True,
                 )
                 self.assertEqual(
-                    set(plan["rules"]), {"AGENTS.md", "PHASE_CERTIFICATION.md", "GRAPHIFY.md"},
+                    set(plan["rules"]), {"AGENTS.md", "PHASE_CERTIFICATION.md", "AI_ENTRYPOINT.md"},
                 )
                 self.assertEqual(len(plan["rules"]), 3)
                 self.assertEqual(plan["level"], "HARD")

@@ -56,6 +56,7 @@ REUSED_MULTI_STAGES = {
         "tests.test_guide_ultime_temporal_registry",
         "tests.test_guide_ultime_manual_level_191_200",
         "tests.test_guide_ultime_manual_level_191_200_v4",
+        "tests.test_guide_ultime_manual_post_200",
     ),
 }
 TEST_HEADER = re.compile(

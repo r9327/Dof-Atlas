@@ -473,7 +473,7 @@ class AtlasRuntime:
             # importing/constructing the Win32 hook backends merely to wait.
             self._runtime_bindings_available = False
             self._admin_ok = True
-            self.synthetic_guard.reset()
+            # The guard belongs to the running worker: see its cleanup and Stop.
             self.input_state.reset_armed()
             self._emit_active(False)
             self._emit_status("Runtime Python en attente: aucune session Unity detectee.")
@@ -483,7 +483,6 @@ class AtlasRuntime:
         report = self.registry.register_hotkeys(build_runtime_hotkey_actions(self.settings))
         admin_audit = audit_client_admin_rights((client.handle for client in self.settings.clients), self.logger)
         self._admin_ok = admin_audit.ok
-        self.synthetic_guard.reset()
         self.input_state.reset_armed()
         if (was_armed and previous_settings is not None
                 and previous_settings == refreshed_settings

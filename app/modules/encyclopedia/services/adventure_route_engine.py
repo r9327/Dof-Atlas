@@ -394,10 +394,6 @@ class AdventureRouteEngine:
             progress.completed_quest_ids.add(action.quest_id)
             progress.active_quest_ids.discard(action.quest_id)
 
-    @staticmethod
-    def _same_location(a: RouteLocation, b: RouteLocation) -> bool:
-        return a.key == b.key
-
     def _movement_cost(
         self,
         current: RouteLocation | None,
@@ -800,30 +796,6 @@ class AdventureRouteEngine:
             individually_handled_steps=individual,
             optimization_score=score,
         )
-
-    def metrics_for_naive_sequence(
-        self,
-        actions: Iterable[RouteAction] | None = None,
-    ) -> OptimizationMetrics:
-        rows = list(actions if actions is not None else self.actions)
-        rows.sort(
-            key=lambda action: (
-                action.quest_order,
-                action.objective_order,
-                action.quest_id,
-                action.action_id,
-            )
-        )
-        steps = [
-            RouteStep(
-                index=index,
-                location=action.location,
-                actions=(action,),
-                quest_ids=(action.quest_id,),
-            )
-            for index, action in enumerate(rows, 1)
-        ]
-        return self.metrics_for_steps(steps)
 
 
 def format_route_step(step: RouteStep) -> str:

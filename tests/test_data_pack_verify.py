@@ -42,8 +42,9 @@ class PackVerifyTests(unittest.TestCase):
             verify_staged_pack(self.pack, self.root)
 
     def test_rejects_path_traversal(self):
+        (self.root / "outside.json").write_bytes(CONTENT)
         bad = DataPack("quests", 2, 1, SHA, "data/../outside.json")
-        with self.assertRaises(InvalidDataPack):
+        with self.assertRaisesRegex(InvalidDataPack, "artifact path"):
             verify_staged_pack(bad, self.root)
 
 

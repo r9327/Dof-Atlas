@@ -12,7 +12,8 @@ from PySide6.QtWidgets import QApplication, QLabel, QToolButton
 
 from app.modules.encyclopedia.providers import GuideProvider
 from app.modules.encyclopedia.services.guide_quest_view_model import guide_rewards, reward_label
-from app.modules.encyclopedia.views.guides_view import CollapsibleInfoSection, GuidesView
+from app.modules.encyclopedia.views.guide_detail_rows import CollapsibleInfoSection
+from app.modules.encyclopedia.views.guides_view import GuidesView
 
 
 class GuidesLot5Tests(unittest.TestCase):

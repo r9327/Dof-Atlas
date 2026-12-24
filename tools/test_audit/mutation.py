@@ -25,7 +25,7 @@ import time
 import types
 import unittest
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatch
 from pathlib import Path
@@ -63,7 +63,23 @@ def domain_of(path: str) -> str | None:
                  if any(fnmatch(path, pattern) for pattern in patterns)), None)
 
 
+GUARDS = ("drop_guard", "drop_clause")
+
+
+def _is_guard(node: ast.AST) -> bool:
+    """``if condition: return/raise/continue`` without ``else``."""
+    return (isinstance(node, ast.If) and not node.orelse
+            and isinstance(node.body[-1], (ast.Return, ast.Raise, ast.Continue)))
+
+
 def _variants(node: ast.AST) -> Iterator[tuple[str, ast.AST]]:
+    if _is_guard(node):
+        yield "drop_guard", ast.copy_location(ast.Pass(), node)
+    if isinstance(node, ast.BoolOp):
+        for index in range(len(node.values)):
+            rest = [copy.deepcopy(value) for place, value in enumerate(node.values) if place != index]
+            kept = rest[0] if len(rest) == 1 else ast.BoolOp(copy.deepcopy(node.op), rest)
+            yield f"drop_clause_{index}", ast.copy_location(kept, node)
     if isinstance(node, ast.Compare) and type(node.ops[0]) in _COMPARE:
         new = copy.deepcopy(node)
         new.ops[0] = _COMPARE[type(node.ops[0])]()
@@ -93,8 +109,12 @@ def _variants(node: ast.AST) -> Iterator[tuple[str, ast.AST]]:
         yield "drop_statement", ast.copy_location(ast.Pass(), node)
 
 
-def mutants(source: str) -> list[dict[str, Any]]:
-    """Every mutant of the functions of a file, in source order."""
+def mutants(source: str, *, guards: bool = False) -> list[dict[str, Any]]:
+    """Every mutant of the functions of a file, in source order.
+
+    ``guards`` adds the removal of a guard or of one clause of a condition: too
+    many to sample a module, but the right question for a test expecting a refusal.
+    """
     tree = ast.parse(source)
     found = []
 
@@ -103,6 +123,8 @@ def mutants(source: str) -> list[dict[str, Any]]:
         while stack:
             node = stack.pop()
             for operator, _new in _variants(node):
+                if operator.startswith(GUARDS) and not guards:
+                    continue
                 found.append({"function": qualname, "line": node.lineno, "column": node.col_offset,
                               "operator": operator})
             if isinstance(node, (ast.arg, ast.arguments)):
@@ -299,8 +321,12 @@ def run_module(module: str, plan: Path, output: Path) -> int:
     return 0
 
 
-def build_plan(coverage: Path, prefixes: list[Path], *, per_function: int, minimum: int) -> dict[str, Any]:
-    """Pick mutants on executed lines, evenly spread, and at least ``minimum`` per test when possible."""
+def build_plan(coverage: Path, prefixes: list[Path], *, per_function: int, minimum: int,
+               only: Mapping[str, Collection[int]] | None = None) -> dict[str, Any]:
+    """Pick mutants on executed lines, evenly spread, and at least ``minimum`` per test when possible.
+
+    ``only`` limits them to these lines of these files, whatever their domain.
+    """
     modules = measure.load(coverage, prefixes)
     by_line: dict[tuple[str, int], set[str]] = defaultdict(set)
     for payload in modules.values():
@@ -309,7 +335,7 @@ def build_plan(coverage: Path, prefixes: list[Path], *, per_function: int, minim
             if test == FIXTURE or test not in passing:
                 continue
             for name, lines in files.items():
-                if domain_of(name):
+                if domain_of(name) if only is None else name in only:
                     for line in lines:
                         by_line[name, line].add(test)
     chosen: dict[str, dict[str, Any]] = {}
@@ -317,11 +343,13 @@ def build_plan(coverage: Path, prefixes: list[Path], *, per_function: int, minim
     counts: dict[str, int] = defaultdict(int)
     total = uncovered = 0
     files = sorted({path.relative_to(ROOT).as_posix() for path in (ROOT / "app").rglob("*.py")})
-    for name in filter(domain_of, files):
+    for name in filter(domain_of, files) if only is None else sorted(only):
         functions: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for mutant in mutants((ROOT / name).read_text(encoding="utf-8-sig")):
+            if only is not None and mutant["line"] not in only[name]:
+                continue
             total += 1
-            mutant |= {"file": name, "domain": domain_of(name),
+            mutant |= {"file": name, "domain": domain_of(name) or "autre",
                        "id": f"{name}:{mutant['line']}:{mutant['column']}:{mutant['operator']}"}
             mutant["tests"] = sorted(by_line.get((name, mutant["line"]), ()))
             if mutant["tests"]:

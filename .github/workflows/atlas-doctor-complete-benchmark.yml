@@ -84,10 +84,12 @@ jobs:
       complete_campaign: true
 
   native-distribution:
-    name: Doctor / build actual EXE, installer, update and SHA256 candidate
+    # A PR checks the packaging contracts only. The EXE is built when the owner
+    # synchronises Dof-Atlas-App, or by a manual run of this campaign.
+    name: Doctor / packaging contracts (EXE on manual runs only)
     uses: ./.github/workflows/atlas-windows-distribution.yml
     with:
-      full_candidate: true
+      full_candidate: ${{ github.event_name == 'workflow_dispatch' }}
 
   graphify:
     name: Doctor / complete Graphify AST and edges
@@ -235,8 +237,9 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: doctor-ui-verdict-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          pattern: doctor-ui-verdict-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-*
           path: artifacts/doctor_complete/inputs/ui
+          merge-multiple: false
 
       - name: Download Doctor duplicate code findings
         if: always()
@@ -293,7 +296,10 @@ jobs:
               "not_covered_on_github_hosted_qt_offscreen": [
                   "8 real DOFUS clients (Organizer multi-client fixture stress is separate; Atlas is single-instance)",
                   "physically constrained low-end Windows hardware (one-core simulation measured separately)",
-                  "Human-visible GPU/FPS/DPI UI is NOT covered (Qt offscreen; actual EXE/installer are executed separately)",
+                  "Human-visible GPU/FPS/DPI UI is NOT covered (Qt offscreen)",
+                  "Windows EXE/installer: " + ("built and executed by the packaging job"
+                      if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+                      else "NOT RUN on a pull request, built at the App synchronisation"),
                   "Real public network update/download/rollback NOT covered (offline signed candidate + update contracts tested)",
                   "all clicks and mutations inside every business page",
                   "placeholder business features not implemented",
@@ -336,8 +342,11 @@ jobs:
           app_reports = [app_report] if app_report is not None else []
           for filename in app_reports:
               inputs.append("app_navigation=" + filename.relative_to(root).as_posix())
-          for filename in (directory / "ui").rglob("ui_campaign_verdict.json"):
-              inputs.append("qt_ui=" + filename.relative_to(root).as_posix())
+          ui_verdict = latest_attempt_report(
+              directory / "ui", artifact_prefix=f"doctor-ui-verdict-{os.environ['SOURCE_SHA']}",
+              report_name="ui_campaign_verdict.json", run_id=run_id, max_attempt=max_attempt)
+          if ui_verdict is not None:
+              inputs.append("qt_ui=" + ui_verdict.relative_to(root).as_posix())
           duplicate_report = latest_attempt_report(
               directory / "duplicates", artifact_prefix="doctor-code-duplicate-review",
               report_name="duplicate_review.json", run_id=run_id, max_attempt=max_attempt)

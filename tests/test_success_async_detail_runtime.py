@@ -185,7 +185,7 @@ class SuccessAsyncDetailRuntimeTests(unittest.TestCase):
             show_current_achievement=Mock(),
         )
         with patch(
-            "app.modules.encyclopedia.views.achievements_view._order_quest_ids",
+            "app.modules.encyclopedia.views.achievement_alignment_panel._order_quest_ids",
             return_value={"bonta": {"premier": (1, 2, 3, 4, 5)}},
         ):
             AchievementsView.on_alignment_choice_changed(

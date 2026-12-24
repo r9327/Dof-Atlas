@@ -9,16 +9,27 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
+from shiboken6 import isValid
 
 from app.ui import unity_skin
 from app.ui.unity_skin import (
     UNITY_PALETTE, UnityBackdrop, unity_enabled, unity_skin_stylesheet,
     sprite_icon_path, wallpaper_path,
 )
+
+
+def _delete_now(widget: QWidget) -> None:
+    """Run this widget's ``deleteLater``: ``processEvents`` alone never does.
+
+    Only this widget: deleting every object left by other modules at once can
+    abort the whole test process.
+    """
+    widget.deleteLater()
+    QApplication.sendPostedEvents(widget, QEvent.DeferredDelete)
 
 
 class UnitySkinTests(unittest.TestCase):
@@ -729,8 +740,13 @@ class UnitySkinTests(unittest.TestCase):
 
     def test_top_navigation_hover_menu_is_keyboard_accessible_and_clickable(self) -> None:
         from PySide6.QtWidgets import QMenu
-        from main import HoverMenuButton
+        from main import AtlasWindow, HoverMenuButton
 
+        # A window left by an earlier module must not show itself here once its
+        # preload ends: Qt closes an open popup when another window appears.
+        for other in QApplication.topLevelWidgets():
+            if isinstance(other, AtlasWindow):
+                other.preload_poll_timer.blockSignals(True)
         button = HoverMenuButton("Outils")
         menu = QMenu(button)
         activated: list[str] = []
@@ -877,7 +893,12 @@ class UnitySkinTests(unittest.TestCase):
             self.assertEqual(other, ["PvP"])
             self.assertEqual(selected, ["Crafts"])
         finally:
-            window.deleteLater()
+            window.quit_requested = True
+            window.close()
+            _delete_now(window)
+        # A surviving window finishes its preload during a later test, shows
+        # itself and closes whatever popup that test has open.
+        self.assertFalse(isValid(window))
 
     def test_deep_link_uses_encyclopedia_filter_after_bestiary(self) -> None:
         import main

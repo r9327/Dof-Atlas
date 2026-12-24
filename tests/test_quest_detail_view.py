@@ -203,7 +203,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
 
     def test_plain_and_linked_prerequisites_share_marker_geometry(self):
         from PySide6.QtWidgets import QLabel, QPushButton
-        from app.modules.encyclopedia.views.guides_view import prerequisite_row
+        from app.modules.encyclopedia.views.guide_detail_widgets import prerequisite_row
         sheet = QuestDetailView(object(), object(), object())
         try:
             plain = prerequisite_row("Une condition", False)
@@ -624,7 +624,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_quest_view_model import (
             quest_solution_steps,
         )
-        from app.modules.encyclopedia.views.guides_view import linkify_travel_text
+        from app.modules.encyclopedia.views.guide_detail_widgets import linkify_travel_text
 
         quest = QuestRecord(
             id=900, name="Quête avec carte inconnue", category="Quêtes",
@@ -861,9 +861,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_quest_view_model import (
             quest_solution_blocks,
         )
-        from app.modules.encyclopedia.views.guides_view import (
-            solution_text_document,
-        )
+        from app.modules.encyclopedia.views.guide_detail_widgets import solution_text_document
 
         quest = QuestRecord(
             id=921, name="Positions des blocs", category="Quêtes",
@@ -990,7 +988,9 @@ class QuestDetailViewColumnTests(unittest.TestCase):
 
     def test_native_objectives_remain_visible_with_image_only_document(self) -> None:
         from app.quest_catalog import QuestSolutionBlock
-        from app.modules.encyclopedia.views.guides_view import quest_solution_document_widgets
+        from app.modules.encyclopedia.views.guide_detail_widgets import (
+            quest_solution_document_widgets,
+        )
 
         quest = QuestRecord(
             id=925, name="Objectifs du jeu", category="Quêtes",
@@ -1014,9 +1014,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_quest_view_model import (
             DisplaySolutionBlock,
         )
-        from app.modules.encyclopedia.views.guides_view import (
-            solution_block_widget,
-        )
+        from app.modules.encyclopedia.views.guide_detail_widgets import solution_block_widget
 
         with TemporaryDirectory() as directory:
             missing = str(Path(directory) / "missing-illustration.png")
@@ -1038,7 +1036,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_quest_view_model import (
             quest_solution_blocks,
         )
-        from app.modules.encyclopedia.views.guides_view import (
+        from app.modules.encyclopedia.views.guide_detail_widgets import (
             quest_solution_document_widgets,
         )
 
@@ -1049,7 +1047,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         )
         blocks = quest_solution_blocks(quest)
         with patch(
-            "app.modules.encyclopedia.views.guides_view.quest_solution_blocks",
+            "app.modules.encyclopedia.views.guide_detail_widgets.quest_solution_blocks",
             side_effect=AssertionError("already filtered once"),
         ):
             widgets = quest_solution_document_widgets(
@@ -1067,7 +1065,7 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         from app.modules.encyclopedia.services.guide_quest_view_model import (
             DisplaySolutionBlock,
         )
-        from app.modules.encyclopedia.views.guides_view import (
+        from app.modules.encyclopedia.views.guide_detail_widgets import (
             copy_travel_link,
             copy_travel_position,
             linkify_travel_text,

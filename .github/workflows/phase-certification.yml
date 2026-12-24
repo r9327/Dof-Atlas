@@ -57,19 +57,15 @@ jobs:
       full: ${{ steps.plan.outputs.full }}
       benchmark_first: ${{ steps.plan.outputs.benchmark_first }}
       tooling_only: ${{ steps.plan.outputs.tooling_only }}
-      ai_context_ci: ${{ steps.plan.outputs.ai_context_ci }}
+      contracts: ${{ steps.plan.outputs.contracts }}
       app_ci: ${{ steps.plan.outputs.app_ci }}
       atlas_windows_distribution: ${{ steps.plan.outputs.atlas_windows_distribution }}
       doctor_certification: ${{ steps.plan.outputs.doctor_certification }}
       doctor_runtime_perf: ${{ steps.plan.outputs.doctor_runtime_perf }}
       doctor_ui: ${{ steps.plan.outputs.doctor_ui }}
-      encyclopedia_provider_import: ${{ steps.plan.outputs.encyclopedia_provider_import }}
       graphify_map: ${{ steps.plan.outputs.graphify_map }}
-      graphify_targeted_ci: ${{ steps.plan.outputs.graphify_targeted_ci }}
-      json_focused_data_contract: ${{ steps.plan.outputs.json_focused_data_contract }}
       phase8_memory_benchmark: ${{ steps.plan.outputs.phase8_memory_benchmark }}
       phase8_preload_benchmark: ${{ steps.plan.outputs.phase8_preload_benchmark }}
-      signature_report: ${{ steps.plan.outputs.signature_report }}
     steps:
       - name: Checkout exact Doctor candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,6 +86,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git diff --check "$BASE_SHA...HEAD"
             python -m tools.ai_context check
+            python -m tools.ci_workflows check
           fi
       - name: Test routing failure boundaries
         shell: bash
@@ -97,9 +94,20 @@ jobs:
           # Discover -s tests avoids importing tests/__init__.py (which starts Qt).
           python -m unittest discover -s tests -p test_doctor_ci_orchestrator.py -v
           python -m unittest discover -s tests -p test_ci_pr_audit.py -v
+          python -m unittest discover -s tests -p test_ci_workflows.py -v
           python -m unittest discover -s tests -p test_ci_domain_certification.py -v
           python -m unittest discover -s tests -p test_ci_timing_observer.py -v
           python -m unittest discover -s tests -p test_craft_adapter_release.py -v
+      - name: Look for the previous green proof of this PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true  # Without a proof, everything runs.
+        timeout-minutes: 3
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          python -m tools.ci_pr_proof --repo "$GITHUB_REPOSITORY" --branch "$HEAD_BRANCH" --base-sha "$BASE_SHA" --candidate-sha "$CANDIDATE_SHA" --output artifacts/doctor_ci/previous_proof.json
       - name: Determine required CI from exact Git diff
         id: plan
         shell: bash
@@ -239,7 +247,7 @@ jobs:
           if-no-files-found: error
 
   doctor-benchmark-first:
-    name: Doctor / EXE and benchmarks for impacting changes
+    name: Doctor / Benchmarks for impacting changes
     needs: doctor-plan
     if: github.event_name == 'pull_request' && needs.doctor-plan.outputs.benchmark_first == 'true'
     uses: ./.github/workflows/atlas-doctor-complete-benchmark.yml
@@ -252,7 +260,7 @@ jobs:
     # must finish successfully BEFORE allocating a costly FULL runner.
     # No cycle: certify and the two final verdict jobs are not prerequisites.
     name: Doctor / Pre-FULL Contract Gate
-    needs: [doctor-plan, doctor-benchmark-first, pr-fast-validation, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
+    needs: [doctor-plan, doctor-benchmark-first, pr-fast-validation, contracts, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, graphify_map, phase8_memory_benchmark, phase8_preload_benchmark]
     if: always() && github.event_name == 'pull_request' && needs.doctor-plan.result == 'success' && needs.doctor-plan.outputs.phase == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -291,8 +299,9 @@ jobs:
     # FULL. A failed selected benchmark must prevent a wasted 120-minute job,
     # not merely turn Public PR / Safe Validation red after the FULL finishes.
     needs: [doctor-plan, pre-full-gate]
+    # Not always(): GitHub never stops such a job, and a superseded FULL kept main busy.
     if: >-
-      always() &&
+      !cancelled() &&
       needs.doctor-plan.result == 'success' &&
       needs.doctor-plan.outputs.phase == 'true' &&
       (github.event_name != 'pull_request' ||
@@ -397,7 +406,9 @@ jobs:
             throw "Cannot materialize fixtures for an unproven domain plan"
           }
           $owners = @($plan.domains)
-          $needsCatalog = @($owners | Where-Object { $_ -in @("quests", "guides", "data", "ui", "startup") }).Count -gt 0
+          # The test registry may add Guide or UI tests to any product change.
+          $product = @($plan.changed_paths | Where-Object { $_ -match "^(app/|local_dofus_data/|main\.py$|launch\.py$)" }).Count -gt 0
+          $needsCatalog = $product -or @($owners | Where-Object { $_ -in @("quests", "guides", "data", "ui", "startup") }).Count -gt 0
           $needsCraft = @($owners | Where-Object { $_ -in @("craft", "data") }).Count -gt 0
           if ($needsCatalog) {
             Write-Host "Domain fixture: canonical pinned Quest/Guide catalogue required"
@@ -427,6 +438,16 @@ jobs:
           }
           Write-Host "Only selected domain fixtures were prepared; release FULL remains separate."
 
+      - name: Look for the previous green proof of this PR
+        if: github.event_name == 'pull_request' && steps.pr_removals.outputs.required == 'false'
+        continue-on-error: true  # Without a proof, every selected test runs.
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          python -m tools.ci_pr_proof --repo "$env:GITHUB_REPOSITORY" --branch "$env:HEAD_BRANCH" --base-sha "$env:BASE_SHA" --candidate-sha "$env:CANDIDATE_SHA" --output "artifacts/phase_certification/previous_proof.json"
+
       - name: Run independently required domain certification
         id: domains
         if: github.event_name == 'pull_request' && steps.pr_removals.outputs.required == 'false'
@@ -436,8 +457,31 @@ jobs:
           & python -X faulthandler -m tools.ci_domain_certification `
             --base-sha "$env:BASE_SHA" `
             --candidate-sha "$env:CANDIDATE_SHA" `
+            --proof "artifacts/phase_certification/previous_proof.json" `
             --output "artifacts/phase_certification/domain_plan.json" --execute
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # 73 000 images rarely change: main keeps them, every certification reads them.
+      - name: Name the exact LFS images
+        id: lfs_key
+        if: (github.event_name != 'pull_request' || steps.pr_removals.outputs.required == 'true') && steps.route.outputs.run_full == 'true'
+        continue-on-error: true
+        run: python -m tools.ci_lfs_cache key
+
+      - name: Restore the LFS images
+        id: lfs_cache
+        if: steps.lfs_key.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.lfs_key.outputs.key }}
+          restore-keys: atlas-lfs-data-v1-
+
+      - name: Verify the restored LFS images
+        if: steps.lfs_cache.outputs.cache-matched-key != ''
+        continue-on-error: true
+        run: python -m tools.ci_lfs_cache verify
 
       - name: Materialize certification LFS fixtures
         id: lfs
@@ -471,6 +515,15 @@ jobs:
           print("Certification LFS fixtures materialized")
           '@ | python - 2>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Before the long tests: the next merge may cancel this run.
+      - name: Keep the LFS images for the next certifications
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lfs.outcome == 'success' && steps.lfs_key.outputs.key != '' && steps.lfs_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.lfs_key.outputs.key }}
 
       - name: Materialize local Dofus catalog
         id: catalog
@@ -766,6 +819,7 @@ jobs:
               Add-Content $env:GITHUB_STEP_SUMMARY "- Exact SHA: $env:CANDIDATE_SHA"
               Add-Content $env:GITHUB_STEP_SUMMARY "- Selected domains: $($p.domains -join ', ')"
               Add-Content $env:GITHUB_STEP_SUMMARY "- Tests executed: $($proof.tests_run)"
+              Add-Content $env:GITHUB_STEP_SUMMARY "- Test modules reused from an earlier green commit: $(@($proof.reused_modules.PSObject.Properties).Count) ($($proof.reuse_reason))"
               Add-Content $env:GITHUB_STEP_SUMMARY "- FULL_SUITE not executed. Phase/release not certified."
               Add-Content $env:GITHUB_STEP_SUMMARY "- All independently selected specialist jobs and Public PR Safe Validation must also pass."
             }
@@ -1153,9 +1207,10 @@ jobs:
     # Hard fail-closed host verification of the exact PR domain certificate.
     # Branch-protection/ruleset updates remain a separate admin operation;
     # this local status must NOT succeed when evidence is missing.
-    name: Certification Policy / Merge Gate
+    # GitHub counts a skipped job as green: a Draft never shows the required name.
+    name: ${{ github.event.pull_request.draft && 'Draft / no Merge Gate' || 'Certification Policy / Merge Gate' }}
     needs: [doctor-plan, safe-validation, certify]
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false && needs.doctor-plan.result == 'success'
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1163,6 +1218,12 @@ jobs:
       actions: read
       pull-requests: read
     steps:
+      - name: Require successful Doctor plan
+        shell: bash
+        env:
+          DOCTOR_PLAN_RESULT: ${{ needs.doctor-plan.result }}
+        run: test "$DOCTOR_PLAN_RESULT" = success
+
       - name: Checkout exact certification policy candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1207,10 +1268,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  ai_context_ci:
+  contracts:
     needs: doctor-plan
-    if: needs.doctor-plan.outputs.ai_context_ci == 'true'
-    uses: ./.github/workflows/ai-context-ci.yml
+    if: needs.doctor-plan.result == 'success'
+    uses: ./.github/workflows/contracts.yml
+    with:
+      selected: ${{ needs.doctor-plan.outputs.contracts }}
   app_ci:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.app_ci == 'true'
@@ -1233,22 +1296,10 @@ jobs:
     uses: ./.github/workflows/doctor-ui.yml
     with:
       base_ref: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base_ref }}
-  encyclopedia_provider_import:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.encyclopedia_provider_import == 'true'
-    uses: ./.github/workflows/encyclopedia-provider-import.yml
   graphify_map:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.graphify_map == 'true'
     uses: ./.github/workflows/graphify-map.yml
-  graphify_targeted_ci:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.graphify_targeted_ci == 'true'
-    uses: ./.github/workflows/graphify-targeted-ci.yml
-  json_focused_data_contract:
-    needs: doctor-plan
-    if: needs.doctor-plan.outputs.json_focused_data_contract == 'true'
-    uses: ./.github/workflows/json-focused-data-contract.yml
   phase8_memory_benchmark:
     needs: doctor-plan
     if: needs.doctor-plan.outputs.phase8_memory_benchmark == 'true'
@@ -1259,15 +1310,19 @@ jobs:
     uses: ./.github/workflows/phase8-preload-benchmark.yml
     with:
       base_ref: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base_ref }}
-  signature_report:
+  static_debt:
+    # Every Ready PR; Safe Validation requires its success.
     needs: doctor-plan
-    if: needs.doctor-plan.outputs.signature_report == 'true'
-    uses: ./.github/workflows/signature-report.yml
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    uses: ./.github/workflows/static-debt.yml
+    with:
+      required: true
 
   safe-validation:
-    name: Public PR / Safe Validation
+    # GitHub counts a skipped job as green: a Draft never shows the required name.
+    name: ${{ github.event.pull_request.draft && 'Draft / no Safe Validation' || 'Public PR / Safe Validation' }}
     if: always() && github.event_name == 'pull_request' && github.event.pull_request.draft == false
-    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
+    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, contracts, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, graphify_map, phase8_memory_benchmark, phase8_preload_benchmark, static_debt]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -1287,12 +1342,14 @@ jobs:
           for name in required:
               if jobs.get(name, {}).get('result') != 'success':
                   raise SystemExit('Required CI did not succeed: ' + name)
+          if jobs.get('static_debt', {}).get('result') != 'success':
+              raise SystemExit('Static debt did not succeed')
           print('Doctor selected CI: PASS. FULL/phase certification requires its own exact-SHA evidence.')
 
   doctor-verdict:
-    name: Doctor / CI Verdict
+    name: ${{ github.event.pull_request.draft && 'Draft / no CI Verdict' || 'Doctor / CI Verdict' }}
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
-    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, safe-validation, certification-policy, ai_context_ci, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, encyclopedia_provider_import, graphify_map, graphify_targeted_ci, json_focused_data_contract, phase8_memory_benchmark, phase8_preload_benchmark, signature_report]
+    needs: [doctor-plan, doctor-benchmark-first, focused-validation, certify, pr-fast-validation, safe-validation, certification-policy, contracts, app_ci, atlas_windows_distribution, doctor_certification, doctor_runtime_perf, doctor_ui, graphify_map, phase8_memory_benchmark, phase8_preload_benchmark]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

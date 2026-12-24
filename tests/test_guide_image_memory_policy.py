@@ -10,7 +10,7 @@ from app.modules.encyclopedia.services.image_service import (
     DEFAULT_IMAGE_CACHE_ITEMS,
     read_scaled_image,
 )
-from app.modules.encyclopedia.views.guides_view import SOLUTION_DECODE_MAX_SIZE
+from app.modules.encyclopedia.views.guide_image_widgets import SOLUTION_DECODE_MAX_SIZE
 
 
 def test_guide_decode_never_keeps_full_source_raster(tmp_path: Path) -> None:
