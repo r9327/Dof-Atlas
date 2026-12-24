@@ -6,7 +6,6 @@ import difflib
 import inspect
 import os
 import re
-import subprocess
 from pathlib import Path
 from threading import local
 from typing import Any, Callable
@@ -32,9 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.constants import (
-    BOOTSTRAP_STATUS_FILE,
     KEY_DEBUG_MODE,
-    KEY_SESSION_ORDER,
     KEY_TRAVEL_TEXT,
     KEY_ZAAP_CLICK_LOCKED,
     KEY_ZAAP_CLICK_POSITION,
@@ -49,14 +46,14 @@ from app.constants import (
     ZAAP_FAVORITES_KEY,
     ZAAP_SHORTCUTS_FILE,
 )
-from app.core.item_identity import item_id
 from app.core.item_artwork import item_artwork_path
+from app.core.item_identity import item_id  # noqa: F401 - historical re-export
 from app.core.file_stamp import mtime_ctime_size_stamp
 from app.core.profile_settings import default_profiles, profile_bool, parse_zaap_click_position
 from app.core.json_store import read_json_resilient, write_json_atomic
 from app.core.zaap_shortcuts import parse_unit_ratio, update_zaap_shortcuts_field, zaap_ratios_from_payload
 from app.core.map_coordinates import explicit_coordinate_query, declared_zaap_coordinates
-from app.core.text import clean_auto_group_name, normalize_key, strip_accents
+from app.core.text import clean_auto_group_name, normalize_key, strip_accents  # noqa: F401 - historical re-exports
 from app.services.profile_settings_service import ProfileSettingsService
 from app.ui.components import AtlasButton
 from app.windows.unity_windows import enable_dpi_awareness
@@ -74,15 +71,6 @@ def strip_zaap_coordinate_suffix(value: Any) -> str:
     return re.sub(r"\s*\[-?\d+\s*,\s*-?\d+\]\s*$", "", str(value or "")).strip()
 
 
-def zaap_runtime_search_text(row: dict[str, Any]) -> str:
-    for key in ("dofus_search", "search", "name", "label"):
-        text = strip_zaap_coordinate_suffix(row.get(key, ""))
-        text = re.sub(r"\s+", " ", strip_accents(text)).strip()
-        if text:
-            return text
-    return "Zaap"
-
-
 def zaap_favorite_name(row: dict[str, Any]) -> str:
     for key in ("name", "search", "label"):
         text = strip_zaap_coordinate_suffix(row.get(key, ""))
@@ -95,29 +83,6 @@ def zaap_favorite_name(row: dict[str, Any]) -> str:
 def short_label(value: Any, limit: int = 10) -> str:
     text = str(value or "")
     return text if len(text) <= limit else text[: max(1, limit - 1)].rstrip() + "."
-
-
-def tile_label(value: Any, limit: int = 18) -> str:
-    text = re.sub(r"\s+", " ", str(value or "")).strip()
-    if len(text) <= 10:
-        return text
-    if len(text) <= limit:
-        words = text.split(" ")
-        if len(words) > 1:
-            middle = max(1, len(words) // 2)
-            return " ".join(words[:middle]) + "\n" + " ".join(words[middle:])
-        return text
-    words = text.split(" ")
-    if len(words) > 1:
-        first = []
-        second = []
-        for word in words:
-            target = first if sum(len(part) for part in first) + len(first) + len(word) <= limit // 2 + 3 else second
-            target.append(word)
-        if first and second:
-            return " ".join(first) + "\n" + " ".join(second)
-    half = max(1, len(text) // 2)
-    return text[:half].rstrip() + "\n" + text[half:].lstrip()
 
 
 def canonical_job_name(value: Any) -> str:
@@ -591,14 +556,6 @@ def write_text_atomic(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
-def read_bootstrap_status() -> str:
-    try:
-        text = BOOTSTRAP_STATUS_FILE.read_text(encoding="utf-8").strip()
-    except Exception:
-        return "Verification des prerequis..."
-    return text or "Verification des prerequis..."
-
-
 def format_zaap_click_position(position: tuple[int, int]) -> str:
     return f"{int(position[0])},{int(position[1])}"
 
@@ -614,10 +571,6 @@ def parse_size_pair(value: Any, default: tuple[int, int], minimum: tuple[int, in
         return (width, height)
     except ValueError:
         return default
-
-
-def format_size_pair(size: tuple[int, int]) -> str:
-    return f"{int(size[0])},{int(size[1])}"
 
 
 def read_profile_payload() -> dict[str, Any]:
@@ -832,22 +785,6 @@ def display_path(path: Path | None) -> str:
         return str(path.relative_to(ROOT_DIR))
     except ValueError:
         return str(path)
-
-
-def hidden_process_options() -> dict[str, Any]:
-    options: dict[str, Any] = {
-        "cwd": str(ROOT_DIR),
-        "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-    }
-    if os.name == "nt":
-        options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = 0
-        options["startupinfo"] = startup
-    return options
 
 
 class IconCache:
@@ -1219,7 +1156,7 @@ class ZaapWidget(QWidget):
         self.status_callback(f"Ordre des Zaaps mis à jour : {name}")
 
     def show_favorite_order_menu(
-        self, name: str, button: QPushButton, point: QPoint,
+        self, name: str, button: AtlasButton, point: QPoint,
     ) -> None:
         """Native context menu; 2-column Organizer grid stays unchanged."""
         names = [normalize_key(value) for value in self.favorite_names]

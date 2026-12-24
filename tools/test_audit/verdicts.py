@@ -8,6 +8,7 @@ A verdict is only as strong as its ``proof``:
 * ``aucune``    none of these: nothing says it is useless, nothing says it helps.
 
 Judgements made by reading the code live in ``docs/audits/tests/decisions.json``.
+The Markdown tables are printed, to paste into the audit issue (#688).
 """
 from __future__ import annotations
 
@@ -29,7 +30,6 @@ AUDITS = ROOT / "docs" / "audits" / "tests"
 GUARDRAIL = 10
 UPCOMING = ("encyclopedia_quests", "encyclopedia_achievements", "encyclopedia_guide")
 PLATFORM = ("win32", "windows", "npcap", "pyside", "native", "raw_socket", "elevat")
-START, END = "<!-- TEST_REGISTRY_TABLES_START -->", "<!-- TEST_REGISTRY_TABLES_END -->"
 
 
 def functions_run(modules: dict[str, dict[str, Any]], root: Path = ROOT) -> dict[str, dict[str, set[str]]]:
@@ -216,7 +216,7 @@ def markdown(rows: dict[str, dict[str, Any]], gaps: list[dict[str, Any]]) -> str
     count = Counter(row["risk"] for row in gaps)
     unused = sum(row["kind"].endswith("citée") for row in gaps if row["risk"] < 5)
     lines += ["", "### Tests manquants", "", f"Dont {unused} fonctions que rien dans l'app ne cite (risques 1 à 4) : "
-              "code peut-être mort, à vérifier avant d'écrire un test.", "", "Fonctions sans protection par niveau de risque : "
+              "vérifiées une à une dans #688.", "", "Fonctions sans protection par niveau de risque : "
               + ", ".join(f"{level} → {count[level]}" for level in range(1, 6)) + "."]
     for level, title in ((1, "Risque 1"), (2, "Risque 2"), (3, "Risque 3")):
         lines += ["", f"#### {title}", "", "| Fichier | Fonction | Constat | Instructions |", "|---|---|---|---:|"]
@@ -231,7 +231,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mutation", type=Path, default=RAW / "mutation" / "summary.json")
     parser.add_argument("--facts", type=Path, default=FACTS)
     parser.add_argument("--checkout", action="append", type=Path, default=[])
-    parser.add_argument("--document", type=Path, default=AUDITS / "registre.md")
     args = parser.parse_args(argv)
     facts = json.loads(args.facts.read_text(encoding="utf-8"))
     mutation = json.loads(args.mutation.read_text(encoding="utf-8"))
@@ -246,9 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     (AUDITS / "missing-tests.json").write_text(
         f'{{\n "schema_version": 1,\n "kind": "missing_tests",\n "functions": [\n{lines}\n ]\n}}\n',
         encoding="utf-8", newline="\n")
-    before, rest = args.document.read_text(encoding="utf-8").split(START, 1)
-    args.document.write_text(before + START + "\n" + markdown(rows, gaps) + "\n" + END + rest.split(END, 1)[1],
-                             encoding="utf-8")
+    print(markdown(rows, gaps))
     return 0
 
 

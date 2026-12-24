@@ -53,7 +53,7 @@ class DoctorGuideUiCycleBenchmarkTests(unittest.TestCase):
     def test_windows_preflight_avoids_qt_package_import_before_install(self) -> None:
         workflow = (
             Path(__file__).resolve().parents[1]
-            / ".github" / "workflows" / "guides-focused-proof.yml"
+            / ".github" / "workflows" / "focused-qt.yml"
         ).read_text(encoding="utf-8")
         preflight = workflow.split("name: Pure-stdlib Doctor Guide benchmark contracts", 1)[1]
         preflight = preflight.split("name: Install pinned runtime for focused Qt tests", 1)[0]

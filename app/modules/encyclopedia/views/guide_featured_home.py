@@ -62,7 +62,7 @@ class FeaturedGuideCard(QFrame):
         )
         self.progress.setMaximumHeight(GUIDE_CARD_GEOMETRY["featured_compact_progress_max_height"])
         layout.addWidget(self.progress)
-        self.open_button = AtlasButton("Ouvrir →")
+        self.open_button = AtlasButton("Ouvrir →", self)
         self.open_button.setObjectName("FeaturedGuideOpen")
         self.open_button.clicked.connect(lambda: on_open(self.guide_id))
         # A card already opens on click, Enter and Space; a second visible

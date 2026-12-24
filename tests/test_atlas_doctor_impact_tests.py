@@ -9,8 +9,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from tools.atlas_doctor_lib import impact_engine
+from tools.atlas_doctor_lib import impact_engine, impact_tests
 from tools.atlas_doctor_lib.impact_tests import tests_view as view_tests
 
 BASE = {
@@ -265,6 +266,30 @@ class TestsViewTests(unittest.TestCase):
                                 report["reasons"])
                 self.assertEqual(report["tests"], {})
                 self.git("reset", "-q", "--hard", self.base)
+
+    def test_a_removed_data_file_reaches_only_those_who_name_it(self):
+        self.commit({"app/other.py": "X = 1\n"}, ("data/quests/index.json",))
+        verdicts = self.verdicts()
+        self.assertEqual(verdicts["catalog"], "IMPACTED")
+        self.assertEqual(verdicts["alone"], "NOT_REACHED")
+
+    def test_agent_skill_documents_are_mapped(self):
+        self.commit({".agents/skills/x/SKILL.md": "text\n"})
+        self.assertEqual(self.verdicts()["alone"], "NOT_REACHED")
+
+    def test_two_bases_share_one_index_and_keep_their_own_verdicts(self):
+        self.edit("app/core.py", "return LIMIT", "return LIMIT + 1")
+        middle = self.git("rev-parse", "HEAD")
+        self.edit("app/catalog.py", "index.json", "list.json")
+        with patch.object(impact_tests, "SourceIndex", wraps=impact_tests.SourceIndex) as index:
+            first, second, unknown = impact_tests.tests_views(
+                self.root, base_refs=(self.base, middle, "absent"))
+        self.assertEqual(index.call_count, 1)
+        self.assertEqual((first["base_sha"], second["base_sha"]), (self.base, middle))
+        self.assertEqual(first["tests"]["tests.test_used"]["verdict"], "IMPACTED")
+        self.assertEqual(second["tests"]["tests.test_used"]["verdict"], "NOT_REACHED")
+        self.assertEqual(second["tests"]["tests.test_catalog"]["verdict"], "IMPACTED")
+        self.assertEqual((unknown["status"], unknown["tests"]), ("UNCERTAIN", {}))
 
     def test_uncommitted_work_and_empty_diffs_are_uncertain(self):
         self.assertEqual(self.view()["reasons"], ["EMPTY_DIFF"])

@@ -525,7 +525,6 @@ class ReadingRouteTests(unittest.TestCase):
         char = self.plan("character", ["app/services/character_order_service.py"])
         char["rule_scopes"] += ["persistence_identity", "shared_ui", "windows_qt_runtime"]
         guards = "DEVELOPMENT_GUARDRAILS.md"
-        performance = "PERFORMANCE_GUARDRAILS.md"
         selected = before(char, guards)
         self.assertIn("### Règles obligatoires", selected)
         self.assertIn("### Contrat de mutation", selected)
@@ -533,21 +532,23 @@ class ReadingRouteTests(unittest.TestCase):
         self.assertNotIn("### Données métier à préserver sous forme structurée", selected)
         self.assertNotIn("### Capture réseau privilégiée", selected)
         self.assertNotIn("## 10. Launcher", selected)
-        self.assertNotIn("## Quêtes", before(char, performance))
-        self.assertIn("## Refresh UI", before(char, performance))
+        self.assertNotIn("### Quêtes", selected)
+        self.assertIn("### Refresh UI", selected)
         capture = self.plan("network_capture", ["app/network/example.py"])
         capture["rule_scopes"] += ["persistence_identity", "windows_qt_runtime"]
         self.assertIn("### Capture réseau privilégiée", before(capture, guards))
         persistence = self.plan("persistence_identity", ["app/core/json_store.py"])
         self.assertIn("### Données métier à préserver sous forme structurée", before(persistence, guards))
-        self.assertIn("## Quêtes", before(persistence, performance))
+        self.assertIn("### Quêtes", before(persistence, guards))
         startup = self.plan("startup_lifecycle", ["main.py"])
         startup["rule_scopes"] += ["network_capture", "shared_ui", "windows_qt_runtime"]
         self.assertIn("## 10. Launcher", before(startup, guards))
-        self.assertIn("## Démarrage", before(startup, performance))
-        self.assertIn("## QtWebEngine", before(startup, performance))
+        self.assertIn("### Démarrage", before(startup, guards))
+        self.assertIn("### QtWebEngine", before(startup, guards))
         broad = self.plan(paths=["tools/arbitrary_mutator.py"])
-        self.assertEqual(before(broad, performance), texts[performance])
+        performance = texts[guards][texts[guards].index("## 17. Performance"):]
+        self.assertIn("### Mesure", performance)
+        self.assertTrue(before(broad, guards).endswith(performance))
 
     def test_presentation_deferral_keeps_behavior_and_validation(self):
         root = Path(__file__).resolve().parents[1]
@@ -603,7 +604,7 @@ class ReadingRouteTests(unittest.TestCase):
         phase_lines = texts["PHASE_CERTIFICATION.md"].splitlines(keepends=True)
         phase = report["partial_documents"]["PHASE_CERTIFICATION.md"]["ranges"]
         final = "".join("".join(phase_lines[a-1:b]) for a, b in phase["BEFORE_READY"])
-        self.assertIn("## Source machine de vérité", final)
+        self.assertIn("## Contrôles exigés pour fusionner", final)
 
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()

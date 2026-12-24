@@ -659,7 +659,7 @@ def _guide_evidence_index(
     if any(not path.exists() for path in required):
         return {}
 
-    sources = QuestSources(_CACHE_ROOT / "source_offsets")
+    sources = QuestSources(_CACHE_ROOT / "source_offsets", disk_backed=True)
     try:
         entries = sources.mapping(data_dir / "languages/fr.json", "entries")
         quests = sources.rows(data_dir / "quests.json")
@@ -804,7 +804,7 @@ def _solution_combat_rows(row: object) -> list[dict[str, object]]:
 def _source_index(data_dir):
     """Build only the fields needed by the Quests list and hierarchy."""
 
-    sources = QuestSources(_CACHE_ROOT / "source_offsets")
+    sources = QuestSources(_CACHE_ROOT / "source_offsets", disk_backed=True)
     try:
         entries = sources.mapping(data_dir / "languages/fr.json", "entries")
         quests = sources.rows(data_dir / "quests.json")

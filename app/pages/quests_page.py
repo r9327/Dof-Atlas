@@ -6,14 +6,15 @@ from __future__ import annotations
 from contextlib import suppress
 
 from app.pages._quests_page_impl import (
-    HIERARCHY_ID_ROLE,
-    HIERARCHY_KIND_ROLE,
     MIN_QUEST_SEARCH_CHARS,
     QuestsPage as _EagerQuestsPage,
+)
+from app.pages.quest_detail_html import (
     linkify_travel_coordinates,
     quest_detail_html,
     quest_required_items,
 )
+from app.pages.quest_hierarchy_panel import HIERARCHY_ID_ROLE, HIERARCHY_KIND_ROLE
 from PySide6.QtCore import QTimer
 
 

@@ -21,7 +21,7 @@ class DevelopmentLotTests(unittest.TestCase):
         self.paths = [
             "app/input/mouse_hooks.py", "app/macros/switch_click.py",
             "tests/test_organizer_sendinput.py", "tests/test_organizer_mirror_ui.py",
-            "docs/organizer/mirror-feasibility.md", ".ai/context_index.json",
+            "docs/organizer.md", ".ai/context_index.json",
         ]
         for path in (*self.paths, "tests/test_organizer_macro_reliability.py"):
             p = self.root / path
@@ -279,6 +279,7 @@ class DevelopmentLotTests(unittest.TestCase):
             "optimiser-ordre-quetes.py",
             "optimiser-segments-cartes.py",
             "optimiser.py",
+            "ordonner-actions.py",
             "rush-rentable.py",
             "verifier-bilan-parcours.py",
             "verifier-passages-atlas-ensembles.py",

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from subprocess import CalledProcessError
 
+from tools.test_audit import registry
 from tools.ci_domain_certification import (
     plan_domains, owners_for, exact_git_diff, DOMAINS, SCOPE_DOMAINS, scope_owners_at,
 )
@@ -332,8 +335,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "tests/test_organizer_mirror_ui.py": {"organizer", "ui", "identity"},
             "tests/test_organizer_radial_overlay.py": {"organizer", "ui", "identity"},
             "tests/test_organizer_hotkey_capture.py": {"organizer", "ui", "identity"},
-            "docs/organizer/radial-selector.md": {"organizer", "ui", "identity"},
-            "docs/organizer/mirror-feasibility.md": {"organizer", "ui", "identity"},
+            "docs/organizer.md": {"organizer", "ui", "identity"},
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
@@ -480,7 +482,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".github/workflows/atlas-tools-on-demand.yml",
             "tests/test_doctor_pr_on_demand.py",
             ".github/workflows/atlas-doctor-on-demand.yml",
-            "GRAPHIFY.md",  # Reviewed root Graphify agent contract.
+            "AI_ENTRYPOINT.md",  # Holds the reviewed Graphify agent contract.
         ]
         for path in changed:
             with self.subTest(path=path):
@@ -502,8 +504,6 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "scripts/windows/build_guide_routes.py": {"ci", "startup", "guides", "data"},
             "scripts/windows/build_quest_index.py": {"ci", "startup", "quests", "data"},
             "docs/performance/atlas-ram-inventory-v1.json": {"ci"},
-            "docs/performance/pr303-audit-candidats-20261031.json": {"ci"},
-            "docs/performance/pr303-audit-commits-20261031.json": {"ci"},
             "tests/test_organizer_layout.py": {"ui", "identity"},
             "tests/test_world_scan_async_loading.py": {"ui"},
             "tests/test_startup_preload_window_visibility.py": {"startup", "ui"},
@@ -569,20 +569,6 @@ class ModularDomainRoutingTests(unittest.TestCase):
             self.assertFalse(owners_for(path), path)
             self.assertEqual(self.route([path])["status"], "BLOCKED")
 
-    def test_cawotte_live_source_diagnostic_is_manual_and_keeps_captures_ephemeral(self):
-        import re
-        from pathlib import Path
-        workflow = (Path(__file__).resolve().parents[1]
-                    / ".github/workflows/guides-cawotte-live-diagnostic.yml")
-        source = workflow.read_text(encoding="utf-8")
-        triggers = source.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-        self.assertEqual(
-            re.findall(r"^ {2}([a-z_]+):", triggers, re.MULTILINE),
-            ["workflow_dispatch"],
-        )
-        self.assertIn('ATLAS_CAWOTTE_VISUAL: "1"', source)
-        self.assertNotIn("actions/upload-artifact", source)
-
     def test_expensive_windows_specialists_wait_for_ready_not_draft(self):
         from pathlib import Path
         workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
@@ -600,9 +586,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
                     "github.event.pull_request.draft == false }}",
                     content,
                 )
-        focused = (workflows / "guides-focused-proof.yml").read_text(encoding="utf-8")
-        self.assertIn("types: [synchronize, ready_for_review]", focused)
-        self.assertIn("if: ${{ github.event.pull_request.draft == false }}", focused)
+        focused = (workflows / "focused-qt.yml").read_text(encoding="utf-8")
+        self.assertIn("types: [opened, synchronize, reopened, ready_for_review]", focused)
+        self.assertIn("'guides') && github.event.pull_request.draft == false\n", focused)
 
     def test_pr303_late_preload_and_doctor_paths_have_reviewed_owners(self):
         # The exact seven unknown paths surfaced by the SHA-specific Draft
@@ -813,7 +799,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(owners_for(path), frozenset({"ci"}))
         plan = self.route(list(new_paths) + [
-            ".github/workflows/ai-context-ci.yml", ".ai/context_index.json",
+            ".github/workflows/contracts.yml", ".ai/context_index.json",
         ])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")
         self.assertEqual(plan["unknown_paths"], [])
@@ -881,7 +867,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
             "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md",
             "tools/AGENTS.md", "tools/skills/dofus-atlas-tools/SKILL.md",
-            "PHASE_CERTIFICATION.md", "DOCTOR_ADAPTIVE_CERTIFICATION.md",
+            "PHASE_CERTIFICATION.md",
         ]
         for path in paths:
             with self.subTest(path=path):
@@ -1018,7 +1004,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(plan["full_suite_executed"])
 
     def test_doctor_ai_workflow_and_explicit_bootstrap_are_ci_owned(self):
-        paths = ["AI_CONTEXT.md", "tools/setup_doctor_oss.ps1",
+        paths = ["AI_ENTRYPOINT.md", "tools/setup_doctor_oss.ps1",
                  "tests/test_doctor_ai_usage.py"]
         for path in paths:
             with self.subTest(path=path):
@@ -1058,7 +1044,12 @@ class ModularDomainRoutingTests(unittest.TestCase):
 
     def test_shared_manual_guide_view_requires_guide_and_ui_contracts(self):
         path = "app/modules/encyclopedia/views/shared_manual_guide_view.py"
-        self.assertEqual(owners_for(path), frozenset({"guides", "ui"}))
+        views = Path(__file__).resolve().parents[1] / "app/modules/encyclopedia/views"
+        modules = sorted(views.glob("shared_manual_*.py"))
+        self.assertGreater(len(modules), 1)
+        for module in modules:
+            self.assertEqual(owners_for("app/modules/encyclopedia/views/" + module.name),
+                             frozenset({"guides", "ui"}), module.name)
         plan = self.route([path, "app/pages/craft_page.py"])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")
         self.assertEqual(plan["domains"], ["craft", "guides", "ui"])
@@ -1068,6 +1059,15 @@ class ModularDomainRoutingTests(unittest.TestCase):
     def test_classic_and_manual_guide_readers_require_both_domains(self):
         paths = [
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guide_detail_rows.py",
+            "app/modules/encyclopedia/views/guide_detail_widgets.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
+            "app/modules/encyclopedia/views/guide_quest_vm_access.py",
+            "app/modules/encyclopedia/views/guide_titles.py",
+            "app/modules/encyclopedia/views/guides_home_section.py",
+            "app/modules/encyclopedia/views/guides_info_section.py",
+            "app/modules/encyclopedia/views/guides_progress_section.py",
+            "app/modules/encyclopedia/views/guides_steps_section.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/modules/encyclopedia/views/shared_manual_guide_view.py",
@@ -1440,6 +1440,12 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertIn("Run independently required domain certification", workflow)
         self.assertIn("Materialize selected domain fixtures", workflow)
         self.assertIn('if ($needsCatalog)', workflow)
+        # The registry may add tests needing it: every file it measures prepares it.
+        self.assertIn('$needsCatalog = $product -or', workflow)
+        product = re.search(r'\$plan\.changed_paths \| Where-Object \{ \$_ -match "([^"]+)" \}', workflow)
+        measured = {path for row in registry.load()["test_files"].values() for path in row["executes"]}
+        self.assertTrue(measured)
+        self.assertEqual({path for path in measured if not re.match(product[1], path)}, set())
         self.assertIn('if ($needsCraft)', workflow)
         self.assertIn('python -m scripts.windows.quest_assets --download', workflow)
         self.assertIn('python -m scripts.windows.craft_seed --download', workflow)
@@ -1507,6 +1513,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         import types
         from pathlib import Path
         from tools import ci_domain_certification as domain
+        from tools.test_audit import stability
         base_policy = json.dumps({
             "schema_version": 1,
             "groups": {
@@ -1522,9 +1529,21 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 return base_policy
             if args == ("show", f"{B}:tools/atlas_doctor_lib/ci_tooling_scope.py"):
                 return 'TESTS = ("doctor_ci_orchestrator",)'
+            if args == ("ls-tree", "--name-only", B, "--", stability.QUARANTINE):
+                return ""
+            if "-U0" in args and args[-3:] == (f"{B}...{H}", "--", "*.py"):
+                return ""  # Report of untested added code: never a trust input.
             raise AssertionError("Unanticipated Git trust input: " + str(args))
         plan = self.route(["app/pages/craft_page.py"])
-        for behavior in ("ok", "skipped", "failure"):
+        name = "tests.test_domain_mock_case.Fixture.test_domain"
+        for behavior, known, rerun, status in (
+            ("ok", {}, True, "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED"),
+            ("skipped", {name: 7}, True, "BLOCKED"),
+            ("failure", {}, False, "BLOCKED"),
+            ("failure", {}, True, "BLOCKED"),  # Passing on a rerun is not a pass.
+            ("failure", {name: 7}, False, "BLOCKED"),  # Fails every time: a defect.
+            ("failure", {name: 7}, True, "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED"),
+        ):
             module = types.ModuleType("tests.test_domain_mock_case")
             def do_test(self, kind=behavior):
                 if kind == "skipped":
@@ -1541,7 +1560,11 @@ class ModularDomainRoutingTests(unittest.TestCase):
             fake_tests = types.ModuleType("tests")
             fake_tests.__path__ = []
             fake_tests.test_domain_mock_case = module
-            with self.subTest(behavior=behavior), \
+            with self.subTest(behavior=behavior, known=known, rerun=rerun), \
+                 patch.object(domain, "registry_candidates", return_value={
+                     "status": "READ", "reason": "", "costs": {}}), \
+                 patch.object(stability, "load", return_value=known), \
+                 patch.object(stability.review, "__defaults__", (lambda _test, passes=rerun: passes,)), \
                  patch.dict(sys.modules, {"tests": fake_tests, module.__name__: module}), \
                  patch.object(domain, "_git", side_effect=git), \
                  patch.object(domain, "_module_sources", return_value=[module.__name__]):
@@ -1550,8 +1573,9 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 self.assertFalse(evidence["phase_certified"])
                 self.assertFalse(evidence["merge_authorized"])
                 self.assertFalse(evidence["full_suite_executed"])
-                status = "PASS_DOMAIN_TESTS_NOT_PHASE_CERTIFIED" if behavior == "ok" else "BLOCKED"
                 self.assertEqual(evidence["status"], status)
+                self.assertEqual(evidence["successful_test_ids"], [name] if behavior == "ok" else [])
+                self.assertEqual(list(evidence["unstable_tests"]), [name] if behavior == "failure" else [])
 
     def test_executor_cannot_remove_existing_baseline_ci_contracts(self):
         import json
@@ -1790,7 +1814,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         plan = self.route(sorted(paths) + [
             ".ai/context-map.yaml", ".ai/context_index.json",
             ".ai/scopes/encyclopedia_guide.yaml",
-            "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md",
+            "docs/guides.md",
             "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
         ])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")

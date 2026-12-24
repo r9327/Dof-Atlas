@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -125,12 +126,89 @@ class RatchetTests(unittest.TestCase):
                 self.assertEqual(static_debt.main(["--tools", "ruff"]), 2)
 
 
+class BaselineGuardTests(unittest.TestCase):
+    SIZE = static_debt.architecture_rules.SIZE_RULE
+
+    @staticmethod
+    def payload(findings, **versions):
+        return {"schema_version": 1, "versions": {"ruff": "1", "atlas": "1", **versions}, "findings": findings}
+
+    def raised(self, base, head, **versions):
+        return [row["rule"] for row in static_debt.loosened(self.payload(base), self.payload(head, **versions))]
+
+    def test_only_a_higher_allowance_is_refused(self) -> None:
+        base = {"ruff": {"F401": {"app/a.py": 2, "app/b.py": 1}}}
+        for head, expected in (
+            ({"F401": {"app/a.py": 2, "app/b.py": 1}}, []),
+            ({"F401": {"app/a.py": 1}}, []),
+            ({"F401": {"app/c.py": 3}}, []),
+            ({"F401": {"app/a.py": 3, "app/b.py": 1}}, ["F401"]),
+            ({"F401": {"app/a.py": 2}, "E702": {"app/a.py": 1}}, ["E702"]),
+        ):
+            with self.subTest(head=head):
+                self.assertEqual(self.raised(base, {"ruff": head}), expected)
+
+    def test_per_file_allowance_may_follow_a_rename_but_not_move_between_files(self) -> None:
+        base = {"atlas": {self.SIZE: {"app/a.py": 1500, "app/b.py": 1200}}}
+        self.assertEqual(self.raised(base, {"atlas": {self.SIZE: {"app/a.py": 1500, "app/new.py": 1200}}}), [])
+        self.assertEqual(self.raised(base, {"atlas": {self.SIZE: {"app/a.py": 1400, "app/b.py": 1300}}}), [self.SIZE])
+
+    def test_a_changed_analyser_is_measured_again(self) -> None:
+        base, head = {"ruff": {"F401": {"a.py": 1}}}, {"ruff": {"F401": {"a.py": 2}}}
+        self.assertEqual(self.raised(base, head), ["F401"])
+        self.assertEqual(self.raised(base, head, ruff="2"), [])
+
+    def test_cli_compares_with_the_git_base_and_fails_closed(self) -> None:
+        def git(*arguments):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *arguments],
+                           cwd=root, check=True, capture_output=True)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "tools/static_debt_baseline.json"
+            baseline.parent.mkdir()
+            # Baselines written before #613 still carry their totals.
+            baseline.write_text(json.dumps({**self.payload({"ruff": {"F401": {"a.py": 1}}}),
+                                            "versions": static_debt.VERSIONS, "totals": {"ruff": 1}}), encoding="utf-8")
+            git("init", "-q")
+            git("add", "-A")
+            git("commit", "-qm", "base")
+            with (mock.patch.object(static_debt, "ROOT", root), mock.patch.object(static_debt, "BASELINE", baseline),
+                  mock.patch.object(static_debt, "tool_version", return_value=static_debt.VERSIONS["ruff"]),
+                  mock.patch.object(static_debt, "collect", return_value={"F401": {"a.py": 2}}),
+                  mock.patch("builtins.print")):
+                command = ["--tools", "ruff", "--json", "--base-ref"]
+                static_debt.dump_baseline({"ruff": {"F401": {"a.py": 2}}}, baseline)
+                self.assertEqual(static_debt.main(command[:3]), 0)
+                self.assertEqual(static_debt.main([*command, "HEAD"]), 1)
+                self.assertEqual(static_debt.main([*command, "missing"]), 2)
+
+    def test_the_pull_request_workflow_checks_against_its_base(self) -> None:
+        workflow = (ROOT / ".github/workflows/static-debt.yml").read_text(encoding="utf-8")
+        self.assertIn("fetch-depth: 2", workflow)
+        self.assertIn("github.event_name == 'pull_request' && 'HEAD^1'", workflow)
+        self.assertIn('--base-ref "$BASE_REF"', workflow)
+
+    def test_two_branches_tightening_different_files_merge_cleanly(self) -> None:
+        base = {"ruff": {"E402": {f"app/{name}.py": 5 for name in "abcdefgh"}}}
+        with tempfile.TemporaryDirectory() as directory:
+            files = {name: Path(directory) / name for name in ("ours", "base", "theirs")}
+            for name, path in files.items():
+                findings = json.loads(json.dumps(base))
+                if name != "base":
+                    findings["ruff"]["E402"][f"app/{'a' if name == 'ours' else 'h'}.py"] = 1
+                static_debt.dump_baseline(findings, path)
+            merged = subprocess.run(["git", "merge-file", "-p", *map(str, files.values())], capture_output=True, text=True)
+        self.assertEqual(merged.returncode, 0, merged.stdout)
+        self.assertEqual(static_debt.summary(json.loads(merged.stdout)["findings"]), {"ruff": 32})
+
+
 class ConfigurationContractTests(unittest.TestCase):
-    def test_baseline_matches_pinned_versions_and_its_totals(self) -> None:
+    def test_baseline_matches_pinned_versions_and_stores_no_totals(self) -> None:
         stored = static_debt.load_baseline()
         self.assertEqual(stored["versions"], static_debt.VERSIONS)
         self.assertEqual(set(stored["findings"]), set(static_debt.TOOLS))
-        self.assertEqual(stored["totals"], static_debt.summary(stored["findings"]))
+        self.assertNotIn("totals", stored, "totals are computed: a stored copy conflicts on every merge")
 
     def test_locks_pin_the_same_analyser_versions(self) -> None:
         requirements = (ROOT / "requirements-static.txt").read_text(encoding="utf-8")

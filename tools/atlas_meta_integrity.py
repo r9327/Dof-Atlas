@@ -31,7 +31,6 @@ HARD_REQUIRED_RULE_IDS = frozenset(
         "APP_CI_WORKFLOW",
         "CI_FINAL_VERDICT",
         "FULL_DISCOVERY_SCOPE",
-        "GUIDE_CI_WORKFLOW",
         "GUIDE_CANONICAL_RUNNER",
         "QT_CROSS_SUITE_TEARDOWN",
         "QT_HOOK_SHUTDOWN",
@@ -52,7 +51,6 @@ HARD_REQUIRED_RULE_IDS = frozenset(
         "TARGETED_MUTATION_CONTRACT",
         "LONG_LIFECYCLE_CONTRACT",
         "CRITICAL_COVERAGE_CONTRACT",
-        "DEEP_VALIDATION_WORKFLOW",
     }
 )
 
@@ -107,7 +105,6 @@ SENSITIVE_PATTERNS = (
 ROOT_OF_TRUST_FILES = frozenset(
     {
         ".github/workflows/app-ci.yml",
-        ".github/workflows/guide-ultime-v5-ui.yml",
         "app/core/character_identity.py",
         "tests/critical_regression_inventory.json",
         "tests/test_architecture_debt_baseline.py",
@@ -139,10 +136,14 @@ ROOT_OF_TRUST_FILES = frozenset(
         "tools/atlas_lifecycle_soak.py",
         "tools/random_order_tests.py",
         "tools/check_generated_files.py",
-        ".github/workflows/deep-validation.yml",
         "tools/run_guide_ultime_ci.ps1",
     }
 )
+
+_HOSTED = r"(?:ubuntu|windows|macos)-[\w.-]+"
+# "runs-on" names one hosted label, or a matrix whose inline list holds only hosted labels.
+_RUNNERS = {"runs-on": re.compile(_HOSTED + r"|\$\{\{ matrix\.os \}\}"),
+            "os": re.compile(rf"\[{_HOSTED}(?:, {_HOSTED})*\]")}
 
 _SKIP_DECORATORS = {
     "unittest.skip",
@@ -409,21 +410,31 @@ def _optional_step_issue(block: str, label: str, *, allow_continue: bool = False
     return issues
 
 
-def check_ci_contracts(root: Path) -> list[str]:
+def check_hosted_runners(root: Path) -> list[str]:
+    """Every job runs on a disposable GitHub-hosted machine, never on a registered PC."""
     issues: list[str] = []
+    for path in sorted((root / ".github/workflows").glob("*.y*ml")):
+        for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+            code = re.split(r"(?:^|\s)#", line, maxsplit=1)[0]
+            runner = re.search(r"\b(runs-on|os)[\"']?\s*:\s*(.*)", code)
+            if "self-hosted" in code.lower() or (runner and not _RUNNERS[runner[1]].fullmatch(runner[2].strip())):
+                issues.append(f"registered or unknown runner is forbidden: {path.name}:{number}")
+    return issues
+
+
+def check_ci_contracts(root: Path) -> list[str]:
+    issues = check_hosted_runners(root)
     app_path = root / ".github/workflows/app-ci.yml"
-    guide_path = root / ".github/workflows/guide-ultime-v5-ui.yml"
     runner_path = root / "tools/run_guide_ultime_ci.ps1"
     gate_path = root / "tools/atlas_integrity.py"
     policy_path = root / "tools/atlas_integrity_policy.json"
-    for path in (app_path, guide_path, runner_path, gate_path, policy_path):
+    for path in (app_path, runner_path, gate_path, policy_path):
         if not path.is_file():
             issues.append(f"CI owner missing: {path.relative_to(root).as_posix()}")
     if issues:
         return issues
 
     app = app_path.read_text(encoding="utf-8-sig")
-    guide = guide_path.read_text(encoding="utf-8-sig")
     runner = runner_path.read_text(encoding="utf-8-sig")
     issues.extend(check_full_discovery_source(app))
 
@@ -438,7 +449,7 @@ def check_ci_contracts(root: Path) -> list[str]:
     if re.search(r"^\s*push:\s*$", public_pr, re.MULTILINE) is None:
         issues.append("Doctor automatic main push trigger missing")
     if "pull_request:" in app:
-        issues.append("self-hosted application CI must not run on pull_request")
+        issues.append("application CI must not run on pull_request")
     # Main pushes are covered by the canonical Phase FULL; Application CI
     # independently verifies the host result and runs only unique contracts.
     if ('workflows: ["Phase Certification"]' not in app
@@ -506,13 +517,6 @@ def check_ci_contracts(root: Path) -> list[str]:
         issues.extend(_optional_step_issue(block, label))
         if block and "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" not in block:
             issues.append(f"critical CI gate does not propagate failure: {label}")
-
-    if "workflow_dispatch:" not in guide or re.search(r"^\s*(push|pull_request):", guide, re.MULTILINE):
-        issues.append("detailed Guide workflow is not manual-only")
-    if ".\\tools\\run_guide_ultime_ci.ps1" not in guide:
-        issues.append("Guide workflow no longer invokes the canonical runner")
-    guide_step = _workflow_step(guide, "Run Guide Ultime Windows CI")
-    issues.extend(_optional_step_issue(guide_step, "Guide canonical runner"))
 
     for module in (
         "tools.audit_guide_ultime_manual_prerequisites",

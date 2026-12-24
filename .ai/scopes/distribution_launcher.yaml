@@ -5,6 +5,8 @@ working_set:
   - app/distribution/disk_space.py
   - app/distribution/launcher.py
   - tests/test_distribution_disk_space.py
+  - scripts/windows/app_sync_branch.py
+  - tests/test_distribution_app_sync.py
   - scripts/windows/atlas_launcher_entry.py
   - scripts/windows/atlas_setup_entry.py
   - scripts/windows/build_repo_update_pointer.py
@@ -23,7 +25,11 @@ working_set:
   - app/distribution/data_pack_plan.py
   - app/distribution/data_pack_store.py
   - app/distribution/data_pack_verify.py
+  - tests/test_data_pack_cli.py
+  - tests/test_data_pack_plan.py
+  - tests/test_data_pack_store.py
   - tests/test_data_pack_verify.py
+  - tests/test_launch_pack_recovery.py
   - app/distribution/file_clone.py
   - app/distribution/health.py
   - app/distribution/install.py

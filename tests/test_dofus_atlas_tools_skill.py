@@ -21,7 +21,7 @@ class DofusAtlasToolsSkillTests(unittest.TestCase):
         self.assertIn("py -3.13 -m tools.tool_catalog --json", text)
         self.assertIn("--preferred-only --safe-only --ready-only --json", text)
         self.assertIn("automation_ready=true", text)
-        self.assertIn("GRAPHIFY.md", text)
+        self.assertIn("`AI_ENTRYPOINT.md` § Graphify", text)
         self.assertIn("PHASE_CERTIFICATION.md", text)
 
     def test_repository_file_references_in_skill_exist(self) -> None:
@@ -32,7 +32,7 @@ class DofusAtlasToolsSkillTests(unittest.TestCase):
                 text,
             )
         )
-        references.update({"AGENTS.md", "GRAPHIFY.md", "PHASE_CERTIFICATION.md"})
+        references.update({"AGENTS.md", "AI_ENTRYPOINT.md", "PHASE_CERTIFICATION.md"})
 
         self.assertTrue(references)
         missing = sorted(relative for relative in references if not (ROOT / relative).exists())

@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import logging
 import re
+from functools import lru_cache
 from typing import Any
 from urllib.parse import quote, unquote
 
@@ -664,6 +665,7 @@ class GuideUltimeManualCard(QFrame):
         return "".join(rendered)
 
     @staticmethod
+    @lru_cache(maxsize=256)
     def _resource_regex(name: str) -> re.Pattern[str]:
         parts = re.split(r"(\s+|['’])", str(name or "").strip())
         pattern_parts: list[str] = []
@@ -819,4 +821,4 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         )
 
 
-__all__ = ["GuideManualProgressBar", "GuideUltimeManualCard", "GuideUltimeManualView"]
+__all__ = ["GuideUltimeManualCard", "GuideUltimeManualView"]

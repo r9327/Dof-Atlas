@@ -5,7 +5,6 @@ rule_defaults:
   - AI_ENTRYPOINT.md
   - docs/AI_AGENT_RULES.md
   - DEVELOPMENT_GUARDRAILS.md
-  - ZERO_TRUST_RULES.md
 
 scopes:
   home:
@@ -13,7 +12,6 @@ scopes:
     manifest: .ai/scopes/home.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/pages/home_page.py
     test_entries:
@@ -54,7 +52,6 @@ scopes:
     manifest: .ai/scopes/equipment.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/pages/equipment_page.py
     test_entries:
@@ -97,7 +94,6 @@ scopes:
     manifest: .ai/scopes/world_scan.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/cartography/scan_status_service.py
       - app/ui/world_scan_panel.py
@@ -109,7 +105,6 @@ scopes:
     manifest: .ai/scopes/encyclopedia_shell.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/modules/encyclopedia/views/encyclopedia_page.py
       - app/modules/encyclopedia/constants.py
@@ -122,7 +117,6 @@ scopes:
     manifest: .ai/scopes/encyclopedia_quests.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/quest_catalog.py
       - app/modules/encyclopedia/services/quest_progress_service.py
@@ -136,7 +130,6 @@ scopes:
     manifest: .ai/scopes/encyclopedia_achievements.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/modules/encyclopedia/achievement_catalog_policy.py
       - app/modules/encyclopedia/services/serialized_achievement_progress_service.py
@@ -151,7 +144,6 @@ scopes:
     rule_entries:
       - app/AGENTS.md
       - data/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
       - PHASE_CERTIFICATION.md
     canonical_entries:
       - data/routes/guide_ultime_manual/manifest_v1.json
@@ -169,7 +161,6 @@ scopes:
     manifest: .ai/scopes/encyclopedia_bestiary.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries: []
     test_entries: []
 
@@ -204,7 +195,6 @@ scopes:
     manifest: .ai/scopes/startup_lifecycle.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - main.py
       - app/preload.py
@@ -260,7 +250,6 @@ scopes:
     manifest: .ai/scopes/shared_ui.yaml
     rule_entries:
       - app/AGENTS.md
-      - PERFORMANCE_GUARDRAILS.md
     canonical_entries:
       - app/ui/theme.py
       - app/ui/components.py
@@ -317,7 +306,6 @@ scopes:
       - PHASE_CERTIFICATION.md
     canonical_entries:
       - README.md
-      - docs/CONTRIBUTING.md
     test_entries:
       - tests.test_ai_context
       - tests.test_agent_scope_tests

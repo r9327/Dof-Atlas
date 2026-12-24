@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 from importlib import metadata
 import json
+import posixpath
+import re
 import subprocess
 from statistics import median
 from pathlib import Path
@@ -17,19 +19,13 @@ QUALITY_ROOT_FILES = frozenset(
         ".gitattributes",
         ".gitignore",
         "AGENTS.md",
-        "AI_CONTEXT.md",
         "AI_ENTRYPOINT.md",
         "docs/AI_AGENT_RULES.md",
-        "docs/AI_READING_P0.md",
-        "docs/doctor-on-demand-pr.md",
+        "docs/outils.md",
         "CLAUDE.md",
         ".cursor/rules/atlas-doctor.mdc",
         "DEVELOPMENT_GUARDRAILS.md",
-        "GITHUB_PROTECTION.md",
-        "PERFORMANCE_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
-        "ROAD_IA.md",
-        "ZERO_TRUST_RULES.md",
         "requirements-pyside.txt",
     }
 )
@@ -55,11 +51,11 @@ DOMAIN_TEST_MODULES: dict[str, tuple[str, ...]] = {
 DOMAIN_CANONICAL_PATHS: dict[str, tuple[str, ...]] = {
     "guide": (
         "data/routes/guide_ultime_manual/manifest_v1.json",
-        "GUIDE_ULTIME_STATUS.md",
+        "docs/guides.md",
     ),
     "quality": (
-        "ROAD_IA.md",
-        "ZERO_TRUST_RULES.md",
+        "docs/outils.md",
+        "DEVELOPMENT_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
         "tests/critical_regression_inventory.json",
     ),
@@ -89,10 +85,6 @@ def committed_tree_sha(root: Path, ref: str = "HEAD") -> str:
     return _git(root, "rev-parse", f"{ref}^{{tree}}")
 
 
-def staged_tree_sha(root: Path) -> str:
-    return _git(root, "write-tree")
-
-
 def _tree_entries(root: Path, tree_sha: str) -> dict[str, dict[str, str]]:
     entries: dict[str, dict[str, str]] = {}
     output = _git(root, "ls-tree", tree_sha)
@@ -120,28 +112,54 @@ def render_index(payload: dict[str, object]) -> str:
     return json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def sync_index(root: Path = ROOT, *, stage: bool = False) -> bool:
+def sync_index(root: Path = ROOT) -> bool:
+    """Drop a stored index: it is computed on demand, so it can never conflict.
+
+    Works on an unmerged path too, which settles the last conflict of a branch
+    that still carries the file.
+    """
     root = root.resolve()
-    payload = build_index(root, staged_tree_sha(root))
-    target = root / INDEX_PATH
-    target.parent.mkdir(parents=True, exist_ok=True)
-    content = render_index(payload)
-    previous = target.read_text(encoding="utf-8") if target.is_file() else None
-    changed = previous != content
-    if changed:
-        target.write_text(content, encoding="utf-8", newline="\n")
-    if stage:
-        _git(root, "add", "--", INDEX_PATH.as_posix())
-    return changed
+    path = INDEX_PATH.as_posix()
+    stored = bool(_git(root, "ls-files", "--", path))
+    if stored:
+        _git(root, "rm", "-q", "-f", "--", path)
+    return stored
 
 
 def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
-    root = root.resolve()
-    target = root / INDEX_PATH
-    if not target.is_file():
-        return False
-    expected = render_index(build_index(root, committed_tree_sha(root, ref)))
-    return target.read_text(encoding="utf-8") == expected
+    """True when ``ref`` does not store the generated index."""
+    return not _git(root.resolve(), "ls-tree", "--name-only", ref, "--", INDEX_PATH.as_posix())
+
+
+# Documentation budget (#671). One subject = one file, corrected in place. Plans,
+# audits and reports live in issues. These limits only go down, never up.
+DOCS_MAX_FILES = 31
+DOCS_MAX_WORDS = 1500
+_DOCS_DATE = re.compile(r"20\d{2}-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])")
+_DOCS_LINK = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
+
+
+def docs_problems(root: Path = ROOT) -> list[str]:
+    """Documentation that piles up, grows too long, is dated or links to nothing."""
+    tracked = [path for path in _git(root, "ls-files", "-z").split("\0") if path]
+    known = set(tracked) | {parent.as_posix() for path in tracked for parent in Path(path).parents}
+    docs = [path for path in tracked if path.endswith(".md")]
+    problems = []
+    if len(docs) > DOCS_MAX_FILES:
+        problems.append(f"{len(docs)} .md files, limit {DOCS_MAX_FILES}: update an existing one")
+    for path in docs:
+        if _DOCS_DATE.search(path):
+            problems.append(f"{path}: dated document, use an issue")
+        source = root / path  # Sparse CI checkouts omit some files: read them from Git.
+        text = source.read_text(encoding="utf-8") if source.is_file() else _git(root, "show", f":{path}")
+        words = len(text.split())
+        if words > DOCS_MAX_WORDS:
+            problems.append(f"{path}: {words} words, limit {DOCS_MAX_WORDS}")
+        for link in _DOCS_LINK.findall(text):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
+            if target not in known:
+                problems.append(f"{path}: broken link {link}")
+    return problems
 
 
 def normalize_path(path: str) -> str:
@@ -193,16 +211,13 @@ def recommended_context(paths: Iterable[str]) -> list[str]:
     """Navigation inventory, not the mandatory reading queue; Doctor owns rule selection."""
     domains = {classify_path(path) for path in paths}
     documents = [
-        "AGENTS.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+        "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
         "DEVELOPMENT_GUARDRAILS.md",
     ]
-    if domains & {"ui", "runtime", "encyclopedia", "guide"}:
-        documents.append("PERFORMANCE_GUARDRAILS.md")
     if "guide" in domains:
-        documents.append("GUIDE_ULTIME_STATUS.md")
+        documents.append("docs/guides.md")
     if domains & {"quality", "tests"}:
-        documents.append("ROAD_IA.md")
-        documents.append("ZERO_TRUST_RULES.md")
+        documents.append("docs/outils.md")
     if domains & {"quality", "tests", "guide"}:
         documents.append("PHASE_CERTIFICATION.md")
     return list(dict.fromkeys(documents))
@@ -439,7 +454,7 @@ def _print_status(payload: dict[str, object]) -> None:
     print(f"head: {payload['head']}")
     if payload.get("remote"):
         print(f"remote: {payload['remote']}")
-    print(f"committed context index: {'CURRENT' if payload['committed_index_current'] else 'STALE/MISSING'}")
+    print(f"context index: {'COMPUTED' if payload['committed_index_current'] else 'STORED (run: python -m tools.ai_context sync)'}")
     changed_paths = payload["changed_paths"]
     if not changed_paths:
         print("working tree: no tracked/untracked content changes")
@@ -615,10 +630,13 @@ def main(argv: list[str] | None = None) -> int:
     route_parser.add_argument("paths", nargs="+")
     route_parser.add_argument("--json", action="store_true")
 
-    sync_parser = subparsers.add_parser("sync", help="Regenerate the compact staged-tree context index.")
-    sync_parser.add_argument("--stage", action="store_true")
+    sync_parser = subparsers.add_parser("sync", help="Stop tracking a stored context index, even mid-merge.")
+    sync_parser.add_argument("--stage", action="store_true", help="Accepted for compatibility; removal is always staged.")
 
-    check_parser = subparsers.add_parser("check", help="Verify the committed context index against a ref.")
+    index_parser = subparsers.add_parser("index", help="Print the context index computed from a ref.")
+    index_parser.add_argument("--ref", default="HEAD")
+
+    check_parser = subparsers.add_parser("check", help="Fail if a ref stores the generated context index.")
     check_parser.add_argument("--ref", default="HEAD")
 
     drift_parser = subparsers.add_parser("drift", help="Report unclassified changes and stale context metadata.")
@@ -678,14 +696,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if command == "sync":
-        changed = sync_index(root, stage=args.stage)
-        print("AI context index updated" if changed else "AI context index already current")
+        print("Stored AI context index removed" if sync_index(root) else "AI context index is computed; nothing to do")
+        return 0
+
+    if command == "index":
+        print(render_index(build_index(root, committed_tree_sha(root, args.ref))), end="")
         return 0
 
     if command == "check":
         ok = check_index(root, ref=args.ref)
-        print("AI context index: PASS" if ok else "AI context index: STALE/MISSING")
-        return 0 if ok else 1
+        print("AI context index: PASS" if ok else "AI context index: STORED (run: python -m tools.ai_context sync)")
+        problems = docs_problems(root)
+        for problem in problems:
+            print(f"documentation: {problem}")
+        print("Documentation budget: " + ("FAIL" if problems else "PASS"))
+        return 0 if ok and not problems else 1
 
     if command == "drift":
         payload = drift_report(root, args.paths or None)
@@ -693,7 +718,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             print(f"AI context drift: {payload['status']}")
-            print(f"context index: {'CURRENT' if payload['index_current'] else 'STALE/MISSING'}")
+            print(f"context index: {'COMPUTED' if payload['index_current'] else 'STORED (run: python -m tools.ai_context sync)'}")
             for path in payload["unclassified_changes"]:
                 print(f"warning: no context route: {path}")
         return 1 if payload["status"] == "BLOCKED" else 0

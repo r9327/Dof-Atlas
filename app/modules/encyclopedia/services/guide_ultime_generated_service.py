@@ -15,8 +15,6 @@ from app.modules.encyclopedia.services.quest_progress_service import QuestProgre
 ROOT = Path(__file__).resolve().parents[4]
 GUIDE_ULTIME_FINAL_FILE = ROOT / "artifacts" / "guide_ultime_final.json"
 GUIDE_ULTIME_ROUTE_FILE = ROOT / "artifacts" / "guide_ultime_gps_route.json"
-GUIDE_ULTIME_FINAL_AUDIT_FILE = ROOT / "artifacts" / "guide_ultime_final_audit.json"
-GUIDE_ULTIME_ROUTE_AUDIT_FILE = ROOT / "artifacts" / "guide_ultime_gps_route_audit.json"
 GUIDE_ULTIME_PROGRESS_ID = "guide_ultime_v5"
 
 
@@ -78,12 +76,6 @@ class GuideUltimeProgress:
     class_total: int
     order_completed: int
     order_total: int
-
-    @property
-    def common_percent(self) -> int | None:
-        if self.common_total <= 0:
-            return None
-        return min(100, round(self.common_completed * 100 / self.common_total))
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,19 +322,6 @@ class GuideUltimeGeneratedService:
 
     def manual_action_key(self, card: dict[str, Any], section: str, index: int, fallback_index: int = 0) -> str:
         return f"manual:{self.card_key(card, fallback_index)}:{section}:{index}"
-
-    def manual_keys_for_card(self, card: dict[str, Any], fallback_index: int = 0) -> tuple[str, ...]:
-        # Compatibility only for old persisted data. The current UI no longer
-        # renders these keys independently; page_key() is the only manual control.
-        result: list[str] = []
-        resources = list(card.get("a_preparer", []) or []) + list(card.get("manual_preparation", []) or [])
-        for index, row in enumerate(resources):
-            if isinstance(row, dict):
-                result.append(self.resource_key(card, row, index, fallback_index))
-        for section in ("hard_runtime_gates", "profession_gates", "avant_de_partir"):
-            for index, _row in enumerate(card.get(section, []) or []):
-                result.append(self.manual_action_key(card, section, index, fallback_index))
-        return tuple(result)
 
     def class_options(self) -> tuple[dict[str, Any], ...]:
         branches = self.route.get("conditional_branches") if isinstance(self.route.get("conditional_branches"), dict) else {}

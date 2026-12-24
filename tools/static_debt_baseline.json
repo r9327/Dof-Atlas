@@ -1105,12 +1105,6 @@
   }
  },
  "schema_version": 1,
- "totals": {
-  "atlas": 64893,
-  "pyright": 3589,
-  "ruff": 1069,
-  "vulture": 4
- },
  "versions": {
   "atlas": "1",
   "pyright": "1.1.414",

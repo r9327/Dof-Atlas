@@ -13,13 +13,13 @@ from PySide6.QtCore import QCoreApplication, QEvent, QSize
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
-import app.modules.encyclopedia.views.guides_view as guides_module
+import app.modules.encyclopedia.views.guide_image_widgets as guides_module
 from app.modules.encyclopedia.models import DofusItem, Guide
 from app.modules.encyclopedia.services.guide_source_media import (
     resolved_source_images, source_image_values,
 )
 from app.modules.encyclopedia.services.image_service import ENCYCLOPEDIA_IMAGE_SERVICE
-from app.modules.encyclopedia.views.guides_view import GuideHomeCard, SolutionImageLabel
+from app.modules.encyclopedia.views.guide_image_widgets import GuideHomeCard, SolutionImageLabel
 
 
 class _FakeExecutor:

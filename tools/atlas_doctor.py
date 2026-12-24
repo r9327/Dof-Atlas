@@ -285,9 +285,9 @@ def command_agent(root: Path, args) -> dict[str, Any]:
             else:
                 # Keep a separate small budget for external diagnostics. Running
                 # Doctor's targeted tests remains the existing check owner's job.
-                budget = (min(args.timeout_seconds, 60)
+                budget = (min(args.timeout_seconds or 90, 60)
                           if getattr(args, "run_oss", False)
-                          else min(20, max(1, args.timeout_seconds // 4)))
+                          else min(20, max(1, (args.timeout_seconds or 90) // 4)))
                 try:
                     report["oss_advisory"] = route_oss(
                         root, dispatch["files"], run=True,

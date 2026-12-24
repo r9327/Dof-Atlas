@@ -28,14 +28,6 @@ class Rect:
         return self.left <= int(x) < self.right and self.top <= int(y) < self.bottom
 
 
-@dataclass(frozen=True)
-class UnityWindow:
-    hwnd: int
-    title: str
-    rect: Rect
-    client_rect: Rect
-
-
 def enable_dpi_awareness() -> None:
     if os.name != "nt":
         return
@@ -69,16 +61,6 @@ def root_window(hwnd: int) -> int:
         return int(hwnd or 0)
 
 
-def is_window(hwnd: int) -> bool:
-    if os.name != "nt" or not hwnd:
-        return False
-    try:
-        _win32con, win32gui = _win32()
-        return bool(win32gui.IsWindow(int(hwnd)))
-    except Exception:
-        return False
-
-
 def is_unity_window(hwnd: int) -> bool:
     if os.name != "nt" or not hwnd:
         return False
@@ -87,17 +69,6 @@ def is_unity_window(hwnd: int) -> bool:
         return bool(win32gui.IsWindow(int(hwnd)) and win32gui.GetClassName(int(hwnd)) == UNITY_CLASS)
     except Exception:
         return False
-
-
-def window_rect(hwnd: int) -> Rect | None:
-    try:
-        _win32con, win32gui = _win32()
-        left, top, right, bottom = win32gui.GetWindowRect(int(hwnd))
-        if right <= left or bottom <= top:
-            return None
-        return Rect(int(left), int(top), int(right), int(bottom))
-    except Exception:
-        return None
 
 
 def client_rect(hwnd: int) -> Rect | None:
@@ -111,21 +82,6 @@ def client_rect(hwnd: int) -> Rect | None:
         return Rect(int(screen_left), int(screen_top), int(screen_right), int(screen_bottom))
     except Exception:
         return None
-
-
-def get_unity_window(hwnd: int) -> UnityWindow | None:
-    if not is_unity_window(hwnd):
-        return None
-    rect = window_rect(hwnd)
-    client = client_rect(hwnd)
-    if rect is None or client is None:
-        return None
-    try:
-        _win32con, win32gui = _win32()
-        title = win32gui.GetWindowText(int(hwnd))
-    except Exception:
-        title = ""
-    return UnityWindow(hwnd=int(hwnd), title=title, rect=rect, client_rect=client)
 
 
 def foreground_window() -> int:

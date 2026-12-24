@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class GuideToolsReadmeTests(unittest.TestCase):
     def test_docs_use_unversioned_doctor_command(self) -> None:
-        text = (ROOT / "tools/guide_tools_README.md").read_text(encoding="utf-8")
+        text = (ROOT / "docs/guides.md").read_text(encoding="utf-8")
         self.assertIn("py -3.13 -m tools.guide_tools_cli doctor", text)
 
 

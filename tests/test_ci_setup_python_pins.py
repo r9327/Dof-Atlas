@@ -3,7 +3,6 @@ from pathlib import Path
 import unittest
 
 WORKFLOWS = (
-    "ai-context-ci.yml",
     "app-ci.yml",
     "atlas-doctor-complete-benchmark.yml",
     "atlas-exhaustive-benchmark.yml",
@@ -14,14 +13,9 @@ WORKFLOWS = (
     "doctor-certification.yml",
     "doctor-runtime-perf.yml",
     "doctor-ui.yml",
-    "documentalist_cross_repo_e2e.yml",
-    "encyclopedia-provider-import.yml",
-    "feature_scoped_proof.yml",
+    "contracts.yml",
+    "focused-qt.yml",
     "graphify-map.yml",
-    "graphify-targeted-ci.yml",
-    "guides-focused-proof.yml",
-    "holding_atlas_updater_e2e.yml",
-    "json-focused-data-contract.yml",
     "phase-certification.yml",
     "phase8-memory-benchmark.yml",
     "phase8-preload-benchmark.yml",
@@ -56,7 +50,7 @@ class DeadWorkflowTriggerTests(unittest.TestCase):
             self.assertFalse((ROOT / name).exists(), name)
 
     def test_guides_phase0_ignores_ai_index_only_changes(self):
-        text = (ROOT / "guides-363-phase0.yml").read_text(encoding="utf-8")
+        text = (ROOT / "focused-qt.yml").read_text(encoding="utf-8")
         self.assertNotIn(".ai/context_index.json", text)
         self.assertIn("'tools/atlas_guide_*.py'", text)
 

@@ -7,7 +7,7 @@ description: Protect Dofus Atlas progress, SQLite, JSON, character identity and 
 
 Use for persisted state, shared progress, configuration, JSON/SQLite data, migrations and identity.
 
-1. Read `AI_ENTRYPOINT.md`, `DEVELOPMENT_GUARDRAILS.md` and `ZERO_TRUST_RULES.md`.
+1. Read `AI_ENTRYPOINT.md` and `DEVELOPMENT_GUARDRAILS.md`.
 2. Identify the canonical writer, on-disk schema, readers, compatibility paths and user-owned data. Never test against live user saves.
 3. Keep new character-scoped writes keyed by `character:<id_dofus>` and shared mutations consistent with `lock -> reload current -> mutate -> atomic write -> publish/invalidate -> unlock`.
 4. For a migration, specify idempotence, backwards reads, version handling, crash recovery and a rollback or safe failure strategy.

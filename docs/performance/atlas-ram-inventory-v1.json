@@ -404,7 +404,7 @@
       "title": "Fichiers/image manifest dupliqués ou inutiles",
       "status": "todo",
       "evidence": "Preuve consommateurs + intégrité avant suppression",
-      "owner": "docs/performance/atlas-full-optimization-backlog-20261030.md"
+      "owner": "https://github.com/r9327/Dof-Atlas/issues/671"
     },
     {
       "id": "RAM-45",

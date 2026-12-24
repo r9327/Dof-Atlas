@@ -123,13 +123,6 @@ class GuideProvider:
         errors.extend(self._circular_prerequisite_errors(guide))
         return errors
 
-    def resolve_step(self, step: GuideStep) -> GuideStep:
-        return step
-
-    def get_linked_entities(self, guide_id: str) -> list[EntityRef]:
-        guide = self.get_by_id(guide_id)
-        return list(guide.linked_entities) if guide is not None else []
-
     def get_guides_for_entity(self, entity_type: str, entity_id: int) -> list[Guide]:
         self._ensure_loaded()
         return list(self._by_entity.get((str(entity_type), int(entity_id)), []))

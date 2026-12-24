@@ -14,12 +14,11 @@ from __future__ import annotations
 
 import gc
 import subprocess
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .impact_engine import _tracked_python
 from .impact_units import FileChange, Reach, SourceIndex, Unit, compare_sources
 
 IMPACTED, UNDECIDABLE, NOT_REACHED = "IMPACTED", "UNDECIDABLE", "NOT_REACHED"
@@ -27,12 +26,13 @@ IMPACTED, UNDECIDABLE, NOT_REACHED = "IMPACTED", "UNDECIDABLE", "NOT_REACHED"
 ENGINE_FILES = frozenset({
     "tools/atlas_doctor_lib/impact_engine.py", "tools/atlas_doctor_lib/impact_units.py",
     "tools/atlas_doctor_lib/impact_tests.py", "tools/atlas_doctor_lib/ci_test_selection.py",
-    "tools/ci_domain_certification.py",
+    "tools/atlas_doctor_lib/ci_proof_reuse.py", "tools/ci_domain_certification.py",
+    "tools/ci_pr_proof.py", "tools/atlas_doctor_lib/ci_baseline.py",
 })
 # Loaded or read around every test, whatever the test itself imports.
 GLOBAL_FILES = frozenset({"sitecustomize.py", "tests/__init__.py", "tests/helpers.py"})
 MAPPED_ROOTS = ("app/", "data/", "docs/", "local_dofus_data/", "tests/", "tools/",
-                ".ai/", ".github/")
+                ".agents/", ".ai/", ".github/")
 MAPPED_SUFFIXES = (".md", ".json", ".yml", ".yaml", ".txt", ".csv", ".tsv", ".html",
                    ".svg", ".png", ".webp", ".jpg")
 
@@ -65,10 +65,21 @@ def _is_entry(name: str) -> bool:
     return name.startswith(("test", "setUp", "tearDown", "load_tests"))
 
 
-def _diff(root: Path, base_ref: str) -> tuple[str, str, list[tuple[str, str]]]:
-    head = _git(root, "rev-parse", "HEAD").decode().strip()
+def _same_source(root: Path, commit: str, path: str) -> bool:
+    """Git calls a file missing when only the snapshot of the work tree tracks it."""
+    if not (root / path).is_file():
+        return False
+    try:
+        return _git(root, "rev-parse", f"{commit}:{path}") == _git(root, "hash-object", "--", path)
+    except _Doubt:
+        return False
+
+
+def _diff(root: Path, base_ref: str, candidate: str) -> tuple[str, str, list[tuple[str, str]]]:
+    head = _git(root, "rev-parse", "--verify", candidate + "^{commit}").decode().strip()
     # Only Python is read from the working tree; the runner may materialize data.
-    if _git(root, "status", "--porcelain", "--untracked-files=no", "--", "*.py").strip():
+    listed = _git(root, "diff", "--name-only", "-z", head, "--", "*.py").decode("utf-8")
+    if any(not _same_source(root, head, path) for path in listed.split("\0")[:-1]):
         raise _Doubt("UNCOMMITTED_TRACKED_CHANGES")
     base = _git(root, "merge-base", base_ref, head).decode().strip()
     fields = _git(root, "diff", "--name-status", "-z", "--no-renames",
@@ -79,9 +90,15 @@ def _diff(root: Path, base_ref: str) -> tuple[str, str, list[tuple[str, str]]]:
     return base, head, changes
 
 
+def _python_of(root: Path, commit: str) -> list[str]:
+    listed = _git(root, "ls-tree", "-r", "-z", "--name-only", commit).decode("utf-8")
+    return sorted(path for path in listed.split("\0") if path.endswith(".py"))
+
+
 def _screen(changes: list[tuple[str, str]]) -> None:
     for status, path in changes:
-        if status not in {"A", "M"}:
+        # A missing data file is found by its name, like a new one; removed code is not.
+        if status not in {"A", "M"} and (status != "D" or path.endswith(".py")):
             raise _Doubt("REMOVED_OR_RETYPED: " + path)
         if path in ENGINE_FILES:
             raise _Doubt("SELECTION_ENGINE_CHANGED: " + path)
@@ -168,6 +185,29 @@ class _Judge:
 def tests_view(root: Path, *, base_ref: str,
                entrypoints: Iterable[str] = (), tests: bool = True) -> dict[str, Any]:
     """Verdict of every test module, and of ``entrypoints``, for base...HEAD."""
+    return tests_views(root, base_refs=(base_ref,), entrypoints=entrypoints, tests=tests)[0]
+
+
+def tests_views(root: Path, *, base_refs: Iterable[str], entrypoints: Iterable[str] = (),
+                tests: bool = True, candidate: str = "HEAD") -> list[dict[str, Any]]:
+    """One independent report per base, all read from a single index of ``candidate``.
+
+    ``candidate`` is HEAD, or the snapshot commit of an unfinished work tree.
+    """
+    root, starts = root.resolve(), tuple(entrypoints)
+    indexes: dict[str, SourceIndex] = {}
+
+    def index_of(head: str) -> SourceIndex:
+        if head not in indexes:
+            with _paused_gc():
+                indexes[head] = SourceIndex(root, _python_of(root, head))
+        return indexes[head]
+
+    return [_view(root, base_ref, candidate, starts, tests, index_of) for base_ref in base_refs]
+
+
+def _view(root: Path, base_ref: str, candidate: str, entrypoints: tuple[str, ...], tests: bool,
+          index_of: Callable[[str], SourceIndex]) -> dict[str, Any]:
     report: dict[str, Any] = {
         "schema_version": 1, "kind": "doctor_test_impact", "status": "UNCERTAIN",
         "reasons": [], "base_sha": None, "candidate_sha": None, "changed_paths": [],
@@ -175,16 +215,14 @@ def tests_view(root: Path, *, base_ref: str,
         "safe_to_delete": False,
         "limits": "Static reachability by name. It selects tests and never proves a PASS.",
     }
-    root = root.resolve()
     try:
-        base, head, changes = _diff(root, base_ref)
+        base, head, changes = _diff(root, base_ref, candidate)
         paths = [path for _status, path in changes]
         report.update(base_sha=base, candidate_sha=head, changed_paths=paths)
         _screen(changes)
         try:
             python = _python_changes(root, base, changes)
-            with _paused_gc():
-                index = SourceIndex(root, _tracked_python(root))
+            index = index_of(head)
         except (SyntaxError, UnicodeError, OSError, RecursionError) as exc:
             raise _Doubt(f"UNREADABLE_PYTHON: {type(exc).__name__}") from exc
         judge = _Judge(index, python, paths)

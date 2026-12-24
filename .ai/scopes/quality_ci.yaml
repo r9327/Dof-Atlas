@@ -4,18 +4,17 @@ kind: shared_infrastructure
 working_set:
   - AGENTS.md
   - AI_ENTRYPOINT.md
-  - AI_CONTEXT.md
   - tools/skills/dofus-atlas-tools/SKILL.md
   - .ai/context-map.yaml
   - docs/AI_AGENT_RULES.md
-  - ROAD_IA.md
-  - docs/AI_READING_P0.md
   - tests/test_ai_context.py
   - CLAUDE.md
   - .github/copilot-instructions.md
   - .cursor/rules/atlas-doctor.mdc
   - tests/test_memory_policy_contract.py
+  - tests/test_performance_guardrails.py
   - tests/test_clean_foundation_guardrails.py
+  - tests/test_internal_imports_resolve.py
   - tests/test_project_guardrails.py
   - tests/test_phase8_preload_benchmark_contract.py
   - tools/benchmark_phase8_memory.py
@@ -24,14 +23,12 @@ working_set:
   - tests/test_phase8_memory_tolerance.py
   - tools/benchmark_atlas_exhaustive.py
   - tests/test_atlas_exhaustive_benchmark.py
-  - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
   - scripts/windows/quest_assets.py
   - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
-  - .ai/context_index.json
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
   - tests/test_agent_tool.py
@@ -61,7 +58,7 @@ working_set:
   - tests/test_doctor_pr_on_demand.py
   - tools/doctor_dev_lot.py
   - tests/test_doctor_dev_lot.py
-  - docs/doctor-on-demand-pr.md
+  - docs/outils.md
   - tests/test_ci_domain_certification.py
   - tests/test_doctor_ci_orchestrator.py
   - tests/test_graphify_workflow_budget.py
@@ -77,6 +74,7 @@ working_set:
   - tests/test_test_audit_mutation.py
   - tests/test_test_audit_confirm.py
   - tests/test_test_audit_registry.py
+  - tests/test_test_audit_stability.py
   - docs/audits/tests/
   - tools/static_debt_baseline.json
   - tools/static_debt_node/package.json
@@ -86,14 +84,35 @@ working_set:
   - tests/test_atlas_doctor_impact_engine.py
   - tests/test_atlas_doctor_impact_tests.py
   - tests/test_ci_test_selection.py
+  - tools/atlas_doctor_lib/ci_test_order.py
+  - tests/test_ci_test_order.py
+  - tools/atlas_doctor_lib/local_ci.py
+  - tools/atlas_doctor_lib/ci_baseline.py
+  - tests/test_agent_check_local_ci.py
+  - tools/atlas_doctor_lib/ci_added_code.py
+  - tests/test_ci_added_code.py
+  - tools/ci_workflows.py
+  - tests/test_ci_workflows.py
+  - tests/test_ci_contracts.py
+  - tools/ci_focused_qt.py
+  - tools/atlas_doctor_lib/focused_qt_routes.json
+  - tests/test_ci_focused_qt.py
+  - tests/capture_ganymede_shell.py
+  - tests/test_ci_pr_proof.py
+  - tools/ci_failure_report.py
+  - tools/ci_auto_merge.py
+  - tests/test_ci_auto_merge.py
+  - tests/test_public_pr_ci_guardrails.py
+  - tests/test_security_hardening_guardrails.py
+  - tools/ci_lfs_cache.py
+  - tests/test_ci_lfs_cache.py
+  - tests/test_ci_failure_report.py
+  - tests/test_ci_proof_reuse.py
   - tests/test_doctor_cli_surface.py
   - tests/test_atlas_doctor_change_intelligence.py
   - tests/test_atlas_doctor_consumer_sites.py
   - tests/test_atlas_doctor_refactor_simulation.py
   - tests/test_doctor_evidence_contracts.py
-  - GRAPHIFY.md
-  - docs/agentic/DOCTOR_5_ENGINES_ROADMAP.md
-  - docs/agentic/GRAPHIFY_117_STAGED_CLEANUP.md
   - .agents/skills/safe-architecture-cleanup/SKILL.md
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
@@ -118,6 +137,9 @@ working_set:
   - tools/atlas_data_exchange.py
   - tools/atlas_data_exchange_cli.py
   - tools/atlas_data_plan.py
+  - tests/test_atlas_data_exchange.py
+  - tests/test_atlas_data_exchange_cli.py
+  - tests/test_atlas_data_plan.py
   - tools/atlas_fault_injection.py
   - tools/atlas_full_suite_proof.py
   - tools/atlas_json_benchmark.py
@@ -157,6 +179,9 @@ working_set:
   - tools/ci_guide_full_evidence.py
   - tools/ci_main_phase_evidence.py
   - tools/ci_pr_audit.py
+  - tools/ci_pr_proof.py
+  - tools/ci_release_request.py
+  - tests/test_ci_release_request.py
   - tools/ci_required_certification.py
   - tools/ci_scope_gate.py
   - tools/ci_smart_host_proof.py
@@ -204,7 +229,6 @@ shared_dependencies: []
 context_entries:
   - .agents/skills/
   - tools/skills/dofus-atlas-tools/SKILL.md
-  - GRAPHIFY.md
   - tests/
   - .github/workflows/
   - .githooks/
