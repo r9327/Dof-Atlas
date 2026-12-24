@@ -139,7 +139,7 @@ class SourceGuideView(ParticipantsView):
         from app.modules.encyclopedia.services.guide_source_preparation_rows import global_source_material_rows
 
         own_rows: Any = getattr(self.service, "material_rows", None)
-        return own_rows() if callable(own_rows) else global_source_material_rows(self.service.cards)
+        return tuple(own_rows()) if own_rows is not None else global_source_material_rows(self.service.cards)
 
     def _source_preparation_notes(self, rows: tuple[dict[str, Any], ...]) -> tuple[Any, ...]:
         if self.atlas_tools is not None:
