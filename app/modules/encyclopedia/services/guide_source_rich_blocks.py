@@ -22,10 +22,9 @@ _MAX_TEXT_CHARS = 16000
 _MAX_IMAGE_BYTES = 2 * 1024 * 1024
 _MAX_CHECK_ITEMS = 128
 PLACE_ROLE = "place"  # a position of another world, or of an unsure one: read, never copied
-REVIEW_ROLE = "review"  # the "*" of a line to review; "why" says what is missing
 _ROLES = frozenset((
     *ENTITY_LINK_CATEGORIES, *GUIDE_SOURCE_HIGHLIGHT_CATEGORIES,
-    "plain", "warning", PLACE_ROLE, REVIEW_ROLE,
+    "plain", "warning", PLACE_ROLE,
 ))
 SOURCE_ENTITY_ID_ROLES = frozenset({
     "item", "equipment", "quest", "achievement", "npc", "monster", "boss", "dungeon",
@@ -129,7 +128,7 @@ def _runs(raw: Any, label: str) -> str:
     chunks: list[str] = []
     for i, run in enumerate(raw):
         field = f"{label}[{i}]"
-        if not isinstance(run, dict) or set(run) - {"text", "role", "href", "entity_id", "entity_id_origin", "why"}:
+        if not isinstance(run, dict) or set(run) - {"text", "role", "href", "entity_id", "entity_id_origin"}:
             raise GuideRichContentError(f"{field}: unknown inline source fields")
         text = run.get("text")
         # Separately styled spaces are significant in an exact source export.
@@ -138,8 +137,6 @@ def _runs(raw: Any, label: str) -> str:
         role = run.get("role", "plain")
         if not isinstance(role, str) or role not in _ROLES:
             raise GuideRichContentError(f"{field}.role: unmapped Dev UI role")
-        if (role == REVIEW_ROLE) != ("why" in run) or not isinstance(run.get("why", ""), str):
-            raise GuideRichContentError(f"{field}.why: a review mark, and only it, carries its reason")
         if "href" in run:
             _link(run["href"], f"{field}.href")
         if "entity_id" in run and (

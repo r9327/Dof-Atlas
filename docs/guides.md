@@ -121,8 +121,8 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 
 - Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
   devient sa position d'arrivée.
-- `*` fluo : photo ou conseil de Ganymède à refaire; le conseil n'est jamais montré au
-  joueur. Info introuvable : pas de `*`, la ligne le dit, liste dans Modifier.
+- « Modifier » compte photos à faire, conseils à écrire et infos
+  à compléter; un clic ouvre la prochaine ligne. Un conseil non écrit n'est jamais montré.
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
   seulement; un mauvais monde bloque. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
 - « Modifier » : la ligne cliquée s'ouvre sur place. Textes et captures restent dans

@@ -3,7 +3,7 @@
 One file per guide in the local user data. A new generation only replaces the
 shipped guides: nothing here is ever rewritten by it. Each entry remembers the
 fingerprint of the line it was written for, so a line that changed since is
-shown again with its mark, with the owner's text still in place.
+listed again while editing, with the owner's text still in place.
 """
 from __future__ import annotations
 
@@ -52,9 +52,6 @@ class GuideEdits:
         if not _GUIDE.fullmatch(guide):
             raise ValueError("Unknown guide identity")
         return self.directory / f"{guide}.json"
-
-    def edited_guides(self) -> frozenset[str]:
-        return frozenset(path.stem for path in self.directory.glob("*.json"))
 
     def lines(self, guide: str) -> dict[str, dict[str, Any]]:
         path = self._path(guide)

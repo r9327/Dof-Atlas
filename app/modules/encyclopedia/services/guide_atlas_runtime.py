@@ -1,12 +1,11 @@
 """One opened Atlas guide: the shared runtime, its header and the owner's edits."""
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 from app.modules.encyclopedia.services.guide_atlas_edits import line_fingerprint
 from app.modules.encyclopedia.services.guide_atlas_route import (
-    OWN_TIP, LineView, guide_route, shown_rows, step_card_source, step_views, to_review,
+    OWN_TIP, LineView, guide_route, shown_rows, step_card_source, step_views,
 )
 from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import ImportedSourceManualRuntimeService
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
@@ -39,20 +38,8 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
     def own_tip(self, index: int) -> str:
         return self.edits.get(f"{self.atlas_guide['steps'][index]['id']}/{OWN_TIP}", {}).get("text", "")
 
-    def lines_to_review(self) -> int:
-        return to_review(self.atlas_guide, self.edits)
-
-    def _lines(self, wanted: Callable[[LineView], bool]) -> list[tuple[int, LineView]]:
-        return [(index, view) for index in range(len(self.cards)) for view in self.step_lines(index) if wanted(view)]
-
-    def photos_to_do(self) -> list[tuple[int, LineView]]:
-        return self._lines(lambda view: view.wants_photo)
-
-    def infos_to_do(self) -> list[tuple[int, LineView]]:
-        return self._lines(lambda view: view.wants_info)
-
-    def advice_to_write(self) -> list[tuple[int, LineView]]:
-        return self._lines(lambda view: view.wants_advice)
+    def lines_to_do(self, kind: str) -> list[tuple[int, LineView]]:
+        return [(index, view) for index in range(len(self.cards)) for view in self.step_lines(index) if kind in view.to_do]
 
     def shown_rows(self, index: int) -> list[str]:
         return shown_rows(self.atlas_guide["steps"][index], self.edits)
@@ -71,7 +58,6 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
         store.save(guide, key, source, text=text, capture=capture, done=done)
         self.edits = store.lines(guide)
         self._refresh_card(index)
-        self.library.set_remaining(guide, self.lines_to_review())
 
     def _refresh_card(self, index: int) -> None:
         """Rebuild one sheet in place: every reader keeps the same card and progress key."""

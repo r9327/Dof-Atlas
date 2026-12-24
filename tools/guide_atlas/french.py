@@ -71,7 +71,7 @@ class French:
             runs, reason = [[FIXED[code]]], ""
         else:
             named = self.thing(fact)
-            runs, reason = ([[VERBS[code] + " "], *named], "") if named else ([[VERBS[code]]], "detail")
+            runs, reason = ([[VERBS[code] + " "], *named], "") if named else ([[VERBS[code]]], "info")
         if fact.get("times", 1) > 1 and code not in ("up", "down", "through", "click"):
             runs = [*runs, [times(fact)]]
         if fact.get("again") and code != "talk":
@@ -137,15 +137,15 @@ class French:
             runs.append([f" : {name}"])
         if "to" in fact:
             runs += [[" "], position(fact["to"])]
-        return runs, "" if name or "to" in fact else "lieu"
+        return runs, "" if name or "to" in fact else "info"
 
     def _zaapi(self, fact: dict[str, Any]) -> Said:
         name = self.place(fact)
-        return [["prendre le zaapi" + (f" vers {name}" if name else "")]], "lieu" if not name and "at" in fact else ""
+        return [["prendre le zaapi" + (f" vers {name}" if name else "")]], "info" if not name and "at" in fact else ""
 
     def _ride(self, fact: dict[str, Any]) -> Said:
         name = self.place(fact)
-        return [[f"prendre {PLACES[fact['by']]}" + (f" vers {name}" if name else "")]], "" if name else "lieu"
+        return [[f"prendre {PLACES[fact['by']]}" + (f" vers {name}" if name else "")]], "" if name else "info"
 
     def _go(self, fact: dict[str, Any]) -> Said:
         return [[f"aller {DIRECTIONS[fact['to']]}"]], ""
@@ -158,7 +158,7 @@ class French:
 
     def _enter(self, fact: dict[str, Any]) -> Said:
         noun = self.place(fact)
-        return [["entrer" + (f" dans {noun}" if noun else "") + side(fact)]], "lieu" if "at" in fact and not noun else ""
+        return [["entrer" + (f" dans {noun}" if noun else "") + side(fact)]], "info" if "at" in fact and not noun else ""
 
     def _exit(self, fact: dict[str, Any]) -> Said:
         noun = self.place(fact)
@@ -185,7 +185,7 @@ class French:
     # -- gestures -----------------------------------------------------------
     def _click(self, fact: dict[str, Any]) -> Said:
         noun = self.place(fact)
-        return [[f"cliquer sur {noun or 'un objet à repérer'}{side(fact)}{times(fact)}"]], "" if noun else "objet"
+        return [[f"cliquer sur {noun or 'un objet à repérer'}{side(fact)}{times(fact)}"]], "" if noun else "info"
 
     def _talk(self, fact: dict[str, Any]) -> Said:
         if fact.get("same"):
@@ -193,24 +193,24 @@ class French:
         ids = fact.get("npcs") or ([self.npc] if self.npc else [])
         person = self.person(ids) if ids else None
         if person is None:
-            return [["parler au PNJ à repérer"]], "pnj"
+            return [["parler au PNJ à repérer"]], "info"
         verb = "reparler" if fact.get("again") else "parler"
         # "à Le Forgeron" is not French, and the name of an NPC never changes.
         return [[f"{verb} au PNJ " if person[0].startswith(("Le ", "Les ")) else f"{verb} à "], person], ""
 
     def _say(self, fact: dict[str, Any]) -> Said:
         told = answer(self.facts.text(fact["text"]))
-        return ([[f"répondre « {told} »"]], "") if told else ([["choisir la bonne réponse"]], "reponse")
+        return ([[f"répondre « {told} »"]], "") if told else ([["choisir la bonne réponse"]], "info")
 
     def _choose(self, _fact: dict[str, Any]) -> Said:
-        return [["choisir la bonne réponse"]], "reponse"
+        return [["choisir la bonne réponse"]], "info"
 
     def _named(self, fact: dict[str, Any]) -> Said:
         return [[answer(self.facts.text(fact["name"]))]], ""
 
     def _buy_from(self, fact: dict[str, Any]) -> Said:
         person = self.person(fact["npcs"])
-        return ([["acheter auprès de "], person], "") if person else ([["acheter au PNJ à repérer"]], "pnj")
+        return ([["acheter auprès de "], person], "") if person else ([["acheter au PNJ à repérer"]], "info")
 
     def _fight(self, fact: dict[str, Any]) -> Said:
         return self._battle(fact, "")
@@ -335,7 +335,7 @@ class French:
 
     def _near(self, fact: dict[str, Any]) -> Said:
         person = self.person(fact["npcs"])
-        return ([["avec "], person], "") if person else ([["avec un PNJ à repérer"]], "pnj")
+        return ([["avec "], person], "") if person else ([["avec un PNJ à repérer"]], "info")
 
     def _rate(self, fact: dict[str, Any]) -> Said:
         return [[f"à {fact['percent']} %"]], ""

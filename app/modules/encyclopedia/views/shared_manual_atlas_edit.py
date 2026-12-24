@@ -8,7 +8,7 @@ from PySide6.QtCore import QBuffer, QEvent, QIODevice, QObject, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from app.modules.encyclopedia.services.guide_atlas_route import OWN_TIP, LineView, why
+from app.modules.encyclopedia.services.guide_atlas_route import OWN_TIP, TO_DO, LineView
 from app.ui.components import AtlasButton
 from app.ui.guide_fields import AtlasGuideField, AtlasGuideNote
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
@@ -59,7 +59,7 @@ class LineEditor(QFrame):
             self.reset_button = _button(row, "Revenir à Atlas", self.reset)
         self.state = AtlasGuideNote("", self)
         layout.addWidget(self.state)
-        self._say(" · ".join(filter(None, (why(view.reasons), str(view.line.get("gap") or "")))))
+        self._say(" · ".join([*(TO_DO[kind] for kind in view.to_do), *filter(None, [view.line.get("gap")])]))
 
     def _say(self, text: str) -> None:
         self.state.setText(text)

@@ -22,7 +22,7 @@ from tools.guide_atlas.facts import GUIDES, FactsError, load
 TOOL_SPEC = {
     "schema_version": 1,
     "id": "guide_atlas",
-    "role": "Writes the Atlas guides (steps, header, tips, review marks) from resolved facts",
+    "role": "Writes the Atlas guides (steps, header, tips, what is left to the owner) from resolved facts",
     "capabilities": ["guide_generation", "guide_check"],
     "modes": ["report", "write"],
     "cost_hint": "cheap",

@@ -1,7 +1,7 @@
 """Source units -> the lines Atlas writes: one main gesture per line, in the same order.
 
 "Parler à X, répondre Y pour commencer Z" stays together. Anything the facts do
-not settle adds a review reason: the reader shows "*" and the owner decides.
+not settle adds one of the three ``REASONS``: "Modifier" lists it and the owner decides.
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ OBJECTIVES = {2: "montrer", 3: "rapporter", 6: "vaincre", 8: "utiliser", 12: "ra
 @dataclass
 class Line:
     runs: list[Run] = field(default_factory=list)
-    review: list[str] = field(default_factory=list)
+    todo: list[str] = field(default_factory=list)
     facts: list[dict[str, Any]] = field(default_factory=list)
     missed: bool = False  # the source says more, and it matters
     lead: bool = False  # ends with ":" and announces a list
@@ -63,18 +63,18 @@ class Line:
     @property
     def piece(self) -> bool:
         """"The potion", "in the middle, twice": where or on what, not what to do."""
-        return (bool(self.facts) and not self.by_hand and not self.lead and not self.missed and not self.review
+        return (bool(self.facts) and not self.by_hand and not self.lead and not self.missed and not self.todo
                 and all(fact["do"] in PIECES for fact in self.facts))
 
     def take(self, piece: Line) -> bool:
         """The piece finishes this line when its gesture has a place."""
-        if not any(fact["do"] in TAKES_PIECES for fact in self.facts) or self.lead and len(self.facts) > 1 or "conseil" in self.review:
+        if not any(fact["do"] in TAKES_PIECES for fact in self.facts) or self.lead and len(self.facts) > 1 or "conseil" in self.todo:
             return False
         ends = self.runs[-1] == [" :"] or len(self.runs[-1]) == 1 and self.runs[-1][0].endswith(" :")
         first = piece.runs[0] if len(piece.runs[0]) > 1 else [piece.runs[0][0][:1].lower() + piece.runs[0][0][1:]]
         self.runs = tidy([*self.runs, [" " if ends or any(first[0].startswith(word) for word in HOW) else " : "], first, *piece.runs[1:]])
         self.lead = False
-        if "capture" in piece.review:
+        if "capture" in piece.todo:
             self.flag("capture")
         return True
 
@@ -85,8 +85,8 @@ class Line:
         return first.get("do") in LISTED and ("item" in first or "monster" in first)
 
     def flag(self, reason: str) -> None:
-        if reason and reason not in self.review:
-            self.review.append(reason)
+        if reason and reason not in self.todo:
+            self.todo.append(reason)
 
 
 class Writer:
@@ -126,7 +126,7 @@ class Writer:
         elif path:
             lines = [self._line(part) for group in _groups(path) for part in _replies(group)]
         else:
-            lines = self._from_game(solved) or [Line([[UNREAD]], ["detail"])]
+            lines = self._from_game(solved) or [Line([[UNREAD]], ["info"])]
         if not lines:
             return []
         self._explain(lines, action, solved, unit)
@@ -134,19 +134,19 @@ class Writer:
         if when:
             lines[0].runs = [[", ".join(when) + (" : " if when[-1] in ("but", "objectif") else ", ")], *lines[0].runs]
         if unit.get("miss"):
-            lines[0].flag("detail")
+            lines[0].flag("info")
             lines[0].missed = True
         if unit.get("list"):
             self.listing = True
             if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "miss" not in unit:
-                lines[-1].review = []  # the title of the list below
+                lines[-1].todo = []  # the title of the list below
             lines[-1].lead = True
             lines[-1].runs = [*lines[-1].runs, [" :"]]
         for line in lines:
             line.runs = tidy(line.runs)
             if self._alone(line):
                 line.lead = False
-                line.runs, line.review = [[UNREAD]], ["detail"]
+                line.runs, line.todo = [[UNREAD]], ["info"]
         return lines
 
     def by_hand(self, unit: dict[str, Any]) -> list[Line]:
@@ -154,7 +154,7 @@ class Writer:
         written, path = hand.table()[unit["hand"]], unit.get("path", [])
         if written.lstrip("^") == "-":
             return []
-        line = Line(review=["introuvable"] if written.startswith("?") else [], facts=path, by_hand=True)
+        line = Line(todo=["info"] if written.startswith("?") else [], facts=path, by_hand=True)
         named = iter([fact for fact in path if any(kind in fact for kind in (*KINDS, "guide", "quests"))])
         places = iter([fact for fact in path if isinstance(fact.get("to"), list)])
         told = iter([fact for fact in path if fact["do"] == "say"])
@@ -183,7 +183,7 @@ class Writer:
 
     def _alone(self, line: Line) -> bool:
         """Words that need a gesture nobody read ("or", "at 5 %"): said as such, a name kept."""
-        if not line.facts or any(fact["do"] not in PRECISIONS for fact in line.facts) or line.piece or not line.review and any(fact["do"] != "or" for fact in line.facts):
+        if not line.facts or any(fact["do"] not in PRECISIONS for fact in line.facts) or line.piece or not line.todo and any(fact["do"] != "or" for fact in line.facts):
             return False
         said = "".join(run[0] for run in line.runs)
         if any(len(run) > 1 for run in line.runs) or any(char.isdigit() for char in said):
@@ -208,7 +208,7 @@ class Writer:
             runs, reason = self.french.say(fact)
             line.flag(reason)
             if code in COUNTED and fact.get("loose") and all(row["do"] != "follower" for row in group):
-                line.flag("quantite")
+                line.flag("info")
             if len(line.runs) == 0 and code == "near" and len(group) > 1 and not reason:
                 runs = runs[1:]  # "Some One (Tavern) at [1,2]"
             if len(line.runs) == 0 and code == "in_place" and not fact.get("times"):
@@ -250,7 +250,7 @@ class Writer:
         if objective.get("status") != "resolved":
             return []
         told = self.facts.objective_text(objective["id"]) if objective.get("id") else ""
-        return [Line([[answer(told)]], ["detail"])] if told else []
+        return [Line([[answer(told)]], ["info"])] if told else []
 
     # -- advice ---------------------------------------------------------------
     def _advice(self, units: list[dict[str, Any]]) -> list[Line]:
@@ -262,17 +262,17 @@ class Writer:
                 continue
             if "more" in unit or not path:
                 about = [fact for fact in path if fact["do"] != "phrase"]
-                if lines and "conseil" in lines[-1].review:
+                if lines and "conseil" in lines[-1].todo:
                     lines[-1].facts += about
                 else:
-                    lines.append(Line(review=["conseil"], facts=about))
+                    lines.append(Line(todo=["conseil"], facts=about))
                 continue
             line = self._phrase(path[0], unit) if path[0]["do"] == "phrase" else self._line(path)
             when = [CONDITIONS[key] for key in unit.get("when", ())]
             line.runs = tidy([["Conseil : " + "".join(f"{text}, " for text in when)], *line.runs])
             lines.append(line)
         for line in lines:
-            if "conseil" in line.review:
+            if "conseil" in line.todo:
                 line.runs = tidy([["Conseil à écrire"], *self._about(line.facts)])
         return lines
 
@@ -299,7 +299,7 @@ class Writer:
                    and not fact.get("side") for fact in line.facts):
                 line.flag("capture")
                 return
-        if lines and set(lines[-1].review) & {"detail", "objet", "lieu"}:
+        if lines and "info" in lines[-1].todo:
             lines[-1].flag("capture")
 
 
@@ -355,7 +355,7 @@ def _joined(lines: list[Line]) -> list[Line]:
             continue
         walks = [fact["do"] in WALKS for fact in line.facts]
         if (last and walks and all(walks) and last.facts and all(fact["do"] in WALKS for fact in last.facts)
-                and not line.review and not last.review and not line.lead and not last.lead and len(last.facts) < 4
+                and not line.todo and not last.todo and not line.lead and not last.lead and len(last.facts) < 4
                 and line.runs[0][0].startswith("Aller ") and len(line.runs) == 1):
             last.runs = tidy([*last.runs, [", " + line.runs[0][0].removeprefix("Aller ")]])
             last.facts = [*last.facts, *line.facts]

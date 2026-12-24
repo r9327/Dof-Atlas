@@ -1,7 +1,7 @@
 """Automatic check of a written guide against its source facts and the game.
 
-Everything listed here blocks a guide; what only needs the owner's eye is a
-review reason ("*"), not a problem.
+Everything listed here blocks a guide; what only needs the owner's eye is one of
+the three ``REASONS`` of a line, not a problem.
 """
 from __future__ import annotations
 
@@ -9,11 +9,13 @@ import re
 from typing import Any
 
 from tools.guide_atlas import fidelity, travel, worlds
+from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 
 TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
           "dungeon": "dungeons"}
 FOREIGN = re.compile(r"ganym|https?:|www\.|dofuspourlesnoobs|dofusbook", re.I)
+MARK = re.compile(r"(?<!\S)\*(?!\S)|\*\s*$")  # a star alone or at the end; the game itself writes "*fredonner*"
 MAX_BLOCKS = 128
 
 
@@ -29,6 +31,7 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts, world)]
         problems += [f"{where} : case sur une ligne sans objet ni monstre" for line in step["lines"]
                      if line.get("check") and not any(run[1] in ("item", "monster", "boss") if len(run) > 1 else " n° " in run[0] for run in line["t"])]
+        problems += [f"{where} : raison inconnue" for line in step["lines"] if set(line.get("r", ())) - REASONS]
         place = source.get("position")
         if step["at"] != ([place["x"], place["y"]] if place else None):
             problems.append(f"{where} : position différente")
@@ -50,6 +53,8 @@ def _runs(runs: list[list[Any]], facts: Facts) -> list[str]:
     found = []
     if not text.strip():
         found.append("ligne vide")
+    if MARK.search(text):
+        found.append(f"astérisque de marquage : {text[-60:]!r}")
     # Ganymède is also a character of the game: only an entity name may say it.
     if FOREIGN.search("".join(run[0] for run in runs if len(run) == 1 or run[1] not in TABLES)):
         found.append(f"texte ou lien étranger : {text[:60]!r}")

@@ -3,17 +3,16 @@ from __future__ import annotations
 
 import html
 import re
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QCursor, QDesktopServices, QPixmap
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QLabel,
-    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -37,15 +36,6 @@ from app.ui.entity_link_roles import (
     entity_text_markup, entity_link_markup,
 )
 
-
-
-REVIEW_LINK = "atlas-review:"
-
-
-def show_review_reason(label: QLabel) -> None:
-    """Hovering the "*" of a line says why it is there."""
-    label.linkHovered.connect(lambda href: QToolTip.showText(
-        QCursor.pos(), unquote(href.removeprefix(REVIEW_LINK)), label) if href.startswith(REVIEW_LINK) else None)
 
 
 @lru_cache(maxsize=512)
@@ -242,11 +232,6 @@ class SourceTextCard(GuideUltimeManualCard):
             return
         super()._copy_link_target(href)
 
-    def _set_clickable_text(self, label: QLabel, rendered: str) -> None:
-        super()._set_clickable_text(label, rendered)
-        if REVIEW_LINK in rendered:
-            show_review_reason(label)
-
     @staticmethod
     def _source_rich_markup(
         runs: list[dict[str, Any]], *, local_entity_links: bool = True,
@@ -280,12 +265,6 @@ class SourceTextCard(GuideUltimeManualCard):
                     continue
             if role == AWAY:  # another world, or an unsure one: shown, never offered for /travel
                 result.append(f"<b>{html.escape(text)}</b>")
-                continue
-            if role == "review":
-                # The mark is a link only so that hovering it says why.
-                reason = quote(str(run.get("why") or ""), safe="")
-                result.append(f'<a href="{REVIEW_LINK}{reason}" style="color:{PALETTE["GUIDE_REVIEW"]};'
-                              f'text-decoration:none;"><b>{html.escape(text)}</b></a>')
                 continue
             highlight = GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES.get(role)
             if role == "warning":

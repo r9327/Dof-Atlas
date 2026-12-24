@@ -88,7 +88,7 @@ class GuideAtlasTests(unittest.TestCase):
     def _written(self, *units: dict) -> tuple[list, dict, dict]:
         source = {"n": 1, "type": "move", "checklist": True, "refs": [], "units": list(units)}
         lines = Writer(self.facts, 2212).write(source, {"n": 1, "refs": []})
-        rows = [{"id": f"a1.{index}" if index else "a1", "t": line.runs, **({"r": line.review} if line.review else {})}
+        rows = [{"id": f"a1.{index}" if index else "a1", "t": line.runs, **({"r": line.todo} if line.todo else {})}
                 for index, line in enumerate(lines)]
         return ["".join(run[0] for run in line.runs) for line in lines], {"lines": rows}, {"actions": [source]}
 
@@ -178,7 +178,7 @@ class GuideAtlasTests(unittest.TestCase):
         guide["steps"][5]["lines"].pop(2)  # "Sortir"
         self.assertIn("étape 6", " | ".join(blocking(guide, source, self.facts)))
 
-    # -- ticks and stars ------------------------------------------------------------
+    # -- ticks, and what is left to the owner -----------------------------------
     def test_only_a_listed_object_or_monster_has_its_own_tick(self) -> None:
         ticked = 0
         for path in cli.OUTPUT.glob("[0-9]*.json"):
@@ -189,37 +189,44 @@ class GuideAtlasTests(unittest.TestCase):
                         self.assertNotRegex(line["t"][0][0], r"^(Sortir|Aller|Prendre le zaap|Parler)", path.name)
         self.assertGreater(ticked, 1000)
 
-    def test_a_star_needs_a_missing_picture_or_information(self) -> None:
-        def marks(*units: dict, image: int = 0) -> list[tuple[str, list[str]]]:
+    def test_a_line_is_listed_only_for_a_missing_picture_or_information(self) -> None:
+        def listed(*units: dict, image: int = 0) -> list[tuple[str, list[str]]]:
             source = {"n": 1, "type": "move", "checklist": False, "refs": [], "units": list(units)}
             if image:
                 source["image"] = {"count": image}
-            return [("".join(run[0] for run in line.runs), line.review)
+            return [("".join(run[0] for run in line.runs), line.todo)
                     for line in Writer(self.facts, 2212).write(source, {"n": 1, "refs": []})]
 
-        self.assertEqual(marks({"path": [{"do": "enter", "at": "boutique"}]}, image=1), [("Entrer dans la boutique", [])])
-        self.assertEqual(marks({"path": [{"do": "exit"}], "more": 3}), [("Sortir", [])])  # the words left change nothing
-        self.assertEqual(marks({"path": [{"do": "exit"}], "more": 3, "miss": True}), [("Sortir", ["detail"])])
-        self.assertEqual(marks({"path": [{"do": "click", "at": "levier"}]}, image=1), [("Cliquer sur le levier", ["capture"])])
-        self.assertEqual(marks({"path": [{"do": "click", "at": "levier"}]}, {"path": [{"do": "side", "side": "center"}]}),
+        self.assertEqual(listed({"path": [{"do": "enter", "at": "boutique"}]}, image=1), [("Entrer dans la boutique", [])])
+        self.assertEqual(listed({"path": [{"do": "exit"}], "more": 3}), [("Sortir", [])])  # the words left change nothing
+        self.assertEqual(listed({"path": [{"do": "exit"}], "more": 3, "miss": True}), [("Sortir", ["info"])])
+        self.assertEqual(listed({"path": [{"do": "click", "at": "levier"}]}, image=1), [("Cliquer sur le levier", ["capture"])])
+        self.assertEqual(listed({"path": [{"do": "click", "at": "levier"}]}, {"path": [{"do": "side", "side": "center"}]}),
                          [("Cliquer sur le levier au centre", [])])
 
     def test_counts_tell_pictures_informations_and_advice_apart(self) -> None:
         for row in _json(cli.OUTPUT / "index.json")["guides"]:
-            marks = [set(line["r"]) for step in _json(cli.OUTPUT / f"{row['id']}.json")["steps"]
+            asked = [set(line["r"]) for step in _json(cli.OUTPUT / f"{row['id']}.json")["steps"]
                      for line in step["lines"] if "r" in line]
-            owned = [mark & {"capture", "conseil"} for mark in marks]  # what comes from the original guide
-            self.assertEqual(row["counts"]["to_review"], sum(map(bool, owned)))
-            self.assertEqual(row["counts"]["advice"], sum("conseil" in mark for mark in owned))
-            self.assertEqual(row["counts"]["photos"], row["counts"]["to_review"] - row["counts"]["advice"])
-            self.assertEqual(row["counts"]["infos"], sum(bool(mark - {"capture", "conseil"}) for mark in marks))
+            self.assertEqual(row["counts"]["advice"], sum("conseil" in reasons for reasons in asked))
+            self.assertEqual(row["counts"]["photos"], sum("capture" in reasons and "conseil" not in reasons for reasons in asked))
+            self.assertEqual(row["counts"]["infos"], sum("info" in reasons for reasons in asked))
             self.assertEqual(row["counts"]["infos"], 0, row["id"])  # every information was found, or says why it is not
 
-    def test_what_is_unknown_is_marked_not_guessed(self) -> None:
+    def test_a_star_or_a_fourth_reason_blocks(self) -> None:
+        guide, source = copy.deepcopy(_json(cli.OUTPUT / "2212.json")), _json(GUIDES / "ganymede_extracted" / "2212.json")
+        self.assertEqual(blocking(guide, source, self.facts), [])
+        line = guide["steps"][0]["lines"][0]
+        line["t"], line["r"] = [*line["t"], [" *"]], ["lieu"]
+        told = " ".join(blocking(guide, source, self.facts))
+        self.assertIn("astérisque de marquage", told)
+        self.assertIn("raison inconnue", told)
+
+    def test_what_is_unknown_is_listed_not_guessed(self) -> None:
         source = {"n": 1, "type": "npc_talk", "checklist": False, "refs": [], "units": [{"path": [{"do": "talk", "npcs": []}], "more": 0}]}
         line = Writer(self.facts, 2212).write(source, {"n": 1, "refs": []})[0]
         self.assertEqual("".join(run[0] for run in line.runs), "Parler au PNJ à repérer")
-        self.assertIn("pnj", line.review)
+        self.assertIn("info", line.todo)
 
     def test_a_hand_written_sentence_that_forgets_a_name_blocks(self) -> None:
         unit = {"path": [{"do": "talk", "npcs": [5]}, _at(4, 5)], "hand": "k"}

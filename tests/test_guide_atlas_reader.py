@@ -1,8 +1,8 @@
 """The 95 Atlas guides: same steps as the source, real reader, progress, edits."""
 from __future__ import annotations
 
-import html
 import json
+import re
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
@@ -18,7 +18,7 @@ from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaS
 from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits, line_fingerprint
 from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, AtlasGuideLibrary
 from app.modules.encyclopedia.services.guide_atlas_route import (
-    ACTION, REVIEW_LABELS, step_card_source, step_views, to_review,
+    ACTION, ADVICE, INFO, PHOTO, TO_DO, step_card_source, step_views,
 )
 from app.modules.encyclopedia.services.guide_atlas_worlds import TWELVE, WORLDS
 from app.modules.encyclopedia.services.guide_source_reading_pages import (
@@ -27,7 +27,6 @@ from app.modules.encyclopedia.services.guide_source_reading_pages import (
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, capture_bytes
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.modules.encyclopedia.widgets.guide_card import GuideListModel
-from app.ui.guide_fields import AtlasGuideRichLine
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
 
@@ -119,13 +118,12 @@ class AtlasGuideReaderTests(unittest.TestCase):
         return any(item["id"] == line and source_monster_target(item)
                    for block in blocks if block["type"] == "checklist" for item in block["items"])
 
-    def test_the_catalogue_lists_them_with_their_review_count(self) -> None:
+    def test_the_catalogue_lists_them_with_their_steps_only(self) -> None:
         library = AtlasGuideLibrary(edits=GuideEdits(self.root / "edits"))
         entries = {guide.id: guide for guide in library.catalog()}
         self.assertEqual(len(entries), 95)
-        count = library.rows()["2212"]["counts"]["to_review"]
         domakuro = entries["source_guide:2212"]
-        self.assertIn(f"{count} à modifier", domakuro.description)
+        self.assertEqual(domakuro.description, f"{domakuro.total_steps} étapes")
         self.assertEqual(GuideListModel._level_text(domakuro), "niveau 140")
         self.assertEqual(GuideListModel._progress_word(domakuro, 120), "étapes")
 
@@ -148,12 +146,12 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertTrue(again.service.manual_checked(FIRST, level))
         self.assertFalse(again.service.manual_checked(SECOND, level))
 
-    def test_own_text_tip_and_capture_remove_the_mark_and_survive_a_restart(self) -> None:
+    def test_own_text_tip_and_capture_leave_the_list_and_survive_a_restart(self) -> None:
         reader = self.start()
         view = reader.open(2211)
         service = view.service
-        before = service.lines_to_review()
-        marked = next((index, item) for index, item in service.photos_to_do()
+        before = len(service.lines_to_do(PHOTO))
+        marked = next((index, item) for index, item in service.lines_to_do(PHOTO)
                       if any(len(run) > 2 and run[1] != "place" for run in item.runs))
         index, name = marked[0], next(run[0] for run in marked[1].runs if len(run) > 2 and run[1] != "place")
         role = next(run[1] for run in marked[1].runs if run[0] == name)
@@ -168,21 +166,18 @@ class AtlasGuideReaderTests(unittest.TestCase):
         view.atlas_tools.steps[index].tip_button.click()
         view.atlas_tools.editor.text.setText("Prendre la potion avant")
         view.atlas_tools.editor.save_button.click()
-        self.assertEqual(service.lines_to_review(), before - 1)
-        self.assertEqual(view.atlas_tools.infos_button.text(), f"Infos à compléter · {len(service.infos_to_do())}")
-        self.assertEqual(view.atlas_tools.photos_button.text(), f"Photos à faire · {len(service.photos_to_do())}")
+        self.assertEqual(len(service.lines_to_do(PHOTO)), before - 1)
+        self.assertEqual(view.atlas_tools.list_buttons[INFO].text(), f"Infos à compléter · {len(service.lines_to_do(INFO))}")
+        self.assertEqual(view.atlas_tools.list_buttons[PHOTO].text(), f"Photos à faire · {len(service.lines_to_do(PHOTO))}")
 
-        restarted = self.start()
-        again = restarted.open(2211).service
+        again = self.start().open(2211).service
         line = next(item for item in again.step_lines(index) if item.key == key)
         self.assertEqual("".join(run[0] for run in line.runs), f"Parler à {name} près du vase bleu")
         self.assertIn([name, role], [run[:2] for run in line.runs])
         self.assertEqual(again.own_tip(index), "Prendre la potion avant")
-        self.assertEqual(again.lines_to_review(), before - 1)
+        self.assertEqual(len(again.lines_to_do(PHOTO)), before - 1)
         blocks = again.cards[index]["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]
         self.assertEqual([block["type"] for block in blocks].count("image"), 1)
-        self.assertIn(f"{before - 1} à modifier", next(
-            guide.description for guide in restarted.library.catalog() if guide.id.endswith(":2211")))
 
     # -- several steps at a time -------------------------------------------------
     def test_pages_group_whole_steps_from_eight_to_sixteen_lines(self) -> None:
@@ -314,50 +309,42 @@ class AtlasGuideReaderTests(unittest.TestCase):
         view._participant_buttons[FIRST].setChecked(True)
         self.assertEqual(view.selected_participant_keys(), (FIRST,))  # picked by hand
 
-    # -- marks -------------------------------------------------------------------
-    def test_the_mark_is_a_lone_star_with_its_reason_in_the_list(self) -> None:
-        view = self.start().open(2211)
-        for card in view.service.cards:
-            for block in card["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]:
-                for run in block.get("runs", ()):
-                    self.assertNotIn("à modifier", run["text"])
-                    self.assertEqual("*" in run["text"], run.get("role") == "review")
-        view.atlas_tools.edit_button.setChecked(True)
-        view.atlas_tools.advice_button.setChecked(True)
-        listed = [html.unescape(label.text()) for label in view.content.findChildren(AtlasGuideRichLine)]
-        self.assertGreater(len(listed), 10)
-        self.assertTrue(all(text.count("*") == 1 for text in listed[:10]))
-        used = {reason for path in ATLAS_GUIDES_DIR.glob("[0-9]*.json")
-                for step in json.loads(path.read_text(encoding="utf-8"))["steps"]
-                for line in step["lines"] for reason in line.get("r", ())}
-        self.assertLessEqual(used, set(REVIEW_LABELS))
+    # -- what is left to the owner ------------------------------------------------
+    def test_no_mark_is_shown_in_any_of_the_95_guides(self) -> None:
+        store = GuideEdits(self.root / "edits")
+        for number in NUMBERS:
+            guide = json.loads((ATLAS_GUIDES_DIR / f"{number}.json").read_text(encoding="utf-8"))
+            shown = ["".join(run["text"] for run in runs)
+                     for step in guide["steps"]
+                     for block in step_card_source(step, {}, store)["actions"][0]["rich_blocks"]
+                     for runs in ([item["runs"] for item in block["items"]] if "items" in block else [block["runs"]])]
+            # A star alone or at the end was the mark; the game itself writes "*fredonner*" inside an answer.
+            self.assertEqual([text for text in shown if re.search(r"(?<!\S)\*(?!\S)|\*\s*$|à modifier", text)], [], number)
+            self.assertLessEqual({reason for step in guide["steps"] for line in step["lines"] for reason in line.get("r", ())},
+                                 set(TO_DO))
 
-    def test_a_new_generation_keeps_the_own_text_and_marks_a_changed_line(self) -> None:
+    def test_a_new_generation_keeps_the_own_text_and_lists_a_changed_line(self) -> None:
         reader = self.start()
         service = reader.open(2212).service
-        index, view = service.photos_to_do()[0]
+        index, view = service.lines_to_do(PHOTO)[0]
         service.save_line(index, view, text="Mon texte", capture="0" * 64 + ".jpg", done=True)
         guide = json.loads((ATLAS_GUIDES_DIR / "2212.json").read_text(encoding="utf-8"))
         edits = GuideEdits(self.root / "edits").lines("2212")
         same = next(item for item in step_views(guide["steps"][index], edits) if item.key == view.key)
-        self.assertEqual((same.runs, same.reasons), ([["Mon texte"]], []))
-        left = to_review(guide, edits)
+        self.assertEqual((same.runs, same.to_do), ([["Mon texte"]], []))
         next(line for line in guide["steps"][index]["lines"] if line["id"] == view.line["id"])["t"] = [["Autre ligne"]]
         changed = next(item for item in step_views(guide["steps"][index], edits) if item.key == view.key)
-        self.assertEqual((changed.runs, changed.reasons), ([["Mon texte"]], ["source"]))
-        self.assertTrue(changed.wants_info)  # listed while editing; it is the owner's own text: no star
-        self.assertEqual((changed.marks, to_review(guide, edits)), ([], left))
+        self.assertEqual((changed.runs, changed.to_do), ([["Mon texte"]], [INFO]))
 
-    def test_an_information_nobody_found_has_no_star_and_is_listed_while_editing(self) -> None:
+    def test_an_information_nobody_found_is_listed_while_editing(self) -> None:
         guide = json.loads((ATLAS_GUIDES_DIR / "2211.json").read_text(encoding="utf-8"))
         step = guide["steps"][0]
-        step["lines"] = [{"id": "a1", "t": [["Le guide ne dit pas à quel PNJ parler."]], "r": ["introuvable"]},
+        step["lines"] = [{"id": "a1", "t": [["Le guide ne dit pas à quel PNJ parler."]], "r": ["info"]},
                          {"id": "a2", "t": [["Cliquer sur le levier"]], "r": ["capture"]}]
         lost, photo = step_views(step, {})
-        self.assertEqual((lost.wants_info, lost.marks), (True, []))
-        self.assertEqual((photo.wants_photo, photo.wants_info, photo.marks), (True, False, ["capture"]))
+        self.assertEqual((lost.to_do, photo.to_do), ([INFO], [PHOTO]))
         blocks = step_card_source(step, {}, None)["actions"][0]["rich_blocks"][-2:]
-        self.assertEqual([[run["role"] for run in block["runs"]] for block in blocks], [["plain"], ["plain", "review"]])
+        self.assertEqual([[run["role"] for run in block["runs"]] for block in blocks], [["plain"], ["plain"]])
 
     # -- worlds ------------------------------------------------------------------
     def _links(self, world: str | None, line: list, edits: dict | None = None) -> tuple[str, str]:
@@ -417,7 +404,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
             self.assertNotIn("Conseil à écrire", shown)  # listed for the owner, never read by the player
             self.assertNotIn("Emplacement de capture", shown)
         self.assertTrue(tools.edit_button.isVisibleTo(view))
-        self.assertFalse(any(button.isVisibleTo(view) for button in (tools.photos_button, tools.advice_button, tools.infos_button)))
+        self.assertFalse(any(button.isVisibleTo(view) for button in tools.list_buttons.values()))
         self.assertIsNone(tools.editor)
 
     def test_a_click_opens_only_that_line_and_cancel_changes_nothing(self) -> None:
@@ -445,34 +432,34 @@ class AtlasGuideReaderTests(unittest.TestCase):
     def test_photos_to_do_goes_to_each_missing_picture_in_turn(self) -> None:
         view = self.start().open(2212)
         tools, service = view.atlas_tools, view.service
-        todo = [(index, item.key) for index, item in service.photos_to_do()]
+        todo = [(index, item.key) for index, item in service.lines_to_do(PHOTO)]
         self.assertGreater(len(todo), 2)
         tools.edit_button.setChecked(True)
-        self.assertEqual(tools.photos_button.text(), f"Photos à faire · {len(todo)}")
+        self.assertEqual(tools.list_buttons[PHOTO].text(), f"Photos à faire · {len(todo)}")
         for index, key in todo[:2]:
-            tools.photos_button.click()
+            tools.list_buttons[PHOTO].click()
             self.assertIn(index, view.step_pages.rendered)
             self.assertEqual(tools.editor.view.key, key)
         editor = tools.editor
         editor.text.setText("Cliquer ici")
         editor.save_button.click()  # new words alone do not replace the picture
-        self.assertEqual(len(service.photos_to_do()), len(todo))
+        self.assertEqual(len(service.lines_to_do(PHOTO)), len(todo))
         QTest.qWait(1)
         view.atlas_tools.open_line(*todo[1])
         tools.editor.add_capture(_picture())
         tools.editor.save_button.click()
         QTest.qWait(1)
-        self.assertEqual(tools.photos_button.text(), f"Photos à faire · {len(todo) - 1}")
-        tools.photos_button.click()
+        self.assertEqual(tools.list_buttons[PHOTO].text(), f"Photos à faire · {len(todo) - 1}")
+        tools.list_buttons[PHOTO].click()
         self.assertEqual(tools.editor.view.key, todo[2][1])
 
     def test_an_advice_is_written_from_the_list_then_read_in_its_place(self) -> None:
         view = self.start().open(2211)
         tools, service = view.atlas_tools, view.service
-        index, advice = service.advice_to_write()[0]
+        index, advice = service.lines_to_do(ADVICE)[0]
         self.assertNotIn(advice.key, service.shown_rows(index))
         tools.edit_button.setChecked(True)
-        tools.open_line(index, advice.key)
+        tools.list_buttons[ADVICE].click()  # the next one in the guide
         tools.editor.text.setText("Garder la potion pour la fin")
         tools.editor.save_button.click()
         QTest.qWait(1)

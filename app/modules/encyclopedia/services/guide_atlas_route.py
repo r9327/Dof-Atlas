@@ -16,24 +16,8 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import projec
 
 ACTION = "etape"
 OWN_TIP = "astuce"
-PHOTO, ADVICE = "capture", "conseil"
-OWNED = frozenset({PHOTO, ADVICE})
-REVIEW_LABELS = {
-    "detail": "condition, nom ou geste à préciser",
-    "lieu": "lieu à nommer",
-    "objet": "objet à cliquer à nommer",
-    "pnj": "PNJ à nommer",
-    "quete": "quête à nommer",
-    "reponse": "réponse à choisir à préciser",
-    "quantite": "quantité inconnue",
-    "guide": "guide cité inconnu",
-    "ecart": "le guide d'origine et le jeu ne disent pas la même chose",
-    "role": "chose citée sans dire quoi en faire",
-    "conseil": "conseil du guide d'origine à écrire avec tes mots",
-    "capture": "photo à ajouter",
-    "introuvable": "introuvable dans le guide d'origine et dans le jeu",
-    "source": "cette ligne a changé depuis ta version",
-}
+PHOTO, ADVICE, INFO = "capture", "conseil", "info"
+TO_DO = {PHOTO: "Photo à faire", ADVICE: "Conseil à écrire", INFO: "Info à compléter"}
 _MIME = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 _LINKS = 1  # a link of one letter or less would match anywhere
 
@@ -61,7 +45,7 @@ def linked_text(text: str, runs: list[list[Any]]) -> list[list[Any]]:
 
 
 class LineView:
-    """One line as shown: the owner's words first, and what is left to review."""
+    """One line as shown: the owner's words first, and what is left to do."""
 
     __slots__ = ("key", "line", "edit")
 
@@ -80,41 +64,23 @@ class LineView:
         return linked_text(text, self.line["t"]) if text else self.line["t"]
 
     @property
-    def reasons(self) -> list[str]:
-        if self.edit and self.edit.get("source") != self.fingerprint:
-            return ["source"]
-        photo = PHOTO in self.line.get("r", ()) and not self.edit.get("capture")
-        if self.edit.get("done"):
-            # Kept as it was written: nothing is missing. New words do not replace the picture.
-            return [PHOTO] if photo and self.edit.get("text") else []
-        return [reason for reason in self.line.get("r", ()) if reason != PHOTO or photo]
-
-    @property
-    def marks(self) -> list[str]:
-        """What comes from the original guide and is the owner's to replace: only this carries "*"."""
-        return [reason for reason in self.reasons if reason in OWNED]
-
-    @property
-    def wants_photo(self) -> bool:
-        return PHOTO in self.reasons and not self.is_unwritten_advice
-
-    @property
     def is_unwritten_advice(self) -> bool:
         """An advice of the source nobody has written yet: listed for the owner, never read by the player."""
         return ADVICE in self.line.get("r", ()) and not self.edit.get("text")
 
     @property
-    def wants_info(self) -> bool:
-        """Listed while editing only: the line says honestly what is not known."""
-        return bool(set(self.reasons) - OWNED)
-
-    @property
-    def wants_advice(self) -> bool:
-        return self.is_unwritten_advice and ADVICE in self.reasons
-
-
-def why(reasons: list[str]) -> str:
-    return ", ".join(REVIEW_LABELS.get(reason, reason) for reason in reasons)
+    def to_do(self) -> list[str]:
+        """What the owner still has to do here, among ``TO_DO``: listed while editing only."""
+        if self.edit and self.edit.get("source") != self.fingerprint:
+            return [INFO]  # the line changed since the owner wrote it
+        asked = self.line.get("r", ())
+        photo = PHOTO in asked and not self.edit.get("capture")
+        if self.edit.get("done"):
+            # Kept as it was written: nothing is missing. New words do not replace the picture.
+            return [PHOTO] if photo and self.edit.get("text") else []
+        advice = self.is_unwritten_advice
+        wanted = {PHOTO: photo and not advice, ADVICE: advice, INFO: INFO in asked}
+        return [kind for kind, still in wanted.items() if still]
 
 
 def step_views(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[LineView]:
@@ -144,9 +110,6 @@ def step_card_source(step: dict[str, Any], edits: dict[str, dict[str, Any]], sto
 
 def _add_line(blocks: list[dict[str, Any]], view: LineView, store: GuideEdits) -> None:
     runs = source_runs(view.runs)
-    if view.marks:
-        labels = why(view.marks)
-        runs.append({"text": " *", "role": "review", "why": f"À modifier : {labels}"})
     if view.line.get("check"):
         item = {"id": view.line["id"], "text": "".join(run["text"] for run in runs), "checked": False, "runs": runs}
         if blocks[-1]["type"] == "checklist":
@@ -185,10 +148,5 @@ def shown_rows(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[s
     return rows
 
 
-def to_review(guide: dict[str, Any], edits: dict[str, dict[str, Any]]) -> int:
-    """What the owner still has to replace: a picture to take, or an advice to write."""
-    return sum(view.wants_photo or view.wants_advice for step in guide["steps"] for view in step_views(step, edits))
-
-
-__all__ = ["ACTION", "LineView", "OWN_TIP", "REVIEW_LABELS", "guide_route", "shown_rows", "source_runs", "step_card_source",
-           "step_views", "to_review", "why"]
+__all__ = ["ACTION", "ADVICE", "INFO", "LineView", "OWN_TIP", "PHOTO", "TO_DO", "guide_route", "shown_rows", "source_runs",
+           "step_card_source", "step_views"]

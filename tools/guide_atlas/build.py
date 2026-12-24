@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -18,23 +17,8 @@ from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
 
 FORMAT = "atlas.guide/v1"
 GOING = travel.WAY | {"at", "go", "exit"}
-# What is left on a line. Only "conseil" and "capture" come from the original guide and carry "*";
-# the others are informations to complete, listed for the owner only.
-REASONS = {
-    "detail": "condition, nom ou geste à préciser",
-    "role": "dire quoi faire de cet objet ou de ce monstre",
-    "conseil": "conseil du guide d'origine à réécrire",
-    "lieu": "lieu à nommer",
-    "objet": "objet à cliquer à nommer",
-    "pnj": "PNJ à nommer",
-    "quete": "quête à nommer",
-    "reponse": "réponse à choisir à préciser",
-    "quantite": "quantité inconnue",
-    "guide": "guide cité inconnu",
-    "ecart": "le guide d'origine et le jeu ne disent pas la même chose",
-    "capture": "capture à ajouter",
-    "introuvable": "information introuvable dans la source et le jeu",
-}
+# All that a line can leave to the owner, listed in "Modifier" only.
+REASONS = frozenset({"capture", "conseil", "info"})
 
 
 def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mapping[str, Any],
@@ -74,8 +58,8 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
             rows[-1]["with"] = [*rows[-1].get("with", ()), action["n"], *new[0].get("with", ())]
             if "img" in new[0]:
                 rows[-1]["img"] = rows[-1].get("img", 0) + new[0]["img"]
-            if rows[-1]["line"].review:
-                rows[-1]["r"] = rows[-1]["line"].review
+            if rows[-1]["line"].todo:
+                rows[-1]["r"] = rows[-1]["line"].todo
             new = new[1:]
         if rows and new and _unread(new[0]) and rows[-1]["t"] == new[0]["t"] and _unread(rows[-1]):  # said once, and it says for which lines
             rows[-1]["with"] = [*rows[-1].get("with", ()), action["n"], *new[0].get("with", ())]
@@ -92,7 +76,7 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     if not rows:
         written = any(action.get("units") for action in step["actions"])
         rows = [{"id": "a0", "t": [["Passer à l'étape suivante."]]} if written else
-                {"id": "a0", "t": [["Étape sans action décrite."]], "r": ["detail"]}]
+                {"id": "a0", "t": [["Étape sans action décrite."]], "r": ["info"]}]
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):
         rows[-1]["img"] = images
@@ -123,15 +107,14 @@ def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
     if not lines:
         return []
     out = []
-    pictured = [index for index, line in enumerate(lines) if "capture" in line.review]
+    pictured = [index for index, line in enumerate(lines) if "capture" in line.todo]
     shown = (pictured or [0])[0] if action.get("image") else -1
     for index, line in enumerate(lines):
         row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{index}" if index else ""), "t": line.runs, "line": line}
         if action["checklist"] and line.listed:
             row["check"] = 1
-            line.review = [reason for reason in line.review if reason != "role"]  # a list to tick says enough by itself
-        if line.review:
-            row["r"] = line.review
+        if line.todo:
+            row["r"] = line.todo
         if index == shown:
             row["img"] = action["image"]["count"]
         if not index and gap is not None:
@@ -154,14 +137,10 @@ def _gap(gap: Mapping[str, Any], facts: Facts) -> str:
 
 def _counts(steps: list[dict[str, Any]]) -> dict[str, Any]:
     lines = [line for step in steps for line in step["lines"]]
-    reasons = Counter(reason for line in lines for reason in line.get("r", ()))
-    marks = [set(line.get("r", ())) for line in lines]
-    owned = [mark & {"capture", "conseil"} for mark in marks]
-    return {"steps": len(steps), "lines": len(lines), "to_review": sum(map(bool, owned)),
-            "photos": sum(mark == {"capture"} for mark in owned),
-            "infos": sum(bool(mark - {"capture", "conseil"}) for mark in marks),
-            "advice": sum("conseil" in mark for mark in owned),
-            "reasons": dict(sorted(reasons.items())), "captures": sum("img" in line for line in lines),
+    asked = [line.get("r", ()) for line in lines]
+    return {"steps": len(steps), "lines": len(lines),
+            "photos": sum("capture" in reasons and "conseil" not in reasons for reasons in asked),
+            "advice": sum("conseil" in reasons for reasons in asked), "infos": sum("info" in reasons for reasons in asked),
             "tips": sum(len(step["tips"]) for step in steps)}
 
 

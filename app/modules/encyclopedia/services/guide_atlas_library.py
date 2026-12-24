@@ -1,22 +1,19 @@
 """The Atlas guides shipped with the app: listed at once, opened one at a time.
 
 The index names each guide file and its digest; a guide whose bytes do not match
-is not opened. The home page never opens a guide, except to recount the marks
-of one the owner edited before it was regenerated.
+is not opened. The home page never opens a guide.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from app.constants import DATA_DIR
 from app.modules.encyclopedia.models.guide import Guide
 from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
-from app.modules.encyclopedia.services.guide_atlas_route import to_review
 
 ATLAS_GUIDES_DIR = DATA_DIR / "encyclopedia" / "guides" / "atlas_guides"
 FORMAT = "atlas.guide/v1"
@@ -29,7 +26,6 @@ class AtlasGuideLibrary:
         self.edits = edits or GuideEdits()
         self._rows: dict[str, dict[str, Any]] | None = None
         self._catalog: tuple[Guide, ...] = ()
-        self._remaining: dict[str, int] = {}
 
     def rows(self) -> dict[str, dict[str, Any]]:
         if self._rows is None:
@@ -49,19 +45,13 @@ class AtlasGuideLibrary:
         level = row["level"]
         return Guide(
             id=f"{PREFIX}{row['id']}", title=f"{row['title']} · pas à pas", category=row["category"],
-            category_label=row["category_label"], description="",
+            category_label=row["category_label"], description=f"{len(steps)} étapes",
             recommended_level_min=level, recommended_level_max=level, total_steps=len(steps), source_step_ids=steps,
         )
 
     def catalog(self) -> tuple[Guide, ...]:
-        """The listed guides, each with how many lines the owner still has to review."""
         self.rows()
-        return tuple(replace(guide, description=self._summary(guide)) for guide in self._catalog)
-
-    def _summary(self, guide: Guide) -> str:
-        count = self.remaining(guide.id.removeprefix(PREFIX))
-        state = f"{count} à modifier" if count else "rien à modifier"
-        return f"{guide.total_steps} étapes · {state}"
+        return self._catalog
 
     def load(self, guide_id: str) -> dict[str, Any]:
         """The guide itself, only if its bytes are the ones the index names."""
@@ -74,20 +64,6 @@ class AtlasGuideLibrary:
         if guide.get("format") != FORMAT or guide.get("id") != guide_id:
             raise ValueError(f"Unknown Atlas guide format: {guide_id}")
         return guide
-
-    def remaining(self, guide_id: str) -> int:
-        """How many lines still carry "*", the owner's edits taken into account."""
-        if guide_id not in self._remaining:
-            count = self.rows()[guide_id]["counts"]["to_review"]
-            try:
-                edits = self.edits.lines(guide_id)
-                self._remaining[guide_id] = to_review(self.load(guide_id), edits) if edits else count
-            except (OSError, ValueError):
-                self._remaining[guide_id] = count  # the guide itself says why when it is opened
-        return self._remaining[guide_id]
-
-    def set_remaining(self, guide_id: str, count: int) -> None:
-        self._remaining[guide_id] = count
 
     def authorizes(self, guide_id: str, route: dict[str, Any]) -> bool:
         """A listed guide, and the route this library built for it."""
