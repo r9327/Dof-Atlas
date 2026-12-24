@@ -266,7 +266,8 @@ ORGANIZER_TEST_PATHS = frozenset({
 
 CRAFT_PATHS = frozenset({
     "app/local_data_cache.py", "app/craft_preload.py",
-    "app/pages/craft_page.py", "tools/benchmark_phase8_memory.py",
+    "app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py",
+    "tools/benchmark_phase8_memory.py",
     "tools/phase8_memory_tolerance.py",
 })
 

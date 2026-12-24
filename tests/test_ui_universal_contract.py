@@ -129,7 +129,11 @@ def inspect_ui_mutualization_sources(
                     (path, node.lineno, node.args[0].value)
                 )
 
-    craft_source = source_cache.get("app/pages/craft_page.py")
+    craft_parts = [
+        source_cache.get(path)
+        for path in ("app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py")
+    ]
+    craft_source = None if None in craft_parts else "\n".join(craft_parts)
     craft_dialog_classes = (
         "CraftResourceDialog", "ItemSetDialog", "LevelingDialog", "RouteDialog",
     )
@@ -263,7 +267,7 @@ class UiUniversalContractTests(unittest.TestCase):
         root = REPO_ROOT
         paths = (
             "main.py", "app/pages/home_page.py", "app/pages/character_page.py",
-            "app/pages/craft_page.py",
+            "app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py",
             "app/pages/_quests_page_impl.py",
             "app/modules/encyclopedia/widgets/filter_panel.py",
             "app/modules/encyclopedia/views/achievements_view.py",
@@ -295,7 +299,7 @@ class UiUniversalContractTests(unittest.TestCase):
         self.assertEqual(craft["leveling_copy_action_width"], 64)
         self.assertEqual(craft["leveling_add_action_width"], 38)
         self.assertEqual(craft["leveling_action_height"], 28)
-        source = (REPO_ROOT / "app/pages/craft_page.py").read_text(encoding="utf-8")
+        source = (REPO_ROOT / "app/pages/craft_leveling_dialog.py").read_text(encoding="utf-8")
         self.assertIn('CRAFT_GEOMETRY["leveling_level_badge_width"]', source)
         self.assertIn('CRAFT_GEOMETRY["leveling_action_height"]', source)
 

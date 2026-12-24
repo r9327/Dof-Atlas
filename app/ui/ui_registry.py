@@ -268,7 +268,8 @@ UI_CONSUMER_INDEX = {
         ), "adapter": "tk",
     },
     "Craft": {
-        "paths": ("app/pages/craft_page.py",), "adapter": "qt",
+        "paths": ("app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py"),
+        "adapter": "qt",
     },
     "Carte du monde": {
         "paths": ("app/ui/world_scan_panel.py", "app/ui/map_canvas_widget.py"),
@@ -283,6 +284,7 @@ UI_CONSUMER_INDEX = {
     "Popups et dialogues": {
         "paths": (
             "main.py", "app/pages/craft_page.py", "app/storage.py",
+            "app/pages/craft_leveling_dialog.py",
             "app/ui/preload_popup.py",
             "app/modules/encyclopedia/views/guide_image_widgets.py",
             "app/pages/dev_ui_page.py",
@@ -296,7 +298,7 @@ UI_CONSUMER_INDEX = {
             ("QMessageBox.Warning", "app/pages/craft_page.py"),
             ("CraftResourceDialog", "app/pages/craft_page.py"),
             ("ItemSetDialog", "app/pages/craft_page.py"),
-            ("LevelingDialog", "app/pages/craft_page.py"),
+            ("LevelingDialog", "app/pages/craft_leveling_dialog.py"),
             ("RouteDialog", "app/pages/craft_page.py"),
             ("ZaapSuggestionPopup", "app/storage.py"),
             ("GuideImagePopup", "app/modules/encyclopedia/views/guide_image_widgets.py"),

@@ -2,6 +2,8 @@ schema_version: 1
 scope: startup_lifecycle
 kind: shared_infrastructure
 working_set:
+  - tests/test_install.py
+  - tests/test_fault_injection_contracts.py
   - scripts/windows/export_app_repository.py
   - tests/test_distribution_export.py
   - tests/test_distribution_install_location.py

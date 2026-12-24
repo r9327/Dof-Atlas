@@ -73,6 +73,7 @@
     "app/modules/encyclopedia/views/shared_manual_source_page.py",
     "app/modules/encyclopedia/views/shared_manual_source_view.py",
     "app/modules/encyclopedia/widgets/guide_card.py",
+    "app/pages/craft_leveling_dialog.py",
     "app/pages/craft_page.py",
     "app/quest_catalog_details.py",
     "app/quest_index_prebuilt.py",
@@ -172,6 +173,7 @@
   "craft": [
     ".github/workflows/focused-qt.yml",
     "app/craft_preload.py",
+    "app/pages/craft_leveling_dialog.py",
     "app/pages/craft_page.py",
     "local_dofus_data/normalizer.py",
     "local_dofus_data/repositories.py",
