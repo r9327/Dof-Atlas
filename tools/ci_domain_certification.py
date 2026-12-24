@@ -787,17 +787,10 @@ def owners_for(path: str) -> frozenset[str]:
         # Guides and the common Qt presentation. Keep this exact and closed.
         return frozenset({"quests", "guides", "ui"})
     if path in {
-        "app/modules/encyclopedia/views/shared_manual_guide_view.py",
-        "app/modules/encyclopedia/views/shared_manual_card.py",
-        "app/modules/encyclopedia/views/shared_manual_atlas_edit.py",
-        "app/modules/encyclopedia/views/shared_manual_atlas_view.py",
-        "app/modules/encyclopedia/views/shared_manual_card_combat.py",
-        "app/modules/encyclopedia/views/shared_manual_card_text.py",
-        "app/modules/encyclopedia/views/shared_manual_objectives.py",
-        "app/modules/encyclopedia/views/shared_manual_participants.py",
-        "app/modules/encyclopedia/views/shared_manual_preparation.py",
-        "app/modules/encyclopedia/views/shared_manual_source_page.py",
-        "app/modules/encyclopedia/views/shared_manual_source_view.py",
+        *(f"app/modules/encyclopedia/views/shared_manual_{part}.py" for part in (
+            "guide_view", "atlas_edit", "atlas_view", "card", "card_combat", "card_text", "objectives",
+            "participants", "preparation", "source_page", "source_view")),
+        "app/ui/guide_fields.py",
         "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",
         "tests/test_guide_manual_route_cache.py",
         "app/modules/encyclopedia/views/manual_route_guides_view.py",

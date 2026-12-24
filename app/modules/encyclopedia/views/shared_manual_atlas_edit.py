@@ -1,16 +1,16 @@
 """In-place editor of one step of an Atlas guide: words, tip and captures."""
 from __future__ import annotations
 
-import html
 from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QGuiApplication, QImage
-from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
 from app.modules.encyclopedia.services.guide_atlas_route import REVIEW_LABELS, LineView
 from app.ui.components import AtlasButton
+from app.ui.guide_fields import AtlasGuideField, AtlasGuideNote
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 CAPTURE_SIDE = 1600
@@ -45,17 +45,11 @@ class LineEditor(QFrame):
         margin = GUIDE_READING_METRICS["section_vertical"]
         layout.setContentsMargins(margin, margin, margin, margin)
         if view.reasons:
-            why = QLabel("* " + ", ".join(REVIEW_LABELS.get(reason, reason) for reason in view.reasons), self)
-            why.setObjectName("GuidePreparationEmpty")
-            why.setWordWrap(True)
-            layout.addWidget(why)
+            why = ", ".join(REVIEW_LABELS.get(reason, reason) for reason in view.reasons)
+            layout.addWidget(AtlasGuideNote(f"* {why}", self))
         if view.line.get("gap"):
-            gap = QLabel(html.escape(str(view.line["gap"])), self)
-            gap.setObjectName("GuidePreparationEmpty")
-            gap.setWordWrap(True)
-            layout.addWidget(gap)
-        self.text = QLineEdit("".join(run[0] for run in view.runs), self)
-        self.text.setAccessibleName("Texte de la ligne")
+            layout.addWidget(AtlasGuideNote(str(view.line["gap"]), self))
+        self.text = AtlasGuideField("".join(run[0] for run in view.runs), "Texte de la ligne", parent=self)
         self.text.returnPressed.connect(self.validate)
         layout.addWidget(self.text)
         actions = QHBoxLayout()
@@ -111,14 +105,12 @@ class StepEditor(QFrame):
 
     def __init__(self, service: Any, index: int, changed: Callable[[], None], parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setObjectName("GuideAtlasStepEditor")
+        self.setObjectName("GuideManualLineRow")
         layout = QVBoxLayout(self)
         layout.setSpacing(GUIDE_READING_METRICS["row_spacing"])
         row = QHBoxLayout()
         layout.addLayout(row)
-        self.tip = QLineEdit(service.own_tip(index), self)
-        self.tip.setPlaceholderText("Mon astuce pour cette étape")
-        self.tip.setAccessibleName("Mon astuce")
+        self.tip = AtlasGuideField(service.own_tip(index), "Mon astuce", "Mon astuce pour cette étape", self)
         row.addWidget(self.tip, 1)
 
         def save_tip() -> None:

@@ -85,6 +85,7 @@ UI_FAMILY_QSS_SELECTORS: dict[str, tuple[str, ...]] = {
         "QFrame#GuidePreparationSummary", "QFrame#GuidePreparationRow",
         "QLabel#GuidePreparationSummaryTitle", "QLabel#GuidePreparationSummaryCount",
         "QLabel#GuidePreparationRowStatus", "QSpinBox#GuidePreparationQuantity",
+        "QLabel#GuidePreparationEmpty", "QCheckBox#GuidePreparationReady", "#GuideManualLine",
         "QPushButton#GuidePreparationItemCopy", "QPushButton#GuidePreparationShowMore",
         "QToolButton#GuidePreparationDetailsButton",
         "QLabel#GuideManualCombatTargetsTitle",

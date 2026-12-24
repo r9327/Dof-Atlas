@@ -1,0 +1,51 @@
+"""Small fields shared by the Atlas guide header and its in-place editor.
+
+They only carry roles the global theme already paints; no style lives here.
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QCheckBox, QLabel, QLineEdit, QWidget
+
+
+class AtlasGuideNote(QLabel):
+    """One quiet line of plain text that wraps."""
+
+    def __init__(self, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self.setObjectName("GuidePreparationEmpty")
+        self.setTextFormat(Qt.PlainText)
+        self.setWordWrap(True)
+
+
+class AtlasGuideRichLine(QLabel):
+    """One line of the guide with clickable game entities."""
+
+    def __init__(self, markup: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("GuideManualLine")
+        self.setTextFormat(Qt.RichText)
+        self.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.setOpenExternalLinks(False)
+        self.setWordWrap(True)
+        self.setText(markup)
+
+
+class AtlasGuideField(QLineEdit):
+    """One editable line, named for screen readers."""
+
+    def __init__(self, text: str, name: str, hint: str = "", parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self.setAccessibleName(name)
+        self.setPlaceholderText(hint)
+
+
+class AtlasGuideTick(QCheckBox):
+    """The tick of one character in the guide header."""
+
+    def __init__(self, label: str, parent: QWidget | None = None) -> None:
+        super().__init__(label, parent)
+        self.setObjectName("GuidePreparationReady")
+
+
+__all__ = ["AtlasGuideField", "AtlasGuideNote", "AtlasGuideRichLine", "AtlasGuideTick"]

@@ -138,7 +138,7 @@ class SourceGuideView(ParticipantsView):
         """One row per item: the guide's own header first, else its authored blocks."""
         from app.modules.encyclopedia.services.guide_source_preparation_rows import global_source_material_rows
 
-        own_rows = getattr(self.service, "material_rows", None)
+        own_rows: Any = getattr(self.service, "material_rows", None)
         return own_rows() if callable(own_rows) else global_source_material_rows(self.service.cards)
 
     def _source_preparation_notes(self, rows: tuple[dict[str, Any], ...]) -> tuple[Any, ...]:

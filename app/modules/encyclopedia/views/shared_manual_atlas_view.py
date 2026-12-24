@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QSignalBlocker
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
 from app.modules.encyclopedia.services.guide_atlas_route import source_runs
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import StepEditor
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.ui.components import AtlasButton
+from app.ui.guide_fields import AtlasGuideNote, AtlasGuideRichLine, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 UNKNOWN = "inconnu"
@@ -25,7 +26,7 @@ class AtlasGuideTools:
 
     def build_bar(self) -> QWidget:
         bar = QFrame(self.view)
-        bar.setObjectName("GuideAtlasReviewBar")
+        bar.setObjectName("GuideManualLineRow")
         row = QHBoxLayout(bar)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(GUIDE_READING_METRICS["row_spacing"])
@@ -83,7 +84,7 @@ class AtlasGuideTools:
     def _captures_panel(self) -> QFrame:
         """In route order: which step, which position to copy, what to show."""
         panel = QFrame(self.view.content)
-        panel.setObjectName("GuideAtlasCaptures")
+        panel.setObjectName("GuideManualLineRow")
         layout = QVBoxLayout(panel)
         for index, view in self.service.captures_to_do():
             step = self.service.atlas_guide["steps"][index]
@@ -103,14 +104,8 @@ class AtlasGuideTools:
         self._listing_captures, self._editing = False, True
         self.view._show_index(index)
 
-    def _rich_label(self, runs: list[list[Any]], index: int) -> QLabel:
-        label = QLabel()
-        label.setObjectName("GuideManualLine")
-        label.setTextFormat(Qt.RichText)
-        label.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        label.setOpenExternalLinks(False)
-        label.setWordWrap(True)
-        label.setText(SourceTextCard._source_rich_markup(
+    def _rich_label(self, runs: list[list[Any]], index: int) -> AtlasGuideRichLine:
+        label = AtlasGuideRichLine(SourceTextCard._source_rich_markup(
             source_runs(runs), local_entity_links=callable(self.view.navigate_entity)))
         label.linkActivated.connect(lambda href: self.view._open_source_requirement_link(href, index))
         return label
@@ -162,8 +157,7 @@ class AtlasGuideTools:
         row.addWidget(self._rich_label(runs, 0), 1)
         names = {character.key: character.label for character in self.view.participant_service.available_characters()}
         for key in self.view.selected_participant_keys():
-            box = QCheckBox(names.get(key, "Personnage"))
-            box.setObjectName("GuidePreparationReady")
+            box = AtlasGuideTick(names.get(key, "Personnage"))
             box.setChecked(self._prerequisite_done(key, manual, quests, achievement))
             # One quest among several cannot be told apart by a single tick.
             box.setEnabled(self.service.can_write_progress() and len(quests) < 2)
@@ -209,10 +203,7 @@ class AtlasGuideTools:
         return tuple((step - 1, source_runs(runs)) for step, runs in notes)
 
     def _add_header_note(self, text: str) -> None:
-        note = QLabel(text)
-        note.setObjectName("GuidePreparationEmpty")
-        note.setWordWrap(True)
-        self.view.preparation_rows_layout.addWidget(note)
+        self.view.preparation_rows_layout.addWidget(AtlasGuideNote(text))
 
 
 __all__ = ["AtlasGuideTools"]

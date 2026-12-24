@@ -3491,9 +3491,6 @@ QFrame#GuideManualCombatSection {
 }
 
 QFrame#GuideManualLineRow,
-QFrame#GuideAtlasReviewBar,
-QFrame#GuideAtlasStepEditor,
-QFrame#GuideAtlasCaptures,
 QFrame#GuideManualActionGroup {
     background: transparent;
     border: none;

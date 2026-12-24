@@ -80,6 +80,7 @@ working_set:
   - app/modules/encyclopedia/services/guide_atlas_runtime.py
   - app/modules/encyclopedia/views/shared_manual_atlas_edit.py
   - app/modules/encyclopedia/views/shared_manual_atlas_view.py
+  - app/ui/guide_fields.py
   - tools/guide_atlas/
   - tests/atlas_guide_reader_case.py
   - tests/test_guide_atlas.py
