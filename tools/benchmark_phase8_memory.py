@@ -758,7 +758,9 @@ def measure(*, navigation_cycles: int = 2, include_heavy_views: bool = False) ->
     # Read-only module presence AFTER the RSS checkpoint; no SQL import, no
     # memory trim, no change to the existing retention threshold.
     craft_adapter_loaded_after = "local_dofus_data.compatibility_adapter" in sys.modules
-    before_equipment = _capture(app, stages, "before_equipment_home", 0.05)
+    # Windows memory climbs by about 2 MB shortly after each return Home. The
+    # start must settle as long as the stabilized end, or it may miss that climb.
+    before_equipment = _capture(app, stages, "before_equipment_home", 1.50)
 
     sampler.set_phase("equipment_open")
     timings["equipment_open_ms"] = open_page(app, window, "Equipement", timeout=60.0)
