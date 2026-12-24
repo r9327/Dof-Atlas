@@ -44,8 +44,3 @@ def atlas_id(source_id: int) -> str:
 
 def title(source_id: int) -> str:
     return GUIDES[source_id][0]
-
-
-# World of a source position -> its French name (the World of Twelve needs none).
-WORLDS = {"Canaux Mephitiques": "Canaux Méphitiques", "Egouts Brakmar": "Égouts de Brâkmar", "Ecaflipus": "Ecaflipus",
-          "Harebourg": "Château de Harebourg", "Maitre Corbac": "Maître Corbac", "Misere": "Misère"}

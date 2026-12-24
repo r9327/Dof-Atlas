@@ -11,14 +11,15 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import catalog, header, tips, travel
+from tools.guide_atlas import catalog, header, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, entity
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
 
 FORMAT = "atlas.guide/v1"
 GOING = travel.WAY | {"at", "go", "exit"}
-# Why a line carries "*". The reader shows the French label.
+# What is left on a line. Only "conseil" and "capture" come from the original guide and carry "*";
+# the others are informations to complete, listed for the owner only.
 REASONS = {
     "detail": "condition, nom ou geste à préciser",
     "role": "dire quoi faire de cet objet ou de ce monstre",
@@ -32,8 +33,8 @@ REASONS = {
     "guide": "guide cité inconnu",
     "ecart": "le guide d'origine et le jeu ne disent pas la même chose",
     "capture": "capture à ajouter",
+    "introuvable": "information introuvable dans la source et le jeu",
 }
-DOUZE = "Douze"
 
 
 def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mapping[str, Any],
@@ -48,6 +49,7 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     simple = travel.simplify(extracted["steps"], facts)
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
+    worlds.place(steps, extracted["steps"], facts)
     title, category = catalog.GUIDES[number]
     guide = {
         "format": FORMAT, "id": catalog.atlas_id(number), "title": title, "category": category,
@@ -86,8 +88,7 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
         alone = "img" in row or after is None or any(fact["do"] in GOING for fact in after["line"].facts[:1])
         if alone and row["t"][-1][0].endswith(" :"):
             row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0][:-2]]])
-        if row.pop("line").piece:
-            row["t"] = tidy([["À repérer : "], [row["t"][0][0][:1].lower() + row["t"][0][0][1:], *row["t"][0][1:]], *row["t"][1:]])
+        row.pop("line")
     if not rows:
         written = any(action.get("units") for action in step["actions"])
         rows = [{"id": "a0", "t": [["Passer à l'étape suivante."]]} if written else
@@ -100,8 +101,6 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     lead: list[Run] = [[f"Étape {step['step']}"]]
     if where is None:
         lead.append([" · position inconnue"])  # the reader shows a known one itself, ready to copy
-    elif where["world"] != DOUZE:
-        lead.append([f" · {catalog.WORLDS.get(where['world'], where['world'])}"])
     for index, quest in enumerate(quests[:3]):
         lead += [[" · Quête " if not index else ", "], *entity(facts, "quest", quest)]
     return {
@@ -123,8 +122,6 @@ def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
     lines: list[Line] = writer.write(action, solved)
     if not lines:
         return []
-    if gap is not None:
-        lines[0].flag("ecart")
     out = []
     pictured = [index for index, line in enumerate(lines) if "capture" in line.review]
     shown = (pictured or [0])[0] if action.get("image") else -1
@@ -159,11 +156,11 @@ def _counts(steps: list[dict[str, Any]]) -> dict[str, Any]:
     lines = [line for step in steps for line in step["lines"]]
     reasons = Counter(reason for line in lines for reason in line.get("r", ()))
     marks = [set(line.get("r", ())) for line in lines]
-    missing = [mark for mark in marks if mark and "conseil" not in mark]  # an advice to write is counted apart
-    return {"steps": len(steps), "lines": len(lines), "to_review": len(missing),
-            "photos": sum("capture" in mark for mark in missing),
-            "infos": sum(bool(mark - {"capture"}) for mark in missing),
-            "advice": sum("conseil" in mark for mark in marks),
+    owned = [mark & {"capture", "conseil"} for mark in marks]
+    return {"steps": len(steps), "lines": len(lines), "to_review": sum(map(bool, owned)),
+            "photos": sum(mark == {"capture"} for mark in owned),
+            "infos": sum(bool(mark - {"capture", "conseil"}) for mark in marks),
+            "advice": sum("conseil" in mark for mark in owned),
             "reasons": dict(sorted(reasons.items())), "captures": sum("img" in line for line in lines),
             "tips": sum(len(step["tips"]) for step in steps)}
 

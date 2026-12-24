@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import fidelity, travel
+from tools.guide_atlas import fidelity, travel, worlds
 from tools.guide_atlas.facts import Facts
 
 TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
@@ -23,9 +23,10 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
     if [(step["id"], step["n"]) for step in guide["steps"]] != wanted:
         problems.append("étapes ou ordre différents de la source")
     simple = travel.simplify(extracted["steps"], facts)
-    for step, original, source in zip(guide["steps"], extracted["steps"], simple):
+    known = worlds.of_steps(extracted["steps"], facts)
+    for step, original, source, world in zip(guide["steps"], extracted["steps"], simple, known):
         where = f"étape {step['n']}"
-        problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts)]
+        problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts, world)]
         problems += [f"{where} : case sur une ligne sans objet ni monstre" for line in step["lines"]
                      if line.get("check") and not any(run[1] in ("item", "monster", "boss") if len(run) > 1 else " n° " in run[0] for run in line["t"])]
         place = source.get("position")
@@ -39,6 +40,7 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
             problems.append(f"{where} : {len(ids)} lignes, trop pour le lecteur")
         for line in (step["lead"], *(row["t"] for row in (*step["lines"], *step["tips"]))):
             problems += [f"{where} : {found}" for found in _runs(line, facts)]
+    problems += worlds.misplaced(guide["steps"], extracted["steps"], facts)
     problems += [f"en-tête : {found}" for found in _header(guide["header"], facts)]
     return problems
 
@@ -52,7 +54,7 @@ def _runs(runs: list[list[Any]], facts: Facts) -> list[str]:
     if FOREIGN.search("".join(run[0] for run in runs if len(run) == 1 or run[1] not in TABLES)):
         found.append(f"texte ou lien étranger : {text[:60]!r}")
     for run in runs:
-        if len(run) == 3 and facts.name(TABLES[run[1]], run[2]) != run[0]:
+        if len(run) == 3 and run[1] != worlds.AWAY and facts.name(TABLES[run[1]], run[2]) != run[0]:
             found.append(f"{run[1]} {run[2]} : ID et nom du jeu différents")
     return found
 

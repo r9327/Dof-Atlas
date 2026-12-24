@@ -117,6 +117,8 @@ def _ordered_units(seg: Segment, names: GameNames, speaker: list[int], advice: b
         if "ref" not in fact:
             continue
         ref = refs[fact.pop("ref")]
+        if ref["kind"] != "item" or ref.get("quantity") is not None or fact["do"] == "ref":
+            fact.pop("loose", None)  # "prepare Wheat": how many is not said; "a sword" says one
         fact[ref["kind"]] = ref["ganymede_guide_id" if ref["kind"] == "guide" else "dofusdb_id"]
         if ref.get("quantity") is not None:
             fact["quantity"] = ref["quantity"]

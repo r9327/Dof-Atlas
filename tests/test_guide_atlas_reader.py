@@ -4,7 +4,9 @@ from __future__ import annotations
 import html
 import json
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QColor, QImage
@@ -13,15 +15,17 @@ from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton
 
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
-from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
+from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits, line_fingerprint
 from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, AtlasGuideLibrary
 from app.modules.encyclopedia.services.guide_atlas_route import (
     ACTION, REVIEW_LABELS, step_card_source, step_views, to_review,
 )
+from app.modules.encyclopedia.services.guide_atlas_worlds import TWELVE, WORLDS
 from app.modules.encyclopedia.services.guide_source_reading_pages import (
     paginate_whole_steps, source_monster_target, step_line_cost,
 )
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, capture_bytes
+from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.modules.encyclopedia.widgets.guide_card import GuideListModel
 from app.ui.guide_fields import AtlasGuideRichLine
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
@@ -146,12 +150,13 @@ class AtlasGuideReaderTests(unittest.TestCase):
 
     def test_own_text_tip_and_capture_remove_the_mark_and_survive_a_restart(self) -> None:
         reader = self.start()
-        view = reader.open(2212)
+        view = reader.open(2211)
         service = view.service
         before = service.lines_to_review()
-        marked = next((index, item) for index, item in service.infos_to_do()
-                      if any(run[1:2] == ["npc"] for run in item.runs))
-        index, name = marked[0], next(run[0] for run in marked[1].runs if run[1:2] == ["npc"])
+        marked = next((index, item) for index, item in service.photos_to_do()
+                      if any(len(run) > 2 and run[1] != "place" for run in item.runs))
+        index, name = marked[0], next(run[0] for run in marked[1].runs if len(run) > 2 and run[1] != "place")
+        role = next(run[1] for run in marked[1].runs if run[0] == name)
         view._show_index(index)
         view.atlas_tools.edit_button.setChecked(True)
         key = marked[1].key
@@ -165,18 +170,19 @@ class AtlasGuideReaderTests(unittest.TestCase):
         view.atlas_tools.editor.save_button.click()
         self.assertEqual(service.lines_to_review(), before - 1)
         self.assertEqual(view.atlas_tools.infos_button.text(), f"Infos à compléter · {len(service.infos_to_do())}")
+        self.assertEqual(view.atlas_tools.photos_button.text(), f"Photos à faire · {len(service.photos_to_do())}")
 
         restarted = self.start()
-        again = restarted.open(2212).service
+        again = restarted.open(2211).service
         line = next(item for item in again.step_lines(index) if item.key == key)
         self.assertEqual("".join(run[0] for run in line.runs), f"Parler à {name} près du vase bleu")
-        self.assertIn([name, "npc"], [run[:2] for run in line.runs])
+        self.assertIn([name, role], [run[:2] for run in line.runs])
         self.assertEqual(again.own_tip(index), "Prendre la potion avant")
         self.assertEqual(again.lines_to_review(), before - 1)
         blocks = again.cards[index]["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"]
         self.assertEqual([block["type"] for block in blocks].count("image"), 1)
         self.assertIn(f"{before - 1} à modifier", next(
-            guide.description for guide in restarted.library.catalog() if guide.id.endswith(":2212")))
+            guide.description for guide in restarted.library.catalog() if guide.id.endswith(":2211")))
 
     # -- several steps at a time -------------------------------------------------
     def test_pages_group_whole_steps_from_eight_to_sixteen_lines(self) -> None:
@@ -198,7 +204,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
 
     def test_each_step_keeps_its_tick_and_valider_can_be_undone(self) -> None:
         reader = self.start()
-        view = reader.open(2211)
+        view = reader.open(2220)
         pages = view.step_pages
         self.assertEqual(list(pages.ticks), list(pages.rendered))
         self.assertGreater(len(pages.rendered), 1)
@@ -317,10 +323,10 @@ class AtlasGuideReaderTests(unittest.TestCase):
                     self.assertNotIn("à modifier", run["text"])
                     self.assertEqual("*" in run["text"], run.get("role") == "review")
         view.atlas_tools.edit_button.setChecked(True)
-        view.atlas_tools.infos_button.setChecked(True)
+        view.atlas_tools.advice_button.setChecked(True)
         listed = [html.unescape(label.text()) for label in view.content.findChildren(AtlasGuideRichLine)]
         self.assertGreater(len(listed), 10)
-        self.assertTrue(all(any(reason in text for reason in REVIEW_LABELS.values()) for text in listed[:10]))
+        self.assertTrue(all(text.count("*") == 1 for text in listed[:10]))
         used = {reason for path in ATLAS_GUIDES_DIR.glob("[0-9]*.json")
                 for step in json.loads(path.read_text(encoding="utf-8"))["steps"]
                 for line in step["lines"] for reason in line.get("r", ())}
@@ -329,8 +335,8 @@ class AtlasGuideReaderTests(unittest.TestCase):
     def test_a_new_generation_keeps_the_own_text_and_marks_a_changed_line(self) -> None:
         reader = self.start()
         service = reader.open(2212).service
-        index, view = service.infos_to_do()[0]
-        service.save_line(index, view, text="Mon texte", capture=None, done=True)
+        index, view = service.photos_to_do()[0]
+        service.save_line(index, view, text="Mon texte", capture="0" * 64 + ".jpg", done=True)
         guide = json.loads((ATLAS_GUIDES_DIR / "2212.json").read_text(encoding="utf-8"))
         edits = GuideEdits(self.root / "edits").lines("2212")
         same = next(item for item in step_views(guide["steps"][index], edits) if item.key == view.key)
@@ -339,7 +345,55 @@ class AtlasGuideReaderTests(unittest.TestCase):
         next(line for line in guide["steps"][index]["lines"] if line["id"] == view.line["id"])["t"] = [["Autre ligne"]]
         changed = next(item for item in step_views(guide["steps"][index], edits) if item.key == view.key)
         self.assertEqual((changed.runs, changed.reasons), ([["Mon texte"]], ["source"]))
-        self.assertEqual(to_review(guide, edits), left + 1)
+        self.assertTrue(changed.wants_info)  # listed while editing; it is the owner's own text: no star
+        self.assertEqual((changed.marks, to_review(guide, edits)), ([], left))
+
+    def test_an_information_nobody_found_has_no_star_and_is_listed_while_editing(self) -> None:
+        guide = json.loads((ATLAS_GUIDES_DIR / "2211.json").read_text(encoding="utf-8"))
+        step = guide["steps"][0]
+        step["lines"] = [{"id": "a1", "t": [["Le guide ne dit pas à quel PNJ parler."]], "r": ["introuvable"]},
+                         {"id": "a2", "t": [["Cliquer sur le levier"]], "r": ["capture"]}]
+        lost, photo = step_views(step, {})
+        self.assertEqual((lost.wants_info, lost.marks), (True, []))
+        self.assertEqual((photo.wants_photo, photo.wants_info, photo.marks), (True, False, ["capture"]))
+        blocks = step_card_source(step, {}, None)["actions"][0]["rich_blocks"][-2:]
+        self.assertEqual([[run["role"] for run in block["runs"]] for block in blocks], [["plain"], ["plain", "review"]])
+
+    # -- worlds ------------------------------------------------------------------
+    def _links(self, world: str | None, line: list, edits: dict | None = None) -> tuple[str, str]:
+        step = {"id": "s1", "n": 1, "title": "Étape 1", "at": [2, 2], "quests": [], "lead": [["Étape 1"]], "tips": [],
+                "lines": [{"id": "a1", "t": line}], **({} if world is None else {"world": world})}
+        blocks = step_card_source(step, edits or {}, None)["actions"][0]["rich_blocks"]
+        lead, text = (SourceTextCard._source_rich_markup(block["runs"]) for block in blocks)
+        return lead, text
+
+    def test_travel_is_copied_only_in_the_normal_world(self) -> None:
+        lead, line = self._links(None, [["Aller en "], ["[2,2]", "position"]])
+        self.assertIn("travel-copy:2,2", lead)
+        self.assertIn("travel-copy:2,2", line)
+        lead, line = self._links("Srambad", [["Aller en "], ["[2,2] · Srambad", "place", "Srambad"]])
+        self.assertIn("[2,2] · Srambad", lead)
+        self.assertNotIn("travel-copy", lead + line)
+        lead, line = self._links("Srambad", [["Aller en "], ["[2,1]", "position"]])  # leaving the dimension
+        self.assertNotIn("travel-copy", lead)
+        self.assertIn("travel-copy:2,1", line)
+        lead, line = self._links("", [["Aller en "], ["[2,2]", "place", ""]])
+        self.assertNotIn("travel-copy", lead + line)
+
+    def test_a_position_typed_by_the_owner_is_offered_only_if_the_line_knew_its_world(self) -> None:
+        own = [["Aller en "], ["[2,1]", "position"]]
+        edits = {"s1/a1": {"text": "Aller en [2,1], pas en [2,3]", "source": line_fingerprint(own)}}
+        line = self._links("Srambad", own, edits)[1]
+        self.assertIn("travel-copy:2,1", line)
+        self.assertNotIn("travel-copy:2,3", line)
+
+    def test_one_setting_opens_travel_in_one_dimension(self) -> None:
+        self.assertEqual([key for key, world in WORLDS.items() if world.travel], [TWELVE])
+        with patch.dict(WORLDS, {"Srambad": replace(WORLDS["Srambad"], travel=True)}):
+            for text in self._links("Srambad", [["Aller en "], ["[2,2] · Srambad", "place", "Srambad"]]):
+                self.assertIn("travel-copy:2,2", text)
+                self.assertIn("· Srambad", text)
+            self.assertNotIn("travel-copy", "".join(self._links("Xelorium", [["Ici"]])))
 
     # -- editing in place --------------------------------------------------------
     def _row(self, view, index: int, key: str):
@@ -363,7 +417,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
             self.assertNotIn("Conseil à écrire", shown)  # listed for the owner, never read by the player
             self.assertNotIn("Emplacement de capture", shown)
         self.assertTrue(tools.edit_button.isVisibleTo(view))
-        self.assertFalse(tools.photos_button.isVisibleTo(view) or tools.infos_button.isVisibleTo(view))
+        self.assertFalse(any(button.isVisibleTo(view) for button in (tools.photos_button, tools.advice_button, tools.infos_button)))
         self.assertIsNone(tools.editor)
 
     def test_a_click_opens_only_that_line_and_cancel_changes_nothing(self) -> None:

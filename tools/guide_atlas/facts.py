@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -10,6 +10,7 @@ from typing import Any
 
 from app.core.doduda_rows import array_rows, keyed_rows, rows_by_id
 from tools.ganymede_guides.npc_names import GAME_DIR
+from app.modules.encyclopedia.services.guide_atlas_worlds import WORLDS
 from tools.guide_atlas import travel
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,8 +55,43 @@ class Facts:
     @cached_property
     def outside(self) -> frozenset[tuple[int, int]]:
         """Positions of the World of the Twelve that have a map: /travel reaches them."""
-        return frozenset((int(row["posX"]), int(row["posY"])) for row in self.tables["maps_information"].values()
-                         if row.get("worldMap") == TWELVE)
+        return self.world_maps[TWELVE]
+
+    @cached_property
+    def world_maps(self) -> dict[int, frozenset[tuple[int, int]]]:
+        """Map number of a world -> its positions; a room without a world map counts nowhere."""
+        found: dict[int, set[tuple[int, int]]] = defaultdict(set)
+        for row in self.tables["maps_information"].values():
+            if int(row.get("worldMap") or 0) > 0:
+                found[int(row["worldMap"])].add((int(row["posX"]), int(row["posY"])))
+        return {number: frozenset(places) for number, places in found.items()}
+
+    @cached_property
+    def _zone_worlds(self) -> dict[int, str]:
+        """Subarea -> the world most of its maps are in; rooms without a world map do not count."""
+        keys = {world.number: key for key, world in WORLDS.items()}
+        maps: dict[int, Counter[str]] = defaultdict(Counter)
+        for row in self.tables["maps_information"].values():
+            if int(row.get("worldMap") or 0) in keys:
+                maps[int(row.get("subAreaId") or 0)][keys[int(row["worldMap"])]] += 1
+        return {zone: count.most_common(1)[0][0] for zone, count in maps.items()}
+
+    @cached_property
+    def zones(self) -> dict[str, str]:
+        """Name of a zone -> its world, when every zone of that name is in the same one."""
+        found: dict[str, set[str]] = defaultdict(set)
+        for zone, world in self._zone_worlds.items():
+            row = self.tables["subareas"].get(zone) or {}
+            found[self.name("subareas", zone).casefold()].add(world)
+            found[self.name("areas", int(row.get("areaId") or 0)).casefold()].add(world)
+        return {name: worlds.pop() for name, worlds in found.items() if name and len(worlds) == 1}
+
+    def worlds_of(self, fact: dict[str, Any]) -> set[str]:
+        """Worlds of the zones a source fact names."""
+        zones = {int(zone) for zone in fact.get("subareas", ())}
+        areas = {int(area) for area in fact.get("areas", ())}
+        zones |= {zone for zone, row in self.tables["subareas"].items() if int(row.get("areaId") or 0) in areas} if areas else set()
+        return {self._zone_worlds[zone] for zone in zones if zone in self._zone_worlds}
 
     @cached_property
     def zaaps(self) -> dict[tuple[Any, ...], tuple[int, int]]:

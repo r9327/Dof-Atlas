@@ -52,7 +52,7 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
         return self._lines(lambda view: view.wants_info)
 
     def advice_to_write(self) -> list[tuple[int, LineView]]:
-        return self._lines(lambda view: view.is_unwritten_advice and bool(view.reasons))
+        return self._lines(lambda view: view.wants_advice)
 
     def shown_rows(self, index: int) -> list[str]:
         return shown_rows(self.atlas_guide["steps"][index], self.edits)

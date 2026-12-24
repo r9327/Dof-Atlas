@@ -6,11 +6,13 @@ not settle adds a review reason: the reader shows "*" and the owner decides.
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from tools.ganymede_guides import hand
 from tools.guide_atlas.facts import Facts
-from tools.guide_atlas.french import French, Run, answer, position
+from tools.guide_atlas.french import KINDS, French, Run, answer, entity, position
 from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT
 
 UNREAD = "Action à préciser"
@@ -43,7 +45,7 @@ WAYS_IN = frozenset({"enter", "exit", "up", "down"})  # the same, only when the 
 PIECES = frozenset({"side", "furthest", "farther", "in_place", "place", "beside_it", "surface"})
 TAKES_PIECES = frozenset({"click", "enter", "exit", "through", "up", "down", "stand", "see_below", "path_follow", "walk", "go", "at", "obtain", "use_item"})
 LISTED = frozenset({"ref", "have", "prepare", "obtain", "craft", "buy", "give", "beat", "capture", "exchange", "challenge", "facing"})
-COUNTED = frozenset({"prepare", "have", "obtain", "give", "buy", "craft"})
+COUNTED = frozenset({"prepare", "have"})
 # Verb of a game objective about an item or a monster (quest_objectives.typeId).
 OBJECTIVES = {2: "montrer", 3: "rapporter", 6: "vaincre", 8: "utiliser", 12: "rapporter l'âme de", 14: "vaincre", 16: "vaincre",
               17: "obtenir"}
@@ -56,11 +58,12 @@ class Line:
     facts: list[dict[str, Any]] = field(default_factory=list)
     missed: bool = False  # the source says more, and it matters
     lead: bool = False  # ends with ":" and announces a list
+    by_hand: bool = False
 
     @property
     def piece(self) -> bool:
         """"The potion", "in the middle, twice": where or on what, not what to do."""
-        return (bool(self.facts) and not self.lead and not self.missed and self.review == ["detail"]
+        return (bool(self.facts) and not self.by_hand and not self.lead and not self.missed and not self.review
                 and all(fact["do"] in PIECES for fact in self.facts))
 
     def take(self, piece: Line) -> bool:
@@ -115,6 +118,9 @@ class Writer:
     # -- orders ---------------------------------------------------------------
     def _order(self, unit: dict[str, Any], action: dict[str, Any], solved: dict[str, Any]) -> list[Line]:
         path = unit.get("path", [])
+        if "hand" in unit:
+            self.listing = self.listing or bool(unit.get("list"))
+            return self.by_hand(unit)
         if path and path[0]["do"] == "phrase":
             lines = [self._phrase(path[0], unit)] if path[0]["key"] not in SILENT else []
         elif path:
@@ -143,9 +149,41 @@ class Writer:
                 line.runs, line.review = [[UNREAD]], ["detail"]
         return lines
 
+    def by_hand(self, unit: dict[str, Any]) -> list[Line]:
+        """The line Atlas wrote for this sentence; the game names and positions come from its facts."""
+        written, path = hand.table()[unit["hand"]], unit.get("path", [])
+        if written.lstrip("^") == "-":
+            return []
+        line = Line(review=["introuvable"] if written.startswith("?") else [], facts=path, by_hand=True)
+        named = iter([fact for fact in path if any(kind in fact for kind in (*KINDS, "guide", "quests"))])
+        places = iter([fact for fact in path if isinstance(fact.get("to"), list)])
+        told = iter([fact for fact in path if fact["do"] == "say"])
+        for part in re.split(r"(\{[^{}]+\})", written.lstrip("?^")):
+            if part == "{#}":
+                fact = next(named)
+                line.runs += self.french.quest(fact)[1:] if "quest" in fact or "quests" in fact else self.french.thing(fact)
+            elif part == "{@}":
+                line.runs.append(position(next(places)["to"]))
+            elif part == "{s}":
+                line.runs.append(["répondre « " + answer(self.facts.text(next(told)["text"])) + " »"])
+            elif part.startswith("{"):
+                line.runs += self._written_name(*part[1:-1].split(":"))
+            elif part:
+                line.runs.append([part])
+        line.runs = tidy(line.runs)
+        line.lead = line.runs[-1][0].endswith(" :")
+        return [line]
+
+    def _written_name(self, kind: str, number: str) -> list[Run]:
+        if kind == "npc":
+            return [[self.facts.name("npcs", int(number)), "npc", int(number)]]
+        if kind == "text":
+            return [[answer(self.facts.text(int(number)))]]
+        return self.french.thing({"guide": int(number)}) if kind == "guide" else entity(self.facts, kind, int(number))
+
     def _alone(self, line: Line) -> bool:
         """Words that need a gesture nobody read ("or", "at 5 %"): said as such, a name kept."""
-        if not line.facts or any(fact["do"] not in PRECISIONS for fact in line.facts) or line.piece or not line.review:
+        if not line.facts or any(fact["do"] not in PRECISIONS for fact in line.facts) or line.piece or not line.review and any(fact["do"] != "or" for fact in line.facts):
             return False
         said = "".join(run[0] for run in line.runs)
         if any(len(run) > 1 for run in line.runs) or any(char.isdigit() for char in said):
@@ -169,7 +207,7 @@ class Writer:
             code = fact["do"]
             runs, reason = self.french.say(fact)
             line.flag(reason)
-            if code in COUNTED and "item" in fact and "quantity" not in fact and all(row["do"] != "follower" for row in group):
+            if code in COUNTED and fact.get("loose") and all(row["do"] != "follower" for row in group):
                 line.flag("quantite")
             if len(line.runs) == 0 and code == "near" and len(group) > 1 and not reason:
                 runs = runs[1:]  # "Some One (Tavern) at [1,2]"
@@ -187,8 +225,6 @@ class Writer:
             before = code if code not in PRECISIONS or not before else before
             if code == "or":
                 before = "or"
-        if all(fact["do"] in PRECISIONS and fact["do"] not in ("steps", "like") for fact in group):
-            line.flag("detail")  # says where or how, not what
         return line
 
     def _explain(self, lines: list[Line], action: dict[str, Any], solved: dict[str, Any], unit: dict[str, Any]) -> None:
@@ -200,10 +236,6 @@ class Writer:
             verb = self._game_verb(first, solved)
             if verb:
                 line.runs = [[verb + " "], *line.runs]
-            elif not self.listing and "goal" not in unit.get("when", ()) and "objective" not in unit.get("when", ()):
-                line.flag("role")
-            if "item" in first and "quantity" not in first and action["type"] in ("prepare", "deliver", "collect"):
-                line.flag("quantite")
 
     def _game_verb(self, fact: dict[str, Any], solved: dict[str, Any]) -> str:
         quest = (solved.get("quest") or {}).get("id")

@@ -11,10 +11,10 @@ from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, 
 from app.modules.encyclopedia.views.shared_manual_atlas_header import AtlasGuideHeader
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.ui.components import AtlasButton
-from app.ui.guide_fields import AtlasGuideNote, AtlasGuideRichLine
+from app.ui.guide_fields import AtlasGuideRichLine
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
-REVIEW_ROWS = 40  # lines listed at once in "Infos à compléter"
+REVIEW_ROWS = 40  # lines listed at once
 
 
 class AtlasGuideTools:
@@ -23,8 +23,9 @@ class AtlasGuideTools:
     def __init__(self, view: Any) -> None:
         self.view, self.service = view, view.service
         self.header = AtlasGuideHeader(view, self.rich_label)
-        self._editing = self._listing = False
-        self._infos_shown = REVIEW_ROWS
+        self._editing = False
+        self._listing = ""  # "advice" or "infos" while one of the two lists is open
+        self._rows_shown = REVIEW_ROWS
         self._opened: tuple[int, str] = (-1, "")
         self.steps: dict[int, StepInPlace] = {}
 
@@ -40,15 +41,20 @@ class AtlasGuideTools:
         self.photos_button = AtlasButton("", size="compact")
         self.photos_button.setToolTip("Aller à la prochaine photo manquante")
         self.photos_button.clicked.connect(lambda _checked=False: self.open_next_photo())
-        self.infos_button = AtlasButton("", size="compact")
-        self.infos_button.setToolTip("Lister ce qui reste à compléter, avec la raison")
-        self.infos_button.setCheckable(True)
-        self.infos_button.toggled.connect(self._infos_toggled)
-        for button in (self.edit_button, self.photos_button, self.infos_button):
+        self.advice_button = self._list_button("advice", "Lister les conseils à écrire avec tes mots")
+        self.infos_button = self._list_button("infos", "Lister ce qui reste introuvable, avec la raison")
+        for button in (self.edit_button, self.photos_button, self.advice_button, self.infos_button):
             row.addWidget(button)
         row.addStretch(1)
         self._refresh_bar()
         return bar
+
+    def _list_button(self, kind: str, hint: str) -> AtlasButton:
+        button = AtlasButton("", size="compact")
+        button.setToolTip(hint)
+        button.setCheckable(True)
+        button.toggled.connect(lambda listed: self._list_toggled(kind if listed else ""))
+        return button
 
     @property
     def editor(self) -> LineEditor | TipEditor | None:
@@ -56,14 +62,14 @@ class AtlasGuideTools:
         step = self.steps.get(self._opened[0])
         return step.editor if step else None
 
-    # -- the two counters ---------------------------------------------------------
+    # -- the three counters-------------------------------------------------------
     def _refresh_bar(self) -> None:
-        photos, infos = len(self.service.photos_to_do()), len(self.service.infos_to_do())
-        self.photos_button.setText(f"Photos à faire · {photos}")
-        self.photos_button.setEnabled(bool(photos))
-        self.infos_button.setText(f"Infos à compléter · {infos}")
-        self.infos_button.setEnabled(bool(infos) or self._listing or bool(self.service.advice_to_write()))
-        for button in (self.photos_button, self.infos_button):
+        service = self.service
+        for button, title, count in ((self.photos_button, "Photos à faire", len(service.photos_to_do())),
+                                     (self.advice_button, "Conseils à écrire", len(service.advice_to_write())),
+                                     (self.infos_button, "Infos à compléter", len(service.infos_to_do()))):
+            button.setText(f"{title} · {count}")
+            button.setEnabled(bool(count) or button.isChecked())
             button.setVisible(self._editing)
 
     def open_next_photo(self) -> None:
@@ -124,45 +130,48 @@ class AtlasGuideTools:
             self.steps[index] = StepInPlace(
                 self.service, index, self.view.step_pages.sheets[index], opened, self.open_line, self._closed)
         if self._listing:
-            self.view.cards_layout.insertWidget(0, self._infos_panel())
+            self.view.cards_layout.insertWidget(0, self._list_panel())
 
     # -- the list of what is left ---------------------------------------------------
-    def _infos_toggled(self, listed: bool) -> None:
-        self._listing, self._infos_shown = listed, REVIEW_ROWS
+    def _list_toggled(self, kind: str) -> None:
+        self._close_list()
+        self._listing, self._rows_shown = kind, REVIEW_ROWS
+        if kind:
+            button = self.advice_button if kind == "advice" else self.infos_button
+            with QSignalBlocker(button):
+                button.setChecked(True)
         self.view._render_window(reset_scroll=True)
 
     def _close_list(self) -> None:
-        with QSignalBlocker(self.infos_button):
-            self.infos_button.setChecked(False)
-        self._listing = False
+        for button in (self.advice_button, self.infos_button):
+            with QSignalBlocker(button):
+                button.setChecked(False)
+        self._listing = ""
 
-    def _infos_panel(self) -> QFrame:
-        """What is left, from the steps shown onwards, each with its reason; then the advice to write."""
+    def _list_panel(self) -> QFrame:
+        """One of the two lists, from the steps shown onwards, each line with its reason."""
         first = self.view.step_pages.current().start
         panel = QFrame(self.view.content)
         panel.setObjectName("GuideManualLineRow")
         layout = QVBoxLayout(panel)
-        advice = self.service.advice_to_write()
-        for title, rows in (("", self.service.infos_to_do()), (f"Conseils à écrire (facultatif) · {len(advice)}", advice)):
-            if title and rows:
-                layout.addWidget(AtlasGuideNote(title, panel))
-            rows.sort(key=lambda row: (row[0] < first, row[0]))
-            for index, view in rows[:self._infos_shown]:
-                row = QHBoxLayout()
-                layout.addLayout(row)
-                go = AtlasButton(f"Étape {self.service.atlas_guide['steps'][index]['n']}", size="compact")
-                go.clicked.connect(lambda _checked=False, target=index, key=view.key: self.open_line(target, key))
-                row.addWidget(go)
-                mark = [] if title else [[" "], ["*", "review"], [f" {why(view.reasons)}"]]
-                row.addWidget(self.rich_label([*view.runs, *mark], index), 1)
-            if len(rows) > self._infos_shown:
-                more = AtlasButton(f"Afficher la suite · {len(rows) - self._infos_shown}", size="compact")
-                more.clicked.connect(lambda _checked=False: self._more_infos())
-                layout.addWidget(more)
+        rows = self.service.advice_to_write() if self._listing == "advice" else self.service.infos_to_do()
+        rows.sort(key=lambda row: (row[0] < first, row[0]))
+        for index, view in rows[:self._rows_shown]:
+            row = QHBoxLayout()
+            layout.addLayout(row)
+            go = AtlasButton(f"Étape {self.service.atlas_guide['steps'][index]['n']}", size="compact")
+            go.clicked.connect(lambda _checked=False, target=index, key=view.key: self.open_line(target, key))
+            row.addWidget(go)
+            mark = [[" "], ["*", "review"]] if view.marks else [[f" ({why(view.reasons)})"]]
+            row.addWidget(self.rich_label([*view.runs, *mark], index), 1)
+        if len(rows) > self._rows_shown:
+            more = AtlasButton(f"Afficher la suite · {len(rows) - self._rows_shown}", size="compact")
+            more.clicked.connect(lambda _checked=False: self._more_rows())
+            layout.addWidget(more)
         return panel
 
-    def _more_infos(self) -> None:
-        self._infos_shown += REVIEW_ROWS
+    def _more_rows(self) -> None:
+        self._rows_shown += REVIEW_ROWS
         self.view._render_window()
 
     def rich_label(self, runs: list[list[Any]], index: int) -> AtlasGuideRichLine:

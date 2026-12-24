@@ -15,7 +15,7 @@ from tools.ganymede_guides.segments import Ref, Segment
 _TITLES = r"(?<!\bMr)(?<!\bDr)(?<!\bSt)(?<!\bMrs)(?<!\bvs)(?<!\bex)(?<!\b[A-Z])"
 _GLUED = re.compile(
     rf"(?<=[!?;:]){_TITLES}(?=[A-Z•]|-\s)|(?<=[^.\s]\.){_TITLES}(?=[A-Z\-•\[\d])|(?<=\.\.\.)(?=[A-Z]|-\s)"
-    r"|(?<=[a-z0-9)\]\x03])(?=[A-Z][a-z])|(?<=[a-z)\]\x03])(?=\d{1,2} (?:maps?|times?)\b)|(?<=[a-z.])(?=\[\d|\[-)|(?<=[a-z ]:)(?=\d+\s)")
+    r"|(?<=[a-z0-9)\]\x03])(?=[A-Z][a-z])|(?<=[a-z)\]\x03])(?=\d{1,2} (?:maps?|times?)\b)|(?<=[a-z.])(?=\[\d|\[-)|(?<=[a-z ]:)(?=\d+x?\s)|(?<=[a-z])(?=A [A-Z][a-z])")
 _SENTENCE = re.compile(rf"(?<=[^.\s][.!?]){_TITLES} +(?=[A-Z\[\x02(\d-])")
 _ADVICE = re.compile(r"^\W*(?:(?:fight|combat|general|additional|small|boss|dungeon)\s+)?(?:tips?|hints?|advice|warning|notes?|reminder|careful|attention"
                      r"|(?:fight|combat|general)\s+(?:principles?|progression))\b(?:\s+for [^:]{3,40})?\s*(?:[:!]|$)", re.I)

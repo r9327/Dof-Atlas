@@ -14,9 +14,11 @@ import re
 from collections import Counter
 from typing import Any
 
+from tools.ganymede_guides import hand
 from tools.guide_atlas import catalog
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import answer
+from tools.guide_atlas.lines import Writer
 from tools.guide_atlas.words import DIRECTIONS, SILENT
 
 Token = tuple[Any, ...]
@@ -36,6 +38,9 @@ def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Toke
     """Everything of the source facts that can be read back from a line."""
     out: list[Token] = []
     for unit in units:
+        if "hand" in unit and not unit.get("advice"):
+            out += _by_hand(unit, facts, guide)
+            continue
         for fact in unit.get("path", ()):
             if fact["do"] == "phrase":
                 continue
@@ -64,13 +69,25 @@ def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Toke
     return out
 
 
+def _by_hand(unit: dict[str, Any], facts: Facts, guide: int) -> list[Token]:
+    """What the sentence Atlas wrote says, once sure that it names everything its source names, in order."""
+    try:
+        said = written([{"t": line.runs} for line in Writer(facts, guide).by_hand(unit)], facts)
+    except StopIteration:
+        return [("phrase écrite à la main", "nomme trop")]
+    left = iter(said)
+    lost = [token for token in expected([{**unit, "hand": "", "advice": True}], facts, guide)
+            if not (token[0] == "say" and hand.table()[unit["hand"]].startswith("^")) and token not in left]
+    return [*said, *[("phrase écrite à la main", *token) for token in lost]]
+
+
 def written(lines: list[dict[str, Any]], facts: Facts) -> list[Token]:
     out: list[Token] = []
     for line in lines:
         text = ""  # neighbouring plain runs are read together, an entity by its ID
         for run in [*line["t"], ["", "end"]]:
             role = run[1] if len(run) > 1 else ""
-            if role in ("", "position"):
+            if role in ("", "position", "place"):
                 text += run[0]
                 continue
             out += _plain(text)
@@ -135,13 +152,15 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
             missing, added = Counter(wanted) - Counter(found), Counter(found) - Counter(wanted)
             problems.append(f"action {action['n']} : " + (
                 f"il manque {list(missing)[:4]}, en trop {list(added)[:4]}" if missing or added else "ordre différent"))
-        if action["n"] not in covered and any("miss" in unit or "path" not in unit for unit in units) and not any(line.get("r") for line in mine):
-            problems.append(f"action {action['n']} : lue en partie, sans astérisque")
+        if action["n"] not in covered and any("hand" not in unit and ("miss" in unit or "path" not in unit) for unit in units) and not any(line.get("r") for line in mine):
+            problems.append(f"action {action['n']} : lue en partie, sans le signaler")
     return problems
 
 
 def _silent(unit: dict[str, Any]) -> bool:
     path = unit.get("path", ())
+    if "hand" in unit and hand.table()[unit["hand"]].lstrip("^") == "-":
+        return True
     return bool(path) and path[0]["do"] == "phrase" and path[0]["key"] in SILENT or bool(
         unit.get("advice") and path and path[0]["do"] == "phrase" and path[0]["key"] == "fight_steps")
 
@@ -156,7 +175,7 @@ def misread(markup: str, source: dict[str, Any]) -> list[str]:
         ("positions", [(int(x), int(y)) for x, y in _RAW_AT.findall(raw)],
          [tuple(fact["to"]) for fact in facts if isinstance(fact.get("to"), list)]),
         ("déplacements", [int(count) for count in _RAW_WALK.findall(raw)], [fact["maps"] for fact in facts if fact["do"] == "walk"]),
-        ("noms du jeu", tags, [(kind, fact[kind]) for fact in facts for kind in (*KINDS, "guide") if kind in fact]),
+        ("noms du jeu", tags, [(kind, fact[kind]) for fact in facts for kind in (*KINDS, "guide") if kind in fact and not fact.get("untagged")]),
     ):
         if wanted != found:
             missing, added = Counter(wanted) - Counter(found), Counter(found) - Counter(wanted)

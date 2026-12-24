@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import tools.ganymede_guides.__main__ as cli
-from tools.ganymede_guides import npc_names, source
+from tools.ganymede_guides import hand, npc_names, source
 from tools.ganymede_guides.actions import ACTION_TYPES
 from tools.ganymede_guides.extract import build_crosswalk, build_guide, build_step, fingerprint
 from tools.ganymede_guides.segments import split_step
@@ -226,7 +226,7 @@ class UnitTests(unittest.TestCase):
     """Sentence by sentence: what is read, what is advice, what stays unread."""
 
     names = npc_names.GameNames(npcs={"invented keeper": (5,)}, official={"tower of invention": 77},
-                                official_places=frozenset({77}))
+                                official_places=frozenset({77}), items={"invented amber": (8,), "odd bark": (9,)})
 
     def _units(self, markup: str) -> list[dict]:
         step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, self.names)
@@ -242,6 +242,32 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(self._units("Once teleported, click on the red door on the left.")[0], {
             "path": [{"do": "click", "look": ["red"], "at": "porte"}, {"do": "side", "side": "left"}], "when": ["teleported"]})
         self.assertEqual(self._units("Enter the Tower of Invention.")[0]["path"], [{"do": "enter", "name": 77}])
+
+    def test_a_glued_list_of_untagged_items_is_read_or_left_whole(self) -> None:
+        unit = self._units("5 Invented Amber6 Odd Bark (12 for the entire guide) (sold in [3,-4])")[0]
+        self.assertEqual(unit["path"], [
+            {"do": "ref", "item": 8, "quantity": 5, "untagged": True}, {"do": "ref", "item": 9, "quantity": 6, "untagged": True},
+            {"do": "total", "count": 12}, {"do": "at", "to": [3, -4]}])
+        self.assertNotIn("untagged", str(self._units("5 Invented Amber6 Nobody Knows It")))
+
+    def test_a_misspelt_name_is_found_only_when_nothing_else_is_as_close(self) -> None:
+        self.assertEqual(npc_names.closest("invented keepr", ["invented keeper", "tower guard"]), "invented keeper")
+        self.assertEqual(npc_names.closest("invented keeper x", ["invented keeper a", "invented keeper b"]), "")
+        self.assertEqual(npc_names.closest("somebody", ["invented keeper"]), "")
+
+    def test_a_sentence_written_by_hand_keeps_the_facts_to_check_it(self) -> None:
+        text = "Enter the house quietly."
+        with mock.patch.object(hand, "table", return_value={hand.key(text): "Entrer sans bruit"}):
+            unit = self._units(text)[0]
+        self.assertEqual((unit["hand"], unit["path"][0]["do"]), (hand.key(text), "enter"))
+        self.assertNotIn("more", unit)
+
+    def test_an_answer_named_after_choose_to_is_said_once(self) -> None:
+        names = npc_names.GameNames(npcs=self.names.npcs, replies={5: (("threaten to invent a tower", 31),)})
+        step = build_step(901, source.SourceStep(
+            None, 1, None, None, None, "Talk to the Invented Keeper, choose to Threaten to invent a tower"), {}, names)
+        does = [fact["do"] for action in step["actions"] for unit in action["units"] for fact in unit["path"]]
+        self.assertEqual(does, ["talk", "say"])
 
     def test_one_unread_word_a_negation_or_a_number_marks_the_unit(self) -> None:
         for text in ("Enter the house quietly.", "Do not enter the house.", "Enter the house 47."):

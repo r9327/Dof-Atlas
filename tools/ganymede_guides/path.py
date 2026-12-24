@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.ganymede_guides import phrases, units
-from tools.ganymede_guides.npc_names import GameNames, NameTable, normalize
+from tools.ganymede_guides import hand, phrases, units
+from tools.ganymede_guides.npc_names import GameNames, NameTable, closest, normalize
 from tools.ganymede_guides.places import RIDES, WAYS_THROUGH, look, side, thing, unsaid
 from tools.ganymede_guides.segments import Segment
 
@@ -28,6 +28,7 @@ _RELATIONS = {"behind": "behind", "next to": "beside", "beside": "beside", "in f
               "near": "near", "around": "near", "inside": "in", "in": "in", "on": "on", "with": "with", "between": "between", "against": "beside"}
 _QTY = r"(?:\b\d{1,6} ?x? ?|\bx ?\d{1,6} )?"
 _TIMES = re.compile(r"\b(?P<times>\d{1,2}) (?:more )?times\b|\btwice\b")
+_ONE = re.compile(r"\b(?:the|an?|one|your|this|that|his|her|their|its|another|equipped)\b")
 _BAG = {"quest items": "quest_items", "quest items tab": "quest_items", "consumables": "consumables", "equipment": "equipment",
         "inventory": "inventory", "resources": "resources"}
 # Ordered alternation: at one place in the unit, the first pattern that matches wins.
@@ -205,7 +206,7 @@ _PURPOSE = re.compile(r"\b(?:to|you|which|that|will|it|this) (?:will |also |then
 
 # The source writes a few places otherwise than the game.
 _ALIASES = {"breeders' village": "breeder village", "dune of bones": "dunes of bones", "bone dune": "dunes of bones", "grobe island": "grobe",
-            "island of otomai": "otomai island", "city of astrub": "astrub city"}
+            "island of otomai": "otomai island", "island of moon": "moon island", "city of astrub": "astrub city"}
 # Two spellings of one thing.
 _SAME = tuple((re.compile(pattern), same) for pattern, same in (
     (r"\bthe (?=the\b)", ""), (r"[\"“”]tactical[\"“”]", "tactical"), (r"\bpurchas(e|ing)\b", "buy"), (r"(?<=\d),(?=\d{3}\b)", ""),
@@ -319,6 +320,9 @@ def _talk(match: re.Match[str], names: GameNames) -> tuple[dict[str, Any], int, 
     stop = cut.start() if cut else len(raw)
     if re.match(r"(?:him|her|them|it)\b", raw):
         return {"do": "talk", "same": True}, start + stop, ""
+    alike = closest(normalize(raw[:stop]), names.npcs) if stop >= 6 else ""
+    if alike:
+        return {"do": "talk", "npcs": list(names.npcs[alike])}, start + stop, ""
     return {"do": "talk", "npcs": []}, start + stop, ""
 
 
@@ -444,7 +448,8 @@ def _fact(code: str, match: re.Match[str], names: GameNames
         return *_with_stop(_thing_fact(code, groups["what"].strip(), names), match.start(), stop),
     if groups.get("ref"):
         numbers = {key: int(groups[key] or 0) for key in ("least", "count", "times") if groups.get(key)}
-        return {"do": "ref" if code == "path_ref_times" else code, "ref": int(groups["ref"]), **numbers}, end, ""
+        loose = {} if _ONE.search(match.group()) else {"loose": True}
+        return {"do": "ref" if code == "path_ref_times" else code, "ref": int(groups["ref"]), **numbers, **loose}, end, ""
     return _fixed(code, groups), end, ""
 
 
@@ -484,7 +489,31 @@ def _answers(text: str, npcs: list[int], names: GameNames) -> list[tuple[int, in
                 if at >= 0 and answer.startswith(flat[at:end]) and not any(a < end and at < b for a, b, _ in taken):
                     taken.append((at, end, text_id))
                     break
-    return sorted(taken)
+    return sorted([*taken, *_alike_answers(flat, npcs, names, taken)])
+
+
+# Where an answer starts, and where the source stops quoting it.
+_TOLD_NEXT = re.compile(r"(?:\b(?:to|and|then|or|finally|choose|say|answer)\s+|^\W*|\.\.\.\s*|[,:]\s*)(?=[a-z\"])")
+_TOLD_END = re.compile(r"\s?\.\.\.|[.!?]*\s*$|[.!?]\s|,?\s(?:then|and|to (?:start|finish|complete|end|launch|obtain|get|take))\s|\s?[\x02\x04:]")
+
+
+def _alike_answers(flat: str, npcs: list[int], names: GameNames, taken: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
+    """Answers cut very short ("Ask how...") or misspelt: kept only when one answer of these NPCs fits."""
+    known = {answer: text_id for npc in npcs for answer, text_id in reversed(names.replies.get(npc, ()))}
+    found: list[tuple[int, int, int]] = []
+    for begin in _TOLD_NEXT.finditer(flat) if npcs else ():
+        start = begin.end()
+        for end in _TOLD_END.finditer(flat, start + 5):
+            said = normalize(flat[start:end.start()])
+            if len(said) < 5 or any(a < end.start() and start < b for a, b, _ in (*taken, *found)):
+                break
+            fits = [answer for answer in known if answer.startswith(said)] if "..." in end.group() else []
+            best = fits[0] if len(fits) == 1 else closest(said, known) if len(said) >= 10 and not fits else ""
+            told = known[best] if best else names.only_answer(said) if "..." in end.group() and len(said.split()) >= 4 else 0
+            if told:
+                found.append((start, end.end() if "..." in end.group() else end.start(), told))
+                break
+    return found
 
 
 def read_units(segment: Segment, names: GameNames, speaker: list[int] | None = None,
@@ -505,10 +534,48 @@ def read_units(segment: Segment, names: GameNames, speaker: list[int] | None = N
         if found:
             kept.append((match.start(1), match.start(1) + used))
     kept += [(start, stop) for start, stop, _ in _answers(text.lower(), everyone, names)]
-    return [_read(unit, names, speakers) for unit in units.split(text, kept, advice)]
+    return [_by_hand(unit, _read(unit, names, speakers)) for unit in units.split(text, kept, advice)]
+
+
+def _by_hand(unit: units.Unit, read: dict[str, Any]) -> dict[str, Any]:
+    """A sentence Atlas wrote by hand keeps its facts, to check that the line names them all."""
+    number = hand.key(unit.text)
+    written = hand.table().get(number)
+    if not written:
+        return read
+    out = {name: value for name, value in read.items() if name not in ("advice", "more", "miss", "when")}
+    return {**out, "hand": number, **({"advice": True, "more": 1} if written.startswith("~") else {})}
+
+
+_STOCK = re.compile(r"(?<![\w,.%\[-])(?=\d{1,6} ?x? [A-Z])|(?<=[a-z)'])(?=\d{1,6} ?x? [A-Z])")
+_STOCK_LINE = re.compile(r"(?P<count>\d{1,6}) ?x? (?P<name>[A-Z][^():%]*?)\s*(?P<notes>(?:\([^()]*\)\s*)*)[.,]?")
+_ALL_GUIDE = re.compile(r"\((\d+) (?:for the (?:entire|whole) guide|(?:in )?total)")
+
+
+def _stock(text: str, names: GameNames) -> list[dict[str, Any]]:
+    """"5 Amber6 Treechnid Amber (12 total)": a list of names without tags, or nothing if one is unknown."""
+    if "\x02" in text or not re.match(r"\d{1,6} ?x? [A-Z]", text):
+        return []
+    facts: list[dict[str, Any]] = []
+    for part in filter(None, (piece.strip() for piece in _STOCK.split(text))):
+        match = _STOCK_LINE.fullmatch(part)
+        known = names.thing(match.group("name")) if match else {}
+        if match is None or not known:
+            return []
+        facts.append({"do": "ref", **known, "quantity": int(match.group("count")), "untagged": True})
+        total, notes = _ALL_GUIDE.search(match.group("notes")), match.group("notes")
+        if total:
+            facts.append({"do": "total", "count": int(total.group(1))})
+        if re.search(r"\blater\b", notes):
+            facts.append({"do": "later"})
+        facts += [{"do": "at", "to": [int(x), int(y)]} for x, y in re.findall(r"\[(-?\d+),\s*(-?\d+)\]", part)]
+    return facts
 
 
 def _read(unit: units.Unit, names: GameNames, speakers: list[int]) -> dict[str, Any]:
+    stock = _stock(unit.text, names)
+    if stock:
+        return {**({"advice": True} if unit.advice else {}), "path": stock}
     text = _readable(unit.text)
     out: dict[str, Any] = {"advice": True} if unit.advice else {}
     when, phrase, text = phrases.read(text)
@@ -528,6 +595,8 @@ def _read(unit: units.Unit, names: GameNames, speakers: list[int]) -> dict[str, 
             facts, rest = [bare], []
     if facts and facts[0]["do"] == "say" and any(fact["do"] == "at" for fact in facts):
         facts[0] = {"do": "named", "name": facts[0]["text"]}  # "Some One at [1,2]": a person, not an answer
+    if any(fact["do"] == "say" for fact in facts):
+        facts = [fact for fact in facts if fact["do"] != "choose"]  # the answer itself follows "choose to"
     if phrase:
         facts, rest = [phrase], []
     if facts:

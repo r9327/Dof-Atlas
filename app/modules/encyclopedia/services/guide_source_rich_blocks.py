@@ -21,10 +21,11 @@ _MAX_BLOCKS = 128
 _MAX_TEXT_CHARS = 16000
 _MAX_IMAGE_BYTES = 2 * 1024 * 1024
 _MAX_CHECK_ITEMS = 128
+PLACE_ROLE = "place"  # a position of another world, or of an unsure one: read, never copied
 REVIEW_ROLE = "review"  # the "*" of a line to review; "why" says what is missing
 _ROLES = frozenset((
     *ENTITY_LINK_CATEGORIES, *GUIDE_SOURCE_HIGHLIGHT_CATEGORIES,
-    "plain", "warning", REVIEW_ROLE,
+    "plain", "warning", PLACE_ROLE, REVIEW_ROLE,
 ))
 SOURCE_ENTITY_ID_ROLES = frozenset({
     "item", "equipment", "quest", "achievement", "npc", "monster", "boss", "dungeon",

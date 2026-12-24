@@ -43,7 +43,7 @@ def _json(path: Path) -> dict[str, Any]:
 def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, Any]]:
     facts = load()
     listed = {int(row["ganymede_guide_id"]): row for row in _json(GUIDES / "ganymede_main_index.json")["guides"]}
-    report: dict[str, Any] = {"guides": 0, "steps": 0, "to_review": 0, "checked_against_source": 0, "blocking": {}}
+    report: dict[str, Any] = {"guides": 0, "steps": 0, "photos": 0, "advice": 0, "infos": 0, "checked_against_source": 0, "blocking": {}}
     if write:
         output.mkdir(parents=True, exist_ok=True)
     for number in selected or sorted(catalog.GUIDES):
@@ -54,7 +54,8 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
             report["blocking"][guide["id"]] = problems
         report["guides"] += 1
         report["steps"] += guide["counts"]["steps"]
-        report["to_review"] += guide["counts"]["to_review"]
+        for kind in ("photos", "advice", "infos"):
+            report[kind] += guide["counts"][kind]
         if write:
             (output / f"{guide['id']}.json").write_text(dump(guide), encoding="utf-8")
     if write:

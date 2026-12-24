@@ -14,6 +14,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from tools.guide_atlas import worlds
+
 if TYPE_CHECKING:
     from tools.guide_atlas.facts import Facts
 
@@ -110,14 +112,15 @@ def _way(slots: list[_Slot], start: int) -> list[_Slot]:
 def simplify(steps: list[dict[str, Any]], facts: Facts) -> list[dict[str, Any]]:
     """The same steps, each certain outdoor way replaced by its arrival."""
     steps = copy.deepcopy(steps)
+    known = worlds.of_steps(steps, facts)
     inside, last = "", None
     for index, step in enumerate(steps):
         place = step.get("position")
-        if not place or place["world"] != WORLD:
+        if not place or known[index] != WORLD:
             inside, last = "deep", None
             continue
         follow = steps[index + 1].get("position") if index + 1 < len(steps) else None
-        after = (follow["x"], follow["y"]) if follow and follow["world"] == WORLD else None
+        after = (follow["x"], follow["y"]) if follow and known[index + 1] == WORLD else None
         if last not in (None, (place["x"], place["y"])):
             inside = ""  # one travelled since
         reader = _Step(step, facts, inside, after)
@@ -212,7 +215,7 @@ class _Step:
     @staticmethod
     def _clear(heading: _Slot, way: list[_Slot]) -> bool:
         """Nothing important stays unread in the lines that would go."""
-        return not any(slot.unit.get("miss") or slot.unit.get("when") and slot.fact["do"] in WAY for slot in (heading, *way))
+        return not any(slot.unit.get("miss") or slot.unit.get("hand") or slot.unit.get("when") and slot.fact["do"] in WAY for slot in (heading, *way))
 
     def _replace(self, heading: _Slot | None, way: list[_Slot], goal: Place) -> None:
         moves = [slot for slot in way if slot.fact["do"] != "exit"]
@@ -249,18 +252,18 @@ class _Step:
     @staticmethod
     def _exit_first(heading: _Slot, way: list[_Slot]) -> None:
         """"Go to [x,y]: exit": one leaves the house before travelling."""
-        if not way or way[-1].unit is heading.unit or len(heading.unit["path"]) > 1 or heading.unit.get("miss"):
+        if not way or way[-1].unit is heading.unit or len(heading.unit["path"]) > 1 or heading.unit.get("miss") or heading.unit.get("hand") or way[-1].unit.get("hand"):
             return
         way[-1].unit["path"].append(heading.fact)
         heading.unit["gone"] = True
 
 
-def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts) -> list[str]:
+def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str | None = WORLD) -> list[str]:
     """What the simplified step no longer says, or says wrongly, besides an outdoor way."""
     before, after = [slot.fact for slot in _slots(step)], [slot.fact for slot in _slots(simple)]
     if before == after:
         return []
-    if (step.get("position") or {}).get("world") != WORLD:
+    if world != WORLD:
         return ["déplacement retiré hors du Monde des Douze"]
     problems = []
     gestures = [[fact for fact in rows if fact["do"] not in {*WAY, *_EDGE, "at"}] for rows in (before, after)]

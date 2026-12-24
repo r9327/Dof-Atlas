@@ -5,13 +5,15 @@ import copy
 import json
 import re
 import unittest
+from unittest.mock import patch
 
+from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import catalog, travel
+from tools.guide_atlas import catalog, travel, worlds
 from tools.guide_atlas.build import build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load
-from tools.guide_atlas.fidelity import gaps, misread
+from tools.guide_atlas.fidelity import expected, gaps, misread
 from tools.guide_atlas.header import preparation
 from tools.guide_atlas.lines import Writer
 
@@ -206,17 +208,88 @@ class GuideAtlasTests(unittest.TestCase):
         for row in _json(cli.OUTPUT / "index.json")["guides"]:
             marks = [set(line["r"]) for step in _json(cli.OUTPUT / f"{row['id']}.json")["steps"]
                      for line in step["lines"] if "r" in line]
-            told = [mark for mark in marks if "conseil" not in mark]
-            self.assertEqual(row["counts"]["to_review"], len(told))
-            self.assertEqual(row["counts"]["photos"], sum("capture" in mark for mark in told))
-            self.assertEqual(row["counts"]["infos"], sum(bool(mark - {"capture"}) for mark in told))
-            self.assertEqual(row["counts"]["advice"], len(marks) - len(told))
+            owned = [mark & {"capture", "conseil"} for mark in marks]  # what comes from the original guide
+            self.assertEqual(row["counts"]["to_review"], sum(map(bool, owned)))
+            self.assertEqual(row["counts"]["advice"], sum("conseil" in mark for mark in owned))
+            self.assertEqual(row["counts"]["photos"], row["counts"]["to_review"] - row["counts"]["advice"])
+            self.assertEqual(row["counts"]["infos"], sum(bool(mark - {"capture", "conseil"}) for mark in marks))
+            self.assertEqual(row["counts"]["infos"], 0, row["id"])  # every information was found, or says why it is not
 
     def test_what_is_unknown_is_marked_not_guessed(self) -> None:
         source = {"n": 1, "type": "npc_talk", "checklist": False, "refs": [], "units": [{"path": [{"do": "talk", "npcs": []}], "more": 0}]}
         line = Writer(self.facts, 2212).write(source, {"n": 1, "refs": []})[0]
         self.assertEqual("".join(run[0] for run in line.runs), "Parler au PNJ à repérer")
         self.assertIn("pnj", line.review)
+
+    def test_a_hand_written_sentence_that_forgets_a_name_blocks(self) -> None:
+        unit = {"path": [{"do": "talk", "npcs": [5]}, _at(4, 5)], "hand": "k"}
+        for template, forgotten in (("Aller en {@}", False), ("Continuer", True)):
+            with self.subTest(template=template), patch.object(hand, "table", return_value={"k": template}):
+                told = [token for token in expected([unit], self.facts, 2212) if token[0] == "phrase écrite à la main"]
+                self.assertEqual(bool(told), forgotten, told)
+
+    def test_every_hand_written_sentence_is_used_and_has_no_position_outside_a_link(self) -> None:
+        used = {unit["hand"] for path in (GUIDES / "ganymede_extracted").glob("[0-9]*.json") for step in _json(path)["steps"]
+                for action in step["actions"] for unit in action["units"] if "hand" in unit}
+        self.assertLessEqual(used, set(hand.table()))
+        for text in hand.table().values():
+            self.assertNotRegex(text, r"\[-?\d+, ?-?\d+\]|https?:")
+
+    # -- worlds ------------------------------------------------------------------
+    @staticmethod
+    def _source(*steps: tuple[tuple[int, int, str] | None, list[dict]]) -> list[dict]:
+        return [{"step": number, "stable_id": f"s{number}",
+                 "position": {"x": at[0], "y": at[1], "world": at[2]} if at else None,
+                 "actions": [{"n": 1, "units": [{"path": path}]}]} for number, (at, path) in enumerate(steps, 1)]
+
+    def _placed(self, source: list[dict], *lines: list[list]) -> list[dict]:
+        steps = [{"n": row["step"], "at": [row["position"]["x"], row["position"]["y"]] if row["position"] else None,
+                  "lines": [{"t": line}], "tips": []} for row, line in zip(source, lines, strict=True)]
+        worlds.place(steps, source, self.facts)
+        self.assertEqual(worlds.misplaced(steps, source, self.facts), [])
+        return steps
+
+    def test_the_same_position_keeps_the_world_the_source_says(self) -> None:
+        self.assertLessEqual({"Srambad", "Douze"}, worlds.among((2, 2), self.facts))
+        source = self._source(((2, 2, "Srambad"), []), ((2, 2, "Douze"), []))
+        inside, outside = self._placed(source, *([["Rester en "], ["[2,2]", "position"]] for _ in source))
+        self.assertEqual(inside["world"], "Srambad")
+        self.assertEqual(inside["lines"][0]["t"][1], ["[2,2] · Srambad", "place", "Srambad"])
+        self.assertNotIn("world", outside)
+        self.assertEqual(outside["lines"][0]["t"][1], ["[2,2]", "position"])
+
+    def test_entering_and_leaving_a_dimension(self) -> None:
+        def go(x: int, y: int) -> list[list]:
+            return [["Aller en "], [f"[{x},{y}]", "position"]]
+
+        source = self._source(((-1, 8, "Douze"), [{"do": "ride", "by": "portail"}]), ((2, 2, "Srambad"), []), ((2, 1, "Douze"), []))
+        entering, leaving, back = self._placed(
+            source, [["Prendre le portail, puis aller en "], ["[2,2]", "position"]], go(2, 1), go(2, 1))
+        self.assertEqual(entering["lines"][0]["t"][1], ["[2,2] · Srambad", "place", "Srambad"])
+        self.assertEqual(leaving["world"], "Srambad")
+        self.assertEqual(leaving["lines"][0]["t"][1], ["[2,1]", "position"])  # the next step is back in the normal world
+        self.assertNotIn("world", back)
+
+    def test_an_unsure_world_is_never_offered(self) -> None:
+        source = self._source(((2, 2, "Srambad"), [{"do": "ride", "by": "portail"}]), (None, []))
+        step = self._placed(source, [["Prendre le portail, puis aller en "], ["[2,1]", "position"]], [["Fin"]])[0]
+        self.assertEqual(step["lines"][0]["t"][1], ["[2,1]", "place", ""])
+
+    def test_a_copy_to_the_wrong_world_blocks(self) -> None:
+        source = self._source(((2, 2, "Srambad"), []), ((3, 2, "Srambad"), []))
+        line = [["Aller en "], ["[3,2]", "position"]]
+        steps = [{"n": 1, "at": [2, 2], "world": "Srambad", "lines": [{"t": line}], "tips": []},
+                 {"n": 2, "at": [3, 2], "lines": [], "tips": []}]
+        told = worlds.misplaced(steps, source, self.facts)
+        self.assertEqual(len(told), 2, told)  # the line of step 1, and the header of step 2
+
+    def test_no_copy_of_the_95_guides_leads_to_another_world(self) -> None:
+        away = 0
+        for path in cli.OUTPUT.glob("[0-9]*.json"):
+            guide, source = _json(path), _json(GUIDES / f"ganymede_extracted/{path.stem}.json")["steps"]
+            self.assertEqual(worlds.misplaced(guide["steps"], source, self.facts), [], path.name)
+            away += sum("world" in step for step in guide["steps"])
+        self.assertGreater(away, 1500)
 
 
 if __name__ == "__main__":
