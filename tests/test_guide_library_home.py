@@ -383,6 +383,28 @@ class GuideLibraryHomeTests(unittest.TestCase):
                 view.deleteLater()
                 self.app.processEvents()
 
+    def test_a_destroyed_card_takes_its_hidden_button_and_open_handler_with_it(self):
+        # An unowned button outlived every catalogue and kept the previous
+        # page, its guides and its listings alive after each visit to Home.
+        import weakref
+        from shiboken6 import isValid
+        from app.modules.encyclopedia.views.guide_featured_home import FeaturedGuideCard
+        from tests.helpers import drain_qt_deferred_deletes
+
+        class Owner:
+            def open(self, _guide_id):
+                pass
+
+        owner = Owner()
+        released = weakref.ref(owner)
+        card = FeaturedGuideCard("guide_complet", "Guide Succès Opti", owner.open)
+        button = card.open_button
+        card.deleteLater()
+        drain_qt_deferred_deletes()
+        self.assertFalse(isValid(button))
+        del owner, card, button
+        self.assertIsNone(released())
+
     def test_global_encyclopedia_search_is_absent(self):
         # The common header has no QLineEdit; Quêtes/Sommaire search is separate.
         import inspect

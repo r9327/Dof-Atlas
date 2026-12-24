@@ -5,13 +5,28 @@ import unicodedata
 from typing import Any
 
 
+class _CombiningMarks(dict[int, int | None]):
+    """``str.translate`` table that drops combining marks, filled on demand.
+
+    It holds one entry per distinct character ever met, never one per text.
+    """
+
+    def __missing__(self, code: int) -> int | None:
+        kept = None if unicodedata.combining(chr(code)) else code
+        self[code] = kept
+        return kept
+
+
+_COMBINING_MARKS = _CombiningMarks()
+
+
 def normalize_key(value: Any) -> str:
     return re.sub(r"[^a-zA-Z0-9]+", "_", strip_accents(value).casefold()).strip("_")
 
 
 def strip_accents(value: Any) -> str:
     text = unicodedata.normalize("NFKD", str(value or ""))
-    return "".join(ch for ch in text if not unicodedata.combining(ch))
+    return text if text.isascii() else text.translate(_COMBINING_MARKS)
 
 
 def normalize_words(value: Any) -> str:
