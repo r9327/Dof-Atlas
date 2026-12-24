@@ -49,8 +49,8 @@ class AtlasGuideLibrary:
         level = row["level"]
         return Guide(
             id=f"{PREFIX}{row['id']}", title=f"{row['title']} · pas à pas", category=row["category"],
-            category_label=row["category_label"], description="", recommended_level_min=level,
-            total_steps=len(steps), source_step_ids=steps,
+            category_label=row["category_label"], description="",
+            recommended_level_min=level, recommended_level_max=level, total_steps=len(steps), source_step_ids=steps,
         )
 
     def catalog(self) -> tuple[Guide, ...]:

@@ -273,7 +273,7 @@ class GuideListModel(QAbstractListModel):
 
     @staticmethod
     def _progress_word(guide: Guide, total: int) -> str:
-        return guide_progress_noun(guide, total, empty_counts_as_quests=True)
+        return guide_progress_noun(guide, total, empty_counts_as_quests=not guide.source_step_ids)
 
 
 class GuideCardDelegate(QStyledItemDelegate):

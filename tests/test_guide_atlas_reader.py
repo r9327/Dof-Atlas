@@ -14,6 +14,7 @@ from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
 from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, AtlasGuideLibrary
 from app.modules.encyclopedia.services.guide_atlas_route import ACTION, step_views, to_review
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import capture_bytes
+from app.modules.encyclopedia.widgets.guide_card import GuideListModel
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
 
 SOURCE = ATLAS_GUIDES_DIR.parent / "ganymede_extracted"
@@ -81,7 +82,10 @@ class AtlasGuideReaderTests(unittest.TestCase):
         entries = {guide.id: guide for guide in library.catalog()}
         self.assertEqual(len(entries), 95)
         count = library.rows()["2212"]["counts"]["to_review"]
-        self.assertIn(f"{count} à modifier", entries["source_guide:2212"].description)
+        domakuro = entries["source_guide:2212"]
+        self.assertIn(f"{count} à modifier", domakuro.description)
+        self.assertEqual(GuideListModel._level_text(domakuro), "niveau 140")
+        self.assertEqual(GuideListModel._progress_word(domakuro, 120), "étapes")
 
     def test_prerequisites_are_ticked_per_character_in_the_shared_progress(self) -> None:
         reader = self.start()
