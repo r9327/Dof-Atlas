@@ -23,33 +23,34 @@ BASE = ROOT / "data" / "routes" / "guide_ultime_manual"
 MANIFEST = BASE / "manifest_v1.json"
 
 EXPECTED_CHAPTERS: tuple[tuple[str, str, int], ...] = (
-    ("incarnam", "incarnam_v2.json", 9),
-    ("astrub", "astrub_v5.json", 16),
-    ("pandala_access", "pandala_access_v1.json", 2),
-    ("amakna_40_60", "amakna_40_60_v5.json", 10),
-    ("level_51_70", "level_51_70_v4.json", 7),
-    ("level_70_100", "level_70_100_v10.json", 17),
-    ("level_100_120", "level_100_120_v9.json", 17),
-    ("level_120_150", "level_120_150_v21.json", 37),
-    ("level_150_170", "level_150_170_v21.json", 24),
-    ("level_171_180", "level_171_180_v13.json", 30),
-    ("level_181_190", "level_181_190_v15.json", 24),
-    ("level_191_200", "level_191_200_v22.json", 62),
-    ("level_200_plus", "level_200_plus_v11.json", 12),
+    ("incarnam", "incarnam.json", 9),
+    ("astrub", "astrub.json", 16),
+    ("pandala_access", "pandala_access.json", 2),
+    ("amakna_40_60", "amakna_40_60.json", 10),
+    ("level_51_70", "level_51_70.json", 7),
+    ("level_70_100", "level_70_100.json", 17),
+    ("level_100_120", "level_100_120.json", 17),
+    ("level_120_150", "level_120_150.json", 37),
+    ("level_150_170", "level_150_170.json", 24),
+    ("level_171_180", "level_171_180.json", 30),
+    ("level_181_190", "level_181_190.json", 24),
+    ("level_191_200", "level_191_200.json", 62),
+    ("level_200_plus", "level_200_plus.json", 12),
 )
 EXPECTED_STAGE_COUNT = 267
-EXPECTED_BONTA_FILE = "bonta_1_100_v17.json"
-EXPECTED_TEMPORAL_FILE = "temporal_registry_v15.json"
-EXPECTED_OCRE_CAPTURE_FILE = "ocre_capture_registry_v1.json"
-EXPECTED_OCRE_FINAL_FILE = "ocre_final_route_v2.json"
-EXPECTED_OCRE_COMPLETION_FILE = "ocre_completion_route_v2.json"
-EXPECTED_SUCCESS_CONTRACTS_FILE = "success_contracts_v2.json"
+EXPECTED_BONTA_FILE = "bonta_1_100.json"
+EXPECTED_TEMPORAL_FILE = "temporal_registry.json"
+EXPECTED_OCRE_CAPTURE_FILE = "ocre_capture_registry.json"
+EXPECTED_OCRE_FINAL_FILE = "ocre_final_route.json"
+# The Ocre completion route is held, resolved, by the flat Ocre final route.
+EXPECTED_OCRE_COMPLETION_FILE = EXPECTED_OCRE_FINAL_FILE
+EXPECTED_SUCCESS_CONTRACTS_FILE = "success_contracts.json"
 EXPECTED_ORDER_FILES = {
-    20: "bonta_order_rank20_v1.json",
-    40: "bonta_order_rank40_v1.json",
-    60: "bonta_order_rank60_v1.json",
-    80: "bonta_order_rank80_v1.json",
-    100: "bonta_order_rank100_v1.json",
+    20: "bonta_order_rank20.json",
+    40: "bonta_order_rank40.json",
+    60: "bonta_order_rank60.json",
+    80: "bonta_order_rank80.json",
+    100: "bonta_order_rank100.json",
 }
 
 
@@ -218,7 +219,7 @@ def _validate_bonta(hard: list[dict[str, Any]], canonical: dict[str, Any]) -> No
 def _validate_orders(hard: list[dict[str, Any]], canonical: dict[str, Any]) -> None:
     rows = [row for row in canonical.get("conditional_routes", []) or [] if isinstance(row, dict)]
     class_row = next((row for row in rows if row.get("id") == "astrub_class_branches"), None)
-    if class_row is None or class_row.get("file") != "astrub_class_branches_v1.json":
+    if class_row is None or class_row.get("file") != "astrub_class_branches.json":
         _error(hard, "class_branch_manifest_invalid", row=class_row)
     elif class_row.get("selector") != "actual_character_class" or class_row.get("manual_selection_forbidden") is not True or int(class_row.get("option_count") or 0) != 19:
         _error(hard, "class_branch_selector_contract_invalid", row=class_row)
@@ -306,9 +307,6 @@ def _validate_ocre(hard: list[dict[str, Any]], canonical: dict[str, Any]) -> Non
     if canonical.get("success_contracts") != EXPECTED_SUCCESS_CONTRACTS_FILE:
         _error(hard, "success_contracts_manifest_stale", expected=EXPECTED_SUCCESS_CONTRACTS_FILE, actual=canonical.get("success_contracts"))
 
-    alias = _load(BASE / EXPECTED_OCRE_FINAL_FILE)
-    if alias.get("base_file") != EXPECTED_OCRE_COMPLETION_FILE:
-        _error(hard, "ocre_final_base_invalid", expected=EXPECTED_OCRE_COMPLETION_FILE, actual=alias.get("base_file"))
     completion = _load(BASE / EXPECTED_OCRE_COMPLETION_FILE)
     expected_deps = {EXPECTED_OCRE_CAPTURE_FILE, EXPECTED_TEMPORAL_FILE}
     actual_deps = {str(value) for value in completion.get("depends_on", []) or []}

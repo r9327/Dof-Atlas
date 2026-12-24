@@ -1,0 +1,184 @@
+{
+  "schema_version": 5,
+  "lock_id": "guide_ultime_manual_resolved_flat",
+  "manifest": "manifest_v1.json",
+  "locked_stage_count": 267,
+  "policy": [
+    "Chaque fichier est la version résolue de son contenu (resolved: true); aucune version empilée.",
+    "Toute modification d'un fichier verrouillé change son empreinte: réécrire le verrou avec --write et relire le diff.",
+    "L'historique des versions empilées est dans git, avant l'aplatissement du lot 3b des Guides 2026."
+  ],
+  "chapters": [
+    {
+      "order": 0,
+      "id": "incarnam",
+      "file": "incarnam.json",
+      "stage_count": 9,
+      "sha256": "6ace7badb1cfd0e4d40ce71f84bc64daae3fb1582d5d10a6296e7661380e991b"
+    },
+    {
+      "order": 1,
+      "id": "astrub",
+      "file": "astrub.json",
+      "stage_count": 16,
+      "sha256": "4f0036a8b431b73328f68e09d977578d077cb2c380a0c8b3ed5e09f59062beaf"
+    },
+    {
+      "order": 2,
+      "id": "pandala_access",
+      "file": "pandala_access.json",
+      "stage_count": 2,
+      "sha256": "c5801b8eeec339e7207d713c8b84f6109e2cc6e2a25396d78cc68cd0d48899a1"
+    },
+    {
+      "order": 3,
+      "id": "amakna_40_60",
+      "file": "amakna_40_60.json",
+      "stage_count": 10,
+      "sha256": "768ae82f440b4096dd4e0bfc99536f7665d456b4c8f2dedf35a6efed30803dbe"
+    },
+    {
+      "order": 4,
+      "id": "level_51_70",
+      "file": "level_51_70.json",
+      "stage_count": 7,
+      "sha256": "7eff97f98ce7f6ce08e588fb0afb5ef51de7ecb770c5ddc6e7bf0566eee3b00f"
+    },
+    {
+      "order": 5,
+      "id": "level_70_100",
+      "file": "level_70_100.json",
+      "stage_count": 17,
+      "sha256": "f6ce74dfe2c99c7985ff2d8d102558736fc3541c669313dff5f5b710d36514d7"
+    },
+    {
+      "order": 6,
+      "id": "level_100_120",
+      "file": "level_100_120.json",
+      "stage_count": 17,
+      "sha256": "ec7c4c3e9538db66e9e97c973028202b73c2579cc9127a71aaada8efe242a31d"
+    },
+    {
+      "order": 7,
+      "id": "level_120_150",
+      "file": "level_120_150.json",
+      "stage_count": 37,
+      "sha256": "e5c85029866acfb702aa68c3f6e87732786f054411c4bda1648ed66ac6ec2a8e"
+    },
+    {
+      "order": 8,
+      "id": "level_150_170",
+      "file": "level_150_170.json",
+      "stage_count": 24,
+      "sha256": "6df301d474e9a93762457e28aee67c302903dbd43f298ae9338f8c3bc7cb54c5"
+    },
+    {
+      "order": 9,
+      "id": "level_171_180",
+      "file": "level_171_180.json",
+      "stage_count": 30,
+      "sha256": "448a44fe9453135fc4b42fb98fbf5cfc6364dad3d8644c63303c687c0e771a22"
+    },
+    {
+      "order": 10,
+      "id": "level_181_190",
+      "file": "level_181_190.json",
+      "stage_count": 24,
+      "sha256": "59bffa0277f9ef4feb32cccff171a1a3d9793adf937405da75a31759c981362f"
+    },
+    {
+      "order": 11,
+      "id": "level_191_200",
+      "file": "level_191_200.json",
+      "stage_count": 62,
+      "sha256": "641accd98175b22efc31cee4071a0ef0fb6b529b2bf4918efcf53a7cd815ef97"
+    },
+    {
+      "order": 12,
+      "id": "level_200_plus",
+      "file": "level_200_plus.json",
+      "stage_count": 12,
+      "sha256": "5fc1987059f02384d968b2cb68c0242e621b713f9dbd089b2cb11bab133546d9"
+    }
+  ],
+  "supporting_routes": [
+    {
+      "id": "astrub_class_branches",
+      "manifest_section": "conditional_routes",
+      "file": "astrub_class_branches.json",
+      "sha256": "dcab9e3cc1ebb3ee6c0929cc6d4e81f766b7fc728ac47d4828087792eee7f855"
+    },
+    {
+      "id": "bonta_order_rank20",
+      "manifest_section": "conditional_routes",
+      "file": "bonta_order_rank20.json",
+      "sha256": "b73d7abc21066b43d6856ef4d9023f78655442c2b222d6a0ad6b25e79c5db346"
+    },
+    {
+      "id": "bonta_order_rank40",
+      "manifest_section": "conditional_routes",
+      "file": "bonta_order_rank40.json",
+      "sha256": "cd50b8128b13f1a34fab50e320c09a8db8a634bb2144b2780745e95b62e6b111"
+    },
+    {
+      "id": "bonta_order_rank60",
+      "manifest_section": "conditional_routes",
+      "file": "bonta_order_rank60.json",
+      "sha256": "aa07873b28d530361f08c03449e56be62c4b50694e771e2648e374d4a6eb4643"
+    },
+    {
+      "id": "bonta_order_rank80",
+      "manifest_section": "conditional_routes",
+      "file": "bonta_order_rank80.json",
+      "sha256": "3822c2439cff22a7ad756b119c5889aa71b4e8ea27c292a4915dab0305ae544a"
+    },
+    {
+      "id": "bonta_order_rank100",
+      "manifest_section": "conditional_routes",
+      "file": "bonta_order_rank100.json",
+      "sha256": "3fc213e4e98269d259502918c2f3ed719feff8baa9e34d505b3c8f28d844fe34"
+    },
+    {
+      "id": "bonta_1_100",
+      "manifest_section": "transversal_routes",
+      "file": "bonta_1_100.json",
+      "sha256": "667c8f5d1b33c4c6287f95f8a668cf663bc5eaf91e811d826e91643ccbd4afa0"
+    },
+    {
+      "id": "temporal_registry",
+      "manifest_section": "temporal_registry",
+      "file": "temporal_registry.json",
+      "sha256": "dfd5d8e00781714297424f3f322629d0b17fd48636f37136b16aa7bac5d8df52"
+    },
+    {
+      "id": "ocre_capture_registry",
+      "manifest_section": "ocre_capture_registry",
+      "file": "ocre_capture_registry.json",
+      "sha256": "b5ea1f67ffd125bc77164589dad56f3ce3cba4e660849f3d2f2fdf5d9d532a49"
+    },
+    {
+      "id": "ocre_final_route",
+      "manifest_section": "ocre_final_route",
+      "file": "ocre_final_route.json",
+      "sha256": "bd8fc489e97e3147c3e67f5b42cd8c897818433f90cafaaa31f6fb55b45a6be6"
+    },
+    {
+      "id": "success_contracts",
+      "manifest_section": "success_contracts",
+      "file": "success_contracts.json",
+      "sha256": "f89106cbd8d93a1cb2434c46a5dbaed92c0b6129375cd657b02e9dfa8565e890"
+    },
+    {
+      "id": "dofus_argente_coverage",
+      "manifest_section": "storage.tool_data",
+      "file": "dofus_argente_coverage.json",
+      "sha256": "e9452ce1275649ba64a75a9fcb2736d393869eccd79563d06798908d2fa9ecdb"
+    },
+    {
+      "id": "success_contracts_pandala",
+      "manifest_section": "storage.tool_data",
+      "file": "success_contracts_pandala.json",
+      "sha256": "62909a024a50d7fe7a8eafdbff6653101dd2d436f35e94954bc13593759c9f4c"
+    }
+  ]
+}

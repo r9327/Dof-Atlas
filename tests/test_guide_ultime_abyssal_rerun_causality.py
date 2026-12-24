@@ -12,8 +12,8 @@ BASE = Path(__file__).resolve().parents[1] / "data" / "routes" / "guide_ultime_m
 class GuideUltimeAbyssalRerunCausalityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        low = load_manual_chapter(BASE / "level_181_190_v15.json")
-        high = load_manual_chapter(BASE / "level_191_200_v22.json")
+        low = load_manual_chapter(BASE / "level_181_190.json")
+        high = load_manual_chapter(BASE / "level_191_200.json")
         cls.low = {str(row.get("id") or ""): row for row in low.get("stages", []) if isinstance(row, dict)}
         cls.high = {str(row.get("id") or ""): row for row in high.get("stages", []) if isinstance(row, dict)}
 

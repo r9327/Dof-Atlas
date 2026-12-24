@@ -25,8 +25,8 @@ def _texts(stage: dict, field: str) -> str:
 
 class GuideUltimeNimotopiaIvoireCausalityTests(unittest.TestCase):
     def test_nimotopia_success_is_closed_before_level200_ivoire_gate(self) -> None:
-        level190 = load_manual_chapter(MANUAL / "level_181_190_v15.json")
-        level200 = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        level190 = load_manual_chapter(MANUAL / "level_181_190.json")
+        level200 = load_manual_chapter(MANUAL / "level_191_200.json")
 
         nimotopia = _stage(level190, "L190-09")
         bonheur = _stage(level200, "L200-11")
@@ -57,7 +57,7 @@ class GuideUltimeNimotopiaIvoireCausalityTests(unittest.TestCase):
         )
 
     def test_nimotopia_order_and_single_razof_are_explicit(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_181_190_v15.json")
+        payload = load_manual_chapter(MANUAL / "level_181_190.json")
         stage = _stage(payload, "L190-09")
         route = _texts(stage, "route")
         exits = _texts(stage, "hard_exit")
@@ -82,7 +82,7 @@ class GuideUltimeNimotopiaIvoireCausalityTests(unittest.TestCase):
         self.assertEqual(next(row for row in chapters if row["id"] == "level_181_190")["stage_count"], 24)
         self.assertEqual(next(row for row in chapters if row["id"] == "level_191_200")["stage_count"], 62)
 
-        level190 = load_manual_chapter(MANUAL / "level_181_190_v15.json")
+        level190 = load_manual_chapter(MANUAL / "level_181_190.json")
         self.assertEqual(len(level190.get("stages", [])), 24)
 
 

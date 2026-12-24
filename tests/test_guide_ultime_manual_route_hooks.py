@@ -95,7 +95,7 @@ class GuideUltimeManualRouteHookTests(unittest.TestCase):
     def test_route_file_hook_is_preserved_for_specialized_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "bonta_order_rank80_v1.json").write_text(
+            (root / "bonta_order_rank80.json").write_text(
                 json.dumps({"schema_version": 1, "options": []}, ensure_ascii=False),
                 encoding="utf-8",
             )
@@ -105,7 +105,7 @@ class GuideUltimeManualRouteHookTests(unittest.TestCase):
                         "stages": [
                             {
                                 "id": "MAIN",
-                                "route_hooks": ["bonta_order_rank80_v1"],
+                                "route_hooks": ["bonta_order_rank80"],
                                 "quests": ["Main"],
                             }
                         ]
@@ -117,7 +117,7 @@ class GuideUltimeManualRouteHookTests(unittest.TestCase):
             resolved = load_manual_chapter(root / "chapter.json")
             stage = resolved["stages"][0]
             self.assertEqual(stage["quests"], ["Main"])
-            self.assertEqual(stage["route_hooks"], ["bonta_order_rank80_v1"])
+            self.assertEqual(stage["route_hooks"], ["bonta_order_rank80"])
 
     def test_unresolved_explicit_hook_fails_loudly(self):
         with tempfile.TemporaryDirectory() as tmp:

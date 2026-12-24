@@ -25,7 +25,7 @@ def _texts(stage: dict, field: str) -> str:
 
 class GuideUltimeNordaliePrerequisiteCausalityTests(unittest.TestCase):
     def test_allumer_le_feu_is_really_closed_on_the_shared_meulou(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_100_120_v9.json")
+        payload = load_manual_chapter(MANUAL / "level_100_120.json")
         stage = _stage(payload, "L100-03")
 
         self.assertIn("Allumer le feu", stage.get("quests", []))
@@ -37,7 +37,7 @@ class GuideUltimeNordaliePrerequisiteCausalityTests(unittest.TestCase):
         self.assertIn("Un seul Meulou", exits)
 
     def test_malediction_is_really_closed_before_level200(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_120_150_v21.json")
+        payload = load_manual_chapter(MANUAL / "level_120_150.json")
         stage = _stage(payload, "L120-21M")
 
         self.assertIn("Malédiction !", stage.get("quests", []))
@@ -45,7 +45,7 @@ class GuideUltimeNordaliePrerequisiteCausalityTests(unittest.TestCase):
         self.assertIn("L'âme de glace", _texts(stage, "hard_exit"))
 
     def test_nordalie_closes_tal_kasha_and_la_garde_before_four_missions(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         stage = _stage(payload, "L200-10")
 
         self.assertIn("La garde meurt mais ne se rend pas", stage.get("quests", []))
@@ -100,7 +100,7 @@ class GuideUltimeNordaliePrerequisiteCausalityTests(unittest.TestCase):
         self.assertIn("Les trois démonstrations du destin terminées", exits)
 
     def test_late_nordalie_stage_no_longer_repeats_tal_kasha(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         stage = _stage(payload, "L200-14")
 
         self.assertIsNone(stage.get("dungeon"))
@@ -118,7 +118,7 @@ class GuideUltimeNordaliePrerequisiteCausalityTests(unittest.TestCase):
         chapters = manifest["canonical"]["chapters"]
         self.assertEqual(sum(int(row["stage_count"]) for row in chapters), 267)
         self.assertEqual(next(row for row in chapters if row["id"] == "level_191_200")["stage_count"], 62)
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         self.assertEqual(len(payload.get("stages", [])), 62)
 
 

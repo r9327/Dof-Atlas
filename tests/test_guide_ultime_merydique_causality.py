@@ -21,7 +21,7 @@ def _text(stage: dict, field: str) -> str:
 
 class GuideUltimeMerydiqueCausalityTests(unittest.TestCase):
     def test_divine_access_and_merydique_chain_are_closed_before_reminiscence_totems(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         self.assertEqual(payload["stage_count"], 62)
         self.assertEqual(payload["stage_count"], len(payload["stages"]))
 
@@ -62,7 +62,7 @@ class GuideUltimeMerydiqueCausalityTests(unittest.TestCase):
         self.assertIn("Mort et renouveau", totem_text)
 
     def test_trapamorts_reuses_divine_access_without_restarting_la_colere(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         merydique = _stage(payload, "P200-10")
         trapamorts = _stage(payload, "L200-15E1")
 
@@ -83,7 +83,7 @@ class GuideUltimeMerydiqueCausalityTests(unittest.TestCase):
         chapters = manifest["canonical"]["chapters"]
         self.assertEqual(sum(int(row["stage_count"]) for row in chapters), 267)
         level200 = next(row for row in chapters if row["id"] == "level_191_200")
-        self.assertEqual(level200["file"], "level_191_200_v22.json")
+        self.assertEqual(level200["file"], "level_191_200.json")
         self.assertEqual(level200["stage_count"], 62)
 
 

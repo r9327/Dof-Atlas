@@ -17,7 +17,7 @@ from app.quest_catalog import normalize_text
 
 BASE = ROOT / "data" / "routes" / "guide_ultime_manual"
 MANIFEST = BASE / "manifest_v1.json"
-COVERAGE = BASE / "dofus_argente_coverage_v1.json"
+COVERAGE = BASE / "dofus_argente_coverage.json"
 SENTINEL = "-2147483648"
 COORD_RE = re.compile(r"\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]")
 THREAD_LABELS = {normalize_text("Tour du Monde")}
@@ -194,7 +194,7 @@ def main() -> None:
                     if abs(x) > 10000 or abs(y) > 10000:
                         hard.append({"code": "invalid_coordinate_text", "file": path.name, "path": json_path, "value": match.group(0)})
 
-    branch_file = BASE / "astrub_class_branches_v1.json"
+    branch_file = BASE / "astrub_class_branches.json"
     if not branch_file.is_file():
         hard.append({"code": "class_branch_file_missing"})
         branches: dict[str, Any] = {}

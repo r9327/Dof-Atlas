@@ -76,7 +76,7 @@ class GuideUltimeActionQualityAuditTests(unittest.TestCase):
 
     def test_internal_file_and_stage_references_are_review_issues(self) -> None:
         for line in (
-            {"kind": "action", "position": "quête de classe", "text": "Suivre astrub_class_branches_v1.json."},
+            {"kind": "action", "position": "quête de classe", "text": "Suivre astrub_class_branches.json."},
             {"kind": "action", "position": "transversal BNT-06", "text": "Continuer le rang 16."},
             {"kind": "warning", "position": "", "text": "Reprendre après AMK-03."},
         ):

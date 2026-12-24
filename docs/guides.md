@@ -6,7 +6,8 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
 ## État
 
 - **Guide Ultime** : route canonique `data/routes/guide_ultime_manual/manifest_v1.json`,
-  statut `CERTIFIED`. Verrou : `canonical_lock_v1.json`, même dossier.
+  statut `CERTIFIED`. Un seul fichier par contenu, sans version empilée. Verrou :
+  `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
 - **Guides Ganymède** : 95 guides, 7 705 étapes, extraits et reliés aux IDs du jeu.
   Aucun n'est activé dans l'app. Pilote : Dofus Cawotte (Dokoko seulement si Cawotte
@@ -76,6 +77,29 @@ py -3.13 -m tools.ganymede_ids --json               # relie aux IDs du jeu
 `tools.ganymede_ids` a besoin des données du jeu : voir `docs/donnees.md`. Résultats :
 `ganymede_extracted/` et `ganymede_resolved/`, dans `data/encyclopedia/guides/`.
 
+## Base unifiée
+
+`tools.guide_base` croise hors ligne le jeu, les guides Ganymède résolus, les guides Atlas et
+la route manuelle : quêtes, prérequis, lieux, donjons, monstres, succès. L'app ne lit pas
+encore cette base.
+
+- Le jeu est la référence. Chaque quête du jeu y est, citée ou non par un guide.
+- Rien n'est deviné : un code de condition sans sens établi reste `unmapped`, une condition
+  illisible reste `unknown`, avec leur valeur brute. Les codes sont sensibles à la casse.
+- Un nom de la route manuelle est rattaché seulement s'il égale un seul nom du jeu.
+- Aucun conflit n'est tranché : chacun est listé avec sa source dans `_conflicts.json`.
+- Une condition s'écrit `{"any_of": [[atome, …], …]}` : une seule des listes suffit, mais en
+  entier. Codes reconnus : `tools/guide_base/criteria.py`.
+
+```powershell
+py -3.13 -m tools.guide_base           # contrôle, n'écrit rien
+py -3.13 -m tools.guide_base --write   # réécrit la base
+```
+
+Il faut les données du jeu (`docs/donnees.md`) et les guides résolus. Sortie 1 : deux
+constructions différentes; 2 : entrée absente ou non conforme. Résultats et bilan chiffré
+(`_report.json`) : `data/encyclopedia/guides/unified/`.
+
 ## Mettre un guide importé en service
 
 1. **Comparer** la source et Atlas, avant et après, avec `tools.atlas_guide_conformity`.
@@ -130,6 +154,12 @@ Entrées officielles, sans numéro de version : `tools.guide_gps` (GPS du joueur
 `tools.guide_integrity_contracts` fixe la frontière : chaque action devient une `GuideAction`,
 et on contrôle ces données, pas le texte affiché. Text heuristics stay compatibility
 diagnostics and must not be promoted blindly from REVIEW to HARD.
+
+Après une modification voulue de la route Ultime, réécrire son verrou avec
+`tools.audit_guide_ultime_canonical_lock --write`. Il refuse une empreinte ou un nombre de
+fiches différent, et tout fichier du dossier que le manifeste ne nomme pas. Une phrase de la
+route qui cite une ancienne version renvoie à l'historique Git : ne pas la corriger, car des
+identifiants de progression en dépendent.
 
 Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
 

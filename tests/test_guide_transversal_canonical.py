@@ -14,8 +14,8 @@ class GuideTransversalCanonicalTests(unittest.TestCase):
 
     def test_current_chapter_contract_is_owned_by_canonical_module(self) -> None:
         chapters = {chapter_id: filename for chapter_id, filename, _ in canonical.EXPECTED_CHAPTERS}
-        self.assertEqual(chapters["level_191_200"], "level_191_200_v22.json")
-        self.assertEqual(chapters["level_200_plus"], "level_200_plus_v11.json")
+        self.assertEqual(chapters["level_191_200"], "level_191_200.json")
+        self.assertEqual(chapters["level_200_plus"], "level_200_plus.json")
 
 
 if __name__ == "__main__":

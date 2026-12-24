@@ -12,7 +12,7 @@ BASE = Path(__file__).resolve().parents[1] / "data" / "routes" / "guide_ultime_m
 
 class GuideUltimeMerkatorCausalityTests(unittest.TestCase):
     def test_first_merkator_fuses_level180_threads_and_post_boss_dialogue(self) -> None:
-        payload = load_manual_chapter(BASE / "level_171_180_v13.json")
+        payload = load_manual_chapter(BASE / "level_171_180.json")
         stages = {str(row.get("id") or ""): row for row in payload.get("stages", []) if isinstance(row, dict)}
         stage = stages["L180-13S"]
         rendered = str(stage)
@@ -26,7 +26,7 @@ class GuideUltimeMerkatorCausalityTests(unittest.TestCase):
         self.assertIn("Merkator fait une seule fois", rendered)
 
     def test_order100_merkator_is_late_and_causal_for_every_order(self) -> None:
-        payload = json.loads((BASE / "bonta_order_rank100_v1.json").read_text(encoding="utf-8"))
+        payload = json.loads((BASE / "bonta_order_rank100.json").read_text(encoding="utf-8"))
         shared = payload["shared_contract"]
         self.assertEqual(shared["dungeon"], "Aquadôme de Merkator")
         self.assertEqual(shared["rerun"], "causal")

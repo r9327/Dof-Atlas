@@ -183,6 +183,15 @@ def dump_lines(data: dict[str, Any], list_key: str) -> str:
     return text[:-2] + f',\n  "{list_key}": {body}\n}}\n'
 
 
+def dump_compact(data: dict[str, Any], list_key: str) -> str:
+    """Stable JSON: one line per header key, then one line per ``list_key`` entry."""
+    line = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
+    head = [f"  {line(k)}: {line(v)}" for k, v in data.items() if k != list_key]
+    rows = ",\n    ".join(line(row) for row in data[list_key])
+    body = f"[\n    {rows}\n  ]" if data[list_key] else "[]"
+    return "{\n" + ",\n".join([*head, f"  {line(list_key)}: {body}"]) + "\n}\n"
+
+
 def fingerprint(guide_id: int, steps: list[dict[str, Any]]) -> str:
     canonical = json.dumps({"guide_id": guide_id, "steps": steps}, ensure_ascii=False,
                            sort_keys=True, separators=(",", ":"))
