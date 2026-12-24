@@ -222,7 +222,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertTrue(all(done(index) for index in range(first, last)))
         self.assertFalse(any(done(index, SECOND) for index in range(first, last)))
         self.assertEqual(pages.rendered.start, last)  # and the next page is open
-        again = self.start().open(2211)
+        again = self.start().open(2220)
         self.assertEqual(again.view_index, last)  # reopening shows the first step not done
         self.assertIn(last, again.step_pages.rendered)
         view.validation_layout.itemAt(1).widget().click()  # "Annuler": only what "Valider" had ticked

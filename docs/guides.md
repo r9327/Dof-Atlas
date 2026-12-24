@@ -111,27 +111,26 @@ Le registre de production et ce témoin n'existent pas encore.
 ## Les 95 guides pas à pas
 
 `tools.guide_atlas` écrit un fichier par guide dans `data/encyclopedia/guides/atlas_guides/`
-et leur index. Mêmes étapes et même ordre que la source; phrases et
-astuces écrites par Atlas; noms et IDs du jeu; aucun texte, image ni lien d'origine.
+et leur index. Étapes et ordre de la source; phrases et astuces d'Atlas; aucun texte,
+image ni lien d'origine.
 
 ```powershell
 py -3.13 -m tools.guide_atlas           # contrôle, n'écrit rien
 py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 ```
 
-- Contrôle action par action avec la source : un écart bloque. Seule exception, `travel.py` :
-  un déplacement extérieur sûr devient sa position d'arrivée.
+- Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
+  devient sa position d'arrivée.
 - `*` fluo : photo ou conseil de Ganymède à refaire; le conseil n'est jamais montré au
   joueur. Info introuvable : pas de `*`, la ligne le dit, liste dans Modifier.
-- Phrases à la main : `tools/ganymede_guides/hand_written.json`.
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
   seulement; un mauvais monde bloque. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
 - « Modifier » : la ligne cliquée s'ouvre sur place. Textes et captures restent dans
   `data/local/guide_edits/`, hors Git; une régénération n'y touche pas. Si la ligne d'Atlas a
-  changé, elle passe dans « Infos à compléter », version du propriétaire affichée.
-- Pages de 8 à 16 lignes, étape jamais coupée. Une case par étape, une par objet ou monstre
+  changé, elle passe dans « Infos à compléter ».
+- Pages de 8 à 16 lignes, étape jamais coupée. Une case par étape, objet ou monstre
   listé; « Valider » coche la page, « Annuler » revient.
-- En-tête : « Ressources » et « À faire », replié après la première page, choix retenu.
+- En-tête replié après la première page, choix retenu.
 - Personnages connectés seulement; un déconnecté ne reçoit rien et garde sa progression.
 
 ## Générateur de parcours
