@@ -107,6 +107,9 @@ class GanymedeGuideShell(SharedGuideManualView):
     def selected_participant_keys(self) -> tuple[str, ...]:
         return ()
 
+    def _watch_connections(self, watching: bool) -> None:
+        """A review has no characters to follow."""
+
     def _progress_participant_keys(self) -> tuple[str, ...]:
         # The review has NO participant service and must never resolve one.
         return ()

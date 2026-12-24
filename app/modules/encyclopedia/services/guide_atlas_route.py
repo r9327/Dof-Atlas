@@ -25,6 +25,8 @@ REVIEW_LABELS = {
     "quantite": "quantité inconnue",
     "guide": "guide cité inconnu",
     "ecart": "le guide d'origine et le jeu ne disent pas la même chose",
+    "role": "chose citée sans dire quoi en faire",
+    "conseil": "conseil du guide d'origine à écrire avec tes mots",
     "capture": "capture à ajouter",
     "source": "cette ligne a changé depuis ta version",
 }
@@ -81,6 +83,10 @@ class LineView:
         return bool(self.line.get("img")) and not self.edit.get("capture")
 
 
+def why(reasons: list[str]) -> str:
+    return ", ".join(REVIEW_LABELS.get(reason, reason) for reason in reasons)
+
+
 def step_views(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[LineView]:
     return [LineView(step["id"], line, edits) for line in step["lines"]]
 
@@ -108,8 +114,8 @@ def _add_line(blocks: list[dict[str, Any]], view: LineView, store: GuideEdits) -
     runs = source_runs(view.runs)
     reasons = view.reasons
     if reasons:
-        labels = ", ".join(REVIEW_LABELS.get(reason, reason) for reason in reasons)
-        runs.append({"text": f"  * à modifier : {labels}", "role": "warning"})
+        labels = why(reasons)
+        runs.append({"text": " *", "role": "review", "why": f"À modifier : {labels}"})
     if view.line.get("check"):
         item = {"id": view.line["id"], "text": "".join(run["text"] for run in runs), "checked": False, "runs": runs}
         if blocks[-1]["type"] == "checklist":
@@ -143,4 +149,4 @@ def to_review(guide: dict[str, Any], edits: dict[str, dict[str, Any]]) -> int:
 
 
 __all__ = ["ACTION", "LineView", "OWN_TIP", "REVIEW_LABELS", "guide_route", "source_runs", "step_card_source",
-           "step_views", "to_review"]
+           "step_views", "to_review", "why"]

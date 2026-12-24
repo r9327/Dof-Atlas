@@ -689,6 +689,9 @@ class PreparationView(SourceGuideView):
         return frame
 
     def _update_preparation_progress(self, *, ready_count: int | None = None) -> None:
+        if self.atlas_tools is not None:
+            self.atlas_tools.header.refresh_counts()
+            return
         if self._is_imported_source_guide():
             # A source declaration is not game evidence. Preserve this
             # count when expanding/reloading the drawer; no fake percentage.

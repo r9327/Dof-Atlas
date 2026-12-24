@@ -33,6 +33,7 @@ UNITY_PALETTE = {
     "TEXT_MUTED": "#B8C6E3",
     "TEXT_DISABLED": "#8998B6",
     "GREEN": "#9FCE51",
+    "GUIDE_REVIEW": "#FF4DF0",  # the "*" of a guide line to review, and nothing else
     "GREEN_HOVER": "#B1DC64",
     "GREEN_DARK": "#497332",
     "GREEN_BORDER": "#94BA62",

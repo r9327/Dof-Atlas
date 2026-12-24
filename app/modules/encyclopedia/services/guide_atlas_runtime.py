@@ -25,11 +25,11 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
         return self.atlas_guide["header"]
 
     def material_rows(self) -> tuple[dict[str, Any], ...]:
-        """The guide's total per character: the reader multiplies by the chosen ones."""
+        """The guide's known totals per character: the reader multiplies by the chosen ones."""
         return tuple(
             {"item_id": row["id"], "name": row["name"] or f"Objet {row['id']} (nom inconnu)", "kind": "item",
              "quantity": row["quantity"], "optional": False, "source_index": row["step"] - 1}
-            for row in self.header["preparation"]["items"]
+            for row in self.header["preparation"]["items"] if row["quantity"]
         )
 
     def step_lines(self, index: int) -> list[LineView]:

@@ -143,7 +143,7 @@ class SourceGuideView(ParticipantsView):
 
     def _source_preparation_notes(self, rows: tuple[dict[str, Any], ...]) -> tuple[Any, ...]:
         if self.atlas_tools is not None:
-            return self.atlas_tools.preparation_notes()
+            return self.atlas_tools.header.resource_ticks()
         from app.modules.encyclopedia.services.guide_source_preparation_rows import source_preparation_notes
 
         return tuple(source_preparation_notes(self.service.cards, source_rows=rows))
@@ -342,7 +342,12 @@ class SourceGuideView(ParticipantsView):
         # instruction. Keep that prose in the same dedicated preparation panel,
         # without adding a second item row or a fake checkbox.
         note_limit = max(0, self._preparation_visible_limit - len(matching))
-        for source_index, runs in notes[:note_limit]:
+        if self.atlas_tools is not None:
+            self.atlas_tools.header.add_ticks(notes[:note_limit])
+            shown_notes = ()
+        else:
+            shown_notes = notes[:note_limit]
+        for source_index, runs in shown_notes:
             label = QLabel()
             label.setObjectName("GuidePreparationSourceContext")
             label.setTextFormat(Qt.RichText)
@@ -374,7 +379,7 @@ class SourceGuideView(ParticipantsView):
         if not prerequisites:
             return self._render_source_global_materials()
         if self.atlas_tools is not None:
-            self.atlas_tools.render_prerequisites()
+            self.atlas_tools.header.render_to_do()
             return True
         else:
             for source_index, card in enumerate(self.service.cards):

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
@@ -20,6 +20,7 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 )
 from app.ui.components import (
     clear_unity_widget_layout,
+    AtlasButton,
     AtlasGuideParticipantPortrait,
     atlas_guide_symbol_icon as _guide_symbol_icon,
 )
@@ -27,8 +28,16 @@ from app.ui.theme import PALETTE
 
 
 
+SHORT_NAME = 4
+CONNECTION_CHECK_MS = 1000  # reads file dates only; nothing is loaded while they do not change
+
+
 class ParticipantsView(GuideUltimeManualView):
-    """Selected characters and their validation of the current sheet."""
+    """Selected characters and their validation of the current sheet.
+
+    Only the characters the Organizer sees connected take part. A selected one
+    that disconnects keeps its saved selection and progress, and is left alone.
+    """
 
     # Set by the concrete reader when it builds its widgets.
     participants_button: Any
@@ -40,6 +49,53 @@ class ParticipantsView(GuideUltimeManualView):
     if TYPE_CHECKING:
         def _sync_compact_action_labels(self) -> None: ...
         def _render_window(self, *, reset_scroll: bool = False) -> None: ...
+
+    _show_all_characters = False
+    _connection_timer: QTimer | None = None
+
+    def selected_participant_keys(self) -> tuple[str, ...]:
+        """The chosen characters that are connected, or ticked by hand among all of them."""
+        connected = {row.key for row in self.participant_service.available_characters() if row.connected}
+        by_hand = self._offline_keys if self._show_all_characters else set()
+        return tuple(key for key in super().selected_participant_keys() if key in connected or key in by_hand)
+
+    @property
+    def _offline_keys(self) -> set[str]:
+        """Offline characters picked while all of them are shown; never remembered."""
+        return self.__dict__.setdefault("_offline_picks", set())
+
+    def _show_all_toggled(self, shown: bool) -> None:
+        self._show_all_characters = shown
+        self._offline_keys.clear()
+        self._participants_changed()
+
+    def _participants_changed(self) -> None:
+        """New team, same step: totals, ticks and portraits follow without reopening the guide."""
+        self._preparation_loaded = False
+        self._preparation_needs = ()
+        self._preparation_preview = ()
+        self._preparation_quantity_drafts.clear()
+        self._refresh_participants_panel()
+        if self.service.available:
+            self._refresh_header()
+            self._render_window()
+
+    def _watch_connections(self, watching: bool) -> None:
+        """While the guide is on screen, follow the characters that connect and leave."""
+        if self._connection_timer is None:
+            self._connection_timer = QTimer(self)
+            self._connection_timer.setInterval(CONNECTION_CHECK_MS)
+            self._connection_timer.timeout.connect(self._check_connections)
+        if watching:
+            self._check_connections()
+            self._connection_timer.start()
+        else:
+            self._connection_timer.stop()
+
+    def _check_connections(self) -> None:
+        characters = tuple(self.participant_service.available_characters())
+        if self._participant_roster_signature(characters) != getattr(self, "_last_participant_roster_signature", None):
+            self._participants_changed()
 
     def _participant_source_signature(self) -> tuple[object, ...]:
         from app.services.quest_character_cache import quest_character_source_signature
@@ -61,7 +117,7 @@ class ParticipantsView(GuideUltimeManualView):
     @staticmethod
     def _participant_roster_signature(characters) -> tuple:
         return tuple(
-            (character.key, character.label, getattr(character, "class_key", ""))
+            (character.key, character.label, getattr(character, "class_key", ""), bool(character.connected))
             for character in characters
         )
 
@@ -76,15 +132,16 @@ class ParticipantsView(GuideUltimeManualView):
             self._refresh_participant_progress(characters=characters)
 
     def _refresh_participants_panel(self, *, characters=None, source=None) -> None:
-        characters = (tuple(self.participant_service.available_characters())
-                      if characters is None else characters)
+        everyone = tuple(self.participant_service.available_characters()) if characters is None else characters
+        characters = everyone if self._show_all_characters else tuple(row for row in everyone if row.connected)
         self._last_participant_source_signature = (
             self._participant_source_signature() if source is None else source
         )
-        self._last_participant_roster_signature = self._participant_roster_signature(characters)
+        self._last_participant_roster_signature = self._participant_roster_signature(everyone)
         clear_unity_widget_layout(self.participants_layout, detach_widgets=False, hide_widgets=True)
         self._participant_buttons.clear()
         selected = set(self.selected_participant_keys())
+        classes = [getattr(character, "class_key", "") for character in characters]
         for character in characters:
             progress = self._participant_progress(character.key)
             button = AtlasGuideParticipantPortrait(
@@ -110,12 +167,32 @@ class ParticipantsView(GuideUltimeManualView):
             )
             self._participant_buttons[character.key] = button
             self.participants_layout.addWidget(button)
-        if not characters:
-            empty = QLabel("Aucun personnage vérifié")
-            empty.setObjectName("GuideParticipantsEmpty")
-            self.participants_layout.addWidget(empty)
+            if classes.count(getattr(character, "class_key", "")) > 1:
+                # Two portraits of the same class look alike: the start of the name tells them apart.
+                short = QLabel(character.label[:SHORT_NAME])
+                short.setObjectName("GuideParticipantsEmpty")
+                short.setToolTip(character.label)
+                self.participants_layout.addWidget(short)
+        self._add_connection_notice(everyone)
         self.participants_layout.addStretch(1)
         self._sync_compact_action_labels()
+
+    def _add_connection_notice(self, everyone: tuple[Any, ...]) -> None:
+        """What to say when nobody is connected, and the quiet way to every character."""
+        connected = any(character.connected for character in everyone)
+        if not connected:
+            empty = QLabel("Aucun personnage connecté")
+            empty.setObjectName("GuideParticipantsEmpty")
+            self.participants_layout.addWidget(empty)
+            if not self._show_all_characters:
+                self.participants_button.setChecked(True)
+        if everyone and (self._show_all_characters or not connected):
+            link = AtlasButton("Seulement les connectés" if self._show_all_characters
+                               else "Voir tous mes personnages", size="compact")
+            link.setObjectName("GuideParticipantsAll")
+            link.clicked.connect(lambda _checked=False, shown=not self._show_all_characters:
+                                 QTimer.singleShot(0, self, lambda: self._show_all_toggled(shown)))
+            self.participants_layout.addWidget(link, 0, Qt.AlignVCenter)
 
     @staticmethod
     def _participant_tooltip(character, class_label: str, progress: int | None) -> str:
@@ -209,7 +286,11 @@ class ParticipantsView(GuideUltimeManualView):
         )
 
     def _participant_toggled(self, character_key: str, checked: bool) -> None:
-        selected = list(self.selected_participant_keys())
+        # The saved choice also holds characters that are not connected now.
+        selected = list(self.participant_service.selected_keys())
+        self._offline_keys.discard(character_key)
+        if checked:
+            self._offline_keys.add(character_key)
         if checked and character_key not in selected:
             selected.append(character_key)
         elif not checked:

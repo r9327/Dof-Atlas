@@ -314,6 +314,7 @@ class SharedGuideManualView(PreparationView):
             title = re.sub(r"^Step (?=\d+\b)", "Étape ", title)
         if self.step_pages is not None:
             self.step_pages.refresh_counter()
+            self.atlas_tools.header.follow_page(self.step_pages.current())
         elif self._is_continuous_source_reading():
             # Continuous authored reading: no generated 'Étape', no repeated
             # Quest titles. Progress remains bound to original source IDs.
@@ -371,12 +372,17 @@ class SharedGuideManualView(PreparationView):
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().showEvent(event)
+        self._watch_connections(True)
         # The catalogue can build a reader before making it visible. Measure
         # the actual viewport after Qt lays it out, through the same timer.
         if hasattr(self, "_source_reflow_timer") and self.service.cards:
             card = self.service.cards[max(0, min(self.view_index, len(self.service.cards) - 1))]
             if card.get("manual_source") is True and "source_step_id" in card:
                 self._source_reflow_timer.start(0)
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().hideEvent(event)
+        self._watch_connections(False)
 
     def _render_window(self, *, reset_scroll: bool = False) -> None:
         self._catalog_prefetch_timer.stop()

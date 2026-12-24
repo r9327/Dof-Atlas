@@ -8,7 +8,7 @@ from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
-from app.modules.encyclopedia.services.guide_atlas_route import REVIEW_LABELS, LineView
+from app.modules.encyclopedia.services.guide_atlas_route import LineView, why
 from app.ui.components import AtlasButton
 from app.ui.guide_fields import AtlasGuideField, AtlasGuideNote
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
@@ -45,8 +45,7 @@ class LineEditor(QFrame):
         margin = GUIDE_READING_METRICS["section_vertical"]
         layout.setContentsMargins(margin, margin, margin, margin)
         if view.reasons:
-            why = ", ".join(REVIEW_LABELS.get(reason, reason) for reason in view.reasons)
-            layout.addWidget(AtlasGuideNote(f"* {why}", self))
+            layout.addWidget(AtlasGuideNote(f"* {why(view.reasons)}", self))
         if view.line.get("gap"):
             layout.addWidget(AtlasGuideNote(str(view.line["gap"]), self))
         self.text = AtlasGuideField("".join(run[0] for run in view.runs), "Texte de la ligne", parent=self)

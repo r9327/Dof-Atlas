@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app.constants import (
     CLIENT_INDEX_JSON,
+    KEY_GUIDE_HEADER_OPEN,
     KEY_GUIDE_PARTICIPANTS,
     NETWORK_CHARACTER_BINDINGS_FILE,
     PROFILE_FILE,
@@ -100,6 +101,16 @@ class GuideParticipantService:
             default=default_profiles(),
         )
         return selected
+
+    def header_open(self) -> dict[str, bool]:
+        """The reader's own choice for the header: on the first page, and after it."""
+        saved = self.settings.load_fields((KEY_GUIDE_HEADER_OPEN,), default_profiles()).get(KEY_GUIDE_HEADER_OPEN)
+        return {place: value for place, value in saved.items()
+                if place in ("first", "after") and isinstance(value, bool)} if isinstance(saved, dict) else {}
+
+    def save_header_open(self, place: str, opened: bool) -> None:
+        self.settings.update_values(
+            {KEY_GUIDE_HEADER_OPEN: {**self.header_open(), place: bool(opened)}}, default=default_profiles())
 
 
 __all__ = ["GuideParticipantService"]
