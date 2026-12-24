@@ -14,7 +14,6 @@ from app.modules.encyclopedia.services.guide_ultime_ocre_registry import (
     ocre_capture_lines,
     ocre_unlock_policy_lines,
 )
-from app.modules.encyclopedia.services.guide_ultime_temporal_registry import load_temporal_registry
 from app.quest_catalog import normalize_text, read_json_file
 
 
@@ -805,7 +804,7 @@ class GuideUltimeManualConditionsMixin:
             return cached
         canonical = self._manual_manifest().get("canonical") or {}
         filename = str(canonical.get("temporal_registry") or "").strip()
-        self._manual_temporal_registry_cache = load_temporal_registry(self.manual_dir / filename) if filename else {}
+        self._manual_temporal_registry_cache = load_manual_chapter(self.manual_dir / filename) if filename else {}
         return self._manual_temporal_registry_cache
 
     def _selected_order_option(self, gate: dict[str, Any] | None, selected: str) -> dict[str, Any] | None:

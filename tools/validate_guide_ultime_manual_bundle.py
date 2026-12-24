@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 from app.constants import RAW_QUEST_DATA_DIR
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services.guide_ultime_manual_route import load_manual_chapter
-from app.modules.encyclopedia.services.guide_ultime_temporal_registry import load_temporal_registry
 from app.quest_catalog import normalize_text
 
 
@@ -249,7 +248,7 @@ def main() -> None:
         hard.append({"code": "temporal_registry_missing", "file": temporal_name})
     else:
         try:
-            temporal = load_temporal_registry(temporal_path)
+            temporal = load_manual_chapter(temporal_path)
         except Exception as exc:
             hard.append({"code": "temporal_registry_composition_failed", "file": temporal_name, "error": repr(exc)})
         if temporal:

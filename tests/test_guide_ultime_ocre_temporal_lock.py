@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from app.modules.encyclopedia.services.guide_ultime_temporal_registry import load_temporal_registry
+from app.modules.encyclopedia.services.guide_ultime_manual_route import load_manual_chapter
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,7 @@ class GuideUltimeOcreTemporalLockTests(unittest.TestCase):
         hook = str(stage.get("temporal_hook") or "")
         self.assertEqual(hook, "kralamoure_server_opening")
 
-        registry = load_temporal_registry(MANUAL / "temporal_registry.json")
+        registry = load_manual_chapter(MANUAL / "temporal_registry.json")
         entries = {str(row.get("id") or ""): row for row in registry.get("entries", [])}
         self.assertIn(hook, entries)
         kralamoure = entries[hook]

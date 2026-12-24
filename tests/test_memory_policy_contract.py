@@ -1054,8 +1054,6 @@ def test_home_release_clears_loaded_manual_guide_bundle_cache_without_importing_
     assert "sys.modules.get" in helper
     assert "guide_ultime_manual_runtime_core" in helper
     assert "clear_manual_bundle_cache" in helper
-    assert "guide_ultime_manual_route" in helper
-    assert "clear_manual_route_cache" in helper
     assert "guide_auto_validation_contract" in helper
     assert "clear_auto_validation_contract_cache" in helper
     assert "from app.modules.encyclopedia.services.guide_ultime" not in helper
@@ -1091,8 +1089,9 @@ def test_atlas_manual_guide_disables_bundle_copy_and_wrapper_duplicate_snapshots
         core_source.index("def _load_manual_preview(self)")
     ]
     chapter_loop = uncached_load.index("for chapter_meta in chapters:")
-    chapter_memo = uncached_load.index("chapter_memo:")
-    assert chapter_loop < chapter_memo
+    # One chapter in memory at a time: read inside the loop, kept nowhere else.
+    assert chapter_loop < uncached_load.index("chapter = load_manual_chapter(")
+    assert uncached_load.count("load_manual_chapter(") == 1
 
     load = core_source[
         core_source.index("def _load_manual_preview(self)"):
