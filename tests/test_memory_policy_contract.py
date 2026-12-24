@@ -1360,7 +1360,14 @@ def test_guide_compact_home_rows_skip_rich_entity_decode() -> None:
         source.index("def _load(self)")
     ]
     assert '\'"kind":"entity_index"\' not in line' in entity_lookup
-    assert 'row.get("kind") != "entity_index"' in entity_lookup
+    # Every kept line is decoded through the one strict row reader.
+    assert "_entity_index_row(json.loads(line))" in entity_lookup
+    row_reader = source[
+        source.index("def _entity_index_row"):
+        source.index("def _scan_compact_index")
+    ]
+    assert 'row.get("kind") == "entity_index"' in row_reader
+    assert "raise ValueError" in row_reader
 
 
 def test_guide_home_summary_stays_metadata_only() -> None:

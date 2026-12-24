@@ -78,6 +78,7 @@ HIGH_PATTERNS = (
 
 MEDIUM_PATTERNS = (
     "app/**",
+    "tools/guide_catalog/**",
     "tests/test_*.py",
 )
 
