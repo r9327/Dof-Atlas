@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from app.modules.encyclopedia.views.shared_manual_guide_view import SharedGuideManualCard, SharedGuideManualView
 from app.modules.encyclopedia.views.guide_ultime_manual_view import GuideUltimeManualCard
-from app.modules.encyclopedia.views.guides_view import linkify_travel_text
+from app.modules.encyclopedia.views.guide_detail_widgets import linkify_travel_text
 from app.modules.encyclopedia.services.guide_quest_view_model import (
     QuestStartInfo, first_position_from_quest,
 )

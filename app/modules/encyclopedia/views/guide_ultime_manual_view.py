@@ -819,4 +819,4 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         )
 
 
-__all__ = ["GuideManualProgressBar", "GuideUltimeManualCard", "GuideUltimeManualView"]
+__all__ = ["GuideUltimeManualCard", "GuideUltimeManualView"]

@@ -303,7 +303,7 @@ class SourceTextCard(GuideUltimeManualCard):
             return
         # Reuse the existing asynchronous, clickable zoom viewer from Quêtes;
         # the shared Dev UI metrics own the small inline preview geometry.
-        from app.modules.encyclopedia.views.guides_view import SolutionImageLabel
+        from app.modules.encyclopedia.views.guide_image_widgets import SolutionImageLabel
 
         size = (
             GUIDE_READING_METRICS["source_image_max_width"],

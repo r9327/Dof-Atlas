@@ -493,7 +493,7 @@ def run(*, cycles: int, output: Path, timeout: float,
             "select_guide", "_select_guide_standard", "_show_guide_overview_standard",
             "_render_continuous_source_guide", "_render_header", "_render_breadcrumb",
             "_populate_guide_left", "_populate_series_quests",
-            "_populate_guide_navigation", "_populate_guide_info",
+            "_populate_guide_info",
             "ensure_guide_ultime_view",
         )))
         hooks.enter_context(attributor.instrument(ManualRouteGuidesView, (

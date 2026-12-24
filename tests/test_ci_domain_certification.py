@@ -1062,6 +1062,15 @@ class ModularDomainRoutingTests(unittest.TestCase):
     def test_classic_and_manual_guide_readers_require_both_domains(self):
         paths = [
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guide_detail_rows.py",
+            "app/modules/encyclopedia/views/guide_detail_widgets.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
+            "app/modules/encyclopedia/views/guide_quest_vm_access.py",
+            "app/modules/encyclopedia/views/guide_titles.py",
+            "app/modules/encyclopedia/views/guides_home_section.py",
+            "app/modules/encyclopedia/views/guides_info_section.py",
+            "app/modules/encyclopedia/views/guides_progress_section.py",
+            "app/modules/encyclopedia/views/guides_steps_section.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/modules/encyclopedia/views/shared_manual_guide_view.py",
