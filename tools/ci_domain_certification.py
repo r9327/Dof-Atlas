@@ -659,7 +659,7 @@ def owners_for(path: str) -> frozenset[str]:
     }:
         # The map loader renders bundled cartography data through Qt.
         return frozenset({"ui", "data"})
-    if path == "app/ui/preload_popup.py":
+    if path in {"app/ui/preload_popup.py", "tests/test_splash_image.py"}:
         return frozenset({"startup", "ui"})
     if path == "app/local_data_cache.py":
         return frozenset({"craft", "quests", "guides", "data"})

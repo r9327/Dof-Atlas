@@ -481,6 +481,41 @@ class QuestSourceBoundaryTests(unittest.TestCase):
                 sources.close()
             self.assertEqual(list((root / "cache").iterdir()), [])
 
+    def test_native_shortcuts_keep_every_awkward_value(self) -> None:
+        # Quotes, escapes, brackets and long texts fall on many buffer ends.
+        texts = ["", "é", '"', "\\", '\\"', "{", "}]", "a,b", ":", "\n", "mot " * 40, "x" * 70_000]
+        entries: dict[str, object] = {}
+        for number in range(6_000):
+            text = texts[number % 11] + texts[number // 11 % 11]
+            entries[f"{number}{text}"] = (
+                text, {"a": [text, {"b": [[], {}]}]}, [[text], text], number, None, text,
+            )[number % 6]
+        entries["long"] = texts[-1]
+        entries["last"] = "fin"
+        for style in ({}, {"indent": 1}, {"separators": (",", ":"), "ensure_ascii": False}):
+            with self.subTest(style=style), tempfile.TemporaryDirectory() as tmp:
+                source = Path(tmp) / "source.json"
+                source.write_text(json.dumps({"entries": entries}, **style), encoding="utf-8")
+                sources = QuestSources(Path(tmp) / "cache")
+                try:
+                    self.assertEqual(list(sources.mapping(source, "entries").items()),
+                                     list(entries.items()))
+                finally:
+                    sources.close()
+
+    def test_native_shortcuts_still_refuse_malformed_values(self) -> None:
+        for broken in ('"1": {"a": [1}]', '"1": "un" "2": "deux"', '"1": "un", "2": ["x"',
+                       '"1" "un", "2": "deux"', '"1": "un", "2": "deux'):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as tmp:
+                source = Path(tmp) / "broken.json"
+                source.write_text('{"entries": {' + broken + "}}", encoding="utf-8")
+                sources = QuestSources(Path(tmp) / "cache")
+                try:
+                    with self.assertRaises(QuestSourceError):
+                        len(sources.mapping(source, "entries"))
+                finally:
+                    sources.close()
+
     def test_index_already_published_and_open_elsewhere_is_reused(self) -> None:
         # Windows: WinError 5 when another reader holds the target file.
         for disk_backed in (False, True):
