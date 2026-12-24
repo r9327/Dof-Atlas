@@ -413,7 +413,7 @@ def _local_quest_coverage(root: Path) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="atlas-quest-coverage-") as temp:
         output = Path(temp) / "coverage.json"
         subprocess.run(
-            [sys.executable, "-m", "app.modules.encyclopedia.tools.audit_quests_guides_semantic",
+            [sys.executable, "-m", "tools.guide_catalog.audit_quests_guides_semantic",
              "--local-coverage-only", "--native-instruction-coverage", "--json-output", str(output)],
             cwd=root, env=_runtime_environment(root), check=True, capture_output=True, timeout=180,
         )

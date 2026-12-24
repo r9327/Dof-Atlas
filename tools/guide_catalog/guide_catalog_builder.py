@@ -20,7 +20,7 @@ from app.modules.encyclopedia.providers.guide_provider import (
     GUIDES_DIR,
 )
 from app.quest_catalog import QuestRecord, doduda_rows, normalize_text, read_json_file
-from app.modules.encyclopedia.services.guide_catalog_editorial import (
+from tools.guide_catalog.guide_catalog_editorial import (
     ADVENTURE_GUIDE_IDS,
     AUDITED_GUIDE_IDS,
     AVENTURE_BLOCKS,
@@ -28,7 +28,7 @@ from app.modules.encyclopedia.services.guide_catalog_editorial import (
     DOFUS_GUIDE_ORDER,
     VERIFIED_GUIDE_SOURCES,
 )
-from app.modules.encyclopedia.services.guide_catalog_steps import _quest_chain_steps, _quest_step
+from tools.guide_catalog.guide_catalog_steps import _quest_chain_steps, _quest_step
 
 ACHIEVEMENT_META_RE = re.compile(r"\bOA\s*=\s*(\d+)", re.IGNORECASE)
 

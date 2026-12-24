@@ -47,7 +47,7 @@ working_set:
   - tests/test_guide_manual_contract_row_cache.py
   - tests/test_lanyel_shared_manual_ui.py
   - data/routes/guide_ultime_manual/
-  - app/modules/encyclopedia/tools/audit_quests_guides.py
+  - tools/guide_catalog/audit_quests_guides.py
   - tests/test_guide_image_memory_policy.py
   - tests/test_guide_home_async_images.py
   - tests/test_guide_home_image_cache.py
@@ -137,9 +137,10 @@ working_set:
   - app/modules/encyclopedia/services/adventure_route_adapter.py
   - app/modules/encyclopedia/services/adventure_route_engine.py
   - app/modules/encyclopedia/services/guide_auto_validation_contract.py
-  - app/modules/encyclopedia/services/guide_catalog_builder.py
-  - app/modules/encyclopedia/services/guide_catalog_editorial.py
-  - app/modules/encyclopedia/services/guide_catalog_steps.py
+  - tools/guide_catalog/__init__.py
+  - tools/guide_catalog/guide_catalog_builder.py
+  - tools/guide_catalog/guide_catalog_editorial.py
+  - tools/guide_catalog/guide_catalog_steps.py
   - app/modules/encyclopedia/services/guide_catalog_hints.py
   - app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_catalog_prebuilt_route.py

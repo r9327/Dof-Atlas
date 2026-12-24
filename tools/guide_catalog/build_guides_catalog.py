@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from app.modules.encyclopedia.services.guide_catalog_builder import GuideCatalogBuilder
+from tools.guide_catalog.guide_catalog_builder import GuideCatalogBuilder
 
 
 def main(argv: list[str] | None = None) -> int:

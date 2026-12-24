@@ -15,8 +15,8 @@ from app.constants import KEY_SESSION_ORDER
 from app.modules.encyclopedia.constants import ENCYCLOPEDIA_TABS
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.services import AchievementProgressService, GuideProgressService
-from app.modules.encyclopedia.services.guide_catalog_builder import GuideCatalogBuilder
-from app.modules.encyclopedia.tools import validate_guides
+from tools.guide_catalog.guide_catalog_builder import GuideCatalogBuilder
+from tools.guide_catalog import validate_guides
 from app.modules.encyclopedia.views import EncyclopediaPage, GuidesView
 from app.modules.encyclopedia.views.guide_detail_rows import QuestLine
 from app.modules.encyclopedia.widgets import GUIDE_GROUP_ROLE

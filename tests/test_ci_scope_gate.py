@@ -75,7 +75,7 @@ class ScopeGateTests(unittest.TestCase):
                 self.assertFalse(report["certified"])
 
     def test_guide_builder_is_not_covered_by_only_resolver_unit_tests(self):
-        path = "app/modules/encyclopedia/services/guide_catalog_builder.py"
+        path = "tools/guide_catalog/guide_catalog_builder.py"
         report = self.classify([path])
         self.assertEqual(report["status"], "FULL_REQUIRED")
         self.assertIn(path, report["full_only_paths"])

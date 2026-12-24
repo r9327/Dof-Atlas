@@ -306,8 +306,8 @@ PR365_REVIEWED_DOMAIN_GROUPS = (
     })),
     (frozenset({"quests", "guides", "data"}), frozenset({
         "app/modules/encyclopedia/services/adventure_route_adapter.py",
-        "app/modules/encyclopedia/tools/audit_quests_guides.py",
-        "app/modules/encyclopedia/tools/audit_quests_guides_semantic.py",
+        "tools/guide_catalog/audit_quests_guides.py",
+        "tools/guide_catalog/audit_quests_guides_semantic.py",
         "app/modules/encyclopedia/tools/enrich_quests.py",
         "tests/test_normalize_text_canonical_boundary.py",
     })),

@@ -27,9 +27,9 @@ FULL_ONLY_PATHS = frozenset({
     "tools/ci_scope_gate.py",
     "tools/ai_context.py",
     "tests/test_ci_scope_gate.py",
-    "app/modules/encyclopedia/services/guide_catalog_builder.py",
-    "app/modules/encyclopedia/services/guide_catalog_editorial.py",
-    "app/modules/encyclopedia/services/guide_catalog_steps.py",
+    "tools/guide_catalog/guide_catalog_builder.py",
+    "tools/guide_catalog/guide_catalog_editorial.py",
+    "tools/guide_catalog/guide_catalog_steps.py",
 })
 KNOWN_COUPLED_MODULES = {
     "app/modules/encyclopedia/services/guide_path_profiles.py": (
