@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-from tools.atlas_doctor_lib import architecture_rules as rules
+from tools.atlas_doctor_lib import architecture_rules as rules, module_links
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,8 +36,62 @@ class UiRuleTests(unittest.TestCase):
 
     def test_every_rule_family_explains_itself(self) -> None:
         for rule in ("layer-lower-imports-ui", "ui-raw-widget-QLabel", "ui-local-stylesheet",
-                     "ui-hardcoded-color", rules.SIZE_RULE):
+                     "ui-hardcoded-color", module_links.RULE, rules.SIZE_RULE):
             self.assertTrue(rules.rule_help(rule), rule)
+
+
+class ModuleLinkTests(unittest.TestCase):
+    E = "app/modules/encyclopedia/"
+
+    def _links(self, path: str, source: str, **extra: str) -> dict[str, list[str]]:
+        files = {
+            "app/__init__.py": "", "app/quest_catalog.py": "", "app/quest_catalog_details.py": "",
+            "app/pages/organizer/common.py": "", "app/core/text.py": "", "app/macros/zaap.py": "",
+            self.E + "models/achievement.py": "",
+            self.E + "services/guide_progress_service.py": "",
+            self.E + "services/quest_graph_service.py": "",
+            self.E + "services/__init__.py": (
+                "from app.modules.encyclopedia.services.quest_graph_service import Q as RealQuests\n"
+                "_LAZY = {'Progress': ('app.modules.encyclopedia.services.guide_progress_service', 'Progress')}\n"),
+        }
+        return module_links.forbidden_links({**files, **extra, path: source})
+
+    def test_shared_code_and_public_files_are_allowed(self) -> None:
+        guide = self.E + "services/guide_x.py"
+        source = ("from app.core import text\nfrom app import quest_catalog\n"
+                  f"from {self.E[:-1].replace('/', '.')}.models.achievement import A\n")
+        self.assertEqual(self._links(guide, source), {})
+
+    def test_private_files_wrong_directions_and_shared_code_are_refused(self) -> None:
+        for path, source, target in (
+            (self.E + "services/guide_x.py", "from app import quest_catalog_details",
+             "app/quest_catalog_details.py"),
+            (self.E + "views/guide_x.py", "from app.pages.organizer.common import x",
+             "app/pages/organizer/common.py"),
+            ("app/pages/quests_page.py", "from app.modules.encyclopedia.services import guide_progress_service",
+             self.E + "services/guide_progress_service.py"),
+            ("app/core/runtime.py", "def f():\n    import app.macros.zaap", "app/macros/zaap.py"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self._links(path, source), {path: [target]})
+
+    def test_package_exports_relative_imports_and_dotted_strings_do_not_hide_a_link(self) -> None:
+        page = "app/pages/quests_page.py"
+        progress = self.E + "services/guide_progress_service.py"
+        for path, source, target in (
+            (page, "from app.modules.encyclopedia.services import Progress", progress),
+            (page, "NAME = 'app.modules.encyclopedia.services.guide_progress_service'", progress),
+            (self.E + "services/guide_x.py", "from . import Quests", self.E + "services/quest_graph_service.py"),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self._links(path, source), {path: [target]})
+
+    def test_startup_files_may_assemble_modules_and_every_public_file_exists(self) -> None:
+        self.assertEqual(self._links("main.py", "import app.macros.zaap, app.quest_catalog_details"), {})
+        for module, paths in module_links.PUBLIC.items():
+            for path in paths:
+                self.assertTrue((ROOT / path).is_file(), path)
+                self.assertEqual(module_links.module_of(path), module)
 
 
 class CollectTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 """Blocking Atlas architecture rules, counted for the static-debt ratchet.
 
-Three families, each reported as ``rule -> file -> count``:
+Four families, each reported as ``rule -> file -> count``:
 
 * layers: the source-confirmed imports of ``boundary_intelligence`` (a core or
   service module importing UI, app code importing tools, a domain importing
@@ -8,6 +8,8 @@ Three families, each reported as ``rule -> file -> count``:
 * UI: outside ``app/ui/``, a raw Qt widget constructor, a local
   ``setStyleSheet`` or a hard-coded color bypasses the Atlas components and
   the Unity theme. The existing count may only go down.
+* modules: an import between two app modules outside ``module_links.ALLOWED``
+  and ``PUBLIC``. The existing count may only go down.
 * size: a Python file over 1 000 lines. Such a file may only shrink, and a
   new one may not cross the cap (compared file by file).
 
@@ -22,9 +24,10 @@ from pathlib import Path
 import re
 import subprocess
 
+from . import module_links
 from .boundary_intelligence import MAX_SOURCES, layer_boundary_review
 
-RULES_VERSION = "1"
+RULES_VERSION = "2"
 LINE_CAP = 1000
 SIZE_RULE = "file-over-1000-lines"
 PER_FILE_RULES = frozenset({SIZE_RULE})
@@ -45,6 +48,9 @@ HELP = {
     "layer-": "A core or service module may not import UI, app code may not import tools/, and a "
               "domain may not import another domain's private views or widgets. Move the shared "
               "contract down a layer (app/core or app/services) instead.",
+    module_links.RULE: "A module may import shared code and the public files of the modules listed for it "
+                       "(docs/architecture.md, Liens entre modules). Use the public file, or move the shared "
+                       "part to app/core or app/services.",
     "ui-raw-widget-": "Outside app/ui/, build visible widgets from app/ui/components (AtlasButton, ...). "
                       "Add the missing component there and register it in Dev UI.",
     "ui-local-stylesheet": "Outside app/ui/, style through the global Unity QSS, not setStyleSheet.",
@@ -117,10 +123,13 @@ def collect(root: Path) -> dict[str, dict[str, int]]:
             raise RuntimeError(f"layer review incomplete: {review['errors'][:3]}")
         for row in review["findings"]:
             add(_LAYER_RULES.get(row["rule"], f"layer-{row['rule'].lower()}"), row["source"])
+    sources = {path: (root / path).read_text(encoding="utf-8-sig") for path in app_files}
+    for path, targets in module_links.forbidden_links(sources).items():
+        add(module_links.RULE, path, len(targets))
     for path in app_files:
         if path.startswith("app/ui/"):
             continue
-        for rule, count in ui_findings(path, (root / path).read_text(encoding="utf-8-sig")).items():
+        for rule, count in ui_findings(path, sources[path]).items():
             add(rule, path, count)
     for path in _python_files(root, _SIZE_ROOTS):
         lines = line_count((root / path).read_text(encoding="utf-8-sig"))

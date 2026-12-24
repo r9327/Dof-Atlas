@@ -36,6 +36,27 @@ Dans l'Encyclopédie : `models` → `providers` (lecture) → `services` (règle
 - Pas de nouvelle couche, version `v2`, façade ou cadre générique sans besoin prouvé.
 - Pas de fichier fourre-tout : on découpe par responsabilité, pas par nombre de lignes.
 
+## Liens entre modules
+
+| Module | Peut utiliser |
+|---|---|
+| Quêtes, Almanax, Crafts, Stuffs, Carte, distribution | socle seulement |
+| Succès | Quêtes |
+| Guides, réseau | Quêtes, Succès |
+| Personnages | Quêtes, Succès, Guides, réseau |
+| Accueil | les mêmes, et Personnages |
+| Organizer | Personnages |
+
+- **Socle** : `app/core`, `app/ui`, `app/windows` et ce qui n'appartient à aucun module. Il
+  n'utilise aucun module.
+- On passe par les fichiers publics du module (catalogue, lecture, progression) ou ses
+  `models`, jamais par ses vues ni ses calculs internes.
+- Démarrage, page Encyclopédie et outils de dev assemblent les modules : ils sont libres.
+
+Table exacte : `tools/atlas_doctor_lib/module_links.py`. La CI compte les liens hors règle avec la
+dette statique (`python -m tools.static_debt --tools atlas`) : leur nombre ne peut que baisser. Un
+bénéfice se verrouille avec `--tighten`. Liste des écarts : issue #671.
+
 ## Démarrage
 
 `launch.py` → `main.py` → Accueil visible → préchargement contrôlé. L'Accueil n'attend
