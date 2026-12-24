@@ -1,0 +1,75 @@
+"""Automatic check of a written guide against its source facts and the game.
+
+Everything listed here blocks a guide; what only needs the owner's eye is a
+review reason ("*"), not a problem.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from tools.guide_atlas.facts import Facts
+
+TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
+          "dungeon": "dungeons"}
+FOREIGN = re.compile(r"ganym|https?:|www\.|dofuspourlesnoobs|dofusbook", re.I)
+MAX_BLOCKS = 128
+
+
+def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> list[str]:
+    problems: list[str] = []
+    wanted = [(step["stable_id"], step["step"]) for step in extracted["steps"]]
+    if [(step["id"], step["n"]) for step in guide["steps"]] != wanted:
+        problems.append("étapes ou ordre différents de la source")
+    for step, source in zip(guide["steps"], extracted["steps"]):
+        where = f"étape {step['n']}"
+        place = source.get("position")
+        if step["at"] != ([place["x"], place["y"]] if place else None):
+            problems.append(f"{where} : position différente")
+        kept = {line["id"].split(".")[0] for line in step["lines"]}
+        missing = [action["n"] for action in source["actions"] if action["checklist"] and f"a{action['n']}" not in kept]
+        if missing:
+            problems.append(f"{where} : cases absentes {missing}")
+        ids = [line["id"] for line in (*step["lines"], *step["tips"])]
+        if len(ids) != len(set(ids)):
+            problems.append(f"{where} : identifiants en double")
+        if len(ids) + 1 > MAX_BLOCKS:
+            problems.append(f"{where} : {len(ids)} lignes, trop pour le lecteur")
+        for line in (step["lead"], *(row["t"] for row in (*step["lines"], *step["tips"]))):
+            problems += [f"{where} : {found}" for found in _runs(line, facts)]
+    problems += [f"en-tête : {found}" for found in _header(guide["header"], facts)]
+    return problems
+
+
+def _runs(runs: list[list[Any]], facts: Facts) -> list[str]:
+    text = "".join(run[0] for run in runs)
+    found = []
+    if not text.strip():
+        found.append("ligne vide")
+    # Ganymède is also a character of the game: only an entity name may say it.
+    if FOREIGN.search("".join(run[0] for run in runs if len(run) == 1 or run[1] not in TABLES)):
+        found.append(f"texte ou lien étranger : {text[:60]!r}")
+    for run in runs:
+        if len(run) == 3 and facts.name(TABLES[run[1]], run[2]) != run[0]:
+            found.append(f"{run[1]} {run[2]} : ID et nom du jeu différents")
+    return found
+
+
+def _header(header: dict[str, Any], facts: Facts) -> list[str]:
+    found = []
+    needs, bring = header["prerequisites"], header["preparation"]
+    groups = [("quests", [row["id"] for row in needs["quests"]]),
+              ("quests", [number for row in needs["one_of"] for number in row["quests"]]),
+              ("achievements", [row["id"] for row in needs["achievements"]]),
+              ("monsters", [row["id"] for row in bring["monsters"]]),
+              ("monsters", [row["monster"] for row in bring["soul_stones"]]),
+              ("dungeons", [row["id"] for row in bring["dungeons"]]),
+              ("jobs", [row["id"] for row in bring["jobs"]])]
+    for table, ids in groups:
+        found += [f"{table} {number} absent du jeu" for number in ids if not facts.name(table, number)]
+    found += [f"objet {row['id']} nommé alors que le jeu ne le connaît pas" for row in bring["items"]
+              if row["name"] != (facts.name("items", row["id"]) or None)]
+    items = [row["id"] for row in bring["items"]]
+    if len(items) != len(set(items)):
+        found.append("objet compté deux fois")
+    return found
