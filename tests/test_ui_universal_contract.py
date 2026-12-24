@@ -273,13 +273,15 @@ class UiUniversalContractTests(unittest.TestCase):
             "app/modules/encyclopedia/views/achievements_view.py",
             "app/modules/encyclopedia/views/guide_catalog_view.py",
             "app/modules/encyclopedia/views/guides_view.py",
-            "app/modules/encyclopedia/views/guide_image_widgets.py",
             "app/ui/map_canvas_widget.py", "app/ui/world_scan_panel.py",
         )
         for path in paths:
             with self.subTest(path=path):
                 source = (root / path).read_text(encoding="utf-8")
                 self.assertIn("UNITY_MODULE_GEOMETRY_PX", source)
+        # The guide images only keep reading-sheet sizes, indexed beside them.
+        images = root / "app/modules/encyclopedia/views/guide_image_widgets.py"
+        self.assertIn("UNITY_GUIDE_READING_METRICS_PX", images.read_text(encoding="utf-8"))
         from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX
         self.assertEqual(
             UNITY_MODULE_GEOMETRY_PX["shell"]["settings_button_box"], 34,
