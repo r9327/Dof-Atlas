@@ -7,7 +7,7 @@ owns code. This detailed protocol is not a second unconditional startup read.
 
 Before resuming an open main-targeting PR, inspect exact HEAD/base/merge-base,
 ahead/behind, mergeability and dependency changes via the
-[branch drift preflight](docs/doctor-on-demand-pr.md#préflight-de-divergence-des-pr--436).
+[branch drift preflight](docs/outils.md#dérive-dune-pr).
 Reconcile merged dependencies, overlap or conflicts before dependent edits.
 Unknown/stale ≠ PASS; never force-push or blanket ours/theirs.
 
@@ -22,13 +22,13 @@ context; absent/changed text is read again. No proof transferred. Omit
 --compact for detail; remote PR drift remains separate. Use --structural for moves/deletion,
 dependency/cycle/architecture work; exact-SHA Graphify required before edits.
 Use agent explain for unclear routes; resolve REVIEW/BLOCKED, never guess.
-On GitHub-only without Python, follow docs/doctor-on-demand-pr.md and its
+On GitHub-only without Python, follow docs/outils.md and its
 exact-SHA/freshness artifact procedure; source or old artifacts are not tool
 execution.
 
 ### Specialist diagnostics
 
-Other Draft tools/benchmarks use docs/atlas-tools-on-demand.md
+Other Draft tools/benchmarks use docs/outils.md
 (/atlas tools, audit, ponytail, oss, bounded bench); no Windows/real DOFUS
 or phase proof by implication.
 
@@ -75,7 +75,7 @@ Every non-trivial agent consumes `ai_tool_workflow` in
 
 - tools/setup_doctor_oss.ps1 checks Ruff/zizmor
   without installation by default; -Install is separate, explicit developer
-  opt-in; neither is a runtime dependency. docs/doctor-oss-routing.md owns
+  opt-in; neither is a runtime dependency. docs/outils.md owns
   details. 34 catalog candidates ≠ 34 installed. Only approved adapters
   auto-run; keep #313 tool integration and #346 real-PC Windows evidence open.
 

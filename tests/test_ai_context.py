@@ -123,7 +123,7 @@ class AiContextTests(unittest.TestCase):
 
     def test_reading_contract_files_have_one_quality_owner(self) -> None:
         paths = ["AI_ENTRYPOINT.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
-                 "docs/doctor-on-demand-pr.md",
+                 "docs/outils.md",
                  "tools/doctor_pr_on_demand.py", "tests/test_doctor_pr_on_demand.py",
                  "tools/skills/dofus-atlas-tools/SKILL.md"]
         ownership = agent.ownership_payload(ROOT, paths)
@@ -563,6 +563,23 @@ class AiContextTests(unittest.TestCase):
         split = ai_context.compare_reading_traces(
             traces[:3] + [{**item, "task_key": "different-task"} for item in traces[3:]])
         self.assertTrue(all(item["status"] == "UNMATCHED_VARIANTS" for item in split["comparisons"]))
+
+    def test_documentation_budget_refuses_piles_dates_length_and_dead_links(self) -> None:
+        self.assertEqual(ai_context.docs_problems(ROOT), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _git(root, "init")
+            (root / "docs").mkdir()
+            (root / "docs/ok.md").write_text("[ici](ok.md) [web](https://a.b)\n", encoding="utf-8")
+            _git(root, "add", "-A")
+            self.assertEqual(ai_context.docs_problems(root), [])
+            (root / "docs/AUDIT_2027-01-05.md").write_text("[x](absent.md)", encoding="utf-8")
+            (root / "docs/long.md").write_text("mot " * (ai_context.DOCS_MAX_WORDS + 1), encoding="utf-8")
+            _git(root, "add", "-A")
+            with patch.object(ai_context, "DOCS_MAX_FILES", 2):
+                found = "\n".join(ai_context.docs_problems(root))
+            for expected in ("3 .md files, limit 2", "dated document", "broken link absent.md", "long.md: 1501 words"):
+                self.assertIn(expected, found)
 
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")

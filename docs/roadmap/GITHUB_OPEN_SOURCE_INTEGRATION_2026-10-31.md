@@ -9,7 +9,7 @@ DOFUS ATLAS est un runtime **Windows x64 / CPython 3.13 / PySide6 6.12**, avec l
 
 **Ne pas ajouter une deuxième instance de ce que fait déjà Atlas.** Owners vérifiés sur `main` :
 - Planification et routage : `tools.atlas_doctor` + `tools/atlas_doctor_lib/*`, `tools.agent`, `tools.ai_context`, `tools.tool_catalog` (dérivé des `TOOL_SPEC` ; pas un registre à recopier), `tools.tool_audit`, `tools.graphify`.
-- Benchmark : `tools.atlas_doctor perf` → `tools/atlas_doctor_lib/exhaustive_performance.py`, `tools/benchmark_atlas_exhaustive.py`, `tools/atlas_perf_attribution.py`, `tools/benchmark_phase8_memory.py`, `tools/benchmark_phase8_preload.py` et `docs/doctor_performance_lab.md`. **Un seul moteur de mesure.**
+- Benchmark : `tools.atlas_doctor perf` → `tools/atlas_doctor_lib/exhaustive_performance.py`, `tools/benchmark_atlas_exhaustive.py`, `tools/atlas_perf_attribution.py`, `tools/benchmark_phase8_memory.py`, `tools/benchmark_phase8_preload.py` et `docs/outils.md`. **Un seul moteur de mesure.**
 - Données : `app/quest_source_index.py`, `app/quest_catalog.py`, `app/local_data_cache.py`, `app/modules/encyclopedia/providers`, `tools/atlas_json_inventory.py`, `tools/atlas_json_shards.py`. Conserver offsets/shards existants jusqu'à preuve de supériorité.
 - UI Unity : `app/ui/theme.py`, `app/ui/unity_skin.py`, `app/ui/components.py`, `app/ui/styles/`, vues Encyclopedia, et `app/distribution/launcher_ui.py`. Ne pas remplacer le thème.
 - Launcher : `app/distribution/launcher.py`, `release_client.py`, `install.py`, `manifest.py`, `data_pack_plan.py`, `data_pack_store.py`, `health.py`, `self_update.py`, `install_location.py`. **Une seule chaîne d'update, hash, staging et rollback.**
@@ -140,7 +140,7 @@ Les intégrations futures doivent être réalisées **dans les PR propriétaires
 
 ## Références de gouvernance
 
-[AGENTS.md](../../AGENTS.md), [AI_ENTRYPOINT.md](../../AI_ENTRYPOINT.md), [DEVELOPMENT_GUARDRAILS.md](../../DEVELOPMENT_GUARDRAILS.md), [PERFORMANCE_GUARDRAILS.md](../../PERFORMANCE_GUARDRAILS.md), [PHASE_CERTIFICATION.md](../../PHASE_CERTIFICATION.md), [ROAD_IA.md](../../ROAD_IA.md), [Graphify](../../GRAPHIFY.md), [Doctor Perf Lab](../doctor_performance_lab.md), [Delivery Guard](../delivery/DELIVERY_GUARD.md), [outillage IA](../../tools/skills/dofus-atlas-tools/SKILL.md).
+[AGENTS.md](../../AGENTS.md), [AI_ENTRYPOINT.md](../../AI_ENTRYPOINT.md), [DEVELOPMENT_GUARDRAILS.md](../../DEVELOPMENT_GUARDRAILS.md), [PERFORMANCE_GUARDRAILS.md](../../PERFORMANCE_GUARDRAILS.md), [PHASE_CERTIFICATION.md](../../PHASE_CERTIFICATION.md), [ROAD_IA.md](../../ROAD_IA.md), [Graphify](../../GRAPHIFY.md), [Doctor Perf Lab](../outils.md), [Delivery Guard](../delivery/DELIVERY_GUARD.md), [outillage IA](../../tools/skills/dofus-atlas-tools/SKILL.md).
 
 
 ## 7. Compléments de l'audit croisé — cinq candidats supplémentaires

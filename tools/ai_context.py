@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 from importlib import metadata
 import json
+import posixpath
+import re
 import subprocess
 from statistics import median
 from pathlib import Path
@@ -20,7 +22,7 @@ QUALITY_ROOT_FILES = frozenset(
         "AI_CONTEXT.md",
         "AI_ENTRYPOINT.md",
         "docs/AI_AGENT_RULES.md",
-        "docs/doctor-on-demand-pr.md",
+        "docs/outils.md",
         "CLAUDE.md",
         ".cursor/rules/atlas-doctor.mdc",
         "DEVELOPMENT_GUARDRAILS.md",
@@ -132,6 +134,66 @@ def sync_index(root: Path = ROOT) -> bool:
 def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
     """True when ``ref`` does not store the generated index."""
     return not _git(root.resolve(), "ls-tree", "--name-only", ref, "--", INDEX_PATH.as_posix())
+
+
+# Documentation budget (#671). One subject = one file, corrected in place. Plans,
+# audits and reports live in issues. These limits only go down, never up.
+DOCS_MAX_FILES = 93
+DOCS_MAX_WORDS = 1500
+DOCS_LONG_LEGACY = {
+    "DOCTOR_ADAPTIVE_CERTIFICATION.md": 4350,
+    "PHASE_CERTIFICATION.md": 4150,
+    "docs/audits/tests/code-mort.md": 2500,
+    "docs/audits/tests/mesure.md": 2050,
+    "docs/audits/tests/registre.md": 2350,
+    "docs/distribution/LAUNCHER_V2_IMPLEMENTATION.md": 2950,
+    "docs/distribution/SETUP.md": 2650,
+    "docs/guide_source_runtime_contract.md": 6350,
+    "docs/guides/ATLAS_GUIDE_CONFORMITY.md": 8950,
+    "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md": 8400,
+    "docs/organizer/mirror-feasibility.md": 17550,
+    "docs/performance/ci-impact-selection.md": 2400,
+    "docs/performance/launcher-v2-startup-contract.md": 1900,
+    "docs/plans/atlas-v4-02-ai-context.md": 2350,
+    "docs/plans/guides-2026-10-24/04-entete-guide-succes-maquette.md": 1650,
+    "docs/plans/guides-2026-10-24/05-navigation-ergonomie-colonne-droite.md": 1750,
+    "docs/roadmap/ATLAS_IDEES_AMELIORATIONS_2026-10-28.md": 2050,
+    "docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md": 4950,
+}
+DOCS_DATED_LEGACY = frozenset({
+    "docs/plans/guides-2026-10-24/02-progression-valider-equipe.md",
+    "docs/plans/guides-2026-10-24/03-preparation-besoins-quantites.md",
+    "docs/plans/guides-2026-10-24/04-entete-guide-succes-maquette.md",
+    "docs/plans/guides-2026-10-24/05-navigation-ergonomie-colonne-droite.md",
+    "docs/plans/guides-2026-10-24/06-accueil-guides-bibliotheque.md",
+    "docs/roadmap/ATLAS_IDEES_AMELIORATIONS_2026-10-28.md",
+    "docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md",
+})
+_DOCS_DATE = re.compile(r"20\d{2}-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])")
+_DOCS_LINK = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
+
+
+def docs_problems(root: Path = ROOT) -> list[str]:
+    """Documentation that piles up, grows too long, is dated or links to nothing."""
+    tracked = [path for path in _git(root, "ls-files", "-z").split("\0") if path]
+    known = set(tracked) | {parent.as_posix() for path in tracked for parent in Path(path).parents}
+    docs = [path for path in tracked if path.endswith(".md")]
+    problems = []
+    if len(docs) > DOCS_MAX_FILES:
+        problems.append(f"{len(docs)} .md files, limit {DOCS_MAX_FILES}: update an existing one")
+    for path in docs:
+        if _DOCS_DATE.search(path) and path not in DOCS_DATED_LEGACY:
+            problems.append(f"{path}: dated document, use an issue")
+        source = root / path  # Sparse CI checkouts omit some files: read them from Git.
+        text = source.read_text(encoding="utf-8") if source.is_file() else _git(root, "show", f":{path}")
+        words, limit = len(text.split()), DOCS_LONG_LEGACY.get(path, DOCS_MAX_WORDS)
+        if words > limit:
+            problems.append(f"{path}: {words} words, limit {limit}")
+        for link in _DOCS_LINK.findall(text):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
+            if target not in known:
+                problems.append(f"{path}: broken link {link}")
+    return problems
 
 
 def normalize_path(path: str) -> str:
@@ -681,7 +743,11 @@ def main(argv: list[str] | None = None) -> int:
     if command == "check":
         ok = check_index(root, ref=args.ref)
         print("AI context index: PASS" if ok else "AI context index: STORED (run: python -m tools.ai_context sync)")
-        return 0 if ok else 1
+        problems = docs_problems(root)
+        for problem in problems:
+            print(f"documentation: {problem}")
+        print("Documentation budget: " + ("FAIL" if problems else "PASS"))
+        return 0 if ok and not problems else 1
 
     if command == "drift":
         payload = drift_report(root, args.paths or None)

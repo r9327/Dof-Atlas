@@ -12,7 +12,7 @@ py -3.13 -X utf8 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json
 
 Lire status, contrat d'édition, règles, tests, `ai_tool_workflow` et oss_selection. SCOPED_EXACT : toutes plages BEFORE_EDIT et documents non partitionnés; différés AVANT leur action ou modification du comportement couvert. CI/choix des validations/certification modifiés : PHASE_CERTIFICATION.md intégral avant édition. Doute, version inconnue, contexte perdu ou extension : replan et repli complet pertinent. REVIEW/BLOCKED : résoudre avant mutation. Reçu/paquet ≠ autorisation ni preuve de lecture. Ne jamais tronquer de règle obligatoire.
 
-GitHub-only : `docs/doctor-on-demand-pr.md` (dérive, /atlas doctor-plan SHA chemins, artefacts + freshness; /atlas doctor pour tests). Sans reçu exact, lire contrats applicables intégralement; source ≠ exécution. Structure/dépendances/suppression : Graphify exact-SHA et consommateurs selon `GRAPHIFY.md` avant édition; sans preuve, pas de refactor risqué.
+GitHub-only : `docs/outils.md` (dérive, /atlas doctor-plan SHA chemins, artefacts + freshness; /atlas doctor pour tests). Sans reçu exact, lire contrats applicables intégralement; source ≠ exécution. Structure/dépendances/suppression : Graphify exact-SHA et consommateurs selon `GRAPHIFY.md` avant édition; sans preuve, pas de refactor risqué.
 
 Préserver données, identité character:<id>, vérité canonique, comportement, sécurité et permissions. Pas de doublon, régression masquée, faux PASS ni garde-fou affaibli. Diff limité, source/consommateurs/tests inspectés avant patch. Spécialistes : `tools.tool_catalog`, `tools/skills/dofus-atlas-tools/SKILL.md`, `.agents/skills/`, outils autorisés uniquement.
 

@@ -53,7 +53,7 @@ inspect the individual `approved_oss_execution.tools` statuses, then
 `agent validate`. If scope expands, replan.
 
 For tools beyond Doctor and Graphify, the authorized command and artifact
-route is `docs/atlas-tools-on-demand.md`. Use `/atlas tools` to discover the
+route is `docs/outils.md`. Use `/atlas tools` to discover the
 canonical catalog, and the exact approved `audit`, `ponytail`, `oss` or
 `bench` modes when the agent has no checkout; do not invent an arbitrary
 remote tool-execution command or treat a simulated eight-process bench as
@@ -61,7 +61,7 @@ live DOFUS evidence.
 
 If the agent has **GitHub-only access** (no executable checkout), it may
 request Doctor or Graphify on an open PR (including Draft) using the authorized
-on-demand workflow described in `docs/doctor-on-demand-pr.md`. Read the
+on-demand workflow described in `docs/outils.md`. Read the
 report/artifact for the exact current PR HEAD, not just the workflow definition.
 Do not claim local tests or Windows behavior from a remote Ubuntu diagnostic.
 

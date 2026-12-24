@@ -42,8 +42,7 @@ bypassed Delivery Guard/CI, second registry, bot or workflow.
 
 **Complete every scoped PR in Draft before GitHub certification.**
 In Draft: focused local checks only, no repeated FULL, Phase, memory or
-distribution runs. GitHub-only: docs/doctor-on-demand-pr.md and
-docs/atlas-tools-on-demand.md, exact-SHA artifacts. Missing artifact = NOT_RUN.
+distribution runs. GitHub-only: docs/outils.md, exact-SHA artifacts. Missing artifact = NOT_RUN.
 
 ### Final certification
 

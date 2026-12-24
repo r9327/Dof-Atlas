@@ -2,6 +2,7 @@ schema_version: 1
 scope: shared_ui
 kind: shared_infrastructure
 working_set:
+  - docs/ui.md
   - app/pages/dev_ui_page.py
   - app/ui/theme.py
   - app/ui/components.py

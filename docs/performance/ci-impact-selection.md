@@ -31,7 +31,7 @@ préchargement. Pour le mesurer, lancer la campagne à la demande.
 
 À la demande : GitHub, Actions, « Atlas Doctor Complete Benchmark » (campagne et
 EXE) ou « Atlas Windows Distribution », sur la branche voulue. Les benchmarks
-bornés restent disponibles par commentaire, voir `docs/atlas-tools-on-demand.md`.
+bornés restent disponibles par commentaire, voir `docs/outils.md`.
 
 ## Rejeu sur des PR passées
 

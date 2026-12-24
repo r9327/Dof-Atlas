@@ -24,7 +24,6 @@ working_set:
   - tests/test_phase8_memory_tolerance.py
   - tools/benchmark_atlas_exhaustive.py
   - tests/test_atlas_exhaustive_benchmark.py
-  - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
   - scripts/windows/quest_assets.py
@@ -61,7 +60,7 @@ working_set:
   - tests/test_doctor_pr_on_demand.py
   - tools/doctor_dev_lot.py
   - tests/test_doctor_dev_lot.py
-  - docs/doctor-on-demand-pr.md
+  - docs/outils.md
   - tests/test_ci_domain_certification.py
   - tests/test_doctor_ci_orchestrator.py
   - tests/test_graphify_workflow_budget.py

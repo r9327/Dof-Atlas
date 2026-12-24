@@ -129,7 +129,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("TOOL_SPEC", skill)
 
     def test_oss_docs_do_not_require_manual_enable_on_normal_check(self) -> None:
-        docs = _committed_text("docs/doctor-oss-routing.md")
+        docs = _committed_text("docs/outils.md")
         self.assertIn("agent check --run-tests", docs)
         self.assertIn("automatiquement", docs)
         self.assertIn("--verify-live", docs)

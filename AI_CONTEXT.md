@@ -56,7 +56,7 @@ natifs pertinents, les résultats OSS prouvés et les lacunes.
 `oss_selection` reste une recommandation : elle ne prouve aucune exécution.
 Ne jamais confondre `ai_tool_workflow` et un certificat de Phase.
 Lire `AI_ENTRYPOINT.md` pour les règles d'autorité et
-`docs/doctor-oss-routing.md` pour qualifier Ruff/zizmor sur Windows.
+`docs/outils.md` pour qualifier Ruff/zizmor sur Windows.
 
 ## Carte rapide
 

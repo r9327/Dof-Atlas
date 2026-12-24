@@ -71,7 +71,7 @@ This keeps an exact-SHA structural map available to GitHub-based agents without 
 
 For Draft PRs, a collaborator can request an explicit exact-SHA map using
 `/atlas graphify [SHA]` on the PR after the on-demand workflow is merged on
-`main`. See `docs/doctor-on-demand-pr.md` for authorization, report retrieval
+`main`. See `docs/outils.md` for authorization, report retrieval
 and missing/stale artifact states. This does not trigger final certification.
 
 ## Safety / project integration
