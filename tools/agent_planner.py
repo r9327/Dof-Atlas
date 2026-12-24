@@ -286,7 +286,7 @@ def build_plan(
     mode_argument = depth["integrity_mode"].casefold()
     rules = list(impact.get("rules", []))
     if structural:
-        rules.append("GRAPHIFY.md")
+        rules.append("AI_ENTRYPOINT.md")
     if depth["level"] == "HARD":
         rules.append("PHASE_CERTIFICATION.md")
 

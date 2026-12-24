@@ -164,7 +164,7 @@ class DoctorAiUsageContractTests(unittest.TestCase):
 
     def test_documentation_and_bootstrap_are_explicit_and_consistent(self):
         root = Path(__file__).resolve().parents[1]
-        names = ["AI_ENTRYPOINT.md", "AI_CONTEXT.md",
+        names = ["AI_ENTRYPOINT.md", "AGENTS.md",
                  "tools/skills/dofus-atlas-tools/SKILL.md",
                  ".agents/skills/evidence-driven-validation/SKILL.md",
                  "CLAUDE.md", ".github/copilot-instructions.md",

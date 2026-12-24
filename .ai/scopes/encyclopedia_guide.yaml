@@ -95,10 +95,8 @@ working_set:
   - tools/atlas_guide_pipeline.py
   - tools/guide_routes/
   - tests/test_guide_routes_dev.py
-  - docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md
-  - docs/guides/GANYMEDE_EXTRACTEUR.md
+  - docs/guides.md
   - data/encyclopedia/guides/ganymede_extracted/
-  - docs/guides/GANYMEDE_RESOLUTION_IDS.md
   - data/encyclopedia/guides/ganymede_resolved/
   - tools/build_guide_ultime_gps_route.py
   - tools/atlas_guide_sequence_gate.py
@@ -121,9 +119,6 @@ working_set:
   - tests/test_guide_shared_route_contract.py
   - tests/test_entity_link_roles.py
   - tests/test_guide_trusted_source_package.py
-  - docs/guide_source_runtime_contract.md
-  - docs/guides/ATLAS_GUIDE_CONFORMITY.md
-  - docs/guides/archive/pr-363-history-2026-12-01.md
   - app/core/entity_identity.py
   - app/modules/encyclopedia/views/ganymede_guide_shell.py
   - app/modules/encyclopedia/widgets/guide_card.py

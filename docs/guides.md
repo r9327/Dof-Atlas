@@ -1,0 +1,142 @@
+# Guides
+
+Un seul lecteur pour tous les guides, des faits vérifiés, la progression par
+personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
+
+## État
+
+- **Guide Ultime** : route canonique `data/routes/guide_ultime_manual/manifest_v1.json`,
+  statut `CERTIFIED`. Verrou : `canonical_lock_v1.json`, même dossier.
+- **Dofus Sylvestre** : deuxième guide optimisé.
+- **Guides Ganymède** : 95 guides, 7 705 étapes, extraits et reliés aux IDs du jeu.
+  Aucun n'est activé dans l'app. Pilote : Dofus Cawotte (Dokoko seulement si Cawotte
+  est introuvable), puis un guide à la fois (#451).
+- **Parcours générés** Ultime et Rush : aperçus de développement, non branchés.
+
+Un ancien PASS ne vaut pas pour un nouveau commit.
+
+## Règles produit
+
+- **Une fiche source = une fiche Atlas.** Ordre, actions, notes et choix sont gardés.
+  Rien n'est résumé, fusionné ni inventé.
+- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu ni
+  de palette propre aux Guides.
+- Cliquer une coordonnée copie exactement `/travel x,y`. Aucune commande n'est envoyée
+  au jeu. Coordonnée invalide : refusée. Pas de calculateur de Zaap dans les Guides.
+- Quête, succès, monstre et boss ouvrent la fiche Atlas; un objet copie son nom.
+- L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
+  validée par ce personnage.
+- Valider une fiche est un geste du joueur. Une quête citée ne prouve pas que la fiche
+  est finie. Une case cochée ne termine ni quête ni succès.
+- Préparation : quantités réelles, sans double comptage. Une quantité absente reste
+  absente.
+- L'accueil des guides ne charge que les métadonnées. Une route est chargée au clic,
+  libérée au retour.
+
+## Identités et progression
+
+- Personnage : `character:<id_dofus>`. Jamais le nom, l'ordre ou le PID.
+- Guide importé : `source_guide:<guide_id>`; fiche : `source:<guide_id>:<source_step_id>`.
+- `GuideProgressService` est le seul à écrire. Guides, Quêtes et Succès partagent la
+  même vérité.
+- Droits et prérequis sont revérifiés à chaque écriture. Un service libéré ne peut
+  plus écrire.
+- Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact, la
+  progression s'affiche « inconnue », jamais 100 %.
+
+## Contenu Ganymède
+
+- On stocke des **faits** : IDs, ordre, quantités, coordonnées, type d'action. Jamais le
+  texte rédigé, les captures ni les astuces. Les libellés viennent des données du jeu.
+- Pages brutes en cache local (`.cache/ganymede/`), hors Git.
+- Un ID est résolu seulement si une donnée du jeu le désigne seul. Jamais « le plus
+  proche ». Sinon `ambiguous` ou `unknown`, avec la raison.
+- Des coordonnées seules ne choisissent pas une carte, sauf un zaap unique.
+- Si le jeu et le guide se contredisent, le jeu gagne et l'écart est noté.
+- Le numéro de quête Ganymède n'est pas l'ID du jeu.
+
+Résolu aujourd'hui : quêtes 97 %, objets 99,8 %, PNJ 56 %, objectifs 32 %, cartes 11 %
+(surtout à cause des déplacements relatifs).
+
+```powershell
+py -3.13 -m tools.ganymede_guides                   # rapport, lecture seule
+py -3.13 -m tools.ganymede_guides --fetch --write   # récupère ce qui manque
+py -3.13 -m tools.ganymede_ids --json               # relie aux IDs du jeu
+```
+
+`tools.ganymede_ids` a besoin des données du jeu : voir `docs/donnees.md`. Résultats :
+`ganymede_extracted/` et `ganymede_resolved/`, dans `data/encyclopedia/guides/`.
+
+## Mettre un guide importé en service
+
+1. **Comparer** la source et Atlas, avant et après, avec `tools.atlas_guide_conformity`.
+   Zéro écart, inventaire complet, référence indépendante de l'export Atlas.
+2. **Préparer** un candidat hors de l'app : `tools.atlas_guide_pipeline`. Il ne s'active
+   jamais seul.
+3. **Installer** en transaction : `tools.atlas_guide_package_publisher`. Version immuable,
+   sélection vérifiée, retour arrière sans toucher à la progression.
+4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source et version contrôlés, plus
+   un témoin indépendant révocable. Un doute : guide fermé, jamais un autre à la place.
+5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362), avant le guide suivant.
+
+Le registre de production et ce témoin n'existent pas encore. Un drapeau dans un JSON,
+une empreinte ou un test sur données fictives ne remplacent ni l'un ni l'autre.
+Diagnostic manuel du pilote : `tests/test_atlas_guide_live_cawotte_probe.py`.
+
+## Générateur de parcours
+
+`tools.guide_routes` ordonne hors ligne deux profils : **Ultime** (succès) et **Rush**
+(Dofus et niveaux). Il ne publie rien et ne lit pas la progression.
+
+- On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
+- Priorité : prérequis et niveaux, puis moins de cartes revisitées, puis moins de marche.
+- Une carte inconnue reste inconnue. Deux cartes aux mêmes coordonnées sont différentes.
+- L'XP ne départage jamais deux quêtes. Un gain au passage ne justifie pas un détour.
+- Combat commun proposé seulement si boss, salle, instance, prises et prérequis
+  concordent. Le même boss ne suffit pas.
+- Les stocks sont annoncés, jamais supposés acquis. Événements exclus.
+- Les guides du web servent à comparer; ils ne créent ni prérequis ni verrou.
+- Le parcours d'origine reste disponible si un bloc optimisé ne convient pas.
+
+```powershell
+py -3.13 -m tools.guide_routes generer --inputs <sources> --stable <export-client> --sortie <nouveau-dossier>
+py -3.13 -m tools.guide_routes bilan --inputs <sources> --snapshot <instantané> --sortie <bilan.json>
+py -3.13 -m tools.guide_routes regressions --inputs <sources>
+```
+
+Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460. Premiers cas à
+vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523, 1524,
+1526).
+
+## Contrôler les guides
+
+```powershell
+py -3.13 -m tools.guide_tools_cli doctor
+```
+
+Entrées officielles, sans numéro de version : `tools.guide_gps` (GPS du joueur),
+`tools.guide_forensic`, `tools.validate_guide_ultime_manual_transversals` et
+`tools.guide_tools` (Guide Integrity). Les anciennes versions restent dans l'historique Git.
+
+`tools.guide_integrity_contracts` fixe la frontière : chaque action devient une `GuideAction`,
+et on contrôle ces données, pas le texte affiché. Text heuristics stay compatibility
+diagnostics and must not be promoted blindly from REVIEW to HARD.
+
+Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
+
+## Où c'est dans le code
+
+- Page Guides : `app/modules/encyclopedia/views/guides_view.py` (montage, navigation), une
+  partie par rôle dans `guides_*_section.py`, éléments réutilisés dans `guide_*_widgets.py`.
+- Lecteur : `manual_route_guides_view`, `shared_manual_*`, `guide_catalog_view`, même
+  dossier.
+- Route Ultime : `services/guide_ultime_manual_route.py` et
+  `guide_ultime_manual_runtime_service.py`.
+- Import : `services/guide_shared_route_contract.py`,
+  `guide_imported_manual_runtime_service.py`, `guide_trusted_source_package.py`.
+- Progression : `services/guide_progress_service.py`.
+- Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
+
+Point lent connu : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s,
+car la route est alors calculée. L'app installée embarque la route calculée; durée sur
+l'EXE à mesurer (#502).

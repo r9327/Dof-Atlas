@@ -1,7 +1,7 @@
 """Write the measured figures of every module (#589, step 1).
 
 Combines a timing campaign, a coverage campaign and the CI history into one
-JSON per run plus the Markdown tables of ``docs/audits/tests/mesure.md``.
+JSON per run, then prints the Markdown tables to paste into the audit issue (#688).
 """
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from tools.test_audit.runner import FIXTURE, RAW, ROOT
 
 PRIORITY = ("encyclopedia_quests", "encyclopedia_achievements", "encyclopedia_guide")
 FACTS = RAW / "facts.json"
-START, END = "<!-- TEST_AUDIT_TABLES_START -->", "<!-- TEST_AUDIT_TABLES_END -->"
 
 
 def _module(owner: dict[str, str], test_file: str, targets: list[str], reads: list[str]) -> str:
@@ -146,16 +145,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--coverage", type=Path, default=RAW / "coverage")
     parser.add_argument("--checkout", action="append", type=Path, default=[],
                         help="checkouts used by the campaign (repeatable)")
-    parser.add_argument("--document", type=Path, default=ROOT / "docs/audits/tests/mesure.md")
     args = parser.parse_args(argv)
     history = json.loads(HISTORY.read_text(encoding="utf-8"))["tests"] if HISTORY.is_file() else {}
     facts = build_facts(args.timing, args.coverage, history, [ROOT, *args.checkout])
     FACTS.parent.mkdir(parents=True, exist_ok=True)
     FACTS.write_text(json.dumps(facts, ensure_ascii=False), encoding="utf-8")
-    text = args.document.read_text(encoding="utf-8")
-    before, rest = text.split(START, 1)
-    args.document.write_text(before + START + "\n" + markdown(facts) + "\n" + END + rest.split(END, 1)[1],
-                             encoding="utf-8")
+    print(markdown(facts))
     return 0
 
 

@@ -3,8 +3,7 @@
     "**",
     ".ai/**",
     "AGENTS.md",
-    "AI_CONTEXT.md",
-    "ROAD_IA.md",
+    "README.md",
     "app/AGENTS.md",
     "data/AGENTS.md",
     "tests/AGENTS.md",
@@ -39,7 +38,6 @@
     ".gitattributes",
     "AGENTS.md",
     "DEVELOPMENT_GUARDRAILS.md",
-    "PERFORMANCE_GUARDRAILS.md",
     ".github/workflows/**",
     ".github/dependabot.yml"
   ],

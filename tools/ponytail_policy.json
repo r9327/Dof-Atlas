@@ -4,9 +4,7 @@
   "mode": "advisory",
   "authority": {
     "takes_precedence": [
-      "ZERO_TRUST_RULES.md",
       "DEVELOPMENT_GUARDRAILS.md",
-      "PERFORMANCE_GUARDRAILS.md",
       "PHASE_CERTIFICATION.md"
     ],
     "rule": "Ponytail is a minimalism decision filter. It never overrides correctness, validation, security, accessibility, persistence safety or Atlas-specific guardrails."

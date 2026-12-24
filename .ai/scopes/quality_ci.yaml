@@ -4,12 +4,9 @@ kind: shared_infrastructure
 working_set:
   - AGENTS.md
   - AI_ENTRYPOINT.md
-  - AI_CONTEXT.md
   - tools/skills/dofus-atlas-tools/SKILL.md
   - .ai/context-map.yaml
   - docs/AI_AGENT_RULES.md
-  - ROAD_IA.md
-  - docs/AI_READING_P0.md
   - tests/test_ai_context.py
   - CLAUDE.md
   - .github/copilot-instructions.md
@@ -26,14 +23,12 @@ working_set:
   - tests/test_phase8_memory_tolerance.py
   - tools/benchmark_atlas_exhaustive.py
   - tests/test_atlas_exhaustive_benchmark.py
-  - docs/doctor_performance_lab.md
   - .gitignore
   - tests/test_distribution_craft_seed.py
   - scripts/windows/quest_assets.py
   - tests/test_distribution_quest_assets.py
   - .github/workflows/
   - .ai/scopes/
-  - .ai/README.md
   - tests/test_phase_certification_guardrails.py
   - tools/agent.py
   - tests/test_agent_tool.py
@@ -63,12 +58,11 @@ working_set:
   - tests/test_doctor_pr_on_demand.py
   - tools/doctor_dev_lot.py
   - tests/test_doctor_dev_lot.py
-  - docs/doctor-on-demand-pr.md
+  - docs/outils.md
   - tests/test_ci_domain_certification.py
   - tests/test_doctor_ci_orchestrator.py
   - tests/test_graphify_workflow_budget.py
   - PHASE_CERTIFICATION.md
-  - DOCTOR_ADAPTIVE_CERTIFICATION.md
   - tests/test_ci_setup_python_pins.py
   - tests/test_atlas_doctor_agent_protocol.py
   - tests/test_doctor_local_integration.py
@@ -104,14 +98,10 @@ working_set:
   - tools/atlas_doctor_lib/focused_qt_routes.json
   - tests/test_ci_focused_qt.py
   - tests/capture_ganymede_shell.py
-  - docs/performance/ci-workflows.md
-  - docs/performance/ci-failure-report.md
   - tests/test_ci_pr_proof.py
   - tools/ci_failure_report.py
   - tools/ci_auto_merge.py
   - tests/test_ci_auto_merge.py
-  - docs/delivery/AUTO_MERGE.md
-  - docs/delivery/DELIVERY_GUARD.md
   - tests/test_public_pr_ci_guardrails.py
   - tests/test_security_hardening_guardrails.py
   - tools/ci_lfs_cache.py
@@ -123,9 +113,6 @@ working_set:
   - tests/test_atlas_doctor_consumer_sites.py
   - tests/test_atlas_doctor_refactor_simulation.py
   - tests/test_doctor_evidence_contracts.py
-  - GRAPHIFY.md
-  - docs/agentic/DOCTOR_5_ENGINES_ROADMAP.md
-  - docs/agentic/GRAPHIFY_117_STAGED_CLEANUP.md
   - .agents/skills/safe-architecture-cleanup/SKILL.md
   - tools/atlas_doctor_io_runner.py
   - tools/graphify.py
@@ -240,7 +227,6 @@ shared_dependencies: []
 context_entries:
   - .agents/skills/
   - tools/skills/dofus-atlas-tools/SKILL.md
-  - GRAPHIFY.md
   - tests/
   - .github/workflows/
   - .githooks/

@@ -63,33 +63,19 @@ Règles essentielles :
 - protéger les données utilisateur, notamment `data/local/zaaps.json` ;
 - distinguer `PASS`, `REVIEW`, panne d’environnement et certification finale.
 
-Consultez le [guide de contribution](docs/CONTRIBUTING.md) avant d’ouvrir une PR.
+Consultez [« Livrer une PR »](PHASE_CERTIFICATION.md#livrer-une-pr) avant d’ouvrir une PR.
 
-### RTK pour Codex (optionnel)
+## Documentation
 
-`tools/install_rtk.ps1` est un utilitaire **manuel** de configuration RTK,
-non requis pour lancer Atlas, Doctor ou la CI et non destiné à une exécution
-automatique par un agent. Pour une configuration limitée au projet, sur Windows :
+Une doc courte par sujet, tenue à jour avec le code : [architecture](docs/architecture.md),
+[interface](docs/ui.md), [guides](docs/guides.md), [Organizer](docs/organizer.md),
+[données](docs/donnees.md), [tests et CI](PHASE_CERTIFICATION.md),
+[outils](docs/outils.md), [distribution](docs/distribution.md),
+[vitesse et mémoire](DEVELOPMENT_GUARDRAILS.md#17-performance). Corrigez la doc du sujet dans
+la même PR, sans en ajouter une. Feuille de route : issue #671.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/install_rtk.ps1 -Project
-```
-
-Le script installe RTK et, sauf `-SkipRipgrep`, ripgrep via `winget` **uniquement
-si ces commandes manquent**. Une installation requiert `winget` ; si les outils
-sont déjà présents, `winget` n'est pas nécessaire. L'option `-Project`
-configure Codex pour ce projet ; sans elle, `rtk init -g --codex` modifie
-la configuration globale de Codex. À utiliser seulement sur demande explicite,
-sans intégration au démarrage ni à la validation automatique.
-
-## Documentation technique
-
-- [`GRAPHIFY.md`](GRAPHIFY.md) — carte d’architecture et preuves structurelles ;
-- [`DEVELOPMENT_GUARDRAILS.md`](DEVELOPMENT_GUARDRAILS.md) — garde-fous de développement ;
-- [`PERFORMANCE_GUARDRAILS.md`](PERFORMANCE_GUARDRAILS.md) — budgets et règles de performance ;
-- [`ZERO_TRUST_RULES.md`](ZERO_TRUST_RULES.md) — règles de preuve et de sécurité ;
-- [`docs/distribution/SETUP.md`](docs/distribution/SETUP.md) — distribution Windows.
-- [`docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md`](docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md) — audit de 29 projets GitHub, raccordement dans les modules existants, exclusions et validation avant adoption.
+`tools/install_rtk.ps1` est un réglage Codex manuel et facultatif : ni l'app, ni Doctor, ni
+la CI n'en ont besoin.
 
 ## Licence et marques
 

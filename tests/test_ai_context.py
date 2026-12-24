@@ -10,6 +10,7 @@ from typing import Iterable
 from unittest.mock import patch
 
 from tools import agent, ai_context
+from tools.atlas_doctor_lib.guardian_packs import guardian_plan
 from tools.check_generated_files import find_forbidden
 
 
@@ -115,15 +116,16 @@ class AiContextTests(unittest.TestCase):
     def test_dependency_rules_do_not_expand_edit_ownership(self) -> None:
         path = "app/services/maps/example.py"
         result = agent.impact_payload(ROOT, [path])
-        self.assertIn("PERFORMANCE_GUARDRAILS.md", result["rules"])
+        self.assertIn("DEVELOPMENT_GUARDRAILS.md", result["rules"])
+        self.assertIn("performance", guardian_plan(result)["selected_ids"])  # inherited from shared_ui
         self.assertEqual(result["scopes"], ["cartography"])
         self.assertIn("shared_ui", result["rule_scopes"])
         self.assertEqual(result["ownership"][path]["primary_scope"], "cartography")
         self.assertNotIn("app/ui/components.py", result["working_set"])
 
     def test_reading_contract_files_have_one_quality_owner(self) -> None:
-        paths = ["AI_ENTRYPOINT.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
-                 "docs/AI_READING_P0.md", "docs/doctor-on-demand-pr.md",
+        paths = ["AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
+                 "docs/outils.md",
                  "tools/doctor_pr_on_demand.py", "tests/test_doctor_pr_on_demand.py",
                  "tools/skills/dofus-atlas-tools/SKILL.md"]
         ownership = agent.ownership_payload(ROOT, paths)
@@ -131,7 +133,7 @@ class AiContextTests(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path):
                 self.assertEqual(ownership["paths"][path]["primary_scope"], "quality_ci")
-        for path in paths[:5]:
+        for path in paths[:4]:
             self.assertEqual(ai_context.classify_path(path), "quality")
         impact = agent.impact_payload(ROOT, ["tools/doctor_pr_on_demand.py"])
         self.assertIn("tests.test_doctor_pr_on_demand", impact["recommended_tests"])
@@ -148,7 +150,6 @@ class AiContextTests(unittest.TestCase):
             "config/example.json": "data",
             "tests/test_repository_git_hooks.py": "tests",
             "tools/atlas_integrity.py": "quality",
-            "ROAD_IA.md": "quality",
             ".github/workflows/app-ci.yml": "quality",
             ".githooks/pre-commit": "quality",
             ".agents/skills/find-docs/SKILL.md": "quality",
@@ -162,25 +163,19 @@ class AiContextTests(unittest.TestCase):
         guide_docs = ai_context.recommended_context(
             ["app/modules/encyclopedia/views/guides_view.py"]
         )
-        self.assertIn("GUIDE_ULTIME_STATUS.md", guide_docs)
-        self.assertIn("PERFORMANCE_GUARDRAILS.md", guide_docs)
-        self.assertNotIn("ZERO_TRUST_RULES.md", guide_docs)
+        self.assertIn("docs/guides.md", guide_docs)
+        self.assertIn("DEVELOPMENT_GUARDRAILS.md", guide_docs)
+        self.assertNotIn("docs/outils.md", guide_docs)
 
         quality_docs = ai_context.recommended_context(["tools/atlas_integrity.py"])
-        self.assertIn("ROAD_IA.md", quality_docs)
-        self.assertIn("ZERO_TRUST_RULES.md", quality_docs)
+        self.assertIn("docs/outils.md", quality_docs)
+        self.assertIn("DEVELOPMENT_GUARDRAILS.md", quality_docs)
         self.assertIn("PHASE_CERTIFICATION.md", quality_docs)
 
-    def test_road_ia_is_compact_and_has_one_actionable_next_lot(self) -> None:
-        roadmap = (ROOT / "ROAD_IA.md").read_text(encoding="utf-8")
-        self.assertLessEqual(len(roadmap.splitlines()), 160)
-        self.assertEqual(roadmap.count(" — NEXT — "), 1)
-        self.assertRegex(roadmap, r"(?m)^### IA-[A-Z0-9]+ — NEXT — \S")
-        self.assertIn("Maximum 160 lignes", roadmap)
+    def test_every_pull_request_runs_the_documentation_check(self) -> None:
         workflow = (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         routes = json.loads((ROOT / "tools/atlas_doctor_lib/ci_routes.json").read_text(encoding="utf-8"))
         self.assertIn("workflow_call:", workflow)
-        self.assertIn("ROAD_IA.md", routes["ai-context-ci"])
         self.assertIn("**", routes["ai-context-ci"])  # all PR diffs guard index freshness
 
     def test_v2_scope_rule_routes_reference_existing_contracts(self) -> None:
@@ -189,7 +184,7 @@ class AiContextTests(unittest.TestCase):
             defaults,
             [
                 "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
-                "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md",
+                "DEVELOPMENT_GUARDRAILS.md",
             ],
         )
 
@@ -237,7 +232,7 @@ class AiContextTests(unittest.TestCase):
 
         self.assertIn("data/AGENTS.md", scopes["encyclopedia_guide"]["rule_entries"])
         self.assertIn("PHASE_CERTIFICATION.md", scopes["encyclopedia_guide"]["rule_entries"])
-        self.assertIn("PERFORMANCE_GUARDRAILS.md", scopes["shared_ui"]["rule_entries"])
+        self.assertIn("app/AGENTS.md", scopes["shared_ui"]["rule_entries"])
         self.assertIn("tools/AGENTS.md", scopes["quality_ci"]["rule_entries"])
         self.assertIn("tests/AGENTS.md", scopes["quality_ci"]["rule_entries"])
         self.assertEqual(scopes["encyclopedia_bestiary"]["canonical_entries"], [])
@@ -564,10 +559,27 @@ class AiContextTests(unittest.TestCase):
             traces[:3] + [{**item, "task_key": "different-task"} for item in traces[3:]])
         self.assertTrue(all(item["status"] == "UNMATCHED_VARIANTS" for item in split["comparisons"]))
 
+    def test_documentation_budget_refuses_piles_dates_length_and_dead_links(self) -> None:
+        self.assertEqual(ai_context.docs_problems(ROOT), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _git(root, "init")
+            (root / "docs").mkdir()
+            (root / "docs/ok.md").write_text("[ici](ok.md) [web](https://a.b)\n", encoding="utf-8")
+            _git(root, "add", "-A")
+            self.assertEqual(ai_context.docs_problems(root), [])
+            (root / "docs/AUDIT_2027-01-05.md").write_text("[x](absent.md)", encoding="utf-8")
+            (root / "docs/long.md").write_text("mot " * (ai_context.DOCS_MAX_WORDS + 1), encoding="utf-8")
+            _git(root, "add", "-A")
+            with patch.object(ai_context, "DOCS_MAX_FILES", 2):
+                found = "\n".join(ai_context.docs_problems(root))
+            for expected in ("3 .md files, limit 2", "dated document", "broken link absent.md", "long.md: 1501 words"):
+                self.assertIn(expected, found)
+
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)
-        self.assertIn("AI_CONTEXT.md", agents)
+        self.assertIn("README.md", agents)
         contract = "docs/AI_AGENT_RULES.md"
         self.assertIn(contract, agents)
         self.assertIn(contract, ai_context.recommended_context([]))

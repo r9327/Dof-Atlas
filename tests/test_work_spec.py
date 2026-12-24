@@ -33,7 +33,7 @@ class WorkSpecTests(unittest.TestCase):
             "shared_dependencies": ["persistence_identity"],
             "rules": ["AGENTS.md", "DEVELOPMENT_GUARDRAILS.md"],
             "canonical_entries": ["data/routes/guide_ultime_manual/"],
-            "context_entries": ["AI_CONTEXT.md"],
+            "context_entries": ["AI_ENTRYPOINT.md"],
         }
         build_plan.return_value = {
             "status": "READY",

@@ -53,7 +53,7 @@ inspect the individual `approved_oss_execution.tools` statuses, then
 `agent validate`. If scope expands, replan.
 
 For tools beyond Doctor and Graphify, the authorized command and artifact
-route is `docs/atlas-tools-on-demand.md`. Use `/atlas tools` to discover the
+route is `docs/outils.md`. Use `/atlas tools` to discover the
 canonical catalog, and the exact approved `audit`, `ponytail`, `oss` or
 `bench` modes when the agent has no checkout; do not invent an arbitrary
 remote tool-execution command or treat a simulated eight-process bench as
@@ -61,7 +61,7 @@ live DOFUS evidence.
 
 If the agent has **GitHub-only access** (no executable checkout), it may
 request Doctor or Graphify on an open PR (including Draft) using the authorized
-on-demand workflow described in `docs/doctor-on-demand-pr.md`. Read the
+on-demand workflow described in `docs/outils.md`. Read the
 report/artifact for the exact current PR HEAD, not just the workflow definition.
 Do not claim local tests or Windows behavior from a remote Ubuntu diagnostic.
 
@@ -108,7 +108,7 @@ install, import, execute, license, or qualify the detected candidates.
 ## Routing rules
 
 - Broad repository health or post-change verification: select the current Doctor contract through `tools.tool_catalog` and follow its declared modes/costs.
-- Structural refactor, deletion, dependency/cycle work or blast-radius analysis: Graphify is mandatory under the root contract. Read `GRAPHIFY.md`, use an exact-candidate-SHA graph when available, and confirm important consumers against source/tests before changing code.
+- Structural refactor, deletion, dependency/cycle work or blast-radius analysis: Graphify is mandatory under the root contract. Read `AI_ENTRYPOINT.md` § Graphify, use an exact-candidate-SHA graph when available, and confirm important consumers against source/tests before changing code.
 - Tool inventory, consolidation or readiness analysis: use `py -3.13 -m tools.tool_audit --json` together with `tools.tool_catalog`; neither is sole proof that an apparently unused file is dead.
 - AI context/navigation: use `tools.ai_context` and the scope manifests under `.ai/scopes/` rather than inventing a parallel context index.
 - Integrity, Guide, agent/planner or other specialist work: query the catalog for the capability first, then use the selected canonical entry point and its `TOOL_SPEC`.

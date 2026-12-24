@@ -43,7 +43,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
 
     def test_mirror_document_has_an_exact_organizer_owner_without_a_docs_wildcard(self):
         from tools import agent
-        path = "docs/organizer/mirror-feasibility.md"
+        path = "docs/organizer.md"
         report = agent.impact_payload(ROOT, [path])
         self.assertEqual(report["unowned_paths"], [])
         self.assertEqual(report["ambiguous_paths"], [])
@@ -99,7 +99,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         """A provider must request the actual tool workflow, not merely name Doctor."""
         providers = [
             "CLAUDE.md", ".github/copilot-instructions.md",
-            ".cursor/rules/atlas-doctor.mdc", "AI_CONTEXT.md",
+            ".cursor/rules/atlas-doctor.mdc", "AGENTS.md",
         ]
         for name in providers:
             with self.subTest(name=name):
@@ -115,7 +115,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("native_routes_executed_by_selection=false", canonical)
 
     def test_startup_guides_do_not_require_duplicate_preflight(self) -> None:
-        for path in ("AI_CONTEXT.md", "ROAD_IA.md",
+        for path in ("AI_ENTRYPOINT.md",
                      "tools/skills/dofus-atlas-tools/SKILL.md",
                      ".agents/skills/codebase-navigation/SKILL.md",
                      ".agents/skills/evidence-driven-validation/SKILL.md"):
@@ -129,7 +129,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("TOOL_SPEC", skill)
 
     def test_oss_docs_do_not_require_manual_enable_on_normal_check(self) -> None:
-        docs = _committed_text("docs/doctor-oss-routing.md")
+        docs = _committed_text("docs/outils.md")
         self.assertIn("agent check --run-tests", docs)
         self.assertIn("automatiquement", docs)
         self.assertIn("--verify-live", docs)

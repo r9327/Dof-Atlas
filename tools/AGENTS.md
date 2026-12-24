@@ -1,6 +1,6 @@
 # Tooling-local agent guidance
 
-Root `AGENTS.md`, `ZERO_TRUST_RULES.md` and certification rules apply.
+Root `AGENTS.md`, `DEVELOPMENT_GUARDRAILS.md` and certification rules apply.
 
 - Audits/gates/baselines detect regressions: never weaken for green.
 - Deterministic, inspectable scripts, explicit nonzero failure exit codes.

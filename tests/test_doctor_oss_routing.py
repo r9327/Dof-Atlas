@@ -636,22 +636,28 @@ class DoctorOssRoutingTests(unittest.TestCase):
         self.assertEqual(result["oss_advisory"]["status"], "NOT_RUN")
         oss.assert_not_called()
 
+    @staticmethod
+    def _study_rows():
+        identifiers = ([f"ATOSS-{number:02d}" for number in range(1, 30)]
+                       + [f"AT-SUP-{number:02d}" for number in range(1, 6)])
+        return [{"id": identifier, "name": "x", "url": "https://github.com/a/x",
+                 "opinion": "ASSESS"} for identifier in identifiers]
+
+    def _write_study(self, rows, decisions=None):
+        study = self.root / "tools" / "atlas_doctor_lib"
+        study.mkdir(parents=True, exist_ok=True)
+        payload = {"schema_version": 1, "candidates": rows}
+        if decisions is not None:
+            payload["decisions"] = decisions
+        (study / "oss_candidates.json").write_text(json.dumps(payload), encoding="utf-8")
+
     def test_inventory_has_29_study_rows_without_claiming_installation(self):
         from tools.atlas_doctor_lib.oss_router import _open_source_inventory
-        study = self.root / "docs" / "roadmap"
-        study.mkdir(parents=True)
-        rows = []
-        for number in range(1, 30):
-            decision = "REJECT" if number in {28, 29} else "ASSESS"
-            rows.append(
-                f"| ATOSS-{number:02d} | [tool{number}](https://github.com/org/tool{number}) "
-                f"| {decision} | Owner |\n")
-        for number in range(1, 6):
-            rows.append(
-                f"| AT-SUP-{number:02d} | [extra{number}](https://github.com/org/extra{number}) "
-                f"| ASSESS | Owner |\n")
-        (study / "GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md").write_text(
-            "".join(rows), encoding="utf-8")
+        rows = self._study_rows()
+        for row in rows:
+            if row["id"] in {"ATOSS-28", "ATOSS-29"}:
+                row["opinion"] = "REJECT"
+        self._write_study(rows)
         report = _open_source_inventory(self.root)
         self.assertEqual(report["status"], "INVENTORIED_NOT_CERTIFIED")
         self.assertEqual(report["count"], 29)
@@ -664,19 +670,9 @@ class DoctorOssRoutingTests(unittest.TestCase):
 
     def test_substituted_candidate_id_is_review_even_when_counts_match(self):
         from tools.atlas_doctor_lib.oss_router import _open_source_inventory
-        study = self.root / "docs" / "roadmap"
-        study.mkdir(parents=True)
-        lines = [
-            f"| ATOSS-{number:02d} | [tool](https://github.com/org/tool) | ASSESS | Owner |"
-            for number in range(1, 30)
-        ]
-        lines.extend(
-            f"| AT-SUP-{number:02d} | [extra](https://github.com/org/extra) | ASSESS | Owner |"
-            for number in range(1, 6)
-        )
-        lines[28] = lines[28].replace("ATOSS-29", "ATOSS-30")
-        (study / "GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md").write_text(
-            "\n".join(lines) + "\n", encoding="utf-8")
+        rows = self._study_rows()
+        rows[28]["id"] = "ATOSS-30"
+        self._write_study(rows)
         report = _open_source_inventory(self.root)
         self.assertEqual(report["count"], 29)
         self.assertEqual(report["supplemental_count"], 5)
@@ -700,17 +696,7 @@ class DoctorOssRoutingTests(unittest.TestCase):
 
     def test_legacy_study_without_final_table_remains_inventory_only(self):
         from tools.atlas_doctor_lib.oss_router import _open_source_inventory
-        study = self.root / "docs" / "roadmap"
-        study.mkdir(parents=True, exist_ok=True)
-        rows = [
-            f"| ATOSS-{number:02d} | [x](https://github.com/a/x) | ASSESS | Owner |"
-            for number in range(1, 30)
-        ] + [
-            f"| AT-SUP-{number:02d} | [x](https://github.com/a/x) | ASSESS | Owner |"
-            for number in range(1, 6)
-        ]
-        (study / "GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md").write_text(
-            "\n".join(rows) + "\n", encoding="utf-8")
+        self._write_study(self._study_rows())
         report = _open_source_inventory(self.root)
         self.assertEqual(report["status"], "INVENTORIED_NOT_CERTIFIED")
         self.assertEqual(report["final_decision_status"], "NOT_RECORDED")
@@ -738,17 +724,8 @@ class DoctorOssRoutingTests(unittest.TestCase):
 
     def test_partial_final_decision_section_cannot_claim_complete(self):
         from tools.atlas_doctor_lib.oss_router import _open_source_inventory
-        study_dir = self.root / "docs" / "roadmap"
-        study_dir.mkdir(parents=True, exist_ok=True)
-        original = "\n".join(
-            [f"| ATOSS-{i:02d} | [x](https://github.com/a/x) | ASSESS | Owner |"
-             for i in range(1, 30)] +
-            [f"| AT-SUP-{i:02d} | [x](https://github.com/a/x) | ASSESS | Owner |"
-             for i in range(1, 6)])
-        (study_dir / "GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md").write_text(
-            original + "\n### Décision de maintenance pour chacun des 34 candidats\n"
-            "| **ATOSS-01** | ADOPTED | reason | NOT_RUN |\n"
-            "### Exécution par gros lots\n", encoding="utf-8")
+        self._write_study(self._study_rows(), [
+            {"id": "ATOSS-01", "decision": "ADOPTED", "reason": "reason"}])
         report = _open_source_inventory(self.root)
         self.assertEqual(report["status"], "REVIEW")
         self.assertEqual(report["final_decision_status"], "REVIEW")
@@ -757,26 +734,16 @@ class DoctorOssRoutingTests(unittest.TestCase):
 
     def test_corrupt_final_decision_cannot_be_silently_qualified(self):
         from tools.atlas_doctor_lib.oss_router import _open_source_inventory
-        study_dir = self.root / "docs" / "roadmap"
-        study_dir.mkdir(parents=True, exist_ok=True)
-        lines = [
-            f"| ATOSS-{i:02d} | [x](https://github.com/a/x) | ASSESS | Owner |"
-            for i in range(1, 30)
-        ] + [
-            f"| AT-SUP-{i:02d} | [x](https://github.com/a/x) | ASSESS | Owner |"
-            for i in range(1, 6)
-        ]
-        lines.append("### Décision de maintenance pour chacun des 34 candidats")
-        lines.append("| **ATOSS-01** | SOMETHING_UNKNOWN | reason | NOT_RUN |")
-        lines.append("| **ATOSS-01** | ADOPTED | reason | NOT_RUN |")
-        lines.append("### Exécution par gros lots")
-        path = study_dir / "GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md"
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self._write_study(self._study_rows(), [
+            {"id": "ATOSS-01", "decision": "SOMETHING_UNKNOWN", "reason": "reason"},
+            {"id": "ATOSS-01", "decision": "ADOPTED", "reason": "reason"},
+            {"id": "ATOSS-01", "decision": "ADOPTED", "reason": "reason"}])
         report = _open_source_inventory(self.root)
         self.assertEqual(report["status"], "REVIEW")
         self.assertEqual(report["final_decision_status"], "REVIEW")
         self.assertIn("malformed final decision row",
                       report["final_decision_errors"])
+        self.assertIn("duplicate final decision", report["final_decision_errors"])
         self.assertEqual(report["execution_witnesses"], 0)
 
     def test_catalog_reports_unready_tools_without_running_them(self):

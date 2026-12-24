@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 from importlib import metadata
 import json
+import posixpath
+import re
 import subprocess
 from statistics import median
 from pathlib import Path
@@ -17,19 +19,13 @@ QUALITY_ROOT_FILES = frozenset(
         ".gitattributes",
         ".gitignore",
         "AGENTS.md",
-        "AI_CONTEXT.md",
         "AI_ENTRYPOINT.md",
         "docs/AI_AGENT_RULES.md",
-        "docs/AI_READING_P0.md",
-        "docs/doctor-on-demand-pr.md",
+        "docs/outils.md",
         "CLAUDE.md",
         ".cursor/rules/atlas-doctor.mdc",
         "DEVELOPMENT_GUARDRAILS.md",
-        "GITHUB_PROTECTION.md",
-        "PERFORMANCE_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
-        "ROAD_IA.md",
-        "ZERO_TRUST_RULES.md",
         "requirements-pyside.txt",
     }
 )
@@ -55,11 +51,11 @@ DOMAIN_TEST_MODULES: dict[str, tuple[str, ...]] = {
 DOMAIN_CANONICAL_PATHS: dict[str, tuple[str, ...]] = {
     "guide": (
         "data/routes/guide_ultime_manual/manifest_v1.json",
-        "GUIDE_ULTIME_STATUS.md",
+        "docs/guides.md",
     ),
     "quality": (
-        "ROAD_IA.md",
-        "ZERO_TRUST_RULES.md",
+        "docs/outils.md",
+        "DEVELOPMENT_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
         "tests/critical_regression_inventory.json",
     ),
@@ -135,6 +131,37 @@ def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
     return not _git(root.resolve(), "ls-tree", "--name-only", ref, "--", INDEX_PATH.as_posix())
 
 
+# Documentation budget (#671). One subject = one file, corrected in place. Plans,
+# audits and reports live in issues. These limits only go down, never up.
+DOCS_MAX_FILES = 31
+DOCS_MAX_WORDS = 1500
+_DOCS_DATE = re.compile(r"20\d{2}-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])")
+_DOCS_LINK = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
+
+
+def docs_problems(root: Path = ROOT) -> list[str]:
+    """Documentation that piles up, grows too long, is dated or links to nothing."""
+    tracked = [path for path in _git(root, "ls-files", "-z").split("\0") if path]
+    known = set(tracked) | {parent.as_posix() for path in tracked for parent in Path(path).parents}
+    docs = [path for path in tracked if path.endswith(".md")]
+    problems = []
+    if len(docs) > DOCS_MAX_FILES:
+        problems.append(f"{len(docs)} .md files, limit {DOCS_MAX_FILES}: update an existing one")
+    for path in docs:
+        if _DOCS_DATE.search(path):
+            problems.append(f"{path}: dated document, use an issue")
+        source = root / path  # Sparse CI checkouts omit some files: read them from Git.
+        text = source.read_text(encoding="utf-8") if source.is_file() else _git(root, "show", f":{path}")
+        words = len(text.split())
+        if words > DOCS_MAX_WORDS:
+            problems.append(f"{path}: {words} words, limit {DOCS_MAX_WORDS}")
+        for link in _DOCS_LINK.findall(text):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
+            if target not in known:
+                problems.append(f"{path}: broken link {link}")
+    return problems
+
+
 def normalize_path(path: str) -> str:
     normalized = path.strip().replace("\\", "/")
     while normalized.startswith("./"):
@@ -184,16 +211,13 @@ def recommended_context(paths: Iterable[str]) -> list[str]:
     """Navigation inventory, not the mandatory reading queue; Doctor owns rule selection."""
     domains = {classify_path(path) for path in paths}
     documents = [
-        "AGENTS.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+        "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
         "DEVELOPMENT_GUARDRAILS.md",
     ]
-    if domains & {"ui", "runtime", "encyclopedia", "guide"}:
-        documents.append("PERFORMANCE_GUARDRAILS.md")
     if "guide" in domains:
-        documents.append("GUIDE_ULTIME_STATUS.md")
+        documents.append("docs/guides.md")
     if domains & {"quality", "tests"}:
-        documents.append("ROAD_IA.md")
-        documents.append("ZERO_TRUST_RULES.md")
+        documents.append("docs/outils.md")
     if domains & {"quality", "tests", "guide"}:
         documents.append("PHASE_CERTIFICATION.md")
     return list(dict.fromkeys(documents))
@@ -682,7 +706,11 @@ def main(argv: list[str] | None = None) -> int:
     if command == "check":
         ok = check_index(root, ref=args.ref)
         print("AI context index: PASS" if ok else "AI context index: STORED (run: python -m tools.ai_context sync)")
-        return 0 if ok else 1
+        problems = docs_problems(root)
+        for problem in problems:
+            print(f"documentation: {problem}")
+        print("Documentation budget: " + ("FAIL" if problems else "PASS"))
+        return 0 if ok and not problems else 1
 
     if command == "drift":
         payload = drift_report(root, args.paths or None)

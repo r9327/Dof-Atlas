@@ -3,33 +3,8 @@ scope: project_docs
 kind: feature
 working_set:
   - README.md
-  - docs/CONTRIBUTING.md
-  - docs/performance/ci-impact-selection.md
-  - docs/plans/atlas-v4-02-ai-context.md
-  - docs/plans/atlas-v4-03-shell.md
-  - docs/plans/atlas-v4-04-lifecycle.md
-  - docs/plans/atlas-v4-05-core.md
-  - docs/plans/atlas-v4-06-dev-runtime.md
-  - docs/plans/atlas-v4-07-stuffs.md
-  - docs/plans/atlas-v4-08-doctor-ci.md
-  - docs/plans/atlas-v4-09-concurrence.md
-  - docs/plans/atlas-v4-10-almanax.md
-  - docs/plans/atlas-v4-11-crafts.md
-  - docs/plans/atlas-v4-12-cartographie-core.md
-  - docs/plans/atlas-v4-13-cartographie-ui.md
-  - docs/plans/atlas-v4-14-outils.md
-  - docs/plans/atlas-v4-15-bestiaire-core.md
-  - docs/plans/atlas-v4-16-bestiaire-ui.md
-  - docs/plans/atlas-v4-17-bestiaire-integration.md
-  - docs/plans/atlas-v4-18-encyclopedie-core.md
-  - docs/plans/atlas-v4-19-sqlite.md
-  - docs/plans/atlas-v4-20-progression.md
-  - docs/plans/atlas-v4-21-quetes.md
-  - docs/plans/atlas-v4-22-succes.md
-  - docs/plans/atlas-v4-23-opti-quetes-succes.md
 shared_dependencies: []
 context_entries:
   - AI_ENTRYPOINT.md
   - DEVELOPMENT_GUARDRAILS.md
   - PHASE_CERTIFICATION.md
-  - ZERO_TRUST_RULES.md

@@ -335,8 +335,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "tests/test_organizer_mirror_ui.py": {"organizer", "ui", "identity"},
             "tests/test_organizer_radial_overlay.py": {"organizer", "ui", "identity"},
             "tests/test_organizer_hotkey_capture.py": {"organizer", "ui", "identity"},
-            "docs/organizer/radial-selector.md": {"organizer", "ui", "identity"},
-            "docs/organizer/mirror-feasibility.md": {"organizer", "ui", "identity"},
+            "docs/organizer.md": {"organizer", "ui", "identity"},
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
@@ -483,7 +482,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".github/workflows/atlas-tools-on-demand.yml",
             "tests/test_doctor_pr_on_demand.py",
             ".github/workflows/atlas-doctor-on-demand.yml",
-            "GRAPHIFY.md",  # Reviewed root Graphify agent contract.
+            "AI_ENTRYPOINT.md",  # Holds the reviewed Graphify agent contract.
         ]
         for path in changed:
             with self.subTest(path=path):
@@ -505,8 +504,6 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "scripts/windows/build_guide_routes.py": {"ci", "startup", "guides", "data"},
             "scripts/windows/build_quest_index.py": {"ci", "startup", "quests", "data"},
             "docs/performance/atlas-ram-inventory-v1.json": {"ci"},
-            "docs/performance/pr303-audit-candidats-20261031.json": {"ci"},
-            "docs/performance/pr303-audit-commits-20261031.json": {"ci"},
             "tests/test_organizer_layout.py": {"ui", "identity"},
             "tests/test_world_scan_async_loading.py": {"ui"},
             "tests/test_startup_preload_window_visibility.py": {"startup", "ui"},
@@ -870,7 +867,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
             "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md",
             "tools/AGENTS.md", "tools/skills/dofus-atlas-tools/SKILL.md",
-            "PHASE_CERTIFICATION.md", "DOCTOR_ADAPTIVE_CERTIFICATION.md",
+            "PHASE_CERTIFICATION.md",
         ]
         for path in paths:
             with self.subTest(path=path):
@@ -1007,7 +1004,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(plan["full_suite_executed"])
 
     def test_doctor_ai_workflow_and_explicit_bootstrap_are_ci_owned(self):
-        paths = ["AI_CONTEXT.md", "tools/setup_doctor_oss.ps1",
+        paths = ["AI_ENTRYPOINT.md", "tools/setup_doctor_oss.ps1",
                  "tests/test_doctor_ai_usage.py"]
         for path in paths:
             with self.subTest(path=path):
@@ -1817,7 +1814,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         plan = self.route(sorted(paths) + [
             ".ai/context-map.yaml", ".ai/context_index.json",
             ".ai/scopes/encyclopedia_guide.yaml",
-            "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md",
+            "docs/guides.md",
             "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
         ])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")

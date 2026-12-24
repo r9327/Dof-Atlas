@@ -10,7 +10,7 @@ working_set:
   - tests/test_organizer_layout.py
   - tools/organizer_mirror_log_report.py
   - tests/test_organizer_mirror_log_report.py
-  - docs/organizer/mirror-feasibility.md
+  - docs/organizer.md
   - app/ui/organizer_style.py
 shared_dependencies:
   - persistence_identity

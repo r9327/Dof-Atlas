@@ -5,7 +5,7 @@ Décrire le comportement demandé et ce qui n'est **pas** livré. Garder la PR e
 Créer d'abord une issue (distincte de la PR) avec un bloc ATLAS_DELIVERY_CONTRACT contenant TOUS les critères d'acceptation, y compris tests Windows/DOFUS manuels. Ne pas retirer un critère pour obtenir un PASS.
 
 ## Livraison et preuve (remplacer tous les champs)
-Après le dernier commit, remplacer head_sha par le SHA exact de la branche. Toute nouvelle modification impose sa mise à jour. Pour chaque critère de l'issue, ajouter exactement une ligne JSON ci-dessous. Voir docs/delivery/DELIVERY_GUARD.md.
+Après le dernier commit, remplacer head_sha par le SHA exact de la branche. Toute nouvelle modification impose sa mise à jour. Pour chaque critère de l'issue, ajouter exactement une ligne JSON ci-dessous. Voir PHASE_CERTIFICATION.md, « Livrer une PR ».
 
 <!-- ATLAS_DELIVERY_REPORT_START -->
 {

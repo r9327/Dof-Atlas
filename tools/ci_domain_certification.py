@@ -81,14 +81,13 @@ SCOPE_DOMAINS: dict[str, frozenset[str]] = {
 # metadata. This ownership does NOT waive the independent root-of-trust/FULL
 # decision for PHASE_CERTIFICATION.md or any executable policy change.
 REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
-    "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
-    "ROAD_IA.md", "docs/AI_READING_P0.md", "docs/AI_AGENT_RULES.md",
+    "AGENTS.md", "AI_ENTRYPOINT.md", "CLAUDE.md",
+    "docs/AI_AGENT_RULES.md",
     "DEVELOPMENT_GUARDRAILS.md",  # Reviewed canonical development instructions, not runtime.
-    "GRAPHIFY.md",  # Canonical architecture/agent instruction (not runtime)
     ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
     "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md", "tools/AGENTS.md",
     "tools/skills/dofus-atlas-tools/SKILL.md",
-    "PHASE_CERTIFICATION.md", "DOCTOR_ADAPTIVE_CERTIFICATION.md",
+    "PHASE_CERTIFICATION.md",
     # Additional reviewed AI guidance and skills; exact paths only.
     ".ai/context-map.yaml",
     ".ai/scopes/quality_ci.yaml",
@@ -128,12 +127,6 @@ REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
 INFRA_PATHS = frozenset({
     ".ai/context_index.json", "README.md",
     ".gitattributes", ".gitignore",
-})
-# Exact, non-executable PR #303 Doctor audit registries. Their changes require
-# CI/domain review; unrelated JSON files remain unknown and fail closed.
-PR303_AUDIT_JSON_PATHS = frozenset({
-    "docs/performance/pr303-audit-candidats-20261031.json",
-    "docs/performance/pr303-audit-commits-20261031.json",
 })
 CI_FILES = frozenset({
     "tools/atlas_integrity.py", "tools/atlas_integrity_policy.json",
@@ -568,8 +561,7 @@ def owners_for(path: str) -> frozenset[str]:
     # Only the reviewed Organizer feature contracts are owned documentation.
     # Generic docs remain excluded rather than inheriting a broad wildcard.
     if path in {
-        "docs/organizer/radial-selector.md",
-        "docs/organizer/mirror-feasibility.md",
+        "docs/organizer.md",
     }:
         return frozenset({"organizer", "ui", "identity"})
     if path in INFRA_PATHS or (path.startswith("docs/") and path.endswith(".md")):
@@ -580,7 +572,7 @@ def owners_for(path: str) -> frozenset[str]:
     if (path in DOCTOR_PERF_TOOLS or path in DOCTOR_OSS_INSTALL_PATHS
             or path in DOCTOR_OSS_CONTEXT_PATHS):
         return frozenset({"ci"})
-    if path in CI_FILES or path in PR303_AUDIT_JSON_PATHS or path.startswith("tools/atlas_doctor_lib/"):
+    if path in CI_FILES or path.startswith("tools/atlas_doctor_lib/"):
         return frozenset({"ci"})
     if path == "tools/setup_doctor_oss.ps1":
         # Explicitly reviewed, opt-in developer-only Ruff/zizmor bootstrap.
@@ -751,8 +743,7 @@ def owners_for(path: str) -> frozenset[str]:
         "tools/atlas_guide_sequence_gate.py",
         "tools/atlas_guide_pipeline.py",
         "tools/atlas_guide_package_publisher.py",
-        "docs/guide_source_runtime_contract.md",
-        "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
+        "docs/guides.md",
     }:
         return frozenset({"guides"})
     if path == "app/modules/encyclopedia/models/guide.py":
