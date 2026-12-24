@@ -291,9 +291,28 @@ class DoctorWorkflowArtifactSelectionTests(unittest.TestCase):
     def test_workflow_uses_attempt_selection_for_hub_and_optimization(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" /
                     "atlas-doctor-complete-benchmark.yml").read_text(encoding="utf-8")
-        self.assertEqual(workflow.count("latest_attempt_report("), 4)
+        self.assertEqual(workflow.count("latest_attempt_report("), 5)
         self.assertIn("github.run_id", workflow)
         self.assertIn('os.environ["GITHUB_RUN_ATTEMPT"]', workflow)
+
+    def test_ui_retry_never_reads_the_verdict_of_a_previous_attempt(self):
+        # Two attempts used to upload the same artifact name; GitHub ids are not
+        # chronological, so the stale red verdict could hide the green one.
+        workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+        producer = (workflows / "doctor-ui.yml").read_text(encoding="utf-8")
+        hub = (workflows / "atlas-doctor-complete-benchmark.yml").read_text(encoding="utf-8")
+        attempt = "${{ env.CANDIDATE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}"
+        self.assertIn(f"name: doctor-ui-verdict-{attempt}\n", producer)
+        self.assertIn(f"name: doctor-ui-evidence-{attempt}\n", producer)
+        self.assertNotIn("name: doctor-ui-verdict-${{ env.CANDIDATE_SHA }}\n", producer)
+        self.assertNotIn("name: doctor-ui-evidence-${{ env.CANDIDATE_SHA }}\n", producer)
+        # A verdict-only retry must reuse the evidence of the attempt that made it.
+        self.assertIn("evidence_attempt: ${{ github.run_attempt }}", producer)
+        self.assertIn("${{ github.run_id }}-${{ needs.windows.outputs.evidence_attempt }}\n",
+                      producer)
+        self.assertRegex(hub, r"pattern: doctor-ui-verdict-\S.*-\$\{\{ github\.run_id \}\}-\*\n")
+        self.assertNotIn('(directory / "ui").rglob', hub)
+        self.assertIn('artifact_prefix=f"doctor-ui-verdict-{os.environ[\'SOURCE_SHA\']}"', hub)
 
 
 if __name__ == "__main__":
