@@ -551,20 +551,15 @@ def build_scene(temp: Path):
     page._doctor_backdrop = backdrop
     page.destroyed.connect(backdrop.deleteLater)
     page.set_character_key("character:990000001")
-    # Local Doctor-only source fixture: genuine canonical IDs with explicit
-    # verification provenance. Never infer a progression ID from a slot/name.
+    # Doctor-only: verified IDs, both connected. Never infer a progression ID from a slot/name.
     bindings_path = temp / "network_bindings.json"
+    people = (("990000001", "Doctor Alpha", "feca"), ("990000002", "Doctor Beta", "cra"))
     write_json(bindings_path, {"characters": {
-        "990000001": {"name": "Doctor Alpha", "class_key": "feca",
-                      "source": "verified_network_identity"},
-        "990000002": {"name": "Doctor Beta", "class_key": "cra",
-                      "source": "verified_network_identity"},
-    }})
-    # Guides offer connected characters only: both fixtures have an Organizer window.
+        ident: {"name": name, "class_key": breed, "source": "verified_network_identity"}
+        for ident, name, breed in people}})
     write_json(paths["clients"], {"clients": [
-        {"slot": 1, "character_name": "Doctor Alpha", "character_key": "character:990000001", "class_key": "feca"},
-        {"slot": 2, "character_name": "Doctor Beta", "character_key": "character:990000002", "class_key": "cra"},
-    ]})
+        {"slot": slot, "character_name": name, "character_key": "character:" + ident, "class_key": breed}
+        for slot, (ident, name, breed) in enumerate(people, 1)]})
     # Upgrade through the production owner; no substitute Guide or navigation mock.
     owner = page.ensure_full_guides_view()
     from app.services.guide_participant_service import GuideParticipantService
