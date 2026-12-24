@@ -5,7 +5,7 @@ import logging
 from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from app.constants import DATA_DIR
 from app.modules.encyclopedia.models import (
