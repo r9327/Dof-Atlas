@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import fidelity, travel, worlds
+from tools.guide_atlas import arrivals, fidelity, travel, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 
@@ -24,11 +24,15 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
     wanted = [(step["stable_id"], step["step"]) for step in extracted["steps"]]
     if [(step["id"], step["n"]) for step in guide["steps"]] != wanted:
         problems.append("étapes ou ordre différents de la source")
-    simple = travel.simplify(extracted["steps"], facts)
+    simple = travel.simplify(extracted["steps"], facts, [step["quests"] for step in guide["steps"]])
     known = worlds.of_steps(extracted["steps"], facts)
-    for step, original, source, world in zip(guide["steps"], extracted["steps"], simple, known):
+    stood: tuple[int, int] | None = None
+    places = [arrivals.place_of(step) for step in extracted["steps"]]
+    for step, original, source, world, after in zip(guide["steps"], extracted["steps"], simple, known, [*places[1:], None]):
         where = f"étape {step['n']}"
-        problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts, world)]
+        told = frozenset(place for place in (stood, arrivals.place_of(source)) if place)
+        problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts, world, told, tuple(step["quests"]), after)]
+        stood = next((tuple(slot.fact["to"]) for slot in reversed(travel.slots_of(source)) if slot.fact["do"] == "at"), arrivals.place_of(source) or stood)
         problems += [f"{where} : case sur une ligne sans objet ni monstre" for line in step["lines"]
                      if line.get("check") and not any(run[1] in ("item", "monster", "boss") if len(run) > 1 else " n° " in run[0] for run in line["t"])]
         problems += [f"{where} : raison inconnue" for line in step["lines"] if set(line.get("r", ())) - REASONS]
@@ -39,11 +43,14 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         ids = [line["id"] for line in (*step["lines"], *step["tips"])]
         if len(ids) != len(set(ids)):
             problems.append(f"{where} : identifiants en double")
-        if len(ids) + 1 > MAX_BLOCKS:
+        if len(ids) > MAX_BLOCKS:
             problems.append(f"{where} : {len(ids)} lignes, trop pour le lecteur")
-        for line in (step["lead"], *(row["t"] for row in (*step["lines"], *step["tips"]))):
+        for line in (row["t"] for row in (*step["lines"], *step["tips"])):
             problems += [f"{where} : {found}" for found in _runs(line, facts)]
+    problems += arrivals.unsaid(guide["steps"])
     problems += worlds.misplaced(guide["steps"], extracted["steps"], facts)
+    problems += [f"quête {quest} : nom absent ou différent du jeu" for quest in {quest for step in guide["steps"] for quest in step["quests"]}
+                 if not facts.name("quests", quest) or guide["quests"].get(str(quest)) != facts.name("quests", quest)]
     problems += [f"en-tête : {found}" for found in _header(guide["header"], facts)]
     return problems
 

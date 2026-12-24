@@ -11,18 +11,18 @@ from unittest.mock import patch
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QLabel, QPushButton
 
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
 from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits, line_fingerprint
 from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, AtlasGuideLibrary
 from app.modules.encyclopedia.services.guide_atlas_route import (
-    ACTION, ADVICE, INFO, PHOTO, TO_DO, step_card_source, step_views,
+    ACTION, ADVICE, INFO, PHOTO, TO_DO, shown_rows, step_card_source, step_views,
 )
 from app.modules.encyclopedia.services.guide_atlas_worlds import TWELVE, WORLDS
 from app.modules.encyclopedia.services.guide_source_reading_pages import (
-    paginate_whole_steps, source_monster_target, step_line_cost,
+    page_lines, paginate_whole_steps, source_monster_target, step_line_cost,
 )
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, capture_bytes
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
@@ -180,22 +180,46 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertEqual([block["type"] for block in blocks].count("image"), 1)
 
     # -- several steps at a time -------------------------------------------------
-    def test_pages_group_whole_steps_from_eight_to_sixteen_lines(self) -> None:
-        self.assertEqual(paginate_whole_steps([3, 6, 9, 9, 20, 2]),
+    def test_pages_group_whole_steps_from_twelve_to_twenty_lines(self) -> None:
+        self.assertEqual(paginate_whole_steps([3, 9, 13, 14, 25, 2]),
                          (range(0, 2), range(2, 3), range(3, 4), range(4, 5), range(5, 6)))
+        self.assertEqual([page_lines(visible) for visible in (4, 12, 17, 20, 60)], [12, 12, 17, 20, 20])
         self.assertEqual(paginate_whole_steps([]), ())
         for path in ATLAS_GUIDES_DIR.glob("[0-9]*.json"):
             steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
             costs = [step_line_cost(step_card_source(step, {}, None)["actions"][0]["rich_blocks"], 120)
                      for step in steps]
-            pages = paginate_whole_steps(costs)
+            most = 20 if int(path.stem) % 2 else 14  # a tall window, a small one
+            pages = paginate_whole_steps(costs, most=most)
             self.assertEqual([index for page in pages for index in page], list(range(len(steps))))
             for page in pages[:-1]:
                 lines, alone = sum(costs[page.start:page.stop]), len(page) == 1
                 around = costs[max(0, page.start - 1):page.stop + 1]
                 with self.subTest(guide=path.stem, page=page):
-                    # Outside 8 to 16 only for a long step, or when a neighbour does not fit either.
-                    self.assertTrue(8 <= lines <= 16 or (alone and lines > 16) or sum(around) > 16)
+                    # Outside 12 to the window's height only for a long step, or when a neighbour does not fit either.
+                    self.assertTrue(12 <= lines <= most or (alone and lines > most) or sum(around) > most)
+
+    def test_the_centre_has_no_step_title_and_the_quest_is_said_once_in_the_bar(self) -> None:
+        view = self.start().open(2211)
+        view._show_index(5)
+        for index in view.step_pages.rendered:
+            text = " ".join(label.text() for label in view.step_pages.sheets[index].findChildren(QLabel) if label.isVisibleTo(view))
+            self.assertNotRegex(text, r"Étape \d|position inconnue")
+        dividers = [frame for frame in view.content.findChildren(QFrame, "Divider") if frame.isVisibleTo(view)]
+        self.assertEqual(len(dividers), len(view.step_pages.rendered) - 1)
+        bar = view.atlas_tools.quest
+        for index in view.step_pages.rendered:
+            view.step_pages.ticks[index].setChecked(index < 5)
+        self.assertIn("Retourner voir le Dark Vlad", bar.text())  # the first step shown that is not done
+        self.assertEqual(bar.text().count("↗"), 1)
+        self.assertIn("1463", bar.text())
+
+    def test_one_goes_there_before_reading_the_tips(self) -> None:
+        step = {"id": "s1", "n": 1, "at": [2, 2], "quests": [], "tips": [{"id": "t1", "t": [["Combat : en solo."]]}],
+                "lines": [{"id": "at", "t": [["Aller en "], ["[2,2]", "position"]]}, {"id": "a1", "t": [["Entrer"]]}]}
+        blocks = step_card_source(step, {}, None)["actions"][0]["rich_blocks"]
+        self.assertEqual(["".join(run["text"] for run in block["runs"]) for block in blocks], ["Aller en [2,2]", "Combat : en solo.", "Entrer"])
+        self.assertEqual(shown_rows(step, {}), ["s1/at", "", "s1/a1"])
 
     def test_each_step_keeps_its_tick_and_valider_can_be_undone(self) -> None:
         reader = self.start()
@@ -348,24 +372,25 @@ class AtlasGuideReaderTests(unittest.TestCase):
 
     # -- worlds ------------------------------------------------------------------
     def _links(self, world: str | None, line: list, edits: dict | None = None) -> tuple[str, str]:
-        step = {"id": "s1", "n": 1, "title": "Étape 1", "at": [2, 2], "quests": [], "lead": [["Étape 1"]], "tips": [],
-                "lines": [{"id": "a1", "t": line}], **({} if world is None else {"world": world})}
+        place = [["[2,2]", "position"]] if world is None else [["[2,2]" + (f" · {world}" if world else ""), "place", world]]
+        step = {"id": "s1", "n": 1, "at": [2, 2], "quests": [], "tips": [],
+                "lines": [{"id": "at", "t": [["Aller en "], *place]}, {"id": "a1", "t": line}]}
         blocks = step_card_source(step, edits or {}, None)["actions"][0]["rich_blocks"]
-        lead, text = (SourceTextCard._source_rich_markup(block["runs"]) for block in blocks)
-        return lead, text
+        start, text = (SourceTextCard._source_rich_markup(block["runs"]) for block in blocks)
+        return start, text
 
     def test_travel_is_copied_only_in_the_normal_world(self) -> None:
-        lead, line = self._links(None, [["Aller en "], ["[2,2]", "position"]])
-        self.assertIn("travel-copy:2,2", lead)
+        start, line = self._links(None, [["Aller en "], ["[2,2]", "position"]])
+        self.assertIn("travel-copy:2,2", start)
         self.assertIn("travel-copy:2,2", line)
-        lead, line = self._links("Srambad", [["Aller en "], ["[2,2] · Srambad", "place", "Srambad"]])
-        self.assertIn("[2,2] · Srambad", lead)
-        self.assertNotIn("travel-copy", lead + line)
-        lead, line = self._links("Srambad", [["Aller en "], ["[2,1]", "position"]])  # leaving the dimension
-        self.assertNotIn("travel-copy", lead)
+        start, line = self._links("Srambad", [["Aller en "], ["[2,2] · Srambad", "place", "Srambad"]])
+        self.assertIn("[2,2] · Srambad", start)
+        self.assertNotIn("travel-copy", start + line)
+        start, line = self._links("Srambad", [["Aller en "], ["[2,1]", "position"]])  # leaving the dimension
+        self.assertNotIn("travel-copy", start)
         self.assertIn("travel-copy:2,1", line)
-        lead, line = self._links("", [["Aller en "], ["[2,2]", "place", ""]])
-        self.assertNotIn("travel-copy", lead + line)
+        start, line = self._links("", [["Aller en "], ["[2,2]", "place", ""]])
+        self.assertNotIn("travel-copy", start + line)
 
     def test_a_position_typed_by_the_owner_is_offered_only_if_the_line_knew_its_world(self) -> None:
         own = [["Aller en "], ["[2,1]", "position"]]

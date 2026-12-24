@@ -11,7 +11,7 @@ from typing import Any
 from app.core.doduda_rows import array_rows, keyed_rows, rows_by_id
 from tools.ganymede_guides.npc_names import GAME_DIR
 from app.modules.encyclopedia.services.guide_atlas_worlds import WORLDS
-from tools.guide_atlas import travel
+from tools.guide_atlas import travel, zaaps
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ROOT / "data/encyclopedia/guides"
@@ -66,6 +66,10 @@ class Facts:
                 found[int(row["worldMap"])].add((int(row["posX"]), int(row["posY"])))
         return {number: frozenset(places) for number, places in found.items()}
 
+    def worlds_at(self, place: tuple[int, int] | None) -> list[str]:
+        """Worlds that have a map there."""
+        return [key for key, world in WORLDS.items() if place in self.world_maps.get(world.number, ())]
+
     @cached_property
     def _zone_worlds(self) -> dict[int, str]:
         """Subarea -> the world most of its maps are in; rooms without a world map do not count."""
@@ -95,8 +99,10 @@ class Facts:
 
     @cached_property
     def zaaps(self) -> dict[tuple[Any, ...], tuple[int, int]]:
-        paths = sorted((GUIDES / "ganymede_extracted").glob("[0-9]*.json"))
-        return travel.learn_zaaps(json.loads(path.read_text(encoding="utf-8")) for path in paths)
+        """Named zaap or zaapi -> its position."""
+        guides = [json.loads(path.read_text(encoding="utf-8")) for path in sorted((GUIDES / "ganymede_extracted").glob("[0-9]*.json"))]
+        beside, every = zaaps.written_beside([slot.fact for slot in travel.slots_of(step)] for guide in guides for step in guide["steps"])
+        return zaaps.places(beside, every, travel.learn_zaaps(iter(guides)), self)
 
     def item_type(self, item: int) -> int:
         return int((self.tables["items"].get(item) or {}).get("typeId") or 0)

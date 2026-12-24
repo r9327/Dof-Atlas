@@ -10,9 +10,9 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import catalog, header, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, header, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
-from tools.guide_atlas.french import Run, entity
+from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
 
 FORMAT = "atlas.guide/v1"
@@ -30,7 +30,7 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     advice = tips.tips(pairs, facts, top)
     gaps = {entry["at"]: entry for entry in resolved["coverage"]["contradictions"] if entry.get("review")}
     writer = Writer(facts, number)
-    simple = travel.simplify(extracted["steps"], facts)
+    simple = travel.simplify(extracted["steps"], facts, [_quests(solved) for _, solved in pairs])
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
@@ -40,7 +40,9 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
         "category_label": catalog.CATEGORIES[category], "level": row.get("recommended_level_min"),
         "source": {"guide_id": number, "extracted": extracted["coverage"]["fingerprint"],
                    "resolved": resolved["fingerprint"]},
-        "header": top, "counts": _counts(steps), "steps": steps,
+        "header": top, "counts": _counts(steps),
+        "quests": {str(quest): facts.name("quests", quest) for quest in sorted({quest for step in steps for quest in step["quests"]})},
+        "steps": steps,
     }
     body = json.dumps(guide, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return {**guide, "fingerprint": hashlib.sha256(body).hexdigest()}
@@ -80,21 +82,19 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):
         rows[-1]["img"] = images
-    quests = list(dict.fromkeys((fact.get("quest") or {}).get("id") for fact in solved["actions"]
-                                if (fact.get("quest") or {}).get("status") == "resolved"))
-    lead: list[Run] = [[f"Étape {step['step']}"]]
-    if where is None:
-        lead.append([" · position inconnue"])  # the reader shows a known one itself, ready to copy
-    for index, quest in enumerate(quests[:3]):
-        lead += [[" · Quête " if not index else ", "], *entity(facts, "quest", quest)]
+    if step.get("start"):
+        rows.insert(0, {"id": arrivals.START, "t": [["Aller en "], position([where["x"], where["y"]])]})
     return {
-        "id": step["stable_id"], "n": step["step"],
-        "title": facts.name("quests", quests[0]) if quests else f"Étape {step['step']}",
-        "at": [where["x"], where["y"]] if where else None,
-        "quests": quests, "lead": lead,
+        "id": step["stable_id"], "n": step["step"], "at": [where["x"], where["y"]] if where else None,
+        "quests": _quests(solved),
         "tips": [{"id": f"t{index}", "t": runs} for index, runs in enumerate(advice, 1)],
         "lines": rows,
     }
+
+
+def _quests(solved: dict[str, Any]) -> list[int]:
+    found = [fact.get("quest") or {} for fact in solved["actions"]]
+    return list(dict.fromkeys(quest.get("id") for quest in found if quest.get("status") == "resolved"))
 
 
 def _unread(row: dict[str, Any]) -> bool:

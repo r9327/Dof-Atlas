@@ -5,7 +5,7 @@ They only carry roles the global theme already paints; no style lives here.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QLabel, QLineEdit, QWidget
+from PySide6.QtWidgets import QCheckBox, QFrame, QLabel, QLineEdit, QSizePolicy, QWidget
 
 
 class AtlasGuideNote(QLabel):
@@ -31,6 +31,16 @@ class AtlasGuideRichLine(QLabel):
         self.setText(markup)
 
 
+class AtlasGuideQuestLine(AtlasGuideRichLine):
+    """The quest under way: small, on one line, cut when the window is narrow."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__("", parent)
+        self.setObjectName("GuidePreparationEmpty")
+        self.setWordWrap(False)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+
+
 class AtlasGuideField(QLineEdit):
     """One editable line, named for screen readers."""
 
@@ -48,4 +58,13 @@ class AtlasGuideTick(QCheckBox):
         self.setObjectName("GuidePreparationReady")
 
 
-__all__ = ["AtlasGuideField", "AtlasGuideNote", "AtlasGuideRichLine", "AtlasGuideTick"]
+class AtlasGuideDivider(QFrame):
+    """The thin line between two steps."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("Divider")
+        self.setFixedHeight(1)
+
+
+__all__ = ["AtlasGuideDivider", "AtlasGuideField", "AtlasGuideNote", "AtlasGuideQuestLine", "AtlasGuideRichLine", "AtlasGuideTick"]

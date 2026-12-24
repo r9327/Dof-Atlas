@@ -42,8 +42,9 @@ FIXED = {
 }
 
 
-def position(xy: list[int]) -> Run:
-    return [f"[{xy[0]},{xy[1]}]", "position"]
+def position(xy: list[int], world: str = "") -> Run:
+    """``world``: only when a zaap that is no longer written told it; ``worlds.place`` reads it."""
+    return [f"[{xy[0]},{xy[1]}]", "position", *([world] if world else [])]
 
 
 def entity(facts: Facts, kind: str, number: int, quantity: int | None = None) -> list[Run]:
@@ -128,7 +129,12 @@ class French:
         return [[f"aller {fact['maps']} map{'s' if fact['maps'] > 1 else ''} {DIRECTIONS[fact['to']]}"]], ""
 
     def _at(self, fact: dict[str, Any]) -> Said:
-        return [["aller en "], position(fact["to"])], ""
+        return [["jusqu'à " if fact.get("end") else "aller en "], position(fact["to"], fact.get("world", ""))], ""
+
+    def _reach(self, fact: dict[str, Any]) -> Said:
+        """The stop of a zaap whose position nobody knows."""
+        place = self.place(fact)
+        return [["rejoindre " + (": " if place[:1].isupper() else "") + place]], ""
 
     def _zaap(self, fact: dict[str, Any]) -> Said:
         runs: list[Run] = [["prendre le zaap"]]

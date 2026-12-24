@@ -16,6 +16,7 @@ from typing import Any
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import catalog
+from tools.guide_atlas.arrivals import START
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import answer
 from tools.guide_atlas.lines import Writer
@@ -124,10 +125,11 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
     problems = []
     rows: dict[str, list[dict[str, Any]]] = {}
     covered: set[int] = set()
-    for line in step["lines"]:
+    lines = [line for line in step["lines"] if line["id"] != START]
+    for line in lines:
         rows.setdefault(line["id"].split(".")[0], []).append(line)
         covered.update(line.get("with", ()))
-    order = [int(line["id"].split(".")[0][1:]) for line in step["lines"]]
+    order = [int(line["id"].split(".")[0][1:]) for line in lines]
     if order != sorted(order):
         problems.append("lignes dans un autre ordre")
     for action in source["actions"]:

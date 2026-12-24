@@ -315,6 +315,7 @@ class SharedGuideManualView(PreparationView):
         if self.step_pages is not None:
             self.step_pages.refresh_counter()
             self.atlas_tools.header.follow_page(self.step_pages.current())
+            self.atlas_tools.refresh_quest()
         elif self._is_continuous_source_reading():
             # Continuous authored reading: no generated 'Étape', no repeated
             # Quest titles. Progress remains bound to original source IDs.

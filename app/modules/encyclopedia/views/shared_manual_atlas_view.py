@@ -11,7 +11,7 @@ from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, 
 from app.modules.encyclopedia.views.shared_manual_atlas_header import AtlasGuideHeader
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.ui.components import AtlasButton
-from app.ui.guide_fields import AtlasGuideRichLine
+from app.ui.guide_fields import AtlasGuideQuestLine, AtlasGuideRichLine
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 LISTS = {  # what the owner still has to do: the button's words, and its hint
@@ -41,13 +41,15 @@ class AtlasGuideTools:
         self.edit_button.setCheckable(True)
         self.edit_button.toggled.connect(self._edit_toggled)
         row.addWidget(self.edit_button)
+        self.quest = AtlasGuideQuestLine(bar)
+        self.quest.linkActivated.connect(lambda href: self.view._open_source_requirement_link(href, self.view.view_index))
+        row.addWidget(self.quest, 1)
         self.list_buttons: dict[str, AtlasButton] = {}
         for kind, (_, hint) in LISTS.items():
             button = self.list_buttons[kind] = AtlasButton("", size="compact")
             button.setToolTip(hint)
             button.clicked.connect(lambda _checked=False, kind=kind: self.open_next(kind))
             row.addWidget(button)
-        row.addStretch(1)
         self._refresh_bar()
         return bar
 
@@ -56,6 +58,20 @@ class AtlasGuideTools:
         """The only field open in the guide."""
         step = self.steps.get(self._opened[0])
         return step.editor if step else None
+
+    # -- the quest under way -------------------------------------------------------
+    def refresh_quest(self) -> None:
+        """Said once for the page: the quests of the first step shown that is not done yet."""
+        view, page = self.view, self.view.step_pages.current()
+        keys = view._progress_participant_keys()
+        index = next((index for index in page if not keys or not all(
+            view._card_complete(key, view.service.cards[index], index) for key in keys)), page.start)
+        names = self.service.atlas_guide["quests"]
+        runs: list[list[Any]] = []
+        for quest in self.service.atlas_guide["steps"][index]["quests"] if page else ():
+            runs += [[("Quête : " if not runs else ", ") + names[str(quest)] + " "], ["↗", "quest", quest]]
+        self.quest.setText(self._markup(runs) if runs else "")
+        self.quest.setToolTip("".join(run[0] for run in runs if len(run) == 1).strip())
 
     # -- the three lists -----------------------------------------------------------
     def _refresh_bar(self) -> None:
@@ -119,10 +135,12 @@ class AtlasGuideTools:
                 self.service, index, self.view.step_pages.sheets[index], opened, self.open_line, self._closed)
 
     def rich_label(self, runs: list[list[Any]], index: int) -> AtlasGuideRichLine:
-        label = AtlasGuideRichLine(SourceTextCard._source_rich_markup(
-            source_runs(runs), local_entity_links=callable(self.view.navigate_entity)))
+        label = AtlasGuideRichLine(self._markup(runs))
         label.linkActivated.connect(lambda href: self.view._open_source_requirement_link(href, index))
         return label
+
+    def _markup(self, runs: list[list[Any]]) -> str:
+        return SourceTextCard._source_rich_markup(source_runs(runs), local_entity_links=callable(self.view.navigate_entity))
 
 
 __all__ = ["AtlasGuideTools"]

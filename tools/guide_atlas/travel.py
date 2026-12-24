@@ -9,12 +9,14 @@ source; ``lost`` checks, on its own, that nothing else went with it.
 from __future__ import annotations
 
 import copy
+import itertools
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from tools.guide_atlas import worlds
+from tools.guide_atlas import arrivals, worlds
+from tools.guide_atlas.zaaps import STEPS, stop_key
 
 if TYPE_CHECKING:
     from tools.guide_atlas.facts import Facts
@@ -23,8 +25,6 @@ Fact = dict[str, Any]
 Place = tuple[int, int]
 WORLD = "Douze"
 WAY = frozenset({"walk", "zaap", "zaapi"})
-_MOVES = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0), "up-left": (-1, -1), "up-right": (1, -1),
-          "down-left": (-1, 1), "down-right": (1, 1), "top": (0, -1), "bottom": (0, 1)}
 # After these, a position no longer tells where one stands outside.
 _INSIDE = frozenset({"enter", "enter_ref", "room", "through", "up", "down", "ride", "each_room", "next_map", "path_follow", "go", "first_rooms"})
 # One room or two: walking whole maps from there means one is already out.
@@ -36,25 +36,54 @@ _MIN_ZAAP_PROOFS = 3
 
 
 @dataclass
-class _Slot:
+class Slot:
     """One fact of the step, and where it is written."""
     action: dict[str, Any]
     unit: dict[str, Any]
     fact: Fact
 
+    @property
+    def stuck(self) -> bool:
+        """The sentence around it was written by hand or read in part: it stays as it is."""
+        alone = len(self.unit["path"]) == 1
+        return bool(self.unit.get("hand") or self.unit.get("miss") or alone and "more" in self.unit)
 
-def _slots(step: dict[str, Any]) -> list[_Slot]:
-    return [_Slot(action, unit, fact) for action in step["actions"] for unit in action.get("units", ())
+    def _rank(self) -> int:
+        return next(rank for rank, fact in enumerate(self.unit["path"]) if fact is self.fact)
+
+    def drop(self) -> None:
+        del self.unit["path"][self._rank()]
+        if self.unit["path"]:
+            return
+        self.unit["gone"] = True
+        units = self.action["units"]
+        rest = [unit for unit in units[next(rank for rank, unit in enumerate(units) if unit is self.unit) + 1:] if not unit.get("gone") and not unit.get("advice")]
+        if self.unit.get("when") and rest:
+            rest[0]["when"] = [*self.unit["when"], *rest[0].get("when", ())]
+
+    def replace(self, fact: Fact) -> None:
+        self.unit["path"][self._rank()] = fact
+        self.fact = fact
+
+    def add(self, fact: Fact) -> None:
+        self.unit["path"].insert(self._rank() + 1, fact)
+
+    def move_after(self, slot: Slot, fact: Fact, alone: bool = False) -> None:
+        """This fact goes behind another one, on the same line or on its own."""
+        path, rank, units = slot.unit["path"], slot._rank() + 1, slot.action["units"]
+        self.drop()
+        if not alone:
+            path.insert(rank, fact)
+            return
+        rest = path[rank:]
+        del path[rank:]
+        place = next(number for number, unit in enumerate(units) if unit is slot.unit) + 1
+        units[place:place] = [{"path": [fact]}, *([{"path": rest}] if rest else [])]
+
+
+def slots_of(step: dict[str, Any]) -> list[Slot]:
+    return [Slot(action, unit, fact) for action in step["actions"] for unit in action.get("units", ())
             if not unit.get("advice") for fact in unit.get("path", ())]
-
-
-def stop_key(fact: Fact, near: Place | None) -> tuple[Any, ...]:
-    """A zaap by its place; a zaapi by its place and its city (Bonta north, Brâkmar south)."""
-    named = tuple((key, tuple(fact[key]) if isinstance(fact[key], list) else fact[key])
-                  for key in ("subareas", "areas", "name", "at") if fact.get(key))
-    if not named:
-        return ()
-    return named if fact["do"] == "zaap" else (*named, "north" if near and near[1] < 0 else "south") if near else ()
 
 
 def walked(start: Place | None, facts: list[Fact], zaaps: dict[tuple[Any, ...], Place]) -> Place | None:
@@ -66,7 +95,7 @@ def walked(start: Place | None, facts: list[Fact], zaaps: dict[tuple[Any, ...], 
         elif fact["do"] == "zaapi":
             here = zaaps.get(stop_key(fact, here))
         elif fact["do"] == "walk":
-            way = _MOVES.get(fact["to"])
+            way = STEPS.get(fact["to"])
             here = (here[0] + way[0] * fact["maps"], here[1] + way[1] * fact["maps"]) if here and way else None
     return here
 
@@ -78,7 +107,7 @@ def learn_zaaps(guides: Iterator[dict[str, Any]]) -> dict[tuple[Any, ...], Place
         for step in guide["steps"]:
             if (step.get("position") or {}).get("world") != WORLD:
                 continue
-            slots = _slots(step)
+            slots = slots_of(step)
             for index, slot in enumerate(slots):
                 if slot.fact["do"] != "at":
                     continue
@@ -97,9 +126,9 @@ def learn_zaaps(guides: Iterator[dict[str, Any]]) -> dict[tuple[Any, ...], Place
     return found
 
 
-def _way(slots: list[_Slot], start: int) -> list[_Slot]:
+def _way(slots: list[Slot], start: int) -> list[Slot]:
     """The moves that follow, up to the first other gesture."""
-    out: list[_Slot] = []
+    out: list[Slot] = []
     for slot in slots[start:]:
         code = slot.fact["do"]
         if code in WAY or code == "exit" or code in _EDGE and out and out[-1].fact["do"] == "walk" and out[-1].unit is slot.unit:
@@ -109,8 +138,11 @@ def _way(slots: list[_Slot], start: int) -> list[_Slot]:
     return out
 
 
-def simplify(steps: list[dict[str, Any]], facts: Facts) -> list[dict[str, Any]]:
-    """The same steps, each certain outdoor way replaced by its arrival."""
+def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] | None = None) -> list[dict[str, Any]]:
+    """The same steps, each certain outdoor way replaced by its arrival, each position said once.
+
+    ``start`` marks a step that must open with its own position.
+    """
     steps = copy.deepcopy(steps)
     known = worlds.of_steps(steps, facts)
     inside, last = "", None
@@ -125,12 +157,37 @@ def simplify(steps: list[dict[str, Any]], facts: Facts) -> list[dict[str, Any]]:
             inside = ""  # one travelled since
         reader = _Step(step, facts, inside, after)
         inside, last = reader.run(), reader.here
+    said = arrivals.Said()
+    for index, step in enumerate(steps):
+        here, after = arrivals.place_of(step), arrivals.place_of(steps[index + 1]) if index + 1 < len(steps) else None
+        arrivals.quiet_quests(slots_of(step), quests[index] if quests else ())
+        arrivals.without_stops(slots_of(step), here, after, facts)
+        arrivals.arrival_last(slots_of(step), here, after)
+        arrivals.straight(slots_of(step), after, facts)
+        if said.step(here, known[index], slots_of(step)):
+            step["start"] = True
+    for step in steps:
+        _sweep(step)
     return steps
+
+
+def _sweep(step: dict[str, Any]) -> None:
+    """Take out what is no longer said; its picture goes to the next line of the step."""
+    image = None
+    for action in step["actions"]:
+        if "units" not in action:
+            continue
+        left = [unit for unit in action["units"] if not unit.pop("gone", False)]
+        if len(left) != len(action["units"]) and not left and action.get("image"):
+            image = action["image"]
+        action["units"] = left
+        if image and left and "image" not in action:
+            action["image"], image = image, None
 
 
 class _Step:
     def __init__(self, step: dict[str, Any], facts: Facts, inside: str, after: Place | None) -> None:
-        self.slots = _slots(step)
+        self.slots = slots_of(step)
         # "": outside; "room": a house; "deep": a cave, a dungeon, stairs, or unknown.
         self.step, self.facts, self.inside, self.after = step, facts, inside, after
         self.starts_out = inside != "deep"  # the step starts at a written position, and nothing went in since
@@ -140,9 +197,7 @@ class _Step:
         index = 0
         while index < len(self.slots):
             index = self._read(index)
-        for action in self.step["actions"]:
-            if "units" in action:
-                action["units"] = [unit for unit in action["units"] if not unit.pop("gone", False)]
+        _sweep(self.step)
         return self.inside
 
     def _read(self, index: int) -> int:
@@ -155,8 +210,6 @@ class _Step:
             if code == "exit" or written and any(row.fact["do"] == "exit" for row in way):
                 self.inside = ""
             if written:
-                if not any(row.fact["do"] in WAY for row in self.slots[stop:]):
-                    self._exit_first(slot, way)
                 self.here = written
             elif code in _INSIDE:
                 self._goes_in(slot.fact)
@@ -178,7 +231,7 @@ class _Step:
         self.here = goal  # "[x,y]:" whose moves lead elsewhere: the rest of its list is not certain either
         return stop
 
-    def _only_a_zaap(self, heading: _Slot | None, way: list[_Slot], stop: int) -> bool:
+    def _only_a_zaap(self, heading: Slot | None, way: list[Slot], stop: int) -> bool:
         """The zaap on the way to a written position: "[x,y] (zaap: [a,b])" or "take the zaap, go to [x,y]"."""
         if any(row.fact["do"] != "zaap" for row in way) or not self._clear(way[0], way):
             return False
@@ -213,11 +266,11 @@ class _Step:
         return arrival
 
     @staticmethod
-    def _clear(heading: _Slot, way: list[_Slot]) -> bool:
+    def _clear(heading: Slot, way: list[Slot]) -> bool:
         """Nothing important stays unread in the lines that would go."""
         return not any(slot.unit.get("miss") or slot.unit.get("hand") or slot.unit.get("when") and slot.fact["do"] in WAY for slot in (heading, *way))
 
-    def _replace(self, heading: _Slot | None, way: list[_Slot], goal: Place) -> None:
+    def _replace(self, heading: Slot | None, way: list[Slot], goal: Place) -> None:
         moves = [slot for slot in way if slot.fact["do"] != "exit"]
         # From inside, /travel does not start: the zaap stays the way out.
         kept_zaap = self.inside and way[0].fact["do"] == "zaap"
@@ -242,46 +295,60 @@ class _Step:
                 target.action["image"] = image
 
     @staticmethod
-    def _drop(slot: _Slot | None) -> None:
+    def _drop(slot: Slot | None) -> None:
         if slot is None:
             return
         slot.unit["path"] = [fact for fact in slot.unit["path"] if fact is not slot.fact]
         if not slot.unit["path"]:
             slot.unit["gone"] = True
 
-    @staticmethod
-    def _exit_first(heading: _Slot, way: list[_Slot]) -> None:
-        """"Go to [x,y]: exit": one leaves the house before travelling."""
-        if not way or way[-1].unit is heading.unit or len(heading.unit["path"]) > 1 or heading.unit.get("miss") or heading.unit.get("hand") or way[-1].unit.get("hand"):
-            return
-        way[-1].unit["path"].append(heading.fact)
-        heading.unit["gone"] = True
 
+def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str | None = WORLD,
+         told: frozenset[Place] = frozenset(), quests: tuple[int, ...] = (), after: Place | None = None) -> list[str]:
+    """What the simplified step no longer says, or says wrongly, besides an outdoor way.
 
-def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str | None = WORLD) -> list[str]:
-    """What the simplified step no longer says, or says wrongly, besides an outdoor way."""
-    before, after = [slot.fact for slot in _slots(step)], [slot.fact for slot in _slots(simple)]
-    if before == after:
+    ``told``: where the reader knows they stand; ``quests``: those the top bar names;
+    ``after``: where the next step starts.
+    """
+    before, kept = [slot.fact for slot in slots_of(step)], [slot.fact for slot in slots_of(simple)]
+    if before == kept:
         return []
-    if world != WORLD:
-        return ["déplacement retiré hors du Monde des Douze"]
     problems = []
-    gestures = [[fact for fact in rows if fact["do"] not in {*WAY, *_EDGE, "at"}] for rows in (before, after)]
-    if gestures[0] != gestures[1]:
-        problems.append("une action autre qu'un déplacement a changé")
-    said = {tuple(fact["to"]) for fact in after if fact["do"] == "at"}
-    problems += [f"position [{x},{y}] perdue" for x, y in dict.fromkeys(tuple(fact["to"]) for fact in before if fact["do"] == "at") if (x, y) not in said]
-    known = {tuple(fact["to"]) for fact in before if fact["do"] == "at"}
+    ways = {*WAY, *_EDGE, "at", "reach"} if world == WORLD else {"zaap", "zaapi", "at", "reach"}
+    named = [fact for fact in before if fact["do"] in ("quest", "quest_moves") and fact.get("quest") in quests]
+    freed = [id(fact) for rank, fact in enumerate(before) if fact["do"] == "walk" and _from_zaap(before[:rank])]
+    wanted = [fact for fact in before if fact["do"] not in ways and fact not in named]
+    left = iter(wanted)
+    for fact in (fact for fact in kept if fact["do"] not in ways and fact not in named):
+        skipped = list(itertools.takewhile(lambda row, fact=fact: row != fact, left))
+        if any(id(row) not in freed for row in skipped):
+            problems.append("une action autre qu'un déplacement a changé")
+            break
+    if any(id(row) not in freed for row in left) or len([fact for fact in kept if fact["do"] not in ways and fact not in named]) > len(wanted):
+        problems.append("une action autre qu'un déplacement a disparu")
+    said = {tuple(fact["to"]) for fact in kept if fact["do"] == "at"}
+    known = dict.fromkeys(tuple(fact["to"]) for fact in before if fact["do"] == "at")
+    problems += [f"position [{x},{y}] perdue" for x, y in known if (x, y) not in said | told]
     reached = _reached(step, before, facts)
-    problems += [f"position [{x},{y}] ajoutée" for x, y in said - known if (x, y) not in reached or (x, y) not in facts.outside]
-    if len(before) - len(after) > sum(fact["do"] in {*WAY, *_EDGE, "at"} for fact in before):
+    if any(fact["do"] in ("zaap", "zaapi") and not stop_key(fact, (0, 0)) and "to" not in fact for fact in before):
+        reached |= {*facts.zaaps.values()}  # named in a sentence written by hand
+    problems += [f"position [{x},{y}] ajoutée" for x, y in said - {*known} if (x, y) not in reached or (x, y) != after and not facts.worlds_at((x, y))]
+    stops = {stop_key(fact, (0, 0)) for fact in before if fact["do"] in ("zaap", "zaapi")}
+    problems += ["lieu ajouté" for fact in kept if fact["do"] == "reach" and not stops & {stop_key({**fact, "do": way}, (0, 0)) for way in ("zaap", "zaapi")}]
+    if len(before) - len(kept) > sum(fact["do"] in ways or fact in named or id(fact) in freed for fact in before):
         problems.append("trop d'actions retirées")
     return problems
 
 
+def _from_zaap(before: list[Fact]) -> bool:
+    """Whole maps walked straight from a zaap: outdoors, whatever the world of the step."""
+    last = next((fact for fact in reversed(before) if fact["do"] not in ("walk", *_EDGE)), None)
+    return bool(last) and last["do"] in ("zaap", "zaapi")
+
+
 def _reached(step: dict[str, Any], before: list[Fact], facts: Facts) -> set[Place]:
     """Every place the written moves of the source lead to; "[x,y]:" may announce the arrival of the moves below it."""
-    here: Place | None = (step["position"]["x"], step["position"]["y"])
+    here = arrivals.place_of(step)
     told: Place | None = None
     found = set()
     for fact in before:

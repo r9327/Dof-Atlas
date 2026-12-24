@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import catalog, travel, worlds
+from tools.guide_atlas import arrivals, catalog, travel, worlds
 from tools.guide_atlas.build import build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load
@@ -158,7 +158,8 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual(self._travel(cave, way)[0], [*cave, *way])
         self.assertEqual(self._travel(way, after=(20, 20))[0], way)  # the next step is elsewhere
         self.assertEqual(self._travel(way, start=(-600, -600))[0], way)  # no such map in the game
-        self.assertEqual(self._travel(way, after=(-7, -3), world="Xelorium")[0], way)
+        there = {**_at(-7, -3), "end": True}  # the way stays, and says where it ends
+        self.assertEqual(self._travel(way, after=(-7, -3), world="Xelorium"), ([*way, there], []))
         self.assertEqual(self._travel(way, after=(-7, -3), miss=True, more=2)[0], way)  # something there was not read
 
     def test_the_control_blocks_anything_else_that_goes(self) -> None:
@@ -177,6 +178,53 @@ class GuideAtlasTests(unittest.TestCase):
         guide = _json(cli.OUTPUT / "2211.json")
         guide["steps"][5]["lines"].pop(2)  # "Sortir"
         self.assertIn("étape 6", " | ".join(blocking(guide, source, self.facts)))
+
+    # -- every position once ---------------------------------------------------------
+    def _shown(self, number: int, step: int) -> list[str]:
+        return ["".join(run[0] for run in line["t"]) for line in _json(cli.OUTPUT / f"{number}.json")["steps"][step - 1]["lines"]]
+
+    def test_in_a_dimension_one_goes_out_first_and_the_position_ends_the_way(self) -> None:
+        self.assertEqual(self._shown(2245, 29)[-2:], ["Sortir", "Aller 2 maps à gauche jusqu'à [2,2] · Srambad"])
+        self.assertEqual(self._shown(2245, 30)[0], "Entrer dans l'Avant-poste des Voyageurs")  # one already stands there
+
+    def test_a_step_that_starts_elsewhere_says_it_first(self) -> None:
+        steps = [{"step": number, "position": {"world": "Douze", "x": x, "y": -3},
+                  "actions": [{"n": 1, "units": [{"path": path}]}]}
+                 for number, (x, path) in enumerate(((-6, [_at(-7, -3)]), (-7, [{"do": "exit"}]), (20, [{"do": "exit"}]), (20, [])), 1)]
+        self.assertEqual([step.get("start", False) for step in travel.simplify(steps, self.facts)], [True, False, True, False])
+
+    def test_a_position_that_is_never_said_blocks(self) -> None:
+        guide, source = _json(cli.OUTPUT / "2211.json"), _json(GUIDES / "ganymede_extracted/2211.json")
+        step = next(step for step in guide["steps"] if step["lines"][0]["id"] == arrivals.START)
+        del step["lines"][0]
+        self.assertIn("jamais dite", " | ".join(blocking(guide, source, self.facts)))
+
+    def test_a_zaap_gives_way_to_its_position_even_in_a_dimension(self) -> None:
+        amakna = next(zone for zone, row in self.facts.tables["subareas"].items() if self.facts.text(row["nameId"]) == "Village d'Amakna")
+        zaap = {"do": "zaap", "subareas": [amakna]}
+        left, problems = self._travel([{"do": "exit"}], [zaap], [{"do": "enter", "at": "grotte"}], world="Srambad", start=(2, 2))
+        self.assertEqual(left[1], {**_at(-2, 0), "stop": True, "world": "Douze"})
+        self.assertEqual(problems, [])
+        self.assertEqual(self._travel([zaap], [_at(5, 1)], [{"do": "talk", "npcs": [393]}], world="Srambad", start=(2, 2))[0][0]["to"], [5, 1])
+
+    def test_no_line_of_the_95_guides_takes_a_zaap(self) -> None:
+        for path in cli.OUTPUT.glob("[0-9]*.json"):
+            for step in _json(path)["steps"]:
+                for line in step["lines"]:
+                    text = "".join(run[0] for run in line["t"])
+                    if not text.startswith("Conseil"):  # nothing but the anomaly one clicks to travel in time
+                        self.assertNotRegex(text, r"[Pp]rendre le (zaap|zaapi)\b", f"{path.stem} étape {step['n']}")
+
+    def test_the_quest_under_way_is_only_named_when_it_starts_or_ends(self) -> None:
+        def path(*facts: dict, quests: list[int]) -> list[dict]:
+            steps = [{"step": 1, "position": None, "actions": [{"n": 1, "units": [{"path": [fact]} for fact in facts]}]}]
+            simple = travel.simplify(copy.deepcopy(steps), self.facts, [quests])
+            self.assertEqual(travel.lost(steps[0], simple[0], self.facts, None, quests=tuple(quests)), [])
+            return [fact for unit in simple[0]["actions"][0]["units"] for fact in unit["path"]]
+
+        start, moves, other = {"do": "start_quest", "quest": 7}, {"do": "quest_moves", "quest": 7}, {"do": "quest", "quest": 8}
+        self.assertEqual(path(start, moves, other, quests=[7]), [start, other])
+        self.assertEqual(path(start, moves, other, quests=[7, 8]), [start, moves, other])  # the name tells them apart
 
     # -- ticks, and what is left to the owner -----------------------------------
     def test_only_a_listed_object_or_monster_has_its_own_tick(self) -> None:
@@ -251,7 +299,7 @@ class GuideAtlasTests(unittest.TestCase):
 
     def _placed(self, source: list[dict], *lines: list[list]) -> list[dict]:
         steps = [{"n": row["step"], "at": [row["position"]["x"], row["position"]["y"]] if row["position"] else None,
-                  "lines": [{"t": line}], "tips": []} for row, line in zip(source, lines, strict=True)]
+                  "lines": [{"id": "a1", "t": line}], "tips": []} for row, line in zip(source, lines, strict=True)]
         worlds.place(steps, source, self.facts)
         self.assertEqual(worlds.misplaced(steps, source, self.facts), [])
         return steps

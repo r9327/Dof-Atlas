@@ -139,10 +139,10 @@ class StepInPlace(QObject):
         for key, _, row in rows:
             if key and key != opened:
                 self._make_clickable(key, row)
-        lead_layout, lead = rows[0][1], rows[0][2]
+        end_layout, end = rows[-1][1:]
         self.tip_button = AtlasButton("Mon astuce" if service.own_tip(index) else "+ Astuce", size="compact")
         self.tip_button.clicked.connect(lambda _checked=False: open_line(index, tip))
-        lead.layout().addWidget(self.tip_button, 0, Qt.AlignTop)
+        end_layout.insertWidget(end_layout.indexOf(end) + 1, self.tip_button, 0, Qt.AlignLeft)
         if opened == tip:
             self.editor = TipEditor(service, index, closed, sheet)
         elif opened in views:
@@ -154,7 +154,8 @@ class StepInPlace(QObject):
             drawn[0].insertWidget(drawn[0].indexOf(drawn[1]), self.editor)
             drawn[1].hide()
         elif opened == tip:
-            lead_layout.insertWidget(lead_layout.indexOf(lead) + 1, self.editor)
+            end_layout.insertWidget(end_layout.indexOf(self.tip_button), self.editor)
+            self.tip_button.hide()
         else:  # an advice still to write has no row of its own: after the line it follows
             before = list(views)[:list(views).index(opened)]
             layout, row = next(((layout, row) for key, layout, row in reversed(rows) if key in before), rows[0][1:])

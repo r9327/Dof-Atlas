@@ -11,9 +11,9 @@ from PySide6.QtCore import QSignalBlocker, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
 
 from app.core.character_identity import is_character_key
-from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, step_line_cost
+from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, page_lines, step_line_cost
 from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox
-from app.ui.guide_fields import AtlasGuideTick
+from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 
@@ -24,18 +24,20 @@ class AtlasStepPages:
         self.ticks: dict[int, AtlasGuideTick] = {}
         self.sheets: dict[int, Any] = {}
         self._pages: tuple[range, ...] = ()
-        self._key: tuple[int, int] | None = None
+        self._key: tuple[int, int, int] | None = None
         self._undo: list[tuple[int, tuple[str, ...]]] = []
 
     # -- which steps are shown --------------------------------------------------
     def pages(self) -> tuple[range, ...]:
-        """Regrouped when the reading width changes, never while a line is edited."""
+        """Regrouped when the reading size changes, never while a line is edited."""
         cards, chars = self.view.service.cards, self.view.reading_chars()
-        if self._key != (id(cards), chars):
-            self._key = (id(cards), chars)
+        line = self.view.fontMetrics().lineSpacing() + GUIDE_READING_METRICS["row_spacing"]
+        lines = page_lines(self.view.scroll.viewport().height() // line)
+        if self._key != (id(cards), chars, lines):
+            self._key = (id(cards), chars, lines)
             self._pages = paginate_whole_steps([
                 step_line_cost(card["manual_runtime_metadata"]["source_step"]["actions"][0]["rich_blocks"], chars)
-                for card in cards])
+                for card in cards], most=lines)
         return self._pages
 
     def current(self) -> range:
@@ -76,6 +78,8 @@ class AtlasStepPages:
         self.rendered = self.current()
         shown = None
         for number in self.rendered:
+            if number > self.rendered.start:
+                view.cards_layout.addWidget(AtlasGuideDivider(view.content))
             row = QFrame(view.content)
             row.setObjectName("GuideManualLineRow")
             layout = QHBoxLayout(row)

@@ -14,6 +14,7 @@ from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.encyclopedia.services.guide_atlas_worlds import AWAY, PLACE as _AT, TWELVE, UNSURE, WORLDS, label
+from tools.guide_atlas.zaaps import STEPS, STOPS, stop_key
 
 if TYPE_CHECKING:
     from tools.guide_atlas.facts import Facts
@@ -131,8 +132,11 @@ def place(steps: list[dict[str, Any]], source: Sequence[dict[str, Any]], facts: 
             step["world"] = world
         ahead = (tuple(steps[index + 1]["at"]), worlds[index + 1]) if index + 1 < len(steps) and steps[index + 1]["at"] else None
         reader = _Reader(world, tuple(step["at"]) if step["at"] else None, ahead, facts)
-        for line in (*(row["t"] for row in step["lines"]), *(row["t"] for row in step["tips"])):
-            reader.read(line)
+        for row in (*step["lines"], *step["tips"]):
+            if row["id"] == "at" and "world" in step:
+                row["t"][1] = [label(*step["at"], world or UNSURE), AWAY, world]
+            else:
+                reader.read(row["t"])
 
 
 class _Reader:
@@ -150,8 +154,10 @@ class _Reader:
             if len(run) > 1 and run[1] == "position":
                 x, y = map(int, _AT.search(run[0]).groups())  # type: ignore[union-attr]
                 self.moved |= bool((CROSSING if self.world == TWELVE else _LEAVING).search(done))
-                world = self._of((x, y), zones)
-                world = UNSURE if world == TWELVE and beside & among((x, y), self.facts) else world
+                told = run.pop() if len(run) > 2 else ""  # by the zaap that went there
+                self.moved |= bool(told)
+                world = told or self._of((x, y), zones)
+                world = UNSURE if not told and world == TWELVE and beside & among((x, y), self.facts) else world
                 if world != TWELVE:
                     beside.add(world)
                     run[:] = [label(x, y, UNSURE if world in zones else world), AWAY, world]
@@ -186,6 +192,7 @@ def misplaced(steps: Sequence[dict[str, Any]], source: Sequence[dict[str, Any]],
         where = f"étape {step['n']}"
         said = [(row.get("position") or {}) for row in source[index:index + 2]]
         by_zaap = {place_ for place_ in _said_positions(source[max(index - 1, 0):index + 1]) if any(_told_normal(row, place_, facts) for row in source[max(index - 1, 0):index + 1])}
+        by_zaap |= _normal_zaaps(source[max(index - 1, 0):index + 1], facts)
         if step["at"] and "world" not in step and tuple(step["at"]) not in by_zaap:
             problems += [f"{where} : {why}" for why in _wrong(tuple(step["at"]), said[:1], "", facts)]
         if step["at"] and "world" in step and origin["position"]["world"] == TWELVE and among(tuple(step["at"]), facts) == {TWELVE}:
@@ -208,6 +215,21 @@ def _told_normal(step: dict[str, Any], place: Place, facts: Facts) -> bool:
     """The source itself goes there by a zaap, or names a zone of the World of the Twelve."""
     zone, way = _arrival(step, place, facts)
     return zone == TWELVE or way == "zaap"
+
+
+def _normal_zaaps(steps: Sequence[dict[str, Any]], facts: Facts) -> set[Place]:
+    """Zaaps the source takes in the World of the Twelve, and where it walks from them."""
+    found: set[Place] = set()
+    here: Place | None = None
+    for fact in (fact for step in steps for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
+        if fact["do"] in STOPS:
+            here = facts.zaaps.get(stop_key(fact, here)) if facts.worlds_of(fact) == {TWELVE} else None
+        elif fact["do"] == "walk" and here and fact["to"] in STEPS:
+            here = here[0] + STEPS[fact["to"]][0] * fact["maps"], here[1] + STEPS[fact["to"]][1] * fact["maps"]
+        elif fact["do"] != "at":
+            here = None
+        found |= {here} if here else set()
+    return found
 
 
 def _said_positions(steps: Sequence[dict[str, Any]]) -> set[Place]:

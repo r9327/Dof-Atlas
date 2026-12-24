@@ -15,7 +15,7 @@ from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate
 from app.modules.encyclopedia.services.guide_generated_route_reading import _native_review_ids
 
 SOURCE_PAGE_TARGET_LINES = 18
-STEP_PAGE_LINES = (8, 16)  # fewest and most lines of a page made of whole steps
+STEP_PAGE_LINES = (12, 20)  # fewest and most lines of a page made of whole steps
 
 
 def _remaining_runs(runs: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
@@ -300,6 +300,11 @@ def step_line_cost(blocks: list[dict[str, Any]], chars_per_line: int) -> int:
                     if block["type"] == "checklist" else [block])
     ]
     return sum(_visual_line_cost(row, chars_per_line) for row in rows)
+
+
+def page_lines(visible: int) -> int:
+    """The most lines of a page for a window that shows ``visible`` of them."""
+    return min(max(visible, STEP_PAGE_LINES[0]), STEP_PAGE_LINES[1])
 
 
 def paginate_whole_steps(

@@ -11,11 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits, line_fingerprint
-from app.modules.encyclopedia.services.guide_atlas_worlds import AWAY, TWELVE, free_text, label, position_runs
+from app.modules.encyclopedia.services.guide_atlas_worlds import AWAY, free_text, position_runs
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
 
 ACTION = "etape"
 OWN_TIP = "astuce"
+START = "at"  # ID of the line that says where the step begins: before any tip
+NOTHING_TO_READ = "Passer à l'étape suivante."
 PHOTO, ADVICE, INFO = "capture", "conseil", "info"
 TO_DO = {PHOTO: "Photo à faire", ADVICE: "Conseil à écrire", INFO: "Info à compléter"}
 _MIME = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
@@ -89,30 +91,38 @@ def step_views(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[L
 
 def step_card_source(step: dict[str, Any], edits: dict[str, dict[str, Any]], store: GuideEdits) -> dict[str, Any]:
     """One step of the shared route contract: one action, blocks in the guide's order."""
-    # The position is part of the first line: it reads on the same baseline as the text.
-    world = step.get("world", TWELVE)
-    place = [[" · "], [label(*step["at"], world), AWAY, world]] if step["at"] else []
-    lead = source_runs([step["lead"][0], *place, *step["lead"][1:]])
-    blocks: list[dict[str, Any]] = [{"type": "paragraph", "runs": lead}]
+    blocks: list[dict[str, Any]] = []
+    going, views = _shown(step, edits)
+    for view in going:
+        _add_line(blocks, view, store)
     own_tip = edits.get(f"{step['id']}/{OWN_TIP}", {}).get("text")
     if own_tip:
         blocks.append({"type": "paragraph", "runs": source_runs([["Mon astuce : "], [own_tip]])})
     blocks += [{"type": "paragraph", "runs": source_runs(tip["t"])} for tip in step["tips"]]
-    for view in step_views(step, edits):
-        if not view.is_unwritten_advice:
-            _add_line(blocks, view, store)
+    for view in views:
+        _add_line(blocks, view, store)
+    if not blocks:
+        blocks.append({"type": "paragraph", "runs": [{"text": NOTHING_TO_READ, "role": "plain"}]})
+    name = f"Étape {step['n']}"  # for screen readers and links: the page only shows the counter
+    said = "".join(run["text"] for run in blocks[0].get("runs", ())) or name
     return {
-        "source_step_id": step["id"], "title": step["title"],
-        "actions": [{"action_id": ACTION, "kind": "quest", "text": "".join(run["text"] for run in lead),
-                     "rich_blocks": blocks}],
+        "source_step_id": step["id"], "title": name,
+        "actions": [{"action_id": ACTION, "kind": "quest", "text": said, "rich_blocks": blocks}],
     }
+
+
+def _shown(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> tuple[list[LineView], list[LineView]]:
+    """What the player reads: where to go first, then, after the tips, what to do there."""
+    views = [view for view in step_views(step, edits) if not view.is_unwritten_advice]
+    going = views[:1] if views and views[0].line["id"] == START else []
+    return going, views[len(going):]
 
 
 def _add_line(blocks: list[dict[str, Any]], view: LineView, store: GuideEdits) -> None:
     runs = source_runs(view.runs)
     if view.line.get("check"):
         item = {"id": view.line["id"], "text": "".join(run["text"] for run in runs), "checked": False, "runs": runs}
-        if blocks[-1]["type"] == "checklist":
+        if blocks and blocks[-1]["type"] == "checklist":
             blocks[-1]["items"].append(item)
         else:
             blocks.append({"type": "checklist", "items": [item]})
@@ -138,14 +148,15 @@ def guide_route(guide: dict[str, Any], edits: dict[str, dict[str, Any]], store: 
 
 def shown_rows(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[str]:
     """The key behind each displayed row of ``step_card_source``, in the same order; "" when it is not a line."""
-    rows = [""]
+    going, views = _shown(step, edits)
+    rows = _rows(going)
     if edits.get(f"{step['id']}/{OWN_TIP}", {}).get("text"):
         rows.append(f"{step['id']}/{OWN_TIP}")
-    rows += [""] * len(step["tips"])
-    for view in step_views(step, edits):
-        if not view.is_unwritten_advice:
-            rows += [view.key, *([""] if view.edit.get("capture") else [])]
-    return rows
+    return [*rows, *[""] * len(step["tips"]), *_rows(views)] or [""]
+
+
+def _rows(views: list[LineView]) -> list[str]:
+    return [key for view in views for key in (view.key, *([""] if view.edit.get("capture") else []))]
 
 
 __all__ = ["ACTION", "ADVICE", "INFO", "LineView", "OWN_TIP", "PHOTO", "TO_DO", "guide_route", "shown_rows", "source_runs",

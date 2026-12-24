@@ -162,6 +162,8 @@ class Writer:
             if part == "{#}":
                 fact = next(named)
                 line.runs += self.french.quest(fact)[1:] if "quest" in fact or "quests" in fact else self.french.thing(fact)
+            elif part == "{@}" and unit.get("less") and line.runs[-1] == [" "]:
+                line.runs.pop()  # the zaap of the position just written
             elif part == "{@}":
                 line.runs.append(position(next(places)["to"]))
             elif part == "{s}":
@@ -214,9 +216,9 @@ class Writer:
             if len(line.runs) == 0 and code == "in_place" and not fact.get("times"):
                 runs = [[runs[0][0].removeprefix("(").removesuffix(")") if runs[0][0].startswith("(") else runs[0][0]]]
             if code == "at" and before == "at":
-                runs = [position(fact["to"])]
-            if code == "at" and before and before not in WALKS and before != "at":
-                runs = [["en "], position(fact["to"])]
+                runs = runs[1:]
+            if code == "at" and before and before not in WALKS and before != "at" and (before == "reach" or not fact.get("end")):
+                runs = [["en "], runs[1]]
             if line.runs:
                 line.runs.append([_link(before, code)])
                 if code in WALKS and before in WALKS:
@@ -314,6 +316,7 @@ def _groups(path: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
             code in PRECISIONS and not (code == "near" and any(row["do"] == "at" for row in groups[-1])) or opens or groups[-1][-1]["do"] == "or"
             or code in FOLLOWS.get(main, {}) or code in WALKS and main in WALKS
             or code == "zaap" and main == "at" and "to" in fact
+            or code == "at" and "end" in fact
             or code == "at" and main not in WALKS and main not in ("zaap", "zaapi", "ride")
             or code in ("ref", "quest") and main not in WALKS)
         if joined:
