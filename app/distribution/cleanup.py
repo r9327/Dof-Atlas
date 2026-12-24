@@ -13,6 +13,7 @@ from pathlib import Path
 from .install import read_state
 
 _PREFIX = re.compile(r"[0-9a-f]{20}\Z")
+_STAGE_NAME = re.compile(r"[.]atlas-install-[a-z0-9_]{8}\Z")
 _SLOT_INDEX = ".atlas-file-index.json"
 _PART_NAME = re.compile(r"atlas-windows[.]part[0-9]{4}(?:[.]download)?\Z")
 
@@ -32,9 +33,23 @@ def _safe_part_cache(path: Path) -> bool:
     return True
 
 
+def _abandoned_stage(path: Path) -> bool:
+    """An install killed half-way: our exact name, holding nothing else."""
+    if not _STAGE_NAME.fullmatch(path.name) or _link_or_junction(path) or not path.is_dir():
+        return False
+    return all(
+        not _link_or_junction(child)
+        and (child.is_dir() if child.name == "AtlasApp" else child.name == _SLOT_INDEX)
+        for child in path.iterdir()
+    )
+
 
 def cleanup_verified_runtime(root: Path) -> tuple[int, int]:
-    """Return (obsolete slots, stale downloads) cleaned, never raise on locks."""
+    """Return (obsolete slots, stale downloads) cleaned, never raise on locks.
+
+    A stage abandoned by a killed install counts as a stale download. The
+    launcher calls this under the lock that every installation also holds.
+    """
     state = read_state(root)
     if state.get("pending") or not state.get("active"):
         return (0, 0)
@@ -59,6 +74,13 @@ def cleanup_verified_runtime(root: Path) -> tuple[int, int]:
                     pass  # Windows may still have a file handle open
     download_root = root / "downloads"
     removed_downloads = 0
+    for item in root.iterdir():
+        try:
+            if _abandoned_stage(item):
+                shutil.rmtree(item)
+                removed_downloads += 1
+        except OSError:
+            pass
     prefix = current_sha[:20]
     if download_root.is_dir() and not _link_or_junction(download_root):
         for item in download_root.iterdir():
