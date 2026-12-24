@@ -9,16 +9,22 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
+from shiboken6 import isValid
 
 from app.ui import unity_skin
 from app.ui.unity_skin import (
     UNITY_PALETTE, UnityBackdrop, unity_enabled, unity_skin_stylesheet,
     sprite_icon_path, wallpaper_path,
 )
+
+
+def _flush_deferred_deletes() -> None:
+    """Run pending ``deleteLater`` calls: ``processEvents`` alone never does."""
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 class UnitySkinTests(unittest.TestCase):
@@ -731,6 +737,9 @@ class UnitySkinTests(unittest.TestCase):
         from PySide6.QtWidgets import QMenu
         from main import HoverMenuButton
 
+        # Windows already released by earlier modules must not show themselves
+        # here: Qt closes an open popup when another window appears.
+        _flush_deferred_deletes()
         button = HoverMenuButton("Outils")
         menu = QMenu(button)
         activated: list[str] = []
@@ -877,7 +886,13 @@ class UnitySkinTests(unittest.TestCase):
             self.assertEqual(other, ["PvP"])
             self.assertEqual(selected, ["Crafts"])
         finally:
+            window.quit_requested = True
+            window.close()
             window.deleteLater()
+            _flush_deferred_deletes()
+        # A surviving window finishes its preload during a later test, shows
+        # itself and closes whatever popup that test has open.
+        self.assertFalse(isValid(window))
 
     def test_deep_link_uses_encyclopedia_filter_after_bestiary(self) -> None:
         import main
