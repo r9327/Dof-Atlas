@@ -518,6 +518,9 @@ class GuidesView(
         if quest is None or step is None:
             self.status_callback("Quête introuvable dans ce guide.")
             return False
+        # A playable route opens its own reader: the three-column page may not
+        # exist yet when a link asks for one of its quests.
+        self._ensure_detail_page()
         if self.state == self.GUIDE_OVERVIEW:
             self.guide_scroll_positions[guide.id] = self.center_scroll.verticalScrollBar().value()
             self._remember_right_panel_scroll()

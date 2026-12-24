@@ -925,6 +925,31 @@ class GuidePhase3Tests(unittest.TestCase):
             page.deleteLater()
             self.app.processEvents()
 
+    def test_quest_link_opens_from_a_playable_route_that_has_its_own_reader(self):
+        # guide_complet never builds the three-column page by itself.
+        with tempfile.TemporaryDirectory() as tmp:
+            page = self.make_page(Path(tmp))
+            page.tabs.setCurrentIndex(page.tab_labels().index(GUIDES_TAB))
+            view = page.ensure_full_guides_view()
+            guide = view.provider.get_by_id(ADVENTURE_GUIDE_ID)
+            quest_id = next(
+                int(step.entity_id)
+                for step in guide.steps
+                if step.step_type == "quest"
+            )
+            view.current_guide_id = ADVENTURE_GUIDE_ID
+            self.assertIsNone(view.detail_page)
+
+            self.assertTrue(page.navigate_to_entity(
+                "quest", quest_id, source="guide", guide_id=ADVENTURE_GUIDE_ID,
+            ))
+            self.app.processEvents()
+
+            self.assertEqual(view.current_quest_id, quest_id)
+            self.assertIs(view.stack.currentWidget(), view.detail_page)
+            page.deleteLater()
+            self.app.processEvents()
+
     def test_quest_to_associated_guide_opens_guide(self):
         with tempfile.TemporaryDirectory() as tmp:
             page = self.make_page(Path(tmp))
