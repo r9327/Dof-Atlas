@@ -6,6 +6,7 @@ working_set:
   - app/local_data_cache.py
   - app/quest_catalog.py
   - app/core/cache_write_lock.py
+  - app/core/character_xp.py
   - app/core/doduda_rows.py
   - app/core/file_hash.py
   - app/modules/encyclopedia/tools/__init__.py

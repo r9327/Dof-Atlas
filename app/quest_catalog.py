@@ -9,7 +9,6 @@ from time import perf_counter
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +24,8 @@ from app.constants import (
 from app.core.character_identity import character_id_from_key, is_verified_character_binding
 from app.core.json_store import read_json_resilient, write_json_atomic
 from app.core.file_stamp import mtime_size_stamp_optional
-from app.core.doduda_rows import array_rows as array_value, rows_by_id, keyed_rows
+from app.core.character_xp import load_character_xp_table
+from app.core.doduda_rows import array_rows as array_value, rows_by_id
 from app.core.numbers import exact_native_integer, optional_int as safe_int
 from app.core.map_coordinates import canonical_declared_coordinate
 from app.core.text import normalize_key as normalize_text
@@ -83,10 +83,6 @@ def write_json_file(path: Path, payload: Any) -> None:
 
 def doduda_rows(path: Path) -> dict[int, dict[str, Any]]:
     return rows_by_id(read_json_file(path, {}))
-
-
-def doduda_keyed_rows(path: Path) -> dict[int, dict[str, Any]]:
-    return keyed_rows(read_json_file(path, {}))
 
 
 def text_for(entries: dict[str, Any], ident: Any, fallback: str = "") -> str:
@@ -700,23 +696,6 @@ def add_unique(values: list[str], value: str) -> None:
     text = str(value or "").strip()
     if text and text not in values:
         values.append(text)
-
-
-def load_character_xp_table(data_dir: Path) -> dict[int, int]:
-    """Read once per version of the file: every quest load asks for it."""
-    path = data_dir / "char_xp_mappings.json"
-    return dict(_character_xp_table(path, mtime_size_stamp_optional(path)))
-
-
-@lru_cache(maxsize=2)
-def _character_xp_table(path: Path, _stamp: tuple[int, int] | None) -> dict[int, int]:
-    rows = doduda_keyed_rows(path)
-    table: dict[int, int] = {}
-    for level, row in rows.items():
-        value = safe_float(row.get("experiencePoints"))
-        if value >= 0:
-            table[level] = int(round(value))
-    return table
 
 
 def achievement_quest_series(
