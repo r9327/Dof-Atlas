@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -273,6 +274,40 @@ class UnitTests(unittest.TestCase):
         for text in ("Enter the house quietly.", "Do not enter the house.", "Enter the house 47."):
             with self.subTest(text=text):
                 self.assertIn("more", self._units(text)[0])
+
+
+class FightTests(unittest.TestCase):
+    """Against whom: read in the fight's sentence and in the advice under it, never guessed."""
+
+    names = npc_names.GameNames(npcs={"invented keeper": (5,)}, places={"invented moor": (12,)})
+
+    def _units(self, text: str) -> list[dict]:
+        markup = re.sub(r"#(\d+)", r'<monster id="\1" dofusdbid="\1">Beast</monster>', text)
+        step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, self.names)
+        return [unit for action in step["actions"] for unit in action["units"]]
+
+    def _fight(self, *advice: str) -> dict:
+        return self._units("<br>- ".join(["Start a group fight.<br>Tips:", *advice]))[0]["path"][0]
+
+    def test_the_advice_names_the_opponents_and_is_not_said_twice(self) -> None:
+        units = self._units("Talk to the Invented Keeper to start a group fight.<br>Tips:<br>- You face 4 #7.")
+        self.assertEqual(units[0]["path"][1], {"do": "group_fight", "foes": [{"monster": 7, "quantity": 4}]})
+        self.assertTrue(units[1]["said"])
+
+    def test_waves_and_a_crowd_with_its_zone(self) -> None:
+        self.assertEqual(self._fight("1st wave: you face #7 and #8.", "2nd wave: you face 2 #9.")["foes"], [
+            {"monster": 7, "wave": 1}, {"monster": 8, "wave": 1}, {"monster": 9, "quantity": 2, "wave": 2}])
+        self.assertEqual(self._fight("You face 4 monsters from the Invented Moor area.")["foes"], [{"count": 4, "subareas": [12]}])
+
+    def test_an_ally_or_a_summoned_monster_is_never_an_opponent(self) -> None:
+        self.assertEqual(self._fight("You are accompanied by the #8.", "#8 heals you.", "#7 heals its allies.", "#7 summons #9.")["foes"],
+                         [{"monster": 7}])
+        self.assertEqual(self._fight("Protect the #8."), {"do": "group_fight", "allies": [8]})
+        self.assertNotIn("foes", self._fight("Don't let #7 pull the enemies.", "#6 heals.", "Let your melee allies engage."))
+
+    def test_a_percentage_with_a_decimal_is_whole_and_a_cell_is_not_a_cage(self) -> None:
+        self.assertEqual(self._units("Get it at 1.2% on the #7.")[0]["path"][0], {"do": "rate", "percent": "1.2"})
+        self.assertEqual([self._units(f"Click on the {word}.")[0]["path"][0]["at"] for word in ("cell", "cage")], ["case", "cage"])
 
 
 class QuestResolutionTests(unittest.TestCase):

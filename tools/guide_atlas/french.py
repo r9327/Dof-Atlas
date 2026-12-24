@@ -61,6 +61,7 @@ class French:
     def __init__(self, facts: Facts, guide: int) -> None:
         self.facts = facts
         self.guide = guide
+        self.spoken = ""  # the NPC of the last "talk to"
         self.npc: int | None = None  # the NPC the resolver settled for this line
 
     def say(self, fact: dict[str, Any]) -> Said:
@@ -200,6 +201,7 @@ class French:
         person = self.person(ids) if ids else None
         if person is None:
             return [["parler au PNJ à repérer"]], "info"
+        self.spoken = person[0]
         verb = "reparler" if fact.get("again") else "parler"
         # "à Le Forgeron" is not French, and the name of an NPC never changes.
         return [[f"{verb} au PNJ " if person[0].startswith(("Le ", "Les ")) else f"{verb} à "], person], ""
@@ -227,12 +229,41 @@ class French:
     def _group_fight(self, fact: dict[str, Any]) -> Said:
         return self._battle(fact, " de groupe")
 
-    @staticmethod
-    def _battle(fact: dict[str, Any], how: str) -> Said:
-        more = f", {fact['waves']} vagues" if fact.get("waves") else ""
+    def _battle(self, fact: dict[str, Any], how: str) -> Said:
+        foes = fact.get("foes", [])
+        waves = fact.get("waves") if not any("waves" in foe or "wave" in foe for foe in foes) else 0
+        more = f", {waves} vagues" if waves else ""
         kind = " tactique" if fact.get("tactical") else ""
-        return [[f"un combat{kind}{how} peut commencer{more}" if fact.get("opens")
-                 else f"lancer le combat{kind}{how}{more}"]], ""
+        starts = "peut commencer" if fact.get("opens") == "maybe" else "commence"
+        return [[f"un combat{kind}{how} {starts}{more}" if fact.get("opens")
+                 else f"lancer le combat{kind}{how}{more}"], *self.foes(foes)], ""
+
+    def foes(self, foes: list[dict[str, Any]]) -> list[Run]:
+        """" : 4 × X et Y" as soon as one number is known, else " contre X et Y"."""
+        if not foes:
+            return []
+        counted = any(set(foe) - {"monster", "one_of"} for foe in foes)
+        runs: list[Run] = [[" contre l'un de ces monstres : " if foes[0].get("one_of") else " : " if counted else " contre "]]
+        wave = 0
+        for index, foe in enumerate(foes):
+            if foe.get("wave", 0) != wave:
+                wave = foe["wave"]
+                runs.append([f"{' ; ' if index else ''}vague {wave}, "])
+            elif index:
+                last = index + 1 == len(foes) or foes[index + 1].get("wave", 0) != wave
+                runs.append([" et " if last else ", "])
+            runs += entity(self.facts, "monster", foe["monster"], foe.get("quantity")) if "monster" in foe else [[self._crowd(foe)]]
+            if len(foes) == 1 and "monster" in foe and "quantity" not in foe and self.facts.name("monsters", foe["monster"]).casefold() == self.spoken.casefold():
+                runs.append([" (ce PNJ)"])
+        return runs
+
+    def _crowd(self, foe: dict[str, Any]) -> str:
+        """"8 monstres (Épaves Silencieuses)": the source gives their number and their zone, not their names."""
+        if "npcs" in foe:
+            return f"{foe['npcs']} PNJ"
+        place = self.place(foe) if "subareas" in foe or "areas" in foe else ""
+        waves = f"{foe['waves']} vagues de " if foe.get("waves") else ""
+        return f"{waves}{foe['count']} monstre{'s' if foe['count'] > 1 else ''}" + (f" ({place})" if place else "")
 
     # -- quests and guides ----------------------------------------------------
     def _start_quest(self, fact: dict[str, Any]) -> Said:
@@ -344,7 +375,7 @@ class French:
         return ([["avec "], person], "") if person else ([["avec un PNJ à repérer"]], "info")
 
     def _rate(self, fact: dict[str, Any]) -> Said:
-        return [[f"à {fact['percent']} %"]], ""
+        return [[f"à {fact['percent'].replace('.', ',')} %"]], ""
 
     def _total(self, fact: dict[str, Any]) -> Said:
         return [[f"({fact['count']} pour tout le guide)"]], ""

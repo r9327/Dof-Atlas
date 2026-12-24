@@ -158,21 +158,28 @@ class Writer:
         named = iter([fact for fact in path if any(kind in fact for kind in (*KINDS, "guide", "quests"))])
         places = iter([fact for fact in path if isinstance(fact.get("to"), list)])
         told = iter([fact for fact in path if fact["do"] == "say"])
+        foes = [run for fact in path for run in self.french.foes(fact.get("foes", []))]  # last, unless "{foes}" places them
         for part in re.split(r"(\{[^{}]+\})", written.lstrip("?^")):
             if part == "{#}":
                 fact = next(named)
-                line.runs += self.french.quest(fact)[1:] if "quest" in fact or "quests" in fact else self.french.thing(fact)
+                said = self.french.quest(fact)[1:] if "quest" in fact or "quests" in fact else self.french.thing(fact)
+                if len(said) > 1 and line.runs and line.runs[-1][0].endswith(said[0][0]):
+                    said = said[1:]  # "5 × " is already written
+                line.runs += said
             elif part == "{@}" and unit.get("less") and line.runs[-1] == [" "]:
                 line.runs.pop()  # the zaap of the position just written
             elif part == "{@}":
                 line.runs.append(position(next(places)["to"]))
             elif part == "{s}":
                 line.runs.append(["répondre « " + answer(self.facts.text(next(told)["text"])) + " »"])
+            elif part == "{foes}":
+                line.runs += foes
+                foes = []
             elif part.startswith("{"):
                 line.runs += self._written_name(*part[1:-1].split(":"))
             elif part:
                 line.runs.append([part])
-        line.runs = tidy(line.runs)
+        line.runs = tidy([*line.runs, *foes])
         line.lead = line.runs[-1][0].endswith(" :")
         return [line]
 
@@ -211,8 +218,8 @@ class Writer:
             line.flag(reason)
             if code in COUNTED and fact.get("loose") and all(row["do"] != "follower" for row in group):
                 line.flag("info")
-            if len(line.runs) == 0 and code == "near" and len(group) > 1 and not reason:
-                runs = runs[1:]  # "Some One (Tavern) at [1,2]"
+            if len(line.runs) == 0 and code == "near" and not reason:
+                runs = runs[1:]  # "Some One", "Some One (Tavern) at [1,2]"
             if len(line.runs) == 0 and code == "in_place" and not fact.get("times"):
                 runs = [[runs[0][0].removeprefix("(").removesuffix(")") if runs[0][0].startswith("(") else runs[0][0]]]
             if code == "at" and before == "at":
@@ -260,7 +267,7 @@ class Writer:
         lines: list[Line] = []
         for unit in units:
             path = unit.get("path", [])
-            if path and path[0]["do"] == "phrase" and path[0]["key"] in ("tips", "fight_steps"):
+            if unit.get("said") or path and path[0]["do"] == "phrase" and path[0]["key"] in ("tips", "fight_steps"):
                 continue
             if "more" in unit or not path:
                 about = [fact for fact in path if fact["do"] != "phrase"]

@@ -39,6 +39,8 @@ def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Toke
     """Everything of the source facts that can be read back from a line."""
     out: list[Token] = []
     for unit in units:
+        if unit.get("said"):
+            continue
         if "hand" in unit and not unit.get("advice"):
             out += _by_hand(unit, facts, guide)
             continue
@@ -65,6 +67,9 @@ def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Toke
                     out.append(("step", fact["step"]))
             if fact.get("quantity") and not named and fact.get("name"):
                 out.append(("x", fact["quantity"]))
+            for foe in fact.get("foes", ()):
+                out += [("x", foe["quantity"])] if foe.get("quantity") else []
+                out += [("monster", foe["monster"])] if "monster" in foe else []
             if fact["do"] == "steps":
                 out += [("step", fact[key]) for key in ("first", "last") if key in fact]
     return out
@@ -161,6 +166,8 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
 
 def _silent(unit: dict[str, Any]) -> bool:
     path = unit.get("path", ())
+    if unit.get("said"):
+        return True  # the fight line names those opponents
     if "hand" in unit and hand.table()[unit["hand"]].lstrip("^") == "-":
         return True
     return bool(path) and path[0]["do"] == "phrase" and path[0]["key"] in SILENT or bool(

@@ -1,9 +1,9 @@
 """The owner's own words and captures on the Atlas guides, kept apart from them.
 
 One file per guide in the local user data. A new generation only replaces the
-shipped guides: nothing here is ever rewritten by it. Each entry remembers the
-fingerprint of the line it was written for, so a line that changed since is
-listed again while editing, with the owner's text still in place.
+shipped guides: the owner's words are never rewritten by it. Each entry remembers
+the fingerprint of the line it was written for: it follows that line when others
+come before it, and a line that changed since is listed again while editing.
 """
 from __future__ import annotations
 
@@ -59,6 +59,24 @@ class GuideEdits:
             return {}
         payload = read_json_validated(path, {"format": FORMAT, "lines": {}}, _schema_error)
         return {str(key): dict(entry) for key, entry in payload["lines"].items()}
+
+    def follow(self, guide: str, steps: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        """The entries, each on the line it was written for: a new generation may have moved it in its step."""
+        lines = self.lines(guide)
+        moved = {}
+        for step in steps:
+            keys = {f"{step['id']}/{line['id']}": line_fingerprint(line["t"]) for line in step["lines"]}
+            lost = [key for key in lines if key.startswith(f"{step['id']}/") and keys.get(key) != lines[key].get("source")]
+            for key in lost:
+                same = [other for other, mark in keys.items() if mark == lines[key].get("source")]
+                if len(same) == 1 and (same[0] not in lines or same[0] in lost):
+                    moved[key] = same[0]
+        kept = {key: entry for key, entry in lines.items() if key not in moved}
+        if not moved or len(set(moved.values())) != len(moved) or set(moved.values()) & set(kept):
+            return lines  # two entries for one line: each stays where it was, listed again
+        lines = {**kept, **{new: lines[old] for old, new in moved.items()}}
+        write_json_atomic(self._path(guide), {"format": FORMAT, "lines": lines})
+        return lines
 
     def save(self, guide: str, key: str, source: str, *, text: str | None = None,
              capture: str | None = None, done: bool = False) -> None:

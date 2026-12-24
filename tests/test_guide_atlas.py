@@ -5,13 +5,14 @@ import copy
 import json
 import re
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import arrivals, catalog, fidelity, ready, travel, worlds
+from tools.guide_atlas import arrivals, catalog, fidelity, opponents, ready, travel, worlds
 from tools.guide_atlas.build import _told, build_guide, dump
-from tools.guide_atlas.check import blocking
+from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
 from tools.guide_atlas.fidelity import expected, gaps, misread
 from tools.guide_atlas.header import preparation
@@ -334,6 +335,69 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertLessEqual(used, set(hand.table()))
         for text in hand.table().values():
             self.assertNotRegex(text, r"\[-?\d+, ?-?\d+\]|https?:")
+
+    # -- fights ------------------------------------------------------------------
+    @staticmethod
+    def _game(objectives: list[dict], text: str = "") -> SimpleNamespace:
+        names = {"npcs": {5: "Ravel"}, "monsters": {7: "Ravel", 8: "Bouftou"}}
+        return SimpleNamespace(
+            name=lambda table, number: names[table].get(number, ""), text=lambda number: text, objective_text=lambda number: "",
+            quests={1: {"objectives": objectives}},
+            monsters_named=lambda name: [number for number, known in names["monsters"].items() if known.casefold() == name.casefold()])
+
+    def _foes(self, path: list[dict], game: SimpleNamespace) -> list[dict] | None:
+        steps = opponents.complete([{"actions": [{"units": [{"path": path}]}]}], [[1]], game)
+        return steps[0]["actions"][0]["units"][0]["path"][-1].get("foes")
+
+    def test_the_game_names_an_opponent_only_with_a_proof(self) -> None:
+        talk, fight = {"do": "talk", "npcs": [5]}, {"do": "solo_fight"}
+        beat = {"id": 1, "type": opponents.IN_ONE_FIGHT, "monster": 7, "quantity": 2}
+        self.assertEqual(self._foes([talk, fight], self._game([beat])), [{"monster": 7, "quantity": 2}])
+        self.assertIsNone(self._foes([talk, fight], self._game([])))  # the same name proves nothing by itself
+        answer = [talk, {"do": "say", "text": 1}, fight]
+        self.assertEqual(self._foes(answer, self._game([], "L'attaquer")), [{"monster": 7}])
+        self.assertEqual(self._foes(answer, self._game([], "Attaquer le bouftou")), [{"monster": 8}])
+        self.assertIsNone(self._foes(answer, self._game([], "Lui dire bonjour")))
+        self.assertIsNone(self._foes([talk, {**fight, "allies": [7]}], self._game([beat])))
+
+    def test_the_fight_line_says_against_whom_and_how_many(self) -> None:
+        line = next(line for line in _json(cli.OUTPUT / "2268.json")["steps"][12]["lines"] if "pour lancer le combat" in str(line["t"]))
+        self.assertEqual("".join(run[0] for run in line["t"]),
+                         "Parler à Gobelin de l'Aurore Pourpre pour lancer le combat en solo : 4 × Gobelin de l'Aurore Pourpre")
+
+    def test_a_forgotten_opponent_blocks(self) -> None:
+        source, guide = _json(GUIDES / "ganymede_extracted/2268.json"), _json(cli.OUTPUT / "2268.json")
+        line = next(line for line in guide["steps"][12]["lines"] if "pour lancer le combat" in str(line["t"]))
+        line["t"] = [*line["t"][:2], [" pour lancer le combat en solo"]]
+        self.assertIn("5764", " ".join(blocking(guide, source, self.facts)))
+
+    def test_the_fight_of_the_npc_spoken_to_says_so_and_a_sure_fight_is_not_a_maybe(self) -> None:
+        npc = next(number for number in range(1, 9999) if self.facts.monsters_named(self.facts.name("npcs", number) or "?"))
+        foe = {"monster": self.facts.monsters_named(self.facts.name("npcs", npc))[0]}
+
+        def said(path: list[dict]) -> str:
+            source = {"n": 1, "checklist": False, "units": [{"path": path}]}
+            return "".join(run[0] for line in Writer(self.facts, 2212).write(source, {"n": 1, "refs": []}) for run in line.runs)
+
+        self.assertTrue(said([{"do": "talk", "npcs": [npc]}, {"do": "solo_fight", "foes": [foe]}]).endswith(" (ce PNJ)"))
+        self.assertTrue(said([{"do": "solo_fight", "opens": "maybe"}]).endswith("peut commencer"))
+        self.assertTrue(said([{"do": "solo_fight", "opens": "sure"}]).endswith("commence"))
+
+    # -- lines -------------------------------------------------------------------
+    def test_a_cut_sentence_a_double_quantity_or_a_nameless_npc_blocks(self) -> None:
+        for runs, problem in (([["Terminer le donjon et"]], "coupée"), ([["Obtenir 5 × 5 × "], ["Eau", "item", 311]], "deux fois"),
+                              ([["Parler à "], ["", "npc", 5]], "sans nom")):
+            with self.subTest(problem=problem):
+                self.assertIn(problem, " ".join(_runs(runs, self.facts)))
+
+    def test_a_line_keeps_its_id_as_long_as_its_action_does_not_change(self) -> None:
+        for number in catalog.GUIDES:
+            guide, source = _json(cli.OUTPUT / f"{number}.json"), _json(GUIDES / f"ganymede_extracted/{number}.json")
+            for step, read in zip(guide["steps"], source["steps"], strict=True):
+                ids = [line["id"] for line in step["lines"]]
+                actions = {f"a{action['n']}" for action in read["actions"]} | {"a0", arrivals.START}
+                self.assertEqual((step["id"], len(ids)), (read["stable_id"], len(set(ids))), (number, ids))
+                self.assertLessEqual({name.partition(".")[0] for name in ids}, actions, (number, step["n"]))
 
     # -- worlds ------------------------------------------------------------------
     @staticmethod

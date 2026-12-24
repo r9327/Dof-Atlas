@@ -67,7 +67,13 @@ PLACES = {
     "voliere": "la volière", "zone": "la zone", "surface": "la surface", "profondeurs": "les profondeurs",
     "piedestal": "le piédestal", "falaise": "la falaise", "nacelle": "la nacelle", "sol": "le sol",
     "caisse_de_bombes": "la caisse de bombes", "bar": "le bar", "navire": "le navire", "lit": "le lit",
-    "fenetre": "la fenêtre", "mur": "le mur", "coin": "le coin",
+    "fenetre": "la fenêtre", "mur": "le mur", "coin": "le coin", "case": "la case", "pierre": "la pierre",
+    "tas_de_pierres": "le tas de pierres", "sac": "le sac", "cuve": "la cuve", "urne": "l'urne", "bocal": "le bocal",
+    "souche": "la souche", "parchemin": "le parchemin", "chaudron": "le chaudron", "bol": "le bol", "table": "la table",
+    "alambic": "l'alambic", "enclume": "l'enclume", "concasseur": "le concasseur", "lampe": "la lampe", "brasero": "le brasero",
+    "torche": "la torche", "tableau": "le tableau", "corail": "le corail", "roseaux": "les roseaux", "bambou": "le bambou",
+    "sarcophage": "le sarcophage", "chaise": "la chaise", "cercle": "le cercle", "glyphe": "le glyphe", "ronces": "les ronces",
+    "fougeres": "les fougères",
 }
 SIDES = {"top_left": "en haut à gauche", "top_right": "en haut à droite", "bottom_left": "en bas à gauche",
          "bottom_right": "en bas à droite", "left": "à gauche", "right": "à droite", "top": "en haut",
@@ -82,7 +88,8 @@ LOOKS = {"blue": "de couleur bleue", "red": "de couleur rouge", "green": "de cou
          "small": "de petite taille", "wooden": "en bois", "broken": "en mauvais état", "buried": "à moitié sous terre",
          "glowing": "qui brille", "lit": "avec de la lumière", "open": "déjà en position ouverte", "closed": "en position fermée",
          "pierced": "avec un trou", "dragon": "en forme de dragon", "frozen": "pris dans la glace", "same": "(le même endroit)",
-         "just_opened": "qui vient de s'ouvrir"}
+         "flaming": "en feu", "ruined": "en ruine", "temporal": "du temps", "empty": "sans rien dedans",
+         "abandoned": "à l'abandon", "charred": "qui a brûlé", "just_opened": "qui vient de s'ouvrir"}
 RELATIONS = {"behind": "derrière", "beside": "à côté de :", "front": "devant", "under": "sous", "near": "près de :", "in": "dans",
              "on": "sur", "with": "avec", "between": "entre", "left": "à gauche de :", "right": "à droite de :"}
 RANKS = {"first": "la première salle", "second": "la deuxième salle", "third": "la troisième salle",

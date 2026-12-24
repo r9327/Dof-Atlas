@@ -14,7 +14,7 @@ from tools.ganymede_guides.segments import Ref, Segment
 # A break without any space starts a new paragraph; with one, only a new sentence.
 _TITLES = r"(?<!\bMr)(?<!\bDr)(?<!\bSt)(?<!\bMrs)(?<!\bvs)(?<!\bex)(?<!\b[A-Z])"
 _GLUED = re.compile(
-    rf"(?<=[!?;:]){_TITLES}(?=[A-Z•]|-\s)|(?<=[^.\s]\.){_TITLES}(?=[A-Z\-•\[\d])|(?<=\.\.\.)(?=[A-Z]|-\s)"
+    rf"(?<=[!?;:]){_TITLES}(?=[A-Z•]|-\s)|(?<=[^.\s]\.){_TITLES}(?!(?<=\d\.)\d+ ?%)(?=[A-Z\-•\[\d])|(?<=\.\.\.)(?=[A-Z]|-\s)"
     r"|(?<=[a-z0-9)\]\x03])(?=[A-Z][a-z])|(?<=[a-z)\]\x03])(?=\d{1,2} (?:maps?|times?)\b)|(?<=[a-z.])(?=\[\d|\[-)|(?<=[a-z ]:)(?=\d+x?\s)|(?<=[a-z])(?=A [A-Z][a-z])")
 _SENTENCE = re.compile(rf"(?<=[^.\s][.!?]){_TITLES} +(?=[A-Z\[\x02(\d-])")
 _ADVICE = re.compile(r"^\W*(?:(?:fight|combat|general|additional|small|boss|dungeon)\s+)?(?:tips?|hints?|advice|warning|notes?|reminder|careful|attention"

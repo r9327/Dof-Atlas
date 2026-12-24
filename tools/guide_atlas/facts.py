@@ -44,6 +44,17 @@ class Facts:
         names = {self.name(table, entity) for entity in ids}
         return names.pop() if len(names) == 1 else ""
 
+    def monsters_named(self, name: str) -> list[int]:
+        """Monsters of that exact name, whatever its capitals."""
+        return self._monster_names.get(name.casefold(), [])
+
+    @cached_property
+    def _monster_names(self) -> dict[str, list[int]]:
+        found: dict[str, list[int]] = defaultdict(list)
+        for monster in self.tables["monsters"]:
+            found[self.name("monsters", monster).casefold()].append(monster)
+        return found
+
     def is_boss(self, monster: int) -> bool:
         """A monster some dungeon lists as its boss: the monster table does not say it."""
         return monster in self._bosses

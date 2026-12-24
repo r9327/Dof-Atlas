@@ -1,7 +1,8 @@
 """Pages of an Atlas guide: several whole steps at once, each with its own tick.
 
 A page is only presentation. Progress stays tied to each step's own ID; the
-footer button ticks every step shown, and can take back exactly what it ticked.
+footer button ticks every step shown and goes on; for a few seconds, "Annuler"
+takes back exactly what it ticked.
 """
 from __future__ import annotations
 
@@ -16,6 +17,8 @@ from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure
 from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
+UNDO_MS = 8000  # how long "Annuler" stays after "Valider et continuer"
+
 
 class AtlasStepPages:
     def __init__(self, view: Any) -> None:
@@ -26,6 +29,10 @@ class AtlasStepPages:
         self._pages: tuple[range, ...] = ()
         self._key: tuple[int, int, int] | None = None
         self._undo: list[tuple[int, tuple[str, ...]]] = []
+        self._undo_timer = QTimer(view)
+        self._undo_timer.setSingleShot(True)
+        self._undo_timer.setInterval(UNDO_MS)
+        self._undo_timer.timeout.connect(self._forget_undo)
 
     # -- which steps are shown --------------------------------------------------
     def pages(self) -> tuple[range, ...]:
@@ -141,25 +148,27 @@ class AtlasStepPages:
         statuses = [status for index in self.rendered
                     for status in view._validation_status(view.service.cards[index], index)]
         done = bool(statuses) and all(automatic or manual for _, automatic, manual, _ in statuses)
-        button = AtlasGuideValidationButton("Valider")
-        button.setChecked(done)
+        last = self.rendered.stop >= len(view.service.cards)
+        button = AtlasGuideValidationButton("Valider" if last else "Valider et continuer")
+        button.setCheckable(False)
         writable = getattr(view.service, "can_write_progress", lambda: True)() is True
-        button.setEnabled(writable and (not done or any(manual for _, _, manual, _ in statuses)))
+        button.setEnabled(writable and not (done and last))
         many = len(self.rendered) > 1
         steps = f"les étapes {self.rendered.start + 1} à {self.rendered.stop}" if many else "l'étape affichée"
-        button.setToolTip(f"Décocher {steps}" if done else f"Valider {steps}")
-        button.toggled.connect(lambda checked, team=view._progress_participant_keys(): self._toggle_all(checked, team))
+        button.setToolTip(f"Cocher {steps}" + ("" if last else " et passer à la page suivante"))
+        button.clicked.connect(lambda _checked=False, team=view._progress_participant_keys(): self._validate(team))
         view._set_validation_widget(button)
         if self._undo:
             undo = AtlasButton("Annuler", size="compact")
-            first, last = self._undo[0][0] + 1, self._undo[-1][0] + 1
-            undo.setToolTip(f"Décocher ce que le dernier « Valider » a coché : étapes {first} à {last}")
+            first, final = self._undo[0][0] + 1, self._undo[-1][0] + 1
+            undo.setToolTip(f"Décocher ce qui vient d'être coché : étapes {first} à {final}" if first != final
+                            else f"Décocher l'étape {first}, qui vient d'être cochée")
             undo.clicked.connect(lambda _checked=False: self.undo())
             view.validation_layout.addWidget(undo)
         view.validation_host.show()
         self.sync_portraits()
 
-    def _toggle_all(self, checked: bool, team: tuple[str, ...]) -> None:
+    def _validate(self, team: tuple[str, ...]) -> None:
         view, page = self.view, self.rendered
         self._undo.clear()
         if not team:
@@ -167,18 +176,24 @@ class AtlasStepPages:
             view._render_window()
             return
         for index in page:
-            written = view._write_sheet(view.service.cards[index], index, checked, expected_keys=team)
-            if written and checked:
+            written = view._write_sheet(view.service.cards[index], index, True, expected_keys=team)
+            if written:
                 self._undo.append((index, written))
-        if checked and len(self._undo) and page.stop < len(view.service.cards):
+        if self._undo:
+            self._undo_timer.start()
+        if page.stop < len(view.service.cards):
             view.view_index = page.stop  # the next page: what was shown is done
             view._follow_active_after_progress_change()
             view._reset_scroll_to_top()
         else:
             view._follow_active_after_progress_change()
 
+    def _forget_undo(self) -> None:
+        self._undo.clear()
+        self._show_validation()
+
     def undo(self) -> None:
-        """Untick exactly what the last "Valider" ticked, and show it again."""
+        """Untick exactly what the last "Valider et continuer" ticked, and show it again."""
         view, batch = self.view, list(self._undo)
         self._undo.clear()
         if not batch:

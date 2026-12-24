@@ -8,13 +8,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import arrivals, fidelity, header, ready, travel, worlds
+from tools.guide_atlas import arrivals, fidelity, header, opponents, ready, travel, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 
 TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
           "dungeon": "dungeons"}
 FOREIGN = re.compile(r"ganym|https?:|www\.|dofuspourlesnoobs|dofusbook", re.I)
+UNFINISHED = re.compile(r"(?:\b(?:ou|et|de|du|des|à|le|la|les|pour|par|avec|contre)|,)\s*$")
+TWICE = re.compile(r"\b(\d+) × \1 × |\b(contre|pour|avec) \2\b")
 MARK = re.compile(r"(?<!\S)\*(?!\S)|\*\s*$")  # a star alone or at the end; the game itself writes "*fredonner*"
 MAX_BLOCKS = 128
 
@@ -34,7 +36,9 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         problems += [f"étape {step['step']} : {gap}" for gap in ready.lost(
             step, rest, lambda units: fidelity.expected(units, facts, number), {*listed, *fidelity.written(notes, facts)},
             "\n".join("".join(run[0] for run in row["t"]) for row in mine), counted, needs["advised"])]
-    simple = travel.simplify(left, facts, [step["quests"] for step in guide["steps"]])
+    quests = [step["quests"] for step in guide["steps"]]
+    left = opponents.complete(left, quests, facts)
+    simple = travel.simplify(left, facts, quests)
     known = worlds.of_steps(extracted["steps"], facts)
     stood: tuple[int, int] | None = None
     places = [arrivals.place_of(step) for step in extracted["steps"]]
@@ -70,12 +74,18 @@ def _runs(runs: list[list[Any]], facts: Facts) -> list[str]:
     found = []
     if not text.strip():
         found.append("ligne vide")
+    if UNFINISHED.search(text):
+        found.append(f"phrase coupée : {text[-60:]!r}")
+    if TWICE.search(text):
+        found.append(f"quantité écrite deux fois : {text[:60]!r}")
     if MARK.search(text):
         found.append(f"astérisque de marquage : {text[-60:]!r}")
     # Ganymède is also a character of the game: only an entity name may say it.
     if FOREIGN.search("".join(run[0] for run in runs if len(run) == 1 or run[1] not in TABLES)):
         found.append(f"texte ou lien étranger : {text[:60]!r}")
     for run in runs:
+        if len(run) == 3 and not run[0].strip():
+            found.append(f"{run[1]} {run[2]} : sans nom")
         if len(run) == 3 and run[1] != worlds.AWAY and facts.name(TABLES[run[1]], run[2]) != run[0]:
             found.append(f"{run[1]} {run[2]} : ID et nom du jeu différents")
     return found

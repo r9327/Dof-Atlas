@@ -25,6 +25,7 @@ from app.modules.encyclopedia.services.guide_source_reading_pages import (
     page_lines, paginate_whole_steps, source_monster_target, step_line_cost,
 )
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, capture_bytes
+from app.modules.encyclopedia.views.shared_manual_atlas_pages import UNDO_MS
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.modules.encyclopedia.widgets.guide_card import GuideListModel
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
@@ -255,16 +256,39 @@ class AtlasGuideReaderTests(unittest.TestCase):
 
         pages.ticks[first].setChecked(True)  # one step, by itself
         self.assertEqual([done(index) for index in range(first, last)], [True] + [False] * (last - first - 1))
-        view.validation_layout.itemAt(0).widget().setChecked(True)  # every step shown
+        self.assertEqual((view.prev_button.text(), view.validation_layout.itemAt(0).widget().text(), view.next_button.text()),
+                         ("Précédent", "Valider et continuer", "Suivant"))
+        view.validation_layout.itemAt(0).widget().click()  # every step shown
         self.assertTrue(all(done(index) for index in range(first, last)))
         self.assertFalse(any(done(index, SECOND) for index in range(first, last)))
         self.assertEqual(pages.rendered.start, last)  # and the next page is open
         again = self.start().open(2220)
         self.assertEqual(again.view_index, last)  # reopening shows the first step not done
         self.assertIn(last, again.step_pages.rendered)
-        view.validation_layout.itemAt(1).widget().click()  # "Annuler": only what "Valider" had ticked
+        view.validation_layout.itemAt(1).widget().click()  # "Annuler": only what it had ticked
         self.assertEqual([done(index) for index in range(first, last)], [True] + [False] * (last - first - 1))
         self.assertEqual(pages.rendered.start, first)
+
+    def test_annuler_is_offered_for_a_few_seconds_only(self) -> None:
+        view = self.start().open(2220)
+        pages = view.step_pages
+        view.validation_layout.itemAt(0).widget().click()
+        self.assertEqual(view.validation_layout.itemAt(1).widget().text(), "Annuler")
+        self.assertEqual((pages._undo_timer.isActive(), pages._undo_timer.interval()), (True, UNDO_MS))
+        pages._undo_timer.timeout.emit()
+        self.assertEqual(view.validation_layout.count(), 1)
+        self.assertTrue(view.service.page_checked(FIRST, view.service.cards[0], 0))  # what was ticked stays
+        view.validation_layout.itemAt(0).widget().click()
+        view.step_pages.turn(1)  # reading on does not lose the offer before its time
+        self.assertEqual(view.validation_layout.count(), 2)
+
+    def test_the_last_page_has_nothing_to_continue_to(self) -> None:
+        view = self.start().open(2220)
+        view._show_index(len(view.service.cards) - 1)
+        button = view.validation_layout.itemAt(0).widget()
+        self.assertEqual((button.text(), button.isEnabled()), ("Valider", True))
+        button.click()
+        self.assertFalse(view.validation_layout.itemAt(0).widget().isEnabled())
 
     def test_arrows_change_page_and_a_typed_number_opens_its_step(self) -> None:
         view = self.start().open(2212)
@@ -339,7 +363,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
         view._check_connections()
         self.assertEqual(set(view._participant_buttons), {FIRST})
         self.assertEqual(view.step_pages.rendered, shown)  # the guide did not move
-        view.validation_layout.itemAt(0).widget().setChecked(True)
+        view.validation_layout.itemAt(0).widget().click()
         card = view.service.cards[shown.start]
         self.assertTrue(view.service.page_checked(FIRST, card, shown.start))
         self.assertFalse(view.service.page_checked(SECOND, card, shown.start))  # gone: nothing ticked for them
@@ -392,6 +416,23 @@ class AtlasGuideReaderTests(unittest.TestCase):
         next(line for line in guide["steps"][index]["lines"] if line["id"] == view.line["id"])["t"] = [["Autre ligne"]]
         changed = next(item for item in step_views(guide["steps"][index], edits) if item.key == view.key)
         self.assertEqual((changed.runs, changed.to_do), ([["Mon texte"]], [INFO]))
+
+    def test_the_own_text_follows_its_line_when_another_comes_before(self) -> None:
+        def step(*texts: str) -> list[dict]:
+            return [{"id": "s1", "lines": [{"id": f"a1.{index}" if index else "a1", "t": [[text]]} for index, text in enumerate(texts)]}]
+
+        def texts(edits: dict) -> dict:
+            return {key: edit["text"] for key, edit in edits.items()}
+
+        store = GuideEdits(self.root / "edits")
+        store.save("2212", "s1/a1.1", line_fingerprint([["Cliquer"]]), text="Mon clic")
+        store.save("2212", "s1/astuce", line_fingerprint([]), text="Mon astuce")
+        self.assertEqual(texts(store.follow("2212", step("Entrer", "Cliquer"))), {"s1/a1.1": "Mon clic", "s1/astuce": "Mon astuce"})
+        moved = {"s1/astuce": "Mon astuce", "s1/a1.2": "Mon clic"}
+        self.assertEqual(texts(store.follow("2212", step("Entrer", "Monter", "Cliquer"))), moved)
+        self.assertEqual(texts(store.lines("2212")), moved)
+        for lines in (("Entrer", "Cliquer", "Cliquer", "Sortir"), ("Entrer", "Monter", "Sortir")):
+            self.assertEqual(texts(store.follow("2212", step(*lines))), moved)  # unsure or gone: nothing moves, nothing is lost
 
     def test_an_information_nobody_found_is_listed_while_editing(self) -> None:
         guide = json.loads((ATLAS_GUIDES_DIR / "2211.json").read_text(encoding="utf-8"))

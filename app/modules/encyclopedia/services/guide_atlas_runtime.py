@@ -17,7 +17,7 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
                  library: Any, guide: dict[str, Any]) -> None:
         self.library = library
         self.atlas_guide = guide
-        self.edits = library.edits.lines(guide["id"])
+        self.edits = library.edits.follow(guide["id"], guide["steps"])
         super().__init__(quest_progress, achievement_progress, guide_progress,
                          route=guide_route(guide, self.edits, library.edits))
 

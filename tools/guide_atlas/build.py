@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, header, ready, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, header, opponents, ready, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -34,7 +34,8 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     left, top["preparation"]["notes"], top["prerequisites"]["told"] = ready.strip(
         extracted["steps"], level, header.counted(top), lambda unit: _told(unit, facts, number))
     header.once(top)
-    simple = travel.simplify(left, facts, [_quests(solved) for _, solved in pairs])
+    quests = [_quests(solved) for _, solved in pairs]
+    simple = travel.simplify(opponents.complete(left, facts=facts, quests=quests), facts, quests)
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
@@ -103,7 +104,7 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):
         rows[-1]["img"] = images
-    if step.get("start"):
+    if step.get("start") and where:
         rows.insert(0, {"id": arrivals.START, "t": [["Aller en "], position([where["x"], where["y"]])]})
     return {
         "id": step["stable_id"], "n": step["step"], "at": [where["x"], where["y"]] if where else None,
@@ -114,8 +115,8 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
 
 
 def _quests(solved: dict[str, Any]) -> list[int]:
-    found = [fact.get("quest") or {} for fact in solved["actions"]]
-    return list(dict.fromkeys(quest.get("id") for quest in found if quest.get("status") == "resolved"))
+    found: list[dict[str, Any]] = [fact.get("quest") or {} for fact in solved["actions"]]
+    return list(dict.fromkeys(quest["id"] for quest in found if quest.get("status") == "resolved"))
 
 
 def _unread(row: dict[str, Any]) -> bool:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.ganymede_guides import hand, phrases, units
+from tools.ganymede_guides import fights, hand, phrases, units
 from tools.ganymede_guides.npc_names import GameNames, NameTable, closest, normalize
 from tools.ganymede_guides.places import RIDES, WAYS_THROUGH, look, side, thing, unsaid
 from tools.ganymede_guides.segments import Segment
@@ -394,7 +394,7 @@ def _fixed(code: str, groups: dict[str, str | None]) -> dict[str, Any]:
         if groups.get(group):
             fact[key] = str(groups[group]).strip()
     if groups.get("rate"):
-        fact["percent"] = str(groups["rate"]).replace(".", ",")
+        fact["percent"] = str(groups["rate"])
     if groups.get("count") or groups.get("total"):
         fact["count"] = int(str(groups.get("count") or groups.get("total")).replace(" ", ""))
     if groups.get("unit"):
@@ -418,8 +418,8 @@ def _fact(code: str, match: re.Match[str], names: GameNames
     if code == "talk":
         return _talk(match, names)
     if code in ("fight", "fight_opens"):
-        fact = _fight(match)
-        return ({**fact, "opens": True} if code == "fight_opens" else fact), end, ""
+        opens = "maybe" if re.search(r"\b(?:can|may)\b", match[0]) else True
+        return {**_fight(match), **({"opens": opens} if code == "fight_opens" else {})}, end, ""
     if code == "say":
         said, used = _official(groups["say"], names, 3, places=False)
         return ({"do": code, "text": said}, match.start("say") + used, "") if said else (None, match.start() + 2, "")
@@ -517,7 +517,7 @@ def _alike_answers(flat: str, npcs: list[int], names: GameNames, taken: list[tup
 
 
 def read_units(segment: Segment, names: GameNames, speaker: list[int] | None = None,
-               advice: bool = False) -> list[dict[str, Any]]:
+               advice: bool = False, told: list[fights.Sentence] | None = None) -> list[dict[str, Any]]:
     """The segment's units in order, each with its own facts.
 
     ``path`` (ordered facts), ``when`` (conditions), ``advice`` (not an
@@ -534,7 +534,11 @@ def read_units(segment: Segment, names: GameNames, speaker: list[int] | None = N
         if found:
             kept.append((match.start(1), match.start(1) + used))
     kept += [(start, stop) for start, stop, _ in _answers(text.lower(), everyone, names)]
-    return [_by_hand(unit, _read(unit, names, speakers)) for unit in units.split(text, kept, advice)]
+    texts = units.split(text, kept, advice)
+    read = [_by_hand(unit, _read(unit, names, speakers)) for unit in texts]
+    if told is not None:
+        told += fights.sentences(segment, texts, read)
+    return read
 
 
 def _by_hand(unit: units.Unit, read: dict[str, Any]) -> dict[str, Any]:

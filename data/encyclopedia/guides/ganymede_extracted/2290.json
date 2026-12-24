@@ -35,19 +35,19 @@
     },
     "npc_ids_absent": 0,
     "npc_named_by_source": 0,
-    "lines_with_facts_left_out": 3,
+    "lines_with_facts_left_out": 1,
     "units": 12,
-    "units_unread": 4,
+    "units_unread": 1,
     "advice": 0,
     "advice_unread": 0,
     "images": 0,
     "steps_with_images": 0,
     "images_without_action": 0,
     "unreadable_refs": 0,
-    "fingerprint": "sha256:f037761d662440207b2bd41f2849c1bfa8ae487f28bbad8d4530a7798848995c"
+    "fingerprint": "sha256:943f832f522d7dfb60a1c95060447ff91d0b1028661a6e009217c2af90aad2de"
   },
   "steps": [
-    {"step":1,"stable_id":"ganymede_2290_s0001","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[39,-82],"refs":[],"coords":[[40,-84]],"units":[{"path":[{"do":"near","npcs":[7367]}],"more":2},{"path":[{"do":"done_list"}],"more":14},{"path":[{"do":"at","to":[40,-84]},{"do":"zaap","to":[39,-82]}]},{"path":[{"do":"zaap","subareas":[1026]}]},{"path":[{"do":"walk","maps":1,"to":"up"}]},{"path":[{"do":"walk","maps":1,"to":"right"}]},{"path":[{"do":"walk","maps":1,"to":"up"}]}]}]},
-    {"step":2,"stable_id":"ganymede_2290_s0002","position":{"world":"Douze","x":40,"y":-84},"actions":[{"n":1,"type":"mention","type_basis":"no_typed_signal","checklist":false,"refs":[],"coords":[],"units":[{"path":[{"do":"talk","npcs":[6809]},{"do":"near","npcs":[2854,4132,7225]}],"more":1}]},{"n":2,"type":"mention","type_basis":"no_typed_signal","checklist":false,"refs":[],"coords":[],"units":[{"when":["teleported"],"path":[{"do":"named","name":1035830}]}]},{"n":3,"type":"mention","type_basis":"no_typed_signal","checklist":false,"refs":[],"coords":[],"units":[{"path":[{"do":"wait"}],"more":4}]},{"n":4,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":29134,"quantity":null}],"coords":[],"units":[{"path":[{"do":"phrase","key":"congratulations"}]},{"path":[{"do":"obtain","item":29134}]}]}]}
+    {"step":1,"stable_id":"ganymede_2290_s0001","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[39,-82],"refs":[],"coords":[[40,-84]],"units":[{"path":[{"do":"near","npcs":[7367]}],"hand":"ce45db1d30bb"},{"path":[{"do":"done_list"}],"more":14},{"path":[{"do":"at","to":[40,-84]},{"do":"zaap","to":[39,-82]}]},{"path":[{"do":"zaap","subareas":[1026]}]},{"path":[{"do":"walk","maps":1,"to":"up"}]},{"path":[{"do":"walk","maps":1,"to":"right"}]},{"path":[{"do":"walk","maps":1,"to":"up"}]}]}]},
+    {"step":2,"stable_id":"ganymede_2290_s0002","position":{"world":"Douze","x":40,"y":-84},"actions":[{"n":1,"type":"mention","type_basis":"no_typed_signal","checklist":false,"refs":[],"coords":[],"units":[{"path":[{"do":"talk","npcs":[6809]},{"do":"near","npcs":[2854,4132,7225]}],"hand":"2166cb1dc4ce"}]},{"n":2,"type":"mention","type_basis":"no_typed_signal","checklist":false,"refs":[],"coords":[],"units":[{"when":["teleported"],"path":[{"do":"named","name":1035830}]}]},{"n":3,"type":"mention","type_basis":"no_typed_signal","checklist":false,"refs":[],"coords":[],"units":[{"path":[{"do":"wait"}],"hand":"728a874b776a"}]},{"n":4,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":29134,"quantity":null}],"coords":[],"units":[{"path":[{"do":"phrase","key":"congratulations"}]},{"path":[{"do":"obtain","item":29134}]}]}]}
   ]
 }

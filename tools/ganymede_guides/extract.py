@@ -14,6 +14,7 @@ import hashlib
 import json
 from collections import Counter, defaultdict
 
+from tools.ganymede_guides import fights
 from tools.ganymede_guides.actions import classify, refs_with_quantities
 from tools.ganymede_guides.npc_names import GameNames, npc_ids
 from tools.ganymede_guides.path import read_units
@@ -109,11 +110,12 @@ def _note_image(action: dict[str, Any], count: int, relation: str) -> None:
             known["relation"] = "mixed"
 
 
-def _ordered_units(seg: Segment, names: GameNames, speaker: list[int], advice: bool) -> list[dict[str, Any]]:
+def _ordered_units(seg: Segment, names: GameNames, speaker: list[int], advice: bool,
+                   told: list[fights.Sentence]) -> list[dict[str, Any]]:
     """The line's units; each fact names its own game ID instead of a reference rank."""
-    found = read_units(seg, names, speaker, advice)
+    found = read_units(seg, names, speaker, advice, told)
     refs = refs_with_quantities(seg)
-    for fact in (fact for unit in found for fact in unit.get("path", ())):
+    for fact, after in ((fact, unit["path"][rank + 1:]) for unit in found for rank, fact in enumerate(unit.get("path", ()))):
         if "ref" not in fact:
             continue
         ref = refs[fact.pop("ref")]
@@ -122,7 +124,8 @@ def _ordered_units(seg: Segment, names: GameNames, speaker: list[int], advice: b
         fact[ref["kind"]] = ref["ganymede_guide_id" if ref["kind"] == "guide" else "dofusdb_id"]
         if ref.get("quantity") is not None:
             fact["quantity"] = ref["quantity"]
-        if ref.get("ganymede_step") is not None:
+        written = fact["do"] == "from_to" and any("last" not in other for other in after if other["do"] == "steps")
+        if ref.get("ganymede_step") is not None and not written:  # "from this guide (at step 25)"
             fact["step"] = ref["ganymede_step"]
     return found
 
@@ -149,6 +152,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
     """
     names = names or GameNames()
     speaker: list[int] = []
+    told: list[fights.Sentence] = []
     parsed = split_step(step.markup)
     owns = _block_own_quests(parsed.segments)
     actions: list[dict[str, Any]] = []
@@ -162,7 +166,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
             bodies_seen.add(seg.block_number)
         own = owns.get(seg.block_number) if seg.block_number is not None else None
         action = classify(seg, first_body_of_block=first_body, own_quest=own, guide_id=guide_id)
-        lines = _ordered_units(seg, names, speaker, advice)
+        lines = _ordered_units(seg, names, speaker, advice, told)
         advice = bool(lines) and _only_title(lines)
         if action is None and lines and not advice:
             action = {"type": "mention", "type_basis": "no_typed_signal", "checklist": seg.kind == "checkbox",
@@ -193,6 +197,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
             _note_image(ordered, waiting_images, "following_line")
             waiting_images = 0
         actions.append(ordered)
+    fights.name_opponents(told, names)
     position = None
     if step.x is not None and step.y is not None:
         position = {"world": step.world, "x": step.x, "y": step.y}
