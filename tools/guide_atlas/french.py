@@ -161,7 +161,7 @@ class French:
         person = self.person(fact["npcs"]) if fact.get("npcs") else None
         if person:
             return [["retourner voir "], person], ""
-        return [[f"retourner à : {self.place(fact)}"]], ""
+        return [[f"retourner dans la zone {self.place(fact)}" if not fact.get("name") else f"retourner à : {self.place(fact)}"]], ""
 
     def _enter(self, fact: dict[str, Any]) -> Said:
         noun = self.place(fact)
@@ -362,7 +362,7 @@ class French:
         return [[f"le plus {DIRECTIONS.get(fact['to'], SIDES.get(fact['to'], ''))}"]], ""
 
     def _place(self, fact: dict[str, Any]) -> Said:
-        return [[f"{RELATIONS[fact['rel']]} {self.place(fact)}{side(fact)}"]], ""
+        return [[f"{_related(fact['rel'], self.place(fact))}{side(fact)}"]], ""
 
     def _against(self, fact: dict[str, Any]) -> Said:
         return [["contre " if "item" in fact or "monster" in fact else "pour "], *self.thing(fact)], ""
@@ -399,6 +399,14 @@ class French:
         if "first" in fact and "last" in fact:
             return [[f"de l'étape {fact['first']} à l'étape {fact['last']}"]], ""
         return [[f"jusqu'à l'étape {fact['last']}" if "last" in fact else f"à l'étape {fact['first']}"]], ""
+
+
+def _related(relation: str, place: str) -> str:
+    """"à droite de la porte", "près du puits"; a name of unknown gender stands after a colon."""
+    said = RELATIONS[relation]
+    if not said.endswith(" de"):
+        return f"{said} {place}"
+    return said.removesuffix("de") + of(place) if place.startswith(("le ", "la ", "les ", "l'")) else f"{said} : {place}"
 
 
 def side(fact: dict[str, Any]) -> str:

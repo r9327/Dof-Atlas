@@ -164,6 +164,7 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
         arrivals.without_stops(slots_of(step), here, after, facts)
         arrivals.arrival_last(slots_of(step), here, after)
         arrivals.straight(slots_of(step), after, facts)
+        arrivals.one_goal(slots_of(step))
         if said.step(here, known[index], slots_of(step)):
             step["start"] = True
     for step in steps:
@@ -277,8 +278,10 @@ class _Step:
         moves = moves[1:] if kept_zaap else moves
         arrival: Fact = {"do": "at", "to": list(goal)}
         if not moves:
-            self._drop(heading)
-            way[-1].unit["path"].append(arrival)
+            if heading:
+                self._drop(heading)
+                path = way[-1].unit["path"]
+                path.insert(next(rank for rank, fact in enumerate(path) if fact is way[-1].fact) + 1, arrival)
             return
         target = moves[0]
         place = next(rank for rank, fact in enumerate(target.unit["path"]) if fact is target.fact)

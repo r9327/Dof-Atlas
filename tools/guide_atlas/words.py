@@ -90,8 +90,8 @@ LOOKS = {"blue": "de couleur bleue", "red": "de couleur rouge", "green": "de cou
          "pierced": "avec un trou", "dragon": "en forme de dragon", "frozen": "pris dans la glace", "same": "(le même endroit)",
          "flaming": "en feu", "ruined": "en ruine", "temporal": "du temps", "empty": "sans rien dedans",
          "abandoned": "à l'abandon", "charred": "qui a brûlé", "just_opened": "qui vient de s'ouvrir"}
-RELATIONS = {"behind": "derrière", "beside": "à côté de :", "front": "devant", "under": "sous", "near": "près de :", "in": "dans",
-             "on": "sur", "with": "avec", "between": "entre", "left": "à gauche de :", "right": "à droite de :"}
+RELATIONS = {"behind": "derrière", "beside": "à côté de", "front": "devant", "under": "sous", "near": "près de", "in": "dans",
+             "on": "sur", "with": "avec", "between": "entre", "left": "à gauche de", "right": "à droite de"}
 RANKS = {"first": "la première salle", "second": "la deuxième salle", "third": "la troisième salle",
          "fourth": "la quatrième salle", "fifth": "la cinquième salle", "next": "la salle suivante",
          "last": "la dernière salle", "previous": "la salle précédente", "left": "la salle de gauche",

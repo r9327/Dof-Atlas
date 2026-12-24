@@ -86,7 +86,7 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         worlds = [key for key in facts.worlds_of(chain[-1].fact) or facts.worlds_at(goal)] if goal else []
         world = {"world": worlds[0]} if len(worlds) == 1 else {}
         head = slots[first - 1] if first and _at(slots[first - 1].fact) else None
-        told = ahead[:1] == ["at"] or ahead == ["exit", "at"] or bool(head and ahead[:1] and ahead[0] not in _ON_THE_WAY)
+        told = ahead[:1] == ["at"] or ahead in (["exit", "at"], ["go_place", "at"]) or bool(head and ahead[:1] and ahead[0] not in _ON_THE_WAY)
         if told or not ahead and (head or after):
             crosses = any(slot.fact["do"] in {"ride", "through"} for slot in slots[index:])
             next_place = next((slot for slot in slots[index:index + 2] if _at(slot.fact)), None) if ahead[:1] in (["at"], ["exit"]) else None
@@ -157,6 +157,13 @@ def straight(slots: list[Slot], after: Place | None, facts: Facts) -> None:
         for slot in (*way, *([end] if end else [])):
             slot.drop()
         stop.replace({"do": "at", "to": list(goal), "world": TWELVE})
+
+
+def one_goal(slots: list[Slot]) -> None:
+    """"[x,y] (zaap: [a,b])" whose way is not certain: the zaap is only a hint on how to reach [x,y]."""
+    for heading, stop in zip(slots, slots[1:], strict=False):
+        if _at(heading.fact) and not heading.fact.get("stop") and stop.fact.get("stop") and stop.unit is heading.unit:
+            stop.drop()
 
 
 def _leads(goal: Place, here: Place | None, way: list[Fact], last: bool, after: Place | None) -> bool:

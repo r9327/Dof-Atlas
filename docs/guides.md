@@ -121,17 +121,18 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 
 - Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
   devient sa position d'arrivée.
-- « Modifier » compte photos à faire, conseils à écrire et infos
-  à compléter; un clic ouvre la prochaine ligne. Un conseil non écrit n'est jamais montré.
+- « Modifier » compte photos à faire, conseils à écrire, infos à compléter; un clic ouvre la
+  prochaine ligne, modifiable sur place.
+- Textes et captures : `data/local/guide_edits/`, hors Git. Ils suivent leur ligne après une
+  régénération; si elle a changé, elle passe dans « Infos à compléter ».
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
-  seulement; un mauvais monde bloque. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
-- « Modifier » : la ligne cliquée s'ouvre sur place. Textes et captures restent dans
-  `data/local/guide_edits/`, hors Git; une régénération n'y touche pas. Si la ligne d'Atlas a
-  changé, elle passe dans « Infos à compléter ».
-- Pages de 8 à 16 lignes, étape jamais coupée. Une case par étape, objet ou monstre
-  listé; « Valider » coche la page, « Annuler » revient.
-- En-tête replié après la première page, choix retenu.
-- Personnages connectés seulement; un déconnecté ne reçoit rien et garde sa progression.
+  seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
+- Combat : adversaires lus dans la source ou prouvés par le jeu, jamais devinés.
+- Phrase mal lue : l'écrire dans `hand_written.json`; elle reste contrôlée.
+- Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Valider et continuer »
+  coche la page; « Annuler » 8 secondes.
+- « Ressources » : cases. « À faire » : liste à lire.
+- Personnages connectés seulement.
 
 ## Générateur de parcours
 

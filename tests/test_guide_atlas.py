@@ -16,7 +16,7 @@ from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
 from tools.guide_atlas.fidelity import expected, gaps, misread
 from tools.guide_atlas.header import preparation
-from tools.guide_atlas.lines import Writer
+from tools.guide_atlas.lines import Writer, tidy
 
 
 def _json(path):
@@ -208,6 +208,14 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual(self._travel([zaap], [_at(5, 1)], [{"do": "talk", "npcs": [393]}], world="Srambad", start=(2, 2))[0][0]["to"], [5, 1])
 
+    def test_the_zaap_beside_a_position_is_never_a_second_goal(self) -> None:
+        for before in ([], [{"do": "enter", "at": "grotte"}]):
+            left, problems = self._travel(before, [_at(-7, -3), {"do": "zaap", "to": [-2, 0]}], [{"do": "through", "at": "passage"}])
+            self.assertEqual((left[len(before)], problems), (_at(-7, -3), []))
+            self.assertNotIn([-2, 0], [fact.get("to") for fact in left])
+        for step in (39, 43):
+            self.assertIn("Retourner dans la zone Marécages nauséabonds en [-6,-3]", self._shown(2211, step))
+
     def test_no_line_of_the_95_guides_takes_a_zaap(self) -> None:
         for path in cli.OUTPUT.glob("[0-9]*.json"):
             for step in _json(path)["steps"]:
@@ -384,6 +392,19 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertTrue(said([{"do": "solo_fight", "opens": "sure"}]).endswith("commence"))
 
     # -- lines -------------------------------------------------------------------
+    def test_words_agree_with_what_they_introduce(self) -> None:
+        click = {"do": "click", "at": "levier"}
+
+        def said(*path: dict) -> str:
+            source = {"n": 1, "checklist": False, "units": [{"path": [click, *path]}]}
+            return "".join(run[0] for line in Writer(self.facts, 2212).write(source, {"n": 1, "refs": []}) for run in line.runs)
+
+        self.assertEqual(said({"do": "place", "rel": "right", "at": "porte"}), "Cliquer sur le levier à droite de la porte")
+        self.assertEqual(said({"do": "place", "rel": "beside", "at": "puits"}), "Cliquer sur le levier à côté du puits")
+        self.assertEqual(said({"do": "group_fight", "opens": "maybe"}), "Cliquer sur le levier : un combat de groupe peut commencer")
+        self.assertEqual(said({"do": "see_below"}), "Cliquer sur le levier (voir la capture)")
+        self.assertEqual("".join(run[0] for run in tidy([["lié à "], ["le guide « X »"]])), "Lié au guide « X »")
+
     def test_a_cut_sentence_a_double_quantity_or_a_nameless_npc_blocks(self) -> None:
         for runs, problem in (([["Terminer le donjon et"]], "coupée"), ([["Obtenir 5 × 5 × "], ["Eau", "item", 311]], "deux fois"),
                               ([["Parler à "], ["", "npc", 5]], "sans nom")):

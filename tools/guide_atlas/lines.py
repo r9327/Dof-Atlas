@@ -227,7 +227,8 @@ class Writer:
             if code == "at" and before and before not in WALKS and before != "at" and (before == "reach" or not fact.get("end")):
                 runs = [["en "], runs[1]]
             if line.runs:
-                line.runs.append([_link(before, code)])
+                line.runs.append([" : " if fact.get("opens") else _link(before, code)])
+                runs = [[f"({runs[0][0]})"]] if code == "see_below" else runs
                 if code in WALKS and before in WALKS:
                     runs = [[runs[0][0].removeprefix("aller ")]]
             line.runs += runs
@@ -378,7 +379,7 @@ def is_unread(line: Line) -> bool:
     return line.runs == [[UNREAD]]
 
 
-OF_GUIDE = re.compile(r"\b(de|du|guide) le guide «")
+OF_GUIDE = re.compile(r"\b(de|du|à|guide) le guide «")
 
 
 def tidy(runs: list[Run]) -> list[Run]:
@@ -393,7 +394,7 @@ def tidy(runs: list[Run]) -> list[Run]:
             merged.append(list(run))
     for run in merged:
         if len(run) == 1:
-            run[0] = OF_GUIDE.sub(lambda match: "guide «" if match[1] == "guide" else "du guide «", run[0])
+            run[0] = OF_GUIDE.sub(lambda match: {"guide": "guide «", "à": "au guide «"}.get(match[1], "du guide «"), run[0])
     if merged and len(merged[0]) == 1:
         merged[0][0] = merged[0][0].lstrip()
         merged[0][0] = merged[0][0][:1].upper() + merged[0][0][1:]
