@@ -68,6 +68,7 @@ def split(text: str, kept: list[tuple[int, int]] | None = None, advice: bool = F
         told = bool(header) or following or bool(_BULLET.match(paragraph)) and len(paragraph.split()) > 3
         shifted = [(start - offset, stop - offset) for start, stop in kept]
         for _, sentence in _cut(paragraph, _outside(_SENTENCE, paragraph, shifted)):
+            told = told or bool(_ADVICE.match(sentence))  # "Talk to X. Tip: bring one."
             if sentence.strip():
                 units.append(Unit(sentence.strip(), told))
         rest = paragraph[header.end():].strip() if header else ""
