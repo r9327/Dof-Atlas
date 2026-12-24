@@ -13,7 +13,7 @@ from unittest import mock
 import tools.ganymede_ids.__main__ as cli
 from tools.ganymede_guides.extract import fingerprint
 from tools.ganymede_ids import game as game_data
-from tools.ganymede_ids.guide import build_resolved, resolve_steps, used_facts
+from tools.ganymede_ids.guide import build_resolved, decide, resolve_steps, used_facts
 from tools.ganymede_ids.worlds import learn_worlds, world_status
 
 A = lambda *values: {"Array": list(values)}  # noqa: E731
@@ -105,6 +105,82 @@ def _resolved() -> dict[int, list[dict]]:
     return {s["step"]: s["actions"] for s in resolve_steps(DOC, game, worlds)}
 
 
+def _named(*ids: int) -> dict:
+    return {"name_ids": list(ids), "basis": "highlighted_name_equals_game_name"}
+
+
+NAMED_STEPS = [
+    _step(1, None, None, _action(1, "npc_talk", quest=_quest(100))),
+    _step(2, None, None, _action(1, "npc_talk", quest=_quest(100), npc=_named(9))),
+    _step(3, None, None, _action(1, "npc_talk", quest=_quest(100), npc=_named(7))),
+    _step(4, None, None, _action(1, "npc_talk", npc=_named(8, 9)), _action(2, "npc_talk", npc=_named(7))),
+    _step(5, None, None, _action(1, "obtain", refs=[_ref("item", 300)], quest=_quest(100)),
+          _action(2, "obtain", refs=[_ref("item", 300, 1)], quest=_quest(100)),
+          _action(3, "obtain", refs=[_ref("item", 300, 5)], quest=_quest(100)),
+          _action(4, "obtain", refs=[_ref("item", 301, 4)], quest=_quest(100))),
+]
+
+
+class NamedNpcAndQuantityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        game = _game()
+        doc = {**DOC, "steps": NAMED_STEPS}
+        self.steps = {s["step"]: s["actions"]
+                      for s in resolve_steps(doc, game, learn_worlds([DOC], game))}
+
+    def test_two_npcs_stay_ambiguous_without_a_name(self) -> None:
+        action = self.steps[1][0]
+        self.assertEqual(action["objective"]["status"], "ambiguous")
+        self.assertEqual(action["npc"], {"status": "ambiguous", "candidates": [8, 9],
+                                         "basis": "quest_objective"})
+
+    def test_source_name_picks_among_the_game_candidates(self) -> None:
+        action = self.steps[2][0]
+        self.assertEqual(action["objective"], {"id": 3, "type": 1, "status": "resolved",
+                                               "basis": "quest_objective_and_source_name"})
+        self.assertEqual(action["npc"]["id"], 9)
+        self.assertEqual(action["map"]["id"], 2002)
+
+    def test_a_name_outside_the_quest_refuses_the_elimination(self) -> None:
+        action = self.steps[3][0]
+        self.assertEqual(action["objective"]["reason"], "source_npc_not_in_quest_objectives")
+        self.assertEqual(action["objective"]["game_candidates"], [2, 3, 4])
+        self.assertEqual(action["npc"], {"id": 7, "status": "resolved",
+                                         "basis": "source_name_unique_in_game"})
+
+    def test_a_name_alone_resolves_only_when_unique_in_the_game(self) -> None:
+        shared, unique = self.steps[4]
+        self.assertEqual(shared["npc"], {"status": "ambiguous", "candidates": [8, 9],
+                                         "basis": "source_name_shared_in_game"})
+        self.assertEqual(unique["npc"]["id"], 7)
+
+    def test_item_objective_gives_quantity_but_not_the_hand_in_place(self) -> None:
+        missing, fewer, more, other = self.steps[5]
+        self.assertEqual(missing["refs"][0]["quantity"], 2)
+        self.assertEqual(missing["refs"][0]["quantity_source"], "game_objective")
+        self.assertEqual(missing["objective"]["basis"], "quest_objective_names_entity")
+        self.assertNotIn("npc", missing)
+        self.assertNotEqual(missing["map"].get("id"), 1002)
+        self.assertEqual(fewer["refs"][0]["contradiction"], {"kind": "quantity_below_quest", "game": 2})
+        self.assertNotIn("contradiction", more["refs"][0])
+        self.assertEqual(other["objective"]["reason"], "no_objective_names_this_entity")
+
+
+class DecisionTests(unittest.TestCase):
+    def test_every_disagreement_gets_a_decision(self) -> None:
+        near = decide({"kind": "coords_mismatch", "guide": [1, 1], "game": [2, 2]}, "npc_talk")
+        far = decide({"kind": "coords_mismatch", "guide": [1, 1], "game": [5, 1]}, "npc_talk")
+        dungeon = decide({"kind": "coords_mismatch", "guide": [1, 1], "game": [9, 9]}, "dungeon")
+        name = decide({"kind": "npc_name_mismatch", "game": 8, "source_names": [9]}, "npc_talk")
+        quantity = decide({"kind": "quantity_mismatch", "game": 2}, "deliver")
+        self.assertEqual((near["decision"], near["review"], near["distance"]),
+                         ("game_map_kept_adjacent_source_position", False, 1))
+        self.assertEqual((far["decision"], far["review"]),
+                         ("game_map_kept_source_position_to_review", True))
+        self.assertEqual((dungeon["decision"], dungeon["review"]), ("game_dungeon_entrance_kept", False))
+        self.assertTrue(name["review"] and quantity["review"])
+
+
 class WorldTests(unittest.TestCase):
     def test_worlds_come_only_from_exact_quest_start_matches(self) -> None:
         worlds = learn_worlds([DOC], _game())
@@ -142,10 +218,10 @@ class ActionResolutionTests(unittest.TestCase):
         self.assertEqual(ref["contradiction"], {"kind": "quantity_mismatch", "game": 2})
         self.assertEqual(self.steps[4][0]["npc"]["id"], 8)
 
-    def test_ambiguous_objectives_keep_candidates_but_share_npc_and_map(self) -> None:
+    def test_objectives_of_one_step_npc_and_map_are_met_in_one_visit(self) -> None:
         action = self.steps[5][0]
-        self.assertEqual(action["objective"]["status"], "ambiguous")
-        self.assertEqual(action["objective"]["candidates"], [2, 4])
+        self.assertEqual(action["objective"], {"ids": [2, 4], "status": "resolved",
+                                               "basis": "same_step_npc_and_map"})
         self.assertEqual(action["npc"]["id"], 8)
         self.assertEqual(action["map"]["id"], 1002)
 
@@ -162,7 +238,7 @@ class ActionResolutionTests(unittest.TestCase):
                                        "basis": "only_zaap_map_at_exact_coords"})
         self.assertEqual(relative["map"]["reason"], "relative_move_without_coords")
         self.assertEqual(talk["map"]["reason"], "place_unknown_after_relative_move")
-        self.assertEqual(talk["npc"]["reason"], "no_npc_tag_and_no_quest_context")
+        self.assertEqual(talk["npc"]["reason"], "no_npc_name_and_no_quest_context")
         self.assertEqual(self.steps[8][0]["map"]["reason"], "no_position_in_source")
 
     def test_coordinates_alone_never_resolve_a_map(self) -> None:

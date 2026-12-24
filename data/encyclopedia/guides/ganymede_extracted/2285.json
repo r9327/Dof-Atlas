@@ -6,7 +6,7 @@
     "guide_id": 2285,
     "source_url": "https://ganymede-app.com/guides/2285",
     "source_updated_at": "2026-10-19T11:52:38.000000Z",
-    "retrieved_on": "2026-12-21",
+    "retrieved_on": "2026-12-24",
     "editorial_text_stored": false
   },
   "coverage": {
@@ -38,6 +38,10 @@
       "unknown": 3
     },
     "npc_ids_absent": 1,
+    "npc_named_by_source": 0,
+    "images": 0,
+    "steps_with_images": 0,
+    "images_without_action": 0,
     "unreadable_refs": 0,
     "fingerprint": "sha256:bece46c45300cabdc0442d533c299b242d981ba5b632cd83a57665b2f91d2171"
   },

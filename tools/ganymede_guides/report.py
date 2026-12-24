@@ -8,7 +8,8 @@ from collections import defaultdict
 REPORT_FORMAT = "atlas.ganymede_completeness/v1"
 _SUMMED = ("source_steps", "extracted_steps", "steps_without_action", "actions",
            "checklist_actions", "item_or_monster_refs_without_quantity",
-           "actions_without_id", "npc_ids_absent", "unreadable_refs")
+           "actions_without_id", "npc_ids_absent", "npc_named_by_source", "unreadable_refs",
+           "images", "steps_with_images", "images_without_action")
 
 
 def guide_row(guide_id: int, doc: dict[str, Any] | None, listed: int | None,
@@ -22,7 +23,8 @@ def guide_row(guide_id: int, doc: dict[str, Any] | None, listed: int | None,
         gaps.append("missing_steps")
     if cov["index_delta"]:
         gaps.append("source_step_count_differs_from_index")
-    if cov["source_order_gaps"]:
+    if cov["source_order_gaps"] and cov["index_delta"] != 0:
+        # Holes with the listed count met are steps deleted at the source.
         gaps.append("source_order_gaps")
     if deterministic is False:
         gaps.append("non_deterministic")

@@ -4,7 +4,11 @@ A segment is one checklist line (``<checkbox>``), the non-checklist body of a
 quest block (``<div data-type="quest-block">``) or one free line outside both.
 Entity tags (quest, item, monster, dungeon, guide) become ``Ref`` objects in
 place; their displayed names are dropped. Remaining text stays in memory only
-so the classifier can read quantities, coordinates and verbs.
+so the classifier can read quantities, coordinates and verbs. An embedded
+picture (``<image>`` or ``<img>``) is only counted on the segment it sits in:
+neither the picture nor its address is kept. Text the source highlights in
+yellow (where it writes NPC names) is kept in memory as ``highlights`` so the
+extractor can compare it with game NPC names; it is never written out.
 """
 from __future__ import annotations
 
@@ -12,6 +16,8 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 ENTITY_TAGS = ("quest", "item", "monster", "dungeon")
+IMAGE_TAGS = ("image", "img")
+HIGHLIGHT_STYLE = "color: rgb(255, 255, 0)"
 _LINE_TAGS = {"br", "p", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6"}
 
 
@@ -37,6 +43,8 @@ class Segment:
     ganymede_quest_id: int | None = None
     block_number: int | None = None
     pieces: list[str | Ref] = field(default_factory=list)
+    images: int = 0
+    highlights: list[str] = field(default_factory=list)  # transient, never written
 
     @property
     def refs(self) -> list[Ref]:
@@ -47,7 +55,7 @@ class Segment:
         return "".join(p if isinstance(p, str) else " " for p in self.pieces)
 
     def is_empty(self) -> bool:
-        return not self.refs and not self.text.strip()
+        return not self.refs and not self.text.strip() and not self.images
 
 
 def _positive_int(value: str | None) -> int | None:
@@ -67,6 +75,8 @@ class _StepParser(HTMLParser):
         self.div_stack: list[bool] = []  # True = quest block
         self.entity_depth = 0
         self.unknown_refs = 0
+        self.span_stack: list[bool] = []  # True = highlighted span
+        self.highlight: list[str] = []
 
     # segment lifecycle ------------------------------------------------------
     def _flush(self) -> None:
@@ -109,11 +119,20 @@ class _StepParser(HTMLParser):
                 self.unknown_refs += 1
             else:
                 self._target().pieces.append(ref)
+        elif tag in IMAGE_TAGS:
+            self._image()
+        elif tag == "span":
+            highlighted = a.get("style", "").strip().rstrip(";").strip() == HIGHLIGHT_STYLE
+            if highlighted and not any(self.span_stack):
+                self.highlight = []
+            self.span_stack.append(highlighted)
         elif tag in _LINE_TAGS:
             self._line_break()
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in ENTITY_TAGS or tag == "guide":
+        if tag in IMAGE_TAGS:
+            self._image()
+        elif tag in ENTITY_TAGS or tag == "guide":
             self.handle_starttag(tag, attrs)
             self.entity_depth -= 1
         elif tag in _LINE_TAGS:
@@ -131,6 +150,12 @@ class _StepParser(HTMLParser):
                 self._flush()
         elif tag in ENTITY_TAGS or tag == "guide":
             self.entity_depth = max(0, self.entity_depth - 1)
+        elif tag == "span" and self.span_stack:
+            if self.span_stack.pop() and not any(self.span_stack):
+                text = "".join(self.highlight).strip()
+                if text and self.current is not None:
+                    self.current.highlights.append(text)
+                self.highlight = []
         elif tag in _LINE_TAGS:
             self._line_break()
 
@@ -138,6 +163,17 @@ class _StepParser(HTMLParser):
         if self.entity_depth or not data:
             return  # displayed entity names are never kept
         self._target().pieces.append(data)
+        if any(self.span_stack):
+            self.highlight.append(data)
+
+    def _image(self) -> None:
+        """Count a picture on the open segment, or on its own line segment."""
+        if self.current is not None:
+            self.current.images += 1
+            return
+        self._open("block_body" if self.block else "free").images += 1
+        if self.block is None:
+            self._flush()  # a picture alone on its line is its own segment
 
     def _line_break(self) -> None:
         if self.current is None:

@@ -51,6 +51,10 @@ class SourceGuide:
 
 
 def load_index(path: Path = INDEX) -> list[dict[str, Any]]:
+    """Index rows; a later recheck of the public list replaces the listed counts it names.
+
+    The snapshot count stays readable as ``snapshot_listed_step_count``.
+    """
     data = json.loads(path.read_text(encoding="utf-8"))
     guides = data.get("guides")
     if not isinstance(guides, list) or not guides:
@@ -58,7 +62,13 @@ def load_index(path: Path = INDEX) -> list[dict[str, Any]]:
     ids = [g.get("ganymede_guide_id") for g in guides if isinstance(g, dict)]
     if len(ids) != len(guides) or len(set(ids)) != len(ids) or not all(type(i) is int for i in ids):
         raise ValueError("Ganymède main index has missing or duplicate guide IDs")
-    return guides
+    tree = (data.get("snapshot") or {}).get("public_tree_prerequisite_graph") or {}
+    changed = (tree.get("listed_step_counts_recheck") or {}).get("changed") or {}
+    if not all(str(i) in {str(g) for g in ids} and type(n) is int for i, n in changed.items()):
+        raise ValueError("Ganymède index recheck names unknown guides or invalid counts")
+    return [{**g, "listed_step_count": changed[str(g["ganymede_guide_id"])],
+             "snapshot_listed_step_count": g.get("listed_step_count")}
+            if str(g["ganymede_guide_id"]) in changed else g for g in guides]
 
 
 def page_payload(page_html: str) -> dict[str, Any]:
