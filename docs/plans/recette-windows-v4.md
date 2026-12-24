@@ -4,7 +4,7 @@
 
 ## Avant de commencer
 1. **Mets ta progression à l'abri** : copie le dossier `%LOCALAPPDATA%\DofusAtlas\user` ailleurs. Ne travaille jamais sur l'original.
-2. **Récupère l'exécutable** : sur GitHub, Actions → « Atlas Doctor Complete Benchmark » → *Run workflow*, sur la branche à tester. Rien n'est publié. À la fin, télécharge `atlas-windows-full-candidate-…`.
+2. **Récupère l'exécutable** : sur GitHub, Actions → « Atlas Doctor Complete Benchmark » → *Run workflow*, sur la branche `main`. Rien n'est publié. À la fin, télécharge `atlas-windows-full-candidate-…`.
 3. Si l'archive est en morceaux `atlas-windows.part…`, réunis-les dans l'ordre avec `copy /b` pour obtenir `atlas-windows.zip`.
 4. Décompresse `atlas-windows.zip` dans un dossier vide et ferme l'Atlas habituel.
 5. Lance la version à tester avec une **copie** de ta progression (PowerShell, depuis le dossier décompressé) :

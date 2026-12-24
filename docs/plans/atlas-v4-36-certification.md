@@ -1,6 +1,6 @@
 # V4-36 — Certification globale V3
 
-Contrat source : #502. Base d'observation : `65462e5e163a132003e0dee0772be39caac8a836`. Dépendances : V4-08 #510, V4-23 #526, V4-29 #532, V4-30 #533, V4-31 #534, V4-32 #535, V4-33 #536, V4-34 #537, V4-35 #501. État : préparée, **non certifiée**. À relire et à fusionner par le propriétaire.
+Contrat source : #502. Base d'observation : `988cec6abeec934039dec26b5c9da327d590e14c`. Dépendances : V4-08 #510, V4-23 #526, V4-29 #532, V4-30 #533, V4-31 #534, V4-32 #535, V4-33 #536, V4-34 #537, V4-35 #538. État : préparée, **non certifiée**. À relire et à fusionner par le propriétaire.
 
 ## Points d'entrée candidats
 - `PHASE_CERTIFICATION.md`
@@ -22,12 +22,14 @@ OPTV-032/043 et synthèse des 43 exigences : cinq axes à 20/20 chacun seulement
 Revalider HEAD, dépendances, chemins, consommateurs et règles avant édition ; ajuster le lot au plan Doctor réel et Graphify exact-SHA. Les tests sont des candidats non exécutés. Garder Draft, comportement existant, données et contrats ; ni fonctionnalité nouvelle ni certification implicite. Le contrat #502 demeure l'autorité ; pas de registre d'état parallèle.
 
 ## Verdict
-**Atlas V4 n'est pas certifié par ce document.** Le code est livré lot par lot avec ses tests. Il manque les preuves Windows et DOFUS, qui demandent une vraie machine : voir la [recette Windows](recette-windows-v4.md). Aucune note sur 20 n'est donnée.
+**Atlas V4 n'est pas certifié par ce document.** Le code des lots L25 à L39 est livré dans `main`, avec ses tests : 7 610 passés dans un seul processus sous Linux sur le contenu de L39 (4 sautés). Il manque les preuves Windows et DOFUS, qui demandent une vraie machine : voir la [recette Windows](recette-windows-v4.md). Aucune note sur 20 n'est donnée.
 
 Reste ouvert avant de pouvoir certifier :
 1. la recette Windows, NOT_RUN ;
 2. V4-08 (#473) : son premier lot (#510) est livré, mais ses critères d'origine ne sont pas clos ;
-3. les budgets, à mesurer avec le vrai exécutable.
+3. les budgets, à mesurer avec le vrai exécutable ;
+4. la mesure mémoire de la page Équipements, instable en CI (#675) : son seuil n'a pas été relevé ;
+5. 12 fichiers de tests écrits pour pytest, jamais lancés par la CI (#674).
 
 ## Les 43 exigences OPTV
 Contrat source : #366, inchangé. Le détail et les preuves sont dans le plan de chaque lot, `docs/plans/atlas-v4-NN-*.md`, ou dans son issue. « Documenté » veut dire que l'audit est écrit, pas que Windows est certifié.
