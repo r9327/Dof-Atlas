@@ -1,6 +1,6 @@
 # Guides
 
-Un seul lecteur pour tous les guides, des faits vérifiés, la progression par
+Un seul lecteur, des faits vérifiés, la progression par
 personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## État
@@ -28,8 +28,7 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
   est finie. Une case cochée ne termine ni quête ni succès.
 - Préparation : quantités réelles, sans double comptage. Une quantité absente reste
   absente.
-- L'accueil des guides ne charge que les métadonnées. Une route est chargée au clic,
-  libérée au retour.
+- L'accueil ne charge que les métadonnées; une route est chargée au clic.
 
 ## Identités et progression
 
@@ -161,7 +160,7 @@ Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460.
 py -3.13 -m tools.guide_tools_cli doctor
 ```
 
-Entrées officielles, sans numéro de version : `tools.guide_gps` (GPS du joueur),
+Entrées officielles : `tools.guide_gps` (GPS du joueur),
 `tools.guide_forensic`, `tools.validate_guide_ultime_manual_transversals` et
 `tools.guide_tools` (Guide Integrity). Les anciennes versions restent dans l'historique Git.
 
