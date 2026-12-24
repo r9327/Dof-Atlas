@@ -71,6 +71,7 @@ on:
       - 'app/modules/encyclopedia/views/shared_manual_source_page.py'
       - 'app/modules/encyclopedia/views/shared_manual_source_view.py'
       - 'app/modules/encyclopedia/widgets/guide_card.py'
+      - 'app/pages/craft_leveling_dialog.py'
       - 'app/pages/craft_page.py'
       - 'app/pages/organizer/**'
       - 'app/pages/organizer_page.py'
