@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCursor
@@ -82,10 +83,13 @@ class SharedGuideManualView(PreparationView):
         self._build_preparation_panel(root)
         self._build_sheet_header(root)
         if getattr(self.service, "atlas_guide", None) is not None:
+            from app.modules.encyclopedia.views.shared_manual_atlas_pages import AtlasStepPages
             from app.modules.encyclopedia.views.shared_manual_atlas_view import AtlasGuideTools
 
             self.atlas_tools = AtlasGuideTools(self)
-            root.addWidget(self.atlas_tools.build_bar())
+            self.step_pages = AtlasStepPages(self)
+            self.sheet_header.title_label.hide()
+            self.sheet_header.layout().itemAt(0).layout().insertWidget(1, self.atlas_tools.build_bar(), 1)
 
         self.scroll = configure_unity_scroll_area(QScrollArea(), borderless=True)
         self.scroll.setObjectName("GuideManualScroll")
@@ -180,7 +184,8 @@ class SharedGuideManualView(PreparationView):
         self.page_jump = header.page_jump
         self.page_jump.valueChanged.connect(
             lambda value: (
-                self._show_reading_page(value - 1)
+                self.step_pages.jump(value) if self.step_pages is not None
+                else self._show_reading_page(value - 1)
                 if self._is_continuous_source_reading()
                 else self._show_index(value - 1)
             )
@@ -307,7 +312,9 @@ class SharedGuideManualView(PreparationView):
         # remains intact in the source snapshot and fidelity contract.
         if card.get("manual_source") is True and "source_step_id" in card:
             title = re.sub(r"^Step (?=\d+\b)", "Étape ", title)
-        if self._is_continuous_source_reading():
+        if self.step_pages is not None:
+            self.step_pages.refresh_counter()
+        elif self._is_continuous_source_reading():
             # Continuous authored reading: no generated 'Étape', no repeated
             # Quest titles. Progress remains bound to original source IDs.
             pages = self._source_reading_pages()
@@ -323,7 +330,7 @@ class SharedGuideManualView(PreparationView):
             self.nav_page_label.setText(f"{index + 1 if total_cards else 0}/{total_cards}")
             self.sheet_header.set_page(index + 1, total_cards)
         self.reading_header.set_summary_position(index if total_cards else -1)
-        self.reading_header.set_metric_available("summary", bool(total_cards))
+        self.reading_header.set_metric_available("summary", bool(total_cards) and self.step_pages is None)
 
     def set_character_key(self, character_key: str) -> None:
         # The base setter invokes refresh() synchronously. Invalidate the
@@ -346,7 +353,9 @@ class SharedGuideManualView(PreparationView):
         super()._show_index(index)
 
     def navigate_relative(self, delta: int) -> None:
-        if self._is_continuous_source_reading():
+        if self.step_pages is not None:
+            self.step_pages.turn(int(delta))
+        elif self._is_continuous_source_reading():
             self._show_reading_page(self._source_current_page_number() + int(delta))
         else:
             self._show_index(self.view_index + int(delta))
@@ -413,16 +422,17 @@ class SharedGuideManualView(PreparationView):
             if reset_scroll:
                 self._reset_scroll_to_top()
             return
+        if self.step_pages is not None:
+            self.step_pages.render(reset_scroll=reset_scroll)
+            self.atlas_tools.after_render()
+            return
         for number in self._reading_step_range(index):
             card = self.service.cards[number]
             active = number == index
             review_only = card.get("manual_review_only") is True
             if active and not review_only:
                 self._add_manual_order_choice(card)
-            widget = SharedGuideManualCard(
-                self.service,
-                self.character_key,
-                card,
+            widget = self._mount_sheet(
                 number,
                 show_header_title=not active and not (
                     card.get("manual_source") is True and "source_step_id" in card
@@ -438,10 +448,6 @@ class SharedGuideManualView(PreparationView):
                     )) if active and not review_only else None
                 ),
             )
-            if card.get("manual_source") is True and "source_step_id" in card:
-                self._configure_imported_sheet_layout(widget, card)
-            widget.questRequested.connect(self._open_quest_from_card)
-            widget.entityRequested.connect(self._open_entity_from_card)
             if active and not review_only:
                 authorized = self._sync_validation_control(widget.page_check, card, number)
                 self._sync_participant_step_completion(card if authorized else None, number)
@@ -471,10 +477,18 @@ class SharedGuideManualView(PreparationView):
             if index != self.active_index
             else "Retour au choix des Guides."
         )
-        if self.atlas_tools is not None:
-            self.atlas_tools.after_render()
         if reset_scroll:
             self._reset_scroll_to_top()
+
+    def _mount_sheet(self, number: int, **options: Any) -> SharedGuideManualCard:
+        """One sheet of the route, connected to the shared navigation."""
+        card = self.service.cards[number]
+        widget = SharedGuideManualCard(self.service, self.character_key, card, number, **options)
+        if card.get("manual_source") is True and "source_step_id" in card:
+            self._configure_imported_sheet_layout(widget, card)
+        widget.questRequested.connect(self._open_quest_from_card)
+        widget.entityRequested.connect(self._open_entity_from_card)
+        return widget
 
     def _prefetch_catalog_slice(self) -> None:
         """Allow event processing between adjacent catalog-detail reads."""

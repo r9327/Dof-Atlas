@@ -87,7 +87,9 @@ def step_views(step: dict[str, Any], edits: dict[str, dict[str, Any]]) -> list[L
 
 def step_card_source(step: dict[str, Any], edits: dict[str, dict[str, Any]], store: GuideEdits) -> dict[str, Any]:
     """One step of the shared route contract: one action, blocks in the guide's order."""
-    lead = source_runs(step["lead"])
+    # The position is part of the first line: it reads on the same baseline as the text.
+    place = [[" · "], ["[{},{}]".format(*step["at"]), "position"]] if step["at"] else []
+    lead = source_runs([step["lead"][0], *place, *step["lead"][1:]])
     blocks: list[dict[str, Any]] = [{"type": "paragraph", "runs": lead}]
     own_tip = edits.get(f"{step['id']}/{OWN_TIP}", {}).get("text")
     if own_tip:
@@ -97,7 +99,6 @@ def step_card_source(step: dict[str, Any], edits: dict[str, dict[str, Any]], sto
         _add_line(blocks, view, store)
     return {
         "source_step_id": step["id"], "title": step["title"],
-        "coordinates": step["at"],
         "actions": [{"action_id": ACTION, "kind": "quest", "text": "".join(run["text"] for run in lead),
                      "rich_blocks": blocks}],
     }

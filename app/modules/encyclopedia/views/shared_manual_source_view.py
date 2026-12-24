@@ -484,6 +484,12 @@ class SourceGuideView(ParticipantsView):
             return
         copy_source_link(href)
 
+    def reading_chars(self) -> int:
+        """Characters of one reading line, in steps of eight so a small resize changes nothing."""
+        width = max(240, self.scroll.viewport().width() - 60)
+        chars = max(24, width // max(5, self.fontMetrics().averageCharWidth()))
+        return max(24, int(chars // 8) * 8)
+
     def _source_reading_pages(self) -> tuple[tuple[dict[str, Any], ...], ...]:
         """Only 1 content container is hydrated, for one source reading page.
 
@@ -495,11 +501,7 @@ class SourceGuideView(ParticipantsView):
             review_candidate_reading_blocks,
         )
         cards = self.service.cards
-        viewport = self.scroll.viewport()
-        width = max(240, viewport.width() - 60)
-        font_width = max(5, self.fontMetrics().averageCharWidth())
-        chars = max(24, width // font_width)
-        bucket = max(24, int(chars // 8) * 8)
+        bucket = self.reading_chars()
         key = (id(cards), len(cards), bucket)
         previous = getattr(self, "_source_pages_cache_key", None)
         if previous != key:
@@ -544,6 +546,9 @@ class SourceGuideView(ParticipantsView):
         self._render_window(reset_scroll=True)
 
     def _source_resize_reflow(self) -> None:
+        if self.step_pages is not None:
+            self.step_pages.reflow()
+            return
         if not self._is_continuous_source_reading():
             # A playable source has exactly one mounted sheet. Refit that
             # widget in place; do not rebuild it or replace its validation.

@@ -45,15 +45,17 @@ def prerequisites(steps: list[tuple[dict, dict]], facts: Facts, earlier: list[in
     one_of: list[dict[str, Any]] = []
     achievements: dict[int, list[int]] = defaultdict(list)
     level, level_quest, alignment, unread = 0, None, {}, []
+    hardest = (0, 0)  # the level the game shows for a quest: advice, not a condition
     for quest in quests:
         row = facts.quests.get(quest)
         if row is None:
             unread.append(quest)
             continue
-        minimum = int((row.get("level") or {}).get("min") or 0)
+        requires = row.get("requires") or {}
+        minimum = _level_asked(requires)
         if minimum > level:
             level, level_quest = minimum, quest
-        requires = row.get("requires") or {}
+        hardest = max(hardest, (int((row.get("level") or {}).get("min") or 0), quest))
         if requires.get("status") == "unknown":
             unread.append(quest)
         for other in mandatory(requires, "quest_done") - quests.keys():
@@ -66,6 +68,8 @@ def prerequisites(steps: list[tuple[dict, dict]], facts: Facts, earlier: list[in
                 alignment[side] = {"rank": rank, "for": quest}
     return {
         "level": {"value": level, "for": level_quest} if level else None,
+        "hardest_quest": {"level": hardest[0], "id": hardest[1], "name": facts.name("quests", hardest[1]) or None}
+        if hardest[0] else None,
         "quests": [{"id": other, "name": facts.name("quests", other) or None, "for": sorted(set(users))} for other, users in sorted(needed.items())],
         "one_of": one_of,
         "achievements": [{"id": number, "name": facts.name("achievements", number) or None, "for": sorted(set(users))} for number, users in sorted(achievements.items())],
@@ -74,6 +78,13 @@ def prerequisites(steps: list[tuple[dict, dict]], facts: Facts, earlier: list[in
         "guides": [{"id": catalog.atlas_id(number), "title": catalog.title(number)} for number in earlier],
         "unread": sorted(unread),
     }
+
+
+def _level_asked(requires: dict[str, Any]) -> int:
+    """The lowest level at which one of the quest's start conditions can be met."""
+    return min((max((atom["value"] + (atom["op"] == ">") for atom in branch
+                     if atom.get("kind") == "level" and atom["op"] in ("=", ">", ">=") and isinstance(atom["value"], int)),
+                    default=0) for branch in requires.get("any_of", ())), default=0)
 
 
 def _alternatives(requires: dict[str, Any], quests: dict[int, int], quest: int, facts: Facts,
@@ -122,7 +133,11 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
         quest = (solved.get("quest") or {}).get("id")
         for ref in solved.get("refs", ()):
             item = ref.get("id")
-            if ref["kind"] != "item" or not item or action["type"] not in GIVEN or not action["checklist"]:
+            if ref["kind"] != "item" or not item:
+                continue
+            # A soul stone is always brought from outside, wherever the guide names it.
+            given = action["type"] in GIVEN and action["checklist"]
+            if not given and facts.item_type(item) not in SOUL_STONE_TYPES:
                 continue
             if facts.is_quest_item(item):
                 continue
@@ -147,13 +162,14 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
             totals[item] = max(totals[item], quantity)
     # An item the game no longer knows keeps its number and no name: the reader says "inconnu".
     return [{"id": item, "name": facts.name("items", item) or None, "quantity": totals.get(item) or None, "step": step,
+             **({"soul_stone": True} if facts.item_type(item) in SOUL_STONE_TYPES else {}),
              **({"craft": True} if item in made or item in facts.recipe_of else {})}
             for item, step in sorted(first.items(), key=lambda row: (row[1], row[0]))
-            if facts.item_type(item) not in SOUL_STONE_TYPES and (totals.get(item) or item in unknown)]
+            if totals.get(item) or item in unknown]
 
 
 def _souls(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]:
-    """Souls the quests ask to bring back (objective type 12)."""
+    """Souls to catch: the quests that ask for one (objective type 12), and the guide's own captures."""
     found: dict[int, dict[str, Any]] = {}
     for quest, start in quests_of(steps).items():
         for row in (facts.quests.get(quest) or {}).get("objectives", ()):
@@ -161,7 +177,24 @@ def _souls(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
                 entry = found.setdefault(row["monster"], {"monster": row["monster"], "quantity": 0, "step": start,
                                                           "name": facts.name("monsters", row["monster"])})
                 entry["quantity"] += int(row.get("quantity") or 1)
+    for step, _ in steps:
+        for monster, quantity in _captures(step):
+            if monster not in found:
+                found[monster] = {"monster": monster, "quantity": quantity, "step": step["step"],
+                                  "name": facts.name("monsters", monster)}
     return sorted(found.values(), key=lambda entry: (entry["step"], entry["monster"]))
+
+
+def _captures(step: dict) -> Iterable[tuple[int, int]]:
+    """Monsters the guide says to capture: named in the gesture, or listed under a "to capture" title."""
+    listed = False
+    for unit in (unit for action in step["actions"] for unit in action.get("units", ())):
+        path = unit.get("path", ())
+        listed = any(fact["do"] == "capture_list" for fact in path) or (
+            listed and bool(path) and all(fact["do"] == "ref" and "monster" in fact for fact in path))
+        for fact in path:
+            if fact.get("monster") and (listed or fact["do"] == "capture"):
+                yield fact["monster"], fact.get("quantity") or 1
 
 
 def _dungeons(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]:
@@ -174,7 +207,10 @@ def _dungeons(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, An
     for number, at in sorted(visits.items(), key=lambda row: min(row[1])):
         row = facts.tables["dungeons"].get(number) or {}
         found.append({"id": number, "name": facts.name("dungeons", number), "steps": sorted(at),
-                      "level": row.get("optimalPlayerLevel") or None})
+                      "level": row.get("optimalPlayerLevel") or None,
+                      "keys": [{"id": key["id"], "name": facts.name("items", key["id"]) or None, "quantity": key["quantity"]}
+                               for key in (row.get("requiredObjects") or {}).get("Array", ())],
+                      "keyring": bool(row.get("availableOnKeyring"))})
     return found
 
 

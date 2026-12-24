@@ -36,6 +36,7 @@ class ParticipantsView(GuideUltimeManualView):
     validation_host: Any
     _participant_buttons: Any
     _preparation_quantity_drafts: Any
+    step_pages: Any = None  # set for a guide read several steps at a time
     if TYPE_CHECKING:
         def _sync_compact_action_labels(self) -> None: ...
         def _render_window(self, *, reset_scroll: bool = False) -> None: ...
@@ -262,7 +263,8 @@ class ParticipantsView(GuideUltimeManualView):
             self._render_window()
             return
         self.active_index = actual_index
-        moved = self.view_index == previous and actual_index != previous
+        shown = self.step_pages.current() if self.step_pages is not None else (self.view_index,)
+        moved = previous in shown and actual_index not in shown
         if moved:
             self.view_index = actual_index
         self._refresh_header()
@@ -331,47 +333,55 @@ class ParticipantsView(GuideUltimeManualView):
         self, card: dict[str, Any], index: int, checked: bool,
         *, expected_keys: tuple[str, ...] | None = None,
     ) -> None:
-        service = self.service
         # Ignore deferred signals from an old card after navigation.
-        if index != self.view_index or index >= len(self.service.cards) or self.service.cards[index] is not card:
+        if not self._sheet_is_shown(card, index):
             return
+        if self._write_sheet(card, index, checked, expected_keys=expected_keys) is None:
+            self._render_window()
+        else:
+            self._follow_active_after_progress_change()
+
+    def _sheet_is_shown(self, card: dict[str, Any], index: int) -> bool:
+        shown = self.step_pages.rendered if self.step_pages is not None else (self.view_index,)
+        return index in shown and index < len(self.service.cards) and self.service.cards[index] is card
+
+    def _write_sheet(
+        self, card: dict[str, Any], index: int, checked: bool, *,
+        expected_keys: tuple[str, ...] | None = None, only: tuple[str, ...] | None = None,
+    ) -> tuple[str, ...] | None:
+        """Tick or untick one sheet; the characters changed, or None when nothing was written."""
+        service = self.service
         source_authorized = getattr(self.service, "can_write_progress", None)
         if callable(source_authorized) and (
             source_authorized() is not True or self.service is not service
-            or index != self.view_index or index >= len(self.service.cards)
-            or self.service.cards[index] is not card
+            or not self._sheet_is_shown(card, index)
         ):
-            self._render_window()
-            return
+            return None
         self.service.reload_progress()
         take_snapshot = getattr(service, "source_stage_write_snapshot", None)
         snapshot = take_snapshot(service.page_key(card, index)) if callable(take_snapshot) else None
         statuses = self._validation_status(card, index)
         if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
-            self._render_window()
-            return
+            return None
         all_done = bool(statuses) and all(auto or manual for _, auto, manual, _ in statuses)
         blocked = any(blocked and not (auto or manual) for _, auto, manual, blocked in statuses)
         if not statuses:
             # A visible "Valider" must never silently write to the browsing
             # character. Open the explicit portrait selector on first click.
             self.participants_button.setChecked(True)
-            self._render_window()
-            return
-        if blocked or checked == all_done:
-            self._render_window()
-            return
+            return None
+        if blocked or (only is None and checked == all_done):
+            return None
         # A mixed team click fills only incomplete manual states; undo removes
         # only manually checked states without erasing quest/success evidence.
         targets = (
             tuple(key for key, auto, manual, _ in statuses if not auto and not manual)
-            if checked else tuple(key for key, _, manual, _ in statuses if manual)
+            if checked else tuple(key for key, _, manual, _ in statuses if manual and (only is None or key in only))
         )
         batcher = getattr(getattr(self.service, "guide_progress", None), "set_manual_steps_for_characters", None)
         page_key = getattr(self.service, "page_key", None)
         if not targets or not callable(batcher) or not callable(page_key):
-            self._render_window()
-            return
+            return None
         from app.modules.encyclopedia.services.guide_ultime_generated_service import GUIDE_ULTIME_PROGRESS_ID
         progress_id = str(getattr(self.service, "progress_id", None) or GUIDE_ULTIME_PROGRESS_ID)
         # The source gate evaluator can call external code. Recheck approval
@@ -380,19 +390,16 @@ class ParticipantsView(GuideUltimeManualView):
             source_authorized() is not True
             or self.service is not service
             or self._progress_participant_keys() != tuple(row[0] for row in statuses)
-            or index != self.view_index or index >= len(self.service.cards)
-            or self.service.cards[index] is not card
+            or not self._sheet_is_shown(card, index)
         ):
-            self._render_window()
-            return
+            return None
         # Every team status must still refer to the prerequisites it was read from.
         if card.get("manual_review_only") is True or (
             snapshot is not None and not service.source_stage_write_snapshot_current(
                 page_key(card, index), snapshot, require_gates=checked,
             )
         ):
-            self._render_window()
-            return
+            return None
         try:
             batcher(
                 targets, progress_id, page_key(card, index), checked,
@@ -402,8 +409,8 @@ class ParticipantsView(GuideUltimeManualView):
             # Another instance updated the same page after we read its state.
             # The compare-and-swap service rejects the entire stale batch.
             self.validation_host.setToolTip("Progression modifiée ailleurs ; l’état a été rechargé.")
-        finally:
-            self._follow_active_after_progress_change()
+            return ()
+        return targets
 
     def _add_manual_order_choice(self, card: dict[str, Any]) -> None:
         # Order selection is per character and can be irreversible. Unlike

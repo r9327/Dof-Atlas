@@ -36,7 +36,7 @@ class AtlasGuideTools:
         self.captures_button = AtlasButton("", size="compact")
         self.captures_button.setCheckable(True)
         self.captures_button.toggled.connect(self._captures_toggled)
-        self.edit_button = AtlasButton("Modifier cette étape", size="compact")
+        self.edit_button = AtlasButton("Modifier", size="compact")
         self.edit_button.setCheckable(True)
         self.edit_button.toggled.connect(self._edit_toggled)
         for button in (self.review_button, self.captures_button, self.edit_button):
@@ -57,7 +57,8 @@ class AtlasGuideTools:
         """The next marked step after this one, then the first of the guide."""
         steps = self.service.steps_to_review()
         if steps:
-            self.view._show_index(next((index for index in steps if index > self.view.view_index), steps[0]))
+            last = self.view.step_pages.current().stop - 1
+            self.view._show_index(next((index for index in steps if index > last), steps[0]))
 
     def _edit_toggled(self, opened: bool) -> None:
         self._editing = opened
@@ -77,9 +78,12 @@ class AtlasGuideTools:
         if self._listing_captures:
             layout.insertWidget(0, self._captures_panel())
         if self._editing:
-            # The last row of the layout is its stretch.
-            self.step_editor = StepEditor(self.service, self.view.view_index, self._line_saved, self.view.content)
-            layout.insertWidget(layout.count() - 1, self.step_editor)
+            first = layout.count() - 1 - len(self.view.step_pages.rendered)  # the last row is the stretch
+            for place, index in enumerate(self.view.step_pages.rendered):
+                editor = StepEditor(self.service, index, self._line_saved, self.view.content)
+                layout.insertWidget(first + 2 * place + 1, editor)
+                if index == self.view.view_index:
+                    self.step_editor = editor
 
     def _captures_panel(self) -> QFrame:
         """In route order: which step, which position to copy, what to show."""

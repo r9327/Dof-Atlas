@@ -15,6 +15,7 @@ from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate
 from app.modules.encyclopedia.services.guide_generated_route_reading import _native_review_ids
 
 SOURCE_PAGE_TARGET_LINES = 18
+STEP_PAGE_LINES = (8, 16)  # fewest and most lines of a page made of whole steps
 
 
 def _remaining_runs(runs: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
@@ -290,6 +291,49 @@ def paginate_authored_blocks(
     if current:
         pages.append(tuple(current))
     return tuple(pages)
+
+def step_line_cost(blocks: list[dict[str, Any]], chars_per_line: int) -> int:
+    """Visual lines of one whole step, its checklist rows counted one by one."""
+    rows = [
+        row for block in blocks
+        for row in ([{"type": "checklist_item", "item": item} for item in block["items"]]
+                    if block["type"] == "checklist" else [block])
+    ]
+    return sum(_visual_line_cost(row, chars_per_line) for row in rows)
+
+
+def paginate_whole_steps(
+    costs: list[int], *, least: int = STEP_PAGE_LINES[0], most: int = STEP_PAGE_LINES[1],
+) -> tuple[range, ...]:
+    """Group whole steps into pages of ``least`` to ``most`` lines, never cutting one.
+
+    Only the last page may be shorter, and only a step that is longer on its own
+    may exceed the limit. When no grouping satisfies both, the one that misses
+    them by the fewest lines wins, then the one with the fewest pages.
+    """
+    best: list[tuple[int, int, int]] = [(0, 0, 0)]  # (lines missed, pages, start of the last page)
+    for end in range(1, len(costs) + 1):
+        choice = None
+        total = longest = 0
+        for start in range(end - 1, -1, -1):
+            total += costs[start]
+            longest = max(longest, costs[start])
+            excess = max(0, total - max(most, longest))
+            missed = excess + (max(0, least - total) if end < len(costs) else 0)
+            candidate = (best[start][0] + missed, best[start][1] + 1, start)
+            if choice is None or candidate[:2] < choice[:2]:
+                choice = candidate
+            if excess > most:
+                break
+        best.append(choice)
+    pages = []
+    end = len(costs)
+    while end:
+        start = best[end][2]
+        pages.append(range(start, end))
+        end = start
+    return tuple(reversed(pages))
+
 
 def source_page_for_index(
     pages: tuple[tuple[dict[str, Any], ...], ...], source_index: int
