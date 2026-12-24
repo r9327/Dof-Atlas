@@ -83,7 +83,7 @@ def run(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             pages = source.fetch_guide(gid, int(by_id[gid]["listed_step_count"]),
                                        timeout=args.timeout, delay=args.delay)
             source.write_cache(args.cache_dir, gid, pages, dt.date.today().isoformat())
-    npc_table = npc_names.load(args.game_dir)
+    names = npc_names.load(args.game_dir)
     cached, errors = _load_cached(args.cache_dir, index)
     # The crosswalk always uses every cached guide so one guide's output does
     # not depend on which guides were selected.
@@ -96,8 +96,8 @@ def run(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             rows.append(guide_row(gid, None, listed, None, errors.get(gid, "not_cached")))
             continue
         guide, meta = cached[gid]
-        doc = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"), npc_table)
-        again = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"), npc_table)
+        doc = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"), names)
+        again = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"), names)
         docs[gid] = doc
         rows.append(guide_row(gid, doc, listed, dump_lines(doc, "steps") == dump_lines(again, "steps")))
     report = global_report(rows, crosswalk, len(index))

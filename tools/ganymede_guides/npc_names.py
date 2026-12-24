@@ -16,9 +16,11 @@ import sys
 import unicodedata
 import urllib.request
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from app.core.doduda_rows import keyed_rows, rows_by_id
+from app.core.doduda_rows import array_rows, keyed_rows, rows_by_id
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCK = Path(__file__).with_name("npc_names_lock.json")
@@ -36,7 +38,7 @@ class NpcNamesError(RuntimeError):
 
 
 def normalize(text: str) -> str:
-    folded = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip(_EDGES).casefold()
+    folded = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text).replace("’", "'")).strip(_EDGES).casefold()
     return _ARTICLE.sub("", folded).strip(_EDGES)
 
 
@@ -45,7 +47,8 @@ def _pins() -> dict[str, dict[str, object]]:
     quest = json.loads(QUEST_LOCK.read_text(encoding="utf-8"))
     if (lock["source_repo"], lock["tag"]) != (quest["source_repo"], quest["tag"]):
         raise NpcNamesError("npc_names_lock.json and the quest lock pin different releases")
-    return {LANGUAGE: lock["assets"][LANGUAGE], "npcs.json": quest["assets"]["npcs.json"]}
+    return {LANGUAGE: lock["assets"][LANGUAGE],
+            **{name: quest["assets"][name] for name in ("npcs.json", "subareas.json", "areas.json", "quests.json")}}
 
 
 def _verified(path: Path, pin: dict[str, object]) -> bytes:
@@ -67,11 +70,42 @@ def build_table(npc_rows: dict[int, dict[str, object]], names: dict[str, str]) -
     return {key: tuple(sorted(ids)) for key, ids in sorted(table.items())}
 
 
-def load(game_dir: Path = GAME_DIR) -> NameTable:
+@dataclass(frozen=True)
+class GameNames:
+    """English game names -> IDs, only used to recognise what a line names."""
+
+    npcs: NameTable = field(default_factory=dict)
+    places: NameTable = field(default_factory=dict)  # subareas
+    areas: NameTable = field(default_factory=dict)
+    quests: NameTable = field(default_factory=dict)
+    replies: dict[int, tuple[tuple[str, int], ...]] = field(default_factory=dict)  # NPC -> (text, text ID)
+
+
+def build_replies(npc_rows: dict[int, dict[str, Any]], names: dict[str, str]
+                  ) -> dict[int, tuple[tuple[str, int], ...]]:
+    """Dialogue answers each NPC offers. One word answers ("Yes.") are too common to prove a match."""
+    table = {}
+    for npc_id, row in npc_rows.items():
+        found = set()
+        for reply in array_rows(row.get("dialogReplies")):
+            values = array_rows(reply.get("values")) if isinstance(reply, dict) else ()
+            text = normalize(names.get(str(values[1]), "")) if len(values) > 1 else ""
+            if len(text) >= 5:
+                found.add((text, int(values[1])))
+        if found:
+            table[int(npc_id)] = tuple(sorted(found, key=lambda row: (-len(row[0]), row)))
+    return table
+
+
+def load(game_dir: Path = GAME_DIR) -> GameNames:
     pins = _pins()
-    entries = json.loads(_verified(game_dir / LANGUAGE, pins[LANGUAGE]))["entries"]
-    payload = json.loads(_verified(game_dir / "npcs.json", pins["npcs.json"]))
-    return build_table(rows_by_id(payload) or keyed_rows(payload), entries)
+    names = json.loads(_verified(game_dir / LANGUAGE, pins[LANGUAGE]))["entries"]
+    rows = {}
+    for name in ("npcs", "subareas", "areas", "quests"):
+        payload = json.loads(_verified(game_dir / f"{name}.json", pins[f"{name}.json"]))
+        rows[name] = rows_by_id(payload) or keyed_rows(payload)
+    return GameNames(build_table(rows["npcs"], names), build_table(rows["subareas"], names),
+                     build_table(rows["areas"], names), build_table(rows["quests"], names), build_replies(rows["npcs"], names))
 
 
 def npc_ids(highlights: list[str], table: NameTable) -> list[int]:
