@@ -16,7 +16,7 @@ ORDER_KEYS = ("coeur vaillant", "oeil attentif", "esprit salvateur")
 class GuideUltimeBontaOrderChainTests(unittest.TestCase):
     @staticmethod
     def _payload(rank: int) -> dict:
-        path = MANUAL / f"bonta_order_rank{rank}_v1.json"
+        path = MANUAL / f"bonta_order_rank{rank}.json"
         return json.loads(path.read_text(encoding="utf-8"))
 
     @staticmethod

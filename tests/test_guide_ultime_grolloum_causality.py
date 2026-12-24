@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parents[1] / "data" / "routes" / "guide_ultime_m
 
 class GuideUltimeGrolloumCausalityTests(unittest.TestCase):
     def test_first_grolloum_is_shared_bonta90_and_au_fion_du_trou(self) -> None:
-        payload = load_manual_chapter(BASE / "level_181_190_v15.json")
+        payload = load_manual_chapter(BASE / "level_181_190.json")
         stages = {
             str(stage.get("id") or ""): stage
             for stage in payload.get("stages", [])
@@ -32,7 +32,7 @@ class GuideUltimeGrolloumCausalityTests(unittest.TestCase):
         self.assertIn("Au fion du trou terminé", before)
 
     def test_second_grolloum_is_causal_for_machine_after_chaud_et_froid(self) -> None:
-        payload = load_manual_chapter(BASE / "level_191_200_v22.json")
+        payload = load_manual_chapter(BASE / "level_191_200.json")
         stages = {
             str(stage.get("id") or ""): stage
             for stage in payload.get("stages", [])

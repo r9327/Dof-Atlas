@@ -110,7 +110,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
         self.assertLess(take, travel)
 
     def test_pandala_chapter_preparation_is_visible_on_first_relevant_card(self):
-        chapter = load_manual_chapter(MANUAL / "pandala_access_v1.json")
+        chapter = load_manual_chapter(MANUAL / "pandala_access.json")
         stages = [row for row in chapter["stages"] if isinstance(row, dict)]
         schedule = GuideUltimeManualRuntimeService._chapter_preparation_schedule(chapter, stages)
         pad00 = next(i for i, row in enumerate(stages) if row.get("id") == "PAD-00")
@@ -121,7 +121,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
         self.assertIn("Graisse Gélatineuse", names)
 
     def test_freres_ennemis_global_shopping_is_announced_once_before_rat_blanc(self):
-        chapter = load_manual_chapter(MANUAL / "level_100_120_v9.json")
+        chapter = load_manual_chapter(MANUAL / "level_100_120.json")
         stages = [row for row in chapter["stages"] if isinstance(row, dict)]
         schedule = GuideUltimeManualRuntimeService._chapter_preparation_schedule(chapter, stages)
         rat_blanc = next(i for i, row in enumerate(stages) if row.get("id") == "L100-09")
@@ -137,7 +137,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
 
     def test_ebene_profession_gates_are_visible_on_current_creuset_card(self):
         service = self._bare_service()
-        chapter = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        chapter = load_manual_chapter(MANUAL / "level_191_200.json")
         stage = next(row for row in chapter["stages"] if row.get("id") == "L200-15E2")
         rendered = "\n".join(
             self._texts(service._stage_lines(stage, service._stage_quest_names(stage)))
@@ -148,7 +148,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
 
     def test_canonical_royalmouth_activation_and_prerequisites_are_rendered(self):
         service = self._bare_service()
-        chapter = load_manual_chapter(MANUAL / "level_120_150_v21.json")
+        chapter = load_manual_chapter(MANUAL / "level_120_150.json")
         stage = next(row for row in chapter["stages"] if row.get("id") == "L120-20")
         lines = service._stage_lines(stage, service._stage_quest_names(stage))
         text = "\n".join(self._texts(lines))
@@ -158,7 +158,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
         self.assertIn("quatre quêtes", text)
 
     def test_frigostien_uses_exact_faire_le_tas_de_pins_title(self):
-        chapter = load_manual_chapter(MANUAL / "level_120_150_v21.json")
+        chapter = load_manual_chapter(MANUAL / "level_120_150.json")
         stage = next(row for row in chapter["stages"] if row.get("id") == "L120-20F")
         quests = [str(value) for value in stage.get("quests", [])]
         hard_exit = "\n".join(str(value) for value in stage.get("hard_exit", []))
@@ -176,7 +176,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
         self.assertIn("Chef Rhonté", route)
 
     def test_current_late_game_prerequisites_are_routed_causally(self):
-        chapter = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        chapter = load_manual_chapter(MANUAL / "level_191_200.json")
         stages = [row for row in chapter["stages"] if isinstance(row, dict)]
         by_id = {str(row.get("id") or ""): row for row in stages}
         positions = {str(row.get("id") or ""): index for index, row in enumerate(stages)}
@@ -213,7 +213,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
         self.assertIn("Reconnaissance de dette", by_id["L200-NEB1"].get("quests", []))
         self.assertIn("Y'a pas écrit la poste", by_id["L200-FRI3-ANNEX"].get("quests", []))
 
-        post200 = load_manual_chapter(MANUAL / "level_200_plus_v11.json")
+        post200 = load_manual_chapter(MANUAL / "level_200_plus.json")
         post_stages = [row for row in post200["stages"] if isinstance(row, dict)]
         post_by_id = {str(row.get("id") or ""): row for row in post_stages}
         post_positions = {str(row.get("id") or ""): index for index, row in enumerate(post_stages)}
@@ -240,7 +240,7 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
 
     def test_canonical_emerald_hard_gates_are_rendered(self):
         service = self._bare_service()
-        chapter = load_manual_chapter(MANUAL / "level_100_120_v9.json")
+        chapter = load_manual_chapter(MANUAL / "level_100_120.json")
         stage = next(row for row in chapter["stages"] if row.get("id") == "L100-01")
         lines = service._stage_lines(stage, service._stage_quest_names(stage))
         text = "\n".join(self._texts(lines))
@@ -250,18 +250,18 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
         self.assertIn("Elle a peut-être trop mangé", text)
 
     def test_ocre_ambre_waits_for_meriana_and_keeps_reruns_causal(self):
-        amakna = load_manual_chapter(MANUAL / "amakna_40_60_v5.json")
+        amakna = load_manual_chapter(MANUAL / "amakna_40_60.json")
         amk = next(row for row in amakna["stages"] if row.get("id") == "AMK-02O")
         self.assertNotIn("Le Dofus et l'alchimiste", amk.get("quests", []))
         self.assertNotIn("La raison du plus fort", amk.get("quests", []))
 
-        level51 = load_manual_chapter(MANUAL / "level_51_70_v4.json")
+        level51 = load_manual_chapter(MANUAL / "level_51_70.json")
         hesque = next(row for row in level51["stages"] if row.get("id") == "L51-02")
         self.assertNotIn("Après lui, le déluge", hesque.get("quests", []))
         self.assertIn("Donjon magistral", hesque.get("quests", []))
         self.assertIn("L'éternelle moisson", hesque.get("quests", []))
 
-        level70 = load_manual_chapter(MANUAL / "level_70_100_v10.json")
+        level70 = load_manual_chapter(MANUAL / "level_70_100.json")
         stage = next(row for row in level70["stages"] if row.get("id") == "L70-00E")
         for quest in (
             "Protéger et sévir",
@@ -283,14 +283,14 @@ class GuideUltimeManualPrerequisiteTests(unittest.TestCase):
     def test_manifest_points_to_causal_ocre_ambre_versions(self):
         manifest = json.loads((MANUAL / "manifest_v1.json").read_text(encoding="utf-8"))
         chapters = {row["id"]: row for row in manifest["canonical"]["chapters"]}
-        self.assertEqual(chapters["amakna_40_60"]["file"], "amakna_40_60_v5.json")
-        self.assertEqual(chapters["level_51_70"]["file"], "level_51_70_v4.json")
-        self.assertEqual(chapters["level_70_100"]["file"], "level_70_100_v10.json")
-        self.assertEqual(chapters["level_120_150"]["file"], "level_120_150_v21.json")
-        self.assertEqual(chapters["level_150_170"]["file"], "level_150_170_v21.json")
-        self.assertEqual(chapters["level_181_190"]["file"], "level_181_190_v15.json")
-        self.assertEqual(chapters["level_191_200"]["file"], "level_191_200_v22.json")
-        self.assertEqual(chapters["level_200_plus"]["file"], "level_200_plus_v11.json")
+        self.assertEqual(chapters["amakna_40_60"]["file"], "amakna_40_60.json")
+        self.assertEqual(chapters["level_51_70"]["file"], "level_51_70.json")
+        self.assertEqual(chapters["level_70_100"]["file"], "level_70_100.json")
+        self.assertEqual(chapters["level_120_150"]["file"], "level_120_150.json")
+        self.assertEqual(chapters["level_150_170"]["file"], "level_150_170.json")
+        self.assertEqual(chapters["level_181_190"]["file"], "level_181_190.json")
+        self.assertEqual(chapters["level_191_200"]["file"], "level_191_200.json")
+        self.assertEqual(chapters["level_200_plus"]["file"], "level_200_plus.json")
         self.assertEqual(sum(int(row["stage_count"]) for row in chapters.values()), 267)
 
 

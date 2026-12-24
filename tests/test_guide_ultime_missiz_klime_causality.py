@@ -12,7 +12,7 @@ BASE = Path(__file__).resolve().parents[1] / "data" / "routes" / "guide_ultime_m
 class GuideUltimeMissizKlimeCausalityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        payload = load_manual_chapter(BASE / "level_191_200_v22.json")
+        payload = load_manual_chapter(BASE / "level_191_200.json")
         cls.stages = {
             str(stage.get("id") or ""): stage
             for stage in payload.get("stages", [])

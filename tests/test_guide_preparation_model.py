@@ -394,7 +394,7 @@ class GuidePreparationModelTests(unittest.TestCase):
         )
         root = Path(__file__).resolve().parents[1]
         chapter = json.loads((
-            root / "data/routes/guide_ultime_manual/incarnam_v1.json"
+            root / "data/routes/guide_ultime_manual/incarnam.json"
         ).read_text(encoding="utf-8"))
         stages = chapter["stages"]
         schedule = GuideUltimeManualRuntimeService._chapter_preparation_schedule(
@@ -452,7 +452,7 @@ class GuidePreparationModelTests(unittest.TestCase):
         )
         root = Path(__file__).resolve().parents[1]
         chapter = json.loads((
-            root / "data/routes/guide_ultime_manual/incarnam_v1.json"
+            root / "data/routes/guide_ultime_manual/incarnam.json"
         ).read_text(encoding="utf-8"))
         authored = chapter["resource_plan"]["collect_before_leaving_incarnam"]
         self.assertGreater(len(authored), 10)

@@ -32,21 +32,21 @@ class GuideUltimeManualStructuredDomainTests(unittest.TestCase):
             row["id"]: row
             for row in manifest["canonical"]["chapters"]
         }
-        self.assertEqual(chapters["astrub"]["file"], "astrub_v5.json")
-        self.assertEqual(chapters["amakna_40_60"]["file"], "amakna_40_60_v5.json")
-        self.assertEqual(chapters["level_51_70"]["file"], "level_51_70_v4.json")
-        self.assertEqual(chapters["level_70_100"]["file"], "level_70_100_v10.json")
-        self.assertEqual(chapters["level_120_150"]["file"], "level_120_150_v21.json")
-        self.assertEqual(chapters["level_150_170"]["file"], "level_150_170_v21.json")
-        self.assertEqual(chapters["level_171_180"]["file"], "level_171_180_v13.json")
-        self.assertEqual(chapters["level_181_190"]["file"], "level_181_190_v15.json")
-        self.assertEqual(chapters["level_191_200"]["file"], "level_191_200_v22.json")
+        self.assertEqual(chapters["astrub"]["file"], "astrub.json")
+        self.assertEqual(chapters["amakna_40_60"]["file"], "amakna_40_60.json")
+        self.assertEqual(chapters["level_51_70"]["file"], "level_51_70.json")
+        self.assertEqual(chapters["level_70_100"]["file"], "level_70_100.json")
+        self.assertEqual(chapters["level_120_150"]["file"], "level_120_150.json")
+        self.assertEqual(chapters["level_150_170"]["file"], "level_150_170.json")
+        self.assertEqual(chapters["level_171_180"]["file"], "level_171_180.json")
+        self.assertEqual(chapters["level_181_190"]["file"], "level_181_190.json")
+        self.assertEqual(chapters["level_191_200"]["file"], "level_191_200.json")
         self.assertEqual(chapters["level_191_200"]["stage_count"], 62)
-        self.assertEqual(chapters["level_200_plus"]["file"], "level_200_plus_v11.json")
+        self.assertEqual(chapters["level_200_plus"]["file"], "level_200_plus.json")
         self.assertEqual(sum(int(row["stage_count"]) for row in chapters.values()), 267)
 
     def test_causal_prerequisite_repairs_are_in_resolved_level120_route(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_120_150_v21.json")
+        payload = load_manual_chapter(MANUAL / "level_120_150.json")
         stage00 = self._stage(payload, "L120-00")
         stage04 = self._stage(payload, "L120-04")
         stage08 = self._stage(payload, "L120-08")
@@ -66,7 +66,7 @@ class GuideUltimeManualStructuredDomainTests(unittest.TestCase):
         self.assertIn("Lâcher les gaz", stage21["quests"])
 
     def test_xelorium_prerequisites_precede_prisoners_and_rifts(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_150_170_v21.json")
+        payload = load_manual_chapter(MANUAL / "level_150_170.json")
         stage15 = self._stage(payload, "L150-15")
         for name in ("Anomalies temporelles", "C'est ton destin", "Retour vers le présent", "Prisonniers du temps"):
             self.assertIn(name, stage15["quests"])
@@ -77,8 +77,8 @@ class GuideUltimeManualStructuredDomainTests(unittest.TestCase):
         self.assertIn("Anomalies temporelles", json.dumps(stage17, ensure_ascii=False))
 
     def test_random_baka_hunts_never_leak_as_common_quests(self) -> None:
-        level150 = load_manual_chapter(MANUAL / "level_150_170_v21.json")
-        level181 = load_manual_chapter(MANUAL / "level_181_190_v15.json")
+        level150 = load_manual_chapter(MANUAL / "level_150_170.json")
+        level181 = load_manual_chapter(MANUAL / "level_181_190.json")
         random_hunts = {"Complètement givré", "L'appel de la forêt", "Crocs en jambes", "Ourse molle"}
 
         for stage_id in ("L150-07", "L150-08"):
@@ -174,7 +174,7 @@ class GuideUltimeManualStructuredDomainTests(unittest.TestCase):
             "id": "TEST-RUNTIME",
             "title": "Politiques runtime",
             "route": [{"pos": "[1,2]", "do": "Faire l'action principale."}],
-            "branch_file": "astrub_class_branches_v1.json",
+            "branch_file": "astrub_class_branches.json",
             "capture_note": "Ne pas refaire ce boss uniquement pour une future capture.",
             "capture_transition": ["À partir d'ici, auditer chaque boss avant entrée."],
             "carry_forward": ["Conserver le fil Wabbit pour le prochain chapitre."],
@@ -210,13 +210,13 @@ class GuideUltimeManualStructuredDomainTests(unittest.TestCase):
             self.assertIn(token, rendered)
 
         metadata = card["manual_runtime_metadata"]
-        self.assertEqual(metadata["branch_file"], "astrub_class_branches_v1.json")
+        self.assertEqual(metadata["branch_file"], "astrub_class_branches.json")
         self.assertEqual(metadata["capture_note"], stage["capture_note"])
         self.assertEqual(metadata["branch_policy"], stage["branch_policy"])
         self.assertEqual(stage["conditional"]["warning"], authored_warning)
         self.assertEqual(card["manual_stage_data"]["conditional"]["warning"], authored_warning)
         self.assertNotIn("prérequis runtime", rendered)
-        self.assertNotIn("astrub_class_branches_v1.json", rendered)
+        self.assertNotIn("astrub_class_branches.json", rendered)
 
     def test_link_next_cards_uses_stable_manual_stage_identity(self) -> None:
         cards = [

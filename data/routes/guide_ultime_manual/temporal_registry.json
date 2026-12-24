@@ -1,0 +1,765 @@
+{
+  "resolved": true,
+  "schema_version": 15,
+  "registry_id": "guide_ultime_temporal_registry_v15",
+  "status": "MANUAL_TEMPORAL_WORKING_SET",
+  "policy": {
+    "start_as_soon_as_profitable": true,
+    "never_start_before_real_prerequisites": true,
+    "never_block_main_route_while_waiting": true,
+    "reinject_before_losing_next_cycle": true,
+    "calendar_content_never_hidden_in_permanent_route": true,
+    "event_content_never_required_when_event_closed": true,
+    "repeat_same_quest_only_when_it_has_explicit_value": true,
+    "require_source_before_activation": true
+  },
+  "entries": [
+    {
+      "id": "astrub_kerubim_daily",
+      "type": "daily_repeatable",
+      "area": "Astrub / Amakna",
+      "quest": "Bien velu, c'est Kerubim",
+      "minimum_level": 10,
+      "prerequisite": "Scène de ménage",
+      "location": "[3,-17]",
+      "reward": [
+        {
+          "name": "Poils de Kerubim",
+          "quantity": 10
+        }
+      ],
+      "priority": "do_once_for_success_and_weekly_material",
+      "runtime_rule": "Lancer dès Scène de ménage terminée. Absorber les trois combats dans les passages naturels [6,-16], [-3,-24] et [3,1] plutôt que créer un détour dédié. Rendre ensuite à Kerubim. Une seule validation est requise pour Faire le keke; répéter uniquement pour une raison économique ou un besoin explicite de Poils.",
+      "source": "https://www.dofuspourlesnoobs.com/bien-velu-cest-kerubim.html"
+    },
+    {
+      "id": "astrub_kerubim_weekly",
+      "type": "weekly_repeatable",
+      "area": "Astrub",
+      "quest": "Il faut que cha brille",
+      "minimum_level": 10,
+      "prerequisite": "Scène de ménage",
+      "location": "[3,-17]",
+      "required_items": [
+        {
+          "name": "Graisse Gélatineuse",
+          "quantity": 5
+        },
+        {
+          "name": "Défense du Sanglier",
+          "quantity": 2
+        },
+        {
+          "name": "Groin de Sanglier des Plaines",
+          "quantity": 2
+        },
+        {
+          "name": "Poils de Kerubim",
+          "quantity": 1
+        }
+      ],
+      "craft_location": "Atelier alchimiste [3,-21]",
+      "priority": "do_once_immediately_after_first_daily_completion",
+      "runtime_rule": "Faire une première fois dès que Bien velu a fourni le Poil et que les ressources sont disponibles, idéalement au retour naturel vers Astrub. La répétition hebdomadaire du même ID n'ajoute pas de quête unique: ne pas la répéter sans bénéfice explicite.",
+      "source": "https://www.dofuspourlesnoobs.com/il-faut-que-cha-brille.html",
+      "source_last_update": "2024-12-24"
+    },
+    {
+      "id": "pandawushu_grade_chain",
+      "type": "fixed_delay_chain",
+      "area": "Pandala",
+      "priority": "critical_after_level_100_unlock",
+      "unlock": {
+        "recommended_level": 100,
+        "required_quest": "À la croisée des mondes",
+        "intro_quest": "Les voies du Pandawushu",
+        "first_grade": "Rokwa : Voie du poing",
+        "location_intro": "[20,-28]",
+        "location_grades": "[20,-31]"
+      },
+      "delay_policy": {
+        "first_24h_timer_starts_after": "Rokwa : Voie du poing",
+        "delay_hours_between_following_grades": 24,
+        "do_not_detour_before_unlock": true,
+        "independent_from_intro_attestation_wait": true
+      },
+      "known_sequence": [
+        "Les voies du Pandawushu",
+        "Rokwa : Voie du poing",
+        "Gokwa : Voie du bâton",
+        "Yonkwa : Voie du sabre",
+        "Sankwa : Voie du bouclier",
+        "Nikwa : Voie des cinq griffes",
+        "Ikwa : Voie du guerrier ivre",
+        "Shodanwa : Perfection martiale",
+        "Nidanwa : Harmonie intérieure",
+        "Sandanwa : Pluralité martiale",
+        "Yondanwa : Maîtrise absolue",
+        "Godanwa : Transcendance"
+      ],
+      "runtime_rule": "Au niveau/critères réels de À la croisée des mondes, terminer Les voies du Pandawushu en gérant séparément son délai d'attestation, puis faire Rokwa au premier moment possible. L'heure exacte de fin de Rokwa démarre ensuite le timer de 24 h vers Gokwa. Ne jamais confondre ces deux temporisations. Après Rokwa, relancer chaque grade dès que son délai est écoulé si attendre ferait perdre un cycle complet.",
+      "tracking_item": "Passage de grade",
+      "sources": [
+        "https://www.dofuspourlesnoobs.com/a-la-croisee-des-mondes.html",
+        "https://www.dofuspourlesnoobs.com/les-voies-du-pandawushu.html",
+        "https://www.dofuspourlesnoobs.com/rokwa-voie-du-poing.html",
+        "https://www.dofuspourlesnoobs.com/gokwa-voie-du-baton.html",
+        "https://www.dofuspourlesnoobs.com/suivre-la-voie.html"
+      ],
+      "intro_wait_policy": {
+        "quest": "Les voies du Pandawushu",
+        "bad_quiz_answer_delay_hours": 24,
+        "attestation_choices": [
+          {
+            "cost_kamas": 50000,
+            "delay_hours": 0,
+            "guide_priority": 1
+          },
+          {
+            "cost_kamas": 10000,
+            "delay_hours": 2,
+            "guide_priority": 2
+          },
+          {
+            "cost_kamas": 1000,
+            "delay_hours": 24,
+            "guide_priority": 3
+          },
+          {
+            "cost_kamas": 0,
+            "delay_hours": 48,
+            "guide_priority": 4
+          }
+        ],
+        "default_optimized_choice": 50000,
+        "runtime_rule": "Réussir le questionnaire du premier coup; une erreur ajoute 24 h. Pour l'attestation, payer 50 000 kamas par défaut afin de supprimer l'attente, sauf si la réserve de kamas nécessaire aux achats obligatoires du chapitre serait mise en danger. Dans ce cas choisir le palier inférieur et continuer la route pendant l'attente."
+      },
+      "route_policy": "À partir de À la croisée des mondes, fais Les voies du Pandawushu puis Rokwa au premier passage rentable. Réussis le questionnaire du premier coup : une erreur impose 24 h avant une nouvelle tentative. Pour l'attestation, 50 000 kamas suppriment l'attente, 10 000 donnent 2 h, 1 000 donnent 24 h et l'option gratuite 48 h. Après Rokwa, note l'heure de fin : Gokwa devient disponible 24 h plus tard, puis chaque grade suivant demande à nouveau 24 h. Continue le guide pendant chaque attente."
+    },
+    {
+      "id": "pandala_presence_esprits_initiative",
+      "type": "weekly_calendar_window",
+      "area": "Pandala",
+      "quest": "Présence d'esprits",
+      "objective": "Esprit d'initiative",
+      "recommended_level": "100-140",
+      "weekday": "Saturday",
+      "window_hours": 24,
+      "location": "Village de Pandala",
+      "priority": "high_when_prerequisites_complete",
+      "prerequisite_policy": "Ne pas activer ce rappel au simple déblocage de Pandala. Présence d'esprits possède plusieurs prérequis Pandala; le rappel samedi ne devient actif que lorsque l'objectif Esprit d'initiative est réellement accessible.",
+      "runtime_rule": "Une fois l'objectif Esprit d'initiative réellement débloqué, intégrer l'Esprit d'initiative le samedi avant la fin de la fenêtre, mais seulement si le Dikoyokai possède encore une capacité de transcription pour la fenêtre active. Si les 4 transcriptions du jour sont déjà consommées, arbitrer le dernier slot AVANT de le consommer afin de ne pas rater le samedi.",
+      "source": "https://www.dofuspourlesnoobs.com/presence-d-esprits.html",
+      "independent_daily_capacity_timer": "pandala_presence_esprits_transcription_cap",
+      "route_policy": "Après avoir terminé Rokwa, fais l'Esprit d'initiative un samedi au dojo [20,-31] si une transcription est encore disponible. Si tu ne veux pas attendre le samedi et que 42 Almatons sont acceptables, achète une Semaine des sept samedis auprès de Xanamla [-4,-24] pour forcer son apparition. Si le Dikoyokai est déjà fatigué, garde cette priorité pour la prochaine fenêtre utile au lieu de gaspiller le créneau."
+    },
+    {
+      "id": "pandala_shake_one_hour",
+      "type": "fixed_delay_single_quest",
+      "area": "Pandala",
+      "quest": "Les habitudes ont l'eau-de-vie dure",
+      "recommended_level": 130,
+      "delay_hours": 1,
+      "priority": "normal",
+      "runtime_rule": "Lors du chapitre Akwadala, déclencher le délai d'une heure avant de faire les autres objectifs de zone; réinjecter la suite après une heure sans attendre sur place.",
+      "source": "https://www.dofuspourlesnoobs.com/les-habitudes-ont-l-eau-de-vie-dure.html"
+    },
+    {
+      "id": "amakna_allister_daily_meat",
+      "type": "daily_repeatable",
+      "area": "Château d'Amakna",
+      "quest": "De la viande pour la tablée d'Allister",
+      "minimum_level": 50,
+      "location": "[5,-4]",
+      "required_items": [
+        {
+          "name": "Viande Avariée",
+          "quantity": 10
+        }
+      ],
+      "reward": [
+        {
+          "name": "Parchemin de Chasseur",
+          "quantity": 2
+        }
+      ],
+      "priority": "do_once_at_first_eligible_castle_passage",
+      "runtime_rule": "Au premier passage au Château après le niveau 50, faire la quête une fois si 10 Viandes Avariées sont disponibles à coût raisonnable. L'achat HDV est préféré à un détour de farm si Chasseur 70 n'est pas déjà acquis. Ne pas répéter chaque jour automatiquement: une répétition du même ID n'augmente pas la couverture de quêtes uniques et ne vaut le détour que si un objectif métier/économique explicite le justifie.",
+      "source": "https://www.dofuspourlesnoobs.com/de-la-viande-pour-la-tablee-d-allister.html",
+      "source_checked": "2026-08-23",
+      "source_last_update": "2026-06-25"
+    },
+    {
+      "id": "sufokia_costaud_daily",
+      "type": "daily_repeatable",
+      "area": "Sufokia / Territoire des bandits",
+      "quest": "C'est du costaud",
+      "recommended_level": 45,
+      "location": "[17,28]",
+      "targets": [
+        {
+          "name": "Bandit du clan des Roublards",
+          "quantity": 5
+        },
+        {
+          "name": "Mineur Sombre",
+          "quantity": 2
+        },
+        {
+          "name": "Forgeron Sombre",
+          "quantity": 2
+        },
+        {
+          "name": "Boulanger Sombre",
+          "quantity": 2
+        }
+      ],
+      "priority": "do_once_for_sufokons_ensemble",
+      "runtime_rule": "Lancer avant le premier passage Territoire des bandits/Donjon des Forgerons qui peut fournir les familles demandées. Faire une validation pour Sufokons ensemble; ne répéter quotidiennement que si un objectif XP/kamas explicite le justifie.",
+      "source": "https://www.dofuspourlesnoobs.com/cest-du-costaud.html"
+    },
+    {
+      "id": "wabbit_pwinces_daily",
+      "type": "daily_repeatable",
+      "area": "Îlot des Tombeaux — Wabbit",
+      "quest": "Les pwinces déchus",
+      "recommended_level": 60,
+      "prerequisite": "Des pwinces pas très charmants",
+      "location": "[22,-10]",
+      "group_requirement": "2 personnages supplémentaires pour ouvrir la grille; combat réalisable en groupe",
+      "priority": "do_once_for_wabbit_en_feu",
+      "runtime_rule": "Dès Des pwinces pas très charmants terminé et lors du premier passage naturel sur l'Îlot des Tombeaux, réunir 3 personnages pour ouvrir la grille et valider la quête une fois pour Wabbit en feu. Ne pas répéter quotidiennement sans bénéfice explicite.",
+      "source": "https://www.dofuspourlesnoobs.com/les-pwinces-deacutechus.html"
+    },
+    {
+      "id": "frigost_vaccine_duration",
+      "type": "temporary_buff_duration",
+      "area": "Frigost",
+      "quest": "Les monologues du vaccin",
+      "duration_days": 7,
+      "effect": "Vaccin contre le rube",
+      "priority": "high",
+      "runtime_rule": "Enregistrer l'heure exacte d'obtention du vaccin temporaire. Continuer la route pendant les sept jours; ne jamais attendre sur Frigost. Avant l'expiration, terminer Épis d'Emi et les quêtes qui bloquent les dialogues de Le mal a dit. À expiration, Le mal a dit devient prioritaire au prochain passage Frigost, surtout si le second Royalmouth peut alors fusionner plusieurs fils.",
+      "source": "https://www.dofuspourlesnoobs.com/le-mal-a-dit.html",
+      "starts_when": "Les monologues du vaccin terminée / Vaccin contre le rube temporaire obtenu",
+      "expires_into_quest": "Le mal a dit",
+      "followup_prerequisite": "Épis d'Emi",
+      "followup_blockers": [
+        "Bienvenue à Frigost",
+        "Pauvre Kiki",
+        "Gène et Tique",
+        "En semant se ment OU Cent vingt trois fleurs, point comme les autres"
+      ]
+    },
+    {
+      "id": "nowel_atelier_seven_days",
+      "type": "daily_repetition_chain",
+      "area": "Île de Nowel",
+      "quest": "L'Étoile de l'Atelier",
+      "repeat_quest": "Distribution de marrons",
+      "required_completions": 7,
+      "cadence": "daily",
+      "event_only": true,
+      "priority": "seasonal_critical_when_event_open",
+      "runtime_rule": "Pendant Nowel, lancer cette chaîne le premier jour possible et effectuer Distribution de marrons chaque jour jusqu'à 7 bons points. Hors événement elle reste totalement séparée et ne bloque jamais la route permanente.",
+      "source": "https://www.dofuspourlesnoobs.com/lrsquoeacutetoile-de-lrsquoatelier.html"
+    },
+    {
+      "id": "nowel_preparatifs_three_days",
+      "type": "daily_repetition_chain",
+      "area": "Île de Nowel",
+      "quest": "L'Étoile des Donjons",
+      "repeat_quest": "Préparatifs de Nowel",
+      "required_completions": 3,
+      "minimum_real_days": 3,
+      "daily_reset_local_hour": 7,
+      "event_only": true,
+      "priority": "seasonal_critical_when_event_open",
+      "runtime_rule": "Pendant Nowel, commencer Préparatifs de Nowel au premier jour possible dans la tranche de niveau courante et le faire trois jours au minimum pour L'Étoile des Donjons. Ne pas remplacer par Joyeux Nowel lorsqu'on vise l'étoile, car Joyeux Nowel ne compte pas pour ce compteur.",
+      "source": "https://www.dofuspourlesnoobs.com/lrsquoeacutetoile-des-donjons.html"
+    },
+    {
+      "id": "nowel_joyeux_unique_versions",
+      "type": "daily_multi_version_quest",
+      "area": "Village d'Amakna / Île de Nowel",
+      "quest": "Joyeux Nowel",
+      "minimum_level": 20,
+      "daily_reset_local_hour": 7,
+      "event_only": true,
+      "known_distinct_versions": 34,
+      "priority": "seasonal_qq_optimization",
+      "runtime_rule": "Pendant Nowel uniquement, exploiter les versions distinctes de Joyeux Nowel correspondant aux tranches de niveau pour le compteur de quêtes uniques. Un boss représente une version distincte; après 2 h Félix peut proposer une autre mission de la même tranche. Ne jamais injecter ces 34 versions dans la route permanente hors saison.",
+      "source": "https://www.dofuspourlesnoobs.com/joyeux-nowel.html"
+    },
+    {
+      "id": "frigost_vaccine_appointment",
+      "type": "user_selected_time_window",
+      "area": "Frigost — Bourgade",
+      "quest": "Les monologues du vaccin",
+      "trigger": "Après le refus d'Éric Azaraille et le retour auprès du Capitaine Gneux",
+      "location": "Taverne du Paradis Frigostien [-77,-38]",
+      "selection_policy": "Choisir une tranche horaire compatible avec la session en cours ou la prochaine reprise prévue; ne jamais sélectionner une tranche au hasard.",
+      "reschedule_lock_hours": 24,
+      "tracking_item": "papier de rendez-vous dans l'inventaire de quête",
+      "runtime_rule": "Afficher la tranche choisie dans le fil temporel et rappeler l'étape quand la fenêtre est ouverte. Si la session ne permet pas le rendez-vous, poursuivre le guide. Éviter de changer la tranche car un changement peut être verrouillé 24 h.",
+      "source": "https://www.dofuspourlesnoobs.com/les-monologues-du-vaccin.html"
+    },
+    {
+      "id": "frigost_vaccine_expiry_gate",
+      "type": "fixed_delay_unlock",
+      "area": "Frigost",
+      "quest": "Le mal a dit",
+      "starts_when": "Vaccin contre le rube temporaire obtenu",
+      "delay_days": 7,
+      "requires_quest": "Épis d'Emi",
+      "blocking_quests": [
+        "Bienvenue à Frigost",
+        "Pauvre Kiki",
+        "Gène et Tique",
+        "En semant se ment OU Cent vingt trois fleurs, point comme les autres"
+      ],
+      "priority": "high_after_expiry",
+      "runtime_rule": "Ne jamais avancer Le mal a dit avant l'expiration réelle du vaccin temporaire. Pendant les sept jours, utiliser le temps pour Pourpre, Tour du Monde, Bonta, Pandala, Tynril et les prérequis Frigost. Dès expiration, si tous les blockers sont fermés, reprendre Le mal a dit et synchroniser son Royalmouth avec les autres fils post-Antiroyaliste.",
+      "source": "https://www.dofuspourlesnoobs.com/le-mal-a-dit.html"
+    },
+    {
+      "id": "frigost_no_vaccine_weekly",
+      "type": "weekly_repeatable",
+      "area": "Frigost — Bourgade",
+      "quest": "Pas de vaccin pour les vilains",
+      "minimum_level": 120,
+      "prerequisite": "Le mal a dit",
+      "location": "[-80,-45]",
+      "priority": "do_once_immediately_after_unlock_for_unique_coverage",
+      "runtime_rule": "Lancer et terminer une fois dès Le mal a dit terminé: un échantillon de Boufmouth puis retour Albert. Ne pas répéter chaque semaine sans bénéfice explicite, car répéter le même ID n'augmente pas la couverture de quêtes uniques.",
+      "source": "https://www.dofuspourlesnoobs.com/pas-de-vaccin-pour-les-vilains.html"
+    },
+    {
+      "id": "frigost_hiques_respawn",
+      "type": "resource_respawn_estimate",
+      "area": "Frigost",
+      "quest": "Le mal a dit",
+      "resource": "Racines Hiques",
+      "location": "[-64,-48]",
+      "estimated_respawn_minutes": 60,
+      "priority": "never_wait_in_place",
+      "runtime_rule": "Si les Racines Hiques ne sont pas disponibles, enregistrer un rattrapage et continuer la route. Revenir après environ une heure ou lors du prochain passage naturel; ne jamais bloquer une étape macro en attendant le repop.",
+      "source": "https://www.dofuspourlesnoobs.com/le-mal-a-dit.html"
+    },
+    {
+      "id": "pandala_presence_esprits_transcription_cap",
+      "type": "daily_capacity_chain",
+      "area": "Pandala",
+      "quest": "Présence d'esprits",
+      "objective": "Répertorier 21 esprits dans le Dikoyokai",
+      "total_targets": 21,
+      "documented_max_transcriptions_per_active_day": 4,
+      "fatigue_delay_hours": 24,
+      "tracking_item": "Dikoyokai reposé / Dikoyokai fatigué",
+      "minimum_active_windows": 6,
+      "priority": "critical_multi_day_coverage",
+      "prerequisite_policy": "Ne lancer/compter ce fil que lorsque Présence d'esprits est réellement disponible. Ses nombreux blockers Pandala sont gouvernés par le QuestProvider/walkthrough local; aucun esprit n'est considéré validé artificiellement.",
+      "runtime_rule": "Dès Présence d'esprits active, profiter de CHAQUE passage Pandala pour faire jusqu'à quatre transcriptions utiles. Après la quatrième, enregistrer l'heure de fatigue et poursuivre la route ailleurs pendant 24 h. Une fois le délai écoulé, double-cliquer le Dikoyokai fatigué pour le rendre reposé et reprendre jusqu'à 21/21. Ne jamais réserver six journées dédiées: absorber les fenêtres dans Pandawushu, Domakuro, Dorigami, Grobe et les retours Pandala.",
+      "optimization_notes": [
+        "L'Esprit malin doit être cherché pendant L'équilibre des forces lorsque l'apparence Moon est déjà active, si Présence d'esprits est elle-même active; cela évite de fabriquer une seconde Offrande à l'esprit du Vent.",
+        "L'Esprit chagrin devient accessible après La jetée des enfants perdus; le récupérer au prochain créneau de transcription disponible.",
+        "L'Esprit d'initiative conserve son propre calendrier du samedi dans pandala_presence_esprits_initiative: capacité quotidienne et fenêtre hebdomadaire sont deux contraintes indépendantes."
+      ],
+      "source": "https://www.dofuspourlesnoobs.com/presence-d-esprits.html",
+      "route_policy": "Dès Présence d'esprits active, profite de chaque passage à Pandala pour référencer jusqu'à 4 esprits utiles. Après la quatrième transcription, le Dikoyokai devient fatigué : continue le guide ailleurs pendant 24 h. Une fois les 24 h écoulées, double-clique le Dikoyokai fatigué pour le remettre au repos puis poursuis jusqu'à 21/21. Ne réserve jamais des journées entières uniquement à cette quête."
+    },
+    {
+      "id": "frigost_hunter_blessure_to_chasse",
+      "type": "fixed_delay_chain",
+      "area": "Frigost",
+      "quest": "Blessure de chasse",
+      "next_quest": "Chasse dangereuse",
+      "delay_hours": 13,
+      "starts_after": "completion",
+      "position_policy": "weekday_variable",
+      "clock_restriction_removed": true,
+      "priority": "high_async",
+      "runtime_rule": "Terminer Blessure de chasse au premier passage rentable, enregistrer l'heure exacte de fin, puis continuer le Guide Ultime ailleurs. Chasse dangereuse ne peut être proposée qu'au moins 13 h plus tard. Sa position de lancement dépend du jour de la semaine et doit être résolue au moment de l'exécution; ne jamais stocker une position unique comme vérité permanente.",
+      "weekday_start_positions": {
+        "monday": [
+          -65,
+          -63
+        ],
+        "tuesday": [
+          -61,
+          -62
+        ],
+        "wednesday": [
+          -64,
+          -58
+        ],
+        "thursday": [
+          -69,
+          -60
+        ],
+        "friday": [
+          -71,
+          -53
+        ],
+        "saturday": [
+          -70,
+          -57
+        ],
+        "sunday": [
+          -74,
+          -54
+        ]
+      },
+      "source": "https://www.dofuspourlesnoobs.com/chasse-dangereuse.html",
+      "route_policy": "Depuis la mise à jour 3.3, Blessure de chasse n'a plus de restriction de jour ou d'heure, mais sa position dépend toujours du jour. Termine-la au premier passage rentable puis note l'heure exacte : Chasse dangereuse devient disponible 13 h plus tard. Pour Chasse dangereuse, va à la position du jour : lundi [-65,-63], mardi [-61,-62], mercredi [-64,-58], jeudi [-69,-60], vendredi [-71,-53], samedi [-70,-57], dimanche [-74,-54]. Pendant les 13 h, continue le guide ailleurs."
+    },
+    {
+      "id": "frigost_hunter_chasse_to_brocouille",
+      "type": "fixed_delay_chain",
+      "area": "Frigost",
+      "quest": "Chasse dangereuse",
+      "next_quest": "Rentrer brocouille",
+      "delay_hours": 13,
+      "starts_after": "completion",
+      "position_policy": "weekday_variable",
+      "clock_restriction_removed": true,
+      "priority": "high_async",
+      "runtime_rule": "Terminer Chasse dangereuse, enregistrer l'heure exacte de fin et repartir immédiatement sur la route principale. Rentrer brocouille est réinjectée au premier passage Frigost au moins 13 h plus tard. Sa position dépend du jour de la semaine; la résoudre dynamiquement au lancement.",
+      "weekday_start_positions": {
+        "monday": [
+          -56,
+          -66
+        ],
+        "tuesday": [
+          -53,
+          -63
+        ],
+        "wednesday": [
+          -57,
+          -69
+        ],
+        "thursday": [
+          -60,
+          -65
+        ],
+        "friday": [
+          -53,
+          -67
+        ],
+        "saturday": [
+          -58,
+          -60
+        ],
+        "sunday": [
+          -54,
+          -60
+        ]
+      },
+      "source": "https://www.dofuspourlesnoobs.com/rentrer-brocouille.html",
+      "route_policy": "Après Chasse dangereuse, note l'heure exacte de fin puis continue le guide : Rentrer brocouille devient disponible 13 h plus tard. Sa position dépend du jour : lundi [-56,-66], mardi [-53,-63], mercredi [-57,-69], jeudi [-60,-65], vendredi [-53,-67], samedi [-58,-60], dimanche [-54,-60]. Il n'existe plus de restriction d'heure depuis la mise à jour 3.3."
+    },
+    {
+      "id": "frigost_bonmonstres_attempt_window",
+      "type": "timed_attempt_with_failure_cooldown",
+      "area": "Frigost — Crevasse Perge",
+      "quest": "Bonmonstres de neige",
+      "prerequisites": [
+        "niveau > 149",
+        "Fais dodo, t'auras du gâteau"
+      ],
+      "attempt_window_minutes": 5,
+      "failure_cooldown_hours": 1,
+      "priority": "execute_when_route_ready",
+      "runtime_rule": "Ne lancer Bonmonstres de neige que lorsque les cinq positions sont déjà chargées dans l'étape et que le personnage est prêt à enchaîner immédiatement. Si la fenêtre de 5 minutes est ratée, enregistrer l'heure d'échec et continuer ailleurs pendant 1 h; ne jamais attendre sur place.",
+      "inspection_route": [
+        [
+          -75,
+          -83
+        ],
+        [
+          -79,
+          -82
+        ],
+        [
+          -77,
+          -77
+        ],
+        [
+          -79,
+          -78
+        ],
+        [
+          -81,
+          -78
+        ]
+      ],
+      "source": "https://www.dofuspourlesnoobs.com/bonmonstres-de-neige.html",
+      "route_policy": "Bonmonstres de neige peut être lancé à n'importe quelle heure. Prépare l'itinéraire avant de parler à Nico [-76,-79], puis inspecte les cinq bonmonstres en moins de 5 minutes : [-75,-83], [-79,-82], [-77,-77], [-79,-78], [-81,-78]. Si les 5 minutes sont dépassées, continue le guide ailleurs et reviens au moins 1 h plus tard; n'attends pas sur place."
+    },
+    {
+      "id": "pandala_selenite_fight_respawn",
+      "type": "approximate_respawn",
+      "area": "Pandala — Terrdala",
+      "content": "Combats Tanuki pour Pierres de Sélénite",
+      "approx_respawn_minutes": 60,
+      "positions": [
+        [
+          25,
+          -22
+        ],
+        [
+          24,
+          -25
+        ],
+        [
+          26,
+          -26
+        ]
+      ],
+      "priority": "never_wait_in_place",
+      "runtime_rule": "Lorsque les quatre Pierres de Sélénite ne sont pas obtenues pendant la première bénédiction Souffle d'airgile, enregistrer les combats déjà consommés et continuer la route. Revenir environ une heure plus tard ou acheter les pierres échangeables; ne jamais bloquer une étape devant un repop.",
+      "source": "https://www.dofuspourlesnoobs.com/jusqu-a-leur-dernier-soupir.html",
+      "route_policy": "Pour les quatre Pierres de Sélénite, utilise d'abord les combats Tanuki disponibles pendant le passage Terrdala. Si les pierres ne sont pas toutes obtenues, achète les manquantes si le prix est acceptable ou poursuis le guide et reviens environ 1 h plus tard. Ne reste jamais sur place à attendre une réapparition."
+    },
+    {
+      "id": "pandala_yokaiku_itinerant_respawn",
+      "type": "approximate_respawn_random_map",
+      "area": "Pandala / Grobe",
+      "content": "Yokaiku itinérant — Haïkus",
+      "approx_respawn_minutes": 120,
+      "random_map_count": 7,
+      "priority": "opportunistic_async",
+      "runtime_rule": "Après une tentative/rencontre de Yokaiku itinérant, ne jamais tourner sur les sept cartes en attendant. Enregistrer l'heure et la zone; reprendre les quêtes principales puis recontrôler après environ deux heures au prochain passage rentable. Pour Grobe, le premier accès peut demander l'Élixir des Trépasseurs selon l'objectif concerné.",
+      "source": "https://www.dofuspourlesnoobs.com/tant-de-mots-et-si-peu-de-temps.html",
+      "route_policy": "Pour les Yokaiku itinérants et leurs Haïkus, contrôle les cartes utiles pendant les passages naturels à Pandala/Grobe. Après une rencontre ou une tentative, reprends le guide et recontrôle environ 2 h plus tard si nécessaire; ne tourne pas en boucle sur les cartes en attendant."
+    },
+    {
+      "id": "bonta73_gambling_den_access",
+      "type": "time_window_with_bypass",
+      "quest": "De drôles de témoins",
+      "documented_window_start_local": "20:00",
+      "hard_wait_forbidden": true,
+      "alternative_route_available": true,
+      "alternative_requirements": [
+        "1 Lait de Dragodinde Dorée (objet de quête)",
+        "1 Sac d'épices amaknéennes (objet de quête)",
+        "1 Filet Mignon"
+      ],
+      "route_policy": "Si tu arrives avant 20:00, n'attends pas. Utilise la route alternative : après les dialogues requis, récupère 1 Lait de Dragodinde Dorée, 1 Sac d'épices amaknéennes en [-5,25] et 1 Filet Mignon; échange-les contre le Jambon d'Ala Raine en [-30,-52], donne-le à Jett Marte en [-31,-58], parle à Rei Rosert en [-36,-60] puis à Mente Heur en [-34,-55], et retourne rendre le nom de Gnerah à Amayiro en [-32,-57]. Après 20:00, la voie normale par les témoins reste utilisable.",
+      "source": "Dofus Pour Les Noobs — De drôles de témoins",
+      "source_note": "La page documente >20h et signale qu'une ouverture vers 19h a déjà fonctionné; ne pas transformer cette observation en règle dure."
+    },
+    {
+      "id": "ocre_ambre_malterego_repop",
+      "type": "approx_respawn",
+      "quest": "Quand les esprits s'échauffent",
+      "approx_respawn_minutes": 15,
+      "hard_wait_forbidden": true,
+      "route_policy": "Si un PNJ de combat Malterego n'est pas disponible, enregistrer le point manquant et continuer une autre boucle. Revenir uniquement lors d'un passage rentable.",
+      "source": "Dofus Pour Les Noobs — Quand les esprits s'échauffent"
+    },
+    {
+      "id": "fungus_agrypnite_grilled_respawn",
+      "type": "approx_respawn",
+      "quest": "Champallucination",
+      "approx_respawn_minutes": 10,
+      "hard_wait_forbidden": true,
+      "route_policy": "Récolter les Agrypnites disponibles pendant la boucle Fungus. Si les deux grillées ne sont pas présentes, avancer les 20 combats de Restes de Fungus ou une autre action locale au lieu d'attendre.",
+      "source": "Dofus Pour Les Noobs — Champallucination"
+    },
+    {
+      "id": "fungus_sword_fishing_spot_respawn",
+      "type": "approx_respawn",
+      "quest": "Le baptême du feu",
+      "approx_respawn_minutes": 1,
+      "hard_wait_forbidden": true,
+      "route_policy": "Alterner les deux spots de pêche et les actions locales; ne pas créer une étape macro dédiée au repop.",
+      "source": "Dofus Pour Les Noobs — Le baptême du feu"
+    },
+    {
+      "id": "osavora_season_cycle",
+      "type": "weekly_rotating_season",
+      "area": "Osavora",
+      "rotation_order": [
+        "Naissance",
+        "Chasse",
+        "Repos"
+      ],
+      "change_weekday": "MO",
+      "change_local_time": "08:00",
+      "timezone_policy": "server_local_time",
+      "hard_wait_forbidden": true,
+      "route_policy": "Vérifie la saison d'Osavora affichée en jeu avant de lancer une quête saisonnière. Les saisons tournent Naissance → Chasse → Repos le lundi à 08:00. Si la saison utile n'est pas active, continue les autres chapitres et reviens lors d'une semaine correspondante; n'attends jamais sur place.",
+      "source": "Dofus Pour Les Noobs — Quêtes d'Osavora",
+      "source_note": "Les saisons alternent une par semaine dans l'ordre Naissance → Chasse → Repos; changement le lundi à 08:00."
+    },
+    {
+      "id": "osavora_a_la_petite_semaine",
+      "type": "seasonal_success_progress",
+      "success": "À la petite semaine",
+      "minimum_level": 180,
+      "baseline_weekly_quest": "Une petite démangeaison",
+      "season_quests": {
+        "Naissance": "Que la chasse commence !",
+        "Chasse": "Suivre son instinct",
+        "Repos": "Un divin nectar"
+      },
+      "hard_wait_forbidden": true,
+      "repeat_policy": "Faire chaque composante nécessaire au succès lorsqu'elle est disponible. Une petite démangeaison n'est pas répétée après validation sauf bénéfice explicite indépendant; les trois quêtes saisonnières restent un fil temporel multi-semaines.",
+      "out_of_success_repeatable": {
+        "quest": "Le gourmet solitaire",
+        "minimum_hunter_level": 170,
+        "auto_repeat": false,
+        "policy": "Hors succès: ne pas répéter automatiquement. Ne l'exécuter que si un objectif/récompense explicite le justifie."
+      },
+      "source": "Dofus Pour Les Noobs — À la petite semaine / quêtes d'Osavora",
+      "route_policy": "Faire chaque composante nécessaire au succès lorsqu'elle est disponible. Une petite démangeaison n'est pas répétée après validation sauf bénéfice explicite indépendant; les trois quêtes saisonnières restent un fil temporel multi-semaines."
+    },
+    {
+      "id": "osavora_gargandyas_weekend",
+      "type": "weekend_access_window",
+      "boss": "Gargandyas",
+      "dungeon": "Temple de Gargandyas",
+      "linked_quest": "Destructeur de mondes",
+      "open_weekday": "FR",
+      "open_local_time": "19:00",
+      "close_weekday": "MO",
+      "close_local_time": "08:00",
+      "capture_allowed": false,
+      "weekly_victory_cap": 5,
+      "attempt_count_policy": "verify_runtime_calendar_due_source_wording_conflict",
+      "hard_wait_forbidden": true,
+      "offering_by_season": {
+        "Naissance": "Peau de Zarbivore",
+        "Chasse": "Peigne de Rhoarim",
+        "Repos": "Touffe de Kabombz"
+      },
+      "route_policy": "Ne pas attendre devant le temple. Quand Destructeur de mondes est actif, préparer l'offrande de la saison et exécuter Gargandyas pendant une fenêtre naturelle du week-end. Hors fenêtre, poursuivre les autres fils et conserver Destructeur en attente.",
+      "source": "Dofus Pour Les Noobs — Temple de Gargandyas / Quêtes d'Osavora",
+      "source_note": "Fenêtre documentée vendredi 19:00 → lundi 08:00; le boss n'est pas capturable. Les pages DPLN emploient des formulations divergentes sur tentatives/victoires après 3.4: le runtime/calendrier jeu reste la vérité."
+    },
+    {
+      "id": "kralamoure_server_opening",
+      "type": "runtime_server_event_window",
+      "quest_threads": [
+        "Le tour est joué",
+        "L'éternelle moisson"
+      ],
+      "zone": "Tourbière nauséabonde",
+      "dungeon": "Antre du Kralamoure Géant",
+      "minimum_people_to_open": 49,
+      "open_duration_minutes": 40,
+      "hard_wait_forbidden": true,
+      "preferred_merge_condition": "Le tour est joué actif ET L'éternelle moisson étape19 active avec pierre spéciale Ocre disponible",
+      "capture_policy": "La capture Ocre du Kralamoure utilise uniquement la pierre spéciale de l'étape19; aucune pierre d'âme standard et aucun sort Capture d'âmes à lancer.",
+      "route_policy": "Ne jamais organiser ou attendre une ouverture uniquement pour fermer Le tour est joué si l'étape19 Ocre n'est pas prête. Conserver la quête active. Quand les deux fils sont prêts, profiter d'une ouverture serveur naturelle ou organiser une seule ouverture; entrer pendant la fenêtre et fermer Tour + Ocre ensemble.",
+      "source": "Dofus Pour Les Noobs — Antre du Kralamoure Géant / L'éternelle moisson / Le tour est joué"
+    },
+    {
+      "id": "frigost_depot_lulu_day_window",
+      "type": "daily_time_window",
+      "quest": "Dépôt de ravitaillement",
+      "npc": "Lulu Cotte",
+      "open_local_time": "08:00",
+      "close_local_time": "20:00",
+      "hard_wait_forbidden": true,
+      "route_policy": "Avancer Dépôt jusqu'à Lulu pendant un passage naturel entre 08:00 et 20:00. Si la fenêtre est fermée, suspendre la quête et continuer un autre fil; ne jamais attendre au Village Enseveli.",
+      "source": "Dofus Pour Les Noobs — Dépôt de ravitaillement"
+    },
+    {
+      "id": "frigost_chaud_slip_night_window",
+      "type": "daily_time_window",
+      "quest": "Chaud du S.L.I.P.",
+      "open_local_time": "20:00",
+      "close_local_time": "08:00",
+      "wraps_midnight": true,
+      "hard_wait_forbidden": true,
+      "availability_condition": "Dépôt de ravitaillement avancé jusqu'au rendez-vous Lulu/Hypogée et Village Enseveli libéré",
+      "route_policy": "Entre 20:00 et 08:00, avec le Village Enseveli libéré et Dépôt de ravitaillement avancé jusqu'à cette étape, lance puis progresse Chaud du S.L.I.P. Prépare les ressources demandées ainsi que les passages Royalmouth et Obsidiantre avant d'entrer dans leurs donjons. Hors de cette fenêtre, continue le guide et reprends la quête à la prochaine nuit utile.",
+      "source": "Dofus Pour Les Noobs — Chaud du S.L.I.P."
+    },
+    {
+      "id": "frigost_gromeo_ginette_start_window",
+      "type": "daily_time_window",
+      "quest": "Groméo et Ginette",
+      "open_local_time": "17:00",
+      "close_local_time": "21:00",
+      "hard_wait_forbidden": true,
+      "availability_condition": "Niveau130+ réel; Groméo et Ginette pas encore lancée.",
+      "route_policy": "Entre 17:00 et 21:00, lance Groméo et Ginette auprès de Groméo ou Ginette en [-74,-32]. Une fois la quête lancée, poursuis-la même hors de cette fenêtre : Ginette est en [-73,-40] hors 17:00–21:00 et Groméo en [-82,-43]. Si tu rates la fenêtre de lancement, continue le guide et reviens le prochain jour entre 17:00 et 21:00.",
+      "source": "Dofus Pour Les Noobs — Groméo et Ginette, mise à jour 02/09/2025"
+    },
+    {
+      "id": "frigost_manque_repeau_energy_gate",
+      "type": "state_gate",
+      "quest": "Manque de re-peau",
+      "condition": "Énergie du personnage <1000 pour chaque dialogue avec l'Esprit Zonier",
+      "hard_wait_forbidden": true,
+      "route_policy": "Pour les dialogues avec l'Esprit Zonier, l'énergie doit être inférieure à 1000. N'enchaîne pas volontairement des morts uniquement pour ouvrir la quête : profite d'une baisse d'énergie naturelle, fais les dialogues concernés tant que la condition est remplie, puis continue le guide. Si l'énergie remonte avant un autre dialogue requis, reporte seulement ce dialogue.",
+      "source": "Dofus Pour Les Noobs — Manque de re-peau, mise à jour 30/01/2025"
+    },
+    {
+      "id": "frigost_manque_repeau_19h_appointment",
+      "type": "daily_exact_time",
+      "quest": "Manque de re-peau",
+      "trigger_local_time": "19:00",
+      "hard_wait_forbidden": true,
+      "availability_condition": "Manque de re-peau avancée jusqu'au rendez-vous donné par Ghislaine.",
+      "route_policy": "Quand Ghislaine fixe le rendez-vous à 19:00, continue le guide jusqu'à la prochaine occurrence naturelle de 19:00 puis reviens faire le rendez-vous et le combat. Ne reste pas immobile devant le PNJ en attendant l'heure.",
+      "source": "Dofus Pour Les Noobs — Manque de re-peau, mise à jour 30/01/2025"
+    },
+    {
+      "id": "frigost_collecte_sanglante_village_state",
+      "type": "world_state_gate",
+      "quest": "Collecte sanglante",
+      "availability_condition": "Village Enseveli envahi par les givrefoux pour lancer et obtenir les10 Dentiers; Village Enseveli entièrement libéré pour rendre avec récompense.",
+      "hard_wait_forbidden": true,
+      "route_policy": "À chaque passage naturel au Village Enseveli à partir du niveau170, vérifier son état. Si envahi, prendre immédiatement Collecte sanglante à Baka Laïve [-75,-74] et tuer uniquement des monstres DANS le Village jusqu'à10 Dentiers; les drops ne fonctionnent ni en Crevasse ni dans le donjon. Ne pas attendre une invasion. Une fois Fuji éliminée et toutes les maps du Village nettoyées/libérées, revenir rendre les10 Dentiers. Une seule complétion est nécessaire pour Dans les dents.",
+      "source": "Dofus Pour Les Noobs — Collecte sanglante"
+    },
+    {
+      "id": "frigost_tire_la_chasse_village_free",
+      "type": "world_state_gate",
+      "quest": "Tire la chasse — une quête Baka Laïve",
+      "availability_condition": "Village Enseveli libéré; Baka Laïve disponible en [-75,-74].",
+      "hard_wait_forbidden": true,
+      "route_policy": "Prendre une seule chasse Baka Laïve lorsque le Village est naturellement libéré. La quête est aléatoire parmi Complètement givré (Crevasse), L'appel de la forêt (Forêt pétrifiée), Crocs en jambes (Crocs de verre) et Ourse molle (Mont Torrideau/Ruche). Conserver la chasse active jusqu'à sa prochaine campagne naturelle de zone; ne jamais relancer une seconde chasse après validation du succès Tire la chasse.",
+      "source": "Dofus Pour Les Noobs — Tire la chasse"
+    },
+    {
+      "id": "frigost_interimaire_two_daily_completions",
+      "type": "daily_completion_counter",
+      "quest": "Intérimaire frigostien — quête métier Frigost",
+      "target_completions": 2,
+      "availability_condition": "Au moins un métier de récolte ou d'artisanat niveau200 compatible avec une quête Frigost.",
+      "hard_wait_forbidden": true,
+      "route_policy": "Réutiliser le métier200 déjà monté pour Vulbis/Six sur six. À la première journée naturelle où le métier atteint200, faire une quête Frigost compatible. Refaire une quête compatible lors d'une journée suivante; ne monter aucun second métier et ne rester jamais bloqué jusqu'au reset. Arrêter définitivement après2 validations réelles du succès Intérimaire frigostien.",
+      "source": "Dofus Pour Les Noobs — Intérimaire frigostien"
+    }
+  ],
+  "research_backlog": [
+    "Auditer toutes les autres quêtes quotidiennes/hebdomadaires de Pandala avant le chapitre niveau 100.",
+    "Auditer toutes les étapes calendaires de Présence d'esprits et leur jour exact.",
+    "Auditer les autres quêtes répétables du Château/Amakna et distinguer couverture unique de farm économique.",
+    "Auditer les autres quêtes répétables Sufokia/Wabbit avant leurs chapitres.",
+    "Auditer Frigost pour toutes les dépendances au vaccin de 7 jours.",
+    "Auditer Almanax et événements saisonniers séparément de la route permanente.",
+    "Auditer toutes les quêtes nécessitant une attente réelle d'une heure ou plus avant leur chapitre de première disponibilité."
+  ],
+  "research_notes": [
+    "Mise à jour 3.3 : Blessure de chasse, Chasse dangereuse, Rentrer brocouille, Le convoi le sage aussi, L'abominable YeCh'Ti et Bonmonstres de neige n'ont plus de fenêtre de jour/heure imposée.",
+    "Les deux délais de 13 h de la chaîne Blessure de chasse -> Chasse dangereuse -> Rentrer brocouille restent actifs; seules les anciennes restrictions horaires ont disparu.",
+    "Les positions de lancement des trois quêtes du chasseur restent variables selon le jour de la semaine.",
+    "Bonmonstres de neige conserve sa contrainte d'exécution de 5 minutes et son délai de 1 h après un échec."
+  ],
+  "sources": [
+    "https://www.dofuspourlesnoobs.com/mise-a-jour-303.html",
+    "https://www.dofuspourlesnoobs.com/blessure-de-chasse.html",
+    "https://www.dofuspourlesnoobs.com/chasse-dangereuse.html",
+    "https://www.dofuspourlesnoobs.com/rentrer-brocouille.html",
+    "https://www.dofuspourlesnoobs.com/bonmonstres-de-neige.html",
+    "https://www.dofuspourlesnoobs.com/jusqu-a-leur-dernier-soupir.html",
+    "https://www.dofuspourlesnoobs.com/tant-de-mots-et-si-peu-de-temps.html"
+  ],
+  "title": "Guide Ultime — contraintes temporelles joueur 3.3 consolidées"
+}

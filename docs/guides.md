@@ -6,7 +6,8 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
 ## État
 
 - **Guide Ultime** : route canonique `data/routes/guide_ultime_manual/manifest_v1.json`,
-  statut `CERTIFIED`. Verrou : `canonical_lock_v1.json`, même dossier.
+  statut `CERTIFIED`. Un seul fichier par contenu, sans version empilée. Verrou :
+  `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
 - **Guides Ganymède** : 95 guides, 7 705 étapes, extraits et reliés aux IDs du jeu.
   Aucun n'est activé dans l'app. Pilote : Dofus Cawotte (Dokoko seulement si Cawotte
@@ -144,6 +145,12 @@ Entrées officielles, sans numéro de version : `tools.guide_gps` (GPS du joueur
 `tools.guide_integrity_contracts` fixe la frontière : chaque action devient une `GuideAction`,
 et on contrôle ces données, pas le texte affiché. Text heuristics stay compatibility
 diagnostics and must not be promoted blindly from REVIEW to HARD.
+
+Après une modification voulue de la route Ultime, réécrire son verrou avec
+`tools.audit_guide_ultime_canonical_lock --write`. Il refuse une empreinte ou un nombre de
+fiches différent, et tout fichier du dossier que le manifeste ne nomme pas. Une phrase de la
+route qui cite une ancienne version renvoie à l'historique Git : ne pas la corriger, car des
+identifiants de progression en dépendent.
 
 Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
 

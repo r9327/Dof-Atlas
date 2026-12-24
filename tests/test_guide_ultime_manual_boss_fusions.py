@@ -13,7 +13,7 @@ ROUTE_BASE = ROOT / "data" / "routes" / "guide_ultime_manual"
 
 class GuideUltimeManualBossFusionTests(unittest.TestCase):
     def test_current_level_191_200_has_causal_boss_fusions(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "level_191_200_v22.json")
+        resolved = load_manual_chapter(ROUTE_BASE / "level_191_200.json")
         self.assertEqual(resolved["stage_count"], len(resolved["stages"]))
         ids = [str(row.get("id") or "") for row in resolved["stages"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -86,7 +86,7 @@ class GuideUltimeManualBossFusionTests(unittest.TestCase):
         self.assertNotIn("Colère Missiz", close_text)
 
     def test_current_level_191_200_declares_prerequisites_at_their_real_start(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "level_191_200_v22.json")
+        resolved = load_manual_chapter(ROUTE_BASE / "level_191_200.json")
         self.assertEqual(resolved["stage_count"], 62)
         self.assertEqual(resolved["stage_count"], len(resolved["stages"]))
         ids = [str(row.get("id") or "") for row in resolved["stages"]]
@@ -108,7 +108,7 @@ class GuideUltimeManualBossFusionTests(unittest.TestCase):
         self.assertIn("Reconnaissance de dette", by_id["L200-ENUT-PREP"]["quests"])
 
     def test_post_200_v5_removes_every_relocated_stage_and_defers_au_detour(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "level_200_plus_v5.json")
+        resolved = load_manual_chapter(ROUTE_BASE / "level_200_plus.json")
         self.assertEqual(resolved["stage_count"], 12)
         ids = [str(row.get("id") or "") for row in resolved["stages"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -127,7 +127,7 @@ class GuideUltimeManualBossFusionTests(unittest.TestCase):
         self.assertEqual(by_id["P200-AU-DETOUR"]["quests"], ["Au détour d'un rêve perdu"])
 
     def test_current_post200_routes_sorceress_before_rebellion_seed(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "level_200_plus_v11.json")
+        resolved = load_manual_chapter(ROUTE_BASE / "level_200_plus.json")
         self.assertEqual(resolved["stage_count"], 12)
         ids = [str(row.get("id") or "") for row in resolved["stages"]]
         self.assertLess(ids.index("P200-18"), ids.index("P200-20"))
@@ -142,11 +142,11 @@ class GuideUltimeManualBossFusionTests(unittest.TestCase):
             str(row.get("id") or ""): row
             for row in manifest["canonical"]["chapters"]
         }
-        self.assertEqual(chapters["level_191_200"]["file"], "level_191_200_v22.json")
+        self.assertEqual(chapters["level_191_200"]["file"], "level_191_200.json")
         self.assertEqual(chapters["level_191_200"]["stage_count"], 62)
-        self.assertEqual(chapters["level_181_190"]["file"], "level_181_190_v15.json")
+        self.assertEqual(chapters["level_181_190"]["file"], "level_181_190.json")
         self.assertEqual(chapters["level_181_190"]["stage_count"], 24)
-        self.assertEqual(chapters["level_200_plus"]["file"], "level_200_plus_v11.json")
+        self.assertEqual(chapters["level_200_plus"]["file"], "level_200_plus.json")
         self.assertEqual(chapters["level_200_plus"]["stage_count"], 12)
         self.assertEqual(sum(int(row["stage_count"]) for row in chapters.values()), 267)
 

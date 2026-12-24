@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import unittest
 from pathlib import Path
 
@@ -29,29 +28,8 @@ class GuideUltimeIncarnamV2Tests(unittest.TestCase):
         service._quest_name_to_id = {}
         return service
 
-    def test_manifest_promotes_incarnam_v2_without_changing_route_size(self) -> None:
-        manifest = json.loads((MANUAL / "manifest_v1.json").read_text(encoding="utf-8"))
-        chapters = {row["id"]: row for row in manifest["canonical"]["chapters"]}
-        self.assertEqual(chapters["incarnam"]["file"], "incarnam_v2.json")
-        self.assertEqual(chapters["incarnam"]["stage_count"], 9)
-        self.assertEqual(sum(int(row["stage_count"]) for row in chapters.values()), 267)
-        self.assertTrue(
-            any(
-                row.get("file") == "incarnam_v1.json" and row.get("by") == "incarnam_v2.json"
-                for row in manifest.get("superseded", [])
-            )
-        )
-
-    def test_v2_composes_the_same_nine_stable_stage_ids(self) -> None:
-        old = load_manual_chapter(MANUAL / "incarnam_v1.json")
-        new = load_manual_chapter(MANUAL / "incarnam_v2.json")
-        old_ids = [str(row.get("id") or "") for row in old.get("stages", [])]
-        new_ids = [str(row.get("id") or "") for row in new.get("stages", [])]
-        self.assertEqual(len(new_ids), 9)
-        self.assertEqual(new_ids, old_ids)
-
     def test_existing_inventory_targets_are_structured_at_their_gps_passages(self) -> None:
-        payload = load_manual_chapter(MANUAL / "incarnam_v2.json")
+        payload = load_manual_chapter(MANUAL / "incarnam.json")
         expected = {
             "INC-01": {"Lailait": 1},
             "INC-02": {
@@ -85,7 +63,7 @@ class GuideUltimeIncarnamV2Tests(unittest.TestCase):
                 self.assertEqual(actual.get(name), quantity, f"{stage_id}: {name}")
 
     def test_kardorim_pass_is_structured_for_dungeon_and_waypoint_successes(self) -> None:
-        payload = load_manual_chapter(MANUAL / "incarnam_v2.json")
+        payload = load_manual_chapter(MANUAL / "incarnam.json")
         stage = self._stage(payload, "INC-07")
         self.assertEqual(stage["dungeon"]["name"], "Crypte de Kardorim")
         self.assertEqual(stage["dungeon"]["boss"], "Kardorim")

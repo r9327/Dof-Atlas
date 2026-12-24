@@ -18,8 +18,8 @@ from app.quest_source_index import QuestSourceError
 BASE = ROOT / "data" / "routes" / "guide_ultime_manual"
 MANIFEST = BASE / "manifest_v1.json"
 SUCCESS_CONTRACT_FILES = (
-    BASE / "success_contracts_v2.json",
-    BASE / "success_contracts_pandala_v1.json",
+    BASE / "success_contracts.json",
+    BASE / "success_contracts_pandala.json",
 )
 
 

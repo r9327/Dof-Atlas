@@ -92,8 +92,8 @@ class GuideUltimeTemporalRegistryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_temporal_registry(path)
 
-    def test_repository_v11_resolves_all_async_contracts(self) -> None:
-        resolved = load_temporal_registry(ROUTE_BASE / "temporal_registry_v11.json")
+    def test_repository_resolves_all_async_contracts(self) -> None:
+        resolved = load_temporal_registry(ROUTE_BASE / "temporal_registry.json")
         rows = [row for row in resolved["entries"] if isinstance(row, dict)]
         entries = {str(row["id"]): row for row in rows}
         self.assertEqual(len(rows), len(entries))
@@ -142,13 +142,6 @@ class GuideUltimeTemporalRegistryTests(unittest.TestCase):
         self.assertEqual((slip["open_local_time"], slip["close_local_time"]), ("20:00", "08:00"))
         self.assertTrue(slip["wraps_midnight"])
         self.assertTrue(slip["hard_wait_forbidden"])
-
-        self.assertEqual(resolved["_resolved_from"][-3:], [
-            "temporal_registry_v9.json",
-            "temporal_registry_v10.json",
-            "temporal_registry_v11.json",
-        ])
-
 
 if __name__ == "__main__":
     unittest.main()

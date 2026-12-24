@@ -10,21 +10,22 @@ from app.modules.encyclopedia.services.guide_ultime_manual_route import load_man
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "data" / "routes" / "guide_ultime_manual"
 MANIFEST = BASE / "manifest_v1.json"
-CANONICAL_BONTA_FILE = "bonta_1_100_v17.json"
-OCRE_COMPLETION_FILE = "ocre_completion_route_v2.json"
+CANONICAL_BONTA_FILE = "bonta_1_100.json"
+# The Ocre completion route is held, resolved, by the flat Ocre final route.
+OCRE_COMPLETION_FILE = "ocre_final_route.json"
 EXPECTED_KRALAMOURE_HOOK = "kralamoure_server_opening"
 EXPECTED_CANONICAL_SUPPORT_FILES = {
-    "astrub_class_branches": "astrub_class_branches_v1.json",
-    "bonta_order_rank20": "bonta_order_rank20_v1.json",
-    "bonta_order_rank40": "bonta_order_rank40_v1.json",
-    "bonta_order_rank60": "bonta_order_rank60_v1.json",
-    "bonta_order_rank80": "bonta_order_rank80_v1.json",
-    "bonta_order_rank100": "bonta_order_rank100_v1.json",
+    "astrub_class_branches": "astrub_class_branches.json",
+    "bonta_order_rank20": "bonta_order_rank20.json",
+    "bonta_order_rank40": "bonta_order_rank40.json",
+    "bonta_order_rank60": "bonta_order_rank60.json",
+    "bonta_order_rank80": "bonta_order_rank80.json",
+    "bonta_order_rank100": "bonta_order_rank100.json",
     "bonta_1_100": CANONICAL_BONTA_FILE,
-    "temporal_registry": "temporal_registry_v15.json",
-    "ocre_capture_registry": "ocre_capture_registry_v1.json",
-    "ocre_final_route": "ocre_final_route_v2.json",
-    "success_contracts": "success_contracts_v2.json",
+    "temporal_registry": "temporal_registry.json",
+    "ocre_capture_registry": "ocre_capture_registry.json",
+    "ocre_final_route": "ocre_final_route.json",
+    "success_contracts": "success_contracts.json",
 }
 
 BONTA_DEPENDENT_CHAPTERS = {
@@ -114,18 +115,11 @@ def _audit_critical_supports(canonical: dict[str, Any], errors: list[dict[str, A
         if str(row.get("selector") or "") != "persisted_bonta_order" or row.get("exactly_one") is not True or row.get("unselected_hidden") is not True:
             errors.append({"code": "bonta_order_selector_contract_drift", "id": item_id, "actual": row})
 
-    final_file = EXPECTED_CANONICAL_SUPPORT_FILES["ocre_final_route"]
-    if (BASE / final_file).is_file():
-        final_route = _load(BASE / final_file)
-        actual_base = str(final_route.get("base_file") or "").strip()
-        if actual_base != OCRE_COMPLETION_FILE:
-            errors.append({"code": "ocre_final_base_drift", "expected": OCRE_COMPLETION_FILE, "actual": actual_base})
-
     completion_path = BASE / OCRE_COMPLETION_FILE
     if not completion_path.is_file():
         errors.append({"code": "ocre_completion_file_missing", "file": OCRE_COMPLETION_FILE})
     else:
-        completion = load_manual_chapter(completion_path, _expand_hooks=False)
+        completion = load_manual_chapter(completion_path, _expand_hooks=False)  # flat: already resolved
         dependencies = set(_dependency_files(completion, chapter_id="ocre_completion_route", errors=errors))
         expected_dependencies = {
             EXPECTED_CANONICAL_SUPPORT_FILES["ocre_capture_registry"],

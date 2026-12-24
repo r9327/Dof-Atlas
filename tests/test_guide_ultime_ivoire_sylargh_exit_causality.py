@@ -25,7 +25,7 @@ def _texts(stage: dict, field: str) -> str:
 
 class GuideUltimeIvoireSylarghExitCausalityTests(unittest.TestCase):
     def test_sylargh_exit_interaction_is_mandatory_before_leaving(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         stage = _stage(payload, "L200-15")
 
         route_rows = stage.get("route", []) or []
@@ -63,7 +63,7 @@ class GuideUltimeIvoireSylarghExitCausalityTests(unittest.TestCase):
         self.assertIn("aucun second Transporteur", exits)
 
     def test_final_ivoire_route_keeps_single_sylargh_for_this_thread(self) -> None:
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         stage = _stage(payload, "L200-15")
 
         route = _texts(stage, "route")
@@ -78,7 +78,7 @@ class GuideUltimeIvoireSylarghExitCausalityTests(unittest.TestCase):
         self.assertEqual(sum(int(row["stage_count"]) for row in chapters), 267)
         self.assertEqual(next(row for row in chapters if row["id"] == "level_191_200")["stage_count"], 62)
 
-        payload = load_manual_chapter(MANUAL / "level_191_200_v22.json")
+        payload = load_manual_chapter(MANUAL / "level_191_200.json")
         self.assertEqual(len(payload.get("stages", [])), 62)
 
 

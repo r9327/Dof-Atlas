@@ -110,7 +110,7 @@ class GuideUltimeManualPreviewTests(unittest.TestCase):
         self.assertEqual(empty, [], f"Fiches canoniques sans instructions joueur: {empty}")
 
     def test_compact_route_pos_do_format_is_supported(self):
-        astrub = load_manual_chapter(MANUAL / "astrub_v4.json")
+        astrub = load_manual_chapter(MANUAL / "astrub.json")
         stage = next(row for row in astrub["stages"] if row.get("id") == "AST-00")
         self.assertTrue(stage.get("route"))
         service = self._bare_service()
@@ -201,13 +201,13 @@ class GuideUltimeManualPreviewTests(unittest.TestCase):
         self.assertNotIn("frigost_depot_lulu_day_window", text)
 
     def test_manual_resource_names_come_from_authored_resource_plans_and_preparation(self):
-        incarnam = load_manual_chapter(MANUAL / "incarnam_v1.json")
+        incarnam = load_manual_chapter(MANUAL / "incarnam.json")
         resources = GuideUltimeManualRuntimeService._stage_resource_names(incarnam, incarnam["stages"][0])
         self.assertIn("Lailait", resources)
         self.assertIn("Blé", resources)
         self.assertIn("Poudre de Perlinpainpain", resources)
 
-        post_200 = load_manual_chapter(MANUAL / "level_200_plus_v4.json")
+        post_200 = load_manual_chapter(MANUAL / "level_200_plus.json")
         stage = next(row for row in post_200["stages"] if row.get("id") == "P200-23")
         advanced_resources = GuideUltimeManualRuntimeService._stage_resource_names(post_200, stage)
         self.assertIn("Pépite", advanced_resources)

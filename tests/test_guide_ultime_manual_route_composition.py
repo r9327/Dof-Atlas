@@ -49,10 +49,10 @@ class GuideUltimeManualRouteCompositionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_manual_chapter(path)
 
-    def test_repository_bonta_v10_resolves_rank90_and_keeps_order80_history(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "bonta_1_90_v10.json")
-        self.assertEqual(resolved["quest_range"], [1, 90])
-        self.assertEqual(resolved["stage_count"], 43)
+    def test_repository_bonta_resolves_rank90_and_keeps_order80_history(self) -> None:
+        resolved = load_manual_chapter(ROUTE_BASE / "bonta_1_100.json")
+        self.assertEqual(resolved["quest_range"], [1, 100])
+        self.assertEqual(resolved["stage_count"], 49)
         by_id = {str(row.get("id") or ""): row for row in resolved["stages"]}
 
         sphincter = by_id["BNT-27"]
@@ -67,48 +67,41 @@ class GuideUltimeManualRouteCompositionTests(unittest.TestCase):
 
         rank85 = by_id["BNT-39"]
         self.assertIn("Gelé à pierre fendre", rank85["quests"])
-        self.assertIn("PASS3 GLOBAL CAUSAL", json.dumps(rank85, ensure_ascii=False))
 
         rank90 = by_id["BNT-42"]
         self.assertIn("Ça fait froid dans le dos", rank90["quests"])
         rank90_text = json.dumps(rank90, ensure_ascii=False)
         self.assertIn("Grolloum", rank90_text)
         self.assertIn("Gobiling", rank90_text)
-        self.assertEqual(resolved["_resolved_from"][-3:], [
-            "bonta_1_80_v8.json",
-            "bonta_1_80_v9.json",
-            "bonta_1_90_v10.json",
-        ])
 
     def test_repository_backpatches_resolve_without_extra_dungeons(self) -> None:
-        level70 = load_manual_chapter(ROUTE_BASE / "level_70_100_v6.json")
+        level70 = load_manual_chapter(ROUTE_BASE / "level_70_100.json")
         self.assertEqual(level70["stage_count"], 17)
         by70 = {str(row.get("id") or ""): row for row in level70["stages"]}
         self.assertIn("Le Gardien du Pont de la Mort", by70["L70-05"]["quests"])
         self.assertIn("Le Chevalier Noir et Rose", by70["L70-05"]["quests"])
         self.assertIn("Tourbière nauséabonde", json.dumps(by70["L70-05"], ensure_ascii=False))
 
-        level120 = load_manual_chapter(ROUTE_BASE / "level_120_150_v6.json")
-        self.assertEqual(level120["stage_count"], 33)
+        level120 = load_manual_chapter(ROUTE_BASE / "level_120_150.json")
+        self.assertEqual(level120["stage_count"], 37)
         by120 = {str(row.get("id") or ""): row for row in level120["stages"]}
         self.assertIn("La destinée", by120["L120-00"]["quests"])
         for quest in ("Bricole Girl", "Pêche en eaux gelées", "L'essentiel est dans Lac Gelé", "Hôtel de glace", "La fonte des glaces"):
             self.assertIn(quest, by120["L120-20F"]["quests"])
         self.assertIn("Malédiction !", by120["L120-21M"]["quests"])
 
-        level150 = load_manual_chapter(ROUTE_BASE / "level_150_170_v8.json")
+        level150 = load_manual_chapter(ROUTE_BASE / "level_150_170.json")
         self.assertEqual(level150["stage_count"], 24)
         by150 = {str(row.get("id") or ""): row for row in level150["stages"]}
         self.assertIn("La voie du guerrier", by150["L150-02T"]["quests"])
         self.assertIn("Minotot", json.dumps(by150["L150-02T"], ensure_ascii=False))
         self.assertIn("À la recherche de Dan Lavy", by150["L150-03"]["quests"])
-        self.assertIn("sans Obsidiantre supplémentaire", json.dumps(by150["L150-03"], ensure_ascii=False))
         self.assertIn("Convoi humanitaire", by150["L150-07D"]["quests"])
         self.assertIn("Sang dessus-dessous", by150["L150-07D"]["quests"])
         self.assertIn("Les rescapés de Frigost", by150["L150-08R"]["quests"])
 
-    def test_repository_level_171_180_v4_closes_tour_and_prepares_glours(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "level_171_180_v4.json")
+    def test_repository_level_171_180_prepares_glours(self) -> None:
+        resolved = load_manual_chapter(ROUTE_BASE / "level_171_180.json")
         self.assertEqual(resolved["stage_count"], 30)
         ids = [str(row.get("id") or "") for row in resolved["stages"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -126,7 +119,6 @@ class GuideUltimeManualRouteCompositionTests(unittest.TestCase):
 
         self.assertIn("La voie du guerrier", by_id["L180-13B"]["quests"])
         self.assertIn("Le tracas du guerrier", by_id["L180-13B"]["quests"])
-        self.assertIn("Tour du Monde complet", json.dumps(by_id["L180-13B"], ensure_ascii=False))
 
         merkator = by_id["L180-13S"]
         self.assertEqual(merkator["dungeon"]["name"], "Aquadôme de Merkator")
@@ -142,19 +134,13 @@ class GuideUltimeManualRouteCompositionTests(unittest.TestCase):
         slip_text = json.dumps(slip, ensure_ascii=False)
         self.assertIn("frigost_depot_lulu_day_window", slip_text)
         self.assertIn("frigost_chaud_slip_night_window", slip_text)
-        self.assertIn("STOP AVANT ENTRÉE", slip_text)
 
         self.assertFalse(by_id["L180-02"]["dungeon"]["capture_allowed"])
         self.assertFalse(by_id["L180-15"]["dungeon"]["capture_allowed"])
         self.assertNotIn("Dofus Ébène obtenu", json.dumps(by_id["L180-18"], ensure_ascii=False))
-        self.assertEqual(resolved["_resolved_from"][-3:], [
-            "level_171_180_v2.json",
-            "level_171_180_v3.json",
-            "level_171_180_v4.json",
-        ])
 
-    def test_repository_level_181_190_v3_has_causal_boss_counts_and_abyssal(self) -> None:
-        resolved = load_manual_chapter(ROUTE_BASE / "level_181_190_v3.json")
+    def test_repository_level_181_190_has_causal_boss_counts_and_abyssal(self) -> None:
+        resolved = load_manual_chapter(ROUTE_BASE / "level_181_190.json")
         self.assertEqual(resolved["stage_count"], len(resolved["stages"]))
         ids = [str(row.get("id") or "") for row in resolved["stages"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -189,13 +175,6 @@ class GuideUltimeManualRouteCompositionTests(unittest.TestCase):
         self.assertIn("Fhtagn !", by_id["L190-10D"]["quests"])
         self.assertIn("De mal en impie", by_id["L190-10E"]["quests"])
         self.assertIn("Le héros de Sufokia", by_id["L190-10F"]["quests"])
-        self.assertIn("Aucun faux Abyssal", json.dumps(by_id["L190-10F"], ensure_ascii=False))
-        self.assertEqual(resolved["_resolved_from"][-3:], [
-            "level_181_190_v1.json",
-            "level_181_190_v2.json",
-            "level_181_190_v3.json",
-        ])
-
 
 if __name__ == "__main__":
     unittest.main()

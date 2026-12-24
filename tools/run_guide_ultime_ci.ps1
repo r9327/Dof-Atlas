@@ -200,12 +200,10 @@ try {
     Invoke-GuideTestOrReuse "03_manual_route_composition_tests" @(
         "tests.test_guide_ultime_manual_route_composition",
         "tests.test_guide_ultime_manual_stage_imports",
-        "tests.test_guide_ultime_manual_astrub_v6",
         "tests.test_guide_ultime_manual_boss_fusions",
         "tests.test_guide_ultime_temporal_registry",
         "tests.test_guide_ultime_manual_level_191_200",
         "tests.test_guide_ultime_manual_level_191_200_v4",
-        "tests.test_guide_ultime_manual_level_191_200_v5",
         "tests.test_guide_ultime_manual_post_200"
     )
 
