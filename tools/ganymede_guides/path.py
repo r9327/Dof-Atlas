@@ -8,6 +8,7 @@ some remain, the line is flagged ``more`` so nobody believes it is complete.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from tools.ganymede_guides.npc_names import GameNames, NameTable, normalize
@@ -97,7 +98,7 @@ def _linear(segment: Segment) -> str:
             refs += 1
         else:
             chunks.append(piece)
-    text = _GLUED.sub(" . ", "".join(chunks)).lower().replace("’", "'")
+    text = unicodedata.normalize("NFKC", _GLUED.sub(" . ", "".join(chunks))).lower().replace("’", "'")
     text = re.sub(r"(?<=[a-z])(?=\d{1,2} maps?\b)|(?<=[a-z])(?=zaap)", " . ", text)
     return re.sub(r"[ \t\r\f\v\xa0]+", " ", text)
 
@@ -196,14 +197,14 @@ def _whole(phrase: str, text: str) -> int:
     return -1
 
 
-def _answers(text: str, npcs: list[int], names: GameNames) -> list[int]:
-    """Text IDs of the dialogue answers of these NPCs that the line quotes, in order."""
-    folded = normalize(text)
+def _answers(text: str, npcs: list[int], names: GameNames) -> list[tuple[int, int, int]]:
+    """(start, end, text ID) of the dialogue answers of these NPCs that the line quotes, in order."""
+    flat = text.replace("\n", " ")
     taken: list[tuple[int, int, int]] = []
-    shortened = [match.start() for match in re.finditer(r"\s?\.\.\.", folded)]
+    shortened = [match.start() for match in re.finditer(r"\s?\.\.\.", flat)]
     for npc in npcs:
         for answer, text_id in names.replies.get(npc, ()):
-            start = _whole(answer, folded)
+            start = _whole(answer, flat)
             stop = start + len(answer)
             if start >= 0 and not any(a < stop and start < b for a, b, _ in taken):
                 taken.append((start, stop, text_id))
@@ -212,12 +213,11 @@ def _answers(text: str, npcs: list[int], names: GameNames) -> list[int]:
                 continue
             opening = " ".join(answer.split()[:3])  # "Find out more about...": the source cuts long answers
             for end in shortened:
-                at = folded.rfind(opening, 0, end) if len(opening) >= 10 else -1
-                if at >= 0 and answer.startswith(folded[at:end]) and not any(
-                        a < end and at < b for a, b, _ in taken):
+                at = flat.rfind(opening, 0, end) if len(opening) >= 10 else -1
+                if at >= 0 and answer.startswith(flat[at:end]) and not any(a < end and at < b for a, b, _ in taken):
                     taken.append((at, end, text_id))
                     break
-    return [text_id for _, _, text_id in sorted(taken)]
+    return sorted(taken)
 
 
 def read_path(segment: Segment, names: GameNames, speaker: list[int] | None = None) -> dict[str, Any]:
@@ -227,6 +227,7 @@ def read_path(segment: Segment, names: GameNames, speaker: list[int] | None = No
     """
     text = _linear(segment)
     facts: list[dict[str, Any]] = []
+    places: list[int] = []  # where each fact stands in the line
     rest: list[str] = []
     speakers = list(speaker or ())
     position = unnamed = 0
@@ -260,6 +261,7 @@ def read_path(segment: Segment, names: GameNames, speaker: list[int] | None = No
             rest.append(text[match.start():resume])
         else:
             facts.append(fact)
+            places.append(match.start())
             unnamed += fact.get("at", "") is None or fact.get("npcs") == []
             speakers += [npc for npc in fact.get("npcs", ()) if npc not in speakers]
         position = max(resume, match.start() + 1)
@@ -268,13 +270,15 @@ def read_path(segment: Segment, names: GameNames, speaker: list[int] | None = No
         bare = {"do": "talk", "npcs": list(names.npcs[normalize(text)])}
     if bare:
         facts.append(bare)
+        places.append(0)
         rest = []
     said = _answers(text, speakers, names)
     if said:
+        told = {text_id for _, _, text_id in said}
         quoted = {word for npc in speakers for answer, text_id in names.replies.get(npc, ())
-                  if text_id in said for word in _WORD.findall(answer)}
+                  if text_id in told for word in _WORD.findall(answer)}
         rest = [" ".join(word for word in _WORD.findall(chunk) if word not in quoted) for chunk in rest]
-        _place_answers(facts, said)
+        facts = _with_answers(facts, places, said)
     out: dict[str, Any] = {"path": facts} if facts else {}
     when = [key for key, pattern in _CONDITIONS if re.search(pattern, text)]
     if when:
@@ -290,9 +294,22 @@ def read_path(segment: Segment, names: GameNames, speaker: list[int] | None = No
     return out
 
 
-def _place_answers(facts: list[dict[str, Any]], said: list[int]) -> None:
-    """Answers follow the talk they belong to; a "choose" verb they explain is dropped."""
-    facts[:] = [fact for fact in facts if fact["do"] != "choose"]
+def _with_answers(facts: list[dict[str, Any]], places: list[int],
+                  said: list[tuple[int, int, int]]) -> list[dict[str, Any]]:
+    """Each answer follows the talk before it; a "choose" verb it explains is dropped."""
     talks = [index for index, fact in enumerate(facts) if fact["do"] == "talk"]
-    at = talks[-1] + 1 if talks else 0
-    facts[at:at] = [{"do": "say", "text": text_id} for text_id in said]
+    after: dict[int, list[int]] = {}
+    for start, _, text_id in said:
+        owner = max((index for index in talks if places[index] < start), default=-1)
+        after.setdefault(owner, []).append(text_id)
+    out = [{"do": "say", "text": text_id} for text_id in after.get(-1, ())]
+    owner = -1
+    for index, fact in enumerate(facts):
+        if fact["do"] == "talk":
+            owner = index
+        if fact["do"] == "choose" and owner in after:
+            continue
+        out.append(fact)
+        if index in after:
+            out += [{"do": "say", "text": text_id} for text_id in after[index]]
+    return out
