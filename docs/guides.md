@@ -1,7 +1,6 @@
 # Guides
 
-Un seul lecteur, des faits vérifiés, la progression par
-personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
+Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## État
 
@@ -17,10 +16,8 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
 
 - **Une fiche source = une fiche Atlas.** Ordre, actions, notes et choix sont gardés.
   Rien n'est résumé, fusionné ni inventé.
-- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu ni
-  de palette propre aux Guides.
-- Cliquer une coordonnée copie exactement `/travel x,y`. Aucune commande n'est envoyée
-  au jeu. Coordonnée invalide : refusée. Pas de calculateur de Zaap dans les Guides.
+- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu.
+- Cliquer une coordonnée copie `/travel x,y`; rien n'est envoyé au jeu. Coordonnée invalide : refusée. Pas de calculateur de Zaap dans les Guides.
 - Quête, succès, monstre et boss ouvrent la fiche Atlas; un objet copie son nom.
 - L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
   validée par ce personnage.
@@ -38,8 +35,8 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
   même vérité.
 - Droits et prérequis sont revérifiés à chaque écriture. Un service libéré ne peut
   plus écrire.
-- Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact, la
-  progression s'affiche « inconnue », jamais 100 %.
+- Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact :
+  « inconnue », jamais 100 %.
 
 ## Contenu Ganymède
 
