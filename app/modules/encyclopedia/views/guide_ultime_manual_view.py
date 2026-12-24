@@ -4,7 +4,7 @@ import html
 import logging
 import re
 from functools import lru_cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote
 
 from PySide6.QtCore import QTimer, Signal, Qt
@@ -15,13 +15,13 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
     QToolButton,
     QToolTip,
     QVBoxLayout,
     QWidget,
 )
 
-from app.modules.encyclopedia.views.guide_ultime_universal_view import GuideUltimeUniversalView
 from app.core.numbers import coerce_positive_int
 from app.core.map_coordinates import BRACKETED_POSITION_RE as _COORD_RE
 from app.core.map_coordinates import DOCUMENTARY_POSITION_RE, normalize_coordinate_pair, travel_command_from_link
@@ -31,7 +31,6 @@ from app.ui.entity_link_roles import entity_link_markup, entity_text_markup
 from app.ui.components import (
     AtlasButton, clear_unity_widget_layout, set_unity_widget_property,
     atlas_quest_shortcut_icon as _quest_shortcut_icon, configure_unity_tool_button,
-    set_unity_progress_counts,
 )
 from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
 
@@ -499,30 +498,6 @@ class GuideUltimeManualCard(QFrame):
         QToolTip.showText(QCursor.pos(), "Copié", self)
         QTimer.singleShot(800, QToolTip.hideText)
 
-    def _contract_row(self) -> dict[str, Any]:
-        contract = getattr(self.service, "auto_validation_contract", None)
-        if not isinstance(contract, dict):
-            return {}
-        contract_id = id(contract)
-        cached = getattr(self.service, "_manual_contract_row_index_cache", None)
-        if not (
-            isinstance(cached, tuple)
-            and len(cached) == 2
-            and cached[0] == contract_id
-            and isinstance(cached[1], dict)
-        ):
-            index: dict[str, dict[str, Any]] = {}
-            for row in contract.get("cards", []) or []:
-                if not isinstance(row, dict):
-                    continue
-                key = str(row.get("card_key") or "").strip()
-                if key and key not in index:
-                    index[key] = row
-            cached = (contract_id, index)
-            self.service._manual_contract_row_index_cache = cached
-        card_key = self.service.card_key(self.card, self.index)
-        return cached[1].get(str(card_key or "").strip(), {})
-
     def _page_toggled(self, checked: bool) -> None:
         self.service.set_page_checked(self.character_key, self.card, self.index, bool(checked))
         parent = self.parentWidget()
@@ -686,12 +661,28 @@ class GuideUltimeManualCard(QFrame):
         return re.compile(rf"(?<!\w){''.join(pattern_parts)}(?!\w)", re.IGNORECASE)
 
 
-class GuideUltimeManualView(GuideUltimeUniversalView):
+class GuideUltimeManualView(QWidget):
     """Logic/helper base for the single shared Guide manual renderer.
 
     SharedGuideManualView owns the sole concrete UI composition. Direct legacy
     construction is redirected to that shared renderer for compatibility.
     """
+
+    questProgressChanged = Signal(int)
+    backToGuidesRequested = Signal()
+    if TYPE_CHECKING:
+        content: QWidget
+        scroll: QScrollArea
+        cards_layout: QVBoxLayout
+        validation_layout: QHBoxLayout
+        def _build_ui(self) -> None: ...
+        def _clear_cards(self) -> None: ...
+        def _refresh_header(self) -> None: ...
+        def _render_window(self, *, reset_scroll: bool = False) -> None: ...
+        def _follow_active_after_progress_change(self) -> None: ...
+        def _select_manual_order(self, order_name: str, character_key: str | None = None) -> None: ...
+        def go_active(self) -> None: ...
+        def refresh(self, *, reset_to_active: bool = False) -> None: ...
 
     def __new__(cls, *args, **kwargs):
         if cls is GuideUltimeManualView:
@@ -702,19 +693,69 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
             return SharedGuideManualView.__new__(SharedGuideManualView)
         return super().__new__(cls)
 
-    def _sync_order_combo(self) -> None:
-        return
+    def __init__(
+        self,
+        service: Any,
+        *,
+        character_key: str = "",
+        quest_provider: Any = None,
+        participant_service: Any = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        if participant_service is None:
+            from app.services.guide_participant_service import GuideParticipantService
 
-    def _refresh_header(self) -> None:
-        completed, total = self.service.route_sheet_progress(self.character_key)
-        percent = set_unity_progress_counts(self.route_bar, completed, total, busy_when_empty=True)
-        if percent is None:
-            self.route_progress_label.setText("")
-            self.nav_page_label.setText("")
+            participant_service = GuideParticipantService()
+        self.service = service
+        self.character_key = character_key or ""
+        self.quest_provider = quest_provider
+        self.participant_service = participant_service
+        self.active_index = 0
+        self.view_index = 0
+        self.rendered_card_count = 0
+        self._build_ui()
+        self.refresh(reset_to_active=True)
+
+    def selected_participant_keys(self) -> tuple[str, ...]:
+        return tuple(self.participant_service.selected_keys())
+
+    def set_character_key(self, character_key: str) -> None:
+        normalized = character_key or ""
+        if normalized == self.character_key:
             return
-        page = max(1, min(total, int(self.view_index) + 1))
-        self.nav_page_label.setText(f"Page {page} / {total}")
-        self.global_progress_label.setText(f"{percent} %")
+        self.character_key = normalized
+        self.refresh(reset_to_active=True)
+
+    def _return_to_guides_catalog(self) -> None:
+        self.backToGuidesRequested.emit()
+        parent = self.parentWidget()
+        while parent is not None:
+            show_home = getattr(parent, "show_home", None)
+            if callable(show_home):
+                show_home()
+                return
+            parent = parent.parentWidget()
+
+    def _render_missing_data(self) -> None:
+        self._clear_cards()
+        frame = QFrame()
+        frame.setObjectName("GuideUltimeMissing")
+        layout = QVBoxLayout(frame)
+        title = QLabel("Guide Ultime V5 indisponible")
+        title.setObjectName("GuideUltimeTitle")
+        layout.addWidget(title)
+        text = QLabel(
+            "Le moteur UI ne régénère pas la route. Le fichier source attendu est :\n"
+            f"{self.service.route_path}\n\n"
+            "Génère/replace guide_ultime_gps_route.json via le pipeline V5 STRICT puis rouvre le module."
+        )
+        text.setWordWrap(True)
+        text.setObjectName("GuideUltimeProgressDetails")
+        layout.addWidget(text)
+        self.cards_layout.addWidget(frame)
+        self.cards_layout.addStretch(1)
+        self.rendered_card_count = 0
 
     def _show_index(self, index: int) -> None:
         if not self.service.cards:
@@ -722,15 +763,6 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         self.view_index = max(0, min(len(self.service.cards) - 1, int(index)))
         self._refresh_header()
         self._render_window(reset_scroll=True)
-
-    def navigate_relative(self, delta: int) -> None:
-        if not self.service.cards:
-            return
-        self._show_index(self.view_index + int(delta))
-
-    def go_active(self) -> None:
-        self.active_index = self.service.first_incomplete_index(self.character_key)
-        self._show_index(self.active_index)
 
     def _guide_button_clicked(self) -> None:
         if self.view_index != self.active_index:
@@ -779,29 +811,12 @@ class GuideUltimeManualView(GuideUltimeUniversalView):
         layout.addLayout(buttons)
         self.cards_layout.addWidget(frame)
 
-    def _select_manual_order(
-        self, order_name: str, character_key: str | None = None,
-    ) -> None:
-        target_key = self.character_key if character_key is None else character_key
-        self.service.set_bonta_order(target_key, order_name)
-        self.active_index = self.service.first_incomplete_index(target_key)
-        self._show_index(self.active_index)
-
     def refresh_external_progress(self) -> None:
         self.service.reload_progress()
         if not self.service.available:
             self._render_missing_data()
             return
         self._follow_active_after_progress_change()
-
-    def _follow_active_after_progress_change(self) -> None:
-        previous = self.active_index
-        self.active_index = self.service.first_incomplete_index(self.character_key)
-        moved = self.view_index == previous and self.active_index != previous
-        if moved:
-            self.view_index = self.active_index
-        self._refresh_header()
-        self._render_window(reset_scroll=moved)
 
     def _manual_page_changed(self) -> None:
         self._follow_active_after_progress_change()

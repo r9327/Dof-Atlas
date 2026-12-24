@@ -20,8 +20,6 @@ working_set:
   - tests/test_guide_cold_relation_lookup.py
   - app/modules/encyclopedia/services/guide_route_naming.py
   - tests/test_guide_route_naming.py
-  - tests/test_guide_ultime_route_sheet_ui.py
-  - tests/test_guide_ultime_walkthrough.py
   - tests/test_guide_participant_service.py
   - tests/test_rebuildable_cache_schema_recovery.py
   - tests/test_guide_manual_bundle_cache.py
@@ -37,11 +35,8 @@ working_set:
   - app/modules/encyclopedia/views/guides_progress_section.py
   - app/modules/encyclopedia/views/guides_steps_section.py
   - app/modules/encyclopedia/views/manual_route_guides_view.py
-  - app/modules/encyclopedia/views/guide_ultime_generated_view.py
   - app/modules/encyclopedia/services/image_service.py
-  - app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py
   - app/modules/encyclopedia/views/guide_ultime_manual_view.py
-  - app/modules/encyclopedia/views/guide_ultime_universal_view.py
   - app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py
   - app/modules/encyclopedia/services/guide_ultime_manual_lines.py
@@ -148,7 +143,6 @@ working_set:
   - app/modules/encyclopedia/services/guide_catalog_hints.py
   - app/modules/encyclopedia/services/guide_catalog_manual_runtime_service.py
   - app/modules/encyclopedia/services/guide_catalog_prebuilt_route.py
-  - app/modules/encyclopedia/services/guide_catalog_route_stats.py
   - app/modules/encyclopedia/services/guide_catalog_route_store.py
   - app/modules/encyclopedia/services/guide_catalog_step_index.py
   - app/modules/encyclopedia/services/guide_continuous_navigation.py

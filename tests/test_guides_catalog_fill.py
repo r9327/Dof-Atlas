@@ -244,7 +244,7 @@ class GuideCatalogFillTests(unittest.TestCase):
                     completed[str(step.entity_id)] = True
             save_quest_progress(progress, view.quest_progress_path)
             view.refresh_external_progress()
-            self.assertEqual(view.guide_state(guide), "Terminé")
+            self.assertEqual(view.guide_progress_tuple(guide)[2], "Terminé")
             view.select_guide("dofus_turquoise")
             self.app.processEvents()
             self.assertTrue(any(item.id == "dofus_turquoise" for item in view.visible_guides))

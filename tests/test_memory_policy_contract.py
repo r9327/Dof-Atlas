@@ -518,11 +518,11 @@ def test_guide_same_character_assignment_does_not_rerender_route() -> None:
         / "modules"
         / "encyclopedia"
         / "views"
-        / "guide_ultime_generated_view.py"
+        / "guide_ultime_manual_view.py"
     ).read_text(encoding="utf-8")
     setter = source[
         source.index("def set_character_key"):
-        source.index("def refresh_external_progress", source.index("def set_character_key"))
+        source.index("def _return_to_guides_catalog", source.index("def set_character_key"))
     ]
     assert "if normalized == self.character_key" in setter
     assert "return" in setter
@@ -571,13 +571,6 @@ def test_guide_navigation_materializes_only_one_chapter_at_a_time() -> None:
     assert "self.expanded_chapters[guide.id] = {selected[1].id}" in initializer
     assert "for chapter in part.chapters" in initializer
     assert "self.expanded_chapters[guide.id] = (" in initializer
-
-    toggle = steps[
-        steps.index("def toggle_chapter"):
-        steps.index("def step_for_quest", steps.index("def toggle_chapter"))
-    ]
-    assert "opened.add(" not in toggle
-    assert "self.expanded_chapters[guide.id] = {str(chapter_id)}" in toggle
 
     detail = source[
         source.index("def show_quest_detail"):

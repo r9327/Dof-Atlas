@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QCoreApplication, QEvent, QSize, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from shiboken6 import isValid
@@ -19,8 +19,7 @@ from shiboken6 import isValid
 import app.modules.encyclopedia.views.guide_image_widgets as guides_module
 from app.pages import organizer_page
 import app.pages.organizer.character_sessions as organizer_sessions
-from app.modules.encyclopedia.models import Guide
-from app.modules.encyclopedia.views.guide_image_widgets import GuideHomeCard, SolutionImageLabel
+from app.modules.encyclopedia.views.guide_image_widgets import SolutionImageLabel
 from tools.atlas_performance_budget import evaluate_metric
 
 
@@ -75,20 +74,17 @@ class QtAsyncNonAccumulationTests(unittest.TestCase):
         widget.deleteLater()
         QCoreApplication.sendPostedEvents(widget, QEvent.DeferredDelete)
 
-    def test_image_decode_runs_off_ui_thread_for_guide_and_solution(self) -> None:
+    def test_image_decode_runs_off_ui_thread(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "async.png"
             self._png(path)
-            guide = Guide(id="async", title="Async", category="dofus", image_path=str(path))
-            card = GuideHomeCard(guide, variant="dofus", progress=(0, 1, "todo"))
             label = SolutionImageLabel(str(path))
             main_thread = threading.get_ident()
-            decode_threads: list[tuple[str, int]] = []
+            decode_threads: list[int] = []
             real_decode = guides_module.read_scaled_image
 
             def tracked_decode(image_path, size):
-                kind = "solution" if size == guides_module.SOLUTION_DECODE_MAX_SIZE else "guide"
-                decode_threads.append((kind, threading.get_ident()))
+                decode_threads.append(threading.get_ident())
                 return real_decode(image_path, size)
 
             with patch.object(
@@ -96,28 +92,19 @@ class QtAsyncNonAccumulationTests(unittest.TestCase):
                 "read_scaled_image",
                 side_effect=tracked_decode,
             ):
-                guide_future = guides_module.SOLUTION_IMAGE_EXECUTOR.submit(
-                    guides_module._decode_guide_image,
-                    weakref.ref(card),
-                    (str(path),),
-                    QSize(30, 30),
-                )
                 solution_future = guides_module.SOLUTION_IMAGE_EXECUTOR.submit(
                     guides_module._decode_solution_image,
                     weakref.ref(label),
                     str(path),
                 )
-                guide_future.result(timeout=5)
                 solution_future.result(timeout=5)
                 self.app.processEvents()
 
-            self.assertEqual({kind for kind, _thread_id in decode_threads}, {"guide", "solution"})
             self.assertTrue(decode_threads)
             self.assertTrue(
-                all(thread_id != main_thread for _kind, thread_id in decode_threads),
+                all(thread_id != main_thread for thread_id in decode_threads),
                 decode_threads,
             )
-            self._destroy(card)
             self._destroy(label)
 
     def test_guide_navigation_x50_does_not_accumulate_pending_image_futures(self) -> None:
@@ -125,21 +112,20 @@ class QtAsyncNonAccumulationTests(unittest.TestCase):
             path = Path(directory) / "guide.png"
             self._png(path)
             executor = _CountingExecutor()
-            guide = Guide(id="stress", title="Stress", category="dofus", image_path=str(path))
             before = executor.pending
             peak = before
 
             with patch.object(guides_module, "SOLUTION_IMAGE_EXECUTOR", executor):
                 for _ in range(self.CYCLES):
-                    card = GuideHomeCard(guide, variant="dofus", progress=(0, 1, "todo"))
-                    card.show()
+                    label = SolutionImageLabel(str(path))
+                    label.start_image_load()
                     self.app.processEvents()
                     peak = max(peak, executor.pending)
-                    self._destroy(card)
+                    self._destroy(label)
 
                 after = executor.pending
-                reusable = GuideHomeCard(guide, variant="dofus", progress=(0, 1, "todo"))
-                reusable.show()
+                reusable = SolutionImageLabel(str(path))
+                reusable.start_image_load()
                 self.app.processEvents()
                 self.assertEqual(len(executor.jobs), self.CYCLES + 1)
                 self._destroy(reusable)

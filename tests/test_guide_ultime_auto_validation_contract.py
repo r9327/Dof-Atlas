@@ -8,7 +8,6 @@ from app.modules.encyclopedia.services.guide_auto_validation_contract import (
     AUTO_VALIDATION_SCHEMA_VERSION,
     build_card_auto_validation_contract,
     build_route_auto_validation_contract,
-    route_progress_counts,
 )
 from app.modules.encyclopedia.views.guide_ultime_manual_view import (
     GuideUltimeManualCard,
@@ -20,20 +19,6 @@ from app.ui.components import AtlasGuideReadingNav
 class _AchievementProvider:
     def load_all(self):
         return [SimpleNamespace(id=123, name="Circulez")]
-
-
-class _QuestProgress:
-    def completed_quest_ids(self, _character_key: str):
-        return {10}
-
-
-class _Service:
-    def __init__(self, cards):
-        self.cards = cards
-        self.quest_progress = _QuestProgress()
-
-    def card_state(self, _character_key: str, _card: dict, index: int):
-        return SimpleNamespace(complete=index == 0)
 
 
 class GuideUltimeAutoValidationContractTests(unittest.TestCase):
@@ -186,11 +171,6 @@ class GuideUltimeAutoValidationContractTests(unittest.TestCase):
             "monsters": [],
         }
         contract = build_route_auto_validation_contract([first, second], achievement_provider=_AchievementProvider())
-        counts = route_progress_counts(_Service([first, second]), "hero", contract)
-        self.assertEqual(counts["quests_completed"], 1)
-        self.assertEqual(counts["quests_total"], 2)
-        self.assertEqual(counts["dungeons_completed"], 1)
-        self.assertEqual(counts["dungeons_total"], 2)
         self.assertEqual(contract["summary"]["reserved_target_count"], 2)
 
     def test_manual_view_uses_shared_summary_navigation_and_only_bottom_arrows(self):

@@ -27,9 +27,7 @@ REUSED_MULTI_STAGES = {
     "02_guide_ultime_core_tests": (
         "tests.test_guide_ultime_v5_ui",
         "tests.test_guide_ultime_v5_runtime",
-        "tests.test_guide_ultime_walkthrough",
         "tests.test_guide_ultime_route_sanitizer",
-        "tests.test_guide_ultime_route_sheet_ui",
         "tests.test_guide_ultime_manual_preview",
         "tests.test_guide_ultime_manual_ui_navigation",
         "tests.test_guide_ultime_manual_success_sync",

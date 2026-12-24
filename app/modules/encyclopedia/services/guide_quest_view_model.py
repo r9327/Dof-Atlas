@@ -35,7 +35,6 @@ from app.modules.encyclopedia.services.guide_quest_solution import (
 from app.modules.encyclopedia.services.guide_quest_start import (
     QuestStartInfo,
     first_position_from_quest,
-    guide_step_count_text,
     quest_level_text,
     quest_start_info,
     travel_command,
@@ -78,7 +77,6 @@ __all__ = [
     "guide_activities",
     "guide_items",
     "guide_rewards",
-    "guide_step_count_text",
     "meaningful_quest_instruction",
     "quest_activity_labels",
     "quest_blocks_have_instructions",

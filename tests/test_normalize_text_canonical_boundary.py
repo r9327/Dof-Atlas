@@ -37,7 +37,6 @@ class NormalizeTextCanonicalBoundaryTests(unittest.TestCase):
             "app/modules/encyclopedia/views/guide_titles.py",
             "app/modules/encyclopedia/views/achievement_catalogue_panel.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
-            "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py",
             "app/modules/encyclopedia/views/shared_manual_card.py",
             "app/modules/encyclopedia/views/shared_manual_card_combat.py",
             "app/modules/encyclopedia/views/shared_manual_objectives.py",

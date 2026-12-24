@@ -202,7 +202,6 @@ class QuestDetailViewColumnTests(unittest.TestCase):
                 sheet.deleteLater()
 
     def test_plain_and_linked_prerequisites_share_marker_geometry(self):
-        from PySide6.QtWidgets import QLabel, QPushButton
         from app.modules.encyclopedia.views.guide_detail_widgets import prerequisite_row
         sheet = QuestDetailView(object(), object(), object())
         try:
@@ -1067,7 +1066,6 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         )
         from app.modules.encyclopedia.views.guide_detail_widgets import (
             copy_travel_link,
-            copy_travel_position,
             linkify_travel_text,
             solution_text_document,
             text_label,
@@ -1094,11 +1092,11 @@ class QuestDetailViewColumnTests(unittest.TestCase):
         clipboard = QApplication.clipboard()
         clipboard.setText("commande précédente")
         copy_travel_link("atlas-travel:-2147483648,3")
-        copy_travel_position("[2147483648,3]")
+        copy_travel_link("atlas-travel:2147483648,3")
         self.assertEqual(clipboard.text(), "commande précédente")
         copy_travel_link("atlas-travel:5,-6")
         self.assertEqual(clipboard.text(), "/travel 5,-6")
-        copy_travel_position("[ 003, -06 ]")
+        copy_travel_link("atlas-travel:003,-06")
         self.assertEqual(clipboard.text(), "/travel 3,-6")
 
         for label in (

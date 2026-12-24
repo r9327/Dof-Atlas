@@ -276,47 +276,6 @@ class GuideStructureRow(QFrame):
         super().mouseReleaseEvent(event)
 
 
-class GuideSeriesSummaryRow(QFrame):
-    selected = Signal(str)
-
-    def __init__(
-        self,
-        title: str,
-        series_id: str,
-        progress_text: str,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        self.series_id = series_id
-        self.setObjectName("GuideSeriesSummaryRow")
-        self.setCursor(Qt.PointingHandCursor)
-        self.setAttribute(Qt.WA_Hover, True)
-        self.setMinimumHeight(30)
-
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 5, 10, 5)
-        layout.setSpacing(8)
-
-        label = QLabel(title)
-        label.setObjectName("GuideSeriesSummaryTitle")
-        label.setWordWrap(False)
-        label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        layout.addWidget(label, 1)
-
-        progress = QLabel(progress_text)
-        progress.setObjectName("GuideSeriesSummaryProgress")
-        progress.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        progress.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        layout.addWidget(progress)
-
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.LeftButton:
-            self.selected.emit(self.series_id)
-            event.accept()
-            return
-        super().mouseReleaseEvent(event)
-
-
 class GuideCollapsedStepsRail(CollapsedColumnRail):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Afficher les \u00e9tapes", parent)

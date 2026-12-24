@@ -3,7 +3,6 @@ from __future__ import annotations
 import unittest
 from types import SimpleNamespace
 
-from app.modules.encyclopedia.services.guide_auto_validation_contract import route_progress_counts
 from app.modules.encyclopedia.services.guide_ultime_manual_conditions import GuideUltimeManualConditionsMixin
 from app.modules.encyclopedia.services.guide_ultime_runtime_service import GuideUltimeRuntimeService
 
@@ -154,42 +153,6 @@ class GuideUltimeRuntimeProgressCacheTests(unittest.TestCase):
         # this probe has observed it locally. The cache key must still change.
         service.guide_progress._coordinator.generation += 1
         self.assertEqual(service.first_incomplete_index("slot:1"), 1)
-        self.assertEqual(service.reload_calls, 3)
-        self.assertEqual(service.card_state_calls, 4)
-        self.assertEqual(service.card_state_snapshot_calls, 4)
-        self.assertEqual(service.quest_progress.completed_calls, 2)
-
-    def test_route_progress_counts_reuses_dungeon_scan_until_published_revision_changes(self):
-        service = _RouteProgressProbe()
-        contract = {
-            "cards": [
-                {
-                    "card_key": "manual:route:1",
-                    "quests": [{"quest_id": 1}],
-                    "dungeons": [{"name": "Donjon A"}],
-                },
-                {
-                    "card_key": "manual:route:2",
-                    "quests": [{"quest_id": 2}],
-                    "dungeons": [{"name": "Donjon B"}],
-                },
-            ]
-        }
-
-        first = route_progress_counts(service, "slot:1", contract)
-        second = route_progress_counts(service, "slot:1", contract)
-
-        self.assertEqual(first, second)
-        self.assertEqual(first["dungeons_completed"], 1)
-        self.assertEqual(first["dungeons_total"], 2)
-        self.assertEqual(service.reload_calls, 2)
-        self.assertEqual(service.card_state_calls, 2)
-        self.assertEqual(service.card_state_snapshot_calls, 2)
-        self.assertEqual(service.quest_progress.completed_calls, 1)
-
-        service.achievement_progress._coordinator.generation += 1
-        third = route_progress_counts(service, "slot:1", contract)
-        self.assertEqual(third, first)
         self.assertEqual(service.reload_calls, 3)
         self.assertEqual(service.card_state_calls, 4)
         self.assertEqual(service.card_state_snapshot_calls, 4)

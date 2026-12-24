@@ -10,7 +10,6 @@ from app.modules.encyclopedia.services.guide_source_reading_pages import (
 )
 from app.modules.encyclopedia.services.guide_ultime_generated_service import (
     GuideUltimeGeneratedService,
-    GuideUltimeProgress,
 )
 from app.modules.encyclopedia.services.guide_shared_route_contract import (
     _identifier as _canonical_source_identifier,
@@ -421,10 +420,5 @@ class ImportedSourceManualRuntimeService(GuideUltimeGeneratedService):
             "Les prérequis de cette étape n'ont pas été validés par "
             "le contrôle propre au parcours."
         )
-
-    def progress(self, character_key: str) -> GuideUltimeProgress:
-        # Never borrow the optimized guide's Quest/Success progress indicator.
-        return GuideUltimeProgress(*(0 for _ in range(10)))
-
 
 __all__ = ["ImportedSourceManualRuntimeService"]

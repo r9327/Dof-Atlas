@@ -12,11 +12,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtTest import QSignalSpy
-from PySide6.QtWidgets import QApplication, QBoxLayout, QListView, QLabel
+from PySide6.QtWidgets import QApplication, QBoxLayout, QListView
 
 from app.modules.encyclopedia.models.guide import Guide
 from app.modules.encyclopedia.views.guide_catalog_view import GuideCatalogView
-from app.modules.encyclopedia.views.guide_image_widgets import GuideHomeCard
 from app.modules.encyclopedia.widgets.guide_card import (
     GUIDE_GROUP_ROLE,
     GUIDE_ID_ROLE,
@@ -67,40 +66,6 @@ class GuideHomeTwoColumnsTests(unittest.TestCase):
             for i in range(model.rowCount())
             if model.index(i, 0).data(GUIDE_GROUP_ROLE)
         ]
-
-    def test_adventure_and_alignment_cards_share_one_title_role(self) -> None:
-        for variant in ("standard", "alignment"):
-            card = GuideHomeCard(
-                _guide("guide_title_test", "aventure", "Titre commun"),
-                variant=variant,
-            )
-            try:
-                with self.subTest(variant=variant):
-                    labels = card.findChildren(QLabel, "GuideHomeCardTitle")
-                    self.assertEqual(len(labels), 1)
-                    self.assertEqual(labels[0].text(), "Titre commun")
-                    self.assertTrue(labels[0].wordWrap())
-                    self.assertTrue(labels[0].testAttribute(Qt.WA_TransparentForMouseEvents))
-                    self.assertEqual(labels[0].styleSheet(), "")
-            finally:
-                card.deleteLater()
-
-    def test_adventure_and_alignment_cards_share_one_progress_label(self) -> None:
-        for variant in ("standard", "alignment"):
-            card = GuideHomeCard(
-                _guide("guide_progress_test", "aventure", "Guide test"),
-                variant=variant, progress=(2, 5, "En cours"),
-            )
-            try:
-                with self.subTest(variant=variant):
-                    labels = card.findChildren(QLabel, "GuideHomeProgress")
-                    self.assertEqual(len(labels), 1)
-                    self.assertEqual(labels[0].property("state"), "partial")
-                    self.assertEqual(labels[0].alignment(), Qt.AlignCenter)
-                    self.assertTrue(labels[0].testAttribute(Qt.WA_TransparentForMouseEvents))
-                    self.assertEqual(labels[0].styleSheet(), "")
-            finally:
-                card.deleteLater()
 
     def test_model_keeps_left_guide_order_and_dofus_in_right_column(self) -> None:
         provider = _CatalogProvider()
@@ -259,16 +224,6 @@ class GuideHomeTwoColumnsTests(unittest.TestCase):
                     view.close()
                     view.deleteLater()
                     self.app.processEvents()
-
-    def test_grid_cells_fit_narrow_and_scaled_viewports(self) -> None:
-        # High DPI / vertically stacked columns may leave less than 215px.
-        self.assertEqual(GuideCatalogView._grid_cell_width(0), 0)
-        for viewport_width in (1, 120, 180, 214, 229, 230, 319, 320, 459, 460, 610, 730, 1024):
-            with self.subTest(viewport_width=viewport_width):
-                cell_width = GuideCatalogView._grid_cell_width(viewport_width)
-                self.assertGreaterEqual(cell_width, 1)
-                self.assertLessEqual(cell_width, viewport_width)
-                self.assertLessEqual(cell_width, 320)
 
     def test_catalogue_columns_resize_from_indexed_guide_values(self) -> None:
         from app.modules.encyclopedia.widgets.guide_card import GuideHomeColumns

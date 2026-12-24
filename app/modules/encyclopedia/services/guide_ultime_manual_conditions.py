@@ -371,18 +371,6 @@ class GuideUltimeManualConditionsMixin:
             raise ValueError("L'Ordre Bonta est déjà choisi pour ce personnage et ne peut plus être changé.")
         super().set_bonta_order(character_key, order_name)
 
-    def selected_order_quest_ids(self, character_key: str) -> tuple[int, ...]:
-        selected = normalize_text(self.selected_order_name(character_key))
-        result: list[int] = []
-        if not selected:
-            return ()
-        for gate in self._manual_order_routes():
-            option = self._selected_order_option(gate, selected)
-            qid = self._quest_id_for_name(option.get("quest")) if option else None
-            if qid is not None and qid not in result:
-                result.append(qid)
-        return tuple(result)
-
     def _card_success_ids_uncached(self, card: dict[str, Any]) -> tuple[int, ...]:
         result = list(super().card_success_ids(card))
         index = self._manual_achievement_name_index()

@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QLabel, QProgressBar, QScrollArea, QSpinBox, QToolButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QSpinBox, QToolButton
 
 from app.constants import DATA_DIR, KEY_SESSION_ORDER
 from app.modules.encyclopedia.constants import ACHIEVEMENTS_TAB, GUIDES_TAB, QUESTS_TAB
@@ -32,10 +32,6 @@ from app.modules.encyclopedia.views.guide_detail_rows import (
 )
 from app.modules.encyclopedia.views.guide_detail_widgets import activity_icon_key
 from app.modules.encyclopedia.views.guide_image_widgets import (
-    DOFUS_CARD_HEIGHT,
-    DOFUS_CARD_MAX_WIDTH,
-    DofusGuideGrid,
-    GuideHomeCard,
     SolutionImageLabel,
 )
 from app.modules.encyclopedia.views.guide_quest_vm_access import item_row
@@ -379,7 +375,7 @@ class GuidePhase3Tests(unittest.TestCase):
             view.achievement_progress_service.set_achievement_completed("character:1", TURQUOISE_ACHIEVEMENT_ID, True)
 
             self.assertEqual([ref.entity_id for ref in guide.context_entities if ref.entity_type == "achievement"], [TURQUOISE_ACHIEVEMENT_ID])
-            self.assertEqual(view.guide_state(guide), "Non commencé")
+            self.assertEqual(view.guide_progress_tuple(guide)[2], "Non commencé")
             view.deleteLater()
             self.app.processEvents()
 
@@ -396,7 +392,7 @@ class GuidePhase3Tests(unittest.TestCase):
                 progress = load_quest_progress(view.quest_progress_path)
             view.refresh_external_progress()
 
-            self.assertEqual(view.guide_state(guide), "Terminé")
+            self.assertEqual(view.guide_progress_tuple(guide)[2], "Terminé")
             self.assertFalse([step for step in guide.steps if step.step_type in {"achievement", "info"}])
             view.deleteLater()
             self.app.processEvents()
@@ -405,7 +401,7 @@ class GuidePhase3Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             view = self.make_view(Path(tmp))
 
-            view.set_manual_step(TURQUOISE_GUIDE_ID, "future_info_step", True)
+            view.guide_progress_service.set_manual_step_completed("character:1", TURQUOISE_GUIDE_ID, "future_info_step", True)
 
             self.assertTrue(
                 view.guide_progress_service.is_manual_step_completed(
@@ -843,49 +839,9 @@ class GuidePhase3Tests(unittest.TestCase):
                 self.assertEqual(home_list.itemDelegate().__class__.__name__, "GuideCardDelegate")
                 self.assertTrue(home_list.isVisibleTo(view))
                 self.assertEqual(home_list.horizontalScrollBarPolicy(), Qt.ScrollBarAlwaysOff)
-            self.assertFalse(view.findChildren(GuideHomeCard))
             self.assertFalse(view.home_empty.isVisible())
             view.deleteLater()
             self.app.processEvents()
-
-    def test_dofus_grid_reflows_inside_viewport_width(self):
-        dofus_guides = [guide for guide in self.guides if guide.category == "dofus"]
-        cards = [GuideHomeCard(guide, variant="dofus", progress=(0, 1, "todo")) for guide in dofus_guides[:12]]
-        grid = DofusGuideGrid(cards)
-        grid.show()
-        self.app.processEvents()
-
-        columns_seen: list[int] = []
-        for width in (640, 520, 420, 300):
-            grid.resize(width, 260)
-            self.app.processEvents()
-            grid.reflow_now()
-            self.app.processEvents()
-
-            columns_seen.append(grid.current_columns)
-            self.assertEqual(grid.horizontalScrollBarPolicy(), Qt.ScrollBarAlwaysOff)
-            self.assertEqual(grid.horizontalScrollBar().maximum(), 0)
-            self.assertLessEqual(grid.current_card_width, DOFUS_CARD_MAX_WIDTH)
-            self.assertTrue(all(card.height() == DOFUS_CARD_HEIGHT for card in cards))
-            card_rects = [card.geometry() for card in cards if card.isVisible()]
-            for index, rect in enumerate(card_rects):
-                for other in card_rects[index + 1 :]:
-                    self.assertFalse(rect.intersects(other))
-            for card in cards:
-                count = card.findChild(QLabel, "GuideDofusProgress")
-                bar = card.findChild(QProgressBar, "GuideDofusHomeBar")
-                assert count is not None
-                assert bar is not None
-                self.assertLessEqual(count.geometry().bottom(), card.rect().bottom())
-                self.assertLessEqual(bar.geometry().bottom(), card.rect().bottom())
-            visible_right_edges = [card.geometry().right() for card in cards if card.isVisible()]
-            if visible_right_edges:
-                self.assertLess(max(visible_right_edges), grid.viewport().width())
-
-        self.assertGreater(columns_seen[0], columns_seen[-1])
-        self.assertEqual(columns_seen, sorted(columns_seen, reverse=True))
-        grid.deleteLater()
-        self.app.processEvents()
 
     def test_guide_to_achievement_opens_contextual_achievement_by_id(self):
         with tempfile.TemporaryDirectory() as tmp:

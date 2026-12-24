@@ -338,12 +338,6 @@ def quest_navigation_footer(
     return footer
 
 
-def copy_travel_position(position: str) -> None:
-    command = _vm_call("travel_command", position)
-    if command:
-        QApplication.clipboard().setText(command)
-
-
 def icon_label(icon: QIcon, object_name: str = "GuideInfoIcon", size: int = 22, icon_size: int = 18) -> QLabel:
     label = QLabel()
     label.setObjectName(object_name)
@@ -396,7 +390,6 @@ __all__ = [
     "activity_chip_grid",
     "clear_layout",
     "copy_travel_link",
-    "copy_travel_position",
     "hidden_label",
     "icon_label",
     "info_section",

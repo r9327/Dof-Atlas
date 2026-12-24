@@ -12,11 +12,6 @@ from app.modules.encyclopedia.views.guide_quest_vm_access import clean_text
 
 GUIDE_ULTIME_LEGACY_ID = "guide_complet"
 GUIDE_ULTIME_TITLE = "Guide Ultime"
-CATEGORY_LABELS = {
-    "aventure": "AVENTURE",
-    "alignements": "ALIGNEMENTS",
-    "dofus": "DOFUS",
-}
 
 
 def _compact_guide_tree_title(
@@ -176,22 +171,6 @@ def _compact_guide_tree_title(
     return text or "\u00c9tape"
 
 
-def _catalog_guide_title(guide: Guide) -> str:
-    title = str(guide.title or "")
-    if guide.category == "alignements":
-        for prefix in ("Alignement ", "Alignements "):
-            if title.startswith(prefix):
-                return title[len(prefix) :]
-    return title
-
-
-def _catalog_subtitle(guide: Guide) -> str:
-    if guide.category == "aventure":
-        return "Parcours complet"
-
-    return _display_guide_level_text(guide)
-
-
 def _display_guide_level_text(guide: Guide) -> str:
     minimum = _positive_int(getattr(guide, "recommended_level_min", None))
     maximum = _positive_int(getattr(guide, "recommended_level_max", None))
@@ -245,16 +224,6 @@ def _series_heading(series: GuideSeries) -> str:
         return "QUETES"
 
     return title
-
-
-def _progress_label(progress: tuple[int, int, str] | None) -> str:
-    completed, total, _state = progress or (0, 0, "")
-    return f"{completed}/{total}" if total else ""
-
-
-def _tuple_progress_state(progress: tuple[int, int, str] | None) -> str:
-    completed, total, _state = progress or (0, 0, "")
-    return guide_progress_style_state(completed, total)
 
 
 def _progress_state(progress: ProgressCount) -> str:

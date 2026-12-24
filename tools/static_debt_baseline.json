@@ -27,7 +27,7 @@
     "tools/atlas_guide_html_capture.py": 1711,
     "tools/atlas_integrity.py": 1048,
     "tools/build_guide_ultime_gps_route.py": 1433,
-    "tools/ci_domain_certification.py": 1315
+    "tools/ci_domain_certification.py": 1309
    },
    "module-forbidden-link": {
     "app/core/item_artwork.py": 2,
@@ -73,9 +73,6 @@
     "main.py": 4
    },
    "ui-raw-widget-QCheckBox": {
-    "app/modules/encyclopedia/views/guide_ultime_generated_view.py": 4,
-    "app/modules/encyclopedia/views/guide_ultime_universal_view.py": 1,
-    "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py": 1,
     "app/modules/encyclopedia/views/shared_manual_card_combat.py": 1,
     "app/modules/encyclopedia/views/shared_manual_objectives.py": 1,
     "app/modules/encyclopedia/views/shared_manual_preparation.py": 1,
@@ -96,18 +93,14 @@
     "app/modules/encyclopedia/views/encyclopedia_page.py": 1,
     "app/modules/encyclopedia/views/guide_catalog_view.py": 4,
     "app/modules/encyclopedia/views/guide_continuous_route_panel.py": 5,
-    "app/modules/encyclopedia/views/guide_detail_rows.py": 7,
+    "app/modules/encyclopedia/views/guide_detail_rows.py": 5,
     "app/modules/encyclopedia/views/guide_detail_widgets.py": 7,
     "app/modules/encyclopedia/views/guide_featured_home.py": 3,
-    "app/modules/encyclopedia/views/guide_image_widgets.py": 8,
-    "app/modules/encyclopedia/views/guide_ultime_generated_view.py": 15,
-    "app/modules/encyclopedia/views/guide_ultime_manual_view.py": 4,
-    "app/modules/encyclopedia/views/guide_ultime_universal_view.py": 7,
-    "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py": 7,
+    "app/modules/encyclopedia/views/guide_ultime_manual_view.py": 6,
     "app/modules/encyclopedia/views/guides_home_section.py": 1,
     "app/modules/encyclopedia/views/guides_steps_section.py": 1,
     "app/modules/encyclopedia/views/shared_manual_card.py": 9,
-    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 5,
+    "app/modules/encyclopedia/views/shared_manual_guide_view.py": 3,
     "app/modules/encyclopedia/views/shared_manual_objectives.py": 3,
     "app/modules/encyclopedia/views/shared_manual_participants.py": 2,
     "app/modules/encyclopedia/views/shared_manual_preparation.py": 6,
@@ -152,7 +145,6 @@
     "app/modules/encyclopedia/views/encyclopedia_bootstrap_views.py": 1,
     "app/modules/encyclopedia/views/guide_detail_widgets.py": 1,
     "app/modules/encyclopedia/views/guide_featured_home.py": 1,
-    "app/modules/encyclopedia/views/guide_image_widgets.py": 1,
     "app/modules/encyclopedia/widgets/achievement_detail_widget.py": 1,
     "app/modules/encyclopedia/widgets/achievement_summary_widget.py": 1,
     "app/modules/encyclopedia/widgets/filter_panel.py": 1,

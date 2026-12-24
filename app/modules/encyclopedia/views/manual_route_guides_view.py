@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 
-from app.modules.encyclopedia.services.guide_catalog_route_stats import (
+from app.modules.encyclopedia.services.guide_catalog_hints import (
     catalog_route_map_count_hint,
 )
 from app.modules.encyclopedia.views.guides_view import (

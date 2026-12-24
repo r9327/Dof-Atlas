@@ -142,16 +142,22 @@ class _Orders(GuideUltimeManualRuntimeService):
 
 
 class BontaOrderTests(unittest.TestCase):
-    def test_only_the_chosen_order_adds_its_quests_once_and_in_rank_order(self) -> None:
+    def test_only_the_chosen_order_selects_a_quest_at_each_rank(self) -> None:
         for choice, expected in (
-            (("bonta", "Cœur Vaillant"), (101, 102)),
-            (("bonta", "Œil Attentif"), (201,)),
-            (("bonta", "Esprit Salvateur"), ()),
-            (("brakmar", "Cœur Vaillant"), ()),
-            (None, ()),
+            (("bonta", "Cœur Vaillant"), ["Cœur 1", "Cœur 2"]),
+            (("bonta", "Œil Attentif"), ["Œil 1", "Œil 1"]),
+            (("bonta", "Esprit Salvateur"), ["Inconnue", None]),
+            (("brakmar", "Cœur Vaillant"), [None, None]),
+            (None, [None, None]),
         ):
             with self.subTest(choice=choice):
-                self.assertEqual(_Orders(choice).selected_order_quest_ids("slot:1"), expected)
+                service = _Orders(choice)
+                selected = normalize_key(service.selected_order_name("slot:1"))
+                options = [
+                    service._selected_order_option(gate, selected)
+                    for gate in service._manual_order_routes_cache
+                ]
+                self.assertEqual([option and option["quest"] for option in options], expected)
 
     def test_the_choice_is_offered_only_on_the_rank_twenty_sheet(self) -> None:
         service = _Orders(None)
@@ -179,17 +185,6 @@ class GeneratedRouteKeyTests(unittest.TestCase):
         ):
             with self.subTest(row=row):
                 self.assertEqual(self.service.resource_key(card, row, 2, 5), expected)
-
-    def test_required_quest_count_is_never_negative_or_invented(self) -> None:
-        for route, expected in (
-            ({"universal_route": {"qq_required_count": 120}}, 120),
-            ({"universal_route": {"qq_required_count": -3}}, 0),
-            ({"universal_route": {}}, 0),
-            ({"universal_route": None}, 0),
-        ):
-            with self.subTest(route=route):
-                self.service.route = route
-                self.assertEqual(self.service.qq_required(), expected)
 
     def test_page_check_is_written_under_the_key_that_is_read_back(self) -> None:
         saved: dict = {}
