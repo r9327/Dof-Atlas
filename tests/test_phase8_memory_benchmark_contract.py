@@ -51,6 +51,16 @@ def test_memory_benchmark_keeps_required_stage_labels() -> None:
     assert expected <= strings
 
 
+def test_equipment_start_and_end_settle_for_the_same_time() -> None:
+    settles = {
+        node.args[2].value: node.args[3].value
+        for node in ast.walk(ast.parse(BENCHMARK.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_capture"
+        and len(node.args) == 4 and isinstance(node.args[2], ast.Constant)
+    }
+    assert settles["before_equipment_home"] == settles["after_equipment_home_stabilized"]
+
+
 def test_memory_benchmark_measures_process_tree_and_equipment_delta() -> None:
     source = BENCHMARK.read_text(encoding="utf-8")
     assert "_descendant_rows" in source
