@@ -27,7 +27,10 @@ LOCK = Path(__file__).with_name("npc_names_lock.json")
 QUEST_LOCK = ROOT / "scripts/windows/quest_assets_lock.json"
 GAME_DIR = ROOT / "data/cache/dofus_maps/raw/doduda_cli"
 LANGUAGE = "languages/en.json"
+FRENCH = "languages/fr.json"
 _ARTICLE = re.compile(r"^(?:the|a|an)\s+")
+_ARTICLE_FR = re.compile(r"^(?:le |la |les |l'|un |une )")
+MAX_OFFICIAL = 140
 _EDGES = " \t\n.,;:!?'\"()[]«»“”‘’"
 
 NameTable = dict[str, tuple[int, ...]]
@@ -79,6 +82,39 @@ class GameNames:
     areas: NameTable = field(default_factory=dict)
     quests: NameTable = field(default_factory=dict)
     replies: dict[int, tuple[tuple[str, int], ...]] = field(default_factory=dict)  # NPC -> (text, text ID)
+    official: dict[str, int] = field(default_factory=dict)  # any short game text -> text ID
+    official_places: frozenset[int] = frozenset()  # those of ``official`` that name a place
+
+
+_PLACE_FR = re.compile(
+    r"^(?:vers )?(?:la |le |les |l')?(?:tours?|tavernes?|ateliers?|temples?|hotels?|quais?|palais|salles?|passages?|portails?|entrees?"
+    r"|sorties?|avant-poste|avant poste|galeries?|epicerie|maison|bases?|puits|sanctuaires?|banque|milice|medecin|brasserie|auberge|bibliotheque"
+    r"|chapiteau|pyramide|quartiers?|ascenseurs?|monde|dimensions?|village|cale|tunnel|cirque|horologium|laboratoire|hall|prison"
+    r"|arene|foire|campement|atoll|ile|profondeurs|boutiques?|fabricant|malle|songes|zaap|os|aquadome|grotte|taniere|antre|repaire"
+    r"|bateau|sous marin|sous-marin|barque|peniche|kart|station|toorbz|plate-forme|plate forme|brakdad)\b")
+
+
+def is_place(french: str) -> bool:
+    """A dialogue line may start the same way ("Go to"): only a common noun of place counts."""
+    return bool(_PLACE_FR.match(normalize(french)))
+
+
+def build_official(names: dict[str, str], french: dict[str, str]) -> dict[str, int]:
+    """Every short game text -> its ID, when the game always translates it the same way.
+
+    "Tower of Orders" has several IDs: the most usual French text wins, and only
+    if it stands for more than half of them.
+    """
+    found: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+    for text_id, text in names.items():
+        if 4 <= len(text) <= MAX_OFFICIAL and french.get(text_id):
+            found[normalize(text)][_ARTICLE_FR.sub("", normalize(french[text_id]))].append(int(text_id))
+    out = {}
+    for key, versions in found.items():
+        best = max(versions.values(), key=lambda ids: (len(ids), -min(ids)))
+        if key and 2 * len(best) > sum(map(len, versions.values())):
+            out[key] = min(best, key=lambda number: (len(french[str(number)]), number))
+    return out
 
 
 def build_replies(npc_rows: dict[int, dict[str, Any]], names: dict[str, str]
@@ -100,12 +136,15 @@ def build_replies(npc_rows: dict[int, dict[str, Any]], names: dict[str, str]
 def load(game_dir: Path = GAME_DIR) -> GameNames:
     pins = _pins()
     names = json.loads(_verified(game_dir / LANGUAGE, pins[LANGUAGE]))["entries"]
+    french = json.loads((game_dir / FRENCH).read_text(encoding="utf-8"))["entries"]
     rows = {}
     for name in ("npcs", "subareas", "areas", "quests"):
         payload = json.loads(_verified(game_dir / f"{name}.json", pins[f"{name}.json"]))
         rows[name] = rows_by_id(payload) or keyed_rows(payload)
+    official = build_official(names, french)
     return GameNames(build_table(rows["npcs"], names), build_table(rows["subareas"], names),
-                     build_table(rows["areas"], names), build_table(rows["quests"], names), build_replies(rows["npcs"], names))
+                     build_table(rows["areas"], names), build_table(rows["quests"], names), build_replies(rows["npcs"], names),
+                     official, frozenset(number for number in official.values() if is_place(french[str(number)])))
 
 
 def npc_ids(highlights: list[str], table: NameTable) -> list[int]:

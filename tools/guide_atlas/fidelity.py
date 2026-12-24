@@ -1,0 +1,163 @@
+"""Gesture by gesture: what Atlas wrote against what the source says. Any gap blocks the guide.
+
+Two independent comparisons, both in order, step by step:
+
+- ``written``: the positions, walks, quantities, replies and game IDs of the
+  source facts against those read back from the French lines;
+- ``read``: the positions, walks and game IDs of the raw page against those of
+  the facts (only where the owner's private copy of the source is present).
+"""
+from __future__ import annotations
+
+import html
+import re
+from collections import Counter
+from typing import Any
+
+from tools.guide_atlas import catalog
+from tools.guide_atlas.facts import Facts
+from tools.guide_atlas.french import answer
+from tools.guide_atlas.words import DIRECTIONS, SILENT
+
+Token = tuple[Any, ...]
+_WAYS = {text: way for way, text in DIRECTIONS.items()}
+_WRITTEN = re.compile(
+    rf"\[(?P<x>-?\d+),(?P<y>-?\d+)\]|\b(?P<maps>\d+) maps? (?P<way>{'|'.join(map(re.escape, sorted(_WAYS, key=len, reverse=True)))})"
+    r"|\b(?P<quantity>\d+) × |répondre « (?P<said>[^«»]*) »|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
+    r"|(?P<kind>objet|monstre|donjon|quête) n° (?P<id>\d+)", re.I)
+_RAW_AT = re.compile(r"\[\s*(?:zaap\s*:\s*)?(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]", re.I)
+_RAW_WALK = re.compile(r"(?<![\d,])(\d{1,2}) maps? (?:to the )?(?:up|down|left|right|top|bottom|north|south|east|west|back|behind|below|above|lower|upper)", re.I)
+_RAW_TAG = re.compile(r"<(item|monster|quest|dungeon|guide)\b[^>]*?\b(?:dofusdb|dofusdbid|data-id|id)=\"(\d+)\"")
+KINDS = {"item": "objet", "monster": "monstre", "dungeon": "donjon", "quest": "quête"}
+_KIND = {french: kind for kind, french in KINDS.items()}
+
+
+def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Token]:
+    """Everything of the source facts that can be read back from a line."""
+    out: list[Token] = []
+    for unit in units:
+        for fact in unit.get("path", ()):
+            if fact["do"] == "phrase":
+                continue
+            if fact["do"] == "walk":
+                out.append(("walk", fact["maps"], DIRECTIONS[fact["to"]]))
+            elif isinstance(fact.get("to"), list):
+                out.append(("at", *fact["to"]))
+            elif fact["do"] == "say" and answer(facts.text(fact["text"])):
+                out.append(("say", answer(facts.text(fact["text"]))))
+            named = next((kind for kind in KINDS if kind in fact), "")
+            if named:
+                if fact.get("quantity") and named in ("item", "monster"):
+                    out.append(("x", fact["quantity"]))
+                out.append((named, fact[named]))
+            elif len(fact.get("quests", ())) == 1:
+                out.append(("quest", fact["quests"][0]))
+            if "guide" in fact and not named:
+                if fact["guide"] != guide and fact["guide"] in catalog.GUIDES:
+                    out.append(("guide", catalog.title(fact["guide"])))
+                if fact.get("step"):
+                    out.append(("step", fact["step"]))
+            if fact["do"] == "steps":
+                out += [("step", fact[key]) for key in ("first", "last") if key in fact]
+    return out
+
+
+def written(lines: list[dict[str, Any]], facts: Facts) -> list[Token]:
+    out: list[Token] = []
+    for line in lines:
+        text = ""  # neighbouring plain runs are read together, an entity by its ID
+        for run in [*line["t"], ["", "end"]]:
+            role = run[1] if len(run) > 1 else ""
+            if role in ("", "position"):
+                text += run[0]
+                continue
+            out += _plain(text)
+            text = ""
+            kind = "monster" if role == "boss" else role
+            if kind in KINDS and len(run) == 3:
+                out.append((kind, run[2]))
+    return out
+
+
+def _plain(text: str) -> list[Token]:
+    out: list[Token] = []
+    for match in _WRITTEN.finditer(text):
+        group = match.groupdict()
+        if group["x"]:
+            out.append(("at", int(group["x"]), int(group["y"])))
+        elif group["maps"]:
+            out.append(("walk", int(group["maps"]), group["way"]))
+        elif group["quantity"]:
+            out.append(("x", int(group["quantity"])))
+        elif group["said"] is not None:
+            out.append(("say", group["said"]))
+        elif group["title"]:
+            out.append(("guide", group["title"]))
+        elif group["step"]:
+            out.append(("step", int(group["step"])))
+        else:
+            out.append((_KIND[group["kind"].lower()], int(group["id"])))
+    return out
+
+
+def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int) -> list[str]:
+    """Differences between one written step and its source facts."""
+    problems = []
+    rows: dict[str, list[dict[str, Any]]] = {}
+    covered: set[int] = set()
+    for line in step["lines"]:
+        rows.setdefault(line["id"].split(".")[0], []).append(line)
+        covered.update(line.get("with", ()))
+    order = [int(line["id"].split(".")[0][1:]) for line in step["lines"]]
+    if order != sorted(order):
+        problems.append("lignes dans un autre ordre")
+    for action in source["actions"]:
+        mine, units = rows.get(f"a{action['n']}", []), action.get("units", [])
+        if action["n"] in covered and not mine:
+            wanted = expected(units, facts, guide)
+            if wanted:
+                problems.append(f"action {action['n']} : regroupée alors qu'elle dit {wanted[:3]}")
+            continue
+        if not mine:
+            if any(not _silent(unit) for unit in units):
+                problems.append(f"action {action['n']} : oubliée")
+            continue
+        vague = [unit for unit in units if unit.get("advice") and ("more" in unit or "path" not in unit)]
+        hinted = [line for line in mine if "conseil" in line.get("r", ())]
+        lost = set(expected(vague, facts, guide)) - set(written(hinted, facts))
+        if lost:
+            problems.append(f"action {action['n']} : conseil sans {sorted(lost, key=str)[:4]}")
+        wanted = expected([unit for unit in units if unit not in vague], facts, guide)
+        found = written([line for line in mine if line not in hinted], facts)
+        if wanted != found:
+            missing, added = Counter(wanted) - Counter(found), Counter(found) - Counter(wanted)
+            problems.append(f"action {action['n']} : " + (
+                f"il manque {list(missing)[:4]}, en trop {list(added)[:4]}" if missing or added else "ordre différent"))
+        if action["n"] not in covered and any("more" in unit or "path" not in unit for unit in units) and not any(line.get("r") for line in mine):
+            problems.append(f"action {action['n']} : lue en partie, sans astérisque")
+    return problems
+
+
+def _silent(unit: dict[str, Any]) -> bool:
+    path = unit.get("path", ())
+    return bool(path) and path[0]["do"] == "phrase" and path[0]["key"] in SILENT or bool(
+        unit.get("advice") and path and path[0]["do"] == "phrase" and path[0]["key"] == "fight_steps")
+
+
+def misread(markup: str, source: dict[str, Any]) -> list[str]:
+    """Positions, walks and tagged game IDs of the raw step that the facts do not hold in the same order."""
+    raw = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>|</(?:p|div|li|h\d|checkbox)>", "\n", markup)))
+    tags = [(kind, int(number)) for kind, number in _RAW_TAG.findall(markup)]
+    facts = [fact for action in source["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())]
+    problems = []
+    for name, wanted, found in (
+        ("positions", [(int(x), int(y)) for x, y in _RAW_AT.findall(raw)],
+         [tuple(fact["to"]) for fact in facts if isinstance(fact.get("to"), list)]),
+        ("déplacements", [int(count) for count in _RAW_WALK.findall(raw)], [fact["maps"] for fact in facts if fact["do"] == "walk"]),
+        ("noms du jeu", tags, [(kind, fact[kind]) for fact in facts for kind in (*KINDS, "guide") if kind in fact]),
+    ):
+        if wanted != found:
+            missing, added = Counter(wanted) - Counter(found), Counter(found) - Counter(wanted)
+            problems.append(f"{name} de la source : il manque {list(missing)[:4]}, en trop {list(added)[:4]}"
+                            if missing or added else f"{name} de la source : ordre différent")
+    return problems

@@ -203,7 +203,8 @@ def _jobs(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]:
     """Jobs of the items the guide has made, with the highest item level."""
     levels: dict[int, tuple[int, int]] = {}
     for _, action, solved in _pairs(steps):
-        crafted = {fact["item"] for fact in action.get("path", ()) if fact["do"] == "craft" and "item" in fact}
+        crafted = {fact["item"] for unit in action.get("units", ()) for fact in unit.get("path", ())
+                   if fact["do"] == "craft" and "item" in fact}
         if action["type"] == "craft":
             crafted |= {ref["id"] for ref in solved.get("refs", ()) if ref["kind"] == "item" and ref.get("id")}
         for item in crafted:

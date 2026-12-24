@@ -54,7 +54,9 @@ _WORDS: dict[str, str] = {
     "bougie": "candle|candles", "champ": "field", "champignon": "mushroom|mushrooms", "potion": "potion|potions|vial",
     "tas_de_sable": "pile of sand|sand", "tonneau": "barrel|barrels|vat", "coffre": "treasure chest|chest", "machine": "console|panel|machine|digicode",
     "cristal": "crystal|crystals", "buisson": "bush|berry bush|bushes|thorns|ferns", "statue": "statue|statues|statuette|sculpture|sculptures",
-    "coffre_fort": "strongboxer", "piege": "mouse trap|trap", "coquillage": "shell|shells|clam", "vase": "urn|jar|vase|funeral urn",
+    "surface": "surface", "profondeurs": "depths", "piedestal": "pedestal", "falaise": "cliff", "nacelle": "nacelle", "sol": "ground|floor",
+    "caisse_de_bombes": "bomb crate", "bar": "bar", "navire": "airship|scaeroplane", "lit": "bed", "fenetre": "window", "mur": "wall", "coin": "corner",
+    "coffre_fort": "strongboxer|safe", "piege": "mouse trap|trap", "coquillage": "shell|shells|clam", "vase": "urn|jar|vase|funeral urn",
     "bassin": "basin|fountain", "bouton": "button", "stele": "stele|steles", "autel": "altar", "cage": "cage|cell", "touffe_d_herbe": "tuft of grass|grass|clover|clovers",
     "dalle": "circle|square|tile|glyph", "panier": "basket|banana basket", "point_d_eau": "water|puddle", "tronc": "tree trunk|trunk|stump|log",
     "arbre": "tree", "crotte": "poop", "document": "parchment|scroll|notes|note|letter|document|message|page", "pot": "pot|cauldron|bowl",
@@ -80,6 +82,11 @@ _SIDES = (("top_left", r"top[- ]left|upper[- ]left"), ("top_right", r"top[- ]rig
           ("center", r"cent(?:er|re|ral)|middle"))
 _SIDE = tuple((key, re.compile(rf"\b(?:{words})\b")) for key, words in _SIDES)
 KEYS = frozenset(_WORDS)
+# Named alone, these are a way to take; any other noun only says where one is.
+WAYS_THROUGH = frozenset({"porte", "grille_d_entree", "passage", "passage_secret", "escalier", "echelle", "teleporteur", "portail", "tunnel",
+                          "trou", "trappe", "ascenseur", "transporteur_frigostien", "kart", "char_a_voile", "bateau", "barge", "diligence",
+                          "voilier", "sous_marin", "plateforme", "tyrolienne", "faille", "tourbillon", "bouche_d_egout", "pont", "corde",
+                          "canon", "navire", "nacelle", "tuyau", "sortie_nord", "sortie_sud", "sortie_est", "sortie_ouest"})
 SIDES = tuple(key for key, _ in _SIDES)
 
 
@@ -89,6 +96,34 @@ def thing(text: str) -> str | None:
     for match in _THING.finditer(text):
         found = _KEYS[match.group(1)]
     return found
+
+
+# How the source describes a thing: Atlas key, spellings. Kept apart so "blue egg" stays an egg.
+_LOOKS = {"blue": "blue", "red": "red", "green": "green", "white": "white", "yellow": "yellow", "black": "black",
+          "purple": "purple|violet", "pink": "pink", "orange": "orange", "grey": "grey|gray", "golden": "golden|gold", "large": "large|big|giant|huge", "small": "small|little|tiny",
+          "wooden": "wooden", "broken": "broken|damaged|cracked", "buried": "buried", "glowing": "glowing|shiny|bright|luminous",
+          "lit": "lit", "open": "open|opened", "closed": "closed", "pierced": "pierced", "dragon": "dragon", "frozen": "frozen",
+          "same": "same", "just_opened": "that just opened"}
+_LOOK = re.compile(r"\b(" + "|".join(sorted((word for words in _LOOKS.values() for word in words.split("|")), key=len, reverse=True)) + r")\b")
+_LOOK_KEYS = {word: key for key, words in _LOOKS.items() for word in words.split("|")}
+LOOKS = frozenset(_LOOKS)
+
+
+def look(text: str) -> tuple[list[str], str]:
+    """Keys of the closed descriptions in a phrase, and the phrase without them."""
+    return [_LOOK_KEYS[word] for word in _LOOK.findall(text)], _LOOK.sub(" ", text)
+
+
+def unsaid(text: str) -> str:
+    """What is left of a short phrase once its thing and its side are named."""
+    last = None
+    for last in _THING.finditer(text):
+        pass
+    if last is not None:
+        text = f"{text[:last.start()]} {text[last.end():]}"
+    for _, pattern in _SIDE:
+        text = pattern.sub(" ", text)
+    return text
 
 
 def side(text: str) -> str | None:

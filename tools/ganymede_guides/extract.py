@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 
 from tools.ganymede_guides.actions import classify, refs_with_quantities
 from tools.ganymede_guides.npc_names import GameNames, npc_ids
-from tools.ganymede_guides.path import read_path
+from tools.ganymede_guides.path import read_units
 from tools.ganymede_guides.segments import Segment, split_step
 from tools.ganymede_guides.source import SourceGuide
 
@@ -109,11 +109,11 @@ def _note_image(action: dict[str, Any], count: int, relation: str) -> None:
             known["relation"] = "mixed"
 
 
-def _ordered_facts(seg: Segment, names: GameNames, speaker: list[int]) -> dict[str, Any]:
-    """The line's ordered facts, each naming its own game ID instead of a reference rank."""
-    facts = read_path(seg, names, speaker)
+def _ordered_units(seg: Segment, names: GameNames, speaker: list[int], advice: bool) -> list[dict[str, Any]]:
+    """The line's units; each fact names its own game ID instead of a reference rank."""
+    found = read_units(seg, names, speaker, advice)
     refs = refs_with_quantities(seg)
-    for fact in facts.get("path", ()):
+    for fact in (fact for unit in found for fact in unit.get("path", ())):
         if "ref" not in fact:
             continue
         ref = refs[fact.pop("ref")]
@@ -122,7 +122,12 @@ def _ordered_facts(seg: Segment, names: GameNames, speaker: list[int]) -> dict[s
             fact["quantity"] = ref["quantity"]
         if ref.get("ganymede_step") is not None:
             fact["step"] = ref["ganymede_step"]
-    return facts
+    return found
+
+
+def _only_title(units: list[dict[str, Any]]) -> bool:
+    """A "Tips:" line: it says nothing itself, the next line is the advice."""
+    return all([fact.get("key") for fact in unit.get("path", ())] == ["tips"] for unit in units)
 
 
 def build_step(guide_id: int, step, crosswalk: Crosswalk,
@@ -138,7 +143,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
     An NPC is named when a highlighted text of the action, or the name written
     after "talk to", equals a game NPC name (``name_ids``: every game NPC with
     that name); the resolver narrows it with the quest facts. The text itself
-    is never kept: ``path`` holds the ordered facts read in the line.
+    is never kept: ``units`` holds the facts read in each sentence, in order.
     """
     names = names or GameNames()
     speaker: list[int] = []
@@ -147,6 +152,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
     actions: list[dict[str, Any]] = []
     bodies_seen: set[int] = set()
     waiting_images = 0
+    advice = False
     for seg in parsed.segments:
         first_body = False
         if seg.kind == "block_body" and seg.block_number is not None:
@@ -154,21 +160,27 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
             bodies_seen.add(seg.block_number)
         own = owns.get(seg.block_number) if seg.block_number is not None else None
         action = classify(seg, first_body_of_block=first_body, own_quest=own, guide_id=guide_id)
+        lines = _ordered_units(seg, names, speaker, advice)
+        advice = bool(lines) and _only_title(lines)
+        if action is None and lines and not advice:
+            action = {"type": "mention", "type_basis": "no_typed_signal", "checklist": seg.kind == "checkbox",
+                      "refs": [], "coords": []}
         if action is None:
             if seg.images and actions:
                 _note_image(actions[-1], seg.images, "preceding_line")
             else:
                 waiting_images += seg.images
             continue
-        facts = _ordered_facts(seg, names, speaker)
-        talks = [fact["npcs"] for fact in facts.get("path", ()) if fact.get("npcs")]
+        talks = [fact["npcs"] for unit in lines for fact in unit.get("path", ())
+                 if fact["do"] == "talk" and fact.get("npcs")]
         speaker = talks[-1] if talks else speaker
         named = npc_ids(seg.highlights, names.npcs)
         if named:
             action["npc"] = {"name_ids": named, "basis": "highlighted_name_equals_game_name"}
         elif talks and "npc" in action:
             action["npc"] = {"name_ids": talks[0], "basis": "written_name_equals_game_name"}
-        action.update(facts)
+        if lines:
+            action["units"] = lines
         ordered: dict[str, Any] = {"n": len(actions) + 1, **action}
         if seg.block_number is not None:
             ordered["quest_block"] = seg.block_number
@@ -229,6 +241,7 @@ def guide_coverage(steps: list[dict[str, Any]], listed: int | None,
     actions = [a for s in steps for a in s["actions"]]
     refs = [r for a in actions for r in a["refs"]]
     contexts = [a["quest"] for a in actions if "quest" in a]
+    units = [unit for a in actions for unit in a.get("units", ())]
     by_kind: dict[str, int] = defaultdict(int)
     for r in refs:
         by_kind[r["kind"]] += 1
@@ -261,8 +274,10 @@ def guide_coverage(steps: list[dict[str, Any]], listed: int | None,
         "actions_without_id_by_type": dict(sorted(Counter(a["type"] for a in without_id).items())),
         "npc_ids_absent": sum(1 for a in actions if (a.get("npc") or {}).get("status") == "absent"),
         "npc_named_by_source": sum(1 for a in actions if "name_ids" in (a.get("npc") or {})),
-        "lines_with_facts_left_out": sum(1 for a in actions if "more" in a),
-        "tips_not_reused": sum(a.get("tips", 0) for a in actions),
+        "lines_with_facts_left_out": sum(any("more" in unit for unit in a.get("units", ())) for a in actions),
+        "units": len(units), "units_unread": sum("more" in unit for unit in units if not unit.get("advice")),
+        "advice": sum(1 for unit in units if unit.get("advice")),
+        "advice_unread": sum("more" in unit for unit in units if unit.get("advice")),
         "images": sum(a["image"]["count"] for a in actions if "image" in a)
         + sum(s.get("images_without_action", 0) for s in steps),
         "steps_with_images": sum(1 for s in steps if s.get("images_without_action")

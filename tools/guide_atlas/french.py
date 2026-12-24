@@ -1,0 +1,378 @@
+"""One source fact -> the French words Atlas writes for it.
+
+A run is ``[text]``, ``[text, role]`` or ``[text, role, game ID]``. A function
+returns the runs and the review reason of what the fact leaves unknown.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Any
+
+from tools.guide_atlas import catalog
+from tools.guide_atlas.facts import Facts
+from tools.guide_atlas.words import (
+    BAGS, DIRECTIONS, EXITS, LOOKS, PLACES, RANKS, RELATIONS, SIDES, UNITS, bare, of, times, with_article,
+)
+
+Run = list[Any]
+Said = tuple[list[Run], str]
+KINDS = {"item": "items", "monster": "monsters", "dungeon": "dungeons", "quest": "quests"}
+UNNAMED = {"item": "objet", "monster": "monstre", "dungeon": "donjon", "quest": "quête"}
+# Verb written before what the fact names; "donjon"/"guide" need no other word.
+VERBS = {
+    "obtain": "obtenir", "use_item": "utiliser", "give": "donner", "craft": "fabriquer", "buy": "acheter",
+    "equip": "équiper", "beat": "vaincre", "have": "vérifier que vous avez", "have_not": "vérifier que vous n'avez pas",
+    "prepare": "prévoir", "capture": "capturer", "challenge": "faire un défi sur", "facing": "affronter",
+    "exchange": "échanger", "unlock": "débloquer", "lose": "vous perdez", "enter_ref": "entrer dans",
+    "allows": "ce guide permet d'obtenir", "like": "comme indiqué dans", "until": "jusqu'à", "from_to": "depuis",
+    "against": "contre", "front_ref": "devant", "needless": "inutile si vous avez déjà", "drop_in": "déposer", "only_in": "uniquement dans",
+    "have_all": "vérifier que vous avez les ressources de", "once": "après avoir obtenu ou vaincu",
+}
+FIXED = {
+    "wait": "attendre", "equip_idol": "équiper les idoles avant le combat", "or": "ou", "follower": "(personnage qui vous suit)",
+    "stand": "se placer", "in_order": "dans l'ordre", "monsters": "sur les monstres", "farther": "au fond",
+    "at_positions": "aux positions suivantes", "for_monster": "pour le succès du monstre", "in_group": "en groupe",
+    "later": "(peut s'obtenir plus tard)", "not_used": "(ne sera pas consommé)", "drop": "à obtenir",
+    "see_below": "voir la capture", "next_map": "aller à la map suivante", "same_time": "en même temps",
+    "by_visit": "en passant sur la map", "next_step_for": "pour l'étape suivante", "capture_list": "à capturer",
+    "alignment": "selon votre alignement", "done_list": "avoir terminé", "give_all": "donner les ressources", "choose_list": "choisir les réponses suivantes", "start_list": "commencer les quêtes suivantes",
+    "end_list": "terminer les quêtes suivantes", "end_here": "terminer la quête", "dungeon_here": "terminer le donjon",
+    "defend": "se défendre", "help": "proposer son aide", "insist": "insister", "say_yes": "répondre oui",
+}
+
+
+def position(xy: list[int]) -> Run:
+    return [f"[{xy[0]},{xy[1]}]", "position"]
+
+
+def entity(facts: Facts, kind: str, number: int, quantity: int | None = None) -> list[Run]:
+    name = facts.name(KINDS[kind], number)
+    if not name:
+        return [[(f"{quantity} × " if quantity else "") + f"{UNNAMED[kind]} n° {number}"]]
+    role = "boss" if kind == "monster" and facts.is_boss(number) else kind
+    return [*([[f"{quantity} × "]] if quantity else []), [name, role, number]]
+
+
+class French:
+    """Words of the facts of one guide."""
+
+    def __init__(self, facts: Facts, guide: int) -> None:
+        self.facts = facts
+        self.guide = guide
+        self.npc: int | None = None  # the NPC the resolver settled for this line
+
+    def say(self, fact: dict[str, Any]) -> Said:
+        code = fact["do"]
+        special: Callable[[dict[str, Any]], Said] | None = getattr(self, f"_{code}", None)
+        if special is not None:
+            runs, reason = special(fact)
+        elif code in FIXED:
+            runs, reason = [[FIXED[code]]], ""
+        else:
+            named = self.thing(fact)
+            runs, reason = ([[VERBS[code] + " "], *named], "") if named else ([[VERBS[code]]], "detail")
+        if fact.get("times", 1) > 1 and code not in ("up", "down", "through", "click"):
+            runs = [*runs, [times(fact)]]
+        if fact.get("again") and code != "talk":
+            runs = [*runs, [" à nouveau"]]
+        return runs, reason
+
+    # -- names --------------------------------------------------------------
+    def thing(self, fact: dict[str, Any]) -> list[Run]:
+        """What the fact names by a game ID."""
+        for kind in KINDS:
+            if kind in fact:
+                return entity(self.facts, kind, fact[kind], fact.get("quantity"))
+        if "guide" not in fact:
+            return []
+        step = f"étape {fact['step']}" if fact.get("step") else ""
+        if fact["guide"] == self.guide:
+            return [[f"l'{step}" if step else "ce guide"]]
+        title = f"le guide « {catalog.title(fact['guide'])} »" if fact["guide"] in catalog.GUIDES else "un guide à repérer"
+        return [[f"{title}, {step}" if step else title]]
+
+    def quest(self, fact: dict[str, Any]) -> list[Run]:
+        ids = [fact["quest"]] if "quest" in fact else fact.get("quests", [])
+        name = self.facts.common_name("quests", ids)
+        if not name:
+            return self.thing(fact)
+        return [["la quête "], [name, "quest", ids[0]] if len(ids) == 1 else [name, "quest"]]
+
+    def place(self, fact: dict[str, Any]) -> str:
+        """A place by its game name, else by its common noun."""
+        if fact.get("name"):
+            return with_article(self.facts.text(fact["name"]))
+        for table in ("subareas", "areas"):
+            if fact.get(table):
+                return self.facts.common_name(table, fact[table])
+        noun = PLACES.get(fact.get("at") or "", "")
+        looks = [LOOKS[key] for key in fact.get("look", ())]
+        second = PLACES.get(fact.get("of") or "", "")
+        inner = [f"({bare(second)})"] if second else []
+        return " ".join([noun, *inner, *looks]) if noun else ""
+
+    def person(self, ids: list[int]) -> Run | None:
+        name = self.facts.common_name("npcs", ids)
+        number = self.npc if self.npc in ids else ids[0] if len(ids) == 1 else None
+        if not name and number:
+            name = self.facts.name("npcs", number)
+        if not name:
+            return None
+        return [name, "npc", number] if number else [name, "npc"]
+
+    # -- travel -------------------------------------------------------------
+    def _walk(self, fact: dict[str, Any]) -> Said:
+        return [[f"aller {fact['maps']} map{'s' if fact['maps'] > 1 else ''} {DIRECTIONS[fact['to']]}"]], ""
+
+    def _at(self, fact: dict[str, Any]) -> Said:
+        return [["aller en "], position(fact["to"])], ""
+
+    def _zaap(self, fact: dict[str, Any]) -> Said:
+        runs: list[Run] = [["prendre le zaap"]]
+        name = self.place(fact)
+        if name:
+            runs.append([f" : {name}"])
+        if "to" in fact:
+            runs += [[" "], position(fact["to"])]
+        return runs, "" if name or "to" in fact else "lieu"
+
+    def _zaapi(self, fact: dict[str, Any]) -> Said:
+        name = self.place(fact)
+        return [["prendre le zaapi" + (f" vers {name}" if name else "")]], "lieu" if not name and "at" in fact else ""
+
+    def _ride(self, fact: dict[str, Any]) -> Said:
+        name = self.place(fact)
+        return [[f"prendre {PLACES[fact['by']]}" + (f" vers {name}" if name else "")]], "" if name else "lieu"
+
+    def _go(self, fact: dict[str, Any]) -> Said:
+        return [[f"aller {DIRECTIONS[fact['to']]}"]], ""
+
+    def _go_place(self, fact: dict[str, Any]) -> Said:
+        person = self.person(fact["npcs"]) if fact.get("npcs") else None
+        if person:
+            return [["retourner voir "], person], ""
+        return [[f"retourner à : {self.place(fact)}"]], ""
+
+    def _enter(self, fact: dict[str, Any]) -> Said:
+        noun = self.place(fact)
+        return [["entrer" + (f" dans {noun}" if noun else "") + side(fact)]], "lieu" if "at" in fact and not noun else ""
+
+    def _exit(self, fact: dict[str, Any]) -> Said:
+        noun = self.place(fact)
+        way = " " + EXITS[fact["side"]] if fact.get("side") in EXITS else side(fact)
+        return [["sortir" + (f" {of(noun)}" if noun else "") + way]], ""
+
+    def _up(self, fact: dict[str, Any]) -> Said:
+        return [["monter" + self._level(fact)]], ""
+
+    def _down(self, fact: dict[str, Any]) -> Said:
+        return [["descendre" + self._level(fact)]], ""
+
+    def _level(self, fact: dict[str, Any]) -> str:
+        noun = self.place(fact)
+        link = " " if fact.get("at") in ("escalier", "echelle") else " par "
+        return (f"{link}{noun}" if noun else "") + side(fact) + times(fact)
+
+    def _through(self, fact: dict[str, Any]) -> Said:
+        return [[f"passer par {self.place(fact)}{side(fact)}{times(fact)}"]], ""
+
+    def _room(self, fact: dict[str, Any]) -> Said:
+        return [[f"traverser {RANKS[fact['rank']]}"]], ""
+
+    # -- gestures -----------------------------------------------------------
+    def _click(self, fact: dict[str, Any]) -> Said:
+        noun = self.place(fact)
+        return [[f"cliquer sur {noun or 'un objet à repérer'}{side(fact)}{times(fact)}"]], "" if noun else "objet"
+
+    def _talk(self, fact: dict[str, Any]) -> Said:
+        if fact.get("same"):
+            return [["lui parler à nouveau"]], ""
+        ids = fact.get("npcs") or ([self.npc] if self.npc else [])
+        person = self.person(ids) if ids else None
+        if person is None:
+            return [["parler au PNJ à repérer"]], "pnj"
+        verb = "reparler" if fact.get("again") else "parler"
+        # "à Le Forgeron" is not French, and the name of an NPC never changes.
+        return [[f"{verb} au PNJ " if person[0].startswith(("Le ", "Les ")) else f"{verb} à "], person], ""
+
+    def _say(self, fact: dict[str, Any]) -> Said:
+        told = answer(self.facts.text(fact["text"]))
+        return ([[f"répondre « {told} »"]], "") if told else ([["choisir la bonne réponse"]], "reponse")
+
+    def _choose(self, _fact: dict[str, Any]) -> Said:
+        return [["choisir la bonne réponse"]], "reponse"
+
+    def _named(self, fact: dict[str, Any]) -> Said:
+        return [[answer(self.facts.text(fact["name"]))]], ""
+
+    def _buy_from(self, fact: dict[str, Any]) -> Said:
+        person = self.person(fact["npcs"])
+        return ([["acheter auprès de "], person], "") if person else ([["acheter au PNJ à repérer"]], "pnj")
+
+    def _fight(self, fact: dict[str, Any]) -> Said:
+        return self._battle(fact, "")
+
+    def _solo_fight(self, fact: dict[str, Any]) -> Said:
+        return self._battle(fact, " en solo")
+
+    def _group_fight(self, fact: dict[str, Any]) -> Said:
+        return self._battle(fact, " de groupe")
+
+    @staticmethod
+    def _battle(fact: dict[str, Any], how: str) -> Said:
+        more = f", {fact['waves']} vagues" if fact.get("waves") else ""
+        kind = " tactique" if fact.get("tactical") else ""
+        return [[f"un combat{kind}{how} peut commencer{more}" if fact.get("opens")
+                 else f"lancer le combat{kind}{how}{more}"]], ""
+
+    # -- quests and guides ----------------------------------------------------
+    def _start_quest(self, fact: dict[str, Any]) -> Said:
+        if "guide" in fact:
+            return [["commencer "], *self.thing(fact)], ""
+        if "quest" not in fact and "quests" not in fact:
+            return [["obtenir "], *self.thing(fact)], ""
+        return [["commencer "], *self.quest(fact)], ""
+
+    def _end_quest(self, fact: dict[str, Any]) -> Said:
+        if "dungeon" in fact:
+            return [["terminer le donjon "], *self.thing(fact)], ""
+        return [["terminer "], *self.quest(fact)], ""
+
+    def _quest(self, fact: dict[str, Any]) -> Said:
+        return self.quest(fact), ""
+
+    def _quest_moves(self, fact: dict[str, Any]) -> Said:
+        return [["faire avancer "], *self.quest(fact)], ""
+
+    def _quest_opens(self, fact: dict[str, Any]) -> Said:
+        return [*_capital(self.quest(fact)), [" commence"]], ""
+
+    def _quest_ends(self, fact: dict[str, Any]) -> Said:
+        return [*_capital(self.quest(fact)), [" se termine"]], ""
+
+    def _have_done(self, fact: dict[str, Any]) -> Said:
+        return [["avoir terminé "], *self.quest(fact)], ""
+
+    def _run_guide(self, fact: dict[str, Any]) -> Said:
+        if "dungeon" in fact:
+            return [["faire le donjon "], *self.thing(fact)], ""
+        return [["suivre " if "guide" in fact else "faire avancer "], *self.thing(fact)], ""
+
+    def _see(self, fact: dict[str, Any]) -> Said:
+        return [["aller à " if fact.get("guide") == self.guide else "voir "], *self.thing(fact)], ""
+
+    def _whole_guide(self, fact: dict[str, Any]) -> Said:
+        return [["faire en entier "], *self.thing(fact)], ""
+
+    def _do_quest(self, fact: dict[str, Any]) -> Said:
+        return [["faire "], *self.quest(fact)], ""
+
+    def _first_rooms(self, fact: dict[str, Any]) -> Said:
+        return [[f"terminer les {fact['count']} premières salles du donjon "], *self.thing(fact)], ""
+
+    def _range(self, fact: dict[str, Any]) -> Said:
+        return [[f"obtenir {fact['least']} ou "], *self.thing({**fact, "quantity": fact["count"]})], ""
+
+    def _advance_guides(self, fact: dict[str, Any]) -> Said:
+        return [[f"avancer les {fact['count']} guides en parallèle"]], ""
+
+    def _ref(self, fact: dict[str, Any]) -> Said:
+        if "dungeon" in fact:
+            return [["donjon "], *self.thing(fact)], ""
+        return self.quest(fact) if "quest" in fact else self.thing(fact), ""
+
+    # -- precisions -----------------------------------------------------------
+    def _side(self, fact: dict[str, Any]) -> Said:
+        return [[SIDES[fact["side"]]]], ""
+
+    @staticmethod
+    def _each_room(fact: dict[str, Any]) -> Said:
+        return [[f"dans {RANKS[fact['rank']]}"]], ""
+
+    @staticmethod
+    def _waves(fact: dict[str, Any]) -> Said:
+        return [[f"({fact['count']} vagues)"]], ""
+
+    @staticmethod
+    def _versus(fact: dict[str, Any]) -> Said:
+        return [[f"combat contre {fact['count']} monstres"]], ""
+
+    @staticmethod
+    def _sidekick(fact: dict[str, Any]) -> Said:
+        return [["(ou avec un compagnon)" if fact.get("to") else "avec un compagnon"]], ""
+
+    @staticmethod
+    def _key(fact: dict[str, Any]) -> Said:
+        return [[f"(touche {fact['key']})"]], ""
+
+    @staticmethod
+    def _surface(fact: dict[str, Any]) -> Said:
+        return [["(à la surface)" if fact["level"] == "surface" else "(Monde des Douze)"]], ""
+
+    @staticmethod
+    def _give_kamas(fact: dict[str, Any]) -> Said:
+        return [[f"donner {fact['count']} kamas"]], ""
+
+    @staticmethod
+    def _path_follow(fact: dict[str, Any]) -> Said:
+        looks = "".join(f" {LOOKS[key]}" for key in fact.get("look", ()))
+        return [[f"suivre le chemin{looks}" + (" de la capture" if fact["shown"] else "")]], "capture" if fact["shown"] else ""
+
+    def _furthest(self, fact: dict[str, Any]) -> Said:
+        return [[f"le plus {DIRECTIONS.get(fact['to'], SIDES.get(fact['to'], ''))}"]], ""
+
+    def _place(self, fact: dict[str, Any]) -> Said:
+        return [[f"{RELATIONS[fact['rel']]} {self.place(fact)}{side(fact)}"]], ""
+
+    def _against(self, fact: dict[str, Any]) -> Said:
+        return [["contre " if "item" in fact or "monster" in fact else "pour "], *self.thing(fact)], ""
+
+    def _in_place(self, fact: dict[str, Any]) -> Said:
+        return [[f"({self.place(fact)})"]], ""
+
+    def _near(self, fact: dict[str, Any]) -> Said:
+        person = self.person(fact["npcs"])
+        return ([["avec "], person], "") if person else ([["avec un PNJ à repérer"]], "pnj")
+
+    def _rate(self, fact: dict[str, Any]) -> Said:
+        return [[f"à {fact['percent']} %"]], ""
+
+    def _total(self, fact: dict[str, Any]) -> Said:
+        return [[f"({fact['count']} pour tout le guide)"]], ""
+
+    def _kamas(self, fact: dict[str, Any]) -> Said:
+        return [[f"{fact['count']} kamas"]], ""
+
+    def _bag(self, fact: dict[str, Any]) -> Said:
+        return [[BAGS[fact["in"]]]], ""
+
+    def _room_no(self, fact: dict[str, Any]) -> Said:
+        return [[f"salle {fact['count']}"]], ""
+
+    def _wait(self, fact: dict[str, Any]) -> Said:
+        if "count" not in fact:
+            return [["attendre"]], ""
+        return [[f"attendre {fact['count']} {UNITS[fact['unit']]}{'s' if fact['count'] > 1 else ''}"]], ""
+
+    @staticmethod
+    def _steps(fact: dict[str, Any]) -> Said:
+        if "first" in fact and "last" in fact:
+            return [[f"de l'étape {fact['first']} à l'étape {fact['last']}"]], ""
+        return [[f"jusqu'à l'étape {fact['last']}" if "last" in fact else f"à l'étape {fact['first']}"]], ""
+
+
+def side(fact: dict[str, Any]) -> str:
+    return f" {SIDES[fact['side']]}" if fact.get("side") else ""
+
+
+def answer(text: str) -> str:
+    """A game answer ready to stand between « »: its own quotes become “ ”."""
+    text = re.sub(r"^Répondre (?=«)", "", text.strip()).rstrip(".").strip()
+    if re.fullmatch(r"«[^«»]*»", text):
+        text = text[1:-1].strip()
+    return re.sub(r"\s*»", "”", re.sub(r"«\s*", "“", text))
+
+
+def _capital(runs: list[Run]) -> list[Run]:
+    return runs

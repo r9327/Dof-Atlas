@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from tools.guide_atlas import fidelity
 from tools.guide_atlas.facts import Facts
 
 TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
@@ -26,10 +27,7 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         place = source.get("position")
         if step["at"] != ([place["x"], place["y"]] if place else None):
             problems.append(f"{where} : position différente")
-        kept = {line["id"].split(".")[0] for line in step["lines"]}
-        missing = [action["n"] for action in source["actions"] if action["checklist"] and f"a{action['n']}" not in kept]
-        if missing:
-            problems.append(f"{where} : cases absentes {missing}")
+        problems += [f"{where} : {gap}" for gap in fidelity.gaps(step, source, facts, extracted["source"]["guide_id"])]
         ids = [line["id"] for line in (*step["lines"], *step["tips"])]
         if len(ids) != len(set(ids)):
             problems.append(f"{where} : identifiants en double")

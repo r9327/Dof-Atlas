@@ -7,7 +7,7 @@ from typing import Any
 from app.core.doduda_rows import array_rows
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.header import quests_of
-from tools.guide_atlas.lines import Run, entity
+from tools.guide_atlas.french import Run, entity
 
 MAX_PER_STEP = 3
 
@@ -37,7 +37,8 @@ def _levels(steps, facts, found) -> None:
 
 def _fights(steps, facts, header, found) -> None:
     for step, _ in steps:
-        codes = {fact["do"] for action in step["actions"] for fact in action.get("path", ())}
+        codes = {fact["do"] for action in step["actions"] for unit in action.get("units", ())
+                 for fact in unit.get("path", ())}
         if "solo_fight" in codes:
             found[step["step"]].append([["Combat : en solo. Chaque personnage doit pouvoir le gagner seul."]])
     for dungeon in header["preparation"]["dungeons"]:

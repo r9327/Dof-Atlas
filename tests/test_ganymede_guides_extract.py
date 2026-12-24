@@ -49,6 +49,11 @@ def _strings(node, key=None):
         yield key, node
 
 
+def _typed(step):
+    """The actions of a step that carry a gesture of their own, not only a mention."""
+    return [action for action in step["actions"] if action["type_basis"] != "no_typed_signal" or action["checklist"]]
+
+
 class SourcePageTests(unittest.TestCase):
     def test_pagination_merges_overlapping_pages(self) -> None:
         guide = source.merge_pages(901, [PAGE_1, PAGE_2])
@@ -116,12 +121,12 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(dungeon["type_basis"], "tag:dungeon")
 
     def test_quantities_before_and_after_items(self) -> None:
-        refs = [a["refs"][0] for a in self.steps[1]["actions"][:3]]
+        refs = [a["refs"][0] for a in _typed(self.steps[1])[:3]]
         self.assertEqual([(r["dofusdb_id"], r["quantity"]) for r in refs], [(11, 3), (12, 2), (13, 1)])
-        self.assertEqual(self.steps[1]["actions"][2]["type"], "craft")
+        self.assertEqual(_typed(self.steps[1])[2]["type"], "craft")
 
     def test_coordinates_zaap_and_relative_moves(self) -> None:
-        move, relative = self.steps[1]["actions"][3:5]
+        move, relative = _typed(self.steps[1])[3:5]
         self.assertEqual((move["type"], move["coords"], move["zaap"]), ("move", [[2, -3]], [4, -5]))
         self.assertEqual(relative["relative"], {"maps": 2, "direction": "up-left"})
         self.assertEqual(self.steps[1]["position"], {"world": "Alpha", "x": 1, "y": -2})
@@ -159,8 +164,9 @@ class ActionTests(unittest.TestCase):
                   f'Click the bell below:<br>{pic}<br>{pic}<br>'
                   '<checkbox>Take <item dofusdb="11">x</item> 2</checkbox>')
         step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {})
-        interact, obtain = step["actions"]
-        self.assertEqual(interact["image"], {"count": 4, "relation": "mixed"})
+        interact, bell, obtain = step["actions"]
+        self.assertEqual(interact["image"], {"count": 2, "relation": "mixed"})
+        self.assertEqual(bell["image"], {"count": 2, "relation": "preceding_line"})
         self.assertNotIn("image", obtain)
         self.assertNotIn("images_without_action", step)
         lonely = build_step(901, source.SourceStep(None, 2, None, None, None, pic + pic), {})
@@ -200,20 +206,47 @@ class ActionTests(unittest.TestCase):
                   '<checkbox>Then juggle with seven purple zorbles</checkbox>')
         step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, names)
         first, again, unknown = step["actions"]
-        self.assertEqual(first["path"], [
-            {"do": "zaap", "subareas": [40]}, {"do": "enter", "at": "bibliotheque"}, {"do": "up", "at": "escalier"},
-            {"do": "click", "at": "levier", "times": 3}, {"do": "talk", "npcs": [5]}, {"do": "say", "text": 900},
-            {"do": "exit", "side": "left"}, {"do": "walk", "maps": 2, "to": "right"}])
-        self.assertNotIn("more", first)
-        self.assertEqual(again["path"], [{"do": "talk", "same": True}, {"do": "say", "text": 900}])
-        self.assertEqual(again["tips"], 1)
-        self.assertNotIn("path", unknown)
-        self.assertEqual(unknown["more"], 4)  # flagged, its words are not kept
+        self.assertEqual([unit["path"] for unit in first["units"]], [
+            [{"do": "zaap", "subareas": [40]}], [{"do": "enter", "at": "bibliotheque"}], [{"do": "up", "at": "escalier"}],
+            [{"do": "click", "at": "levier", "times": 3}],
+            [{"do": "talk", "npcs": [5]}, {"do": "say", "text": 900}, {"do": "exit"}, {"do": "side", "side": "left"}],
+            [{"do": "walk", "maps": 2, "to": "right"}]])
+        self.assertFalse(any("more" in unit for unit in first["units"]))
+        self.assertEqual(again["units"][0]["path"], [{"do": "talk", "same": True}, {"do": "say", "text": 900}])
+        self.assertTrue(again["units"][1]["advice"])  # a tip is not an order
+        self.assertEqual(unknown["units"], [{"more": 4}])  # flagged, its words are not kept
         self.assertNotIn("zorble", json.dumps(step))
 
     def test_entity_without_identifier_is_counted(self) -> None:
         parsed = split_step('<checkbox>Take <item dofusdb="">?</item></checkbox>')
         self.assertEqual(parsed.unreadable_refs, 1)
+
+
+class UnitTests(unittest.TestCase):
+    """Sentence by sentence: what is read, what is advice, what stays unread."""
+
+    names = npc_names.GameNames(npcs={"invented keeper": (5,)}, official={"tower of invention": 77},
+                                official_places=frozenset({77}))
+
+    def _units(self, markup: str) -> list[dict]:
+        step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, self.names)
+        return [unit for action in step["actions"] for unit in action["units"]]
+
+    def test_glued_and_separate_lines_read_the_same(self) -> None:
+        glued = "Enter the house.Talk to the Invented Keeper.Then go to [1,2]3 maps left2 maps up"
+        apart = "Enter the house.<br>Talk to the Invented Keeper.<br>Then go to [1,2]<br>3 maps left<br>2 maps up"
+        self.assertEqual(self._units(glued), self._units(apart))
+        self.assertEqual([unit["path"][0]["do"] for unit in self._units(glued)], ["enter", "talk", "at", "walk", "walk"])
+
+    def test_the_words_around_a_gesture_are_kept(self) -> None:
+        self.assertEqual(self._units("Once teleported, click on the red door on the left.")[0], {
+            "path": [{"do": "click", "look": ["red"], "at": "porte"}, {"do": "side", "side": "left"}], "when": ["teleported"]})
+        self.assertEqual(self._units("Enter the Tower of Invention.")[0]["path"], [{"do": "enter", "name": 77}])
+
+    def test_one_unread_word_a_negation_or_a_number_marks_the_unit(self) -> None:
+        for text in ("Enter the house quietly.", "Do not enter the house.", "Enter the house 47."):
+            with self.subTest(text=text):
+                self.assertIn("more", self._units(text)[0])
 
 
 class QuestResolutionTests(unittest.TestCase):
@@ -225,7 +258,7 @@ class QuestResolutionTests(unittest.TestCase):
         self.assertEqual(step2[0]["quest"]["resolution"], "same_block")
         self.assertEqual(step2[1]["quest"], {"ganymede_quest_id": 51, "dofusdb_quest_id": 7002,
                                              "resolution": "crosswalk"})
-        bell = self.doc902["steps"][1]["actions"][1]["quest"]
+        bell = _typed(self.doc902["steps"][1])[1]["quest"]
         self.assertEqual((bell["resolution"], bell["candidates"]), ("ambiguous", [7060, 7061]))
         self.assertIsNone(bell["dofusdb_quest_id"])
 
@@ -249,7 +282,7 @@ class CoverageAndTextTests(unittest.TestCase):
         self.assertEqual(doc901["coverage"]["index_delta"], 0)
         self.assertEqual(doc902["coverage"]["source_order_gaps"], [3])
         self.assertEqual(doc902["coverage"]["index_delta"], -1)
-        self.assertEqual(doc902["coverage"]["quest_context_by_resolution"], {"ambiguous": 1, "same_block": 3})
+        self.assertEqual(doc902["coverage"]["quest_context_by_resolution"], {"ambiguous": 1, "same_block": 6})
 
     def test_two_runs_give_identical_fingerprints(self) -> None:
         first, second = _docs(), _docs()

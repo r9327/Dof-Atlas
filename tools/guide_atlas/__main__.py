@@ -12,9 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tools.ganymede_guides import source
 from tools.guide_atlas import catalog
 from tools.guide_atlas.build import FORMAT, build_guide, dump
 from tools.guide_atlas.check import blocking
+from tools.guide_atlas.fidelity import misread
 from tools.guide_atlas.facts import GUIDES, FactsError, load
 
 TOOL_SPEC = {
@@ -41,13 +43,13 @@ def _json(path: Path) -> dict[str, Any]:
 def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, Any]]:
     facts = load()
     listed = {int(row["ganymede_guide_id"]): row for row in _json(GUIDES / "ganymede_main_index.json")["guides"]}
-    report: dict[str, Any] = {"guides": 0, "steps": 0, "to_review": 0, "blocking": {}}
+    report: dict[str, Any] = {"guides": 0, "steps": 0, "to_review": 0, "checked_against_source": 0, "blocking": {}}
     if write:
         output.mkdir(parents=True, exist_ok=True)
     for number in selected or sorted(catalog.GUIDES):
         extracted = _json(GUIDES / f"ganymede_extracted/{number}.json")
         guide = build_guide(extracted, _json(GUIDES / f"ganymede_resolved/{number}.json"), listed[number], facts)
-        problems = blocking(guide, extracted, facts)
+        problems = blocking(guide, extracted, facts) + _against_source(number, extracted, report)
         if problems:
             report["blocking"][guide["id"]] = problems
         report["guides"] += 1
@@ -58,6 +60,17 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
     if write:
         (output / "index.json").write_text(index(output), encoding="utf-8")
     return (1 if report["blocking"] else 0), report
+
+
+def _against_source(number: int, extracted: dict[str, Any], report: dict[str, Any]) -> list[str]:
+    """Only where the owner's private copy of the source is present."""
+    cached = source.read_cache(source.DEFAULT_CACHE, number)
+    if cached is None:
+        return []
+    report["checked_against_source"] += 1
+    pages = source.merge_pages(number, cached[0]).steps
+    return [f"étape {step['step']} : {gap}" for raw, step in zip(pages, extracted["steps"], strict=True)
+            for gap in misread(raw.markup, step)]
 
 
 def index(output: Path) -> str:

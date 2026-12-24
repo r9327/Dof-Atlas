@@ -13,12 +13,15 @@ from typing import Any
 
 from tools.guide_atlas import catalog, header, tips
 from tools.guide_atlas.facts import Facts
-from tools.guide_atlas.lines import Line, Run, Writer, entity
+from tools.guide_atlas.french import Run, entity
+from tools.guide_atlas.lines import UNREAD, Line, Writer
 
 FORMAT = "atlas.guide/v1"
 # Why a line carries "*". The reader shows the French label.
 REASONS = {
     "detail": "le guide d'origine en dit plus que ce qui est écrit ici",
+    "role": "dire quoi faire de cet objet ou de ce monstre",
+    "conseil": "conseil du guide d'origine à réécrire",
     "lieu": "lieu à nommer",
     "objet": "objet à cliquer à nommer",
     "pnj": "PNJ à nommer",
@@ -29,7 +32,6 @@ REASONS = {
     "ecart": "le guide d'origine et le jeu ne disent pas la même chose",
     "capture": "capture à ajouter",
 }
-NOT_ORDERS = frozenset({"ref", "choose"})
 DOUZE = "Douze"
 
 
@@ -59,14 +61,19 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
           gaps: Mapping[str, Mapping[str, Any]], advice: list[list[Run]]) -> dict[str, Any]:
     where = step.get("position")
     rows: list[dict[str, Any]] = []
-    for keep_mentions in (False, True):  # a step made of mentions only still says something
-        for action, fact in zip(step["actions"], solved["actions"], strict=True):
-            if keep_mentions or _says_something(action, writer.guide):
-                rows += _rows(action, fact, writer, gaps.get(f"{step['stable_id']}.{action['n']}"))
-        if rows:
-            break
+    writer.new_step()
+    for action, fact in zip(step["actions"], solved["actions"], strict=True):
+        new = _rows(action, fact, writer, gaps.get(f"{step['stable_id']}.{action['n']}"))
+        if rows and new and _unread(new[0]) and rows[-1]["t"] == new[0]["t"] and _unread(rows[-1]):  # said once, and it says for which lines
+            rows[-1]["with"] = [*rows[-1].get("with", ()), action["n"], *new[0].get("with", ())]
+            if "img" in new[0]:
+                rows[-1]["img"] = rows[-1].get("img", 0) + new[0]["img"]
+            new = new[1:]
+        rows += new
     if not rows:
-        rows = [{"id": "a0", "t": [["Étape sans action décrite."]], "r": ["detail"]}]
+        written = any(action.get("units") for action in step["actions"])
+        rows = [{"id": "a0", "t": [["Passer à l'étape suivante."]]} if written else
+                {"id": "a0", "t": [["Étape sans action décrite."]], "r": ["detail"]}]
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):
         rows[-1]["img"] = images
@@ -89,29 +96,27 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     }
 
 
-def _says_something(action: dict[str, Any], guide: int) -> bool:
-    """Boxes and quest blocks always stay; a mention stays when it orders a gesture or sends to a guide."""
-    if action["checklist"] or action["type"] in ("quest_start", "quest_end", "prepare", "dungeon", "do_quest"):
-        return True
-    path = action.get("path", ())
-    if any(fact["do"] not in NOT_ORDERS for fact in path):
-        return True
-    return any(fact.get("guide") not in (None, guide) for fact in path)
+def _unread(row: dict[str, Any]) -> bool:
+    return row["t"] in ([[UNREAD]], [["Conseil à écrire"]]) and "gap" not in row
 
 
 def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
           gap: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     lines: list[Line] = writer.write(action, solved)
+    if not lines:
+        return []
     if gap is not None:
         lines[0].flag("ecart")
     out = []
+    pictured = [index for index, line in enumerate(lines) if "capture" in line.review]
+    shown = (pictured or [0])[0] if action.get("image") else -1
     for index, line in enumerate(lines):
         row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{index}" if index else ""), "t": line.runs}
         if action["checklist"]:
             row["check"] = 1
         if line.review:
             row["r"] = line.review
-        if not index and action.get("image"):
+        if index == shown:
             row["img"] = action["image"]["count"]
         if not index and gap is not None:
             row["gap"] = _gap(gap, writer.facts)
