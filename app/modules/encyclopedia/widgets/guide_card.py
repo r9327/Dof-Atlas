@@ -260,17 +260,6 @@ class GuideListModel(QAbstractListModel):
         return f"{label}{status}"
 
     @staticmethod
-    def _grouped_entries(guides: list[Guide]) -> list[Guide | str]:
-        entries: list[Guide | str] = []
-        current_category = ""
-        for guide in guides:
-            if guide.category != current_category:
-                current_category = guide.category
-                entries.append((guide.category_label or guide.category).upper())
-            entries.append(guide)
-        return entries
-
-    @staticmethod
     def _level_text(guide: Guide) -> str:
         if guide.recommended_level_min is None and guide.recommended_level_max is None:
             return "niveau ?"

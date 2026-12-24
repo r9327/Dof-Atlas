@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 from app.core.text import normalize_world_label
 from app.services.maps.map_manifest import (
@@ -14,9 +13,7 @@ from app.services.maps.map_manifest import (
     ensure_cache_layout,
     image_exists,
     load_map_entries,
-    save_manifest,
 )
-from app.services.maps.providers.base_provider import BaseMapProvider
 
 LOCAL_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 LOCAL_IMAGE_DIRS = (MAP_IMAGES_DIR, MAP_THUMBNAILS_DIR, MAP_RAW_DIR)
@@ -126,19 +123,3 @@ def is_default_world_entry(entry: MapEntry) -> bool:
 
 def normalize_world(value: str | None) -> str:
     return normalize_world_label(value)
-
-
-def build_cache_from_providers(providers: Iterable[BaseMapProvider]) -> MapCacheSummary:
-    ensure_cache_layout()
-    entries: list[MapEntry] = []
-    sources: list[str] = []
-    for provider in providers:
-        if not provider.is_available():
-            continue
-        provider_entries = provider.list_maps()
-        if provider_entries:
-            entries.extend(provider_entries)
-            sources.append(provider.name)
-    if entries:
-        save_manifest(entries, source="+".join(sources) or "unknown", complete=False)
-    return get_cache_summary()

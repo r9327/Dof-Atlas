@@ -928,10 +928,6 @@ def normalize_path(path: str) -> str:
     return str(candidate.resolve()) if candidate.exists() else text
 
 
-def is_quest_image_path(path: str) -> bool:
-    return "data/encyclopedia/images/quests" in str(path).replace("\\", "/").casefold()
-
-
 def issue_for_quest(severity: str, category: str, quest: QuestRecord, field: str, reason: str, evidence: str = "", auto_fix: str = "") -> Issue:
     return Issue(severity, category, "quest", str(quest.id), quest.name, quest_file_for(quest.id), field, reason, evidence, auto_fix)
 

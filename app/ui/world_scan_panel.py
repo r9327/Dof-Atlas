@@ -332,9 +332,6 @@ class WorldScanPanel(QWidget):
             f"{summary['links']} lien(s)."
         )
 
-    def load_view_from_sidebar(self, view_key: str) -> None:
-        self.load_view(view_key, push_history=True)
-
     def load_view(self, view_key: str, push_history: bool = True) -> None:
         target = str(view_key or "").strip()
         if not target:
@@ -665,18 +662,6 @@ class WorldScanPanel(QWidget):
         target = str(target_view_key or "").strip()
         if target:
             self.load_view(target, push_history=True)
-
-    def can_go_back(self) -> bool:
-        parent_key = str((self.current_view or {}).get("parent_view_key") or "").strip()
-        return bool(self.history or parent_key)
-
-    def go_back(self) -> None:
-        if self.history:
-            self.load_view(self.history.pop(), push_history=False)
-            return
-        parent_key = str((self.current_view or {}).get("parent_view_key") or "").strip()
-        if parent_key:
-            self.load_view(parent_key, push_history=False)
 
     def update_action_state(self) -> None:
         has_selection = self.selected_map is not None

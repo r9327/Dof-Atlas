@@ -36,7 +36,7 @@ from app.modules.encyclopedia.services.quest_hierarchy_service import (
 from app.pages.lazy_quests_page import LazyQuestsPage
 from app.pages.quests_page import HIERARCHY_ID_ROLE, HIERARCHY_KIND_ROLE
 from app.quest_catalog import QuestAchievementSeries, QuestCatalog, QuestRecord
-from app.storage import KEY_SESSION_ORDER
+from app.constants import KEY_SESSION_ORDER
 
 
 def quest(quest_id: int, name: str, category: str, criterion: str = "") -> QuestRecord:
