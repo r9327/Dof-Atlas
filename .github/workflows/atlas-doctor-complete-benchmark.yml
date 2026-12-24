@@ -237,8 +237,9 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: doctor-ui-verdict-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          pattern: doctor-ui-verdict-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-*
           path: artifacts/doctor_complete/inputs/ui
+          merge-multiple: false
 
       - name: Download Doctor duplicate code findings
         if: always()
@@ -341,8 +342,11 @@ jobs:
           app_reports = [app_report] if app_report is not None else []
           for filename in app_reports:
               inputs.append("app_navigation=" + filename.relative_to(root).as_posix())
-          for filename in (directory / "ui").rglob("ui_campaign_verdict.json"):
-              inputs.append("qt_ui=" + filename.relative_to(root).as_posix())
+          ui_verdict = latest_attempt_report(
+              directory / "ui", artifact_prefix=f"doctor-ui-verdict-{os.environ['SOURCE_SHA']}",
+              report_name="ui_campaign_verdict.json", run_id=run_id, max_attempt=max_attempt)
+          if ui_verdict is not None:
+              inputs.append("qt_ui=" + ui_verdict.relative_to(root).as_posix())
           duplicate_report = latest_attempt_report(
               directory / "duplicates", artifact_prefix="doctor-code-duplicate-review",
               report_name="duplicate_review.json", run_id=run_id, max_attempt=max_attempt)
