@@ -83,6 +83,9 @@ jobs:
     if: needs.plan.outputs.run_ui == 'true'
     runs-on: windows-latest
     timeout-minutes: 18
+    outputs:
+      # A verdict-only retry must find the evidence of the attempt that made it.
+      evidence_attempt: ${{ github.run_attempt }}
     env:
       QT_QPA_PLATFORM: offscreen
       QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --no-sandbox
@@ -142,7 +145,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: doctor-ui-evidence-${{ env.CANDIDATE_SHA }}
+          name: doctor-ui-evidence-${{ env.CANDIDATE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ai/runtime/atlas_doctor/ui
           include-hidden-files: true
           if-no-files-found: error
@@ -169,7 +172,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.windows.result == 'success' || needs.windows.result == 'failure'
         with:
-          name: doctor-ui-evidence-${{ env.CANDIDATE_SHA }}
+          name: doctor-ui-evidence-${{ env.CANDIDATE_SHA }}-${{ github.run_id }}-${{ needs.windows.outputs.evidence_attempt }}
           path: .ai/runtime/atlas_doctor/ui
       - name: Reject skipped required job or failed plan
         env:
@@ -185,7 +188,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: doctor-ui-verdict-${{ env.CANDIDATE_SHA }}
+          name: doctor-ui-verdict-${{ env.CANDIDATE_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ai/runtime/atlas_doctor/ui_campaign_verdict.json
           include-hidden-files: true
           if-no-files-found: error
