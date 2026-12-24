@@ -155,11 +155,7 @@ class GuideUltimeManualRuntimeService(
             filename = str(chapter_meta.get("file") or "").strip()
             if not filename:
                 raise ValueError(f"Chapitre canonique sans fichier: {chapter_id}")
-            # Bound composition memory to one canonical chapter. Sharing this
-            # memo across the whole 267-card route retained every expanded
-            # dependency graph until the very end of first-open hydration.
-            chapter_memo: dict[tuple[Path, bool], dict[str, Any]] = {}
-            chapter = load_manual_chapter(self.manual_dir / filename, _memo=chapter_memo)
+            chapter = load_manual_chapter(self.manual_dir / filename)
             stages = [row for row in chapter.get("stages", []) or [] if isinstance(row, dict)]
             stage_count_by_chapter[chapter_id] = len(stages)
             resolved_files_by_chapter[chapter_id] = [
@@ -218,11 +214,6 @@ class GuideUltimeManualRuntimeService(
                 index += 1
             if unsupported:
                 unsupported_by_chapter[chapter_id] = sorted(unsupported)
-
-            # Drop the resolved dependency graph before opening the next chapter.
-            # This is ordinary ownership cleanup, not a memory trim: no runtime
-            # behavior depends on chapter_memo after the compact rows are built.
-            chapter_memo.clear()
 
         self._link_next_cards(cards)
 
@@ -448,8 +439,7 @@ class GuideUltimeManualRuntimeService(
 
         # Compatibility fallback for old/manual cards that predate the compact
         # per-sheet payload. New canonical cards should never take this branch.
-        chapter_memo: dict[tuple[Path, bool], dict[str, Any]] = {}
-        chapter = load_manual_chapter(self.manual_dir / filename, _memo=chapter_memo)
+        chapter = load_manual_chapter(self.manual_dir / filename)
         stages = [row for row in chapter.get("stages", []) or [] if isinstance(row, dict)]
         if position >= len(stages):
             return None

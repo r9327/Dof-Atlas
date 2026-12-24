@@ -166,9 +166,28 @@ def trackable_quest_objective_ids(quest: QuestRecord) -> tuple[int, ...]:
     return tuple(ids)
 
 
-def _local_trackable_objective_ids(quest: QuestRecord) -> tuple[int, ...]:
-    """Compatibility alias for established source-objective matching."""
-    return trackable_quest_objective_ids(quest)
+_ObjectiveIdentity = tuple[bool, int | None, str]
+
+
+def _objective_identity(objective: QuestObjective) -> tuple[str, _ObjectiveIdentity]:
+    """Comparable text, then combat flag, item and canonical position."""
+    return normalize_text(documentary_instruction_text(objective.text)), (
+        bool(objective.is_combat or objective.type_id in COMBAT_OBJECTIVE_TYPES),
+        objective.item_id,
+        _canonical_source_coordinate(objective.map_label),
+    )
+
+
+def _same_objective(left: _ObjectiveIdentity, right: _ObjectiveIdentity) -> bool:
+    if left[0] != right[0]:
+        return False
+    # The same instruction can refer to different inventory items or places.
+    # A verified mismatch is evidence against identity: conflicting rows must
+    # never share completion state.
+    return all(
+        a in (None, "") or b in (None, "") or a == b
+        for a, b in zip(left[1:], right[1:])
+    )
 
 
 def _verified_source_objective_ids(quest: QuestRecord) -> dict[int, int]:
@@ -180,7 +199,7 @@ def _verified_source_objective_ids(quest: QuestRecord) -> dict[int, int]:
     Unmatched and ambiguous rows deliberately remain read-only.
     """
 
-    trackable = frozenset(_local_trackable_objective_ids(quest))
+    trackable = frozenset(trackable_quest_objective_ids(quest))
     if not trackable:
         return {}
     local = [
@@ -196,33 +215,19 @@ def _verified_source_objective_ids(quest: QuestRecord) -> dict[int, int]:
         if solution_objective(objective) is not None
     ]
 
-    def matches(left: QuestObjective, right: QuestObjective) -> bool:
-        left_text = normalize_text(documentary_instruction_text(left.text))
-        right_text = normalize_text(documentary_instruction_text(right.text))
-        if not left_text or left_text != right_text:
-            return False
-        left_combat = left.is_combat or left.type_id in COMBAT_OBJECTIVE_TYPES
-        right_combat = right.is_combat or right.type_id in COMBAT_OBJECTIVE_TYPES
-        if bool(left_combat) != bool(right_combat):
-            return False
-        if (
-            left.item_id is not None and right.item_id is not None
-            and left.item_id != right.item_id
-        ):
-            # The same instruction can refer to different inventory items.
-            # Conflicting verified item IDs must never share completion state.
-            return False
-        left_pos = _canonical_source_coordinate(left.map_label)
-        right_pos = _canonical_source_coordinate(right.map_label)
-        # A verified mismatch is evidence against identity, not permission
-        # to attach a different local objective's completion state.
-        return not (left_pos and right_pos and left_pos != right_pos)
+    # Each text is cleaned once, then only same-text rows are compared.
+    local_by_text: dict[str, list[tuple[int, _ObjectiveIdentity]]] = {}
+    for objective in local:
+        text, identity = _objective_identity(objective)
+        if text:
+            local_by_text.setdefault(text, []).append((objective.id, identity))
 
     tentative: dict[int, int] = {}
     for source_objective in source:
+        text, identity = _objective_identity(source_objective)
         candidates = [
-            objective.id for objective in local
-            if matches(source_objective, objective)
+            objective_id for objective_id, other in local_by_text.get(text, ())
+            if _same_objective(identity, other)
         ]
         if len(candidates) == 1:
             tentative[id(source_objective)] = candidates[0]

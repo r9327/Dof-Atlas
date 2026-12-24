@@ -93,14 +93,6 @@ class GuidesProgressMixin:
     def step_completed(self, guide: Guide, step: GuideStep) -> bool:
         return self.progress_calculator.step_completed(guide, step, self.current_character_key)
 
-    def set_manual_step(self, guide_id: str, step_id: str, completed: bool) -> None:
-        self.guide_progress_service.set_manual_step_completed(
-            self.current_character_key,
-            str(guide_id),
-            str(step_id),
-            bool(completed),
-        )
-
     def set_quest_completed(
         self,
         quest_id: int,
@@ -227,9 +219,6 @@ class GuidesProgressMixin:
                 self.current_character_key,
             )
         return progress.completed, progress.total, self._state(progress.completed, progress.total)
-
-    def guide_state(self, guide: Guide) -> str:
-        return self.guide_progress_tuple(guide)[2]
 
     @staticmethod
     def _state(completed: int, total: int) -> str:

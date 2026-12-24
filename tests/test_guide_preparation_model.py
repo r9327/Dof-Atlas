@@ -234,7 +234,7 @@ class GuidePreparationModelTests(unittest.TestCase):
         global_claims = []
         for meta in chapters:
             chapter = load_manual_chapter(
-                manual_dir / meta["file"], _memo={}
+                manual_dir / meta["file"]
             )
             stages = [row for row in chapter["stages"] if isinstance(row, dict)]
             self.assertEqual(len(stages), int(meta["stage_count"]), meta["id"])

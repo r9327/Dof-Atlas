@@ -46,7 +46,6 @@ class SharedGuideManualView(PreparationView):
         # The shared reader must not inherit the legacy generated route's
         # blanket button rules or its opaque background.
         self.setObjectName("SharedGuideManualView")
-        self.filter_mode = "Tout"
         self.navigate_entity = None
         self._preparation_needs: tuple[_PreparationNeed, ...] = ()
         self._preparation_preview: tuple[tuple[str, str, int, int | None], ...] = ()
@@ -103,10 +102,6 @@ class SharedGuideManualView(PreparationView):
         self.next_button.clicked.connect(lambda: self.navigate_relative(1))
         root.addWidget(nav)
 
-        self.progress_details = QLabel()
-        self.progress_details.setVisible(False)
-        self.position_label = QLabel()
-        self.position_label.setVisible(False)
 
     def _build_compact_header(self, root: QVBoxLayout) -> None:
         guide_data = getattr(self.service, "guide", None)
@@ -230,7 +225,6 @@ class SharedGuideManualView(PreparationView):
         self._preparation_loaded = False
         self._preparation_needs = ()
         self._preparation_preview = ()
-        self._sync_order_combo()
         self._refresh_header()
         self._render_window()
 
@@ -350,7 +344,7 @@ class SharedGuideManualView(PreparationView):
         if self._is_continuous_source_reading():
             self._show_reading_page(self._source_current_page_number() + int(delta))
         else:
-            super().navigate_relative(delta)
+            self._show_index(self.view_index + int(delta))
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)

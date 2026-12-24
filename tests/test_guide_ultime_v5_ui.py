@@ -9,14 +9,12 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFrame
+from PySide6.QtWidgets import QApplication
 
 from app.modules.encyclopedia.services.guide_progress_service import GuideProgressService
 from app.modules.encyclopedia.services.guide_ultime_generated_service import GuideUltimeGeneratedService
 from app.modules.encyclopedia.services.serialized_achievement_progress_service import AchievementProgressService
 from app.modules.encyclopedia.services.quest_progress_service import QuestProgressService
-from app.modules.encyclopedia.views.guide_ultime_generated_view import GuideUltimeGeneratedView
 
 
 class FakeAchievementProvider:
@@ -219,14 +217,6 @@ class GuideUltimeV5UITests(unittest.TestCase):
         self.v5.set_bonta_order("character:1", order_name)
         reloaded = AchievementProgressService(self.achievement_path)
         self.assertEqual(reloaded.alignment_order_choice("character:1"), ("bonta", order_name))
-        self.assertEqual(len(self.v5.selected_order_quest_ids("character:1")), 5)
-
-    # 12. carte classe : une branche, pas 19 profils générés
-    def test_12_class_branch_is_inferred_from_shared_completion(self):
-        self.q.set_quest_completed("character:1", 7001, True)
-        option = self.v5.inferred_class_option("character:1")
-        self.assertIsNotNone(option)
-        self.assertEqual(option["class"], "Huppermage")
 
     # 13. passage automatique à la prochaine carte
     def test_13_auto_advance_after_real_completion(self):
@@ -243,35 +233,8 @@ class GuideUltimeV5UITests(unittest.TestCase):
         self.make_services()
         self.assertGreaterEqual(self.v5.first_incomplete_index("character:1"), 1)
 
-    def test_generated_card_cleanup_retains_parent_until_deferred_deletion(self):
-        from PySide6.QtWidgets import QWidget, QVBoxLayout
-        from types import SimpleNamespace
-
-        host = QWidget()
-        cards = QVBoxLayout(host)
-        card = QWidget()
-        cards.addWidget(card)
-        try:
-            GuideUltimeGeneratedView._clear_cards(SimpleNamespace(cards_layout=cards))
-            self.assertEqual(cards.count(), 0)
-            self.assertIs(card.parent(), host)
-        finally:
-            host.deleteLater()
-
-    def test_generated_window_reuses_card_completion_evaluation(self):
-        from unittest.mock import patch
-        view = GuideUltimeGeneratedView(self.v5, character_key="character:1")
-        try:
-            with patch.object(self.v5, "card_state", wraps=self.v5.card_state) as state:
-                view._render_window()
-                evaluated = [call.args[2] for call in state.call_args_list]
-                self.assertEqual(len(evaluated), len(set(evaluated)))
-                self.assertGreater(view.rendered_card_count, 0)
-        finally:
-            view.deleteLater()
-
     def test_order_projection_preserves_authored_rank_order_and_first_match(self):
-        from app.modules.encyclopedia.services.guide_ultime_generated_service import route_order_names, route_order_quest_ids
+        from app.modules.encyclopedia.services.guide_ultime_generated_service import route_order_names
         route = {"conditional_branches": {"order_cards": [
             None, {"options": [None, {"order": "Œil Attentif", "quest_id": 1},
                                {"order": "Œil Attentif", "quest_id": 999}]},
@@ -279,56 +242,7 @@ class GuideUltimeV5UITests(unittest.TestCase):
                          {"order": "Cœur Vaillant", "quest_id": 3}]},
         ]}}
         self.assertEqual(tuple(route_order_names(route).values()), ("Œil Attentif", "Cœur Vaillant"))
-        self.assertEqual(route_order_quest_ids(route, "ŒIL ATTENTIF"), (1, 2))
-        self.assertEqual(route_order_quest_ids(route, ""), ())
         self.assertEqual(route_order_names({}), {})
-
-    def test_generated_order_refresh_keeps_outer_signal_block(self):
-        view = GuideUltimeGeneratedView(self.v5, character_key="character:1")
-        try:
-            view.order_combo.blockSignals(True)
-            view._sync_order_combo()
-            self.assertTrue(view.order_combo.signalsBlocked())
-            view.order_combo.blockSignals(False)
-            view._sync_order_combo()
-            self.assertFalse(view.order_combo.signalsBlocked())
-        finally:
-            view.deleteLater()
-
-    def test_generated_progress_header_uses_real_common_overview(self):
-        from app.ui.components import AtlasGuideReadingHeader
-        view = GuideUltimeGeneratedView(self.v5, character_key="character:1")
-        try:
-            self.assertIsInstance(view.reading_header, AtlasGuideReadingHeader)
-            self.assertIs(view.route_bar, view.reading_header.global_progress_bar)
-            self.assertIs(view.route_progress_label, view.reading_header.global_progress_label)
-            self.assertEqual(view.reading_header.objectName(), "GuideHeader")
-            self.assertTrue(view.reading_header.guide_icon_label.isHidden())
-            self.assertIsNotNone(view.order_combo.parentWidget())
-            self.assertFalse(hasattr(view.reading_header, "preparation_button"))
-        finally:
-            view.deleteLater()
-
-    def test_generated_guide_uses_shared_scroll_without_changing_navigation(self):
-        view = GuideUltimeGeneratedView(self.v5, character_key="character:1")
-        try:
-            self.assertTrue(view.scroll.widgetResizable())
-            self.assertEqual(view.scroll.frameShape(), QFrame.NoFrame)
-            self.assertEqual(view.scroll.horizontalScrollBarPolicy(), Qt.ScrollBarAlwaysOff)
-            self.assertEqual(view.scroll.objectName(), "GuideUltimeScroll")
-        finally:
-            view.close()
-            view.deleteLater()
-
-    # 15. virtualisation : jamais une instance QWidget par carte GPS
-    def test_15_view_instantiates_only_small_window(self):
-        view = GuideUltimeGeneratedView(self.v5, character_key="character:1")
-        view.show()
-        QApplication.processEvents()
-        self.assertLessEqual(view.rendered_card_count, view.WINDOW_BEFORE + view.WINDOW_AFTER + 1)
-        self.assertLess(view.rendered_card_count, len(self.v5.cards))
-        view.close()
-
 
 if __name__ == "__main__":
     unittest.main()

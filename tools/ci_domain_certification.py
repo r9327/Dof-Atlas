@@ -306,8 +306,8 @@ PR365_REVIEWED_DOMAIN_GROUPS = (
     })),
     (frozenset({"quests", "guides", "data"}), frozenset({
         "app/modules/encyclopedia/services/adventure_route_adapter.py",
-        "app/modules/encyclopedia/tools/audit_quests_guides.py",
-        "app/modules/encyclopedia/tools/audit_quests_guides_semantic.py",
+        "tools/guide_catalog/audit_quests_guides.py",
+        "tools/guide_catalog/audit_quests_guides_semantic.py",
         "app/modules/encyclopedia/tools/enrich_quests.py",
         "tests/test_normalize_text_canonical_boundary.py",
     })),
@@ -814,8 +814,6 @@ def owners_for(path: str) -> frozenset[str]:
         "app/modules/encyclopedia/views/guides_steps_section.py",
         "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
         "app/modules/encyclopedia/views/guide_image_runtime_policy.py",
-        "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
-        "app/modules/encyclopedia/views/guide_ultime_walkthrough_card.py",
         "app/modules/encyclopedia/views/guide_continuous_route_panel.py",
         "app/modules/encyclopedia/views/ganymede_guide_shell.py",
         "tests/test_guide_continuous_route_panel.py",
@@ -828,10 +826,6 @@ def owners_for(path: str) -> frozenset[str]:
         # make_config feeds data import and Craft tests. The Qt teardown
         # helper is shared by the Guide reader's native Qt tests.
         return frozenset({"craft", "data", "guides", "ui"})
-    if path == "app/modules/encyclopedia/views/guide_ultime_generated_view.py":
-        # Concrete generated Guide Qt reader: the Guide runtime and shared
-        # Unity widgets are both direct consumers. No sibling wildcard.
-        return frozenset({"guides", "ui"})
     if path in {
         "app/modules/encyclopedia/views/__init__.py",
         "app/modules/encyclopedia/views/encyclopedia_page.py",

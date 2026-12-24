@@ -1,7 +1,7 @@
 """Check the lock of the flattened Guide Ultime manual route.
 
-Since Guides 2026 lot 3b the manual route holds one resolved file per content
-(``tools.guide_base.manual_flatten``). The lock pins each of those files by a
+Since the flattening the manual route holds one resolved file per content
+(lot 3b). The lock pins each of those files by a
 SHA-256 of its text (line endings normalised, so a Windows checkout hashes the
 same), the stage count of every chapter, and the route total. It also refuses
 any file in the folder that the manifest does not designate, so stacked

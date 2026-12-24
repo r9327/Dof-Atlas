@@ -7,7 +7,7 @@ from app.modules.encyclopedia.services.guide_ultime_generated_service import (
     GuideUltimeGeneratedService,
     _norm,
     _safe_int,
-    route_order_names, route_order_quest_ids,
+    route_order_names,
 )
 
 
@@ -145,12 +145,6 @@ class GuideUltimeRuntimeService(GuideUltimeGeneratedService):
         available = route_order_names(self.route)
         return tuple(available[_norm(expected)] for expected in BONTA_ORDERS
                      if _norm(expected) in available)
-
-    def selected_order_quest_ids(self, character_key: str) -> tuple[int, ...]:
-        selected = self.selected_order_name(character_key)
-        if not selected or _norm(selected) not in {_norm(value) for value in self.bonta_order_names()}:
-            return ()
-        return route_order_quest_ids(self.route, selected)[:5]
 
     def class_gate_satisfied(
         self,

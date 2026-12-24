@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from app.core.numbers import optional_int
@@ -17,6 +18,14 @@ from app.modules.encyclopedia.services.guide_ultime_manual_stage_fields import (
     _PREREQUISITE_STAGE_FIELDS,
     _RUNTIME_NARRATIVE_STAGE_FIELDS,
 )
+
+_GATE_FIELDS = ("conditions", "runtime_conditions", "runtime_gate", "runtime_gates", "hard_runtime_gates")
+_OPPORTUNITY_FIELDS = ("opportunistic", "progress_also", "progress_alongside")
+_AUTHORED_TEXT_KEYS = ("requirement", "instruction", "action", "do", "note", "policy", "warning", "condition")
+
+
+def _fingerprint(row: dict[str, Any]) -> str:
+    return normalize_text(f"{row.get('position', '')} {row.get('text', '')}")
 
 
 class GuideUltimeManualLinesMixin:
@@ -64,161 +73,15 @@ class GuideUltimeManualLinesMixin:
             for value in card.get("manual_quest_names", []) or []
             if normalize_text(value)
         ]
-        source_by_fingerprint: dict[str, str] = {}
-        suppressed: set[str] = set()
-
-        def fingerprint(row: dict[str, Any]) -> str:
-            return normalize_text(
-                f"{row.get('position', '')} {row.get('text', '')}"
-            )
-
-        def remember(bucket: str, rows: list[dict[str, Any]]) -> None:
-            for row in rows:
-                key = fingerprint(row)
-                if key:
-                    source_by_fingerprint[key] = bucket
-
-        def player_value(
-            bucket: str,
-            value: Any,
-            *,
-            kind: str,
-            preparation: bool = False,
-        ) -> None:
-            rows: list[dict[str, Any]] = []
-            self._append_player_value(
-                rows,
-                value,
-                quest_names,
-                kind=kind,
-                preparation=preparation,
-            )
-            remember(bucket, rows)
-
-        def player_line(
-            bucket: str,
-            position: str,
-            value: Any,
-            *,
-            kind: str,
-        ) -> None:
-            rows: list[dict[str, Any]] = []
-            self._append_line(rows, kind, position, value, quest_names)
-            remember(bucket, rows)
-
-        for field in _PREREQUISITE_STAGE_FIELDS:
-            player_value("prepare", stage.get(field), kind="warning")
-
-        player_value(
-            "prepare",
-            card.get("manual_chapter_preparation"),
-            kind="warning",
-            preparation=True,
+        bucket_by_fingerprint = self._stage_buckets(
+            stage, quest_names, chapter_preparation=card.get("manual_chapter_preparation"),
         )
-        for field in _PREPARATION_STAGE_FIELDS:
-            bucket = "keep" if field in {"keep_in_bank", "bank_items"} else "prepare"
-            player_value(
-                bucket,
-                stage.get(field),
-                kind="warning",
-                preparation=True,
-            )
-
-        player_value("now", stage.get("take"), kind="action")
-
-        for waypoint in stage.get("waypoints", []) or []:
-            if not isinstance(waypoint, dict):
-                continue
-            wx = self._as_int(waypoint.get("x"))
-            wy = self._as_int(waypoint.get("y"))
-            label = str(waypoint.get("label") or "").strip()
-            position = self._location_text(wx, wy, label)
-            waypoint_quests = [
-                normalize_text(value)
-                for value in waypoint.get("quests", []) or []
-                if isinstance(value, str) and normalize_text(value)
-            ]
-            for action in waypoint.get("actions", []) or []:
-                rows: list[dict[str, Any]] = []
-                self._append_line(
-                    rows,
-                    "action",
-                    position,
-                    action,
-                    waypoint_quests or quest_names,
-                )
-                remember("now", rows)
-
-        for route_row in stage.get("route", []) or []:
-            if not isinstance(route_row, dict):
-                continue
-            position = self._route_row_position(route_row)
-            action = (
-                route_row.get("do")
-                or route_row.get("action")
-                or route_row.get("instruction")
-                or route_row.get("note")
-            )
-            player_line("now", position, action, kind="action")
-
-        for field in ("conditional_actions", "instructions"):
-            player_value("now", stage.get(field), kind="action")
-        for field in ("opportunistic", "progress_also", "progress_alongside"):
-            player_value("opportunity", stage.get(field), kind="action")
-
-        dungeon = stage.get("dungeon")
-        if dungeon:
-            rows: list[dict[str, Any]] = []
-            text = self._structured_target_instruction(dungeon, "donjon")
-            if text:
-                self._append_line(rows, "action", "", text, quest_names)
-            remember("boss", rows)
-        dungeons = stage.get("dungeons")
-        if dungeons:
-            rows = []
-            self._append_structured_targets(rows, dungeons, "donjon", quest_names)
-            remember("boss", rows)
-        monsters = stage.get("monsters")
-        if monsters:
-            rows = []
-            self._append_structured_targets(rows, monsters, "monstre", quest_names)
-            remember("boss", rows)
-
-        for success in self._string_list(stage.get("successes")):
-            rows = []
-            self._append_line(
-                rows,
-                "action",
-                "",
-                f"Profite du passage pour faire le succès « {success} » s'il est encore ouvert.",
-                quest_names,
-            )
-            suppressed.update(fingerprint(row) for row in rows if fingerprint(row))
-
-        for field in ("capture_note", "capture_transition"):
-            player_value("boss", stage.get(field), kind="warning")
-        for field in ("carry_forward", "defer", "future_merge"):
-            player_value("keep", stage.get(field), kind="warning")
-        for field in ("choice_policy", "conditional", "branch_policy"):
-            player_value("now", stage.get(field), kind="warning")
-        player_value("prepare", stage.get("temporal_rule"), kind="warning")
-
-        for field in _BEFORE_LEAVING_STAGE_FIELDS:
-            player_value("before_leave", stage.get(field), kind="warning")
-        for field in (
-            "conditions",
-            "runtime_conditions",
-            "runtime_gate",
-            "runtime_gates",
-            "hard_runtime_gates",
-        ):
-            player_value("prepare", stage.get(field), kind="warning")
-
+        suppressed = self._success_fingerprints(stage, quest_names)
         for row in full_lines:
-            key = fingerprint(row)
+            key = _fingerprint(row)
             if key and key in suppressed:
                 continue
-            bucket = source_by_fingerprint.get(key)
+            bucket = bucket_by_fingerprint.get(key)
             if not bucket:
                 bucket = "prepare" if str(row.get("kind") or "") == "warning" else "now"
             sections[bucket].append(copy.deepcopy(row))
@@ -227,6 +90,122 @@ class GuideUltimeManualLinesMixin:
             key: self._dedupe_lines(rows)
             for key, rows in sections.items()
         }
+
+    def _stage_buckets(
+        self, stage: dict[str, Any], quest_names: list[str], *, chapter_preparation: Any,
+    ) -> dict[str, str]:
+        """Map each authored line to its UI section; the last authored field wins."""
+        buckets: dict[str, str] = {}
+
+        def remember(bucket: str, rows: list[dict[str, Any]]) -> None:
+            for row in rows:
+                key = _fingerprint(row)
+                if key:
+                    buckets[key] = bucket
+
+        def fields(bucket: str, names: Iterable[str], kind: str, *, preparation: bool = False) -> None:
+            for field in names:
+                remember(bucket, self._player_value_lines(
+                    stage.get(field), quest_names, kind=kind, preparation=preparation,
+                ))
+
+        fields("prepare", _PREREQUISITE_STAGE_FIELDS, "warning")
+        remember("prepare", self._player_value_lines(
+            chapter_preparation, quest_names, kind="warning", preparation=True,
+        ))
+        for field in _PREPARATION_STAGE_FIELDS:
+            bucket = "keep" if field in {"keep_in_bank", "bank_items"} else "prepare"
+            fields(bucket, (field,), "warning", preparation=True)
+        fields("now", ("take",), "action")
+
+        moves: list[dict[str, Any]] = []
+        for position, action, names, _source in self._waypoint_actions(stage, quest_names):
+            self._append_line(moves, "action", position, action, names)
+        for position, action, _source in self._route_actions(stage):
+            self._append_line(moves, "action", position, action, quest_names)
+        remember("now", moves)
+
+        fields("now", ("conditional_actions", "instructions"), "action")
+        fields("opportunity", _OPPORTUNITY_FIELDS, "action")
+        targets: list[dict[str, Any]] = []
+        for value, target_kind in self._stage_targets(stage):
+            rows: list[dict[str, Any]] = []
+            self._append_structured_targets(rows, value, target_kind, quest_names)
+            targets.extend(rows)
+        remember("boss", targets)
+
+        fields("boss", ("capture_note", "capture_transition"), "warning")
+        fields("keep", ("carry_forward", "defer", "future_merge"), "warning")
+        fields("now", ("choice_policy", "conditional", "branch_policy"), "warning")
+        fields("prepare", ("temporal_rule",), "warning")
+        fields("before_leave", _BEFORE_LEAVING_STAGE_FIELDS, "warning")
+        fields("prepare", _GATE_FIELDS, "warning")
+        return buckets
+
+    def _success_fingerprints(self, stage: dict[str, Any], quest_names: list[str]) -> set[str]:
+        rows: list[dict[str, Any]] = []
+        for success in self._string_list(stage.get("successes")):
+            self._append_success_line(rows, success, quest_names)
+        return {key for key in map(_fingerprint, rows) if key}
+
+    def _append_success_line(
+        self, result: list[dict[str, Any]], success: str, quest_names: list[str],
+    ) -> None:
+        self._append_line(
+            result, "action", "",
+            f"Profite du passage pour faire le succès « {success} » s'il est encore ouvert.",
+            quest_names,
+        )
+
+    @staticmethod
+    def _stage_targets(stage: dict[str, Any]) -> list[tuple[Any, str]]:
+        return [
+            (stage[field], target_kind)
+            for field, target_kind in (("dungeon", "donjon"), ("dungeons", "donjon"), ("monsters", "monstre"))
+            if stage.get(field)
+        ]
+
+    def _waypoint_actions(
+        self, stage: dict[str, Any], quest_names: list[str],
+    ) -> Iterator[tuple[str, Any, list[str], dict[str, Any]]]:
+        """Yield position, text, quest names and image source of each waypoint action."""
+        for waypoint in stage.get("waypoints", []) or []:
+            if not isinstance(waypoint, dict):
+                continue
+            position = self._location_text(
+                self._as_int(waypoint.get("x")),
+                self._as_int(waypoint.get("y")),
+                str(waypoint.get("label") or "").strip(),
+            )
+            waypoint_quests = [
+                normalize_text(value)
+                for value in waypoint.get("quests", []) or []
+                if isinstance(value, str) and normalize_text(value)
+            ]
+            for action in waypoint.get("actions", []) or []:
+                source = action if isinstance(action, dict) else {}
+                value = (
+                    source.get("do") or source.get("action")
+                    or source.get("instruction") or source.get("text")
+                ) if isinstance(action, dict) else action
+                yield position, value, waypoint_quests or quest_names, source
+
+    def _route_actions(self, stage: dict[str, Any]) -> Iterator[tuple[str, Any, dict[str, Any]]]:
+        """Yield position, text and image source of each authored route row."""
+        for row in stage.get("route", []) or []:
+            if isinstance(row, dict):
+                yield (
+                    self._route_row_position(row),
+                    row.get("do") or row.get("action") or row.get("instruction") or row.get("note"),
+                    row,
+                )
+
+    def _player_value_lines(
+        self, value: Any, quest_names: list[str], *, kind: str, preparation: bool = False,
+    ) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        self._append_player_value(rows, value, quest_names, kind=kind, preparation=preparation)
+        return rows
 
     def _stage_lines(
         self,
@@ -258,94 +237,22 @@ class GuideUltimeManualLinesMixin:
 
         self._append_player_value(result, stage.get("take"), quest_names, kind="action")
 
-        waypoints = [row for row in stage.get("waypoints", []) or [] if isinstance(row, dict)]
-        for waypoint in waypoints:
-            wx = self._as_int(waypoint.get("x"))
-            wy = self._as_int(waypoint.get("y"))
-            label = str(waypoint.get("label") or "").strip()
-            position = self._location_text(wx, wy, label)
-            waypoint_quests = [
-                normalize_text(value)
-                for value in waypoint.get("quests", []) or []
-                if isinstance(value, str) and normalize_text(value)
-            ]
-            for action in waypoint.get("actions", []) or []:
-                # A waypoint action may carry its own screenshot. Preserve
-                # only explicitly authored media on that exact action row.
-                value = (
-                    action.get("do") or action.get("action")
-                    or action.get("instruction") or action.get("text")
-                    if isinstance(action, dict) else action
-                )
-                before = len(result)
-                self._append_line(
-                    result, "action", position, value,
-                    waypoint_quests or quest_names,
-                )
-                self._forward_authored_line_images(
-                    result, before, action if isinstance(action, dict) else {},
-                    position=position,
-                )
-
-        for route_row in stage.get("route", []) or []:
-            if not isinstance(route_row, dict):
-                continue
-            position = self._route_row_position(route_row)
-            raw_action = (
-                route_row.get("do")
-                or route_row.get("action")
-                or route_row.get("instruction")
-                or route_row.get("note")
-            )
+        # An action may carry its own screenshot: only explicitly authored
+        # media stays attached, on that exact action row.
+        for position, action, names, source in self._waypoint_actions(stage, quest_names):
             before = len(result)
-            self._append_line(result, "action", position, raw_action, quest_names)
-            self._forward_authored_line_images(
-                result, before, route_row, position=position,
-            )
+            self._append_line(result, "action", position, action, names)
+            self._forward_authored_line_images(result, before, source, position=position)
+        for position, action, source in self._route_actions(stage):
+            before = len(result)
+            self._append_line(result, "action", position, action, quest_names)
+            self._forward_authored_line_images(result, before, source, position=position)
 
-        for field in (
-            "conditional_actions",
-            "instructions",
-            "opportunistic",
-            "progress_also",
-            "progress_alongside",
-        ):
+        for field in ("conditional_actions", "instructions", *_OPPORTUNITY_FIELDS):
             self._append_player_value(result, stage.get(field), quest_names, kind="action")
-
-        dungeon = stage.get("dungeon")
-        if dungeon:
-            text = self._structured_target_instruction(dungeon, "donjon")
-            if text and not self._line_mentions_target(result, dungeon):
-                self._append_line(result, "action", "", text, quest_names)
-        dungeons = stage.get("dungeons")
-        if dungeons:
-            self._append_structured_targets(result, dungeons, "donjon", quest_names)
-
-        monsters = stage.get("monsters")
-        if monsters:
-            self._append_structured_targets(result, monsters, "monstre", quest_names)
-
-        successes = self._string_list(stage.get("successes"))
-        if successes:
-            # One normalized view of authored lines for this stage. Re-running
-            # normalize_text on *every* line for each Success dominated the
-            # final Guide-complet checkpoint on the Windows Doctor trace.
-            normalized_lines = [normalize_text(row.get("text")) for row in result]
-            for success in successes:
-                needle = normalize_text(success)
-                if not needle or not any(needle in text for text in normalized_lines):
-                    previous_count = len(result)
-                    self._append_line(
-                        result, "action", "",
-                        f"Profite du passage pour faire le succès « {success} » s'il est encore ouvert.",
-                        quest_names,
-                    )
-                    # A source instruction can be filtered by the canonical
-                    # authoring rules; cache only rows actually appended.
-                    normalized_lines.extend(
-                        normalize_text(row.get("text"))
-                        for row in result[previous_count:]
-                    )
+        for value, target_kind in self._stage_targets(stage):
+            self._append_structured_targets(result, value, target_kind, quest_names)
+        self._append_missing_successes(result, stage, quest_names)
 
         # Narrative authoring fields are not decorative: they carry capture,
         # deferral, temporal and branch policies that must remain visible at the
@@ -356,10 +263,32 @@ class GuideUltimeManualLinesMixin:
         for field in _BEFORE_LEAVING_STAGE_FIELDS:
             self._append_player_value(result, stage.get(field), quest_names, kind="warning")
 
-        for field in ("conditions", "runtime_conditions", "runtime_gate", "runtime_gates", "hard_runtime_gates"):
+        for field in _GATE_FIELDS:
             self._append_player_value(result, stage.get(field), quest_names, kind="warning")
 
         return self._dedupe_lines(result)
+
+    def _append_missing_successes(
+        self, result: list[dict[str, Any]], stage: dict[str, Any], quest_names: list[str],
+    ) -> None:
+        successes = self._string_list(stage.get("successes"))
+        if not successes:
+            return
+        # One normalized view of authored lines for this stage. Re-running
+        # normalize_text on *every* line for each Success dominated the
+        # final Guide-complet checkpoint on the Windows Doctor trace.
+        normalized_lines = [normalize_text(row.get("text")) for row in result]
+        for success in successes:
+            needle = normalize_text(success)
+            if needle and any(needle in text for text in normalized_lines):
+                continue
+            previous_count = len(result)
+            self._append_success_line(result, success, quest_names)
+            # A source instruction can be filtered by the canonical
+            # authoring rules; cache only rows actually appended.
+            normalized_lines.extend(
+                normalize_text(row.get("text")) for row in result[previous_count:]
+            )
 
     def _append_player_value(
         self,
@@ -370,12 +299,8 @@ class GuideUltimeManualLinesMixin:
         kind: str,
         preparation: bool = False,
     ) -> None:
-        if value is None or value is False:
-            return
         if isinstance(value, str):
             self._append_line(result, kind, "", value, quest_names)
-            return
-        if isinstance(value, (int, float)):
             return
         if isinstance(value, list):
             for child in value:
@@ -385,30 +310,41 @@ class GuideUltimeManualLinesMixin:
             return
 
         name = str(value.get("name") or value.get("item") or value.get("resource") or "").strip()
-        quantity = value.get("quantity")
-        if preparation and name:
-            text = f"Prépare {quantity} × {name}." if quantity not in (None, "") else f"Prépare {name}."
-            alternative = str(value.get("alternative") or "").strip()
-            policy = str(value.get("policy") or "").strip()
-            why = str(value.get("why") or value.get("for") or "").strip()
-            if alternative:
-                text += f" Alternative : {alternative}."
-            if policy:
-                text += f" {policy}"
-            elif why:
-                text += f" À garder pour {why}."
-            self._append_line(result, kind, "", text, quest_names)
-
         kamas = value.get("kamas")
+        if preparation and name:
+            self._append_line(result, kind, "", self._preparation_text(name, value), quest_names)
         if preparation and kamas not in (None, ""):
             suffix = str(value.get("for") or value.get("policy") or "").strip()
-            text = f"Prévois {kamas} kamas."
-            if suffix:
-                text += f" {suffix}"
-            self._append_line(result, kind, "", text, quest_names)
+            self._append_line(
+                result, kind, "", f"Prévois {kamas} kamas." + (f" {suffix}" if suffix else ""), quest_names,
+            )
+        self._append_authored_texts(result, value, quest_names, kind=kind)
 
+        if not name and kamas in (None, ""):
+            for key, child in value.items():
+                if key not in _AUTHORED_TEXT_KEYS and isinstance(child, (list, dict)):
+                    self._append_player_value(result, child, quest_names, kind=kind, preparation=preparation)
+
+    @staticmethod
+    def _preparation_text(name: str, value: dict[str, Any]) -> str:
+        quantity = value.get("quantity")
+        text = f"Prépare {quantity} × {name}." if quantity not in (None, "") else f"Prépare {name}."
+        alternative = str(value.get("alternative") or "").strip()
+        policy = str(value.get("policy") or "").strip()
+        why = str(value.get("why") or value.get("for") or "").strip()
+        if alternative:
+            text += f" Alternative : {alternative}."
+        if policy:
+            text += f" {policy}"
+        elif why:
+            text += f" À garder pour {why}."
+        return text
+
+    def _append_authored_texts(
+        self, result: list[dict[str, Any]], value: dict[str, Any], quest_names: list[str], *, kind: str,
+    ) -> None:
         media_attached = False
-        for key in ("requirement", "instruction", "action", "do", "note", "policy", "warning", "condition"):
+        for key in _AUTHORED_TEXT_KEYS:
             child = value.get(key)
             if isinstance(child, str) and child.strip():
                 before = len(result)
@@ -420,13 +356,6 @@ class GuideUltimeManualLinesMixin:
         if not media_attached and has_source_images(value):
             # The authored value might contain an image but no text at all.
             self._forward_authored_line_images(result, len(result), value)
-
-        if not name and kamas in (None, ""):
-            for key, child in value.items():
-                if key in {"requirement", "instruction", "action", "do", "note", "policy", "warning", "condition"}:
-                    continue
-                if isinstance(child, (list, dict)):
-                    self._append_player_value(result, child, quest_names, kind=kind, preparation=preparation)
 
     def _append_structured_targets(
         self,

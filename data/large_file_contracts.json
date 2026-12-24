@@ -8,7 +8,7 @@
       "generator": "app/modules/encyclopedia/tools/enrich_quests.py",
       "consumers": [
         "app/quest_catalog.py",
-        "app/modules/encyclopedia/services/guide_path_profiles.py"
+        "tools/guide_catalog/guide_path_profiles.py"
       ],
       "regeneration": "py -3.13 -m app.modules.encyclopedia.tools.enrich_quests",
       "regeneration_requires_network": true,

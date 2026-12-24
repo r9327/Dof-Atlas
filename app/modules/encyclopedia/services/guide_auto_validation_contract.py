@@ -503,71 +503,8 @@ def clear_auto_validation_contract_cache() -> None:
         _CONTRACT_CACHE.clear()
 
 
-def route_progress_counts(service: Any, character_key: str, contract: dict[str, Any] | None = None) -> dict[str, int]:
-    cards = list(getattr(service, "cards", []) or [])
-
-    # Manual runtime services expose a revision-aware route key. Refresh first so
-    # an external or peer-written progress change can never be hidden by a cache
-    # hit. The three reloads are signature/generation fast-paths when unchanged.
-    cache_key_getter = getattr(service, "_route_cache_key", None)
-    if callable(cache_key_getter):
-        reload_progress = getattr(service, "reload_progress", None)
-        if callable(reload_progress):
-            reload_progress()
-
-    cache_key = None
-    if contract is not None and callable(cache_key_getter):
-        cache_key = (cache_key_getter(character_key), id(contract))
-        cache = getattr(service, "_route_progress_counts_cache", None)
-        if isinstance(cache, dict) and cache_key in cache:
-            return dict(cache[cache_key])
-
-    contract = contract or build_route_auto_validation_contract(cards)
-
-    quest_ids = {
-        int(target["quest_id"])
-        for row in contract.get("cards", []) or []
-        for target in row.get("quests", []) or []
-        if _safe_int(target.get("quest_id")) is not None
-    }
-    completed_quests = set(service.quest_progress.completed_quest_ids(character_key))
-
-    dungeon_total = 0
-    dungeon_done = 0
-    contract_by_key = {str(row.get("card_key") or ""): row for row in contract.get("cards", []) or []}
-    for index, card in enumerate(cards):
-        row = contract_by_key.get(_stable_card_key(card), {})
-        count = len(row.get("dungeons", []) or [])
-        if not count:
-            continue
-        dungeon_total += count
-        if callable(cache_key_getter):
-            complete = service.card_state(
-                character_key,
-                card,
-                index,
-                completed_quests=completed_quests,
-            ).complete
-        else:
-            complete = service.card_state(character_key, card, index).complete
-        if complete:
-            dungeon_done += count
-
-    result = {
-        "quests_completed": len(quest_ids.intersection(completed_quests)),
-        "quests_total": len(quest_ids),
-        "dungeons_completed": dungeon_done,
-        "dungeons_total": dungeon_total,
-    }
-    if cache_key is not None and callable(cache_key_getter):
-        final_key = (cache_key_getter(character_key), id(contract))
-        service._route_progress_counts_cache = {final_key: dict(result)}
-    return result
-
-
 __all__ = [
     "AUTO_VALIDATION_SCHEMA_VERSION",
     "build_card_auto_validation_contract",
     "build_route_auto_validation_contract",
-    "route_progress_counts",
 ]

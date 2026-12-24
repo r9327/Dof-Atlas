@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from PySide6.QtGui import QImage
-from app.modules.encyclopedia.tools import audit_quests_guides as audit
+from tools.guide_catalog import audit_quests_guides as audit
 
 
 class GuideImageDecodeAuditTests(unittest.TestCase):

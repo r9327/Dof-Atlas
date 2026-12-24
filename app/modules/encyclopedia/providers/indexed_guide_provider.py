@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Lock
 
 from app.constants import ROOT_DIR
+from app.modules.encyclopedia.models import Guide
 from app.modules.encyclopedia.providers.guide_provider import GuideProvider
 
 
@@ -47,11 +48,8 @@ def _achievement_name_index(data_dir: Path) -> dict[int, str]:
         _ACHIEVEMENT_NAME_CACHE[key] = names
         return names
 
-def _drop_nested_raw(value: object, *keys: str) -> dict[str, object]:
-    if not isinstance(value, dict):
-        return {}
-    excluded = set(keys)
-    return {key: item for key, item in value.items() if key not in excluded}
+
+_TYPED_CHILDREN = frozenset({"sections", "parts", "chapters", "series", "steps"})
 
 
 class IndexedGuideProvider(GuideProvider):
@@ -64,15 +62,18 @@ class IndexedGuideProvider(GuideProvider):
         # parsed JSON tree in memory a second time. Preserve scalar/metadata raw
         # fields used by compatibility code, but cut only structural duplicates.
         for guide in self._guides:
-            object.__setattr__(guide, "raw", _drop_nested_raw(guide.raw, "sections", "parts"))
-            for section in guide.sections:
-                object.__setattr__(section, "raw", _drop_nested_raw(section.raw, "steps"))
-            for part in guide.parts:
-                object.__setattr__(part, "raw", _drop_nested_raw(part.raw, "chapters"))
-                for chapter in part.chapters:
-                    object.__setattr__(chapter, "raw", _drop_nested_raw(chapter.raw, "series"))
-                    for series in chapter.series:
-                        object.__setattr__(series, "raw", _drop_nested_raw(series.raw, "steps"))
+            self._compact_raw(guide)
+
+    @staticmethod
+    def _compact_raw(guide: Guide) -> None:
+        """A part or chapter made from an old section also carries its steps."""
+        chapters = [chapter for part in guide.parts for chapter in part.chapters]
+        series = [row for chapter in chapters for row in chapter.series]
+        for node in (guide, *guide.sections, *guide.parts, *chapters, *series):
+            raw = node.raw if isinstance(node.raw, dict) else {}
+            object.__setattr__(node, "raw", {
+                key: value for key, value in raw.items() if key not in _TYPED_CHILDREN
+            })
 
     def _achievement_name(self, achievement_id: int) -> str | None:
         provider = self.achievement_provider

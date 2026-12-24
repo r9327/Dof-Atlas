@@ -14,8 +14,8 @@ from app.modules.encyclopedia.achievement_catalog_policy import (
 )
 from app.modules.encyclopedia.providers.achievement_provider import safe_int
 from app.core.text import normalize_key as normalize_text, strip_accents
-from app.modules.encyclopedia.services.guide_criterion_references import mandatory_references
-from app.modules.encyclopedia.services.guide_path_profile_data import (
+from tools.guide_catalog.guide_criterion_references import mandatory_references
+from tools.guide_catalog.guide_path_profile_data import (
     ACHIEVEMENT_ALIASES,
     PROFILES,
     QUEST_ALIASES,

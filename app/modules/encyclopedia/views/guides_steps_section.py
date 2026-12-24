@@ -639,20 +639,6 @@ class GuidesStepsMixin:
         ) + GUIDE_SERIES_INITIAL_STEP_LIMIT
         self._populate_series_quests(guide)
 
-    def toggle_chapter(self, chapter_id: str) -> None:
-        guide = self.current_guide()
-        if guide is None:
-            return
-        opened = self.expanded_chapters.setdefault(guide.id, set())
-        if chapter_id in opened:
-            opened.clear()
-        else:
-            self.expanded_chapters[guide.id] = {str(chapter_id)}
-        if self.state == self.QUEST_DETAIL and self.current_quest_id is not None:
-            self.show_quest_detail(self.current_quest_id, preserve_scroll=True)
-        else:
-            self.show_guide_overview(guide.id, preserve_scroll=True)
-
     def step_for_quest(self, guide: Guide, quest_id: int) -> GuideStep | None:
         for step in guide.steps:
             if step.step_type == "quest" and step.entity_id == int(quest_id):

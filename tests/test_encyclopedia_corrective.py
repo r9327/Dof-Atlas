@@ -12,8 +12,6 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QSpinBox
 
 from app.constants import KEY_SESSION_ORDER
@@ -24,7 +22,7 @@ from app.modules.encyclopedia.providers import (
     GuideProvider,
     QuestProvider,
 )
-from app.modules.encyclopedia.services import AchievementProgressService, GuideProgressService, QuestGraphService
+from app.modules.encyclopedia.services import QuestGraphService
 from app.modules.encyclopedia.tools import list_dofus_items
 from app.modules.encyclopedia.views import EncyclopediaPage
 from app.modules.encyclopedia.views.guide_detail_rows import QuestLine
@@ -396,7 +394,7 @@ class EncyclopediaCorrectiveTests(unittest.TestCase):
                 set_quest_done(progress, "character:1", step.entity_id, True, view.quest_progress_path)
                 progress = load_quest_progress(view.quest_progress_path)
             view.refresh_external_progress()
-            self.assertEqual(view.guide_state(guide), "Terminé")
+            self.assertEqual(view.guide_progress_tuple(guide)[2], "Terminé")
             self.assertTrue(any(item.id == TURQUOISE_GUIDE_ID for item in view.visible_guides))
 
             page.tabs.setCurrentIndex(page.tab_labels().index(GUIDES_TAB))

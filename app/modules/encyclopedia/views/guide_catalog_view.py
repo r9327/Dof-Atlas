@@ -742,18 +742,6 @@ class GuideCatalogView(QWidget):
                             -candidate, candidate))
         return min(choices)[-1] if choices else limit
 
-    @staticmethod
-    def _grid_cell_width(viewport_width: int) -> int:
-        """Never create a grid cell wider than its actual viewport.
-
-        A 215px minimum clipped the last card when the panel was narrower
-        (notably in the stacked layout or at high Windows DPI).
-        """
-        if viewport_width <= 0:
-            return 0
-        columns = max(1, viewport_width // 230)
-        return min(320, max(1, viewport_width // columns))
-
     def _flush_grid_sync(self) -> None:
         self._grid_sync_queued = False
         if self._runtime_ready:

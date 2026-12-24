@@ -119,7 +119,7 @@ def _audit_critical_supports(canonical: dict[str, Any], errors: list[dict[str, A
     if not completion_path.is_file():
         errors.append({"code": "ocre_completion_file_missing", "file": OCRE_COMPLETION_FILE})
     else:
-        completion = load_manual_chapter(completion_path, _expand_hooks=False)  # flat: already resolved
+        completion = load_manual_chapter(completion_path)
         dependencies = set(_dependency_files(completion, chapter_id="ocre_completion_route", errors=errors))
         expected_dependencies = {
             EXPECTED_CANONICAL_SUPPORT_FILES["ocre_capture_registry"],
@@ -164,7 +164,7 @@ def audit() -> dict[str, Any]:
             continue
 
         try:
-            composed = load_manual_chapter(path, _expand_hooks=False)
+            composed = load_manual_chapter(path)
         except Exception as exc:
             errors.append({"code": "canonical_dependency_resolution_failed", "chapter": chapter_id, "file": filename, "error": str(exc)})
             continue

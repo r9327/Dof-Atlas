@@ -690,7 +690,6 @@ class ImportedSourceRuntimeTests(unittest.TestCase):
         self.assertFalse(service.card_auto_complete("character:1", card))
         self.assertEqual(service.card_automatic_values("character:1", card), ())
         self.assertFalse(service.page_checked("character:1", card))
-        self.assertEqual(service.progress("character:1").full_success_total, 0)
         self.assertFalse(self.progress_path.exists())
 
     def test_source_cards_are_detached_and_allow_no_cross_route_progress_key(self):
