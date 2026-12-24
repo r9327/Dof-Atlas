@@ -4,10 +4,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer
+from PySide6.QtCore import QSignalBlocker, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QVBoxLayout,
@@ -51,6 +52,8 @@ class ParticipantsView(GuideUltimeManualView):
         def _render_window(self, *, reset_scroll: bool = False) -> None: ...
 
     _show_all_characters = False
+    _connection_notice: QFrame | None = None
+    _header_content_layout: Any
     _connection_timer: QTimer | None = None
 
     def selected_participant_keys(self) -> tuple[str, ...]:
@@ -68,6 +71,8 @@ class ParticipantsView(GuideUltimeManualView):
         self._show_all_characters = shown
         self._offline_keys.clear()
         self._participants_changed()
+        if shown:
+            self.participants_button.setChecked(True)
 
     def _participants_changed(self) -> None:
         """New team, same step: totals, ticks and portraits follow without reopening the guide."""
@@ -173,26 +178,33 @@ class ParticipantsView(GuideUltimeManualView):
                 short.setObjectName("GuideParticipantsEmpty")
                 short.setToolTip(character.label)
                 self.participants_layout.addWidget(short)
-        self._add_connection_notice(everyone)
+        self._refresh_connection_notice(everyone)
         self.participants_layout.addStretch(1)
         self._sync_compact_action_labels()
 
-    def _add_connection_notice(self, everyone: tuple[Any, ...]) -> None:
-        """What to say when nobody is connected, and the quiet way to every character."""
+    def _refresh_connection_notice(self, everyone: tuple[Any, ...]) -> None:
+        """Say when nobody is connected, with the quiet way to every character."""
         connected = any(character.connected for character in everyone)
-        if not connected:
-            empty = QLabel("Aucun personnage connecté")
-            empty.setObjectName("GuideParticipantsEmpty")
-            self.participants_layout.addWidget(empty)
-            if not self._show_all_characters:
-                self.participants_button.setChecked(True)
-        if everyone and (self._show_all_characters or not connected):
-            link = AtlasButton("Seulement les connectés" if self._show_all_characters
-                               else "Voir tous mes personnages", size="compact")
-            link.setObjectName("GuideParticipantsAll")
-            link.clicked.connect(lambda _checked=False, shown=not self._show_all_characters:
-                                 QTimer.singleShot(0, self, lambda: self._show_all_toggled(shown)))
-            self.participants_layout.addWidget(link, 0, Qt.AlignVCenter)
+        if self._connection_notice is None:
+            if connected:
+                return
+            self._connection_notice = QFrame(self)
+            row = QHBoxLayout(self._connection_notice)
+            row.setContentsMargins(0, 0, 0, 0)
+            self.connection_label = QLabel()
+            self.connection_label.setObjectName("GuideParticipantsEmpty")
+            self.show_all_button = AtlasButton("", size="compact")
+            self.show_all_button.clicked.connect(
+                lambda _checked=False: self._show_all_toggled(not self._show_all_characters))
+            row.addWidget(self.connection_label)
+            row.addWidget(self.show_all_button)
+            row.addStretch(1)
+            self._header_content_layout.insertWidget(1, self._connection_notice)
+        self.connection_label.setText("" if connected else "Aucun personnage connecté")
+        self.show_all_button.setText(
+            "Seulement les connectés" if self._show_all_characters else "Voir tous mes personnages")
+        self.show_all_button.setVisible(bool(everyone))
+        self._connection_notice.setVisible(not connected or self._show_all_characters)
 
     @staticmethod
     def _participant_tooltip(character, class_label: str, progress: int | None) -> str:

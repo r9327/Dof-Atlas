@@ -79,6 +79,8 @@ working_set:
   - app/modules/encyclopedia/services/guide_atlas_route.py
   - app/modules/encyclopedia/services/guide_atlas_runtime.py
   - app/modules/encyclopedia/views/shared_manual_atlas_edit.py
+  - app/modules/encyclopedia/views/shared_manual_atlas_header.py
+  - app/modules/encyclopedia/views/shared_manual_atlas_pages.py
   - app/modules/encyclopedia/views/shared_manual_atlas_view.py
   - app/ui/guide_fields.py
   - tools/guide_atlas/

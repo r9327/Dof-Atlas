@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QApplication, QCheckBox
+from PySide6.QtWidgets import QApplication, QCheckBox, QLabel
 
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
@@ -285,16 +285,15 @@ class AtlasGuideReaderTests(unittest.TestCase):
         people.online.clear()
         view = reader.open(2212)
 
-        def notices() -> list[str]:
-            layout = view.participants_layout
-            return [layout.itemAt(row).widget().text() for row in range(layout.count()) if layout.itemAt(row).widget()]
-
-        self.assertEqual(notices(), ["Aucun personnage connecté", "Voir tous mes personnages"])
+        self.assertTrue(view._connection_notice.isVisibleTo(view))
+        self.assertEqual(view.connection_label.text(), "Aucun personnage connecté")
+        self.assertEqual(view.show_all_button.text(), "Voir tous mes personnages")
         self.assertTrue(view.step_pages.ticks)
-        view._show_all_toggled(True)
+        view.show_all_button.click()
         self.assertEqual(set(view._participant_buttons), {FIRST, SECOND})
         self.assertEqual(view.selected_participant_keys(), ())  # shown, still not taking part
-        self.assertIn("Alph", notices())  # same class twice: the start of the name
+        names = [label.text() for label in view.participants_panel.findChildren(QLabel)]
+        self.assertIn("Alph", names)  # same class twice: the start of the name
         view._participant_buttons[FIRST].setChecked(True)
         self.assertEqual(view.selected_participant_keys(), (FIRST,))  # picked by hand
 

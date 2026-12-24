@@ -171,6 +171,7 @@ class AtlasStepPages:
         if not batch:
             return
         view.view_index = batch[0][0]
+        self.rendered = self.current()  # only a step that is shown can be written
         for index, keys in batch:
             view._write_sheet(view.service.cards[index], index, False, only=keys)
         view._follow_active_after_progress_change()
