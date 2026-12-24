@@ -177,6 +177,7 @@
     {"guide_id":2263,"at":"ganymede_2263_s0392.1","kind":"coords_mismatch","guide":[3,-21],"game":[-25,33],"distance":54,"decision":"game_map_kept_source_position_to_review","review":true},
     {"guide_id":2263,"at":"ganymede_2263_s0392.1","kind":"npc_name_mismatch","game":6401,"source_names":[726],"decision":"game_npc_kept_source_name_to_review","review":true},
     {"guide_id":2263,"at":"ganymede_2263_s0392.9","kind":"coords_mismatch","guide":[3,-21],"game":[-25,33],"distance":54,"decision":"game_map_kept_source_position_to_review","review":true},
+    {"guide_id":2263,"at":"ganymede_2263_s0486.3","kind":"coords_mismatch","guide":[-25,33],"game":[-16,17],"distance":16,"decision":"game_map_kept_source_position_to_review","review":true},
     {"guide_id":2263,"at":"ganymede_2263_s0490.6","kind":"npc_name_mismatch","game":3223,"source_names":[1013],"decision":"game_npc_kept_source_name_to_review","review":true},
     {"guide_id":2263,"at":"ganymede_2263_s0543.6","kind":"npc_name_mismatch","game":3223,"source_names":[1013],"decision":"game_npc_kept_source_name_to_review","review":true},
     {"guide_id":2263,"at":"ganymede_2263_s0562.6","kind":"npc_name_mismatch","game":3223,"source_names":[1013],"decision":"game_npc_kept_source_name_to_review","review":true},

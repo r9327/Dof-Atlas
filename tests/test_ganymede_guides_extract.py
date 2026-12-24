@@ -186,10 +186,30 @@ class ActionTests(unittest.TestCase):
                   '</checkbox><checkbox>Talk to the <span style="color: rgb(255, 255, 0);">'
                   'Mysterious one</span></checkbox>')
         named, unnamed = build_step(901, source.SourceStep(None, 1, None, None, None, markup),
-                                    {}, table)["actions"]
+                                    {}, npc_names.GameNames(npcs=table))["actions"]
         self.assertEqual(named["npc"], {"name_ids": [5], "basis": "highlighted_name_equals_game_name"})
         self.assertEqual(unnamed["npc"], {"id": None, "status": "absent", "reason": "no_npc_tag_in_source"})
         self.assertNotIn("Keeper", json.dumps(named))
+
+    def test_a_line_keeps_the_order_of_its_gestures(self) -> None:
+        names = npc_names.GameNames(npcs={"invented keeper": (5,)}, places={"invented bay": (40,)},
+                                    replies={5: (("ask about the strange noise", 900),)})
+        markup = ('<checkbox>Zaap of Invented Bay. Enter the library. Go up the stairs. Click on the lever 3 times. '
+                  'Talk to the Invented Keeper to Ask about the... then exit to the left. 2 maps right</checkbox>'
+                  '<checkbox>Continue speaking to him: ask about the strange noise. Tip: the zorble resists.</checkbox>'
+                  '<checkbox>Then juggle with seven purple zorbles</checkbox>')
+        step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, names)
+        first, again, unknown = step["actions"]
+        self.assertEqual(first["path"], [
+            {"do": "zaap", "subareas": [40]}, {"do": "enter", "at": "bibliotheque"}, {"do": "up", "at": "escalier"},
+            {"do": "click", "at": "levier", "times": 3}, {"do": "talk", "npcs": [5]}, {"do": "say", "text": 900},
+            {"do": "exit", "side": "left"}, {"do": "walk", "maps": 2, "to": "right"}])
+        self.assertNotIn("more", first)
+        self.assertEqual(again["path"], [{"do": "talk", "same": True}, {"do": "say", "text": 900}])
+        self.assertEqual(again["tips"], 1)
+        self.assertNotIn("path", unknown)
+        self.assertEqual(unknown["more"], 4)  # flagged, its words are not kept
+        self.assertNotIn("zorble", json.dumps(step))
 
     def test_entity_without_identifier_is_counted(self) -> None:
         parsed = split_step('<checkbox>Take <item dofusdb="">?</item></checkbox>')
@@ -323,7 +343,7 @@ class CliTests(unittest.TestCase):
             {"ganymede_guide_id": 903, "listed_step_count": 5},
         ]}), encoding="utf-8")
         out = io.StringIO()
-        with redirect_stdout(out), mock.patch.object(cli.npc_names, "load", return_value={}):
+        with redirect_stdout(out), mock.patch.object(cli.npc_names, "load", return_value=npc_names.GameNames()):
             code = cli.main(["--index", str(index), "--cache-dir", str(tmp / "cache"),
                              "--output-dir", str(tmp / "out"), "--json", *extra])
         return code, json.loads(out.getvalue())

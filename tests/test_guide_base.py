@@ -131,6 +131,19 @@ class ConflictTests(unittest.TestCase):
         self.assertEqual(grouped[0]["count"], 2)
 
 
+class GanymedeSourceTests(unittest.TestCase):
+    def test_a_visit_can_hold_one_or_several_objectives(self) -> None:
+        def action(n: int, **objective: object) -> dict[str, object]:
+            return {"n": n, "type": "npc_talk", "quest": {"id": 1, "status": "resolved"},
+                    "objective": {"status": "resolved", **objective}}
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "9.json").write_text(json.dumps({"source": {"guide_id": 9}, "steps": [
+                {"step": 1, "stable_id": "s1", "actions": [action(1, id=4), action(2, ids=[4, 5])]}]}),
+                encoding="utf-8")
+            roles = [found.role for found in sources.ganymede(Path(tmp))]
+        self.assertEqual(roles, ["objective:4", "objective:4+5"])
+
+
 class CliTests(unittest.TestCase):
     def test_write_is_deterministic(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

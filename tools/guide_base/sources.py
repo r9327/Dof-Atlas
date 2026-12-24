@@ -53,8 +53,10 @@ def ganymede(directory: Path) -> Iterator[Occurrence]:
                 if quest.get("status") != "resolved":
                     continue
                 role = ROLES.get(action["type"])
-                if role is None and (action.get("objective") or {}).get("status") == "resolved":
-                    role = f"objective:{action['objective']['id']}"
+                objective = action.get("objective") or {}
+                if role is None and objective.get("status") == "resolved":
+                    # One visit can hold several objectives ("ids").
+                    role = "objective:" + "+".join(str(i) for i in objective.get("ids") or [objective["id"]])
                 if role:
                     yield Occurrence("quest", quest["id"], "ganymede", guide,
                                      f"{step['stable_id']}.{action['n']}",

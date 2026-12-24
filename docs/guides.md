@@ -59,12 +59,15 @@ Un ancien PASS ne vaut pas pour un nouveau commit.
 - PNJ : Ganymède surligne les noms en jaune. Un surlignage égal à un nom de PNJ du jeu
   (anglais, épinglé) donne les IDs de ce nom ; seuls les IDs sont écrits. Ce nom départage
   les candidats du jeu, et refuse un objectif choisi par élimination s'il nomme un autre PNJ.
+- Parcours : `path` donne les gestes de chaque ligne dans l'ordre (entrer, monter, cliquer,
+  parler, répondre, zaap, cartes à parcourir), avec des codes d'Atlas (`places.py`) et des IDs
+  du jeu. `more` signale une ligne qui dit plus que ces faits, `tips` une astuce non reprise.
 - Images : on note seulement qu'une action a une image (`image.count`, `relation`), jamais
   l'image ni son adresse.
 - Quantités : celle du guide, sinon celle de l'objectif de quête qui nomme l'objet ou le
   monstre. Sinon `quantity_reason`.
 
-Résolu au 24/12 : quêtes 97 %, objets 99,8 %, PNJ 73 %, objectifs 49 %, cartes 11 %
+Résolu au 24/12 : quêtes 97 %, objets 99,8 %, PNJ 83 %, objectifs 49 %, cartes 11 %
 (surtout à cause des déplacements relatifs).
 
 ```powershell

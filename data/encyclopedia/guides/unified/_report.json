@@ -23,7 +23,7 @@
     "quests_in_a_guide": 1383,
     "quests_by_source": {
       "atlas": 1264,
-      "ganymede": 1099,
+      "ganymede": 1090,
       "manual": 815
     },
     "quests_without_start": 211,
@@ -103,9 +103,9 @@
     "conflicts_by_kind": {
       "declared_prerequisite_not_in_game": 57,
       "game_criterion_unreadable": 2,
-      "location_mismatch": 376,
+      "location_mismatch": 247,
       "manual_name_unresolved": 198,
-      "order_before_prerequisite": 22
+      "order_before_prerequisite": 64
     },
     "all_deterministic": true
   }

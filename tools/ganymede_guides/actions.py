@@ -53,7 +53,7 @@ def coordinates(text: str) -> list[list[int]]:
     return found
 
 
-def _refs_with_quantities(segment: Segment) -> list[dict[str, Any]]:
+def refs_with_quantities(segment: Segment) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     pieces = segment.pieces
     for index, piece in enumerate(pieces):
@@ -95,7 +95,7 @@ def classify(segment: Segment, *, first_body_of_block: bool,
     block and is carried by the action's ``quest`` context, not by its refs.
     """
     text = segment.text
-    refs = _refs_with_quantities(segment)
+    refs = refs_with_quantities(segment)
     if segment.kind == "block_body" and own_quest is not None:
         refs = [r for r in refs if not (r["kind"] == "quest" and r["dofusdb_id"] == own_quest)]
     coords = coordinates(text)
