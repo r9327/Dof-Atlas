@@ -11,9 +11,7 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
 - **Dofus Sylvestre** : deuxième guide optimisé.
 - **Guides « pas à pas »** : 95 guides, 7 704 étapes, écrits par Atlas depuis les faits
   de Ganymède et du jeu, ouverts dans l'app. Essai Windows avec Dofus : à faire (#569).
-- **Parcours générés** Ultime et Rush : aperçus de développement, non branchés.
-
-Un ancien PASS ne vaut pas pour un nouveau commit.
+- **Parcours générés** Ultime et Rush : aperçus, non branchés.
 
 ## Règles produit
 
@@ -98,27 +96,23 @@ py -3.13 -m tools.guide_base           # contrôle, n'écrit rien
 py -3.13 -m tools.guide_base --write   # réécrit la base
 ```
 
-Il faut les données du jeu (`docs/donnees.md`) et les guides résolus. Sortie 1 : deux
+Il faut les données du jeu (`docs/donnees.md`). Sortie 1 : deux
 constructions différentes; 2 : entrée absente ou non conforme. Résultats et bilan chiffré
 (`_report.json`) : `data/encyclopedia/guides/unified/`.
 
 ## Mettre un guide importé en service
 
-1. **Comparer** la source et Atlas, avant et après, avec `tools.atlas_guide_conformity`.
-   Zéro écart, inventaire complet, référence indépendante de l'export Atlas.
-2. **Préparer** un candidat hors de l'app : `tools.atlas_guide_pipeline`. Il ne s'active
-   jamais seul.
-3. **Installer** en transaction : `tools.atlas_guide_package_publisher`. Version immuable,
-   sélection vérifiée, retour arrière sans toucher à la progression.
-4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source et version contrôlés, plus
-   un témoin indépendant révocable. Un doute : guide fermé, jamais un autre à la place.
-5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362), avant le guide suivant.
+Circuit réservé à un export externe; les 95 guides suivent la section suivante.
 
-Le registre de production et ce témoin n'existent pas encore. Un drapeau dans un JSON,
-une empreinte ou un test sur données fictives ne remplacent ni l'un ni l'autre.
-Diagnostic manuel du pilote : `tests/test_atlas_guide_live_cawotte_probe.py`.
+1. **Comparer** avec `tools.atlas_guide_conformity` : zéro écart, inventaire complet.
+2. **Préparer** un candidat hors de l'app : `tools.atlas_guide_pipeline`.
+3. **Installer** en transaction : `tools.atlas_guide_package_publisher`, retour arrière
+   sans toucher à la progression.
+4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source, version et témoin
+   indépendant contrôlés. Un doute : guide fermé, jamais un autre à la place.
+5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362).
 
-Ce circuit sert à un export externe. Les 95 guides pas à pas suivent la section suivante.
+Le registre de production et ce témoin n'existent pas encore.
 
 ## Les 95 guides pas à pas
 
@@ -136,11 +130,10 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 - « Modifier cette étape » : texte, astuce et capture. Tout est gardé hors Git dans
   `data/local/guide_edits/`, à côté des guides : une régénération n'y touche pas. Si la ligne
   d'Atlas a changé depuis, l'astérisque revient et la version du propriétaire reste affichée.
-- « Captures à faire » : étape, position à copier, quoi montrer, dans l'ordre de la route.
-- En-tête : prérequis cochés par personnage (quêtes et succès par la progression partagée),
-  objets, donjons, monstres, pierres d'âme et métiers.
+- « Captures à faire » : étape, position à copier, quoi montrer.
+- En-tête : prérequis cochés par personnage, objets, donjons, monstres, métiers.
 - Un fichier qui ne correspond pas à l'index ne s'ouvre pas. Retour arrière : annuler le
-  commit du guide et de l'index; la progression n'est pas touchée.
+  commit; la progression n'est pas touchée.
 
 ## Générateur de parcours
 
@@ -150,12 +143,9 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 - On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
 - Priorité : prérequis et niveaux, puis moins de cartes revisitées, puis moins de marche.
 - Une carte inconnue reste inconnue. Deux cartes aux mêmes coordonnées sont différentes.
-- L'XP ne départage jamais deux quêtes. Un gain au passage ne justifie pas un détour.
 - Combat commun proposé seulement si boss, salle, instance, prises et prérequis
   concordent. Le même boss ne suffit pas.
 - Les stocks sont annoncés, jamais supposés acquis. Événements exclus.
-- Les guides du web servent à comparer; ils ne créent ni prérequis ni verrou.
-- Le parcours d'origine reste disponible si un bloc optimisé ne convient pas.
 
 ```powershell
 py -3.13 -m tools.guide_routes generer --inputs <sources> --stable <export-client> --sortie <nouveau-dossier>
@@ -163,9 +153,7 @@ py -3.13 -m tools.guide_routes bilan --inputs <sources> --snapshot <instantané>
 py -3.13 -m tools.guide_routes regressions --inputs <sources>
 ```
 
-Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460. Premiers cas à
-vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523, 1524,
-1526).
+Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460.
 
 ## Contrôler les guides
 
@@ -183,11 +171,8 @@ diagnostics and must not be promoted blindly from REVIEW to HARD.
 
 Après une modification voulue de la route Ultime, réécrire son verrou avec
 `tools.audit_guide_ultime_canonical_lock --write`. Il refuse une empreinte ou un nombre de
-fiches différent, et tout fichier du dossier que le manifeste ne nomme pas. Une phrase de la
-route qui cite une ancienne version renvoie à l'historique Git : ne pas la corriger, car des
-identifiants de progression en dépendent.
-
-Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
+fiches différent, et tout fichier du dossier que le manifeste ne nomme pas. Ne pas
+corriger une phrase de la route qui cite une ancienne version : des identifiants en dépendent.
 
 ## Où c'est dans le code
 

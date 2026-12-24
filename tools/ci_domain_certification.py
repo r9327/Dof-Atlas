@@ -789,6 +789,8 @@ def owners_for(path: str) -> frozenset[str]:
     if path in {
         "app/modules/encyclopedia/views/shared_manual_guide_view.py",
         "app/modules/encyclopedia/views/shared_manual_card.py",
+        "app/modules/encyclopedia/views/shared_manual_atlas_edit.py",
+        "app/modules/encyclopedia/views/shared_manual_atlas_view.py",
         "app/modules/encyclopedia/views/shared_manual_card_combat.py",
         "app/modules/encyclopedia/views/shared_manual_card_text.py",
         "app/modules/encyclopedia/views/shared_manual_objectives.py",
