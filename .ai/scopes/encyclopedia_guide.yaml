@@ -85,8 +85,6 @@ working_set:
   - tests/atlas_guide_reader_case.py
   - tests/test_guide_atlas.py
   - tests/test_guide_atlas_reader.py
-  - data/encyclopedia/guides/ganymede_main_index.json
-  - data/encyclopedia/guides/atlas_guides/
   - tools/atlas_guide_candidate_store.py
   - tools/atlas_guide_conformity.py
   - tools/atlas_guide_importer.py
@@ -98,6 +96,8 @@ working_set:
   - docs/guides.md
   - data/encyclopedia/guides/ganymede_extracted/
   - data/encyclopedia/guides/ganymede_resolved/
+  - data/encyclopedia/guides/ganymede_main_index.json
+  - data/encyclopedia/guides/atlas_guides/
   - data/encyclopedia/guides/unified/
   - tools/build_guide_ultime_gps_route.py
   - tools/atlas_guide_sequence_gate.py
