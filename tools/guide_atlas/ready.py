@@ -19,7 +19,8 @@ if TYPE_CHECKING:
     from tools.guide_atlas.facts import Facts
 
 Unit = dict[str, Any]
-_BRING = re.compile(r"(Préparer|Prévoir|Suite des ressources|Rapporter ces)(?!.*(l'aide|une de|caractéristiques|attitudes)).* :$")
+_BRING = re.compile(r"(Préparer|Prévoir|Suite des ressources|Rapporter ces)(?!.*(l'aide|une de|caractéristiques|attitudes)).* :$"
+                    r"|Pour les .*, prévoir ces pierres d'âme :$|La quête .* demande de capturer .*Il faut 2 choses :$")
 _SOME = re.compile(r"(Si .*prévoir.*|(Préparer|Prévoir) une de ces ressources.*) :$")  # only for some players
 _NEEDS = re.compile(r"((Facultatif, )?Prérequis\b.*|Aucun prérequis.*|Il faut (avoir terminé|au moins le niveau|le sort).*|Avoir (terminé (?!au moins)|un métier|le métier .* au niveau).*"
                     r"|Niveau (minimum|conseillé).*|Pour ce guide, il faut.*)$")

@@ -119,6 +119,10 @@ def advised(steps: list[dict], listed: int | None) -> int | None:
     return said.pop() if len(said) == 1 else listed
 
 
+_GUIDE = re.compile(r"guide « (.+?) »")
+_NOTHING_MORE = re.compile(r"(Avoir terminé|Terminer|la quête|le|du|, étape 1\b|et|[ ,])*", re.IGNORECASE)
+
+
 def once(header: dict[str, Any]) -> None:
     """Drop the lines that only name a quest or a guide listed already, and those left empty."""
     needs = header["prerequisites"]
@@ -126,10 +130,10 @@ def once(header: dict[str, Any]) -> None:
     seen: set[str] = set()
     rows = []
     for row in needs["told"]:
-        named = [("quest", run[2]) if len(run) == 3 else ("guide", run[0].split("« ")[-1].rstrip(" »")) for run in row["t"]
-                 if len(run) == 3 or "guide « " in run[0]]
         text = "".join(run[0] for run in row["t"])
-        if text and text not in seen and not (len(named) == 1 and named[0] in listed and re.fullmatch(r"(Avoir terminé )?([Ll]a quête|[Ll]e guide) .*", text)):
+        named = {("quest", run[2]) for run in row["t"] if len(run) == 3} | {("guide", title) for title in _GUIDE.findall(text)}
+        rest = _GUIDE.sub("", "".join(run[0] for run in row["t"] if len(run) != 3))
+        if text and text not in seen and not (named and named <= listed and _NOTHING_MORE.fullmatch(rest)):
             rows.append(row)
         seen.add(text)
     needs["told"] = rows

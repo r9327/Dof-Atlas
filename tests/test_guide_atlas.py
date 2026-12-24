@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import arrivals, catalog, fidelity, opponents, ready, travel, worlds
+from tools.guide_atlas import arrivals, catalog, fidelity, header, opponents, ready, travel, worlds
 from tools.guide_atlas.build import _told, build_guide, dump
 from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
@@ -112,6 +112,15 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual(misread(page, source), [])
         self.assertTrue(misread(page + "<br>1 map left", source))
         self.assertTrue(misread(page.replace("381", "382"), source))
+
+    def test_what_must_be_done_first_is_never_listed_twice(self) -> None:
+        needs = {"quests": [{"id": 7}], "guides": [{"title": "Srambad 1"}], "told": [
+            {"step": 1, "t": [["Avoir terminé le guide « Srambad 1 », étape 1"]]},
+            {"step": 1, "t": [["La quête "], ["Deux", "quest", 7], [", le guide « Srambad 1 »"]]},
+            {"step": 1, "t": [["Avoir terminé le guide « Srambad 1 », étape 1 pour la partie de niveau 160"]]},
+            {"step": 1, "t": [["Terminer le guide « Srambad 2 »"]]}]}
+        header.once({"prerequisites": needs, "preparation": {"notes": []}})
+        self.assertEqual(["".join(run[0] for run in row["t"])[-10:] for row in needs["told"]], ["niveau 160", "Srambad 2 »"[-10:]])
 
     def test_lines_that_repeat_an_unread_gesture_are_said_once(self) -> None:
         text, _, _ = self._written({"more": 3}, {"more": 5}, {"path": [{"do": "exit"}]}, {"more": 1})
