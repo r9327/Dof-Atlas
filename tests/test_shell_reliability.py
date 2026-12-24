@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import inspect
+import linecache
 import os
 import sqlite3
+import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -355,6 +357,22 @@ class ShellReliabilityTests(unittest.TestCase):
         runner_source = inspect.getsource(StartupPreloader.run)
         self.assertIn("STARTUP_PRELOAD_TIMEOUT_SECONDS", entrypoint_source)
         self.assertIn("monotonic() - started_at", runner_source)
+
+    def test_start_drops_the_module_sources_kept_by_pyside(self) -> None:
+        class Stop(Exception):
+            pass
+
+        self.assertTrue(linecache.getlines(main.__file__))
+        with (patch.object(main, "SingleInstanceGuard") as guard,
+              patch.object(main, "configure_logging"),
+              patch.object(main, "enable_dpi_awareness", side_effect=Stop),
+              patch.object(sys, "excepthook", sys.excepthook)):
+            guard.return_value.acquire.return_value = True
+            with self.assertRaises(Stop):
+                main.main()
+        self.assertNotIn(main.__file__, linecache.cache)
+        # A traceback still finds its source line afterwards.
+        self.assertTrue(linecache.getlines(main.__file__))
 
     def test_startup_preload_keeps_heavy_modules_lazy(self) -> None:
         entrypoint_source = inspect.getsource(main.run_startup_preload)

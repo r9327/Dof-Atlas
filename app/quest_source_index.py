@@ -339,6 +339,9 @@ class JsonSourceMapping(Mapping):
                 offsets = None
         if offsets is None:
             try:
+                if self.disk_backed:
+                    self._stream_disk_index(field, cache, disk_index)
+                    return
                 offsets = self._build_offsets(field)
             except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
                 self._source_failure("lecture/parsing impossible", exc)
@@ -352,41 +355,72 @@ class JsonSourceMapping(Mapping):
                 _publish_index(temp_path, cache)
             finally:
                 temp_path.unlink(missing_ok=True)
-        normalized_offsets = {
-            int(key) if self.doduda else key: tuple(span)
-            for key, span in offsets.items()
-        }
         if self.disk_backed:
-            cache_root.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(
-                dir=cache_root,
-                suffix=".sqlite3.tmp",
-                delete=False,
-            ) as temporary:
-                temporary_path = Path(temporary.name)
-            try:
-                with closing(sqlite3.connect(temporary_path)) as connection:
-                    with connection:
-                        connection.execute(
-                            "CREATE TABLE offsets (key TEXT PRIMARY KEY, start INTEGER, end INTEGER)"
-                        )
-                        connection.executemany(
-                            "INSERT INTO offsets VALUES (?, ?, ?)",
-                            (
-                                (str(key), int(span[0]), int(span[1]))
-                                for key, span in normalized_offsets.items()
-                            ),
-                        )
-                _publish_index(temporary_path, disk_index)
-            finally:
-                temporary_path.unlink(missing_ok=True)
-            self._disk_index = disk_index
-            self._offsets = {}
+            self._write_disk_index(
+                disk_index, ((key, span[0], span[1]) for key, span in offsets.items()),
+            )
         else:
-            self._offsets = normalized_offsets
+            self._offsets = {
+                int(key) if self.doduda else key: tuple(span)
+                for key, span in offsets.items()
+            }
+
+    def _write_disk_index(self, disk_index: Path, rows) -> None:
+        """Publish the SQLite offsets of ``rows`` atomically, one row at a time."""
+        disk_index.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            dir=disk_index.parent, suffix=".sqlite3.tmp", delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+        try:
+            with closing(sqlite3.connect(temporary_path)) as connection:
+                with connection:
+                    connection.execute(
+                        "CREATE TABLE offsets (key TEXT PRIMARY KEY, start INTEGER, end INTEGER)"
+                    )
+                    # Like a dict: a repeated key keeps its place, last span wins.
+                    connection.executemany(
+                        "INSERT INTO offsets VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE "
+                        "SET start=excluded.start, end=excluded.end",
+                        ((str(int(key) if self.doduda else key), int(start), int(end))
+                         for key, start, end in rows),
+                    )
+            _publish_index(temporary_path, disk_index)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+        self._disk_index = disk_index
+        self._offsets = {}
+
+    def _stream_disk_index(self, field: str, cache: Path, disk_index: Path) -> None:
+        """Index a source without ever holding its offsets in memory (V4-32).
+
+        The language file alone costs about 80 MiB as a dictionary. The gzip
+        index read by the in-memory mappings is written during the same pass.
+        """
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=cache.parent, suffix=".tmp", delete=False) as temp:
+            temp_path = Path(temp.name)
+        try:
+            with gzip.open(temp_path, "wt", encoding="utf-8", compresslevel=1) as stream:
+
+                def copied_rows():
+                    separator = "{"
+                    for key, start, end in self._iter_offsets(field):
+                        stream.write(f"{separator}{json.dumps(key)}:[{start},{end}]")
+                        separator = ","
+                        yield key, start, end
+                    stream.write("}" if separator == "," else "{}")
+
+                self._write_disk_index(disk_index, copied_rows())
+            _publish_index(temp_path, cache)
+        finally:
+            temp_path.unlink(missing_ok=True)
 
     def _build_offsets(self, field):
-        """Build byte spans without decoding the monolithic source as one string."""
+        return {key: (start, end) for key, start, end in self._iter_offsets(field)}
+
+    def _iter_offsets(self, field):
+        """Yield byte spans without decoding the monolithic source as one string."""
 
         field_marker = json.dumps(str(field), ensure_ascii=False).encode("utf-8")
         field_pattern = re.compile(re.escape(field_marker) + rb"\s*:\s*([\[{])")
@@ -412,7 +446,7 @@ class JsonSourceMapping(Mapping):
 
         if container_start is None or container_open is None:
             self._source_failure(f"champ requis absent ({field})")
-            return {}
+            return
 
         class _Reader:
             def __init__(self, path: Path, position: int) -> None:
@@ -544,7 +578,6 @@ class JsonSourceMapping(Mapping):
                 if value not in whitespace:
                     last_non_space = reader.tell()
 
-        offsets: dict[str, tuple[int, int]] = {}
         try:
             while True:
                 skip_space()
@@ -572,7 +605,7 @@ class JsonSourceMapping(Mapping):
                     row = raw_value.get("data") if isinstance(raw_value, dict) else None
                     key = row.get("id") if isinstance(row, dict) else None
                 if key is not None:
-                    offsets[str(key)] = (value_start, value_end)
+                    yield str(key), value_start, value_end
 
                 skip_space()
                 delimiter = reader.peek()
@@ -587,7 +620,6 @@ class JsonSourceMapping(Mapping):
         finally:
             reader.close()
             values.close()
-        return offsets
 
     def __getitem__(self, key):
         with self._lock:
@@ -643,7 +675,7 @@ class JsonSourceMapping(Mapping):
             self._ensure()
             if self._disk_index is not None:
                 rows = self._disk_offset_connection().execute(
-                    "SELECT key FROM offsets"
+                    "SELECT key FROM offsets ORDER BY rowid"
                 ).fetchall()
                 return iter(
                     int(row[0]) if self.doduda else row[0]

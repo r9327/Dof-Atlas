@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ctypes
 import gc
+import linecache
 import os
 import sys
 from pathlib import Path
@@ -3162,6 +3163,9 @@ def main() -> int:
     try:
         configure_logging()
         sys.excepthook = log_uncaught_exception
+        # PySide reads the source of every imported module and leaves it in this
+        # cache (about 5 MiB); tracebacks read a file again when they need it.
+        linecache.clearcache()
         LOGGER.info("[main] start argv=%s cwd=%s", sys.argv, Path.cwd())
         enable_dpi_awareness()
         configure_windows_app_id()
