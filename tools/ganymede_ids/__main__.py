@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from tools.ganymede_guides.extract import dump_compact
 from tools.ganymede_ids import game as game_data
 from tools.ganymede_ids.guide import build_resolved, used_facts
 from tools.ganymede_ids.report import global_report
@@ -37,15 +38,6 @@ TOOL_SPEC = {
 GUIDES = game_data.ROOT / "data/encyclopedia/guides"
 DEFAULT_INPUT = GUIDES / "ganymede_extracted"
 DEFAULT_OUTPUT = GUIDES / "ganymede_resolved"
-
-
-def dump_compact(data: dict[str, Any], list_key: str) -> str:
-    """Stable JSON: one line per header key, then one line per ``list_key`` entry."""
-    line = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
-    head = [f"  {line(k)}: {line(v)}" for k, v in data.items() if k != list_key]
-    rows = ",\n    ".join(line(row) for row in data[list_key])
-    body = f"[\n    {rows}\n  ]" if data[list_key] else "[]"
-    return "{\n" + ",\n".join([*head, f"  {line(list_key)}: {body}"]) + "\n}\n"
 
 
 def load_extracted(directory: Path) -> list[dict[str, Any]]:

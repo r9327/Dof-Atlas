@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -97,11 +97,12 @@ def _locked_files() -> tuple[str, dict[str, dict[str, Any]]]:
     return tags.pop(), assets
 
 
-def read_verified(source: Path) -> tuple[str, dict[str, Any], dict[str, str]]:
+def read_verified(source: Path, names: Sequence[str] = FILES
+                  ) -> tuple[str, dict[str, Any], dict[str, str]]:
     """Read the pinned files, refusing any whose bytes differ from the lock."""
     release, assets = _locked_files()
     payloads, digests = {}, {}
-    for name in FILES:
+    for name in names:
         entry = assets.get(f"{name}.json")
         path = source / f"{name}.json"
         if entry is None:

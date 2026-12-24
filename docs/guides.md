@@ -67,6 +67,29 @@ py -3.13 -m tools.ganymede_ids --json               # relie aux IDs du jeu
 `tools.ganymede_ids` a besoin des données du jeu : voir `docs/donnees.md`. Résultats :
 `ganymede_extracted/` et `ganymede_resolved/`, dans `data/encyclopedia/guides/`.
 
+## Base unifiée
+
+`tools.guide_base` croise hors ligne le jeu, les guides Ganymède résolus, les guides Atlas et
+la route manuelle : quêtes, prérequis, lieux, donjons, monstres, succès. L'app ne lit pas
+encore cette base.
+
+- Le jeu est la référence. Chaque quête du jeu y est, citée ou non par un guide.
+- Rien n'est deviné : un code de condition sans sens établi reste `unmapped`, une condition
+  illisible reste `unknown`, avec leur valeur brute. Les codes sont sensibles à la casse.
+- Un nom de la route manuelle est rattaché seulement s'il égale un seul nom du jeu.
+- Aucun conflit n'est tranché : chacun est listé avec sa source dans `_conflicts.json`.
+- Une condition s'écrit `{"any_of": [[atome, …], …]}` : une seule des listes suffit, mais en
+  entier. Codes reconnus : `tools/guide_base/criteria.py`.
+
+```powershell
+py -3.13 -m tools.guide_base           # contrôle, n'écrit rien
+py -3.13 -m tools.guide_base --write   # réécrit la base
+```
+
+Il faut les données du jeu (`docs/donnees.md`) et les guides résolus. Sortie 1 : deux
+constructions différentes; 2 : entrée absente ou non conforme. Résultats et bilan chiffré
+(`_report.json`) : `data/encyclopedia/guides/unified/`.
+
 ## Mettre un guide importé en service
 
 1. **Comparer** la source et Atlas, avant et après, avec `tools.atlas_guide_conformity`.
