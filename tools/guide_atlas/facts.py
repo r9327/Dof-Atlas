@@ -42,7 +42,12 @@ class Facts:
         return names.pop() if len(names) == 1 else ""
 
     def is_boss(self, monster: int) -> bool:
-        return bool((self.tables["monsters"].get(monster) or {}).get("isBoss"))
+        """A monster some dungeon lists as its boss: the monster table does not say it."""
+        return monster in self._bosses
+
+    @cached_property
+    def _bosses(self) -> frozenset[int]:
+        return frozenset(int(boss) for row in self.tables["dungeons"].values() for boss in array_rows(row.get("bosses")))
 
     def item_type(self, item: int) -> int:
         return int((self.tables["items"].get(item) or {}).get("typeId") or 0)

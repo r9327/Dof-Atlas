@@ -60,15 +60,15 @@ def prerequisites(steps: list[tuple[dict, dict]], facts: Facts, earlier: list[in
             needed[other].append(quest)
         for achievement in mandatory(requires, "achievement"):
             achievements[achievement].append(quest)
-        _alternatives(requires, quests, quest, one_of)
+        _alternatives(requires, quests, quest, facts, one_of)
         for side, rank in _alignments(requires):
             if rank >= alignment.get(side, {"rank": -1})["rank"]:
                 alignment[side] = {"rank": rank, "for": quest}
     return {
         "level": {"value": level, "for": level_quest} if level else None,
-        "quests": [{"id": other, "for": sorted(set(users))} for other, users in sorted(needed.items())],
+        "quests": [{"id": other, "name": facts.name("quests", other) or None, "for": sorted(set(users))} for other, users in sorted(needed.items())],
         "one_of": one_of,
-        "achievements": [{"id": number, "for": sorted(set(users))} for number, users in sorted(achievements.items())],
+        "achievements": [{"id": number, "name": facts.name("achievements", number) or None, "for": sorted(set(users))} for number, users in sorted(achievements.items())],
         "alignments": [{"side": side, "name": ALIGNMENTS.get(side, str(side)), "rank": row["rank"] or None,
                         "for": row["for"]} for side, row in sorted(alignment.items())],
         "guides": [{"id": catalog.atlas_id(number), "title": catalog.title(number)} for number in earlier],
@@ -76,11 +76,13 @@ def prerequisites(steps: list[tuple[dict, dict]], facts: Facts, earlier: list[in
     }
 
 
-def _alternatives(requires: dict[str, Any], quests: dict[int, int], quest: int, out: list[dict[str, Any]]) -> None:
+def _alternatives(requires: dict[str, Any], quests: dict[int, int], quest: int, facts: Facts,
+                  out: list[dict[str, Any]]) -> None:
     """Quests of which one is enough: only shown when the guide itself does none of them."""
     choice = referenced(requires, "quest_done") - mandatory(requires, "quest_done")
     if choice and not choice & quests.keys():
-        out.append({"quests": sorted(choice), "for": quest})
+        out.append({"quests": sorted(choice), "names": [facts.name("quests", other) or None for other in sorted(choice)],
+                    "for": quest})
 
 
 def _alignments(requires: dict[str, Any]) -> list[tuple[int, int]]:
@@ -137,8 +139,12 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
                 first.setdefault(item, start)
                 asked[item, quest] = max(asked[item, quest], quantity)
     totals: dict[int, int] = defaultdict(int)
-    for (item, _), quantity in asked.items():
-        totals[item] += quantity
+    for (item, quest), quantity in asked.items():
+        if quest is not None:
+            totals[item] += quantity
+    for (item, quest), quantity in asked.items():
+        if quest is None:  # asked without naming the quest: it may be one already counted
+            totals[item] = max(totals[item], quantity)
     # An item the game no longer knows keeps its number and no name: the reader says "inconnu".
     return [{"id": item, "name": facts.name("items", item) or None, "quantity": totals.get(item) or None, "step": step,
              **({"craft": True} if item in made or item in facts.recipe_of else {})}

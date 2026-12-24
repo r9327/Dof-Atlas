@@ -34,7 +34,17 @@ class EncyclopediaPage(BaseEncyclopediaPage):
         self._memory_has_been_shown = False
         self._memory_release_runtime_when_idle = False
         self._memory_pending_tab_label = ""
+        if not kwargs.get("imported_source_services") and not kwargs.get("imported_source_factories"):
+            kwargs.update(self._atlas_guides())
         super().__init__(*args, **kwargs)
+
+    def _atlas_guides(self) -> dict:
+        """The guides shipped with the app; each one is read only when it opens."""
+        from app.modules.encyclopedia.services.guide_atlas_library import AtlasGuideLibrary
+
+        return AtlasGuideLibrary().page_arguments(lambda: (
+            self.guides_view.quest_progress_service, self.achievement_progress_service, self.guide_progress_service,
+        ))
 
     def _replace_with_lazy_slot(self, label: str, widget: QWidget) -> None:
         labels = self.tab_labels()

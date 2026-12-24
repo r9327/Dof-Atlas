@@ -23,7 +23,7 @@ FORBIDDEN_EXACT = {
     "data/encyclopedia/quests/orphan_images_report.json",
     "data/local/craft_selection.json",
 }
-FORBIDDEN_PREFIXES = ("artifacts/", "htmlcov/")
+FORBIDDEN_PREFIXES = ("artifacts/", "data/local/guide_edits/", "htmlcov/")
 FORBIDDEN_SUFFIXES = (
     ".json.lock",
     ".sqlite-wal",

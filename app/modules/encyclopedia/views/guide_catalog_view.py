@@ -484,6 +484,9 @@ class GuideCatalogView(QWidget):
                 guide_id,
                 f"Parcours optimisé · {count} {suffix}",
             )
+        for guide in self._source_catalog_guides:
+            if guide.description:
+                self.home_dofus_model.set_subtitle_override(guide.id, guide.description)
 
     def _populate_library_tree(self) -> None:
         """Group real guides and preview-only Ganymède references.
@@ -630,7 +633,7 @@ class GuideCatalogView(QWidget):
 
     @staticmethod
     def _library_group(category: str) -> str:
-        return {"aventure": "adventures", "iles": "islands", "evenements": "events"}.get(
+        return {"aventure": "adventures", "aventures": "adventures", "iles": "islands", "evenements": "events"}.get(
             category, category,
         )
 

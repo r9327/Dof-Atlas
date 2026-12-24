@@ -24,12 +24,15 @@ def tips(steps: list[tuple[dict, dict]], facts: Facts, header: dict[str, Any]) -
 
 def _levels(steps, facts, found) -> None:
     highest = 0
+    asked: dict[int, tuple[int, int]] = {}  # one tip per step: its most demanding quest
     for quest, step in quests_of(steps).items():
         level = int(((facts.quests.get(quest) or {}).get("level") or {}).get("min") or 0)
         if level > highest and highest and level >= highest + 5:
-            found[step].append([["À préparer : la quête "], *entity(facts, "quest", quest),
-                                [f" demande le niveau {level}."]])
+            asked[step] = (level, quest)
         highest = max(highest, level)
+    for step, (level, quest) in asked.items():
+        found[step].append([["À préparer : la quête "], *entity(facts, "quest", quest),
+                            [f" demande le niveau {level}."]])
 
 
 def _fights(steps, facts, header, found) -> None:

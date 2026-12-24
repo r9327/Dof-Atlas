@@ -81,6 +81,11 @@ class SharedGuideManualView(PreparationView):
         self._build_compact_header(root)
         self._build_preparation_panel(root)
         self._build_sheet_header(root)
+        if getattr(self.service, "atlas_guide", None) is not None:
+            from app.modules.encyclopedia.views.shared_manual_atlas_view import AtlasGuideTools
+
+            self.atlas_tools = AtlasGuideTools(self)
+            root.addWidget(self.atlas_tools.build_bar())
 
         self.scroll = configure_unity_scroll_area(QScrollArea(), borderless=True)
         self.scroll.setObjectName("GuideManualScroll")
@@ -466,6 +471,8 @@ class SharedGuideManualView(PreparationView):
             if index != self.active_index
             else "Retour au choix des Guides."
         )
+        if self.atlas_tools is not None:
+            self.atlas_tools.after_render()
         if reset_scroll:
             self._reset_scroll_to_top()
 

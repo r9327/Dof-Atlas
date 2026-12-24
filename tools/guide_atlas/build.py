@@ -13,7 +13,7 @@ from typing import Any
 
 from tools.guide_atlas import catalog, header, tips
 from tools.guide_atlas.facts import Facts
-from tools.guide_atlas.lines import Line, Run, Writer, entity, position
+from tools.guide_atlas.lines import Line, Run, Writer, entity
 
 FORMAT = "atlas.guide/v1"
 # Why a line carries "*". The reader shows the French label.
@@ -73,10 +73,10 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     quests = list(dict.fromkeys((fact.get("quest") or {}).get("id") for fact in solved["actions"]
                                 if (fact.get("quest") or {}).get("status") == "resolved"))
     lead: list[Run] = [[f"Étape {step['step']}"]]
-    if where:
-        lead += [[" · "], position([where["x"], where["y"]])]
-        if where["world"] != DOUZE:
-            lead.append([f" ({catalog.WORLDS.get(where['world'], where['world'])})"])
+    if where is None:
+        lead.append([" · position inconnue"])  # the reader shows a known one itself, ready to copy
+    elif where["world"] != DOUZE:
+        lead.append([f" · {catalog.WORLDS.get(where['world'], where['world'])}"])
     for index, quest in enumerate(quests[:3]):
         lead += [[" · Quête " if not index else ", "], *entity(facts, "quest", quest)]
     return {

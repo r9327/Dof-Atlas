@@ -63,7 +63,7 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
 def index(output: Path) -> str:
     """What the home page needs without opening any guide, and the digest of each file."""
     rows = []
-    for path in sorted(output.glob("atlas-*.json")):
+    for path in sorted(output.glob("[0-9]*.json")):
         raw = path.read_bytes()
         guide = json.loads(raw)
         rows.append({**{key: guide[key] for key in INDEX_KEYS}, "sha256": hashlib.sha256(raw).hexdigest(),

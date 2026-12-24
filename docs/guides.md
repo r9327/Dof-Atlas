@@ -9,9 +9,8 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
   statut `CERTIFIED`. Un seul fichier par contenu, sans version empilée. Verrou :
   `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
-- **Guides Ganymède** : 95 guides, 7 705 étapes, extraits et reliés aux IDs du jeu.
-  Aucun n'est activé dans l'app. Pilote : Dofus Cawotte (Dokoko seulement si Cawotte
-  est introuvable), puis un guide à la fois (#451).
+- **Guides « pas à pas »** : 95 guides, 7 704 étapes, écrits par Atlas depuis les faits
+  de Ganymède et du jeu, ouverts dans l'app. Essai Windows avec Dofus : à faire (#569).
 - **Parcours générés** Ultime et Rush : aperçus de développement, non branchés.
 
 Un ancien PASS ne vaut pas pour un nouveau commit.
@@ -119,6 +118,30 @@ Le registre de production et ce témoin n'existent pas encore. Un drapeau dans u
 une empreinte ou un test sur données fictives ne remplacent ni l'un ni l'autre.
 Diagnostic manuel du pilote : `tests/test_atlas_guide_live_cawotte_probe.py`.
 
+Ce circuit sert à un export externe. Les 95 guides pas à pas suivent la section suivante.
+
+## Les 95 guides pas à pas
+
+`tools.guide_atlas` écrit un fichier par guide dans `data/encyclopedia/guides/atlas_guides/`
+et leur index (empreinte, compteurs). Mêmes étapes et même ordre que la source; phrases et
+astuces écrites par Atlas; noms et IDs du jeu; aucun texte, image ni lien d'origine.
+
+```powershell
+py -3.13 -m tools.guide_atlas           # contrôle, n'écrit rien
+py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
+```
+
+- `* à modifier` : un fait manque, se contredit ou n'est montré que par une image. Jamais
+  deviné. Le compteur baisse quand le propriétaire valide sa version.
+- « Modifier cette étape » : texte, astuce et capture. Tout est gardé hors Git dans
+  `data/local/guide_edits/`, à côté des guides : une régénération n'y touche pas. Si la ligne
+  d'Atlas a changé depuis, l'astérisque revient et la version du propriétaire reste affichée.
+- « Captures à faire » : étape, position à copier, quoi montrer, dans l'ordre de la route.
+- En-tête : prérequis cochés par personnage (quêtes et succès par la progression partagée),
+  objets, donjons, monstres, pierres d'âme et métiers.
+- Un fichier qui ne correspond pas à l'index ne s'ouvre pas. Retour arrière : annuler le
+  commit du guide et de l'index; la progression n'est pas touchée.
+
 ## Générateur de parcours
 
 `tools.guide_routes` ordonne hors ligne deux profils : **Ultime** (succès) et **Rush**
@@ -176,6 +199,8 @@ Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
   `guide_ultime_manual_runtime_service.py`.
 - Import : `services/guide_shared_route_contract.py`,
   `guide_imported_manual_runtime_service.py`, `guide_trusted_source_package.py`.
+- Guides pas à pas : `services/guide_atlas_*.py`, `views/shared_manual_atlas_*.py`,
+  `tools/guide_atlas/`; contrôle des 95 : `tests/test_guide_atlas*.py`.
 - Progression : `services/guide_progress_service.py`.
 - Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
 

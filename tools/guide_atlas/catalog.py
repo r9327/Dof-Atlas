@@ -5,9 +5,9 @@ to the same guide whatever its title becomes.
 """
 from __future__ import annotations
 
-CATEGORIES = {"dofus": "Dofus", "alignements": "Alignements", "iles": "Îles et régions",
-              "dimensions": "Dimensions divines", "eliocalypse": "Eliocalypse", "evenements": "Événements",
-              "aventures": "Autres aventures"}
+CATEGORIES = {"dofus": "Dofus", "alignements": "Alignements", "regions": "Zones et régions",
+              "iles": "Îles et territoires", "dimensions": "Dimensions divines", "eliocalypse": "Éliocalypse",
+              "evenements": "Événements", "aventures": "Autres aventures"}
 _TITLES = {
     "dofus": """2203 Dofus Argenté|2204 Mais où sont les Dofus ?|2205 Dofus Cawotte|2208 Dokoko|2209 Dofus des Veilleurs
 2211 Dofus Émeraude|2212 Domakuro|2214 Ocre d'ambre|2216 Frigost 3 et Dofus des Glaces|2217 Dofus Turquoise|2218 Dofus Ocre
@@ -22,11 +22,12 @@ _TITLES = {
     "evenements": "2590 Halouine|2595 Pwâk|3737 Vulkania|3795 Nowel",
     "aventures": """2230 Krosmoz|2233 Fratrie des Oubliés|2236 Justiciers|2251 Guide complet|2270 Quatre sur cinq
 2284 Le secret des Dofus : prologue|2289 L'arbre qui cache la forêt""",
-    "iles": """2206 Valonia 1|2207 Camps des Bworks et des Gobelins|2210 Saharach 1|2213 Frigost 1|2215 Frigost 2|2219 Otomaï 1
-2220 Otomaï 2|2222 Saharach 2|2223 Cania 1|2224 Sidimote 1|2225 Sidimote 2|2227 Koalaks|2228 Sufokia|2229 Nimotopia
-2231 Royaume d'Amakna|2232 Cania 2|2234 Pandala 1|2235 Sidimote 3|2252 Otomaï 3|2253 Pandala 2|2254 Sidimote 4
-2255 Forêt maléfique|2259 Sidimote 5|2262 Cania 3|2264 Crocuzko|2265 Valonia 2|2266 Saharach 3|2274 Roc des Salbatroces
-2288 Valonia 3|2291 Atoll des Possédés|2292 Royaume des Martegel|2293 Pandala 3|3738 Osavora|3794 Frigost : compléments""",
+    "regions": """2206 Valonia 1|2207 Camps des Bworks et des Gobelins|2210 Saharach 1|2213 Frigost 1|2215 Frigost 2
+2222 Saharach 2|2223 Cania 1|2224 Sidimote 1|2225 Sidimote 2|2227 Koalaks|2231 Royaume d'Amakna|2232 Cania 2|2235 Sidimote 3
+2254 Sidimote 4|2255 Forêt maléfique|2259 Sidimote 5|2262 Cania 3|2265 Valonia 2|2266 Saharach 3|2274 Roc des Salbatroces
+2288 Valonia 3|3794 Frigost : compléments""",
+    "iles": """2219 Otomaï 1|2220 Otomaï 2|2228 Sufokia|2229 Nimotopia|2234 Pandala 1|2252 Otomaï 3|2253 Pandala 2
+2264 Crocuzko|2291 Atoll des Possédés|2292 Royaume des Martegel|2293 Pandala 3|3738 Osavora""",
 }
 GUIDES: dict[int, tuple[str, str]] = {
     int(number): (title, category)
@@ -37,7 +38,8 @@ GUIDES: dict[int, tuple[str, str]] = {
 
 
 def atlas_id(source_id: int) -> str:
-    return f"atlas-{source_id}"
+    """The reader already names an imported guide ``source_guide:<number>``: same number here."""
+    return str(source_id)
 
 
 def title(source_id: int) -> str:

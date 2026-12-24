@@ -453,12 +453,9 @@ class PreparationView(SourceGuideView):
         )
         source_rows = None
         if imported and not prerequisites_tab:
-            from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-                global_source_material_rows,
-            )
             # One ephemeral projection per visible material refresh. Reuse
             # it for the filter and rows, never cache it across source changes.
-            source_rows = global_source_material_rows(self.service.cards)
+            source_rows = self._source_material_rows()
         self._ensure_preparation_filters(source_rows=source_rows)
         self._clear_preparation_rows()
         if imported:

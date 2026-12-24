@@ -22,6 +22,7 @@ data/local/*.sqlite-shm
 data/local/quest_progress.json
 data/local/network_character_bindings.json
 data/local/craft_selection.json
+data/local/guide_edits/
 data/encyclopedia/progress/achievement_progress.json
 data/encyclopedia/progress/guide_progress.json
 data/bootstrap_status.txt

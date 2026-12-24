@@ -33,6 +33,7 @@ class SourceGuideView(ParticipantsView):
 
     # Set by the concrete reader when it builds its widgets.
     preparation_rows_layout: Any
+    atlas_tools: Any = None
     navigate_entity: Any
     _preview_preparation_checked: Any
     _source_rendered_anchor: Any
@@ -133,6 +134,20 @@ class SourceGuideView(ParticipantsView):
             and "source_step_id" in card for card in cards
         )
 
+    def _source_material_rows(self) -> tuple[dict[str, Any], ...]:
+        """One row per item: the guide's own header first, else its authored blocks."""
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import global_source_material_rows
+
+        own_rows = getattr(self.service, "material_rows", None)
+        return own_rows() if callable(own_rows) else global_source_material_rows(self.service.cards)
+
+    def _source_preparation_notes(self, rows: tuple[dict[str, Any], ...]) -> tuple[Any, ...]:
+        if self.atlas_tools is not None:
+            return self.atlas_tools.preparation_notes()
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import source_preparation_notes
+
+        return tuple(source_preparation_notes(self.service.cards, source_rows=rows))
+
     def _source_global_material_total(self, row: dict[str, Any]) -> int:
         """Explicit manual counter for selected participants, never live stock."""
         item_id, required = row.get("item_id"), row.get("quantity")
@@ -155,9 +170,6 @@ class SourceGuideView(ParticipantsView):
         expected_service: Any | None = None,
     ) -> None:
         """CAS-save one global ID, never invent a character or bypass revocation."""
-        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-            global_source_material_rows,
-        )
         service = self.service
         if expected_service is not None and service is not expected_service:
             return
@@ -165,7 +177,7 @@ class SourceGuideView(ParticipantsView):
         if type(item_id) is not int or type(required) is not int or required <= 0:
             return
         current = next((
-            item for item in global_source_material_rows(self.service.cards)
+            item for item in self._source_material_rows()
             if item["item_id"] == item_id
         ), None)
         if current is None or current["quantity"] != required:
@@ -223,16 +235,12 @@ class SourceGuideView(ParticipantsView):
         if not self._is_imported_source_guide():
             return False
         source_service = self.service
-        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-            global_source_material_rows, source_preparation_notes,
-        )
         rows = (
-            global_source_material_rows(self.service.cards)
-            if source_rows is None else source_rows
+            self._source_material_rows() if source_rows is None else source_rows
         )
         selected_filter = getattr(self, "_active_preparation_filter", "Tout")
         notes = (
-            source_preparation_notes(self.service.cards, source_rows=rows)
+            self._source_preparation_notes(rows)
             if selected_filter == "Tout" else ()
         )
         if not rows and not notes:
@@ -365,6 +373,9 @@ class SourceGuideView(ParticipantsView):
         rows: list[dict[str, Any]] = []
         if not prerequisites:
             return self._render_source_global_materials()
+        if self.atlas_tools is not None:
+            self.atlas_tools.render_prerequisites()
+            return True
         else:
             for source_index, card in enumerate(self.service.cards):
                 source = card.get("manual_runtime_metadata") or {}
