@@ -9,6 +9,7 @@ from app.modules.encyclopedia.services.guide_atlas_route import (
 )
 from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import ImportedSourceManualRuntimeService
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
+from app.modules.encyclopedia.services.guide_trusted_source_package import source_catalog_progress
 
 
 class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
@@ -28,9 +29,18 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
         """The guide's known totals per character: the reader multiplies by the chosen ones."""
         return tuple(
             {"item_id": row["id"], "name": row["name"] or f"Objet {row['id']} (nom inconnu)", "kind": "item",
+             "label": f"{row['name'] or row['id']} · étape {row['step']}",
              "quantity": row["quantity"], "optional": False, "source_index": row["step"] - 1}
             for row in self.header["preparation"]["items"] if row["quantity"]
         )
+
+    def guide_done(self, character_key: str, name: str) -> bool:
+        """Every step of another Atlas guide ticked for this character."""
+        guide = next((guide for guide in self.library.catalog() if guide.id.endswith(f":{name}")), None)
+        if guide is None:
+            return False
+        done, total, _ = source_catalog_progress(guide, character_key, self.guide_progress)
+        return bool(total) and done == total
 
     def step_lines(self, index: int) -> list[LineView]:
         return step_views(self.atlas_guide["steps"][index], self.edits)

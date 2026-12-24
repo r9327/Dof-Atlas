@@ -51,7 +51,7 @@ class AtlasGuideField(QLineEdit):
 
 
 class AtlasGuideTick(QCheckBox):
-    """The tick of one character in the guide header."""
+    """The tick of one step, for everyone taking part."""
 
     def __init__(self, label: str, parent: QWidget | None = None) -> None:
         super().__init__(label, parent)

@@ -7,11 +7,12 @@ unknown is written as unknown.
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
-from tools.guide_atlas import catalog
+from tools.guide_atlas import catalog, ready
 from tools.guide_atlas.facts import SOUL_STONE_TYPES, Facts
 from tools.guide_base.criteria import mandatory, referenced
 
@@ -111,6 +112,37 @@ def _alignments(requires: dict[str, Any]) -> list[tuple[int, int]]:
     return [(found[0][0], min(rank for _, rank in found))]
 
 
+def advised(steps: list[dict], listed: int | None) -> int | None:
+    """The level the guide itself advises on its first page, else the one its list gives."""
+    said = {fact["n"][-1] for action in steps[0]["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())
+            if fact.get("key") == "level_advised"}
+    return said.pop() if len(said) == 1 else listed
+
+
+def once(header: dict[str, Any]) -> None:
+    """Drop the lines that only name a quest or a guide listed already, and those left empty."""
+    needs = header["prerequisites"]
+    listed = {("quest", row["id"]) for row in needs["quests"]} | {("guide", row["title"]) for row in needs["guides"]}
+    seen: set[str] = set()
+    rows = []
+    for row in needs["told"]:
+        named = [("quest", run[2]) if len(run) == 3 else ("guide", run[0].split("« ")[-1].rstrip(" »")) for run in row["t"]
+                 if len(run) == 3 or "guide « " in run[0]]
+        text = "".join(run[0] for run in row["t"])
+        if text and text not in seen and not (len(named) == 1 and named[0] in listed and re.fullmatch(r"(Avoir terminé )?([Ll]a quête|[Ll]e guide) .*", text)):
+            rows.append(row)
+        seen.add(text)
+    needs["told"] = rows
+    header["preparation"]["notes"] = [row for row in header["preparation"]["notes"] if row["t"]]
+
+
+def counted(header: dict[str, Any]) -> dict[int, int | None]:
+    """Item -> quantity said by the header, None when the source gives none."""
+    bring = header["preparation"]
+    keys = {key["id"]: None for dungeon in bring["dungeons"] for key in dungeon["keys"]}
+    return {**keys, **{row["id"]: row["quantity"] for row in bring["items"]}}
+
+
 # -- preparation --------------------------------------------------------------
 def preparation(steps: list[tuple[dict, dict]], facts: Facts) -> dict[str, Any]:
     items = _items(steps, facts)
@@ -153,6 +185,14 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
             if not facts.is_quest_item(item) and facts.name("items", item):
                 first.setdefault(item, start)
                 asked[item, quest] = max(asked[item, quest], quantity)
+    for start, item, amount, title in ready.asked((step for step, _ in steps), facts):
+        if facts.is_quest_item(item):
+            continue
+        first[item] = min(first.get(item, start), start)
+        if amount:
+            asked[item, title or None] = max(asked[item, title or None], amount)
+        else:
+            unknown.add(item)
     totals: dict[int, int] = defaultdict(int)
     for (item, quest), quantity in asked.items():
         if quest is not None:

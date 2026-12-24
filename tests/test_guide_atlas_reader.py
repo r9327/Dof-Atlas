@@ -127,24 +127,40 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertEqual(GuideListModel._level_text(domakuro), "niveau 140")
         self.assertEqual(GuideListModel._progress_word(domakuro, 120), "étapes")
 
-    def test_prerequisites_are_ticked_per_character_in_the_shared_progress(self) -> None:
+    def test_to_do_is_a_list_to_read_where_what_is_done_turns_gray(self) -> None:
         reader = self.start()
         view = reader.open(2212)
         view.selected_participant_keys = lambda: (FIRST, SECOND)
         view._preparation_tab = "Prérequis"
-        view._render_preparation("Tout")
-        quest = view.service.header["prerequisites"]["quests"][0]["id"]
-        boxes = view.preparation_content.findChildren(QCheckBox)
-        row = next(row for row, tick in enumerate(view.atlas_tools.header.to_do_ticks()) if tick.quests == (quest,))
-        self.assertEqual([box.text() for box in boxes[2 * row:2 * row + 2]], ["Alpha", "Beta"])
-        boxes[2 * row + 1].setChecked(True)
-        boxes[0].setChecked(True)  # the level: only the owner knows it
-        self.assertTrue(reader.quest_progress.is_quest_completed(SECOND, quest))
-        self.assertFalse(reader.quest_progress.is_quest_completed(FIRST, quest))
-        again = self.start().open(2212)
-        level = f"__ui:preparation_ready:{again.service.guide_id}:prerequis:niveau"
-        self.assertTrue(again.service.manual_checked(FIRST, level))
-        self.assertFalse(again.service.manual_checked(SECOND, level))
+        quest = view.service.header["prerequisites"]["quests"][0]
+
+        def gray() -> list[str]:
+            view._render_preparation("Tout")
+            labels = view.preparation_content.findChildren(QLabel, "GuidePreparationEmpty")
+            return [label.text() for label in labels if label.isVisibleTo(view.preparation_content) and quest["name"] in label.text()]
+
+        self.assertEqual(gray(), [])
+        self.assertEqual([box for box in view.preparation_content.findChildren(QCheckBox) if box.isVisibleTo(view.preparation_content)], [])
+        shown = " ".join(label.text() for label in view.preparation_content.findChildren(QLabel))
+        self.assertNotRegex(shown, "Alpha|Beta")
+        self.assertEqual(shown.count("niveau requis"), 1)
+        reader.quest_progress.set_quest_completed(FIRST, quest["id"], True)
+        self.assertEqual(gray(), [])  # Beta still has to do it
+        reader.quest_progress.set_quest_completed(SECOND, quest["id"], True)
+        self.assertEqual(gray(), [f"Quête {quest['name']}"])
+
+    def test_another_guide_is_known_done_when_all_its_steps_are(self) -> None:
+        reader = self.start()
+        service = reader.open(2214).service
+        name = "2217"
+        guide = next(guide for guide in service.library.catalog() if guide.id == f"source_guide:{name}")
+        ids = [f"source:{name}:{step}" for step in guide.source_step_ids]
+        for step in ids[:-1]:
+            service.guide_progress.set_manual_step_completed(FIRST, guide.id, step, True)
+        self.assertFalse(service.guide_done(FIRST, name))
+        service.guide_progress.set_manual_step_completed(FIRST, guide.id, ids[-1], True)
+        self.assertTrue(service.guide_done(FIRST, name))
+        self.assertFalse(service.guide_done(SECOND, name))
 
     def test_own_text_tip_and_capture_leave_the_list_and_survive_a_restart(self) -> None:
         reader = self.start()
@@ -192,12 +208,14 @@ class AtlasGuideReaderTests(unittest.TestCase):
             most = 20 if int(path.stem) % 2 else 14  # a tall window, a small one
             pages = paginate_whole_steps(costs, most=most)
             self.assertEqual([index for page in pages for index in page], list(range(len(steps))))
-            for page in pages[:-1]:
+            for page, following in zip(pages, pages[1:]):
                 lines, alone = sum(costs[page.start:page.stop]), len(page) == 1
                 around = costs[max(0, page.start - 1):page.stop + 1]
                 with self.subTest(guide=path.stem, page=page):
-                    # Outside 12 to the window's height only for a long step, or when a neighbour does not fit either.
-                    self.assertTrue(12 <= lines <= most or (alone and lines > most) or sum(around) > most)
+                    # Outside 12 to the window's height only for a long step, when a neighbour does not
+                    # fit either, or when taking the next step would leave its own page short.
+                    robbed = sum(costs[following.start + 1:following.stop]) < 12
+                    self.assertTrue(12 <= lines <= most or (alone and lines > most) or sum(around) > most or lines < 12 and robbed)
 
     def test_the_centre_has_no_step_title_and_the_quest_is_said_once_in_the_bar(self) -> None:
         view = self.start().open(2211)
@@ -278,21 +296,36 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertTrue(button.isChecked())
         self.assertEqual(reader.view.guide_participant_service.choice, {"after": True})
 
-    def test_the_two_tabs_count_what_is_ready(self) -> None:
+    def test_only_resources_are_counted_with_one_tick_for_everyone(self) -> None:
         view = self.start().open(2211)
+        view.selected_participant_keys = lambda: (FIRST, SECOND)
         header, tabs = view.atlas_tools.header, view.atlas_tools.header._tabs
-        self.assertEqual(view._preparation_tab, "Prérequis")  # something is left to do first
-        done, total = header._count("À préparer")
-        self.assertEqual((done, tabs["À préparer"].text()), (0, f"Ressources 0/{total}"))
-        rows = view.service.material_rows()
-        self.assertEqual(total, len(rows) + len(header.resource_ticks()))
-        view._set_source_global_material_total(rows[0], rows[0]["quantity"])
+        self.assertEqual((view._preparation_tab, tabs["Prérequis"].text()), ("Prérequis", "À faire"))  # something is left to do first
+        header.refresh_counts()
+        rows, others = view.service.material_rows(), header.others()
+        total = len(rows) + len(others)
+        self.assertEqual(tabs["À préparer"].text(), f"Ressources 0/{total}")
+        self.assertEqual(view.preparation_progress_label.text(), f"0/{total}")
+        tabs["À préparer"].click()
+        view._render_preparation("Tout")
+        ticks = [box for box in view.preparation_content.findChildren(QCheckBox, "GuidePreparationReady") if box.isVisibleTo(view.preparation_content)]
+        self.assertEqual(len(ticks), total)  # one per object, whoever takes part
+        soul = next(row for row in others if row.manual.startswith("ame-"))
+        amounts = [label.text() for label in view.preparation_content.findChildren(QLabel, "GuidePreparationQuantityPlaceholder")
+                   if label.isVisibleTo(view.preparation_content)]
+        self.assertEqual(amounts[others.index(soul)], str(2 * soul.quantity))
+        ticks[len(rows) + others.index(soul)].setChecked(True)
+        self.assertTrue(all(view.service.manual_checked(key, header._manual_id(soul)) for key in (FIRST, SECOND)))
         self.assertEqual(tabs["À préparer"].text(), f"Ressources 1/{total}")
-        header._set(FIRST, header.resource_ticks()[0], True)
+        view._set_source_global_material_total(rows[0], 2 * rows[0]["quantity"])
         self.assertEqual(tabs["À préparer"].text(), f"Ressources 2/{total}")
-        text = header.level_note()
-        self.assertIn("Niveau conseillé : 120", text)
-        self.assertIn("niveau requis par le jeu : 80", text)
+        self.assertIn("Niveau conseillé : 120 · niveau requis par le jeu : 80", header.level_note())
+
+    def test_the_characters_progress_is_only_on_their_portraits(self) -> None:
+        view = self.start().open(2212)
+        view.global_details_button.setChecked(True)
+        self.assertFalse(view.global_details_rows.isVisibleTo(view))
+        self.assertRegex(view._participant_buttons[FIRST].toolTip(), r"Alpha · .+ · \d+ %")
 
     # -- characters --------------------------------------------------------------
     def test_only_connected_characters_take_part_and_follow_live(self) -> None:
@@ -507,9 +540,13 @@ class AtlasGuideReaderTests(unittest.TestCase):
             line = layout.itemAt(place).widget()
             middle = tick.mapTo(view.content, tick.rect().center()).y()
             self.assertLessEqual(abs(line.mapTo(view.content, line.rect().center()).y() - middle), 4)
-        view._show_index(4)  # a list of objects: its own boxes share a second column
+        view = self.start().open(2212)
+        view.window().show()
+        self.addCleanup(view.window().hide)
+        pages = view.step_pages
+        view._show_index(8)  # a list of objects: its own boxes share a second column
         QTest.qWait(20)
-        boxes = [box for box in pages.sheets[4].findChildren(QCheckBox, "GuideManualSourceChecklist")]
+        boxes = [box for box in pages.sheets[8].findChildren(QCheckBox, "GuideManualSourceChecklist")]
         self.assertGreater(len(boxes), 5)
         self.assertEqual(len({box.mapTo(view.content, box.rect().topLeft()).x() for box in boxes}), 1)
 

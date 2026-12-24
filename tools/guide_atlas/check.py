@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import arrivals, fidelity, travel, worlds
+from tools.guide_atlas import arrivals, fidelity, header, ready, travel, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 
@@ -24,11 +24,21 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
     wanted = [(step["stable_id"], step["step"]) for step in extracted["steps"]]
     if [(step["id"], step["n"]) for step in guide["steps"]] != wanted:
         problems.append("étapes ou ordre différents de la source")
-    simple = travel.simplify(extracted["steps"], facts, [step["quests"] for step in guide["steps"]])
+    number, counted = extracted["source"]["guide_id"], header.counted(guide["header"])
+    notes = [*guide["header"]["preparation"]["notes"], *guide["header"]["prerequisites"]["told"]]
+    needs = guide["header"]["prerequisites"]
+    left = ready.strip(extracted["steps"], needs["advised"], counted, lambda _unit: [])[0]
+    listed = {("quest", row["id"]) for row in needs["quests"]} | {("guide", row["title"]) for row in needs["guides"]}
+    for step, rest in zip(extracted["steps"], left, strict=True):
+        mine = [row for row in notes if row["step"] == step["step"]]
+        problems += [f"étape {step['step']} : {gap}" for gap in ready.lost(
+            step, rest, lambda units: fidelity.expected(units, facts, number), {*listed, *fidelity.written(notes, facts)},
+            "\n".join("".join(run[0] for run in row["t"]) for row in mine), counted, needs["advised"])]
+    simple = travel.simplify(left, facts, [step["quests"] for step in guide["steps"]])
     known = worlds.of_steps(extracted["steps"], facts)
     stood: tuple[int, int] | None = None
     places = [arrivals.place_of(step) for step in extracted["steps"]]
-    for step, original, source, world, after in zip(guide["steps"], extracted["steps"], simple, known, [*places[1:], None]):
+    for step, original, source, world, after in zip(guide["steps"], left, simple, known, [*places[1:], None]):
         where = f"étape {step['n']}"
         told = frozenset(place for place in (stood, arrivals.place_of(source)) if place)
         problems += [f"{where} : {gap}" for gap in travel.lost(original, source, facts, world, told, tuple(step["quests"]), after)]
@@ -39,7 +49,7 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         place = source.get("position")
         if step["at"] != ([place["x"], place["y"]] if place else None):
             problems.append(f"{where} : position différente")
-        problems += [f"{where} : {gap}" for gap in fidelity.gaps(step, source, facts, extracted["source"]["guide_id"])]
+        problems += [f"{where} : {gap}" for gap in fidelity.gaps(step, source, facts, number)]
         ids = [line["id"] for line in (*step["lines"], *step["tips"])]
         if len(ids) != len(set(ids)):
             problems.append(f"{where} : identifiants en double")
@@ -71,9 +81,9 @@ def _runs(runs: list[list[Any]], facts: Facts) -> list[str]:
     return found
 
 
-def _header(header: dict[str, Any], facts: Facts) -> list[str]:
+def _header(top: dict[str, Any], facts: Facts) -> list[str]:
     found = []
-    needs, bring = header["prerequisites"], header["preparation"]
+    needs, bring = top["prerequisites"], top["preparation"]
     groups = [("quests", [row["id"] for row in needs["quests"]]),
               ("quests", [number for row in needs["one_of"] for number in row["quests"]]),
               ("achievements", [row["id"] for row in needs["achievements"]]),

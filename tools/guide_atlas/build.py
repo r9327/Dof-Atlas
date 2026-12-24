@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, header, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, header, ready, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -30,7 +30,11 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     advice = tips.tips(pairs, facts, top)
     gaps = {entry["at"]: entry for entry in resolved["coverage"]["contradictions"] if entry.get("review")}
     writer = Writer(facts, number)
-    simple = travel.simplify(extracted["steps"], facts, [_quests(solved) for _, solved in pairs])
+    level = top["prerequisites"]["advised"] = header.advised(extracted["steps"], row.get("recommended_level_min"))
+    left, top["preparation"]["notes"], top["prerequisites"]["told"] = ready.strip(
+        extracted["steps"], level, header.counted(top), lambda unit: _told(unit, facts, number))
+    header.once(top)
+    simple = travel.simplify(left, facts, [_quests(solved) for _, solved in pairs])
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
@@ -46,6 +50,22 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     }
     body = json.dumps(guide, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return {**guide, "fingerprint": hashlib.sha256(body).hexdigest()}
+
+
+def _told(unit: dict[str, Any], facts: Facts, number: int) -> list[Run]:
+    """The sentence of one unit, for a list to read: its positions are not copied from there."""
+    optional = "optional" in unit.get("when", ())
+    if "hand" not in unit:  # a guide is followed from its first step; one Atlas does not have cannot be named
+        path = [{key: value for key, value in fact.items() if key != "step" or value != 1} for fact in unit["path"]
+                if fact.get("guide", number) in catalog.GUIDES]
+        unit = {**unit, "path": path, "when": [when for when in unit.get("when", ()) if when != "optional"]}
+        if not path:
+            return []
+    runs: list[Run] = []
+    for line in Writer(facts, number).write({"n": 1, "units": [unit]}, {}):
+        after = [run[:1] if len(run) > 1 and run[1] == "position" else run for run in line.runs]
+        runs += [[" : "], [after[0][0][:1].lower() + after[0][0][1:], *after[0][1:]], *after[1:]] if runs else after
+    return [*runs, [" (facultatif)"]] if optional else runs
 
 
 def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: Facts,
@@ -69,7 +89,7 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
                 rows[-1]["img"] = rows[-1].get("img", 0) + new[0]["img"]
             new = new[1:]
         rows += new
-    for row, after in zip(rows, [*rows[1:], None], strict=True):
+    for row, after in zip(rows, [*rows[1:], None][:len(rows)], strict=True):
         # A colon that announced the picture of the source, or that nothing follows.
         alone = "img" in row or after is None or any(fact["do"] in GOING for fact in after["line"].facts[:1])
         if alone and row["t"][-1][0].endswith(" :"):
@@ -77,7 +97,8 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
         row.pop("line")
     if not rows:
         written = any(action.get("units") for action in step["actions"])
-        rows = [{"id": "a0", "t": [["Passer à l'étape suivante."]]} if written else
+        rows = [{"id": "a0", "t": [["Tout est dans « À préparer »." if step.get("ready") else "Passer à l'étape suivante."]]}
+                if written or step.get("ready") else
                 {"id": "a0", "t": [["Étape sans action décrite."]], "r": ["info"]}]
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):

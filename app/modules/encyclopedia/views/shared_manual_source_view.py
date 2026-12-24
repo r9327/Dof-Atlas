@@ -94,6 +94,8 @@ class SourceGuideView(ParticipantsView):
             self._refresh_preparation_metric()
 
     def _refresh_global_details(self) -> None:
+        if self.atlas_tools is not None:
+            return
         keys = self._progress_participant_keys()
         names = {row.key: row.label for row in self.participant_service.available_characters()} if keys else {}
         lines = []
@@ -143,7 +145,7 @@ class SourceGuideView(ParticipantsView):
 
     def _source_preparation_notes(self, rows: tuple[dict[str, Any], ...]) -> tuple[Any, ...]:
         if self.atlas_tools is not None:
-            return self.atlas_tools.header.resource_ticks()
+            return self.atlas_tools.header.others()
         from app.modules.encyclopedia.services.guide_source_preparation_rows import source_preparation_notes
 
         return tuple(source_preparation_notes(self.service.cards, source_rows=rows))
@@ -289,7 +291,7 @@ class SourceGuideView(ParticipantsView):
             )
             ready = bool(can_edit and verified and acquired == required_total)
             button = self._copyable_preparation_item(
-                item["name"], item["name"], item_id
+                item["name"], item.get("label", item["name"]), item_id
                 if type(item_id) is int else None,
             )
             frame = AtlasGuidePreparationRow(
@@ -343,7 +345,7 @@ class SourceGuideView(ParticipantsView):
         # without adding a second item row or a fake checkbox.
         note_limit = max(0, self._preparation_visible_limit - len(matching))
         if self.atlas_tools is not None:
-            self.atlas_tools.header.add_ticks(notes[:note_limit])
+            self.atlas_tools.header.add_others(notes[:note_limit])
             shown_notes = ()
         else:
             shown_notes = notes[:note_limit]

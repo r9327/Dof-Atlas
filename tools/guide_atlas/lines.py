@@ -371,6 +371,9 @@ def is_unread(line: Line) -> bool:
     return line.runs == [[UNREAD]]
 
 
+OF_GUIDE = re.compile(r"\b(de|du|guide) le guide «")
+
+
 def tidy(runs: list[Run]) -> list[Run]:
     """Neighbouring plain runs merged, first letter capital."""
     merged: list[Run] = []
@@ -381,6 +384,9 @@ def tidy(runs: list[Run]) -> list[Run]:
             merged[-1] = [merged[-1][0] + run[0]]
         else:
             merged.append(list(run))
+    for run in merged:
+        if len(run) == 1:
+            run[0] = OF_GUIDE.sub(lambda match: "guide «" if match[1] == "guide" else "du guide «", run[0])
     if merged and len(merged[0]) == 1:
         merged[0][0] = merged[0][0].lstrip()
         merged[0][0] = merged[0][0][:1].upper() + merged[0][0][1:]

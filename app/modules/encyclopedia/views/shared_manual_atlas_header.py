@@ -1,31 +1,41 @@
-"""Header of an Atlas guide: what to bring ("Ressources") and what to have done ("À faire").
+"""Header of an Atlas guide: "Ressources" to tick, "À faire" to read.
 
-Every row is a game ID, ticked per character. Quests and achievements follow the
-shared progress; quantities use the shared counters; the rest is ticked here.
+One tick per object, for all the characters taking part; its quantity is theirs
+together. "À faire" is a plain list: what Atlas knows done for each of them is gray.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout
+from PySide6.QtWidgets import QLabel
 
-from app.ui.components import set_unity_progress_counts
-from app.ui.guide_fields import AtlasGuideNote, AtlasGuideRichLine, AtlasGuideTick
+from app.modules.encyclopedia.services.guide_preparation_model import preparation_stock_presentation
+from app.ui.components import AtlasGuidePreparationRow, set_unity_progress_counts
+from app.ui.guide_fields import AtlasGuideNote, AtlasGuideRichLine
 
 UNKNOWN = "inconnu"
+FIRST_PAGES = 5  # a list written there is for the whole guide
 RESOURCES, TO_DO = "À préparer", "Prérequis"  # the two tabs the shared drawer already has
 TAB_TITLES = {RESOURCES: "Ressources", TO_DO: "À faire"}
 
 
-class Tick(NamedTuple):
-    """One row ticked per character: by shared quest or achievement progress, else by hand."""
+class Bring(NamedTuple):
+    """One object the shared counters do not follow: a soul, a key, an unknown quantity."""
+
+    text: str
+    quantity: int | None  # for one character
+    manual: str
+    image: tuple[str, int, str]  # kind, game ID, name to copy
+
+
+class Do(NamedTuple):
+    """One line to read; quests, achievement or guide say whether Atlas knows it done."""
 
     runs: list[list[Any]]
-    manual: str = ""
     quests: tuple[int, ...] = ()
     achievement: int = 0
-    image: tuple[str, int, str] | None = None  # kind, game ID, name to copy
+    guide: str = ""
 
 
 class AtlasGuideHeader:
@@ -34,14 +44,14 @@ class AtlasGuideHeader:
         self._place = ""
         self._following = False
         self._tabs = {str(button.property("tabKey")): button for button in view.preparation_tab_group.buttons()}
-        with_content = {RESOURCES: bool(self.service.material_rows() or self.resource_ticks()),
-                        TO_DO: bool(self.to_do_ticks())}
+        with_content = {RESOURCES: bool(self.service.material_rows() or self.others() or self._notes()), TO_DO: bool(self.to_do())}
         for tab, button in self._tabs.items():
+            button.setText(TAB_TITLES[tab])
             button.setVisible(with_content[tab])
+        view.reading_header.global_details_rows.hide()  # each portrait already says its character's progress
         view.reading_header.set_metric_available("preparation", any(with_content.values()))
         view.preparation_button.setChecked(any(with_content.values()))
-        done, total = self._count(TO_DO)
-        first = TO_DO if done < total or not with_content[RESOURCES] else RESOURCES
+        first = RESOURCES if with_content[RESOURCES] and all(map(self._known_done, self.to_do())) else TO_DO
         self._tabs[first].setChecked(True)
         view._preparation_tab_changed(first)
         view.global_details_button.toggled.connect(self._opened)
@@ -71,36 +81,27 @@ class AtlasGuideHeader:
             self._chosen: dict[str, bool] = dict(saved())
         return self._chosen
 
-    # -- counters ---------------------------------------------------------------
+    # -- "Ressources" --------------------------------------------------------------
     def refresh_counts(self) -> None:
-        """"Ressources 3/12" on each tab; the metric adds both up."""
-        counts = {tab: self._count(tab) for tab in TAB_TITLES}
-        for tab, (done, total) in counts.items():
-            self._tabs[tab].setText(f"{TAB_TITLES[tab]} {done}/{total}")
-        done, total = (sum(values) for values in zip(*counts.values(), strict=True))
+        """"Ressources 3/12": the objects ready for everyone taking part."""
+        done, total = self._count()
+        self._tabs[RESOURCES].setText(f"{TAB_TITLES[RESOURCES]} {done}/{total}")
         set_unity_progress_counts(self.view.preparation_bar, done, total)
         self.view.preparation_progress_label.setText(f"{done}/{total}")
 
-    def _count(self, tab: str) -> tuple[int, int]:
-        """Rows ready for every character taking part, out of all the rows of the tab."""
-        keys = self.view.selected_participant_keys()
-        ticks = self.resource_ticks() if tab == RESOURCES else self.to_do_ticks()
-        rows = [all(self._ticked(key, tick) for key in keys) for tick in ticks]
-        if tab == RESOURCES:
-            owned = self.service.guide_progress.preparation_quantities_for_characters(keys, self.service.progress_id)
-            rows += [all(owned[key].get(f"item:{row['item_id']}", 0) >= row["quantity"] for key in keys)
-                     for row in self.service.material_rows()]
+    def _count(self) -> tuple[int, int]:
+        keys, materials, others = self.view.selected_participant_keys(), self.service.material_rows(), self.others()
+        owned = self.service.guide_progress.preparation_quantities_for_characters(keys, self.service.progress_id)
+        rows = [all(owned[key].get(f"item:{row['item_id']}", 0) >= row["quantity"] for key in keys) for row in materials]
+        rows += [self._ready(row) for row in others]
         return (sum(rows) if keys else 0), len(rows)
 
-    # -- "Ressources": what has no counter of its own ----------------------------
-    def resource_ticks(self) -> tuple[Tick, ...]:
+    def others(self) -> tuple[Bring, ...]:
         bring = self.service.header["preparation"]
         listed = {row["id"] for row in bring["items"]}
-        rows = [Tick([[f"Quantité {UNKNOWN}e : "], [row["name"] or str(row["id"]), "item", row["id"]]],
-                     f"objet-{row['id']}", image=("item", row["id"], row["name"] or str(row["id"])))
-                for row in bring["items"] if not row["quantity"]]
-        rows += [Tick([[f"Âme à capturer : {row['quantity']} × "], [row["name"], "monster", row["monster"]]],
-                      f"ame-{row['monster']}", image=("monster", row["monster"], row["name"]))
+        rows = [Bring(row["name"] or f"Objet {row['id']} (nom {UNKNOWN})", None, f"objet-{row['id']}",
+                      ("item", row["id"], row["name"] or str(row["id"]))) for row in bring["items"] if not row["quantity"]]
+        rows += [Bring(f"Âme de {row['name']}", row["quantity"], f"ame-{row['monster']}", ("monster", row["monster"], row["name"]))
                  for row in bring["soul_stones"]]
         for dungeon in bring["dungeons"]:
             for key in dungeon["keys"]:
@@ -108,53 +109,103 @@ class AtlasGuideHeader:
                     continue
                 listed.add(key["id"])
                 ring = " · ou ton trousseau de clefs" if dungeon["keyring"] else ""
-                rows.append(Tick([[f"{key['quantity']} × "], [key["name"], "item", key["id"]],
-                                  [f" par entrée{ring}"]], f"clef-{key['id']}", image=("item", key["id"], key["name"])))
+                rows.append(Bring(f"{key['name']}, par entrée{ring}", key["quantity"], f"clef-{key['id']}", ("item", key["id"], key["name"])))
         return tuple(rows)
 
-    # -- "À faire": before starting the guide ------------------------------------
-    def to_do_ticks(self) -> tuple[Tick, ...]:
+    def _notes(self) -> list[dict[str, Any]]:
+        return self.service.header["preparation"]["notes"]
+
+    def add_others(self, rows: tuple[Bring, ...]) -> None:
+        """Same rows as the counted objects, then what the source adds about some of them."""
+        team = self.view.selected_participant_keys()
+        for row in rows:
+            kind, number, name = row.image
+            frame = AtlasGuidePreparationRow(
+                row.text, quantity=None, participants=len(team), stock_formatter=preparation_stock_presentation,
+                name_button=self.view._copyable_preparation_item(name, row.text, number, image_kind=kind))
+            frame.status_label.hide()
+            amount = frame.findChild(QLabel, "GuidePreparationQuantityPlaceholder")
+            amount.setText(str(row.quantity * max(1, len(team))) if row.quantity else "?")
+            amount.setToolTip("" if row.quantity else "Le guide ne dit pas combien")
+            frame.ready_button.setToolTip("Valider l'objet pour les personnages sélectionnés")
+            frame.ready_button.setChecked(self._ready(row))
+            frame.ready_button.setEnabled(bool(team) and self.service.can_write_progress())
+            frame.ready_button.toggled.connect(lambda checked, what=row, who=team: self._set_ready(what, checked, who))
+            self.view.preparation_rows_layout.addWidget(frame)
+        for note in self._notes():
+            self._line(note["t"], note["step"])
+
+    def _manual_id(self, row: Bring) -> str:
+        return f"__ui:preparation_ready:{self.service.guide_id}:prerequis:{row.manual}"
+
+    def _ready(self, row: Bring) -> bool:
+        keys = self.view.selected_participant_keys()
+        return bool(keys) and all(self.service.manual_checked(key, self._manual_id(row)) for key in keys)
+
+    def _set_ready(self, row: Bring, checked: bool, team: tuple[str, ...]) -> None:
+        if self.service.can_write_progress() and team == self.view.selected_participant_keys():
+            for key in team:
+                self.service.set_manual_checked(key, self._manual_id(row), checked)
+        self.refresh_counts()
+
+    # -- "À faire" -----------------------------------------------------------------
+    def to_do(self) -> tuple[Do, ...]:
         needs, bring = self.service.header["prerequisites"], self.service.header["preparation"]
-        rows: list[Tick] = []
-        if needs["level"]:
-            rows.append(Tick([[f"Niveau requis par le jeu : {needs['level']['value']}"]], "niveau"))
+        rows: list[Do] = []
         for row in needs["alignments"]:
             rank = f" rang {row['rank']}" if row["rank"] else ""
-            rows.append(Tick([[f"Alignement {row['name']}{rank}"]], f"alignement-{row['side']}"))
-        rows += [Tick([[f"Guide {row['title']}"]], f"guide-{row['id']}") for row in needs["guides"]]
-        rows += [Tick([["Quête "], self._entity(row, "quest")], quests=(row["id"],)) for row in needs["quests"]]
+            rows.append(Do([[f"Alignement {row['name']}{rank}"]]))
+        rows += [Do([[f"Guide {row['title']}"]], guide=row["id"]) for row in needs["guides"]]
+        rows += [Do([["Quête "], self._entity(row, "quest")], quests=(row["id"],)) for row in needs["quests"]]
         for row in needs["one_of"]:
             runs: list[list[Any]] = [["Une de ces quêtes : "]]
             for number, name in zip(row["quests"], row["names"], strict=True):
                 runs += [self._entity({"id": number, "name": name}, "quest"), [", "]]
-            rows.append(Tick(runs[:-1], quests=tuple(row["quests"])))
-        rows += [Tick([["Succès "], self._entity(row, "achievement")], achievement=row["id"])
-                 for row in needs["achievements"]]
-        rows += [Tick([[f"Métier {row['name']} : pour fabriquer "], [row["item_name"], "item", row["item"]],
-                       [f" (objet de niveau {row['level']})"]], f"metier-{row['id']}") for row in bring["jobs"]]
+            rows.append(Do(runs[:-1], quests=tuple(row["quests"])))
+        rows += [Do([["Succès "], self._entity(row, "achievement")], achievement=row["id"]) for row in needs["achievements"]]
+        rows += [Do([[f"Métier {row['name']} : pour fabriquer "], [row["item_name"], "item", row["item"]],
+                     [f" (objet de niveau {row['level']})"]]) for row in bring["jobs"]]
         for row in bring["dungeons"]:
             steps = ", ".join(map(str, row["steps"][:8]))
-            rows.append(Tick([["Donjon "], [row["name"], "dungeon", row["id"]],
-                              [f" · niveau {row['level'] or UNKNOWN} · étape {steps}"]], f"donjon-{row['id']}"))
-        return tuple(rows)
+            rows.append(Do([["Donjon "], [row["name"], "dungeon", row["id"]],
+                            [f" · niveau {row['level'] or UNKNOWN} · étape {steps}"]]))
+        return (*rows, *(Do(self._from_step(row["t"], row["step"]), quests=self._only_quest(row["t"])) for row in needs["told"]))
 
     @staticmethod
     def _entity(row: dict[str, Any], role: str) -> list[Any]:
         return [row["name"], role, row["id"]] if row["name"] else [f"{row['id']} (nom {UNKNOWN})"]
 
+    @staticmethod
+    def _only_quest(runs: list[list[Any]]) -> tuple[int, ...]:
+        """The quest a line of the guide asks for, when it asks for nothing else."""
+        named = [run[2] for run in runs if len(run) == 3 and run[1] == "quest"]
+        return tuple(named) if len(named) == 1 and "guide «" not in "".join(run[0] for run in runs) else ()
+
+    def _known_done(self, row: Do) -> bool:
+        keys = self.view.selected_participant_keys()
+        return bool(keys) and all(self._done_by(key, row) for key in keys)
+
+    def _done_by(self, key: str, row: Do) -> bool:
+        if row.quests:
+            return any(self.service.quest_progress.is_quest_completed(key, quest) for quest in row.quests)
+        if row.achievement:
+            return bool(self.service.achievement_progress.is_achievement_completed(key, row.achievement))
+        return bool(row.guide) and self.service.guide_done(key, row.guide)
+
     def level_note(self) -> str:
         """Both levels, side by side: what the guide advises and what the game demands."""
-        needs, advised = self.service.header["prerequisites"], self.service.atlas_guide["level"]
+        needs = self.service.header["prerequisites"]
         asked = needs["level"]["value"] if needs["level"] else None
-        text = f"Niveau conseillé : {advised or UNKNOWN} · niveau requis par le jeu : {asked or 'aucun'}"
+        text = f"Niveau conseillé : {needs['advised'] or UNKNOWN} · niveau requis par le jeu : {asked or 'aucun'}"
         hardest = needs["hardest_quest"]
-        if hardest and hardest["level"] > (advised or 0):
+        if hardest and hardest["level"] > (needs["advised"] or 0):
             text += f" · quête la plus haute : {hardest['name'] or hardest['id']}, niveau {hardest['level']}"
         return text + "."
 
     def render_to_do(self) -> None:
         self._note(self.level_note())
-        self.add_ticks(self.to_do_ticks())
+        for row in self.to_do():
+            self._line(row.runs, done=self._known_done(row))
         unread = self.service.header["prerequisites"]["unread"]
         if unread:
             self._note(f"Prérequis {UNKNOWN}s pour {len(unread)} quête(s) de ce guide : "
@@ -165,48 +216,18 @@ class AtlasGuideHeader:
     def _note(self, text: str) -> None:
         self.view.preparation_rows_layout.addWidget(AtlasGuideNote(text))
 
-    def add_ticks(self, ticks: tuple[Tick, ...]) -> None:
-        names = {row.key: row.label for row in self.view.participant_service.available_characters()}
-        keys = self.view.selected_participant_keys()
-        for tick in ticks:
-            frame = QFrame()
-            frame.setObjectName("GuidePreparationRow")
-            row = QHBoxLayout(frame)
-            row.setContentsMargins(0, 0, 0, 0)
-            if tick.image:
-                kind, number, name = tick.image
-                row.addWidget(self.view._copyable_preparation_item(name, "", number, image_kind=kind))
-            row.addWidget(self._rich_label(tick.runs, 0), 1)
-            for key in keys:
-                box = AtlasGuideTick(names.get(key, "Personnage"))
-                box.setChecked(self._ticked(key, tick))
-                # One quest among several cannot be told apart by a single tick.
-                box.setEnabled(self.service.can_write_progress() and len(tick.quests) < 2)
-                box.toggled.connect(lambda checked, who=key, what=tick: self._set(who, what, bool(checked)))
-                row.addWidget(box)
-            self.view.preparation_rows_layout.addWidget(frame)
+    @staticmethod
+    def _from_step(runs: list[list[Any]], step: int) -> list[list[Any]]:
+        return runs if step <= FIRST_PAGES else [[f"Pour l'étape {step} : "], *runs]
 
-    def _manual_id(self, tick: Tick) -> str:
-        return f"__ui:preparation_ready:{self.service.guide_id}:prerequis:{tick.manual}"
-
-    def _ticked(self, key: str, tick: Tick) -> bool:
-        if tick.quests:
-            return any(self.service.quest_progress.is_quest_completed(key, quest) for quest in tick.quests)
-        if tick.achievement:
-            return bool(self.service.achievement_progress.is_achievement_completed(key, tick.achievement))
-        return bool(self.service.manual_checked(key, self._manual_id(tick)))
-
-    def _set(self, key: str, tick: Tick, checked: bool) -> None:
-        if not self.service.can_write_progress() or key not in self.view.selected_participant_keys():
+    def _line(self, runs: list[list[Any]], step: int = 0, *, done: bool = False) -> None:
+        runs = self._from_step(runs, step)
+        if not done:
+            self.view.preparation_rows_layout.addWidget(self._rich_label(runs, 0))
             return
-        if tick.quests:
-            self.service.quest_progress.set_quest_completed(key, tick.quests[0], checked)
-            self.view.questProgressChanged.emit(tick.quests[0])
-        elif tick.achievement:
-            self.service.achievement_progress.set_achievement_completed(key, tick.achievement, checked)
-        else:
-            self.service.set_manual_checked(key, self._manual_id(tick), checked)
-        self.refresh_counts()
+        gray = AtlasGuideNote("".join(run[0] for run in runs))
+        gray.setToolTip("Déjà fait")
+        self.view.preparation_rows_layout.addWidget(gray)
 
 
-__all__ = ["AtlasGuideHeader", "Tick"]
+__all__ = ["AtlasGuideHeader", "Bring", "Do"]

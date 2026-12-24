@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import arrivals, catalog, travel, worlds
-from tools.guide_atlas.build import build_guide, dump
+from tools.guide_atlas import arrivals, catalog, fidelity, ready, travel, worlds
+from tools.guide_atlas.build import _told, build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load
 from tools.guide_atlas.fidelity import expected, gaps, misread
@@ -61,12 +61,12 @@ class GuideAtlasTests(unittest.TestCase):
             return " | ".join(blocking(guide, source, self.facts))
 
         self.assertIn("ordre différents", problems(lambda guide: guide["steps"].reverse()))
-        self.assertIn("oubliée", problems(lambda guide: guide["steps"][1]["lines"].pop(3)))
-        self.assertIn("autre ordre", problems(lambda guide: guide["steps"][1]["lines"].reverse()))
+        self.assertIn("oubliée", problems(lambda guide: guide["steps"][8]["lines"].pop(4)))
+        self.assertIn("autre ordre", problems(lambda guide: guide["steps"][8]["lines"].reverse()))
         self.assertIn("nom du jeu différents", problems(
-            lambda guide: guide["steps"][1]["lines"][0].update(t=[["Pomme", "item", 381]])))
+            lambda guide: guide["steps"][8]["lines"][2].update(t=[["Pomme", "item", 381]])))
         self.assertIn("étranger", problems(
-            lambda guide: guide["steps"][1]["lines"][0].update(t=[["Voir https://example.org"]])))
+            lambda guide: guide["steps"][8]["lines"][0].update(t=[["Voir https://example.org"]])))
 
     def test_no_guide_carries_a_source_link_or_image(self) -> None:
         for path in cli.OUTPUT.glob("*.json"):
@@ -225,6 +225,51 @@ class GuideAtlasTests(unittest.TestCase):
         start, moves, other = {"do": "start_quest", "quest": 7}, {"do": "quest_moves", "quest": 7}, {"do": "quest", "quest": 8}
         self.assertEqual(path(start, moves, other, quests=[7]), [start, other])
         self.assertEqual(path(start, moves, other, quests=[7, 8]), [start, moves, other])  # the name tells them apart
+
+    # -- what the header takes from the centre --------------------------------------------
+    def _header_of(self, *actions: tuple[str, dict]) -> tuple[list[str], list[str], list[str]]:
+        """(what stays in the centre, notes of "Ressources", lines of "À faire") for one first step."""
+        steps = [{"step": 1, "actions": [{"n": n, "type": kind, "checklist": kind == "prepare", "units": [unit]}
+                                         for n, (kind, unit) in enumerate(actions, 1)]}]
+        counted: dict[int, int | None] = {}
+        for _, item, quantity, _ in ready.asked(steps, self.facts):
+            counted[item] = max(counted.get(item) or 0, quantity or 0)
+        left, notes, needs = ready.strip(steps, 60, counted, lambda unit: _told(unit, self.facts, 2212))
+        told = {*fidelity.written([*notes, *needs], self.facts)}
+        text = [["".join(run[0] for run in row["t"]) for row in rows] for rows in (notes, needs)]
+        self.assertEqual(ready.lost(steps[0], left[0], lambda units: expected(units, self.facts, 2212), told,
+                                    "\n".join(text[1]), counted, 60), [])
+        return [fact["do"] for action in left[0]["actions"] for unit in action["units"] for fact in unit["path"]], *text
+
+    def test_a_list_to_bring_leaves_the_centre_and_keeps_what_the_count_cannot_say(self) -> None:
+        item = {"do": "ref", "item": 381, "quantity": 20}
+        centre, notes, needs = self._header_of(
+            ("mention", {"path": [{"do": "phrase", "key": "prepare_list"}], "list": True}), ("prepare", {"path": [item]}),
+            ("prepare", {"path": [{**item, "quantity": 3}, {"do": "not_used"}]}), ("move", {"path": [_at(4, 5)]}))
+        name = self.facts.name("items", 381)
+        self.assertEqual((centre, notes, needs), (["at"], [f"3 × {name} (ne sera pas consommé)"], []))
+
+    def test_what_must_be_done_first_leaves_the_centre(self) -> None:
+        centre, notes, needs = self._header_of(
+            ("mention", {"path": [{"do": "phrase", "key": "level_advised", "n": [60]}]}),
+            ("mention", {"path": [{"do": "phrase", "key": "prerequisites"}], "list": True, "when": ["optional"]}),
+            ("follow_guide", {"path": [{"do": "ref", "guide": 2211, "step": 1}]}), ("move", {"path": [{"do": "exit"}]}))
+        self.assertEqual((centre, notes, needs), (["exit"], [], ["Le guide « Dofus Émeraude » (facultatif)"]))
+
+    def test_an_object_that_is_in_neither_place_blocks(self) -> None:
+        source, guide = _json(GUIDES / "ganymede_extracted/2211.json"), _json(cli.OUTPUT / "2211.json")
+        bring = guide["header"]["preparation"]
+        row = next(row for row in bring["items"] if row["step"] == 5 and row["quantity"])
+        row["quantity"] -= 1
+        self.assertTrue(blocking(guide, source, self.facts))
+        bring["items"].remove(row)
+        self.assertTrue(blocking(guide, source, self.facts))
+
+    def test_no_list_to_bring_is_left_in_the_centre(self) -> None:
+        for path in cli.OUTPUT.glob("[0-9]*.json"):
+            for step in _json(path)["steps"]:
+                for line in step["lines"]:
+                    self.assertNotRegex("".join(run[0] for run in line["t"]), r"^(Prérequis|Niveau conseillé|À préparer) ?:", f"{path.stem} étape {step['n']}")
 
     # -- ticks, and what is left to the owner -----------------------------------
     def test_only_a_listed_object_or_monster_has_its_own_tick(self) -> None:
