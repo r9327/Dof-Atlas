@@ -258,45 +258,6 @@ def client_size(hwnd: int) -> tuple[int, int]:
     return (max(0, int(rect.right - rect.left)), max(0, int(rect.bottom - rect.top)))
 
 
-def enumerate_windows(visible: bool = False) -> list[dict[str, Any]]:
-    if not _ensure_windows_api():
-        return []
-    rows: list[dict[str, Any]] = []
-
-    def callback(hwnd: int, _lparam: int) -> bool:
-        is_visible = bool(user32.IsWindowVisible(hwnd))
-        if visible and not is_visible:
-            return True
-        rows.append(
-            {
-                "hwnd": int(hwnd),
-                "pid": window_process_id(hwnd),
-                "title": window_title(hwnd),
-                "class": window_class(hwnd),
-                "visible": is_visible,
-                "parent": hwnd_value(user32.GetParent(hwnd)),
-            }
-        )
-        return True
-
-    user32.EnumWindows(EnumWindowsProc(callback), 0)
-    return rows
-
-
-def describe_window_row(row: dict[str, Any]) -> str:
-    return (
-        "hwnd={hwnd} pid={pid} parent={parent} visible={visible} "
-        "class={cls!r} title={title!r}"
-    ).format(
-        hwnd=int(row.get("hwnd") or 0),
-        pid=int(row.get("pid") or 0),
-        parent=int(row.get("parent") or 0),
-        visible=bool(row.get("visible")),
-        cls=str(row.get("class") or ""),
-        title=str(row.get("title") or ""),
-    )
-
-
 def scan_unity_sessions() -> list[dict[str, Any]]:
     if not _ensure_windows_api():
         return []

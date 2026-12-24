@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import ctypes
 import gc
+import linecache
 import os
 import sys
-from collections import deque
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Lock, Thread
@@ -12,7 +12,7 @@ from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any, Callable
 from weakref import WeakSet
 
-from PySide6.QtCore import QSignalBlocker, QDate, QDateTime, QObject, QEvent, QPoint, QSize, Qt, QTime, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, QDate, QDateTime, QObject, QEvent, QPoint, QSize, Qt, QTime, QTimer
 from PySide6.QtGui import QCloseEvent, QColor, QCursor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -36,14 +36,10 @@ from app.core.character_identity import is_character_key
 from app.constants import (
     APP_NAME,
     CLIENT_INDEX_JSON,
-    CRAFT_SELECTION_FILE,
-    DATA_DIR,
     DEFAULT_WINDOW_HEIGHT,
     DEFAULT_WINDOW_WIDTH,
-    JOB_RESOURCE_GROUPS,
     KEY_SELECTED_CHARACTER,
     KEY_TOPMOST,
-    LEVELING_FILE,
     KEY_RADIAL_ENABLED,
     KEY_RADIAL_HOTKEY,
     LOGGER,
@@ -66,7 +62,7 @@ from app.preload import PreloadTask, StartupPreloader
 from app.distribution.startup_trace import record_startup_event
 from app.services.character_data_service import CharacterDataService
 from app.services.character_order_service import CharacterOrderService
-from app.storage import default_profiles, item_id, normalize_key, profile_bool, read_json, write_json
+from app.storage import default_profiles, normalize_key, profile_bool, read_json, write_json
 from app.ui.components import (
     AtlasButton, AtlasComboBox, AtlasDialog, AtlasPageTitle,
     AtlasUnavailablePage, atlas_application_icon,
@@ -133,21 +129,6 @@ def configure_windows_app_id() -> None:
         )
     except (AttributeError, OSError):
         LOGGER.exception("Windows AppUserModelID impossible à configurer.")
-
-
-def build_lookup_index(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    index: dict[str, dict[str, Any]] = {}
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        for field in ("name", "name_fr", "name_en"):
-            key = normalize_key(item.get(field))
-            if key:
-                index.setdefault(key, item)
-                for prefix in ("bois_de_", "bois_d_"):
-                    if key.startswith(prefix):
-                        index.setdefault(key.removeprefix(prefix), item)
-    return index
 
 
 def find_lookup_item(name: str, index: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
@@ -452,6 +433,7 @@ def build_quest_related_preload(catalog: Any | None = None) -> dict[str, Any]:
         payload["quest_graph"] = related.quest_graph
         payload["achievement_provider"] = achievement_provider
         payload["guide_provider"] = guide_provider
+        from app.quest_catalog import QuestCatalog
         if isinstance(catalog, QuestCatalog):
             guide_progress, character_key = build_guide_progress_preload(catalog, guide_provider)
             payload["guide_progress_by_guide"] = guide_progress
@@ -2267,14 +2249,6 @@ class AtlasWindow(QMainWindow):
                 return None
         return self.finish_pending_navigation(name, generation)
 
-    def ensure_active_page_loaded(self, name: str) -> QWidget | None:
-        if self.active_page_name() != name:
-            return None
-        page = self.ensure_page_loaded(name)
-        if page is not None:
-            self.switch_to_page(name)
-        return page
-
     def page_ready_for_navigation(self, page: QWidget) -> bool:
         ready = getattr(page, "is_navigation_ready", None)
         if callable(ready):
@@ -3189,6 +3163,9 @@ def main() -> int:
     try:
         configure_logging()
         sys.excepthook = log_uncaught_exception
+        # PySide reads the source of every imported module and leaves it in this
+        # cache (about 5 MiB); tracebacks read a file again when they need it.
+        linecache.clearcache()
         LOGGER.info("[main] start argv=%s cwd=%s", sys.argv, Path.cwd())
         enable_dpi_awareness()
         configure_windows_app_id()

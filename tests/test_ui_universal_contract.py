@@ -129,7 +129,11 @@ def inspect_ui_mutualization_sources(
                     (path, node.lineno, node.args[0].value)
                 )
 
-    craft_source = source_cache.get("app/pages/craft_page.py")
+    craft_parts = [
+        source_cache.get(path)
+        for path in ("app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py")
+    ]
+    craft_source = None if None in craft_parts else "\n".join(craft_parts)
     craft_dialog_classes = (
         "CraftResourceDialog", "ItemSetDialog", "LevelingDialog", "RouteDialog",
     )
@@ -206,7 +210,7 @@ class UiUniversalContractTests(unittest.TestCase):
 
     def test_fallback_item_icon_has_one_painter_owner(self):
         from app.ui.guide_glyphs import atlas_icon
-        from app.modules.encyclopedia.views.guides_view import atlas_icon as guide_icon
+        from app.modules.encyclopedia.views.guide_detail_widgets import atlas_icon as guide_icon
         from app.modules.encyclopedia.widgets.quest_item_row import _fallback_item_icon
         self.assertIs(guide_icon, atlas_icon)
         self.assertIs(_fallback_item_icon.__globals__["atlas_icon"], atlas_icon)
@@ -263,12 +267,13 @@ class UiUniversalContractTests(unittest.TestCase):
         root = REPO_ROOT
         paths = (
             "main.py", "app/pages/home_page.py", "app/pages/character_page.py",
-            "app/pages/craft_page.py",
+            "app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py",
             "app/pages/_quests_page_impl.py",
             "app/modules/encyclopedia/widgets/filter_panel.py",
             "app/modules/encyclopedia/views/achievements_view.py",
             "app/modules/encyclopedia/views/guide_catalog_view.py",
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
             "app/ui/map_canvas_widget.py", "app/ui/world_scan_panel.py",
         )
         for path in paths:
@@ -294,7 +299,7 @@ class UiUniversalContractTests(unittest.TestCase):
         self.assertEqual(craft["leveling_copy_action_width"], 64)
         self.assertEqual(craft["leveling_add_action_width"], 38)
         self.assertEqual(craft["leveling_action_height"], 28)
-        source = (REPO_ROOT / "app/pages/craft_page.py").read_text(encoding="utf-8")
+        source = (REPO_ROOT / "app/pages/craft_leveling_dialog.py").read_text(encoding="utf-8")
         self.assertIn('CRAFT_GEOMETRY["leveling_level_badge_width"]', source)
         self.assertIn('CRAFT_GEOMETRY["leveling_action_height"]', source)
 
@@ -493,7 +498,7 @@ class UiUniversalContractTests(unittest.TestCase):
         from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
 
         source = (
-            REPO_ROOT / "app/modules/encyclopedia/views/guides_view.py"
+            REPO_ROOT / "app/modules/encyclopedia/views/guide_detail_rows.py"
         ).read_text(encoding="utf-8")
         self.assertEqual(UNITY_CONTROL_SIZES_PX["guide_tree_state_width"], 18)
         from app.ui.unity_palette import UNITY_MODULE_GEOMETRY_PX

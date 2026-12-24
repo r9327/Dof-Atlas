@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 
 from app.pages.lazy_quests_page import LazyQuestsPage
 from app.quest_catalog import QuestAchievementSeries, QuestCatalog, QuestRecord
-from app.storage import KEY_SESSION_ORDER
+from app.constants import KEY_SESSION_ORDER
 
 
 def quest(quest_id: int, name: str, criterion: str = "") -> QuestRecord:

@@ -56,6 +56,8 @@ Il ne lit que la dernière Release stable de l'app, jamais `main` ni une PR.
   nouvelle Release peut la remplacer.
 - `installation.json` ou `state.json` abîmé : erreur affichée, aucune réinstallation
   par-dessus. Le disque peut contenir la seule copie.
+- Installation coupée net : le reste est effacé après le prochain démarrage sain, sans
+  toucher aux dossiers inconnus ni à `user`.
 - Processus encore vivant : ni seconde instance, ni retour arrière.
 - Dossier d'installation déplaçable; liens symboliques et chemins réseau refusés.
 - Les empreintes prouvent la cohérence avec le manifeste. Il n'y a pas de signature
@@ -72,7 +74,7 @@ remplace pas cet essai (#287).
 ## Où c'est dans le code
 
 - `app/distribution/launcher.py`, `release_client.py`, `install.py`,
-  `install_location.py`, `manifest.py`, `setup.py`, `startup_trace.py`
+  `install_location.py`, `cleanup.py`, `manifest.py`, `setup.py`, `startup_trace.py`
 - `scripts/windows/package_release.py`, `certify_app_export.py`
 - `.github/workflows/atlas-windows-distribution.yml`
 - Tests : `tests/test_distribution_*.py`

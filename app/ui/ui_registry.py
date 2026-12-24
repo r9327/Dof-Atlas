@@ -189,6 +189,15 @@ UI_CONSUMER_INDEX = {
     "Guides": {
         "paths": (
             "app/modules/encyclopedia/views/guides_view.py",
+            "app/modules/encyclopedia/views/guide_detail_rows.py",
+            "app/modules/encyclopedia/views/guide_detail_widgets.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
+            "app/modules/encyclopedia/views/guide_quest_vm_access.py",
+            "app/modules/encyclopedia/views/guide_titles.py",
+            "app/modules/encyclopedia/views/guides_home_section.py",
+            "app/modules/encyclopedia/views/guides_info_section.py",
+            "app/modules/encyclopedia/views/guides_progress_section.py",
+            "app/modules/encyclopedia/views/guides_steps_section.py",
             "app/modules/encyclopedia/views/guide_catalog_view.py",
             "app/modules/encyclopedia/views/guide_featured_home.py",
             "app/modules/encyclopedia/widgets/guide_card.py",
@@ -259,7 +268,8 @@ UI_CONSUMER_INDEX = {
         ), "adapter": "tk",
     },
     "Craft": {
-        "paths": ("app/pages/craft_page.py",), "adapter": "qt",
+        "paths": ("app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py"),
+        "adapter": "qt",
     },
     "Carte du monde": {
         "paths": ("app/ui/world_scan_panel.py", "app/ui/map_canvas_widget.py"),
@@ -274,7 +284,9 @@ UI_CONSUMER_INDEX = {
     "Popups et dialogues": {
         "paths": (
             "main.py", "app/pages/craft_page.py", "app/storage.py",
-            "app/ui/preload_popup.py", "app/modules/encyclopedia/views/guides_view.py",
+            "app/pages/craft_leveling_dialog.py",
+            "app/ui/preload_popup.py",
+            "app/modules/encyclopedia/views/guide_image_widgets.py",
             "app/pages/dev_ui_page.py",
         ),
         "adapter": "qt",
@@ -286,10 +298,10 @@ UI_CONSUMER_INDEX = {
             ("QMessageBox.Warning", "app/pages/craft_page.py"),
             ("CraftResourceDialog", "app/pages/craft_page.py"),
             ("ItemSetDialog", "app/pages/craft_page.py"),
-            ("LevelingDialog", "app/pages/craft_page.py"),
+            ("LevelingDialog", "app/pages/craft_leveling_dialog.py"),
             ("RouteDialog", "app/pages/craft_page.py"),
             ("ZaapSuggestionPopup", "app/storage.py"),
-            ("GuideImagePopup", "app/modules/encyclopedia/views/guides_view.py"),
+            ("GuideImagePopup", "app/modules/encyclopedia/views/guide_image_widgets.py"),
             ("QMenu", "app/pages/dev_ui_page.py"),
             ("QComboBox popup", "app/pages/dev_ui_page.py"),
         ),

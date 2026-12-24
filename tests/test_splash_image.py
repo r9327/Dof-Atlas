@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import os
+import random
 import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtGui import QColor, QImage
 
-from app.ui.splash_image import clear_connected_dark_background
+from app.ui.splash_image import _clear_connected_background_qrgb, clear_connected_dark_background
 
 
 class SplashImageTests(unittest.TestCase):
@@ -69,6 +70,20 @@ class SplashImageTests(unittest.TestCase):
         image = QImage()
         result = clear_connected_dark_background(image)
         self.assertTrue(result.isNull())
+
+    def test_run_fill_matches_the_pixel_by_pixel_rule(self) -> None:
+        dice = random.Random(33)
+        colours = [QColor(*rgb) for rgb in (
+            (0, 0, 0), (42, 42, 42), (42, 24, 30), (43, 43, 43), (42, 23, 30), (200, 9, 9),
+        )]
+        for number in range(300):
+            image = self._image(dice.randint(1, 15), dice.randint(1, 15), colours[0])
+            for y in range(image.height()):
+                for x in range(image.width()):
+                    image.setPixelColor(x, y, dice.choice(colours))
+            expected = _clear_connected_background_qrgb(image.copy())
+            with self.subTest(number=number):
+                self.assertEqual(clear_connected_dark_background(image), expected)
 
 
 if __name__ == "__main__":

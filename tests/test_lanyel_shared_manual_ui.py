@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
 from app.modules.encyclopedia.services import AchievementProgressService, GuideProgressService
 from app.modules.encyclopedia.views.deferred_achievement_guides_view import DeferredAchievementGuidesView
-from app.modules.encyclopedia.views.guides_view import atlas_icon
+from app.ui.guide_glyphs import atlas_icon
 from app.modules.encyclopedia.views.shared_manual_guide_view import (
     SharedGuideManualCard,
     SharedGuideManualView,

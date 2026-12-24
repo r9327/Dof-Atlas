@@ -63,9 +63,9 @@ class QuestViewContext:
 def _guide_ui() -> Any:
     """Reuse the established visual primitives without creating a data path."""
 
-    from app.modules.encyclopedia.views import guides_view
+    from app.modules.encyclopedia.views import guide_detail_widgets
 
-    return guides_view
+    return guide_detail_widgets
 
 
 class QuestDetailView(QWidget):

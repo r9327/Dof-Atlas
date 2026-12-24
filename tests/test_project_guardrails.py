@@ -15,6 +15,17 @@ class ProjectGuardrailsTests(unittest.TestCase):
     def _text(self, relative: str) -> str:
         return read_source(ROOT / relative)
 
+    def _guides_view_text(self) -> str:
+        """The Guides tab and the section and widget modules it was split into."""
+        views = ROOT / "app/modules/encyclopedia/views"
+        parts = [views / "guides_view.py", *sorted(views.glob("guides_*_section.py"))]
+        parts += [
+            views / f"{name}.py"
+            for name in ("guide_detail_rows", "guide_detail_widgets", "guide_quest_vm_access")
+        ]
+        self.assertEqual(len(parts), 8)
+        return "\n".join(path.read_text(encoding="utf-8") for path in parts)
+
     @staticmethod
     def _call_name(node: ast.expr) -> str:
         if isinstance(node, ast.Name):
@@ -76,7 +87,7 @@ class ProjectGuardrailsTests(unittest.TestCase):
         )
 
     def test_guide_catalog_uses_manual_sheet_progress(self) -> None:
-        guides = self._text("app/modules/encyclopedia/views/guides_view.py")
+        guides = self._guides_view_text()
         self.assertIn("route_sheet_progress", guides)
         self.assertNotIn("import *", guides)
         self.assertNotIn(
@@ -116,7 +127,7 @@ class ProjectGuardrailsTests(unittest.TestCase):
     def test_shared_quest_item_row_is_not_imported_from_legacy_guide(self) -> None:
         quests = self._text("app/pages/_quests_page_impl.py")
         detail = self._text("app/modules/encyclopedia/widgets/quest_detail_view.py")
-        guides = self._text("app/modules/encyclopedia/views/guides_view.py")
+        guides = self._guides_view_text()
         # V4-21: the page's unreachable items panel is gone; the shared quest
         # sheet draws the rows, so the page must not build any of its own.
         for source in (detail, guides):

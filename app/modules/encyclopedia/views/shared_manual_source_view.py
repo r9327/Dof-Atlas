@@ -473,10 +473,6 @@ class SourceGuideView(ParticipantsView):
             return
         copy_source_link(href)
 
-    def _render_imported_source_prerequisites(self) -> bool:
-        """Compatibility entrypoint for all existing shared Guide callers."""
-        return self._render_imported_source_blocks(prerequisites=True)
-
     def _source_reading_pages(self) -> tuple[tuple[dict[str, Any], ...], ...]:
         """Only 1 content container is hydrated, for one source reading page.
 

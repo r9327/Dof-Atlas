@@ -184,7 +184,7 @@ class PerformanceGuardrailTests(unittest.TestCase):
         self.assertIn("def schedule_web_start", source)
 
     def test_guide_images_keep_file_io_and_decode_off_ui_delivery(self) -> None:
-        relative_path = "app/modules/encyclopedia/views/guides_view.py"
+        relative_path = "app/modules/encyclopedia/views/guide_image_widgets.py"
         source = _source(relative_path)
         guide_worker = _function_node(relative_path, "_decode_guide_image")
         solution_worker = _function_node(relative_path, "_decode_solution_image")
@@ -234,7 +234,7 @@ class PerformanceGuardrailTests(unittest.TestCase):
         self.assertIn('"schema_version": 4', source)
 
     def test_qimage_decode_emits_non_blocking_debug_measurement(self) -> None:
-        source = _source("app/modules/encyclopedia/views/guides_view.py")
+        source = _source("app/modules/encyclopedia/views/guide_image_widgets.py")
         self.assertIn("def _decode_solution_image", source)
         self.assertIn("scaled image decode kind=solution width=%d height=%d worker_ms=%.3f", source)
 

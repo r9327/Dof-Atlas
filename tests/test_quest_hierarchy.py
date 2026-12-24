@@ -15,7 +15,7 @@ from app.modules.encyclopedia.services import QuestGraphService, QuestHierarchyS
 from app.modules.encyclopedia.services.guide_quest_view_model import quest_activity_labels
 from app.pages.quests_page import QuestsPage
 from app.quest_catalog import QuestAchievementSeries, QuestCatalog, QuestRecord
-from app.storage import KEY_SESSION_ORDER
+from app.constants import KEY_SESSION_ORDER
 
 
 def quest(quest_id: int, name: str, category: str, criterion: str = "") -> QuestRecord:

@@ -551,6 +551,7 @@ class UnityPaletteTests(unittest.TestCase):
             "app/pages/_quests_page_impl.py",
             "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/pages/quest_hierarchy_panel.py",
+            "app/pages/craft_leveling_dialog.py",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -591,7 +592,7 @@ class UnityPaletteTests(unittest.TestCase):
                 "@FONT_BODY", "@FONT_CONTENT_H1",
                 "@FONT_CONTENT_H2", "@FONT_CONTENT_H3",
             ),
-            "app/modules/encyclopedia/views/guides_view.py": (
+            "app/modules/encyclopedia/views/guide_detail_widgets.py": (
                 "@FONT_CONTENT_H3", "color:@TEXT_SOFT", "color:@YELLOW",
             ),
             "app/pages/character_page.py": (

@@ -143,6 +143,106 @@ def _items(raw: Any, label: str) -> tuple[str, ...]:
     return tuple(names)
 
 
+_CARD_SECTIONS = ("prepare", "now", "opportunity", "keep", "boss", "before_leave")
+
+
+def _assert_step_identity(
+    source: dict[str, Any], original: dict[str, Any], card: dict[str, Any], prefix: str,
+) -> None:
+    """The card keeps the source snapshot, identity and title."""
+    metadata = card.get("manual_runtime_metadata")
+    captured = metadata.get("source_step") if isinstance(metadata, dict) else None
+    if captured != original:
+        raise GuideRouteContractError(f"{prefix}: source snapshot changed")
+    if (
+        card.get("source_step_id") != str(original.get("source_step_id"))
+        or card.get("manual_title") != original.get("title")
+        or card.get("manual_stage_id") != (
+            f"source:{source['guide_id']}:{original['source_step_id']}"
+        )
+    ):
+        raise GuideRouteContractError(f"{prefix}: identity/title changed")
+
+
+def _projected_rows(
+    card: dict[str, Any], actions: list[Any], prefix: str,
+) -> list[dict[str, Any]]:
+    """Every projected row, in section order, each filed in its own section."""
+    sections = card.get("manual_sections")
+    if not isinstance(sections, dict):
+        raise GuideRouteContractError(f"{prefix}: source sections missing")
+    rows = []
+    for section in _CARD_SECTIONS:
+        entries = sections.get(section, [])
+        if not isinstance(entries, list):
+            raise GuideRouteContractError(f"{prefix}: malformed {section} section")
+        for row in entries:
+            if not isinstance(row, dict) or row.get("source_section") != section:
+                raise GuideRouteContractError(f"{prefix}: wrong source section")
+            rows.append(row)
+    if len(rows) != len(actions):
+        raise GuideRouteContractError(f"{prefix}: action count changed")
+    return rows
+
+
+def _assert_actions_kept(
+    actions: list[Any], sections: dict[str, Any], rows: list[dict[str, Any]], prefix: str,
+) -> None:
+    """Each source action survives once, in order, with its full snapshot."""
+    for section in _CARD_SECTIONS:
+        source_ids = [
+            str(action["action_id"]) for action in actions
+            if action.get("section", _SECTION_BY_KIND.get(
+                action.get("kind"), "now",
+            )) == section
+        ]
+        actual_ids = [
+            row["source_action_id"] for row in sections.get(section, [])
+        ]
+        if source_ids != actual_ids:
+            raise GuideRouteContractError(
+                f"{prefix}: action order changed in {section}"
+            )
+    by_id = {row["source_action_id"]: row for row in rows}
+    if len(by_id) != len(actions):
+        raise GuideRouteContractError(f"{prefix}: duplicate action projection")
+    for action_index, action in enumerate(actions):
+        label = f"{prefix}.actions[{action_index}]"
+        row = by_id.get(str(action.get("action_id")))
+        if (
+            not isinstance(row, dict)
+            or row.get("source_action") != action
+            or row.get("source_action_id") != str(action.get("action_id"))
+            or row.get("text") != action.get("text")
+        ):
+            raise GuideRouteContractError(f"{label}: source action changed")
+
+
+def _assert_visible_placement(
+    original: dict[str, Any], card: dict[str, Any], prefix: str,
+) -> None:
+    """Visible lines and the prerequisite, preparation and reward places."""
+    sections = card["manual_sections"]
+    visible = [
+        row for section in _CARD_SECTIONS if section != "prepare"
+        for row in sections.get(section, [])
+    ]
+    if card.get("manual_lines") != visible:
+        raise GuideRouteContractError(f"{prefix}: UI lines diverge from source")
+    if card.get("manual_prerequisite_block_indexes") != original.get(
+        "prerequisite_block_indexes", []
+    ):
+        raise GuideRouteContractError(f"{prefix}: source prerequisite placement changed")
+    if card.get("manual_reward_block_indexes", []) != original.get("reward_block_indexes", []):
+        raise GuideRouteContractError(f"{prefix}: source reward placement changed")
+    if card.get("manual_preparation_block_indexes") != original.get(
+        "preparation_block_indexes", []
+    ) or card.get("manual_prerequisite_inline_leads") != original.get(
+        "prerequisite_inline_leads", []
+    ):
+        raise GuideRouteContractError(f"{prefix}: source section placement changed")
+
+
 def assert_source_fidelity(
     source: dict[str, Any], projected: dict[str, Any],
 ) -> None:
@@ -162,88 +262,20 @@ def assert_source_fidelity(
     source_metadata = {key: value for key, value in source.items() if key != "steps"}
     if projected.get("source_guide_metadata") != source_metadata:
         raise GuideRouteContractError("source fidelity: guide metadata changed")
-    section_names = ("prepare", "now", "opportunity", "keep", "boss", "before_leave")
     for index, (original, card) in enumerate(zip(original_steps, cards)):
         prefix = f"source fidelity: steps[{index}]"
         if not isinstance(original, dict) or not isinstance(card, dict):
             raise GuideRouteContractError(f"{prefix}: missing source step")
-        metadata = card.get("manual_runtime_metadata")
-        captured = metadata.get("source_step") if isinstance(metadata, dict) else None
-        if captured != original:
-            raise GuideRouteContractError(f"{prefix}: source snapshot changed")
-        if (
-            card.get("source_step_id") != str(original.get("source_step_id"))
-            or card.get("manual_title") != original.get("title")
-            or card.get("manual_stage_id") != (
-                f"source:{source['guide_id']}:{original['source_step_id']}"
-            )
-        ):
-            raise GuideRouteContractError(f"{prefix}: identity/title changed")
+        _assert_step_identity(source, original, card, prefix)
         actions = original.get("actions")
         if not isinstance(actions, list):
             raise GuideRouteContractError(f"{prefix}: source actions missing")
         action_order = [str(action.get("action_id")) for action in actions]
         if card.get("manual_source_action_order") != action_order:
             raise GuideRouteContractError(f"{prefix}: original action order changed")
-        sections = card.get("manual_sections")
-        if not isinstance(sections, dict):
-            raise GuideRouteContractError(f"{prefix}: source sections missing")
-        rows = []
-        for section in section_names:
-            entries = sections.get(section, [])
-            if not isinstance(entries, list):
-                raise GuideRouteContractError(f"{prefix}: malformed {section} section")
-            for row in entries:
-                if not isinstance(row, dict) or row.get("source_section") != section:
-                    raise GuideRouteContractError(f"{prefix}: wrong source section")
-                rows.append(row)
-        if len(rows) != len(actions):
-            raise GuideRouteContractError(f"{prefix}: action count changed")
-        for section in section_names:
-            source_ids = [
-                str(action["action_id"]) for action in actions
-                if action.get("section", _SECTION_BY_KIND.get(
-                    action.get("kind"), "now",
-                )) == section
-            ]
-            actual_ids = [
-                row["source_action_id"] for row in sections.get(section, [])
-            ]
-            if source_ids != actual_ids:
-                raise GuideRouteContractError(
-                    f"{prefix}: action order changed in {section}"
-                )
-        by_id = {row["source_action_id"]: row for row in rows}
-        if len(by_id) != len(actions):
-            raise GuideRouteContractError(f"{prefix}: duplicate action projection")
-        for action_index, action in enumerate(actions):
-            label = f"{prefix}.actions[{action_index}]"
-            row = by_id.get(str(action.get("action_id")))
-            if (
-                not isinstance(row, dict)
-                or row.get("source_action") != action
-                or row.get("source_action_id") != str(action.get("action_id"))
-                or row.get("text") != action.get("text")
-            ):
-                raise GuideRouteContractError(f"{label}: source action changed")
-        visible = [
-            row for section in section_names if section != "prepare"
-            for row in sections.get(section, [])
-        ]
-        if card.get("manual_lines") != visible:
-            raise GuideRouteContractError(f"{prefix}: UI lines diverge from source")
-        if card.get("manual_prerequisite_block_indexes") != original.get(
-            "prerequisite_block_indexes", []
-        ):
-            raise GuideRouteContractError(f"{prefix}: source prerequisite placement changed")
-        if card.get("manual_reward_block_indexes", []) != original.get("reward_block_indexes", []):
-            raise GuideRouteContractError(f"{prefix}: source reward placement changed")
-        if card.get("manual_preparation_block_indexes") != original.get(
-            "preparation_block_indexes", []
-        ) or card.get("manual_prerequisite_inline_leads") != original.get(
-            "prerequisite_inline_leads", []
-        ):
-            raise GuideRouteContractError(f"{prefix}: source section placement changed")
+        rows = _projected_rows(card, actions, prefix)
+        _assert_actions_kept(actions, card["manual_sections"], rows, prefix)
+        _assert_visible_placement(original, card, prefix)
 
 
 class _StepIndexes(NamedTuple):

@@ -260,7 +260,8 @@ ORGANIZER_TEST_PATHS = frozenset({
 
 CRAFT_PATHS = frozenset({
     "app/local_data_cache.py", "app/craft_preload.py",
-    "app/pages/craft_page.py", "tools/benchmark_phase8_memory.py",
+    "app/pages/craft_page.py", "app/pages/craft_leveling_dialog.py",
+    "tools/benchmark_phase8_memory.py",
     "tools/phase8_memory_tolerance.py",
 })
 
@@ -501,6 +502,7 @@ GUIDE_ROUTE_DEV_PATHS = frozenset({
     "tools/guide_routes/_engine/optimiser-ordre-quetes.py",
     "tools/guide_routes/_engine/optimiser-segments-cartes.py",
     "tools/guide_routes/_engine/optimiser.py",
+    "tools/guide_routes/_engine/ordonner-actions.py",
     "tools/guide_routes/_engine/ordonner-conditions.py",
     "tools/guide_routes/_engine/ordonner-quatre-volontes.py",
     "tools/guide_routes/_engine/preparer-apercu.py",
@@ -651,7 +653,7 @@ def owners_for(path: str) -> frozenset[str]:
     }:
         # The map loader renders bundled cartography data through Qt.
         return frozenset({"ui", "data"})
-    if path == "app/ui/preload_popup.py":
+    if path in {"app/ui/preload_popup.py", "tests/test_splash_image.py"}:
         return frozenset({"startup", "ui"})
     if path == "app/local_data_cache.py":
         return frozenset({"craft", "quests", "guides", "data"})
@@ -802,6 +804,15 @@ def owners_for(path: str) -> frozenset[str]:
         "tests/imported_source_reader_case.py",
         "tests/test_guides_home_render_cache.py",
         "app/modules/encyclopedia/views/guides_view.py",
+        "app/modules/encyclopedia/views/guide_detail_rows.py",
+        "app/modules/encyclopedia/views/guide_detail_widgets.py",
+        "app/modules/encyclopedia/views/guide_image_widgets.py",
+        "app/modules/encyclopedia/views/guide_quest_vm_access.py",
+        "app/modules/encyclopedia/views/guide_titles.py",
+        "app/modules/encyclopedia/views/guides_home_section.py",
+        "app/modules/encyclopedia/views/guides_info_section.py",
+        "app/modules/encyclopedia/views/guides_progress_section.py",
+        "app/modules/encyclopedia/views/guides_steps_section.py",
         "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
         "app/modules/encyclopedia/views/guide_image_runtime_policy.py",
         "app/modules/encyclopedia/views/guide_ultime_universal_view.py",

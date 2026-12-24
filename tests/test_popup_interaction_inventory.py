@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 import main as atlas_main
-from app.modules.encyclopedia.views.guides_view import SolutionImageLabel
+from app.modules.encyclopedia.views.guide_image_widgets import SolutionImageLabel
 from app.pages.craft_page import (
     CraftResourceDialog,
     ItemSetDialog,

@@ -31,23 +31,8 @@ def _quantity_for_item(row: Mapping[str, Any], item_count: int) -> int | None:
     return value
 
 
-def stage_preparation_preview(
-    plan_input: Mapping[str, Any],
-    *,
-    known_owned_items: Mapping[str, Mapping[int, int]] | None = None,
-    completed_source_steps: Mapping[str, Mapping[str, set[str] | frozenset[str]]] | None = None,
-) -> dict[str, Any]:
-    """Project stage-scoped candidate needs for explicit selected participants.
-
-    `known_owned_items`: absent character OR absent item => UNKNOWN, not zero.
-    `completed_source_steps`: explicit stable step IDs, keyed by character then
-    Atlas guide; never infer quest progress from manual marks. Completed steps
-    are hidden from actionable previews, without changing stored source data.
-
-    A quantity is an advisory **per occurrence**. Multiple prepare/check/drop
-    actions may refer to the same items without implying repeated consumption.
-    Thus never sum them or state any purchase as mandatory.
-    """
+def _accepted_proposals(plan_input: Mapping[str, Any]) -> tuple[list[str], list[Any]]:
+    """Return participants and proposals of an audited, non-playable input."""
     if (plan_input.get("status") != _ACCEPTED
             or plan_input.get("ready_for_automatic_planning") is not False
             or plan_input.get("inventory_assumed") is not False
@@ -60,8 +45,13 @@ def stage_preparation_preview(
             len(participants) != len(set(participants)) or
             not isinstance(proposals, list)):
         raise ValueError("Invalid participant or source proposal contract")
-    inventory = known_owned_items if known_owned_items is not None else {}
-    marks = completed_source_steps if completed_source_steps is not None else {}
+    return participants, proposals
+
+
+def _validate_explicit_state(
+    inventory: object, marks: object, participants: list[str],
+) -> None:
+    """Stock and manual marks only ever concern explicitly selected characters."""
     if not isinstance(inventory, Mapping) or not isinstance(marks, Mapping):
         raise ValueError("Inventory and manual step marks must be maps")
     if any(k not in participants for k in (*inventory.keys(), *marks.keys())):
@@ -81,6 +71,118 @@ def stage_preparation_preview(
             if any(not isinstance(s, str) for s in step_ids):
                 raise ValueError("Invalid manual step ID")
 
+
+def _preparation_need(source: Mapping[str, Any]) -> dict[str, Any]:
+    """Check one preparation action and return its character-independent facts."""
+    details = source.get("source_details")
+    refs = source.get("source_references")
+    if not isinstance(details, Mapping) or not isinstance(refs, Mapping):
+        raise ValueError("Source item references must be structured")
+    item_ids = refs.get("object_ids")
+    if not isinstance(item_ids, list) or any(
+        type(i) is not int or i <= 0 for i in item_ids
+    ) or len(set(item_ids)) != len(item_ids):
+        raise ValueError("Unverified or duplicated source item IDs")
+    step = source.get("source_step_number")
+    due = details.get("needed_at_source_step")
+    if due is None:
+        due = step
+    if (type(step) is not int or step < 1 or type(due) is not int
+            or due < step):
+        raise ValueError("Invalid source stage position or due date")
+    window_end = details.get("collection_window_end_candidate")
+    if window_end is not None and (type(window_end) is not int or window_end < step):
+        raise ValueError("Invalid source collection window")
+    quantity = _quantity_for_item(source, len(item_ids))
+    optional = source.get("optional") is True
+    on_route = (source["classification"] == "acquire_on_route_candidate"
+                or details.get("obtainable_on_route_candidate") is True)
+    # A preparation mentioned at stage 2 but needed at stage 34 must
+    # survive completion of stage 2. It is obsolete only when stage 34
+    # itself has been completed for this particular character.
+    prefix, _, suffix = source["stable_step_id"].rpartition("_")
+    if not prefix or not suffix.isdigit() or int(suffix) != step:
+        raise ValueError("Preparation has an invalid signed step identity")
+    return {
+        "item_ids": item_ids,
+        "step": step,
+        "due": due,
+        "due_stage_id": f"{prefix}_{due:04d}",
+        "window_end": window_end,
+        "quantity": quantity,
+        "optional": optional,
+        "on_route": on_route,
+    }
+
+
+def _preparation_rows(
+    source: Mapping[str, Any],
+    participants: list[str],
+    inventory: Mapping[str, Mapping[int, int]],
+    marks: Mapping[str, Mapping[str, set[str] | frozenset[str]]],
+) -> list[dict[str, Any]]:
+    """One row per item and character whose due stage is still open."""
+    need = _preparation_need(source)
+    rows = []
+    for item_id in need["item_ids"]:
+        for character in participants:
+            if need["due_stage_id"] in marks.get(character, {}).get(source["atlas_guide_id"], set()):
+                continue
+            quantity = need["quantity"]
+            owned = inventory.get(character, {}).get(item_id)
+            remaining = (max(0, quantity - owned)
+                         if owned is not None and quantity is not None else None)
+            rows.append({
+                "proposal_id": source["proposal_id"],
+                "atlas_guide_id": source["atlas_guide_id"],
+                "source_step_id": source["stable_step_id"],
+                "source_step_number": need["step"],
+                "needed_at_source_step": need["due"],
+                "collection_window_end_candidate": need["window_end"],
+                "character_key": character,
+                "item_id": item_id,
+                "source_label": source["source_label"],
+                "display_label": source.get("display_label", source["source_label"]),
+                "localized_name_verified": source.get("localized_name_verified", False),
+                "quantity_per_character_candidate": quantity,
+                "owned_quantity_explicit": owned,
+                "remaining_quantity_candidate": remaining,
+                "stock_known": owned is not None,
+                "optional_or_conditional": need["optional"],
+                "obtainable_on_route_candidate": need["on_route"],
+                "acquisition_guidance": (
+                    "OPTIONAL_OR_CONDITIONAL" if need["optional"]
+                    else "COLLECT_OR_DROP_ON_ROUTE" if need["on_route"]
+                    else "REVIEW_PREPARATION"
+                ),
+                "must_purchase": False,
+                "canonical_requirement_verified": False,
+            })
+    return rows
+
+
+def stage_preparation_preview(
+    plan_input: Mapping[str, Any],
+    *,
+    known_owned_items: Mapping[str, Mapping[int, int]] | None = None,
+    completed_source_steps: Mapping[str, Mapping[str, set[str] | frozenset[str]]] | None = None,
+) -> dict[str, Any]:
+    """Project stage-scoped candidate needs for explicit selected participants.
+
+    `known_owned_items`: absent character OR absent item => UNKNOWN, not zero.
+    `completed_source_steps`: explicit stable step IDs, keyed by character then
+    Atlas guide; never infer quest progress from manual marks. Completed steps
+    are hidden from actionable previews, without changing stored source data.
+
+    A quantity is an advisory **per occurrence**. Multiple prepare/check/drop
+    actions may refer to the same items without implying repeated consumption.
+    Thus never sum them or state any purchase as mandatory.
+    """
+    participants, proposals = _accepted_proposals(plan_input)
+    inventory = known_owned_items if known_owned_items is not None else {}
+    marks = completed_source_steps if completed_source_steps is not None else {}
+    _validate_explicit_state(inventory, marks, participants)
+
     rows: list[dict[str, Any]] = []
     seen_proposals: set[str] = set()
     for source in proposals:
@@ -97,69 +199,7 @@ def stage_preparation_preview(
             raise ValueError("Source action cannot certify completion or new participants")
         if source.get("classification") not in _ACTION_CLASSES:
             continue
-        details = source.get("source_details")
-        refs = source.get("source_references")
-        if not isinstance(details, Mapping) or not isinstance(refs, Mapping):
-            raise ValueError("Source item references must be structured")
-        item_ids = refs.get("object_ids")
-        if not isinstance(item_ids, list) or any(
-            type(i) is not int or i <= 0 for i in item_ids
-        ) or len(set(item_ids)) != len(item_ids):
-            raise ValueError("Unverified or duplicated source item IDs")
-        step = source.get("source_step_number")
-        due = details.get("needed_at_source_step")
-        if due is None:
-            due = step
-        if (type(step) is not int or step < 1 or type(due) is not int
-                or due < step):
-            raise ValueError("Invalid source stage position or due date")
-        window_end = details.get("collection_window_end_candidate")
-        if window_end is not None and (type(window_end) is not int or window_end < step):
-            raise ValueError("Invalid source collection window")
-        quantity = _quantity_for_item(source, len(item_ids))
-        optional = source.get("optional") is True
-        on_route = (source["classification"] == "acquire_on_route_candidate"
-                    or details.get("obtainable_on_route_candidate") is True)
-        # A preparation mentioned at stage 2 but needed at stage 34 must
-        # survive completion of stage 2. It is obsolete only when stage 34
-        # itself has been completed for this particular character.
-        prefix, _, suffix = source["stable_step_id"].rpartition("_")
-        if not prefix or not suffix.isdigit() or int(suffix) != step:
-            raise ValueError("Preparation has an invalid signed step identity")
-        due_stage_id = f"{prefix}_{due:04d}"
-        for item_id in item_ids:
-            for character in participants:
-                if due_stage_id in marks.get(character, {}).get(source["atlas_guide_id"], set()):
-                    continue
-                owned = inventory.get(character, {}).get(item_id)
-                remaining = (max(0, quantity - owned)
-                             if owned is not None and quantity is not None else None)
-                rows.append({
-                    "proposal_id": proposal_id,
-                    "atlas_guide_id": source["atlas_guide_id"],
-                    "source_step_id": source["stable_step_id"],
-                    "source_step_number": step,
-                    "needed_at_source_step": due,
-                    "collection_window_end_candidate": window_end,
-                    "character_key": character,
-                    "item_id": item_id,
-                    "source_label": source["source_label"],
-                    "display_label": source.get("display_label", source["source_label"]),
-                    "localized_name_verified": source.get("localized_name_verified", False),
-                    "quantity_per_character_candidate": quantity,
-                    "owned_quantity_explicit": owned,
-                    "remaining_quantity_candidate": remaining,
-                    "stock_known": owned is not None,
-                    "optional_or_conditional": optional,
-                    "obtainable_on_route_candidate": on_route,
-                    "acquisition_guidance": (
-                        "OPTIONAL_OR_CONDITIONAL" if optional
-                        else "COLLECT_OR_DROP_ON_ROUTE" if on_route
-                        else "REVIEW_PREPARATION"
-                    ),
-                    "must_purchase": False,
-                    "canonical_requirement_verified": False,
-                })
+        rows.extend(_preparation_rows(source, participants, inventory, marks))
     rows.sort(key=lambda x: (
         x["atlas_guide_id"], x["needed_at_source_step"],
         x["source_step_number"], x["proposal_id"], x["item_id"], x["character_key"]

@@ -111,8 +111,10 @@ vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523,
 
 ## Où c'est dans le code
 
-- Lecture : `app/modules/encyclopedia/views/` (`manual_route_guides_view`,
-  `shared_manual_*`, `guide_catalog_view`).
+- Page Guides : `app/modules/encyclopedia/views/guides_view.py` (montage, navigation), une
+  partie par rôle dans `guides_*_section.py`, éléments réutilisés dans `guide_*_widgets.py`.
+- Lecteur : `manual_route_guides_view`, `shared_manual_*`, `guide_catalog_view`, même
+  dossier.
 - Route Ultime : `services/guide_ultime_manual_route.py` et
   `guide_ultime_manual_runtime_service.py`.
 - Import : `services/guide_shared_route_contract.py`,
@@ -120,4 +122,6 @@ vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523,
 - Progression : `services/guide_progress_service.py`.
 - Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
 
-Point lent connu : première ouverture de Dofus Sylvestre, environ 21 s (#671).
+Point lent connu : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s,
+car la route est alors calculée. L'app installée embarque la route calculée; durée sur
+l'EXE à mesurer (#502).

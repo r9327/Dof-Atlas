@@ -279,6 +279,7 @@ class DevelopmentLotTests(unittest.TestCase):
             "optimiser-ordre-quetes.py",
             "optimiser-segments-cartes.py",
             "optimiser.py",
+            "ordonner-actions.py",
             "rush-rentable.py",
             "verifier-bilan-parcours.py",
             "verifier-passages-atlas-ensembles.py",

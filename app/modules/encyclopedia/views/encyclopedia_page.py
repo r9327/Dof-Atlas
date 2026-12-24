@@ -105,10 +105,6 @@ def _is_achievements_view(widget: object) -> bool:
     return type(widget).__name__ == "AchievementsView"
 
 
-def _is_guides_view(widget: object) -> bool:
-    return type(widget).__name__ in {"GuideCatalogView", "DeferredAchievementGuidesView"}
-
-
 def _has_embedded_search(widget: object) -> bool:
     return type(widget).__name__ in {
         "AchievementsView",
@@ -468,11 +464,6 @@ class EncyclopediaPage(QWidget):
             return
         self.quest_page.set_character_key(self.current_character_key)
 
-    def on_search_changed(self, text: str) -> None:
-        widget = self.tabs.currentWidget()
-        if _is_guides_view(widget):
-            widget.set_search_text(text)
-
     def _on_tab_changed_base(self, index: int) -> None:
         if index < 0:
             return
@@ -508,10 +499,6 @@ class EncyclopediaPage(QWidget):
         active = (label if label is not None else self.current_tab_label()) == GUIDES_TAB
         tab_bar = self.tabs.tabBar()
         set_unity_widget_property(tab_bar, "guideActive", active)
-
-    def _sync_search_visibility_base(self) -> None:
-        """Compatibility hook: the Encyclopedia no longer has global search."""
-        return
 
     def navigate_to_entity(self, entity_type: str, entity_id: int | str, **context: object) -> bool:
         entity_type = str(entity_type)
@@ -903,10 +890,6 @@ class EncyclopediaPage(QWidget):
             return
 
         self._on_tab_changed_base(index)
-
-    def _sync_search_visibility_indexed(self) -> None:
-        # Individual Quêtes, Succès and Sommaire searches remain untouched.
-        self._sync_search_visibility_base()
 
     def _on_tab_changed_indexed_runtime(self, index: int) -> None:
         if index < 0:
