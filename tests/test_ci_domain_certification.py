@@ -868,7 +868,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
             "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md",
             "tools/AGENTS.md", "tools/skills/dofus-atlas-tools/SKILL.md",
-            "PHASE_CERTIFICATION.md", "DOCTOR_ADAPTIVE_CERTIFICATION.md",
+            "PHASE_CERTIFICATION.md",
         ]
         for path in paths:
             with self.subTest(path=path):

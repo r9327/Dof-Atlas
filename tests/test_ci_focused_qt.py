@@ -44,7 +44,7 @@ class FocusedQtTests(unittest.TestCase):
             "tools/atlas_guide_new.py": ["guides-phase0"],
             "app/modules/encyclopedia/views/shared_manual_guide_view.py": ["guides-phase0", "guides", "ganymede"],
             WORKFLOW: list(ROUTES),
-            "docs/CONTRIBUTING.md": [],
+            "docs/ui.md": [],
         }.items():
             with self.subTest(path=path):
                 self.assertEqual(ci_focused_qt.touched([path], ROUTES), suites)

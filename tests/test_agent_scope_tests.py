@@ -18,7 +18,7 @@ class AgentScopeTestMappingTests(unittest.TestCase):
         self.assertTrue(all("test_entries" in config for config in context_map["scopes"].values()))
 
     def test_public_docs_have_owned_paths_and_targeted_contract_tests(self) -> None:
-        paths = ["README.md", "docs/CONTRIBUTING.md"]
+        paths = ["README.md"]
         payload = agent.impact_payload(ROOT, paths)
 
         self.assertEqual(payload["scopes"], ["project_docs"])
@@ -125,7 +125,6 @@ class AgentScopeTestMappingTests(unittest.TestCase):
             "tools/doctor_quick_app_probe.py": "quality_ci",
             "scripts/windows/quest_assets.py": "quality_ci",
             "tests/test_distribution_quest_assets.py": "quality_ci",
-            "docs/plans/atlas-v4-08-doctor-ci.md": "project_docs",
         }
         ownership = agent.ownership_payload(ROOT, owners)
         self.assertEqual(ownership["status"], "PASS")

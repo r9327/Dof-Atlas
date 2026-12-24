@@ -22,7 +22,6 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 # Doctor planner claims that they are low-risk. Include this very bridge.
 TRUST_FILES = frozenset({
     "PHASE_CERTIFICATION.md",
-    "DOCTOR_ADAPTIVE_CERTIFICATION.md",
     "tools/atlas_integrity.py",
     "tools/atlas_full_suite_proof.py",
     "tools/ci_main_phase_evidence.py",

@@ -138,11 +138,9 @@ def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
 
 # Documentation budget (#671). One subject = one file, corrected in place. Plans,
 # audits and reports live in issues. These limits only go down, never up.
-DOCS_MAX_FILES = 93
+DOCS_MAX_FILES = 65
 DOCS_MAX_WORDS = 1500
 DOCS_LONG_LEGACY = {
-    "DOCTOR_ADAPTIVE_CERTIFICATION.md": 4350,
-    "PHASE_CERTIFICATION.md": 4150,
     "docs/audits/tests/code-mort.md": 2500,
     "docs/audits/tests/mesure.md": 2050,
     "docs/audits/tests/registre.md": 2350,
@@ -152,9 +150,7 @@ DOCS_LONG_LEGACY = {
     "docs/guides/ATLAS_GUIDE_CONFORMITY.md": 8950,
     "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md": 8400,
     "docs/organizer/mirror-feasibility.md": 17550,
-    "docs/performance/ci-impact-selection.md": 2400,
     "docs/performance/launcher-v2-startup-contract.md": 1900,
-    "docs/plans/atlas-v4-02-ai-context.md": 2350,
     "docs/plans/guides-2026-10-24/04-entete-guide-succes-maquette.md": 1650,
     "docs/plans/guides-2026-10-24/05-navigation-ergonomie-colonne-droite.md": 1750,
     "docs/roadmap/ATLAS_IDEES_AMELIORATIONS_2026-10-28.md": 2050,

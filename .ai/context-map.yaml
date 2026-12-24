@@ -317,7 +317,6 @@ scopes:
       - PHASE_CERTIFICATION.md
     canonical_entries:
       - README.md
-      - docs/CONTRIBUTING.md
     test_entries:
       - tests.test_ai_context
       - tests.test_agent_scope_tests

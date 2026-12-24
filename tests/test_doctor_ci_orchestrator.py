@@ -37,7 +37,7 @@ class DoctorCiOrchestratorTests(unittest.TestCase):
             'app/modules/encyclopedia/services/guide_progress_service.py',
             'app/modules/encyclopedia/services/quest_progress_service.py',
             'app/modules/encyclopedia/services/serialized_achievement_progress_service.py',
-            'docs/plans/atlas-v4-20-progression.md',
+            'docs/outils.md',
             'tests/test_guide_continuous_navigation.py',
             'tests/test_progress_single_commit_owner.py', 'tests/test_project_guardrails.py',
         ]

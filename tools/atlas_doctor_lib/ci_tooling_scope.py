@@ -126,8 +126,7 @@ def eligible(paths, *, deleted=(), root: Path | None = None, base_sha='') -> boo
         return False
     has_tooling = False
     for path in paths:
-        if path in {'.ai/context_index.json', 'README.md', 'PHASE_CERTIFICATION.md',
-                    'DOCTOR_ADAPTIVE_CERTIFICATION.md'} or (
+        if path in {'.ai/context_index.json', 'README.md', 'PHASE_CERTIFICATION.md'} or (
                 path.startswith('docs/') and path.endswith('.md') and '..' not in path.split('/')):
             continue
         if path == 'tools/atlas_integrity_policy.json':

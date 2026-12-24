@@ -603,7 +603,7 @@ class ReadingRouteTests(unittest.TestCase):
         phase_lines = texts["PHASE_CERTIFICATION.md"].splitlines(keepends=True)
         phase = report["partial_documents"]["PHASE_CERTIFICATION.md"]["ranges"]
         final = "".join("".join(phase_lines[a-1:b]) for a, b in phase["BEFORE_READY"])
-        self.assertIn("## Source machine de vérité", final)
+        self.assertIn("## Contrôles exigés pour fusionner", final)
 
     def test_windows_checkout_eol_preserves_git_pin_but_measures_raw(self):
         texts, policies = self.fixture()

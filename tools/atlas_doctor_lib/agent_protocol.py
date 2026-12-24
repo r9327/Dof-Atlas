@@ -339,27 +339,17 @@ _READING_POLICIES = {
         }
     ],
     "PHASE_CERTIFICATION.md": [
-        "4ce7e68b8ad867df896a7d16b6f65cafcedb85c6",
+        "bf28219099a10a9356ca3057d9008060460824e2",
         {
             "## Principe": "BEFORE_EDIT",
-            "## Doctor en premier : orchestration automatique": "BEFORE_READY",
-            "## Tests à risque en premier (#590, 10/n)": "BEFORE_READY",
-            "## Code ajouté sans test (#590, 15/n)": "BEFORE_READY",
-            "## Images LFS en cache pour la validation complète (#590, 11/n)": "BEFORE_READY",
-            "## Commentaire d'échec sur une PR rouge (#628)": "BEFORE_READY",
-            "## EXE Windows à la synchronisation, benchmarks si la PR les concerne (#590, #624)": "BEFORE_READY",
-            "## Réutilisation contrôlée des tests dans la FULL": "BEFORE_READY",
-            "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
-            "## Source machine de vérité": "BEFORE_READY",
-            "## Dette préexistante et non-régression": "GUIDE",
-            "## CI": "BEFORE_READY",
             "## Règles de travail": "BEFORE_EDIT",
-            "## Verrou cumulatif Phase 7D après Phase 7E": "BEFORE_READY",
-            "## Phase 8 — état initial": "STARTUP_PERF",
-            "## Rapport final": "BEFORE_COMMIT",
-            "## Doctor shadow on a completed FULL (Phase 8 certification)": "BEFORE_READY",
-            "## Un contrôle sauté n'est pas un contrôle vert (#629)": "BEFORE_READY",
-            "## Certification Policy / Merge Gate (AT-026)": "BEFORE_READY"
+            "## Doctor en premier : orchestration automatique": "BEFORE_READY",
+            "## EXE et benchmarks": "BEFORE_READY",
+            "## Contrôles exigés pour fusionner": "BEFORE_READY",
+            "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
+            "## Dette préexistante et non-régression": "GUIDE",
+            "## Aides à la lecture": "BEFORE_READY",
+            "## Rapport final": "BEFORE_COMMIT"
         }
     ]
 }

@@ -63,7 +63,7 @@ Règles essentielles :
 - protéger les données utilisateur, notamment `data/local/zaaps.json` ;
 - distinguer `PASS`, `REVIEW`, panne d’environnement et certification finale.
 
-Consultez le [guide de contribution](docs/CONTRIBUTING.md) avant d’ouvrir une PR.
+Consultez le [guide de livraison](docs/delivery/DELIVERY_GUARD.md) avant d’ouvrir une PR.
 
 ### RTK pour Codex (optionnel)
 
