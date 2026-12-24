@@ -16,7 +16,7 @@ from app.modules.encyclopedia.services import guide_prebuilt_rewards as rewards
 from app.modules.encyclopedia.services.guide_catalog_manual_runtime_service import (
     GuideCatalogManualRuntimeService,
 )
-from app.modules.encyclopedia.services.guide_path_profiles import GuidePathResolver, _loose_name
+from tools.guide_catalog.guide_path_profiles import GuidePathResolver, _loose_name
 from app.modules.encyclopedia.services.guide_source_media import carry_source_images
 from app.modules.encyclopedia.services.guide_ultime_generated_service import GuideUltimeGeneratedService
 from app.modules.encyclopedia.services.guide_ultime_manual_runtime_service import (

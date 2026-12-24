@@ -49,6 +49,75 @@ def _guide_compact_source_signature(guides_dir: Path = GUIDES_DIR) -> list[list[
     return signature
 
 
+def _file_generation(path: Path) -> tuple[int, int, int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino
+
+
+def _index_count(meta: Any, field: str = "entity_index_count", minimum: int = 0) -> int:
+    count = meta.get(field) if isinstance(meta, dict) else None
+    if type(count) is not int or count < minimum:
+        raise ValueError("Guide entity index metadata malformed")
+    return count
+
+
+def _entity_index_row(row: Any) -> tuple[str, set[tuple[str, int]]]:
+    """Return one validated ``entity_index`` row; raise on any malformed part."""
+    value = row.get("value") if isinstance(row, dict) and row.get("kind") == "entity_index" else None
+    if not isinstance(value, dict):
+        raise ValueError("Guide entity index row malformed")
+    guide_id, keys = value.get("guide_id"), value.get("entity_keys")
+    if not isinstance(guide_id, str) or not guide_id or not isinstance(keys, list):
+        raise ValueError("Guide entity index value malformed")
+    if any(
+        not isinstance(key, list) or len(key) != 2
+        or not isinstance(key[0], str) or not key[0]
+        or type(key[1]) is not int or key[1] <= 0
+        for key in keys
+    ):
+        raise ValueError("Guide entity keys malformed")
+    return guide_id, {(key[0], key[1]) for key in keys}
+
+
+def _scan_compact_index(path: Path, quest_id: int | None = None) -> tuple[int, set[str]]:
+    """Validate the *whole* index; return its guide count and the guides of one quest.
+
+    A truncated or corrupt row must not make an incomplete lookup look valid,
+    and schema-2 header signatures alone cannot prove that the body survived a
+    cleanly truncated write: an incomplete index is never an empty relation.
+    """
+    available: set[str] = set()
+    indexed: set[str] = set()
+    matches: set[str] = set()
+    with path.open("r", encoding="utf-8") as stream:
+        rows = (json.loads(line) for line in map(str.strip, stream) if line)
+        meta = next(rows, None)
+        if not isinstance(meta, dict) or meta.get("kind") != "meta":
+            raise ValueError("Guide entity index metadata missing")
+        expected_guides = _index_count(meta, "guide_count", 1)
+        expected_indexes = _index_count(meta)
+        for row in rows:
+            if isinstance(row, dict) and row.get("kind") == "guide":
+                value = row.get("value")
+                guide_id = value.get("id") if isinstance(value, dict) else None
+                if not isinstance(guide_id, str) or not guide_id or guide_id in available:
+                    raise ValueError("Guide row malformed or duplicated")
+                available.add(guide_id)
+                continue
+            guide_id, keys = _entity_index_row(row)
+            if guide_id in indexed:
+                raise ValueError("Guide entity index duplicated")
+            indexed.add(guide_id)
+            if ("quest", quest_id) in keys:
+                matches.add(guide_id)
+    if not indexed <= available or (len(available), len(indexed)) != (expected_guides, expected_indexes):
+        raise ValueError("Guide entity index truncated")
+    return len(available), matches
+
+
 def _guide_compact_cache_valid(
     path: Path = GUIDE_COMPACT_CACHE,
     *,
@@ -79,48 +148,7 @@ def ensure_guide_compact_cache(
         # A matching source signature proves only the header is current.
         # Reuse requires complete, unique Guide rows and their entity indexes.
         try:
-            with path.open("r", encoding="utf-8") as stream:
-                meta = json.loads(stream.readline())
-                expected = meta.get("guide_count")
-                expected_indexes = meta.get("entity_index_count")
-                if (type(expected) is not int or expected <= 0
-                        or type(expected_indexes) is not int or expected_indexes < 0):
-                    raise ValueError("Guide compact cache has no verified row counts")
-                guide_ids: set[str] = set()
-                indexed_ids: set[str] = set()
-                for line in stream:
-                    if not line.strip():
-                        continue
-                    row = json.loads(line)
-                    if not isinstance(row, dict) or row.get("kind") not in (
-                        "guide", "entity_index",
-                    ):
-                        raise ValueError("Unexpected Guide compact cache row")
-                    value = row.get("value")
-                    if not isinstance(value, dict):
-                        raise ValueError("Malformed Guide compact cache value")
-                    if row["kind"] == "guide":
-                        guide_id = value.get("id")
-                        target = guide_ids
-                    else:
-                        guide_id = value.get("guide_id")
-                        target = indexed_ids
-                        keys = value.get("entity_keys")
-                        if (not isinstance(keys, list)
-                                or any(
-                                    not isinstance(key, list) or len(key) != 2
-                                    or not isinstance(key[0], str) or not key[0]
-                                    or type(key[1]) is not int or key[1] <= 0
-                                    for key in keys
-                                )):
-                            raise ValueError("Malformed Guide entity relation")
-                    if not isinstance(guide_id, str) or not guide_id or guide_id in target:
-                        raise ValueError("Missing or duplicate Guide compact cache ID")
-                    target.add(guide_id)
-                if (len(guide_ids) == expected
-                        and len(indexed_ids) == expected_indexes
-                        and indexed_ids.issubset(guide_ids)):
-                    return len(guide_ids)
+            return _scan_compact_index(path)[0]
         except (OSError, UnicodeError, ValueError, TypeError):
             pass  # Disposable cache: fall through to the canonical rebuild.
     if bool(getattr(sys, "frozen", False)):
@@ -237,11 +265,10 @@ class MemoryBoundGuideProvider(GuideSummaryProvider):
         if not _guide_compact_cache_valid(path, guides_dir=self.guides_dir):
             return None
         wanted_id = int(quest_id)
-        try:
-            stat = path.stat()
-        except OSError:
+        generation = _file_generation(path)
+        if generation is None:
             return None
-        stamp = (str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
+        stamp = (str(path), *generation)
         cache = getattr(self, "_fast_quest_relation_cache", None)
         if cache is None:
             cache = OrderedDict()
@@ -252,83 +279,16 @@ class MemoryBoundGuideProvider(GuideSummaryProvider):
         elif wanted_id in cache:
             cache.move_to_end(wanted_id)
             return cache[wanted_id]
-        available: set[str] = set()
-        indexed: set[str] = set()
-        matches: set[str] = set()
-        expected_guides: int | None = None
-        expected_indexes: int | None = None
-        meta_seen = False
         try:
-            with path.open("r", encoding="utf-8") as stream:
-                for raw_line in stream:
-                    line = raw_line.strip()
-                    if not line:
-                        continue
-                    # Validate *every* JSONL row. A truncated or corrupt row
-                    # must not make an incomplete relation lookup look valid.
-                    row = json.loads(line)
-                    if not isinstance(row, dict):
-                        return None
-                    if row.get("kind") == "meta":
-                        if meta_seen:
-                            return None
-                        meta_seen = True
-                        # Schema-2 header signatures alone cannot prove that
-                        # the body survived a cleanly truncated cache write.
-                        # Never turn an incomplete index into an empty relation.
-                        count = row.get("guide_count")
-                        index_count = row.get("entity_index_count")
-                        if (type(count) is not int or count <= 0
-                                or type(index_count) is not int or index_count < 0):
-                            return None
-                        expected_guides = count
-                        expected_indexes = index_count
-                        continue
-                    if not meta_seen or row.get("kind") not in ("guide", "entity_index"):
-                        return None
-                    if not isinstance(row.get("value"), dict):
-                        return None
-                    value = row["value"]
-                    if row.get("kind") == "guide":
-                        guide_id = value.get("id")
-                        if not isinstance(guide_id, str) or not guide_id or guide_id in available:
-                            return None
-                        available.add(guide_id)
-                        continue
-                    if row.get("kind") != "entity_index":
-                        return None
-                    guide_id = value.get("guide_id")
-                    keys = value.get("entity_keys")
-                    if (not isinstance(guide_id, str) or not guide_id
-                            or guide_id in indexed or not isinstance(keys, list)):
-                        return None
-                    indexed.add(guide_id)
-                    if any(
-                        not isinstance(key, list) or len(key) != 2
-                        or not isinstance(key[0], str) or not key[0]
-                        or type(key[1]) is not int or key[1] <= 0
-                        for key in keys
-                    ):
-                        return None
-                    if any(
-                        key[0] == "quest" and key[1] == wanted_id
-                        for key in keys
-                    ):
-                        matches.add(guide_id)
+            _count, matches = _scan_compact_index(path, wanted_id)
         except (OSError, UnicodeError, ValueError, TypeError):
-            return None
-        if (not meta_seen or not available or not indexed.issubset(available)
-                or (expected_guides is not None and len(available) != expected_guides)
-                or (expected_indexes is not None and len(indexed) != expected_indexes)):
             return None
         # Do not retain a result if a concurrent rebuild changed the file
         # during the scan. The next call must revalidate that generation.
-        try:
-            final_stat = path.stat()
-        except OSError:
+        final_generation = _file_generation(path)
+        if final_generation is None:
             return None
-        if (final_stat.st_size, final_stat.st_mtime_ns,
-                final_stat.st_ctime_ns, final_stat.st_ino) != stamp[1:]:
+        if final_generation != generation:
             cache.clear()
             self._fast_quest_relation_stamp = None
             return None
@@ -341,127 +301,87 @@ class MemoryBoundGuideProvider(GuideSummaryProvider):
 
     def get_guides_for_entity(self, entity_type: str, entity_id: int) -> list[Guide]:
         self._ensure_loaded()
-        wanted_type = str(entity_type)
-        wanted_id = int(entity_id)
-        key = (wanted_type, wanted_id)
-        if (not bool(getattr(self, "include_drafts", False))
-                and not bool(getattr(self, "_building_compact_cache", False))):
+        key = (str(entity_type), int(entity_id))
+        building = bool(getattr(self, "_building_compact_cache", False))
+        published = not bool(getattr(self, "include_drafts", False))
+        if published and not building:
             # A memoized negative (or positive) relation must never survive a
             # different compact generation. Cache hits do no JSON decoding;
             # a single stat is enough to notice an atomic writer replacement.
-            try:
-                generation_stat = GUIDE_COMPACT_CACHE.stat()
-                generation = (
-                    generation_stat.st_size, generation_stat.st_mtime_ns,
-                    generation_stat.st_ctime_ns, generation_stat.st_ino,
-                )
-            except OSError:
-                generation = None
+            generation = _file_generation(GUIDE_COMPACT_CACHE)
             if getattr(self, "_entity_query_cache_stamp", None) != generation:
                 self._by_entity.clear()
                 self._entity_query_cache_stamp = generation
         if key in self._by_entity:
             matches = self._by_entity[key]
-            if not bool(getattr(self, "_building_compact_cache", False)):
+            if not building:
                 # Insertion-order eviction is FIFO unless cache hits refresh
                 # recency. Keep frequently opened entity links in the 64 cap.
                 self._by_entity.pop(key)
                 self._by_entity[key] = matches
             return list(matches)
 
-        if (not bool(getattr(self, "include_drafts", False))
-                and _guide_compact_cache_valid(
-                    GUIDE_COMPACT_CACHE,
-                    guides_dir=self.guides_dir,
-                )):
+        found: list[Guide] | None = None
+        if published and _guide_compact_cache_valid(
+                GUIDE_COMPACT_CACHE, guides_dir=self.guides_dir):
             try:
-                # The signature check precedes the reader. Pin its current
-                # generation so another Atlas worker cannot silently replace
-                # the JSONL while we build and memoize one relation.
-                before = GUIDE_COMPACT_CACHE.stat()
-                generation = (
-                    before.st_size, before.st_mtime_ns,
-                    before.st_ctime_ns, before.st_ino,
-                )
-                matches: list[Guide] = []
-                indexed_ids: set[str] = set()
-                expected_indexes: int | None = None
-                with GUIDE_COMPACT_CACHE.open("r", encoding="utf-8") as stream:
-                    for raw_line in stream:
-                        line = raw_line.strip()
-                        if not line:
-                            continue
-                        if '"kind":"meta"' in line:
-                            meta = json.loads(line)
-                            count = meta.get("entity_index_count") if isinstance(meta, dict) else None
-                            if (expected_indexes is not None or type(count) is not int
-                                    or count < 0):
-                                raise ValueError("Guide entity index metadata malformed")
-                            expected_indexes = count
-                            continue
-                        # Entity rows are much richer than Guide home rows.
-                        # Avoid decoding unrelated summaries on navigation.
-                        if '"kind":"entity_index"' not in line:
-                            continue
-                        row = json.loads(line)
-                        if not isinstance(row, dict) or row.get("kind") != "entity_index":
-                            raise ValueError("Guide entity index row malformed")
-                        value = row.get("value")
-                        if not isinstance(value, dict):
-                            raise ValueError("Guide entity index value malformed")
-                        guide_id = value.get("guide_id")
-                        raw_keys = value.get("entity_keys")
-                        if (not isinstance(guide_id, str) or not guide_id
-                                or guide_id not in self._by_id or guide_id in indexed_ids
-                                or not isinstance(raw_keys, list)):
-                            raise ValueError("Guide entity index incomplete or duplicated")
-                        indexed_ids.add(guide_id)
-                        if any(
-                            not isinstance(raw_key, list) or len(raw_key) != 2
-                            or not isinstance(raw_key[0], str) or not raw_key[0]
-                            or type(raw_key[1]) is not int or raw_key[1] <= 0
-                            for raw_key in raw_keys
-                        ):
-                            raise ValueError("Guide entity keys malformed")
-                        if any(
-                            raw_key[0] == wanted_type and raw_key[1] == wanted_id
-                            for raw_key in raw_keys
-                        ):
-                            matches.append(self._by_id[guide_id])
-                if expected_indexes is None or expected_indexes != len(indexed_ids):
-                    raise ValueError("Guide entity index truncated")
-                after = GUIDE_COMPACT_CACHE.stat()
-                if (after.st_size, after.st_mtime_ns,
-                        after.st_ctime_ns, after.st_ino) != generation:
-                    raise ValueError("Guide entity index changed during lookup")
-                matches = sorted(
-                    matches,
-                    key=lambda guide: (guide.order, normalize_text(guide.title), guide.id),
-                )
-                self._remember_entity_query(key, matches)
-                return matches
+                found = self._indexed_guides_for_entity(key)
             except (OSError, UnicodeError, ValueError, TypeError) as exc:
                 # An atomic cache replacement may race this reader. Do not
                 # retain a partial result; use the existing source fallback.
                 logging.getLogger(__name__).warning(
                     "Guide compact entity index unreadable; source fallback: %s", exc,
                 )
+        if found is None:
+            found = self._source_guides_for_entity(key)
+        found.sort(key=lambda guide: (guide.order, normalize_text(guide.title), guide.id))
+        self._remember_entity_query(key, found)
+        return found
+
+    def _indexed_guides_for_entity(self, key: tuple[str, int]) -> list[Guide]:
+        """Read one relation from the compact index; raise if it cannot be trusted."""
+        # The signature check precedes the reader. Pin its current
+        # generation so another Atlas worker cannot silently replace
+        # the JSONL while we build and memoize one relation.
+        generation = _file_generation(GUIDE_COMPACT_CACHE)
+        if generation is None:
+            raise ValueError("Guide entity index unavailable")
+        matches: list[Guide] = []
+        indexed_ids: set[str] = set()
+        expected_indexes: int | None = None
+        with GUIDE_COMPACT_CACHE.open("r", encoding="utf-8") as stream:
+            for raw_line in stream:
+                line = raw_line.strip()
+                if '"kind":"meta"' in line:
+                    if expected_indexes is not None:
+                        raise ValueError("Guide entity index metadata duplicated")
+                    expected_indexes = _index_count(json.loads(line))
+                    continue
+                # Entity rows are much richer than Guide home rows.
+                # Avoid decoding unrelated summaries on navigation.
+                if '"kind":"entity_index"' not in line:
+                    continue
+                guide_id, keys = _entity_index_row(json.loads(line))
+                if guide_id not in self._by_id or guide_id in indexed_ids:
+                    raise ValueError("Guide entity index incomplete or duplicated")
+                indexed_ids.add(guide_id)
+                if key in keys:
+                    matches.append(self._by_id[guide_id])
+        if expected_indexes is None or expected_indexes != len(indexed_ids):
+            raise ValueError("Guide entity index truncated")
+        if _file_generation(GUIDE_COMPACT_CACHE) != generation:
+            raise ValueError("Guide entity index changed during lookup")
+        return matches
+
+    def _source_guides_for_entity(self, key: tuple[str, int]) -> list[Guide]:
         matches: list[Guide] = []
         for guide_id in tuple(self._by_id):
             detail = self.get_by_id(guide_id)
-            if detail is None:
-                continue
-            if any(
-                ref.entity_type == wanted_type and int(ref.entity_id) == wanted_id
-                for ref in detail.linked_entities
+            if detail is not None and any(
+                ref.entity_type == key[0] and int(ref.entity_id) == key[1] for ref in detail.linked_entities
             ):
                 matches.append(self._by_id[guide_id])
         self.release_detail_cache()
-        matches = sorted(
-            matches,
-            key=lambda guide: (guide.order, normalize_text(guide.title), guide.id),
-        )
-        self._remember_entity_query(key, matches)
         return matches
 
     def _remember_entity_query(self, key: tuple[str, int], matches: list[Guide]) -> None:

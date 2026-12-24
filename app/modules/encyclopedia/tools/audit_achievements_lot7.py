@@ -15,7 +15,7 @@ from app.modules.encyclopedia.achievement_catalog_policy import (
     ALIGNMENT_ORDER_ACHIEVEMENT_RANKS,
     RETAINED_TOP_CATEGORY_IDS,
 )
-from app.modules.encyclopedia.services.guide_path_profiles import ORDER_QUEST_IDS
+from tools.guide_catalog.guide_path_profiles import ORDER_QUEST_IDS
 
 
 SOURCE_FILES = (

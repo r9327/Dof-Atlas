@@ -12,7 +12,7 @@ from app.constants import DATA_DIR, RAW_QUEST_DATA_DIR
 from app.modules.encyclopedia.models import Achievement, DofusItem
 from app.modules.encyclopedia.providers import AchievementProvider, DofusItemProvider, QuestProvider
 from app.modules.encyclopedia.providers.achievement_provider import safe_int
-from app.modules.encyclopedia.services.guide_path_profiles import GuidePathResolver
+from tools.guide_catalog.guide_path_profiles import GuidePathResolver
 from app.modules.encyclopedia.services.quest_graph_service import QuestClosure, QuestGraphService
 from app.modules.encyclopedia.providers.guide_provider import (
     GUIDE_ALLOWED_CATEGORIES,

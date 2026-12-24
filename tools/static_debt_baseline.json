@@ -37,7 +37,7 @@
     "app/modules/encyclopedia/providers/quest_provider.py": 1,
     "app/modules/encyclopedia/services/encyclopedia_service.py": 4,
     "tools/guide_catalog/guide_catalog_builder.py": 1,
-    "app/modules/encyclopedia/services/guide_path_profiles.py": 1,
+    "tools/guide_catalog/guide_path_profiles.py": 1,
     "app/modules/encyclopedia/services/lazy_progress_service.py": 2,
     "app/modules/encyclopedia/services/progress_service.py": 2,
     "app/modules/encyclopedia/services/quest_graph_service.py": 2,

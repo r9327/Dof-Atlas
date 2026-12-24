@@ -32,13 +32,13 @@ FULL_ONLY_PATHS = frozenset({
     "tools/guide_catalog/guide_catalog_steps.py",
 })
 KNOWN_COUPLED_MODULES = {
-    "app/modules/encyclopedia/services/guide_path_profiles.py": (
+    "tools/guide_catalog/guide_path_profiles.py": (
         "tests.test_guide_prerequisite_lookup",
     ),
-    "app/modules/encyclopedia/services/guide_path_profile_data.py": (
+    "tools/guide_catalog/guide_path_profile_data.py": (
         "tests.test_guide_prerequisite_lookup",
     ),
-    "app/modules/encyclopedia/services/guide_criterion_references.py": (
+    "tools/guide_catalog/guide_criterion_references.py": (
         "tests.test_guide_prerequisite_lookup",
     ),
     "tools/ci_scope_gate.py": ("tests.test_ci_scope_gate",),

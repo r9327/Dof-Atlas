@@ -309,6 +309,43 @@ class GuideUltimeManualCard(QFrame):
             )
             row_layout.addWidget(button, 0, Qt.AlignTop)
 
+    @staticmethod
+    def _evidence_combats(evidence, evidence_by_id, quest_id: int) -> list[dict[str, Any]]:
+        try:
+            payload = (
+                evidence_by_id.get(quest_id, {})
+                if isinstance(evidence_by_id, dict)
+                else evidence(quest_id)
+            )
+        except (KeyError, LookupError, TypeError, ValueError):
+            return []
+        rows = payload.get("combats", []) if isinstance(payload, dict) else []
+        return [row for row in rows or [] if isinstance(row, dict)]
+
+    def _quest_combats(self, get_quest, quest_id: int) -> list[dict[str, Any]]:
+        try:
+            quest = get_quest(quest_id)
+        except (KeyError, LookupError, TypeError, ValueError):
+            return []
+        rows: list[dict[str, Any]] = []
+        for step in getattr(quest, "steps", ()) or ():
+            for objective in getattr(step, "objectives", ()) or ():
+                if not bool(getattr(objective, "is_combat", False)):
+                    continue
+                objective_text = str(getattr(objective, "text", "") or "")
+                monster = str(getattr(objective, "image_label", "") or "").strip()
+                objective_id = self._safe_positive_int(getattr(objective, "id", None))
+                if objective_id is None or not monster:
+                    continue
+                rows.append(
+                    {
+                        "objective_id": objective_id,
+                        "monster": monster,
+                        "quantity": self._combat_quantity(objective, objective_text),
+                    }
+                )
+        return rows
+
     def _quest_combat_targets(
         self,
         sections: dict[str, list[dict[str, Any]]] | None = None,
@@ -348,44 +385,12 @@ class GuideUltimeManualCard(QFrame):
                 evidence_by_id = None
 
         for quest_id in quest_ids:
-            combat_rows: list[dict[str, Any]] = []
             if callable(evidence):
-                try:
-                    payload = (
-                        evidence_by_id.get(quest_id, {})
-                        if isinstance(evidence_by_id, dict)
-                        else evidence(quest_id)
-                    )
-                except (KeyError, LookupError, TypeError, ValueError):
-                    payload = None
-                if isinstance(payload, dict):
-                    combat_rows: list[dict[str, Any]] = [
-                        objective
-                        for objective in payload.get("combats", []) or []
-                        if isinstance(objective, dict)
-                    ]
-
-            if not callable(evidence) and callable(get_quest):
-                try:
-                    quest = get_quest(quest_id)
-                except (KeyError, LookupError, TypeError, ValueError):
-                    quest = None
-                for step in getattr(quest, "steps", ()) or ():
-                    for objective in getattr(step, "objectives", ()) or ():
-                        if not bool(getattr(objective, "is_combat", False)):
-                            continue
-                        objective_text = str(getattr(objective, "text", "") or "")
-                        monster = str(getattr(objective, "image_label", "") or "").strip()
-                        objective_id = self._safe_positive_int(getattr(objective, "id", None))
-                        if objective_id is None or not monster:
-                            continue
-                        combat_rows.append(
-                            {
-                                "objective_id": objective_id,
-                                "monster": monster,
-                                "quantity": self._combat_quantity(objective, objective_text),
-                            }
-                        )
+                combat_rows = self._evidence_combats(evidence, evidence_by_id, quest_id)
+            elif callable(get_quest):
+                combat_rows = self._quest_combats(get_quest, quest_id)
+            else:
+                combat_rows = []
 
             for objective in combat_rows:
                 objective_id = self._safe_positive_int(objective.get("objective_id"))

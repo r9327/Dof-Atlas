@@ -51,6 +51,31 @@ FUTURE_ENTITY_LABELS = {
 }
 
 
+def _text_tuple(value: Any) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        return ()
+    return tuple(text for text in (str(item).strip() for item in value) if text)
+
+
+def _guide_search_values(
+    sections: Iterable[GuideSection], parts: Iterable[GuidePart], refs: Iterable[EntityRef], *header: str,
+) -> list[str]:
+    steps = [step for section in sections for step in section.steps]
+    chapters = [chapter for part in parts for chapter in part.chapters]
+    return [
+        *header,
+        " ".join(section.title for section in sections),
+        " ".join(section.description for section in sections),
+        " ".join(part.title for part in parts),
+        " ".join(chapter.title for chapter in chapters),
+        " ".join(series.title for chapter in chapters for series in chapter.series),
+        " ".join(ref.label for ref in refs),
+        " ".join(step.display_title for step in steps),
+        " ".join(step.notes for step in steps),
+        " ".join(step.content for step in steps),
+    ]
+
+
 class GuideProvider:
     def __init__(
         self,
@@ -280,7 +305,7 @@ class GuideProvider:
         if completeness_status not in GUIDE_COMPLETENESS_STATUSES:
             errors.append(f"completeness_status non autorise: {payload.get('completeness_status')}")
             completeness_status = "draft"
-        validation_warnings = tuple(str(value).strip() for value in payload.get("validation_warnings", []) if str(value).strip()) if isinstance(payload.get("validation_warnings", []), list) else ()
+        validation_warnings = _text_tuple(payload.get("validation_warnings"))
         sections = self._sections(payload, guide_id)
         parts = self._parts(payload, guide_id, sections)
         if not sections and parts:
@@ -298,24 +323,13 @@ class GuideProvider:
             image_path = illustration_item.image_path
         if not image_path and DOFUS_UNKNOWN_ICON.exists():
             image_path = str(DOFUS_UNKNOWN_ICON)
-        search_values = [
-            title,
-            str(payload.get("description") or ""),
-            category,
-            category_label,
+        search_values = _guide_search_values(
+            sections, parts, context_entities,
+            title, str(payload.get("description") or ""), category, category_label,
             reward_item.name if reward_item is not None else "",
             illustration_item.name if illustration_item is not None else "",
             " ".join(validation_warnings),
-            " ".join(section.title for section in sections),
-            " ".join(section.description for section in sections),
-            " ".join(part.title for part in parts),
-            " ".join(chapter.title for part in parts for chapter in part.chapters),
-            " ".join(series.title for part in parts for chapter in part.chapters for series in chapter.series),
-            " ".join(ref.label for ref in context_entities),
-            " ".join(step.display_title for section in sections for step in section.steps),
-            " ".join(step.notes for section in sections for step in section.steps),
-            " ".join(step.content for section in sections for step in section.steps),
-        ]
+        )
         guide = Guide(
             id=guide_id,
             title=title,

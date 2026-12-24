@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from app.modules.encyclopedia.services import AchievementProgressService
-from app.modules.encyclopedia.services.guide_path_profiles import ORDER_QUEST_IDS
+from tools.guide_catalog.guide_path_profiles import ORDER_QUEST_IDS
 
 
 class AlignmentOrderIdentityBoundaryTests(unittest.TestCase):

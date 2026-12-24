@@ -152,9 +152,9 @@ working_set:
   - app/modules/encyclopedia/services/guide_ganymede_cutover.py
   - tests/test_ganymede_cutover_contract.py
   - tests/test_ganymede_cutover.py
-  - app/modules/encyclopedia/services/guide_path_profiles.py
-  - app/modules/encyclopedia/services/guide_path_profile_data.py
-  - app/modules/encyclopedia/services/guide_criterion_references.py
+  - tools/guide_catalog/guide_path_profiles.py
+  - tools/guide_catalog/guide_path_profile_data.py
+  - tools/guide_catalog/guide_criterion_references.py
   - app/modules/encyclopedia/services/guide_prebuilt_rewards.py
   - app/modules/encyclopedia/services/guide_progress_calculator.py
   - app/modules/encyclopedia/services/guide_progress_wording.py
