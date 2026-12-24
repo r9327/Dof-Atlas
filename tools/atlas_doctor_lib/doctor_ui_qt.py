@@ -560,6 +560,11 @@ def build_scene(temp: Path):
         "990000002": {"name": "Doctor Beta", "class_key": "cra",
                       "source": "verified_network_identity"},
     }})
+    # Guides offer connected characters only: both fixtures have an Organizer window.
+    write_json(paths["clients"], {"clients": [
+        {"slot": 1, "character_name": "Doctor Alpha", "character_key": "character:990000001", "class_key": "feca"},
+        {"slot": 2, "character_name": "Doctor Beta", "character_key": "character:990000002", "class_key": "cra"},
+    ]})
     # Upgrade through the production owner; no substitute Guide or navigation mock.
     owner = page.ensure_full_guides_view()
     from app.services.guide_participant_service import GuideParticipantService
