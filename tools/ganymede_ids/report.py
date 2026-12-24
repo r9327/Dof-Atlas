@@ -38,8 +38,9 @@ def gaps(resolved: Sequence[Mapping[str, Any]], entities: Mapping[str, Mapping[s
                 for ref in action.get("refs", []):
                     if ref.get("reason") == "id_not_in_game_data":
                         missing[ref["kind"]].add(ref["id"])
-    used_objectives = {a["objective"]["id"] for d in resolved for s in d["steps"]
-                       for a in s["actions"] if a.get("objective", {}).get("status") == "resolved"}
+    used_objectives = {oid for d in resolved for s in d["steps"] for a in s["actions"]
+                       if a.get("objective", {}).get("status") == "resolved"
+                       for oid in a["objective"].get("ids") or [a["objective"]["id"]]}
     no_map = sorted(o for o in used_objectives if game.objectives[o].map is None
                     and "map" not in game.objectives[o].params)
     return {
@@ -50,8 +51,9 @@ def gaps(resolved: Sequence[Mapping[str, Any]], entities: Mapping[str, Mapping[s
         "item_purchase_sources": {"items": len(entities["item"]),
                                   "reason": "no_shop_data_in_pinned_sources"},
         "npc_tags_in_source": {"status": "absent",
-                               "reason": "Ganymede has no NPC tag; NPCs come only from game "
-                                         "facts (quest objective or start position)"},
+                               "reason": "Ganymede has no NPC tag; NPCs come from game facts "
+                                         "(quest objective or start position), narrowed by "
+                                         "highlighted names equal to a game NPC name"},
     }
 
 
@@ -76,6 +78,9 @@ def global_report(resolved: Sequence[Mapping[str, Any]], worlds: Mapping[str, An
             "by_field": {k: dict(sorted(v.items())) for k, v in sorted(totals.items())},
             "resolution_rate": {k: rate(v) for k, v in sorted(totals.items())},
             "contradictions_by_kind": dict(sorted(kinds.items())),
+            "contradictions_by_decision": dict(sorted(
+                Counter(c["decision"] for c in contradictions).items())),
+            "contradictions_to_review": sum(1 for c in contradictions if c["review"]),
             "worlds": {w: r["status"] for w, r in worlds.items()},
             "all_deterministic": deterministic,
         },

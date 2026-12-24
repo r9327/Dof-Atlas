@@ -17,6 +17,11 @@
       "source_url": "https://ganymede-app.com/tree?view=list",
       "checked_on": "2026-10-18",
       "listed_step_counts": 95,
+      "listed_step_counts_recheck": {
+        "checked_on": "2026-12-24",
+        "rule": "counts read again on the public list; only the guides whose count changed since checked_on are listed",
+        "changed": {"2204": 27, "2213": 180, "2231": 66, "2256": 116}
+      },
       "guides_with_dependencies": 40,
       "dependency_edges": 57,
       "route_content_certified": false

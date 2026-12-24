@@ -47,17 +47,46 @@ def _statuses(steps: list[dict[str, Any]]) -> Iterator[tuple[str, str, str, dict
                     yield f"ref:{ref['kind']}", ref["status"], where, ref
 
 
+def decide(entry: dict[str, Any], action_type: str) -> dict[str, Any]:
+    """Each disagreement gets a written decision; ``review`` marks what the owner must check.
+
+    The game fact named by its ID stays authoritative for where it is and how
+    many the quest asks. A source position only one map away, or the source
+    step position under a dungeon reference, does not need a review: the game
+    entrance or map is shown. Every other disagreement is kept for review.
+    """
+    kind = entry["kind"]
+    if kind == "coords_mismatch":
+        guide, game = entry["guide"], entry["game"]
+        distance = max(abs(guide[0] - game[0]), abs(guide[1] - game[1])) if guide and game else None
+        entry["distance"] = distance
+        if action_type == "dungeon":
+            return {**entry, "decision": "game_dungeon_entrance_kept", "review": False}
+        if distance is not None and distance <= 1:
+            return {**entry, "decision": "game_map_kept_adjacent_source_position", "review": False}
+        return {**entry, "decision": "game_map_kept_source_position_to_review", "review": True}
+    if kind in ("quantity_mismatch", "quantity_below_quest"):
+        return {**entry, "decision": "game_quantity_required_source_quantity_to_review",
+                "review": True}
+    return {**entry, "decision": "game_npc_kept_source_name_to_review", "review": True}
+
+
 def contradictions(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
     found = []
     for step in steps:
         for action in step["actions"]:
             where = f"{step['stable_id']}.{action['n']}"
+            kind = action["type"]
             if "contradiction" in action:
-                found.append({"at": where, **action["contradiction"]})
+                found.append(decide({"at": where, **action["contradiction"]}, kind))
+            npc = action.get("npc") or {}
+            if "source_name_differs" in npc:
+                found.append(decide({"at": where, "kind": "npc_name_mismatch", "game": npc["id"],
+                                     "source_names": npc["source_name_differs"]}, kind))
             for ref in action.get("refs", []):
                 if "contradiction" in ref:
-                    found.append({"at": where, "ref": f"{ref['kind']}:{ref['id']}",
-                                  **ref["contradiction"]})
+                    found.append(decide({"at": where, "ref": f"{ref['kind']}:{ref['id']}",
+                                         **ref["contradiction"]}, kind))
     return found
 
 
