@@ -507,6 +507,7 @@ GUIDE_ROUTE_DEV_PATHS = frozenset({
     "tools/guide_routes/_engine/optimiser-ordre-quetes.py",
     "tools/guide_routes/_engine/optimiser-segments-cartes.py",
     "tools/guide_routes/_engine/optimiser.py",
+    "tools/guide_routes/_engine/ordonner-actions.py",
     "tools/guide_routes/_engine/ordonner-conditions.py",
     "tools/guide_routes/_engine/ordonner-quatre-volontes.py",
     "tools/guide_routes/_engine/preparer-apercu.py",
