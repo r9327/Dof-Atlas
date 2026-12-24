@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 import tools.ganymede_guides.__main__ as cli
-from tools.ganymede_guides import source
+from tools.ganymede_guides import npc_names, source
 from tools.ganymede_guides.actions import ACTION_TYPES
 from tools.ganymede_guides.extract import build_crosswalk, build_guide, build_step, fingerprint
 from tools.ganymede_guides.segments import split_step
@@ -70,6 +70,25 @@ class SourcePageTests(unittest.TestCase):
             source.parse_page(PAGE_1, 999)
         with self.assertRaisesRegex(ValueError, "no embedded guide data"):
             source.parse_page("<html><div id=\"app\"></div></html>", 901)
+
+    def test_index_recheck_replaces_only_the_counts_it_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_name:
+            path = Path(tmp_name) / "index.json"
+            recheck = {"checked_on": "2026-12-24", "changed": {"901": 4}}
+            path.write_text(json.dumps({
+                "snapshot": {"public_tree_prerequisite_graph": {"listed_step_counts_recheck": recheck}},
+                "guides": [{"ganymede_guide_id": 901, "listed_step_count": 3},
+                           {"ganymede_guide_id": 902, "listed_step_count": 5}]}), encoding="utf-8")
+            rows = source.load_index(path)
+            self.assertEqual(rows[0], {"ganymede_guide_id": 901, "listed_step_count": 4,
+                                       "snapshot_listed_step_count": 3})
+            self.assertEqual(rows[1], {"ganymede_guide_id": 902, "listed_step_count": 5})
+            recheck["changed"] = {"999": 1}
+            path.write_text(json.dumps({
+                "snapshot": {"public_tree_prerequisite_graph": {"listed_step_counts_recheck": recheck}},
+                "guides": [{"ganymede_guide_id": 901, "listed_step_count": 3}]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                source.load_index(path)
 
     def test_string_coordinates_are_numbers(self) -> None:
         step = source.merge_pages(901, [PAGE_1]).steps[1]
@@ -133,10 +152,64 @@ class ActionTests(unittest.TestCase):
                 for action in step["actions"]:
                     self.assertIn(action["type"], ACTION_TYPES)
 
-    def test_image_tags_are_ignored(self) -> None:
-        parsed = split_step('<image url="https://example.invalid/a.png"></image><checkbox>x</checkbox>')
-        self.assertEqual(len(parsed.segments), 1)
-        self.assertEqual(parsed.unreadable_refs, 0)
+    def test_images_are_counted_on_their_action_never_kept(self) -> None:
+        pic = '<image url="https://example.invalid/a.webp" ratio="1.5">'
+        markup = (f'<image url="https://example.invalid/0.png"></image><br>'
+                  f'<checkbox>Use the lever<br>{pic}</checkbox>'
+                  f'Click the bell below:<br>{pic}<br>{pic}<br>'
+                  '<checkbox>Take <item dofusdb="11">x</item> 2</checkbox>')
+        step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {})
+        interact, obtain = step["actions"]
+        self.assertEqual(interact["image"], {"count": 4, "relation": "mixed"})
+        self.assertNotIn("image", obtain)
+        self.assertNotIn("images_without_action", step)
+        lonely = build_step(901, source.SourceStep(None, 2, None, None, None, pic + pic), {})
+        self.assertEqual((lonely["actions"], lonely["images_without_action"]), ([], 2))
+        before = build_step(901, source.SourceStep(None, 3, None, None, None,
+                                                   pic + '<br><checkbox>Use it</checkbox>'), {})
+        self.assertEqual(before["actions"][0]["image"], {"count": 1, "relation": "following_line"})
+        inside = build_step(901, source.SourceStep(None, 4, None, None, None,
+                                                   f'<checkbox>Use it {pic}</checkbox>'), {})
+        self.assertEqual(inside["actions"][0]["image"], {"count": 1, "relation": "inside_action"})
+        for doc in (step, lonely, before, inside):
+            self.assertNotIn("example.invalid", json.dumps(doc))
+            self.assertNotIn("ratio", json.dumps(doc))
+
+    def test_highlighted_npc_name_gives_game_ids_only(self) -> None:
+        table = npc_names.build_table(
+            {5: {"nameId": 1}, 7: {"nameId": 2}, 8: {"nameId": 2}, 9: {"nameId": 3}},
+            {"1": "Invented Keeper", "2": "Guard", "3": ""})
+        self.assertEqual(table, {"guard": (7, 8), "invented keeper": (5,)})
+        self.assertEqual(npc_names.normalize("  The   INVENTED keeper. "), "invented keeper")
+        markup = ('<checkbox>Speak to <span style="color: rgb(255, 255, 0);">the Invented '
+                  'Keeper</span> near the <span style="color: rgb(98, 172, 255);">Guard</span>'
+                  '</checkbox><checkbox>Talk to the <span style="color: rgb(255, 255, 0);">'
+                  'Mysterious one</span></checkbox>')
+        named, unnamed = build_step(901, source.SourceStep(None, 1, None, None, None, markup),
+                                    {}, npc_names.GameNames(npcs=table))["actions"]
+        self.assertEqual(named["npc"], {"name_ids": [5], "basis": "highlighted_name_equals_game_name"})
+        self.assertEqual(unnamed["npc"], {"id": None, "status": "absent", "reason": "no_npc_tag_in_source"})
+        self.assertNotIn("Keeper", json.dumps(named))
+
+    def test_a_line_keeps_the_order_of_its_gestures(self) -> None:
+        names = npc_names.GameNames(npcs={"invented keeper": (5,)}, places={"invented bay": (40,)},
+                                    replies={5: (("ask about the strange noise", 900),)})
+        markup = ('<checkbox>Zaap of Invented Bay. Enter the library. Go up the stairs. Click on the lever 3 times. '
+                  'Talk to the Invented Keeper to Ask about the... then exit to the left. 2 maps right</checkbox>'
+                  '<checkbox>Continue speaking to him: ask about the strange noise. Tip: the zorble resists.</checkbox>'
+                  '<checkbox>Then juggle with seven purple zorbles</checkbox>')
+        step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, names)
+        first, again, unknown = step["actions"]
+        self.assertEqual(first["path"], [
+            {"do": "zaap", "subareas": [40]}, {"do": "enter", "at": "bibliotheque"}, {"do": "up", "at": "escalier"},
+            {"do": "click", "at": "levier", "times": 3}, {"do": "talk", "npcs": [5]}, {"do": "say", "text": 900},
+            {"do": "exit", "side": "left"}, {"do": "walk", "maps": 2, "to": "right"}])
+        self.assertNotIn("more", first)
+        self.assertEqual(again["path"], [{"do": "talk", "same": True}, {"do": "say", "text": 900}])
+        self.assertEqual(again["tips"], 1)
+        self.assertNotIn("path", unknown)
+        self.assertEqual(unknown["more"], 4)  # flagged, its words are not kept
+        self.assertNotIn("zorble", json.dumps(step))
 
     def test_entity_without_identifier_is_counted(self) -> None:
         parsed = split_step('<checkbox>Take <item dofusdb="">?</item></checkbox>')
@@ -270,7 +343,7 @@ class CliTests(unittest.TestCase):
             {"ganymede_guide_id": 903, "listed_step_count": 5},
         ]}), encoding="utf-8")
         out = io.StringIO()
-        with redirect_stdout(out):
+        with redirect_stdout(out), mock.patch.object(cli.npc_names, "load", return_value=npc_names.GameNames()):
             code = cli.main(["--index", str(index), "--cache-dir", str(tmp / "cache"),
                              "--output-dir", str(tmp / "out"), "--json", *extra])
         return code, json.loads(out.getvalue())

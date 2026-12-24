@@ -6,7 +6,7 @@
     "guide_id": 2290,
     "source_url": "https://ganymede-app.com/guides/2290",
     "source_updated_at": "2026-10-19T09:12:50.000000Z",
-    "retrieved_on": "2026-12-21",
+    "retrieved_on": "2026-12-24",
     "editorial_text_stored": false
   },
   "coverage": {
@@ -33,11 +33,17 @@
       "move": 1
     },
     "npc_ids_absent": 0,
+    "npc_named_by_source": 0,
+    "lines_with_facts_left_out": 1,
+    "tips_not_reused": 0,
+    "images": 0,
+    "steps_with_images": 0,
+    "images_without_action": 0,
     "unreadable_refs": 0,
-    "fingerprint": "sha256:7b6af47cd0efa96cf39b16cb97efce161d5e27be16b6e6d0e2f18841a884840f"
+    "fingerprint": "sha256:869ae5c0ed8899cfc30c541a44e6535cc3803a9f76562782e4532037b14e56b0"
   },
   "steps": [
-    {"step":1,"stable_id":"ganymede_2290_s0001","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[39,-82],"refs":[],"coords":[[40,-84]]}]},
-    {"step":2,"stable_id":"ganymede_2290_s0002","position":{"world":"Douze","x":40,"y":-84},"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":29134,"quantity":null}],"coords":[]}]}
+    {"step":1,"stable_id":"ganymede_2290_s0001","position":null,"actions":[{"n":1,"type":"move","type_basis":"keyword","checklist":false,"zaap":[39,-82],"refs":[],"coords":[[40,-84]],"path":[{"do":"at","to":[40,-84]},{"do":"zaap","to":[39,-82]},{"do":"zaap","subareas":[1026]},{"do":"walk","maps":1,"to":"up"},{"do":"walk","maps":1,"to":"right"},{"do":"walk","maps":1,"to":"up"}],"more":14}]},
+    {"step":2,"stable_id":"ganymede_2290_s0002","position":{"world":"Douze","x":40,"y":-84},"actions":[{"n":1,"type":"mention","type_basis":"not_a_checklist_line","checklist":false,"refs":[{"kind":"item","dofusdb_id":29134,"quantity":null}],"coords":[],"path":[{"do":"start_quest","item":29134}]}]}
   ]
 }

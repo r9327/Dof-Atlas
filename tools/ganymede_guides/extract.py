@@ -14,7 +14,9 @@ import hashlib
 import json
 from collections import Counter, defaultdict
 
-from tools.ganymede_guides.actions import classify
+from tools.ganymede_guides.actions import classify, refs_with_quantities
+from tools.ganymede_guides.npc_names import GameNames, npc_ids
+from tools.ganymede_guides.path import read_path
 from tools.ganymede_guides.segments import Segment, split_step
 from tools.ganymede_guides.source import SourceGuide
 
@@ -96,11 +98,55 @@ def _quest_context(seg: Segment, own: int | None, crosswalk: Crosswalk) -> dict[
     return context
 
 
-def build_step(guide_id: int, step, crosswalk: Crosswalk) -> dict[str, Any]:
+def _note_image(action: dict[str, Any], count: int, relation: str) -> None:
+    """Record that ``count`` source pictures illustrate this action (no picture kept)."""
+    known = action.get("image")
+    if known is None:
+        action["image"] = {"count": count, "relation": relation}
+    else:
+        known["count"] += count
+        if known["relation"] != relation:
+            known["relation"] = "mixed"
+
+
+def _ordered_facts(seg: Segment, names: GameNames, speaker: list[int]) -> dict[str, Any]:
+    """The line's ordered facts, each naming its own game ID instead of a reference rank."""
+    facts = read_path(seg, names, speaker)
+    refs = refs_with_quantities(seg)
+    for fact in facts.get("path", ()):
+        if "ref" not in fact:
+            continue
+        ref = refs[fact.pop("ref")]
+        fact[ref["kind"]] = ref["ganymede_guide_id" if ref["kind"] == "guide" else "dofusdb_id"]
+        if ref.get("quantity") is not None:
+            fact["quantity"] = ref["quantity"]
+        if ref.get("ganymede_step") is not None:
+            fact["step"] = ref["ganymede_step"]
+    return facts
+
+
+def build_step(guide_id: int, step, crosswalk: Crosswalk,
+               names: GameNames | None = None) -> dict[str, Any]:
+    """One step's ordered actions.
+
+    A picture belongs to the action whose source text holds it (``inside_action``). A
+    picture alone on its line illustrates the action just before it in the
+    step (``preceding_line``, the source writes "click ... below:"), else the
+    first action after it (``following_line``). A step without any action
+    keeps its pictures as ``images_without_action``.
+
+    An NPC is named when a highlighted text of the action, or the name written
+    after "talk to", equals a game NPC name (``name_ids``: every game NPC with
+    that name); the resolver narrows it with the quest facts. The text itself
+    is never kept: ``path`` holds the ordered facts read in the line.
+    """
+    names = names or GameNames()
+    speaker: list[int] = []
     parsed = split_step(step.markup)
     owns = _block_own_quests(parsed.segments)
     actions: list[dict[str, Any]] = []
     bodies_seen: set[int] = set()
+    waiting_images = 0
     for seg in parsed.segments:
         first_body = False
         if seg.kind == "block_body" and seg.block_number is not None:
@@ -109,11 +155,29 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk) -> dict[str, Any]:
         own = owns.get(seg.block_number) if seg.block_number is not None else None
         action = classify(seg, first_body_of_block=first_body, own_quest=own, guide_id=guide_id)
         if action is None:
+            if seg.images and actions:
+                _note_image(actions[-1], seg.images, "preceding_line")
+            else:
+                waiting_images += seg.images
             continue
+        facts = _ordered_facts(seg, names, speaker)
+        talks = [fact["npcs"] for fact in facts.get("path", ()) if fact.get("npcs")]
+        speaker = talks[-1] if talks else speaker
+        named = npc_ids(seg.highlights, names.npcs)
+        if named:
+            action["npc"] = {"name_ids": named, "basis": "highlighted_name_equals_game_name"}
+        elif talks and "npc" in action:
+            action["npc"] = {"name_ids": talks[0], "basis": "written_name_equals_game_name"}
+        action.update(facts)
         ordered: dict[str, Any] = {"n": len(actions) + 1, **action}
         if seg.block_number is not None:
             ordered["quest_block"] = seg.block_number
             ordered["quest"] = _quest_context(seg, own, crosswalk)
+        if seg.images:
+            _note_image(ordered, seg.images, "inside_action")
+        if waiting_images:
+            _note_image(ordered, waiting_images, "following_line")
+            waiting_images = 0
         actions.append(ordered)
     position = None
     if step.x is not None and step.y is not None:
@@ -126,6 +190,8 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk) -> dict[str, Any]:
     }
     if parsed.unreadable_refs:
         out["unreadable_refs"] = parsed.unreadable_refs
+    if waiting_images:
+        out["images_without_action"] = waiting_images
     if not actions:
         out["no_action_reason"] = "no_factual_action_in_source_step"
     return out
@@ -193,14 +259,22 @@ def guide_coverage(steps: list[dict[str, Any]], listed: int | None,
         "quest_context_by_resolution": dict(sorted(resolution.items())),
         "actions_without_id": len(without_id),
         "actions_without_id_by_type": dict(sorted(Counter(a["type"] for a in without_id).items())),
-        "npc_ids_absent": sum(1 for a in actions if "npc" in a),
+        "npc_ids_absent": sum(1 for a in actions if (a.get("npc") or {}).get("status") == "absent"),
+        "npc_named_by_source": sum(1 for a in actions if "name_ids" in (a.get("npc") or {})),
+        "lines_with_facts_left_out": sum(1 for a in actions if "more" in a),
+        "tips_not_reused": sum(a.get("tips", 0) for a in actions),
+        "images": sum(a["image"]["count"] for a in actions if "image" in a)
+        + sum(s.get("images_without_action", 0) for s in steps),
+        "steps_with_images": sum(1 for s in steps if s.get("images_without_action")
+                                 or any("image" in a for a in s["actions"])),
+        "images_without_action": sum(s.get("images_without_action", 0) for s in steps),
         "unreadable_refs": sum(s.get("unreadable_refs", 0) for s in steps),
     }
 
 
 def build_guide(guide: SourceGuide, index_row: dict[str, Any], crosswalk: Crosswalk,
-                retrieved_on: str | None) -> dict[str, Any]:
-    steps = [build_step(guide.guide_id, step, crosswalk) for step in guide.steps]
+                retrieved_on: str | None, names: GameNames | None = None) -> dict[str, Any]:
+    steps = [build_step(guide.guide_id, step, crosswalk, names) for step in guide.steps]
     listed = index_row.get("listed_step_count")
     coverage = guide_coverage(steps, listed if type(listed) is int else None,
                               [step.order for step in guide.steps])

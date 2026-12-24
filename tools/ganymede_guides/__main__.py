@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from tools.ganymede_guides import source
+from tools.ganymede_guides import npc_names, source
 from tools.ganymede_guides.extract import build_crosswalk, build_guide, dump_lines
 from tools.ganymede_guides.report import global_report, guide_row
 
@@ -83,6 +83,7 @@ def run(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             pages = source.fetch_guide(gid, int(by_id[gid]["listed_step_count"]),
                                        timeout=args.timeout, delay=args.delay)
             source.write_cache(args.cache_dir, gid, pages, dt.date.today().isoformat())
+    names = npc_names.load(args.game_dir)
     cached, errors = _load_cached(args.cache_dir, index)
     # The crosswalk always uses every cached guide so one guide's output does
     # not depend on which guides were selected.
@@ -95,8 +96,8 @@ def run(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             rows.append(guide_row(gid, None, listed, None, errors.get(gid, "not_cached")))
             continue
         guide, meta = cached[gid]
-        doc = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"))
-        again = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"))
+        doc = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"), names)
+        again = build_guide(guide, by_id[gid], crosswalk, meta.get("retrieved_on"), names)
         docs[gid] = doc
         rows.append(guide_row(gid, doc, listed, dump_lines(doc, "steps") == dump_lines(again, "steps")))
     report = global_report(rows, crosswalk, len(index))
@@ -125,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--cache-dir", type=Path, default=source.DEFAULT_CACHE)
     parser.add_argument("--index", type=Path, default=source.INDEX)
+    parser.add_argument("--game-dir", type=Path, default=npc_names.GAME_DIR,
+                        help="pinned game data holding npcs.json and languages/en.json")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--write", action="store_true", help="write guide files and reports")
     parser.add_argument("--json", action="store_true", help="print the full report as JSON")
@@ -135,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"--delay must be >= {source.MIN_DELAY_SECONDS} and --timeout positive")
     try:
         status, report = run(args)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, npc_names.NpcNamesError) as exc:
         print(json.dumps({"schema_version": 1, "status": "ERROR", "error": str(exc)}), file=sys.stderr)
         return 2
     if args.json:

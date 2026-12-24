@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "purpose": "English game NPC names, compared in memory with the names Ganymede highlights; only NPC IDs are written",
+  "source_repo": "dofusdude/dofus3-main",
+  "tag": "3.7.10.10",
+  "assets": {
+    "languages/en.json": {
+      "asset": "en.json",
+      "size": 28607824,
+      "sha256": "4c6480c2af306f291afba3cab41da9c01ffec561c02ce84e30955f9cb6e5c31e"
+    }
+  }
+}

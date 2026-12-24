@@ -85,6 +85,7 @@ working_set:
   - docs/guides.md
   - data/encyclopedia/guides/ganymede_extracted/
   - data/encyclopedia/guides/ganymede_resolved/
+  - data/encyclopedia/guides/ganymede_main_index.json
   - data/encyclopedia/guides/unified/
   - tools/build_guide_ultime_gps_route.py
   - tools/atlas_guide_sequence_gate.py

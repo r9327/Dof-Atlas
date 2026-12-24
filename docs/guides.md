@@ -53,13 +53,25 @@ Un ancien PASS ne vaut pas pour un nouveau commit.
 - Un ID est résolu seulement si une donnée du jeu le désigne seul. Jamais « le plus
   proche ». Sinon `ambiguous` ou `unknown`, avec la raison.
 - Des coordonnées seules ne choisissent pas une carte, sauf un zaap unique.
-- Si le jeu et le guide se contredisent, le jeu gagne et l'écart est noté.
+- Si le jeu et le guide se contredisent, le jeu gagne et l'écart est noté avec une
+  décision (`_contradictions.json`) ; `review: true` = à revoir par le propriétaire.
 - Le numéro de quête Ganymède n'est pas l'ID du jeu.
+- PNJ : Ganymède surligne les noms en jaune. Un surlignage égal à un nom de PNJ du jeu
+  (anglais, épinglé) donne les IDs de ce nom ; seuls les IDs sont écrits. Ce nom départage
+  les candidats du jeu, et refuse un objectif choisi par élimination s'il nomme un autre PNJ.
+- Parcours : `path` donne les gestes de chaque ligne dans l'ordre (entrer, monter, cliquer,
+  parler, répondre, zaap, cartes à parcourir), avec des codes d'Atlas (`places.py`) et des IDs
+  du jeu. `more` signale une ligne qui dit plus que ces faits, `tips` une astuce non reprise.
+- Images : on note seulement qu'une action a une image (`image.count`, `relation`), jamais
+  l'image ni son adresse.
+- Quantités : celle du guide, sinon celle de l'objectif de quête qui nomme l'objet ou le
+  monstre. Sinon `quantity_reason`.
 
-Résolu aujourd'hui : quêtes 97 %, objets 99,8 %, PNJ 56 %, objectifs 32 %, cartes 11 %
+Résolu au 24/12 : quêtes 97 %, objets 99,8 %, PNJ 83 %, objectifs 49 %, cartes 11 %
 (surtout à cause des déplacements relatifs).
 
 ```powershell
+py -3.13 -m tools.ganymede_guides.npc_names --download  # noms de PNJ anglais épinglés
 py -3.13 -m tools.ganymede_guides                   # rapport, lecture seule
 py -3.13 -m tools.ganymede_guides --fetch --write   # récupère ce qui manque
 py -3.13 -m tools.ganymede_ids --json               # relie aux IDs du jeu
