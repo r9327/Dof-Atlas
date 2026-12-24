@@ -16,11 +16,7 @@ from app.modules.encyclopedia.services import (
     GuideProgressService,
     QuestProgressService,
 )
-from app.modules.encyclopedia.services.guide_catalog_manual_runtime_service import (
-    GuideCatalogManualRuntimeService,
-)
-from app.modules.encyclopedia.services.guide_catalog_route_stats import (
-    catalog_route_map_count,
+from app.modules.encyclopedia.services.guide_catalog_hints import (
     catalog_route_map_count_hint,
 )
 from app.modules.encyclopedia.views.deferred_achievement_guides_view import DeferredAchievementGuidesView
@@ -57,24 +53,6 @@ class LanyelHomeRouteMapCountTests(unittest.TestCase):
             AchievementProgressService(achievement_progress),
             GuideProgressService(guide_progress),
         )
-
-    def test_exact_map_count_matches_real_manual_route(self) -> None:
-        guide = self.guide_provider.get_by_id("dofus_sylvestre")
-        self.assertIsNotNone(guide)
-        exact = catalog_route_map_count(guide, self.quest_provider)
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            _quest_path, quest_progress, achievement_progress, guide_progress = self._services(root)
-            runtime = GuideCatalogManualRuntimeService(
-                quest_progress,
-                achievement_progress,
-                guide_progress,
-                guide=guide,
-                quest_provider=self.quest_provider,
-            )
-            self.assertGreater(exact, 0)
-            self.assertEqual(exact, len(runtime.cards))
 
     def test_home_card_shows_certified_lightweight_route_hint(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

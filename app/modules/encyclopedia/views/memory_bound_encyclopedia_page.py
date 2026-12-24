@@ -173,10 +173,6 @@ class EncyclopediaPage(BaseEncyclopediaPage):
                 "clear_manual_bundle_cache",
             ),
             (
-                "app.modules.encyclopedia.services.guide_ultime_manual_route",
-                "clear_manual_route_cache",
-            ),
-            (
                 "app.modules.encyclopedia.services.guide_auto_validation_contract",
                 "clear_auto_validation_contract_cache",
             ),

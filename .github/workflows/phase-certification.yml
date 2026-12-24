@@ -407,7 +407,7 @@ jobs:
           }
           $owners = @($plan.domains)
           # The test registry may add Guide or UI tests to any product change.
-          $product = @($plan.changed_paths | Where-Object { $_ -match "^(app/|local_dofus_data/|main\.py$|launch\.py$)" }).Count -gt 0
+          $product = @($plan.changed_paths | Where-Object { $_ -match "^(app/|tools/guide_catalog/|local_dofus_data/|main\.py$|launch\.py$)" }).Count -gt 0
           $needsCatalog = $product -or @($owners | Where-Object { $_ -in @("quests", "guides", "data", "ui", "startup") }).Count -gt 0
           $needsCraft = @($owners | Where-Object { $_ -in @("craft", "data") }).Count -gt 0
           if ($needsCatalog) {

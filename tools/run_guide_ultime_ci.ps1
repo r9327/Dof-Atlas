@@ -174,9 +174,7 @@ try {
     Invoke-GuideTestOrReuse "02_guide_ultime_core_tests" @(
         "tests.test_guide_ultime_v5_ui",
         "tests.test_guide_ultime_v5_runtime",
-        "tests.test_guide_ultime_walkthrough",
         "tests.test_guide_ultime_route_sanitizer",
-        "tests.test_guide_ultime_route_sheet_ui",
         "tests.test_guide_ultime_manual_preview",
         "tests.test_guide_ultime_manual_ui_navigation",
         "tests.test_guide_ultime_manual_success_sync",
@@ -199,7 +197,6 @@ try {
 
     Invoke-GuideTestOrReuse "03_manual_route_composition_tests" @(
         "tests.test_guide_ultime_manual_route_composition",
-        "tests.test_guide_ultime_manual_stage_imports",
         "tests.test_guide_ultime_manual_boss_fusions",
         "tests.test_guide_ultime_temporal_registry",
         "tests.test_guide_ultime_manual_level_191_200",

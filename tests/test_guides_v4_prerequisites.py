@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.modules.encyclopedia.services.guide_catalog_builder import GuideBuildResult, GuideCatalogBuilder
+from tools.guide_catalog.guide_catalog_builder import GuideBuildResult, GuideCatalogBuilder
 from app.modules.encyclopedia.services.quest_graph_service import QuestClosure, QuestGraphService
 from app.quest_catalog import QuestCatalog, QuestRecord
 

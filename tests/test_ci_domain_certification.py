@@ -4,7 +4,6 @@ import re
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from subprocess import CalledProcessError
 
 from tools.test_audit import registry
 from tools.ci_domain_certification import (
@@ -1069,7 +1068,6 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "app/modules/encyclopedia/views/guides_progress_section.py",
             "app/modules/encyclopedia/views/guides_steps_section.py",
             "app/modules/encyclopedia/views/guide_ultime_manual_view.py",
-            "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
             "app/modules/encyclopedia/views/shared_manual_guide_view.py",
         ]
         for path in paths:
@@ -1315,8 +1313,6 @@ class ModularDomainRoutingTests(unittest.TestCase):
                 {"ui", "data"},
             "app/assets/themes/dofus_unity/sprites/atlas-control-up.svg":
                 {"ui", "data"},
-            "app/modules/encyclopedia/views/guide_ultime_generated_view.py":
-                {"guides", "ui"},
             "tests/capture_app_shell_ui.py":
                 {"ci", "ui", "startup", "craft", "quests", "guides", "identity"},
             "tests/capture_app_popups_ui.py":

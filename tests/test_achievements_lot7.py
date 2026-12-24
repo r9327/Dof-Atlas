@@ -20,7 +20,7 @@ from app.modules.encyclopedia.achievement_catalog_policy import (
 )
 from app.modules.encyclopedia.providers import AchievementProvider
 from app.modules.encyclopedia.services import AchievementProgressService, QuestProgressService
-from app.modules.encyclopedia.services.guide_path_profiles import ORDER_QUEST_IDS
+from tools.guide_catalog.guide_path_profiles import ORDER_QUEST_IDS
 from app.modules.encyclopedia.views.achievements_view import AchievementsView
 from app.modules.encyclopedia.widgets.achievement_detail_widget import AchievementDetailWidget
 from app.modules.encyclopedia.widgets.achievement_entity_section import AchievementEntityRow, AchievementEntitySection

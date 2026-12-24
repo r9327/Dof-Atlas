@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
-from app.modules.encyclopedia.tools.audit_quests_guides_semantic import (
+from tools.guide_catalog.audit_quests_guides_semantic import (
     base_result, compare_images, compare_quest_info, local_start_position_coverage,
 )
 from app.modules.encyclopedia.tools.enrich_quests import (
@@ -86,7 +86,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
         from io import StringIO
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
-        from app.modules.encyclopedia.tools import audit_quests_guides_semantic as mod
+        from tools.guide_catalog import audit_quests_guides_semantic as mod
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "local_coverage.json"
@@ -152,7 +152,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
             )
 
     def test_native_start_audit_does_not_count_coincident_maps_as_unique(self):
-        from app.modules.encyclopedia.tools.audit_quests_guides_semantic import native_start_coverage
+        from tools.guide_catalog.audit_quests_guides_semantic import native_start_coverage
 
         quests = {
             1: {"startPosition": [{"mapId": 10}]},
@@ -174,7 +174,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
         self.assertEqual([row["quest_id"] for row in report["needs_review"]], [3])
 
     def test_native_start_audit_separates_recovered_conflicting_and_unresolved_ids(self):
-        from app.modules.encyclopedia.tools.audit_quests_guides_semantic import native_start_coverage
+        from tools.guide_catalog.audit_quests_guides_semantic import native_start_coverage
 
         rows = {
             "1": {"source_meta": {"startCoords": "[9,9]"}},
@@ -209,7 +209,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
         from unittest.mock import Mock, patch
         from types import SimpleNamespace
         from app.quest_catalog import QuestObjective, QuestStep
-        from app.modules.encyclopedia.tools.audit_quests_guides_semantic import native_instruction_coverage
+        from tools.guide_catalog.audit_quests_guides_semantic import native_instruction_coverage
 
         sources = Mock()
         calls = []
@@ -257,7 +257,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
     def test_local_coverage_closes_sqlite_readers_after_audit_error(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
-        from app.modules.encyclopedia.tools import audit_quests_guides_semantic as mod
+        from tools.guide_catalog import audit_quests_guides_semantic as mod
 
         sources = Mock()
         sources.mapping.return_value = {"10": {}}
@@ -280,7 +280,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
         from io import StringIO
         from types import SimpleNamespace
         from unittest.mock import patch
-        from app.modules.encyclopedia.tools import audit_quests_guides_semantic as mod
+        from tools.guide_catalog import audit_quests_guides_semantic as mod
         from app.quest_source_index import QuestSourceError
 
         with tempfile.TemporaryDirectory() as directory:
@@ -336,7 +336,7 @@ class QuestSemanticEnrichmentTests(unittest.TestCase):
                 sources.close()
 
     def test_documented_launch_completes_review_without_inventing_a_position(self):
-        from app.modules.encyclopedia.tools.audit_quests_guides_semantic import native_start_coverage
+        from tools.guide_catalog.audit_quests_guides_semantic import native_start_coverage
 
         rows = {"10": {"launch_position": {
             "instruction": "Parlez au capitaine dans la dimension [5,6!].",

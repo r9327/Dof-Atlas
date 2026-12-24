@@ -8,10 +8,6 @@ from app.core.map_coordinates import (
     quest_launch_position_evidence,
     travel_command_from_position,
 )
-from app.modules.encyclopedia.models import (
-    Guide,
-)
-from app.modules.encyclopedia.services.guide_progress_wording import guide_progress_noun
 from app.quest_catalog import (
     QuestRecord,
     normalize_text,
@@ -45,11 +41,6 @@ def quest_level_text(quest: QuestRecord) -> str:
     if minimum is not None:
         return f"Niveau minimum : {minimum}"
     return ""
-
-
-def guide_step_count_text(guide: Guide) -> str:
-    total = sum(1 for step in guide.required_steps if step.counts_for_completion)
-    return f"{total} {guide_progress_noun(guide, total)}" if total else ""
 
 
 def _documented_quest_position(quest: QuestRecord) -> str:

@@ -74,7 +74,9 @@ class GuideUltimeV5RuntimeTests(unittest.TestCase):
             ("Coeur Vaillant", "Oeil Attentif", "Esprit Salvateur"),
         )
         self.service.set_bonta_order("character:1", "Oeil Attentif")
-        self.assertEqual(len(self.service.selected_order_quest_ids("character:1")), 5)
+        self.assertEqual(self.service.selected_order_name("character:1"), "Oeil Attentif")
+        with self.assertRaises(ValueError):
+            self.service.set_bonta_order("character:1", "Oeil Putride")
 
     def test_class_gate_blocks_common_card_until_one_class_quest_is_done(self):
         self.q.set_quest_completed("character:1", 1, True)

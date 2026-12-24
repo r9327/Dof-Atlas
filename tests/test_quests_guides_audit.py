@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from app.modules.encyclopedia.tools import audit_quests_guides as audit_module
+from tools.guide_catalog import audit_quests_guides as audit_module
 
 
 _REAL_IMAGE_CHECK = audit_module.is_exploitable_image

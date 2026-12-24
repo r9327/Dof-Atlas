@@ -44,7 +44,6 @@ from app.modules.encyclopedia.views.guide_detail_widgets import (
     clear_layout,
 )
 from app.modules.encyclopedia.views.guide_image_widgets import (
-    GUIDE_CARD_GEOMETRY,
     _guide_pixmap,
     _single_shot,
 )
@@ -65,7 +64,7 @@ from app.modules.encyclopedia.views.guides_info_section import GuidesInfoMixin
 from app.modules.encyclopedia.views.guides_progress_section import GuidesProgressMixin
 
 Navigator = Callable[..., bool]
-GUIDE_STEPS_OPEN_WIDTH = GUIDE_CARD_GEOMETRY["guide_steps_open_width"]
+GUIDE_STEPS_OPEN_WIDTH = UNITY_MODULE_GEOMETRY_PX["guide_cards"]["guide_steps_open_width"]
 GUIDE_STEPS_COLLAPSED_WIDTH = 44
 
 
@@ -726,7 +725,6 @@ class GuidesView(
             service,
             character_key=self.current_character_key,
             quest_provider=self.quest_provider,
-            quest_graph=getattr(self, "graph", None),
             participant_service=self.guide_participant_service,
         )
         view.navigate_entity = self.link_service.navigate_to_entity

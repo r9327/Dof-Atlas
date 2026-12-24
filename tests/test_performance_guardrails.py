@@ -186,18 +186,13 @@ class PerformanceGuardrailTests(unittest.TestCase):
     def test_guide_images_keep_file_io_and_decode_off_ui_delivery(self) -> None:
         relative_path = "app/modules/encyclopedia/views/guide_image_widgets.py"
         source = _source(relative_path)
-        guide_worker = _function_node(relative_path, "_decode_guide_image")
         solution_worker = _function_node(relative_path, "_decode_solution_image")
-        guide_delivery = _method_node(relative_path, "_AsyncImageDelivery", "_deliver_guide_image")
         solution_delivery = _method_node(relative_path, "_AsyncImageDelivery", "_deliver_solution_image")
 
-        self.assertIn("_atlas_async_image_loader = True", source)
         self.assertIn("SOLUTION_IMAGE_EXECUTOR.submit", source)
-        self.assertIn("read_scaled_image", _called_attributes(guide_worker))
         self.assertIn("read_scaled_image", _called_attributes(solution_worker))
         reader = _function_node("app/modules/encyclopedia/services/image_service.py", "read_scaled_image")
         self.assertIn("QImageReader", _called_attributes(reader))
-        self.assertNotIn("read_scaled_image", _called_attributes(guide_delivery))
         self.assertNotIn("read_scaled_image", _called_attributes(solution_delivery))
         self.assertIn("SOLUTION_DECODE_MAX_SIZE", source)
         self.assertNotIn("QImage(path)", source)

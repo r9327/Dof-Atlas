@@ -14,7 +14,6 @@ from app.modules.encyclopedia.services.guide_ultime_ocre_registry import (
     ocre_capture_lines,
     ocre_unlock_policy_lines,
 )
-from app.modules.encyclopedia.services.guide_ultime_temporal_registry import load_temporal_registry
 from app.quest_catalog import normalize_text, read_json_file
 
 
@@ -371,18 +370,6 @@ class GuideUltimeManualConditionsMixin:
         if existing and normalize_text(existing) != normalize_text(order_name):
             raise ValueError("L'Ordre Bonta est déjà choisi pour ce personnage et ne peut plus être changé.")
         super().set_bonta_order(character_key, order_name)
-
-    def selected_order_quest_ids(self, character_key: str) -> tuple[int, ...]:
-        selected = normalize_text(self.selected_order_name(character_key))
-        result: list[int] = []
-        if not selected:
-            return ()
-        for gate in self._manual_order_routes():
-            option = self._selected_order_option(gate, selected)
-            qid = self._quest_id_for_name(option.get("quest")) if option else None
-            if qid is not None and qid not in result:
-                result.append(qid)
-        return tuple(result)
 
     def _card_success_ids_uncached(self, card: dict[str, Any]) -> tuple[int, ...]:
         result = list(super().card_success_ids(card))
@@ -805,7 +792,7 @@ class GuideUltimeManualConditionsMixin:
             return cached
         canonical = self._manual_manifest().get("canonical") or {}
         filename = str(canonical.get("temporal_registry") or "").strip()
-        self._manual_temporal_registry_cache = load_temporal_registry(self.manual_dir / filename) if filename else {}
+        self._manual_temporal_registry_cache = load_manual_chapter(self.manual_dir / filename) if filename else {}
         return self._manual_temporal_registry_cache
 
     def _selected_order_option(self, gate: dict[str, Any] | None, selected: str) -> dict[str, Any] | None:

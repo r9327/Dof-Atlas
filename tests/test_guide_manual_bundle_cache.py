@@ -134,8 +134,8 @@ class GuideManualBundleCacheTests(unittest.TestCase):
             )
             stored = json.loads(sidecar.read_text(encoding="utf-8"))
             self.assertEqual(
-                stored["cards"],
-                manual_cache._manual_runtime_json_encode(service.cards),
+                stored["cards"][0]["_manual_stage_payload"],
+                {"__atlas_bytes_hex__": encoded_sheet.hex()},
             )
             self.assertEqual(
                 manual_cache._manual_runtime_json_decode(stored["cards"])[0][

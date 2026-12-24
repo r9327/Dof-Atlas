@@ -67,9 +67,9 @@ class AchievementProgressService(CoordinatedProgressReader, LegacyAchievementPro
 
     @staticmethod
     def _alignment_orders(side: str) -> dict[str, tuple[int, ...]]:
-        from app.modules.encyclopedia.services.guide_path_profiles import ORDER_QUEST_IDS
+        from app.modules.encyclopedia.achievement_catalog_policy import ALIGNMENT_ORDER_QUEST_IDS
 
-        rows = ORDER_QUEST_IDS.get(str(side), {})
+        rows = ALIGNMENT_ORDER_QUEST_IDS.get(str(side), {})
         return rows if isinstance(rows, dict) else {}
 
     def alignment_order_choice(self, character_key: str) -> tuple[str, str] | None:

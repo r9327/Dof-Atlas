@@ -100,8 +100,6 @@ class ProjectGuardrailsTests(unittest.TestCase):
         theme = self._text("app/ui/theme.py")
         views = (
             self._text("app/modules/encyclopedia/views/guide_ultime_manual_view.py"),
-            self._text("app/modules/encyclopedia/views/guide_ultime_universal_view.py"),
-            self._text("app/modules/encyclopedia/views/guide_ultime_generated_view.py"),
         )
         for view in views:
             self.assertNotIn("setStyleSheet(", view)

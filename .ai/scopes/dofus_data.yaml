@@ -6,21 +6,21 @@ working_set:
   - app/local_data_cache.py
   - app/quest_catalog.py
   - app/core/cache_write_lock.py
+  - app/core/character_xp.py
   - app/core/doduda_rows.py
   - app/core/file_hash.py
   - app/modules/encyclopedia/tools/__init__.py
   - app/modules/encyclopedia/tools/audit_achievements_lot7.py
-  - app/modules/encyclopedia/tools/audit_duffus_guides.py
   - app/modules/encyclopedia/tools/audit_lot6_documentary_fidelity.py
   - app/modules/encyclopedia/tools/audit_quest_visuals.py
-  - app/modules/encyclopedia/tools/audit_quests_guides_semantic.py
-  - app/modules/encyclopedia/tools/build_guides_catalog.py
+  - tools/guide_catalog/audit_quests_guides_semantic.py
+  - tools/guide_catalog/build_guides_catalog.py
   - app/modules/encyclopedia/tools/enrich_quests.py
   - app/modules/encyclopedia/tools/integrate_lot6_codex_candidates.py
   - app/modules/encyclopedia/tools/integrate_quest_visuals_lot6.py
   - app/modules/encyclopedia/tools/list_dofus_items.py
   - app/modules/encyclopedia/tools/render_lot6_fidelity_sample.py
-  - app/modules/encyclopedia/tools/validate_guides.py
+  - tools/guide_catalog/validate_guides.py
   - app/modules/encyclopedia/tools/verify_quest_visuals_work.py
   - app/quest_catalog_details.py
   - app/quest_index_prebuilt.py

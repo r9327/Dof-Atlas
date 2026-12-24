@@ -549,7 +549,7 @@ class UnityPaletteTests(unittest.TestCase):
         paths = (
             "app/pages/craft_page.py",
             "app/pages/_quests_page_impl.py",
-            "app/modules/encyclopedia/views/guide_ultime_universal_view.py",
+            "app/modules/encyclopedia/views/guides_view.py",
             "app/pages/quest_hierarchy_panel.py",
             "app/pages/craft_leveling_dialog.py",
         )

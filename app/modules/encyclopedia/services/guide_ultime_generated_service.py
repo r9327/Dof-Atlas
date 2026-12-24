@@ -50,34 +50,6 @@ def route_order_names(route: dict[str, Any]) -> dict[str, str]:
     return names
 
 
-def route_order_quest_ids(route: dict[str, Any], selected: str) -> tuple[int, ...]:
-    if not selected:
-        return ()
-    normalized = _norm(selected)
-    ids = []
-    for card in route_order_cards(route):
-        option = next((row for row in route_order_options(card)
-                       if _norm(row.get("order")) == normalized), None)
-        qid = _safe_int(option.get("quest_id")) if option is not None else None
-        if qid is not None:
-            ids.append(qid)
-    return tuple(ids)
-
-
-@dataclass(frozen=True, slots=True)
-class GuideUltimeProgress:
-    common_completed: int
-    common_total: int
-    qq_completed: int
-    qq_required: int
-    full_success_completed: int
-    full_success_total: int
-    class_completed: int
-    class_total: int
-    order_completed: int
-    order_total: int
-
-
 @dataclass(frozen=True, slots=True)
 class GuideUltimeCardState:
     complete: bool
@@ -123,14 +95,6 @@ class GuideUltimeGeneratedService:
     def available(self) -> bool:
         return bool(self.route and self.cards)
 
-    @property
-    def common_quest_ids(self) -> tuple[int, ...]:
-        return self._common_quest_ids
-
-    @property
-    def full_success_ids(self) -> tuple[int, ...]:
-        return self._full_success_ids
-
     def load(self) -> None:
         self.route = _read_json(self.route_path) if self.route_path.exists() else {}
         self.final = _read_json(self.final_path) if self.final_path.exists() else {}
@@ -144,40 +108,6 @@ class GuideUltimeGeneratedService:
         self.quest_progress.reload()
         self.achievement_progress.reload()
         self.guide_progress.reload()
-
-    def common_total(self) -> int:
-        route_meta = self.route.get("universal_route") if isinstance(self.route.get("universal_route"), dict) else {}
-        declared = _safe_int(route_meta.get("common_route_quest_count"))
-        return declared if declared is not None and declared > 0 else len(self._common_quest_ids)
-
-    def qq_required(self) -> int:
-        route_meta = self.route.get("universal_route") if isinstance(self.route.get("universal_route"), dict) else {}
-        value = _safe_int(route_meta.get("qq_required_count"))
-        return max(0, value or 0)
-
-    def progress(self, character_key: str) -> GuideUltimeProgress:
-        completed_quests = self.quest_progress.completed_quest_ids(character_key)
-        common_done = len(completed_quests.intersection(self._common_quest_ids))
-        completed_successes = {
-            aid for aid in self._full_success_ids
-            if self.achievement_progress.is_achievement_completed(character_key, aid)
-        }
-        class_ids = self.class_quest_ids()
-        class_done = 1 if any(qid in completed_quests for qid in class_ids) else 0
-        order_ids = self.selected_order_quest_ids(character_key)
-        order_done = sum(1 for qid in order_ids if qid in completed_quests)
-        return GuideUltimeProgress(
-            common_completed=common_done,
-            common_total=self.common_total(),
-            qq_completed=len(completed_quests),
-            qq_required=self.qq_required(),
-            full_success_completed=len(completed_successes),
-            full_success_total=len(self._full_success_ids),
-            class_completed=class_done,
-            class_total=1 if class_ids else 0,
-            order_completed=order_done,
-            order_total=len(order_ids) if order_ids else 5,
-        )
 
     def card_key(self, card: dict[str, Any], fallback_index: int = 0) -> str:
         raw = _safe_int(card.get("index"))
@@ -320,25 +250,6 @@ class GuideUltimeGeneratedService:
         quantity = _safe_int(row.get("quantity")) or 1
         return f"resource:{card_key}:{item_id if item_id is not None else name}:{quantity}:{index}"
 
-    def manual_action_key(self, card: dict[str, Any], section: str, index: int, fallback_index: int = 0) -> str:
-        return f"manual:{self.card_key(card, fallback_index)}:{section}:{index}"
-
-    def class_options(self) -> tuple[dict[str, Any], ...]:
-        branches = self.route.get("conditional_branches") if isinstance(self.route.get("conditional_branches"), dict) else {}
-        card = branches.get("class_card") if isinstance(branches.get("class_card"), dict) else {}
-        return tuple(row for row in card.get("options", []) or [] if isinstance(row, dict))
-
-    def class_quest_ids(self) -> tuple[int, ...]:
-        return tuple(
-            qid for qid in (_safe_int(row.get("quest_id")) for row in self.class_options())
-            if qid is not None
-        )
-
-    def inferred_class_option(self, character_key: str) -> dict[str, Any] | None:
-        completed = self.quest_progress.completed_quest_ids(character_key)
-        matches = [row for row in self.class_options() if _safe_int(row.get("quest_id")) in completed]
-        return matches[0] if len(matches) == 1 else None
-
     def bonta_order_names(self) -> tuple[str, ...]:
         return tuple(route_order_names(self.route).values())[:3]
 
@@ -354,9 +265,6 @@ class GuideUltimeGeneratedService:
         if matched is None:
             raise ValueError(f"Ordre Bonta inconnu dans la route V5: {order_name!r}")
         self.achievement_progress.set_alignment_order_choice(character_key, "bonta", matched)
-
-    def selected_order_quest_ids(self, character_key: str) -> tuple[int, ...]:
-        return route_order_quest_ids(self.route, self.selected_order_name(character_key))
 
     def _collect_common_quest_ids(self) -> tuple[int, ...]:
         return tuple(dict.fromkeys(qid for card in self.cards for qid in self.card_quest_ids(card)))

@@ -458,6 +458,50 @@ class GuideCatalogManualRuntimeService(GuideUltimeManualRuntimeService):
             "total_ms": round((perf_counter() - started) * 1000, 3),
         }
 
+    def _add_quest_preparation(self, segment: dict[str, Any], quest, position: str) -> None:
+        """List the prerequisites and required items of one quest on its first segment."""
+        prepare = segment["sections"]["prepare"]
+        for prerequisite in getattr(quest, "prerequisites", ()) or ():
+            text = clean_requirement_line(str(prerequisite or ""))
+            if text:
+                prepare.append(self._line("warning", position, f"Prérequis : {text}"))
+
+        known = {value.casefold() for value in segment["resource_names"]}
+        for item in quest_items_from_objectives(quest):
+            name = str(getattr(item, "name", "") or "").strip()
+            if not name:
+                continue
+            if name.casefold() not in known:
+                known.add(name.casefold())
+                segment["resource_names"].append(name)
+            if not bool(getattr(item, "preparable", False)):
+                continue
+            quantity = int(getattr(item, "quantity", 0) or 0) or 1
+            prepare.append(self._line("warning", position, f"Prépare {quantity} × {name}."))
+            segment["structured_preparation"].append(
+                {
+                    "item_id": getattr(item, "item_id", None),
+                    "name": name,
+                    "quantity": quantity,
+                    "_source_field": "quest_required_items",
+                }
+            )
+
+    @staticmethod
+    def _launch_text(start, quest_name: str, position: str, zone: str) -> str:
+        location = " — ".join(value for value in (position, zone) if value)
+        if start.launch_instruction:
+            text = start.launch_instruction
+        elif start.declared_launch_npc:
+            text = f"Prends la quête « {quest_name} » auprès de {start.declared_launch_npc}."
+            if location:
+                text += f" {location}"
+        else:
+            text = f"Commence / poursuis la quête « {quest_name} »."
+        if not position and start.launch_status != "DOCUMENTED_START":
+            text += " Position de lancement à confirmer."
+        return text
+
     def _quest_segments(
         self, guide_step, quest, *, finalize: bool = True,
     ) -> list[dict[str, Any]]:
@@ -481,61 +525,18 @@ class GuideCatalogManualRuntimeService(GuideUltimeManualRuntimeService):
             guide_step_id=str(getattr(guide_step, "id", "") or f"quest-{quest_id}"),
         )
 
-        for prerequisite in getattr(quest, "prerequisites", ()) or ():
-            text = clean_requirement_line(str(prerequisite or ""))
-            if text:
-                first["sections"]["prepare"].append(
-                    self._line("warning", start_position, f"Prérequis : {text}")
-                )
-
-        for item in quest_items_from_objectives(quest):
-            name = str(getattr(item, "name", "") or "").strip()
-            if name and name.casefold() not in {
-                value.casefold() for value in first["resource_names"]
-            }:
-                first["resource_names"].append(name)
-            if not bool(getattr(item, "preparable", False)) or not name:
-                continue
-            quantity = int(getattr(item, "quantity", 0) or 0) or 1
-            first["sections"]["prepare"].append(
-                self._line("warning", start_position, f"Prépare {quantity} × {name}.")
-            )
-            first["structured_preparation"].append(
-                {
-                    "item_id": getattr(item, "item_id", None),
-                    "name": name,
-                    "quantity": quantity,
-                    "_source_field": "quest_required_items",
-                }
-            )
-
-        location = " — ".join(value for value in (start_position, zone) if value)
-        if start.launch_instruction:
-            text = start.launch_instruction
-        elif start.declared_launch_npc:
-            text = f"Prends la quête « {quest_name} » auprès de {start.declared_launch_npc}."
-            if location:
-                text += f" {location}"
-        else:
-            text = f"Commence / poursuis la quête « {quest_name} »."
-        if not start_position and start.launch_status != "DOCUMENTED_START":
-            text += " Position de lancement à confirmer."
-        first["sections"]["now"].append(
-            self._line("action", start_position, text)
-        )
+        self._add_quest_preparation(first, quest, start_position)
+        first["sections"]["now"].append(self._line(
+            "action", start_position, self._launch_text(start, quest_name, start_position, zone),
+        ))
 
         segments: list[dict[str, Any]] = []
         current = first
         current_key = self._position_key(current["position"])
         for solution_step in quest_solution_steps(quest):
-            if solution_step.title:
-                current["sections"]["now"].append(
-                    self._line("action", current["position"], solution_step.title)
-                )
-            if solution_step.description:
-                current["sections"]["now"].append(
-                    self._line("action", current["position"], solution_step.description)
-                )
+            for text in (solution_step.title, solution_step.description):
+                if text:
+                    current["sections"]["now"].append(self._line("action", current["position"], text))
 
             for objective in solution_step.objectives:
                 text = str(objective.text or "").strip()

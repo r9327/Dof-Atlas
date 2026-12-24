@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.modules.encyclopedia.services.guide_path_profiles import _loose_name
+from tools.guide_catalog.guide_path_profiles import _loose_name
 
 
 class GuidePathNameNormalizationTests(unittest.TestCase):

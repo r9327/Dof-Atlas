@@ -7,8 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.modules.encyclopedia.services import guide_criterion_references, guide_path_profiles
-from app.modules.encyclopedia.services.guide_path_profiles import GuidePathResolver
+from tools.guide_catalog import guide_criterion_references, guide_path_profiles
+from tools.guide_catalog.guide_path_profiles import GuidePathResolver
 
 
 class GuidePrerequisiteLookupTests(unittest.TestCase):

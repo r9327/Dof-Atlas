@@ -11,7 +11,7 @@ from app.core.text import normalize_key as normalize_text
 from app.modules.encyclopedia.models import EntityRef, Guide, GuideSection, GuideStep
 from app.modules.encyclopedia.providers.achievement_provider import safe_int
 from app.modules.encyclopedia.providers.guide_provider import DOFUS_UNKNOWN_ICON, GUIDE_COMPLETENESS_STATUSES
-from app.modules.encyclopedia.providers.indexed_guide_provider import IndexedGuideProvider, _drop_nested_raw
+from app.modules.encyclopedia.providers.indexed_guide_provider import IndexedGuideProvider
 
 _INDEXED_ENTITY_TYPES = frozenset(
     {"quest", "achievement", "dungeon", "monster", "wanted", "archmonster"}
@@ -86,6 +86,102 @@ def _entity_index_payload(
             for entity_type, entity_id in sorted(entity_keys)
         ],
     }
+
+
+class _SummaryScan:
+    """Collect one Guide's search words, linked entities and progress steps."""
+
+    def __init__(self, guide_id: str, catalog: Any, achievement_name: Any) -> None:
+        self.guide_id = guide_id
+        self.catalog = catalog
+        self.achievement_name = achievement_name
+        self.entity_keys: set[tuple[str, int]] = set()
+        self.achievement_ids: set[int] = set()
+        self.progress_steps: list[GuideStep] = []
+        self.search_chunks: set[str] = set()
+        self._step_keys: set[tuple[str, object]] = set()
+
+    def add(self, node: dict[str, Any]) -> None:
+        for key in _SEARCH_KEYS:
+            value = node.get(key)
+            if isinstance(value, str) and value.strip():
+                normalized = normalize_text(value)
+                if normalized:
+                    self.search_chunks.add(normalized)
+
+        for achievement_id in _int_list(node.get("linked_achievement_ids")):
+            self.achievement_ids.add(achievement_id)
+            self.entity_keys.add(("achievement", achievement_id))
+
+        step_type = str(node.get("type") or node.get("step_type") or "").strip()
+        entity_id = safe_int(node.get("entity_id"))
+        if step_type in _INDEXED_ENTITY_TYPES and entity_id is not None:
+            self.entity_keys.add((step_type, entity_id))
+            if step_type == "achievement":
+                self.achievement_ids.add(entity_id)
+
+        if step_type in _PROGRESS_STEP_TYPES:
+            self._add_step(node, step_type, entity_id)
+        for quest_id in _int_list(node.get("quest_ids")):
+            self._add_listed_quest(quest_id)
+
+    def _entity_title(self, step_type: str, entity_id: int | None) -> str:
+        if entity_id is None:
+            return ""
+        if step_type == "quest":
+            quest = self.catalog.by_id.get(entity_id)
+            return quest.name if quest is not None else ""
+        if step_type == "achievement":
+            return self.achievement_name(entity_id) or ""
+        return ""
+
+    def _add_step(self, node: dict[str, Any], step_type: str, entity_id: int | None) -> None:
+        raw_step_id = str(node.get("id") or "").strip()
+        order = len(self.progress_steps)
+        identity = (step_type, raw_step_id or (entity_id if entity_id is not None else order))
+        if identity in self._step_keys:
+            return
+        self._step_keys.add(identity)
+        title = str(node.get("title") or "").strip()
+        entity_title = self._entity_title(step_type, entity_id)
+        if entity_title:
+            title = entity_title
+            self.search_chunks.add(normalize_text(entity_title))
+        self.progress_steps.append(
+            GuideStep(
+                id=raw_step_id or f"{self.guide_id}__summary_{step_type}_{entity_id if entity_id is not None else order}",
+                step_type=step_type,
+                order=safe_int(node.get("order"), order + 1) or order + 1,
+                title=title,
+                entity_id=entity_id,
+                optional=bool(node.get("optional", False)),
+            )
+        )
+
+    def _add_listed_quest(self, quest_id: int) -> None:
+        identity = ("quest", quest_id)
+        self.entity_keys.add(identity)
+        if identity in self._step_keys:
+            return
+        self._step_keys.add(identity)
+        quest = self.catalog.by_id.get(quest_id)
+        title = quest.name if quest is not None else f"Quête {quest_id}"
+        self.search_chunks.add(normalize_text(title))
+        self.progress_steps.append(
+            GuideStep(
+                id=f"{self.guide_id}__summary_quest_{quest_id}",
+                step_type="quest",
+                order=len(self.progress_steps) + 1,
+                title=title,
+                entity_id=quest_id,
+            )
+        )
+
+
+def _int_list(value: Any) -> list[int]:
+    if not isinstance(value, list):
+        return []
+    return [number for number in map(safe_int, value) if number is not None]
 
 
 class GuideSummaryProvider(IndexedGuideProvider):
@@ -168,97 +264,19 @@ class GuideSummaryProvider(IndexedGuideProvider):
         if not image_path and DOFUS_UNKNOWN_ICON.exists():
             image_path = str(DOFUS_UNKNOWN_ICON)
 
-        entity_keys: set[tuple[str, int]] = set()
-        achievement_ids: set[int] = set()
-        progress_steps: list[GuideStep] = []
-        progress_step_keys: set[tuple[str, object]] = set()
-        search_chunks: set[str] = {
+        scan = _SummaryScan(guide_id, self.quest_provider.get_catalog(), self._achievement_name)
+        scan.search_chunks.update((
             normalize_text(str(payload.get("title") or guide_id)),
             normalize_text(str(payload.get("description") or "")),
             normalize_text(category),
             normalize_text(category_label),
-        }
-        catalog = self.quest_provider.get_catalog()
-
+        ))
         for node in _walk_dicts(payload):
-            for key in _SEARCH_KEYS:
-                value = node.get(key)
-                if isinstance(value, str) and value.strip():
-                    normalized = normalize_text(value)
-                    if normalized:
-                        search_chunks.add(normalized)
-
-            linked = node.get("linked_achievement_ids")
-            if isinstance(linked, list):
-                for raw_id in linked:
-                    achievement_id = safe_int(raw_id)
-                    if achievement_id is not None:
-                        achievement_ids.add(achievement_id)
-                        entity_keys.add(("achievement", achievement_id))
-
-            step_type = str(node.get("type") or node.get("step_type") or "").strip()
-            entity_id = safe_int(node.get("entity_id"))
-            if step_type in _INDEXED_ENTITY_TYPES and entity_id is not None:
-                entity_keys.add((step_type, entity_id))
-                if step_type == "achievement":
-                    achievement_ids.add(entity_id)
-
-            if step_type in _PROGRESS_STEP_TYPES:
-                raw_step_id = str(node.get("id") or "").strip()
-                identity: tuple[str, object]
-                if raw_step_id:
-                    identity = (step_type, raw_step_id)
-                elif entity_id is not None:
-                    identity = (step_type, entity_id)
-                else:
-                    identity = (step_type, len(progress_steps))
-                if identity not in progress_step_keys:
-                    progress_step_keys.add(identity)
-                    title = str(node.get("title") or "").strip()
-                    if step_type == "quest" and entity_id is not None:
-                        quest = catalog.by_id.get(entity_id)
-                        if quest is not None:
-                            title = quest.name
-                            search_chunks.add(normalize_text(quest.name))
-                    elif step_type == "achievement" and entity_id is not None:
-                        name = self._achievement_name(entity_id)
-                        if name:
-                            title = name
-                            search_chunks.add(normalize_text(name))
-                    progress_steps.append(
-                        GuideStep(
-                            id=raw_step_id or f"{guide_id}__summary_{step_type}_{entity_id if entity_id is not None else len(progress_steps)}",
-                            step_type=step_type,
-                            order=safe_int(node.get("order"), len(progress_steps) + 1) or len(progress_steps) + 1,
-                            title=title,
-                            entity_id=entity_id,
-                            optional=bool(node.get("optional", False)),
-                        )
-                    )
-
-            raw_ids = node.get("quest_ids")
-            if isinstance(raw_ids, list):
-                for raw_id in raw_ids:
-                    quest_id = safe_int(raw_id)
-                    if quest_id is None:
-                        continue
-                    entity_keys.add(("quest", quest_id))
-                    identity = ("quest", quest_id)
-                    if identity in progress_step_keys:
-                        continue
-                    progress_step_keys.add(identity)
-                    quest = catalog.by_id.get(quest_id)
-                    title = quest.name if quest is not None else f"Quête {quest_id}"
-                    search_chunks.add(normalize_text(title))
-                    progress_steps.append(
-                        GuideStep(
-                            id=f"{guide_id}__summary_quest_{quest_id}",
-                            step_type="quest",
-                            order=len(progress_steps) + 1,
-                            title=title,
-                            entity_id=quest_id,
-                        )
-                    )
+            scan.add(node)
+        entity_keys = scan.entity_keys
+        achievement_ids = scan.achievement_ids
+        progress_steps = scan.progress_steps
+        search_chunks = scan.search_chunks
 
         context_entities: list[EntityRef] = []
         for achievement_id in sorted(achievement_ids):
@@ -307,15 +325,3 @@ class GuideSummaryProvider(IndexedGuideProvider):
             raw={"source_file": source_file},
         )
         return summary, entity_keys
-
-    @staticmethod
-    def _compact_detail_raw(guide: Guide) -> None:
-        object.__setattr__(guide, "raw", _drop_nested_raw(guide.raw, "sections", "parts"))
-        for section in guide.sections:
-            object.__setattr__(section, "raw", _drop_nested_raw(section.raw, "steps"))
-        for part in guide.parts:
-            object.__setattr__(part, "raw", _drop_nested_raw(part.raw, "chapters"))
-            for chapter in part.chapters:
-                object.__setattr__(chapter, "raw", _drop_nested_raw(chapter.raw, "series"))
-                for series in chapter.series:
-                    object.__setattr__(series, "raw", _drop_nested_raw(series.raw, "steps"))

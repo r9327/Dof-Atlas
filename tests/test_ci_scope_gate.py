@@ -75,7 +75,7 @@ class ScopeGateTests(unittest.TestCase):
                 self.assertFalse(report["certified"])
 
     def test_guide_builder_is_not_covered_by_only_resolver_unit_tests(self):
-        path = "app/modules/encyclopedia/services/guide_catalog_builder.py"
+        path = "tools/guide_catalog/guide_catalog_builder.py"
         report = self.classify([path])
         self.assertEqual(report["status"], "FULL_REQUIRED")
         self.assertIn(path, report["full_only_paths"])
@@ -101,7 +101,7 @@ class ScopeGateTests(unittest.TestCase):
 
     def test_guide_change_includes_coupled_regression_without_full(self):
         result = self.classify([
-            "app/modules/encyclopedia/services/guide_path_profiles.py"
+            "tools/guide_catalog/guide_path_profiles.py"
         ])
         self.assertEqual(result["status"], "TARGETED")
         self.assertIn("tests.test_guide_prerequisite_lookup", result["modules"])
@@ -155,7 +155,7 @@ class ScopeGateTests(unittest.TestCase):
 
     def test_removed_or_renamed_file_escalates(self):
         result = self.classify(
-            ["app/modules/encyclopedia/services/guide_path_profiles.py"],
+            ["tools/guide_catalog/guide_path_profiles.py"],
             deletion_paths=["old_services.py"],
         )
         self.assertEqual(result["status"], "FULL_REQUIRED")

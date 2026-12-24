@@ -14,7 +14,6 @@ from typing import Any
 from app.modules.encyclopedia.providers.quest_provider import QuestProvider
 from app.modules.encyclopedia.services.guide_ultime_manual_route import load_manual_chapter
 from app.modules.encyclopedia.services.guide_ultime_manual_runtime_service import GuideUltimeManualRuntimeService
-from app.modules.encyclopedia.services.guide_ultime_temporal_registry import load_temporal_registry
 from app.quest_catalog import normalize_text
 
 
@@ -274,7 +273,7 @@ def _validate_temporal(
     if canonical.get("temporal_registry") != EXPECTED_TEMPORAL_FILE:
         _error(hard, "temporal_registry_manifest_stale", expected=EXPECTED_TEMPORAL_FILE, actual=canonical.get("temporal_registry"))
         return
-    payload = load_temporal_registry(BASE / EXPECTED_TEMPORAL_FILE)
+    payload = load_manual_chapter(BASE / EXPECTED_TEMPORAL_FILE)
     rows = [row for row in payload.get("entries", []) or [] if isinstance(row, dict)]
     entries = {str(row.get("id") or "").strip(): row for row in rows if str(row.get("id") or "").strip()}
     if len(entries) != len(rows):

@@ -88,7 +88,7 @@ class GuideFullSuiteFixtureBudgetTests(unittest.TestCase):
         self.assertEqual(_method_calls(method, "save_quest_progress"), 1)
         self.assertEqual(_method_calls(method, "set_quest_done"), 0)
         self.assertEqual(_method_calls(method, "refresh_external_progress"), 1)
-        self.assertEqual(_method_calls(method, "guide_state"), 1)
+        self.assertEqual(_method_calls(method, "guide_progress_tuple"), 1)
 
     def test_batched_fixture_matches_repeated_public_setter(self):
         quest_ids = (1653, 1654, 1654, 1656, 1657)

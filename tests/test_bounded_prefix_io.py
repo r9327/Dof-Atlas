@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from local_dofus_data.utils import detect_encoding, load_json_safe
-from app.modules.encyclopedia.tools.audit_quests_guides import (
+from tools.guide_catalog.audit_quests_guides import (
     duplicate_files_by_hash, is_exploitable_image,
 )
 from tests.test_quests_guides_audit import _ci_image_source_is_valid
