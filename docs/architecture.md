@@ -39,7 +39,7 @@ Dans l'Encyclopédie : `models` → `providers` (lecture) → `services` (règle
 ## Démarrage
 
 `launch.py` → `main.py` → Accueil visible → préchargement contrôlé. L'Accueil n'attend
-jamais les modules lourds. Budgets : `PERFORMANCE_GUARDRAILS.md`.
+jamais les modules lourds. Budgets : `DEVELOPMENT_GUARDRAILS.md` § 17.
 
 ## Lancer un seul module
 
@@ -48,7 +48,7 @@ développement par module; pas de copie d'écran parallèle.
 
 ## Avant un déplacement ou une suppression
 
-Graphe du SHA exact et consommateurs confirmés (`GRAPHIFY.md`), y compris signaux Qt,
+Graphe du SHA exact et consommateurs confirmés (`AI_ENTRYPOINT.md` § Graphify), y compris signaux Qt,
 imports calculés, données, scripts et EXE. Sans preuve, on ne supprime pas.
 
 ## Suite

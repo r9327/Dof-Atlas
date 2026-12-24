@@ -81,10 +81,9 @@ SCOPE_DOMAINS: dict[str, frozenset[str]] = {
 # metadata. This ownership does NOT waive the independent root-of-trust/FULL
 # decision for PHASE_CERTIFICATION.md or any executable policy change.
 REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
-    "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
+    "AGENTS.md", "AI_ENTRYPOINT.md", "CLAUDE.md",
     "docs/AI_AGENT_RULES.md",
     "DEVELOPMENT_GUARDRAILS.md",  # Reviewed canonical development instructions, not runtime.
-    "GRAPHIFY.md",  # Canonical architecture/agent instruction (not runtime)
     ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
     "app/AGENTS.md", "data/AGENTS.md", "tests/AGENTS.md", "tools/AGENTS.md",
     "tools/skills/dofus-atlas-tools/SKILL.md",

@@ -108,7 +108,7 @@ install, import, execute, license, or qualify the detected candidates.
 ## Routing rules
 
 - Broad repository health or post-change verification: select the current Doctor contract through `tools.tool_catalog` and follow its declared modes/costs.
-- Structural refactor, deletion, dependency/cycle work or blast-radius analysis: Graphify is mandatory under the root contract. Read `GRAPHIFY.md`, use an exact-candidate-SHA graph when available, and confirm important consumers against source/tests before changing code.
+- Structural refactor, deletion, dependency/cycle work or blast-radius analysis: Graphify is mandatory under the root contract. Read `AI_ENTRYPOINT.md` § Graphify, use an exact-candidate-SHA graph when available, and confirm important consumers against source/tests before changing code.
 - Tool inventory, consolidation or readiness analysis: use `py -3.13 -m tools.tool_audit --json` together with `tools.tool_catalog`; neither is sole proof that an apparently unused file is dead.
 - AI context/navigation: use `tools.ai_context` and the scope manifests under `.ai/scopes/` rather than inventing a parallel context index.
 - Integrity, Guide, agent/planner or other specialist work: query the catalog for the capability first, then use the selected canonical entry point and its `TOOL_SPEC`.

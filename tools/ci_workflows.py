@@ -1,7 +1,7 @@
 """Static check: no workflow names a file, module or test that does not exist.
 
 Reads tracked files only and executes nothing. Names built at run time and data
-files produced by a job are out of reach. docs/performance/ci-workflows.md must
+files produced by a job are out of reach. docs/outils.md must
 list every workflow, so the map cannot go stale silently.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ".github/workflows"
-MAP = "docs/performance/ci-workflows.md"
+MAP = "docs/outils.md"
 
 _CODE_PATH = re.compile(
     r"(?<![\w./*$}-])(?:\./)?((?:app|scripts|tests|tools|\.github)/[\w./-]+\.(?:py|ps1|sh|bat|ya?ml))(?![\w*])"

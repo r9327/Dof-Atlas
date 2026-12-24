@@ -23,32 +23,43 @@ from tools.atlas_doctor_lib.oss_intelligence import intelligent_plan
 MAX_FILES = 16
 MAX_TIMEOUT = 60
 _ALLOWED = re.compile(r"^[A-Za-z0-9_./-]{1,240}$")
+_CANDIDATE = re.compile(r"(?:ATOSS|AT-SUP)-[0-9]{2}")
 _CODE_ROOTS = frozenset({"app", "tools", "tests", "scripts"})
 
 
+def _study_fields(item: Any, *keys: str) -> list[str]:
+    """Return the non-empty text fields of a study row; an empty list if malformed."""
+    values = [str(item[key]) for key in keys
+              if isinstance(item, dict) and isinstance(item.get(key), str) and item[key]]
+    return values if len(values) == len(keys) and _CANDIDATE.fullmatch(values[0]) else []
+
+
 def _open_source_inventory(root: Path) -> dict[str, Any]:
-    """Reflect the 29 candidates from the existing study, not a second registry."""
-    study = root / "docs" / "roadmap" / "GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md"
+    """Reflect the recorded open source study; never an installation witness."""
+    study = root / "tools" / "atlas_doctor_lib" / "oss_candidates.json"
     if not study.is_file():
         return {"status": "NOT_AVAILABLE", "candidates": [], "count": 0}
+    try:
+        payload = json.loads(study.read_text(encoding="utf-8"))
+        declared, final = payload["candidates"], payload.get("decisions")
+        if not isinstance(declared, list) or not isinstance(final, (list, type(None))):
+            raise ValueError("expected lists")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {"status": "REVIEW", "reason": "Unreadable open source study",
+                "candidates": [], "count": 0}
     candidates: list[dict[str, str]] = []
     supplements: list[dict[str, str]] = []
     seen: set[str] = set()
-    lines = study.read_text(encoding="utf-8").splitlines()
-    for line in lines:
-        if not line.startswith(("| ATOSS-", "| AT-SUP-")):
+    for item in declared:
+        values = _study_fields(item, "id", "name", "url", "opinion")
+        if not values:
             continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) < 4 or not re.fullmatch(r"(ATOSS-[0-9]{2}|AT-SUP-[0-9]{2})", cells[0]):
-            continue
-        candidate_id, source, decision = cells[:3]
+        candidate_id, name, _url, decision = values
         if candidate_id in seen:
             return {"status": "REVIEW", "reason": "Duplicate source candidate",
                     "count": len(candidates), "candidates": candidates,
                     "supplemental": supplements}
         seen.add(candidate_id)
-        match = re.search(r"\[([^\]]+)\]\(https://github.com/[^)]+\)", source)
-        name = match.group(1) if match else source[:64]
         integration = "NOT_VERIFIED"
         if "REJECT" in decision:
             integration = "REJECTED"
@@ -68,35 +79,21 @@ def _open_source_inventory(root: Path) -> dict[str, Any]:
     expected.update(f"AT-SUP-{number:02d}" for number in range(1, 6))
     missing = sorted(expected - seen)
     unexpected = sorted(seen - expected)
-    # The same canonical Markdown study includes an optional final-decision
-    # table. Never maintain a second Python registry or treat decisions as
-    # installation/execution witnesses. Missing/inconsistent decisions fail
-    # closed only when the final table has actually been declared.
-    final_declared = False
+    # Final decisions are optional and never installation/execution witnesses.
+    # Missing or inconsistent ones fail closed once the list is declared.
+    final_declared = final is not None
     final_rows: dict[str, str] = {}
     decision_errors = []
     allowed = {"ADOPTED", "KEEP_EXISTING", "REJECTED",
                "HOLDING_ONLY", "DEFERRED_WITH_REASON"}
-    for line in lines:
-        if line.startswith("### Décision de maintenance pour chacun des 34 candidats"):
-            if final_declared:
-                decision_errors.append("duplicate decision section")
-            final_declared = True
-            continue
-        if final_declared and line.startswith("### "):
-            break
-        if not final_declared or not line.startswith("| **"):
-            continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        match = re.fullmatch(r"\*\*(ATOSS-[0-9]{2}|AT-SUP-[0-9]{2})\*\*",
-                             cells[0] if cells else "")
-        if not match or len(cells) < 4 or cells[1] not in allowed:
+    for item in final or []:
+        values = _study_fields(item, "id", "decision", "reason")
+        if not values or values[1] not in allowed:
             decision_errors.append("malformed final decision row")
             continue
-        cid = match.group(1)
-        if cid in final_rows:
+        if values[0] in final_rows:
             decision_errors.append("duplicate final decision")
-        final_rows[cid] = cells[1]
+        final_rows[values[0]] = values[1]
     decision_missing = sorted(expected - set(final_rows)) if final_declared else []
     decision_unexpected = sorted(set(final_rows) - expected)
     decision_ok = (not decision_errors and not decision_missing

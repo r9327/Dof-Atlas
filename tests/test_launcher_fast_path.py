@@ -52,9 +52,9 @@ class LauncherFastPathTests(unittest.TestCase):
         )
         for entry in (
             "AGENTS.md",
-            "AI_CONTEXT.md",
+            "AI_ENTRYPOINT.md",
+            "CLAUDE.md",
             "DEVELOPMENT_GUARDRAILS.md",
-            "GRAPHIFY.md",
             "PHASE_CERTIFICATION.md",
             "launch.py",
             "main.py",

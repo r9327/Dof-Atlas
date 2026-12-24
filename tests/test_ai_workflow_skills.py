@@ -99,7 +99,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         """A provider must request the actual tool workflow, not merely name Doctor."""
         providers = [
             "CLAUDE.md", ".github/copilot-instructions.md",
-            ".cursor/rules/atlas-doctor.mdc", "AI_CONTEXT.md",
+            ".cursor/rules/atlas-doctor.mdc", "AGENTS.md",
         ]
         for name in providers:
             with self.subTest(name=name):
@@ -115,7 +115,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("native_routes_executed_by_selection=false", canonical)
 
     def test_startup_guides_do_not_require_duplicate_preflight(self) -> None:
-        for path in ("AI_CONTEXT.md",
+        for path in ("AI_ENTRYPOINT.md",
                      "tools/skills/dofus-atlas-tools/SKILL.md",
                      ".agents/skills/codebase-navigation/SKILL.md",
                      ".agents/skills/evidence-driven-validation/SKILL.md"):

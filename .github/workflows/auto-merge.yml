@@ -2,7 +2,7 @@ name: Atlas Auto Merge
 
 # One PR at a time, delivered switched off (#661). Switch: the repository variable
 # ATLAS_AUTO_MERGE. Any value other than "on", or no variable, stops everything.
-# Rules and settings: docs/delivery/AUTO_MERGE.md. A manual run only simulates.
+# Rules and settings: docs/outils.md. A manual run only simulates.
 on:
   workflow_run:
     # What can make a PR ready or main green; a test keeps this list complete.

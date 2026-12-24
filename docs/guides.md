@@ -1,8 +1,7 @@
 # Guides
 
 Un seul lecteur pour tous les guides, des faits vérifiés, la progression par
-personnage. Vision produit et maquettes : `docs/plans/guides-2026-10-24/`. Ordre des
-travaux : issue #671.
+personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## État
 
@@ -108,6 +107,22 @@ py -3.13 -m tools.guide_routes regressions --inputs <sources>
 Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460. Premiers cas à
 vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523, 1524,
 1526).
+
+## Contrôler les guides
+
+```powershell
+py -3.13 -m tools.guide_tools_cli doctor
+```
+
+Entrées officielles, sans numéro de version : `tools.guide_gps` (GPS du joueur),
+`tools.guide_forensic`, `tools.validate_guide_ultime_manual_transversals` et
+`tools.guide_tools` (Guide Integrity). Les anciennes versions restent dans l'historique Git.
+
+`tools.guide_integrity_contracts` fixe la frontière : chaque action devient une `GuideAction`,
+et on contrôle ces données, pas le texte affiché. Text heuristics stay compatibility
+diagnostics and must not be promoted blindly from REVIEW to HARD.
+
+Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
 
 ## Où c'est dans le code
 

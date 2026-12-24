@@ -54,6 +54,40 @@ Benchmarks sur une PR seulement si elle touche packaging, démarrage, dépendanc
 données livrées (`HEAVY_CI_TRIGGERS`). Un JSON de `data/` seul ne les lance pas : son
 effet sur la RAM est `NOT_RUN`.
 
+## Livrer une PR
+
+Branche depuis `main` à jour, une seule session par branche, PR en **Draft**, issue de
+contrat distincte. Travail relu : rapport au SHA final, puis **Ready**. Joindre une
+capture si l'affichage change, la preuve Graphify et les consommateurs pour une suppression.
+Jamais de jeton, capture réseau, chemin personnel ni progression dans Git.
+
+```text
+<!-- ATLAS_DELIVERY_CONTRACT_START -->
+{"schema_version": 1, "requirements": [
+  {"id": "REQ-001", "kind": "code", "description": "Résultat mesurable"},
+  {"id": "REQ-002", "kind": "manual", "description": "Essai sous Windows / DOFUS"}
+]}
+<!-- ATLAS_DELIVERY_CONTRACT_END -->
+```
+
+ID stable : 2 à 12 majuscules, 1 à 3 chiffres possibles, un tiret, 3 à 6 chiffres. Types :
+`code`, `docs`, `manual`. Une PR ne réduit jamais le contrat; le rapport du modèle de PR
+reprend chaque ID.
+
+- `DONE` : `evidence_files` présents, dont un modifié par la PR, et `test_files` pour du
+  code. Veut dire « compté », pas « testé ». Jamais pour `manual` par un agent.
+- `DEFERRED` : `followup_issue` ouverte qui cite l'ID, et `safety_evidence`. Pour du code
+  ou des docs, le contrat doit porter `"allow_deferral": true`.
+
+ID oublié, SHA périmé, fichier absent ou suivi fermé : contrôle rouge.
+
+## Protection de `main`
+
+PR à jour, contrôles verts, discussions résolues; ni suppression ni push forcé. Modèles dans
+`.github/rulesets/`. Seul le propriétaire change les réglages. « Allow auto-merge » reste
+éteint : il compte un contrôle sauté comme vert. Actions épinglées par SHA, runners GitHub
+seulement, dépendances Python avec empreintes.
+
 ## Contrôles exigés pour fusionner
 
 - `Public PR / Safe Validation` : verdict de la PR. Exige Doctor FAST, la dette
@@ -61,7 +95,7 @@ effet sur la RAM est `NOT_RUN`.
 - `Certification Policy / Merge Gate` : ciblé pour un risque faible ou moyen, vraie
   FULL du même SHA sinon.
 - `Doctor / CI Verdict` : refuse un contrôle choisi mais sauté, annulé ou rouge.
-- `Atlas Delivery Guard / Delivery Contract` : voir `docs/delivery/DELIVERY_GUARD.md`.
+- `Atlas Delivery Guard / Delivery Contract` : voir « Livrer une PR ».
 
 **Un contrôle sauté n'est pas vert**, même si GitHub le compte ainsi. Sur un
 brouillon, ces quatre noms sont absents exprès (#629).

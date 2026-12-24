@@ -7,7 +7,7 @@ description: Develop and verify Windows PySide6 and QtWebEngine interfaces with 
 
 Use for views, widgets, web content, navigation, resize or UI regressions.
 
-1. Read `AI_ENTRYPOINT.md`, `DEVELOPMENT_GUARDRAILS.md`, `PERFORMANCE_GUARDRAILS.md` and `app/AGENTS.md`.
+1. Read `AI_ENTRYPOINT.md`, `DEVELOPMENT_GUARDRAILS.md` (§ 17 included) and `app/AGENTS.md`.
 2. Inspect existing screens, theme, components, navigation and service ownership before changing UI.
 3. Check Qt thread affinity, signals, object lifetimes, loading, QWebEngine shutdown and heavy work on the UI thread.
 4. Preserve visual consistency and test affected flows, clipping, scrolling, navigation and resizing on Windows when available.

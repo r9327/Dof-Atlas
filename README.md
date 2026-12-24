@@ -63,14 +63,16 @@ Règles essentielles :
 - protéger les données utilisateur, notamment `data/local/zaaps.json` ;
 - distinguer `PASS`, `REVIEW`, panne d’environnement et certification finale.
 
-Consultez le [guide de livraison](docs/delivery/DELIVERY_GUARD.md) avant d’ouvrir une PR.
+Consultez [« Livrer une PR »](PHASE_CERTIFICATION.md#livrer-une-pr) avant d’ouvrir une PR.
 
 ## Documentation
 
 Une doc courte par sujet, tenue à jour avec le code : [architecture](docs/architecture.md),
 [interface](docs/ui.md), [guides](docs/guides.md), [Organizer](docs/organizer.md),
 [données](docs/donnees.md), [tests et CI](PHASE_CERTIFICATION.md),
-[outils](docs/outils.md), [distribution](docs/distribution.md).
+[outils](docs/outils.md), [distribution](docs/distribution.md),
+[vitesse et mémoire](DEVELOPMENT_GUARDRAILS.md#17-performance). Corrigez la doc du sujet dans
+la même PR, sans en ajouter une. Feuille de route : issue #671.
 
 `tools/install_rtk.ps1` est un réglage Codex manuel et facultatif : ni l'app, ni Doctor, ni
 la CI n'en ont besoin.

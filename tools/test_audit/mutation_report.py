@@ -1,4 +1,4 @@
-"""Figures of the mutation campaign (#589, step 2) and its Markdown tables."""
+"""Figures of the mutation campaign (#589, step 2); prints its Markdown tables for the audit issue (#688)."""
 from __future__ import annotations
 
 import argparse
@@ -10,9 +10,7 @@ from typing import Any
 from tools.test_audit.confirm import ENOUGH, results
 from tools.test_audit.mutation import CRITICAL, domain_of
 from tools.test_audit.report import FACTS
-from tools.test_audit.runner import RAW, ROOT
-
-START, END = "<!-- TEST_MUTATION_TABLES_START -->", "<!-- TEST_MUTATION_TABLES_END -->"
+from tools.test_audit.runner import RAW
 
 
 def _optional(path: Path) -> dict[str, Any]:
@@ -103,15 +101,12 @@ def _row(name: str, count: Counter[str]) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=RAW / "mutation")
-    parser.add_argument("--document", type=Path, default=ROOT / "docs/audits/tests/mutation.md")
     parser.add_argument("--facts", type=Path, default=FACTS, help="written by tools.test_audit.report")
     args = parser.parse_args(argv)
     facts = json.loads(args.facts.read_text(encoding="utf-8"))["tests"]
     summary = summarize(args.output, {test: row["targets"] for test, row in facts.items()})
     (args.output / "summary.json").write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
-    before, rest = args.document.read_text(encoding="utf-8").split(START, 1)
-    args.document.write_text(before + START + "\n" + markdown(summary) + "\n" + END + rest.split(END, 1)[1],
-                             encoding="utf-8")
+    print(markdown(summary))
     return 0
 
 

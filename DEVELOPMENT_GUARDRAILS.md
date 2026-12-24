@@ -1,8 +1,5 @@
 # Dofus Atlas — Development Guardrails
 
-Contrat anti-régression, pour humains et IA : ne jamais casser données
-utilisateur, UI, Guide Ultime, runtime Windows ou règle globale.
-
 ## 1. Workflow permanent par micro-lot
 
 ### Avant de coder
@@ -18,14 +15,13 @@ modifié = migration ou compatibilité explicite.
 
 ### Après le lot
 
-Tests ciblés, diff relu, hors-scope retiré, preuve de compatibilité si données
-touchées, dette notée, commit dédié AVANT le lot suivant.
+Tests ciblés, diff relu, `git diff --check`, hors-scope retiré, preuve de
+compatibilité si données touchées, dette notée, commit dédié AVANT le lot suivant.
 
 ### Interdit
 
-Repartir de zéro si le système fonctionne, réintroduire du legacy, dupliquer
-source ou logique, déclarer validé sur JSON chargé ou test superficiel, mêler
-feature et grand nettoyage non demandé.
+Repartir de zéro si le système fonctionne, réintroduire du legacy, dupliquer source ou
+logique, mêler feature et grand nettoyage non demandé.
 
 ## 2. Source de vérité du Guide Ultime
 
@@ -54,22 +50,17 @@ destinations vérifiées. Le texte UI n'est qu'un rendu de ces données.
 
 Ne jamais inventer. Parcours de quête : Dofus Pour Les Noobs en priorité. IDs et
 données structurées : données locales / QuestProvider. Confirmation : Ankama.
-
-### Coordonnées GPS
-
 Une coordonnée historique n'est pas vraie par existence : vérifier sa
 provenance avant de l'introduire, la corriger ou la propager.
 
 ## 4. Progression utilisateur et persistence partagée
 
-Quêtes, Succès, Guides et mutations partagées = données utilisateur critiques.
-
 ### Contrat de mutation
 
 `lock -> reload current -> mutate -> atomic write -> publish/invalidate -> unlock`
 
-Publier l'état ou invalider les caches avant qu'un consommateur continue sur une
-ancienne génération. Un ancien snapshot n'écrase jamais un état plus récent.
+Publier ou invalider avant qu'un consommateur continue sur une ancienne génération. Un
+ancien snapshot n'écrase jamais un état plus récent.
 
 ### Obligatoire
 
@@ -83,72 +74,63 @@ Réécrire un ancien `self.progress` ou un fichier entier sans relecture
 coordonnée, écrire du métier depuis l'UI quand un service existe. Exception
 rare, documentée et testée.
 
-## 5. UI globale — règles obligatoires
+## 5. UI globale
 
-Une seule application visuelle : `app/ui/theme.py`, `app/ui/components.py`.
-
-### Avant de créer un style local
-
-Chercher token `PALETTE` / `THEME_TOKENS`, `objectName` global, composant ou
-variante existante.
+Une seule application visuelle : `app/ui/theme.py`, `app/ui/components.py`. Avant un
+style local, chercher token, `objectName` global, composant ou variante.
 
 ### Interdit par défaut
 
 Palette parallèle, hex dupliqué, gros `setStyleSheet()` local, composant
-réimplémenté pour deux propriétés, dimension fixe masquant un layout. Exception
-seulement pour un besoin spécifique non réutilisable, avec tokens globaux.
+réimplémenté pour deux propriétés, dimension fixe masquant un layout. Exception :
+besoin spécifique non réutilisable, avec tokens globaux.
 
 ### Layout
 
-Layouts Qt et `QSizePolicy`, tailles raisonnables testées, aucun clipping,
-overlap ou scroll horizontal involontaire. Scroller le contenu, pas la page.
+Layouts Qt et `QSizePolicy`, tailles testées, ni clipping, ni overlap, ni scroll
+horizontal involontaire. Scroller le contenu, pas la page.
 
 ## 6. Architecture — sources de vérité et dépendances
 
-`core métier pur -> services -> UI`, simple, sans abstraction sans consommateur.
+`core métier pur -> services -> UI`. Architecture figée : ni patch runtime, ni
+couche de version, service locator, framework DI/plugin/interne, vérité
+parallèle, abstraction sans consommateur ou dossier sans responsabilité.
 
-### Identité personnage — règle absolue
+### Identité personnage
 
-Clé métier `character:<id>`, jamais ordre, slot Organizer, PID, pseudo ou index.
-`CharacterOrderService` ne porte que l'ordre d'affichage. Réordonner ne déplace
-aucune donnée entre personnages.
+Toute écriture : `character:<id_dofus>`. Slot, ordre Organizer, PID, pseudo ou
+index : lecture d'anciennes données seulement. `CharacterOrderService` ne porte
+que l'ordre d'affichage. Réordonner ne déplace aucune donnée entre personnages.
 
 ### Sources de vérité métier
 
-Chaque donnée importante a un propriétaire identifiable. L'UI consomme les
-services, ne recalcule pas leur logique et ne tient pas de vérité concurrente.
-Vérifier l'existant avant tout nouveau service.
+Un propriétaire identifiable par donnée. L'UI consomme les services, sans recalculer
+leur logique ni tenir une vérité concurrente.
 
 ### Direction des dépendances
 
-Core sans Qt sauf raison technique documentée. UI, Windows et persistence aux
-frontières. Pas de dépendance UI pour lire un réglage ou un JSON.
+Core sans Qt sauf raison documentée. UI, Windows et persistence aux frontières. Pas de
+dépendance UI pour lire un réglage ou un JSON.
 
-### Pour tout nouveau code
+### Nouveau code
 
 Imports explicites; ni `import *`, ni hack `sys.path`, ni effet de bord
 Windows/Qt à l'import. Extraire un service seulement pour une logique partagée.
+Règle obsolète : la corriger dans le même changement que le code.
 
 ### Legacy
 
-Un nom legacy n'autorise pas la suppression. Migrer vers le contrat canonique,
-tester, puis supprimer sur preuve de **zéro consommateur réel** (imports,
-appels, wiring runtime, tests/fixtures).
+Migrer vers le contrat canonique, tester, puis supprimer sur preuve de **zéro
+consommateur réel** (imports, appels, wiring runtime, tests/fixtures).
 
 ### Monkey-patches
 
-Interdits par défaut. Exception : raison, tests, propriétaire et condition de
-retrait documentés.
+Interdits, sauf raison, tests, propriétaire et condition de retrait documentés.
 
 ## 7. Runtime Windows / hooks / macros
 
-### Cycle de vie obligatoire
-
 Boucle Win32 : garder l'ID du thread natif, envoyer `WM_QUIT`, unhooker, join,
 interdire `start()` si l'ancien thread vit. Tester `start -> stop -> start`.
-
-### Runtime
-
 Un warning facultatif ne met pas tout en erreur; état affiché = état réel;
 aucun callback silencieux; erreur macro lisible dans les logs.
 
@@ -161,63 +143,36 @@ partagé par lancement, arrêté avec l'app, aucun orphelin.
 
 ## 8. Threads et préchargement
 
-### Obligatoire
-
 Tout worker atteint un état terminal : résultat ou erreur transmis au
 consommateur, `finally` si besoin, aucune attente infinie, erreur loggée. Travail
 lourd hors du thread UI Qt.
 
 ## 9. JSON / cache / SQLite
 
-### JSON
-
-Voir §4; schéma/version si le format évolue.
-
-### Cache
-
-Reconstructible, sans `pickle` chargé automatiquement.
-
-### SQLite
-
-`foreign_keys = ON` si approprié, WAL si accès multiples, `busy_timeout`,
-transactions cohérentes, migration avant schéma.
-
-### Backup SQLite
-
-`sqlite3.Connection.backup()` ou checkpoint sûr, jamais `copy2()` d'une DB WAL
-active.
+JSON : voir §4; schéma/version si le format évolue. Cache reconstructible, sans
+`pickle` chargé automatiquement. SQLite : `foreign_keys = ON` si approprié, WAL si
+accès multiples, `busy_timeout`, transactions cohérentes, migration avant schéma.
+Backup : `sqlite3.Connection.backup()` ou checkpoint sûr, jamais `copy2()` d'une DB
+WAL active.
 
 ## 10. Launcher / installation
 
-Lancement reproductible, offline autant que possible, dépendances critiques
-pinées.
-
-### Interdit
-
-`pip install` ou mise à jour de pip au lancement; exécuter un installateur
-téléchargé sans vérifier son intégrité.
-
-### Séparation attendue
-
-Le launcher vérifie et lance; le bootstrap installe ou répare si nécessaire.
+Reproductible, offline autant que possible, dépendances critiques pinées. Interdit :
+`pip install` ou mise à jour de pip au lancement; installateur téléchargé exécuté sans
+contrôle d'intégrité. Le launcher vérifie et lance; le bootstrap installe ou répare.
 
 ## 11. Git et fichiers générés
 
-Exclure logs, caches, `.pyc`, backups, temporaires et artifacts non canoniques.
-Comprendre une règle LFS avant de la changer. Pas de `git reset --hard` vers une
-autre ref ni de suppression massive sur branche partagée sans impact compris.
-
-### Nettoyage Git de fin de phase
-
-Après `Public PR / Safe Validation` et `Phase Certification / Full Validation`
-PASS sur le même SHA : supprimer seulement les branches prouvées redondantes,
-fusionnées ou remplacées. Garder tout travail unique ou douteux. Ni SHA certifié
-modifié, ni `push --force`, ni historique réécrit.
+Ne jamais commiter état utilisateur, logs, caches, `.pyc`, WAL/SHM, captures,
+dumps, profils, backups, temporaires ni artifacts non canoniques. Branche protégée :
+branche temporaire, PR, contrôles, fusion; jamais de push direct. Comprendre une
+règle LFS avant de la changer. Pas de `git reset --hard` vers une autre ref ni de
+suppression massive sur branche partagée sans impact compris.
 
 ## 12. Tests minimum par type de changement
 
-Tests ciblés pour tout comportement exécutable modifié. Docs seules : NOT RUN si
-rien de pertinent à exécuter.
+Classer le risque du diff : LOW, MEDIUM, HIGH ou CRITICAL. Tests ciblés pour tout
+comportement exécutable modifié. Docs seules : NOT RUN si rien à exécuter.
 
 ### Progression / persistence
 
@@ -245,81 +200,69 @@ Migration, transaction, intégrité, backup, concurrence/timeout si concernés.
 
 ## 13. Tests / CI — politique de statut
 
-Tests ciblés en micro-lot; FULL quand l'infrastructure le permet. Ne pas réduire
-une couverture CI sans mesurer la perte, ni toucher la CI parce qu'un runner est
-indisponible. La CI Guide ne suffit pas pour persistence/runtime/launcher/DB/core.
+Integrity Gate selon le risque : `FAST`, `CRITICAL`, `FULL`; `DEEP` périodique ou
+manuel. Ne jamais affaiblir garde-fou, audit, découverte, baseline, contrôle exigé
+ou budget, ni ajouter skip/xfail ou avaler un échec, pour obtenir du vert. Ne pas
+réduire une couverture CI sans mesurer la perte, ni toucher la CI parce qu'un runner
+est indisponible. La CI Guide ne suffit pas pour persistence/runtime/launcher/DB/core.
 
-### Statuts à employer
+PASS : exécuté, réussi. FAIL : exécuté, échoué. NOT RUN : non exécuté. BLOCKED :
+contrainte d'environnement identifiée.
 
-- PASS : exécuté, réussi. FAIL : exécuté, échoué.
-- NOT RUN : non exécuté. BLOCKED : contrainte d'environnement identifiée.
+Un rouge préexistant, nommé comme dette, ne bloque pas si les tests ciblés passent sans
+régression nouvelle.
 
-Un rouge préexistant ne bloque pas si les tests ciblés passent, qu'aucune
-régression nouvelle n'existe et qu'il est nommé comme dette ancienne.
+## 14. Definition of Done
 
-## 14. FEATURE CHECK — checklist réutilisable
+Comportement livré, §1 à §13 respectés, preuves à l'appui, aucune régression liée non
+traitée. Compiler, charger un JSON, afficher une route ou un test isolé ne suffit pas.
 
-Avant commit :
-- [ ] HEAD, consommateurs et vérité canonique vérifiés; service réutilisé.
-- [ ] Identité personnage stable; aucun write métier UI ni monkey-patch injustifié.
-- [ ] Formats compatibles ou migrés, preuve à l'appui.
-- [ ] Tests ciblés exécutés, sinon NOT RUN / BLOCKED explicite.
-- [ ] Diff relu, rien de temporaire ni de parasite; commit dédié, dette notée.
+## 15. Ordre de priorité
 
-## 15. Ordre de priorité quand plusieurs problèmes existent
+Perte/corruption utilisateur, vérité incohérente, runtime/thread/hook,
+migration/persistence, DB/cache/launcher, tests/CI, architecture, UI, cosmétique. Pas de
+refonte visuelle tant qu'un danger de progression est ouvert.
 
-Perte/corruption utilisateur > vérité incohérente > runtime/thread/hook >
-migration/persistence > DB/cache/launcher > tests/CI > architecture > UI >
-cosmétique. Pas de refonte visuelle tant qu'un danger de progression est ouvert.
+## 16. Dette connue
 
-## 16. Definition of Done commune
+Pas de correction opportuniste hors lot. Zone touchée : comparer à la référence. Un
+ancien rouge (dont `GUIDE_PREREQUISITE_DATA` et `GUIDE_FINAL_COVERAGE`) n'est un FAIL
+qu'après nouvelle exécution sur le HEAD exact; un ancien PASS ne se reporte pas non plus.
 
-Comportement livré, checklist §14 remplie, aucune régression liée non traitée.
-Compiler, charger un JSON, afficher une route ou un test isolé ne suffit pas.
+## 17. Performance
 
-## 17. Fichiers à lire en priorité selon la zone
+### Quêtes
 
-Ouvrir seulement la zone modifiée.
-
-### Guide Ultime
-
-`data/routes/guide_ultime_manual/manifest_v1.json`,
-`app/modules/encyclopedia/services/guide_ultime_manual_runtime_service.py`.
-
-### Progression
-
-`app/modules/encyclopedia/services/quest_progress_service.py`,
-`app/modules/encyclopedia/services/guide_progress_service.py`,
-`app/core/json_store.py`.
-
-### Personnages
-
-`app/services/character_order_service.py`.
-
-### UI
-
-`app/ui/theme.py`, `app/ui/components.py`, l'écran concerné.
-
-### Runtime
-
-`app/core/runtime_state.py`, `app/input/hotkeys.py`,
-`app/input/mouse_hooks.py`, `app/input/managed_hooks.py`.
-
-### Données locales
-
-`local_dofus_data/data_store.py`, `app/cartography/world_db.py`.
+Ouvrir Quêtes ne matérialise pas toutes les lignes : catégories et suites d'abord,
+quêtes d'une suite à l'expansion ou à la sélection, détail et images au besoin.
+L'historique de la dernière quête ne force pas le rendu d'une fiche. Recherche riche
+debouncée, document normalisé en cache. Pas de rendu HTML caché sans consommateur.
 
 ### Démarrage
 
-`DOFUS.bat`, `scripts/windows/bootstrap_dofus_atlas.ps1`.
+Fenêtre et accueil peints avant les travaux lourds non indispensables. Encyclopédie et
+Équipement : placeholders/factories jusqu'à leur ouverture. Précharger seulement pour
+un coût mesuré ou une interaction imminente.
 
-## 18. Dette connue — baseline mise en pause
+### QtWebEngine
 
-Pas de correction opportuniste hors lot. Zone touchée : tests ciblés et
-comparaison avec la référence. Un ancien rouge n'est un FAIL qu'après nouvelle
-exécution.
+Aucun import `PySide6.QtWebEngine*` au niveau module d'Équipement. Chromium est créé
+seulement quand la page devient visible, jamais au démarrage pour la préparer.
 
-## 19. Simplicité de l'architecture
+### Images
 
-Pas de framework interne, couche enterprise, dossier sans responsabilité ni
-boilerplate. Règle obsolète : la corriger dans le même changement que le code.
+Pas de décodage lourd évitable sur le thread UI. Caches de pixmaps, images et icônes
+bornés. Réutiliser loaders et caches existants.
+
+### Refresh UI
+
+Invalider et rafraîchir la quête et les surfaces dépendantes, pas l'écran ou le
+catalogue entier. Filtres continus sur gros catalogue debouncés.
+
+### Mesure
+
+Benchmark canonique : `app/modules/encyclopedia/tools/benchmark_guides_performance.py`.
+Garder premier affichage, démarrage stabilisé, ouverture de Quêtes, Guide et Succès,
+RAM à chaque étape, CPU au repos, réutilisation des caches. Baseline du même
+environnement, aucun seuil de temps absolu en CI. Déplacer un blocage ou gonfler la RAM
+n'est pas un gain.

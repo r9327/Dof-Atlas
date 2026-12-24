@@ -1,6 +1,6 @@
 # Dofus Atlas — démarrage IA
 
-Commencer ici. `AI_ENTRYPOINT.md` porte le protocole; `docs/AI_AGENT_RULES.md`, `ZERO_TRUST_RULES.md`, `DEVELOPMENT_GUARDRAILS.md` sont les autorités. `AI_CONTEXT.md` = navigation, pas lecture intégrale systématique.
+Commencer ici. `AI_ENTRYPOINT.md` porte le protocole; `docs/AI_AGENT_RULES.md`, `DEVELOPMENT_GUARDRAILS.md` sont les autorités. Doc par sujet : `README.md` § Documentation, pas de lecture intégrale systématique.
 
 Identifier lot, critères et chemins; vérifier HEAD/base/dérive/dépendances. Avant création PR ou changement de rang, lire les règles de numérotation/livraison. Une reprise ne transfère aucun PASS. Localement, travail non trivial :
 
@@ -12,7 +12,7 @@ py -3.13 -X utf8 -m tools.atlas_doctor agent plan <paths> --base-ref HEAD --json
 
 Lire status, contrat d'édition, règles, tests, `ai_tool_workflow` et oss_selection. SCOPED_EXACT : toutes plages BEFORE_EDIT et documents non partitionnés; différés AVANT leur action ou modification du comportement couvert. CI/choix des validations/certification modifiés : PHASE_CERTIFICATION.md intégral avant édition. Doute, version inconnue, contexte perdu ou extension : replan et repli complet pertinent. REVIEW/BLOCKED : résoudre avant mutation. Reçu/paquet ≠ autorisation ni preuve de lecture. Ne jamais tronquer de règle obligatoire.
 
-GitHub-only : `docs/outils.md` (dérive, /atlas doctor-plan SHA chemins, artefacts + freshness; /atlas doctor pour tests). Sans reçu exact, lire contrats applicables intégralement; source ≠ exécution. Structure/dépendances/suppression : Graphify exact-SHA et consommateurs selon `GRAPHIFY.md` avant édition; sans preuve, pas de refactor risqué.
+GitHub-only : `docs/outils.md` (dérive, /atlas doctor-plan SHA chemins, artefacts + freshness; /atlas doctor pour tests). Sans reçu exact, lire contrats applicables intégralement; source ≠ exécution. Structure/dépendances/suppression : Graphify exact-SHA et consommateurs selon `AI_ENTRYPOINT.md` § Graphify avant édition; sans preuve, pas de refactor risqué.
 
 Préserver données, identité character:<id>, vérité canonique, comportement, sécurité et permissions. Pas de doublon, régression masquée, faux PASS ni garde-fou affaibli. Diff limité, source/consommateurs/tests inspectés avant patch. Spécialistes : `tools.tool_catalog`, `tools/skills/dofus-atlas-tools/SKILL.md`, `.agents/skills/`, outils autorisés uniquement.
 

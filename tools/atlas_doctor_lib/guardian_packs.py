@@ -44,7 +44,12 @@ PACKS: tuple[dict[str, Any], ...] = (
     {
         "id": "performance",
         "scopes": ("startup_lifecycle", "shared_ui", "encyclopedia_shell", "world_scan"),
-        "rule_markers": ("PERFORMANCE_GUARDRAILS.md",),
+        # Direct or inherited: DEVELOPMENT_GUARDRAILS section 17 applies to these.
+        "rule_scopes": (
+            "home", "equipment", "world_scan", "encyclopedia_shell", "encyclopedia_quests",
+            "encyclopedia_achievements", "encyclopedia_guide", "encyclopedia_bestiary",
+            "startup_lifecycle", "shared_ui",
+        ),
         "groups": ("TIMING_PERFORMANCE",),
         "concerns": ("lazy_loading", "startup_budget", "bounded_work", "memory_when_required"),
     },
@@ -75,7 +80,7 @@ def _unique(values: Iterable[str]) -> list[str]:
 
 
 def _reasons(pack: dict[str, Any], *, paths: list[str], scopes: set[str],
-             rules: set[str], groups: set[str]) -> list[str]:
+             rule_scopes: set[str], groups: set[str]) -> list[str]:
     reasons: list[str] = []
     matched_scopes = sorted(scopes.intersection(pack.get("scopes", ())))
     if matched_scopes:
@@ -83,9 +88,9 @@ def _reasons(pack: dict[str, Any], *, paths: list[str], scopes: set[str],
     matched_groups = sorted(groups.intersection(pack.get("groups", ())))
     if matched_groups:
         reasons.append("policy_groups:" + ",".join(matched_groups))
-    for marker in pack.get("rule_markers", ()):
-        if any(rule == marker or rule.endswith("/" + marker) for rule in rules):
-            reasons.append("rule:" + marker)
+    matched_rule_scopes = sorted(rule_scopes.intersection(pack.get("rule_scopes", ())))
+    if matched_rule_scopes:
+        reasons.append("rule_scopes:" + ",".join(matched_rule_scopes))
     matched_paths = []
     for path in paths:
         if (any(path.startswith(prefix) for prefix in pack.get("prefixes", ()))
@@ -104,11 +109,11 @@ def guardian_plan(plan: dict[str, Any]) -> dict[str, Any]:
     """Select compact guardian lenses while reusing one test/validation batch."""
     paths = _unique(plan.get("paths", []))
     scopes = set(_unique(plan.get("scopes", [])))
-    rules = set(_unique(plan.get("rules", [])))
+    rule_scopes = set(_unique(plan.get("rule_scopes", [])))
     groups = set(_unique(plan.get("required_groups", [])))
     selected = []
     for pack in PACKS:
-        reasons = _reasons(pack, paths=paths, scopes=scopes, rules=rules, groups=groups)
+        reasons = _reasons(pack, paths=paths, scopes=scopes, rule_scopes=rule_scopes, groups=groups)
         if not reasons:
             continue
         selected.append({

@@ -56,6 +56,36 @@ Exceptions connues : le launcher reste en Tk avec son adaptateur; l'Organizer ga
 ses dessins et gestes, pas sa palette. `main.py` n'appelle `setStyleSheet` que pour
 le thème global et le fond du splash.
 
+## Images et polices de DOFUS
+
+**Dépôt public : attention.** Sprites, polices et captures viennent du client DOFUS et
+peuvent appartenir à Ankama. Ils sont visibles dans l'historique Git : les exclure de l'EXE
+ne supprime pas cette diffusion. Sans droits confirmés, il faudrait purger l'historique ou
+revoir la visibilité du dépôt : décision du propriétaire, rien n'a été réécrit.
+
+- `app/assets/themes/dofus_unity/` : 46 sprites et 10 polices. `references/logoDofus.png` est
+  une référence, jamais le logo d'Atlas.
+- Polices : Lexend, Rowdies, Noto Sans et Roboto existent sous licence OFL, mais la licence
+  des **copies extraites du jeu**, et celle de `NotInter`, n'est pas vérifiée. Avant toute
+  publication, prendre les versions officielles avec leur licence.
+- Jamais dans une version publique : sprites, polices, fond original ou nettoyé.
+- `docs/design/dofus-unity/sources/` : fond original, 103 PNG en neuf archives et une
+  sélection visuelle. Empreintes : `sources_manifest.json`. L'app ne les lit pas.
+- Liste des 47 images choisies :
+  `docs/plans/guides-2026-10-24/06b-dofus-unity-asset-manifest.csv`.
+
+Installation personnelle, sous Windows :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/assets/import_dofus_unity_ui.ps1 -InstallPersonalTheme
+```
+
+Le script copie tout dans `%LOCALAPPDATA%\DofusAtlas\themes\dofus_unity`, prépare le fond
+nettoyé sans toucher à l'original, et active le thème seulement s'il est complet. Les mises à
+jour n'y touchent pas. Relancer Atlas ensuite. Sans lui, Atlas dessine un dégradé bleu nuit
+et violet. Fond seul :
+`py -3.13 -m tools.assets.clean_unity_wallpaper --corner-toolbar`.
+
 ## Vérifier
 
 Aux quatre tailles, avec du contenu long : rien de coupé ni superposé, aucun scroll

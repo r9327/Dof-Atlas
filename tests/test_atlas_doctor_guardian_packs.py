@@ -24,7 +24,7 @@ class DoctorGuardianPackTests(unittest.TestCase):
                 "app/network/session.py",
             ],
             "scopes": ["encyclopedia_quests", "network_capture"],
-            "rules": ["PERFORMANCE_GUARDRAILS.md"],
+            "rule_scopes": ["encyclopedia_quests", "network_capture"],
             "required_groups": ["PERSISTENCE"],
             "execution_tests": ["tests.test_quests", "tests.test_network", "tests.test_quests"],
             "validation_command": ["py", "-m", "tools.agent", "validate", "critical"],

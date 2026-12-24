@@ -10,6 +10,7 @@ from typing import Iterable
 from unittest.mock import patch
 
 from tools import agent, ai_context
+from tools.atlas_doctor_lib.guardian_packs import guardian_plan
 from tools.check_generated_files import find_forbidden
 
 
@@ -115,14 +116,15 @@ class AiContextTests(unittest.TestCase):
     def test_dependency_rules_do_not_expand_edit_ownership(self) -> None:
         path = "app/services/maps/example.py"
         result = agent.impact_payload(ROOT, [path])
-        self.assertIn("PERFORMANCE_GUARDRAILS.md", result["rules"])
+        self.assertIn("DEVELOPMENT_GUARDRAILS.md", result["rules"])
+        self.assertIn("performance", guardian_plan(result)["selected_ids"])  # inherited from shared_ui
         self.assertEqual(result["scopes"], ["cartography"])
         self.assertIn("shared_ui", result["rule_scopes"])
         self.assertEqual(result["ownership"][path]["primary_scope"], "cartography")
         self.assertNotIn("app/ui/components.py", result["working_set"])
 
     def test_reading_contract_files_have_one_quality_owner(self) -> None:
-        paths = ["AI_ENTRYPOINT.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+        paths = ["AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
                  "docs/outils.md",
                  "tools/doctor_pr_on_demand.py", "tests/test_doctor_pr_on_demand.py",
                  "tools/skills/dofus-atlas-tools/SKILL.md"]
@@ -162,12 +164,12 @@ class AiContextTests(unittest.TestCase):
             ["app/modules/encyclopedia/views/guides_view.py"]
         )
         self.assertIn("docs/guides.md", guide_docs)
-        self.assertIn("PERFORMANCE_GUARDRAILS.md", guide_docs)
-        self.assertNotIn("ZERO_TRUST_RULES.md", guide_docs)
+        self.assertIn("DEVELOPMENT_GUARDRAILS.md", guide_docs)
+        self.assertNotIn("docs/outils.md", guide_docs)
 
         quality_docs = ai_context.recommended_context(["tools/atlas_integrity.py"])
         self.assertIn("docs/outils.md", quality_docs)
-        self.assertIn("ZERO_TRUST_RULES.md", quality_docs)
+        self.assertIn("DEVELOPMENT_GUARDRAILS.md", quality_docs)
         self.assertIn("PHASE_CERTIFICATION.md", quality_docs)
 
     def test_every_pull_request_runs_the_documentation_check(self) -> None:
@@ -182,7 +184,7 @@ class AiContextTests(unittest.TestCase):
             defaults,
             [
                 "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
-                "DEVELOPMENT_GUARDRAILS.md", "ZERO_TRUST_RULES.md",
+                "DEVELOPMENT_GUARDRAILS.md",
             ],
         )
 
@@ -230,7 +232,7 @@ class AiContextTests(unittest.TestCase):
 
         self.assertIn("data/AGENTS.md", scopes["encyclopedia_guide"]["rule_entries"])
         self.assertIn("PHASE_CERTIFICATION.md", scopes["encyclopedia_guide"]["rule_entries"])
-        self.assertIn("PERFORMANCE_GUARDRAILS.md", scopes["shared_ui"]["rule_entries"])
+        self.assertIn("app/AGENTS.md", scopes["shared_ui"]["rule_entries"])
         self.assertIn("tools/AGENTS.md", scopes["quality_ci"]["rule_entries"])
         self.assertIn("tests/AGENTS.md", scopes["quality_ci"]["rule_entries"])
         self.assertEqual(scopes["encyclopedia_bestiary"]["canonical_entries"], [])
@@ -577,7 +579,7 @@ class AiContextTests(unittest.TestCase):
     def test_agent_contract_routes_through_compact_context(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("tools.ai_context status", agents)
-        self.assertIn("AI_CONTEXT.md", agents)
+        self.assertIn("README.md", agents)
         contract = "docs/AI_AGENT_RULES.md"
         self.assertIn(contract, agents)
         self.assertIn(contract, ai_context.recommended_context([]))

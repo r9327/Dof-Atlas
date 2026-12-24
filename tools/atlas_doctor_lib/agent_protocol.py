@@ -243,7 +243,7 @@ def _plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
 # ownership, tests or authorization. Unknown/changed sections fall back to FULL.
 _READING_POLICIES = {
     "docs/AI_AGENT_RULES.md": [
-        "a451942637f56a66149dfd48ad53cb11b07cea52",
+        "d11ba92c6ab7790cb81fc49190b5301baf9a4f01",
         {
             "## Atlas Delivery Guard (scope and forgotten-commit prevention)": "BEFORE_EDIT",
             "## Permanent PR numbering and delivery order": "BEFORE_PR_METADATA",
@@ -268,7 +268,7 @@ _READING_POLICIES = {
         }
     ],
     "DEVELOPMENT_GUARDRAILS.md": [
-        "6b1123ecbf51991b44971570df511e16281ffb6a",
+        "602479eebca4c5fc5473ebc43e70123d43648866",
         {
             "## 1. Workflow permanent par micro-lot": "BEFORE_EDIT",
             "## 1. Workflow permanent par micro-lot / ### Après le lot": "BEFORE_COMMIT",
@@ -277,9 +277,9 @@ _READING_POLICIES = {
             "## 2. Source de vérité du Guide Ultime / ### Données métier à préserver sous forme structurée": "GUIDE_CONTENT",
             "## 3. Règles de données Dofus": "PRODUCT",
             "## 4. Progression utilisateur et persistence partagée": "PRODUCT",
-            "## 5. UI globale — règles obligatoires": "PRESENTATION",
+            "## 5. UI globale": "PRESENTATION",
             "## 6. Architecture — sources de vérité et dépendances": "BEFORE_EDIT",
-            "## 6. Architecture — sources de vérité et dépendances / ### Identité personnage — règle absolue": "PRODUCT",
+            "## 6. Architecture — sources de vérité et dépendances / ### Identité personnage": "PRODUCT",
             "## 6. Architecture — sources de vérité et dépendances / ### Sources de vérité métier": "PRODUCT",
             "## 6. Architecture — sources de vérité et dépendances / ### Direction des dépendances": "BEFORE_EDIT",
             "## 7. Runtime Windows / hooks / macros": "WINDOWS",
@@ -288,7 +288,6 @@ _READING_POLICIES = {
             "## 9. JSON / cache / SQLite": "PRODUCT",
             "## 10. Launcher / installation": "LAUNCHER",
             "## 11. Git et fichiers générés": "BEFORE_EDIT",
-            "## 11. Git et fichiers générés / ### Nettoyage Git de fin de phase": "BEFORE_READY",
             "## 12. Tests minimum par type de changement": "BEFORE_EDIT",
             "## 12. Tests minimum par type de changement / ### Progression / persistence": "PRODUCT",
             "## 12. Tests minimum par type de changement / ### Guide Ultime": "GUIDE",
@@ -296,26 +295,24 @@ _READING_POLICIES = {
             "## 12. Tests minimum par type de changement / ### Runtime Windows": "WINDOWS",
             "## 12. Tests minimum par type de changement / ### Base de données": "PRODUCT",
             "## 13. Tests / CI — politique de statut": "BEFORE_EDIT",
-            "## 14. FEATURE CHECK — checklist réutilisable": "BEFORE_COMMIT",
-            "## 15. Ordre de priorité quand plusieurs problèmes existent": "BEFORE_EDIT",
-            "## 16. Definition of Done commune": "BEFORE_COMMIT",
-            "## 17. Fichiers à lire en priorité selon la zone": "PRODUCT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Guide Ultime": "GUIDE_CONTENT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Progression": "PRODUCT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Personnages": "PRODUCT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### UI": "PRESENTATION",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Runtime": "WINDOWS",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Données locales": "PRODUCT",
-            "## 17. Fichiers à lire en priorité selon la zone / ### Démarrage": "LAUNCHER",
-            "## 18. Dette connue — baseline mise en pause": "PRODUCT",
-            "## 19. Simplicité de l'architecture": "BEFORE_EDIT"
+            "## 14. Definition of Done": "BEFORE_COMMIT",
+            "## 15. Ordre de priorité": "BEFORE_EDIT",
+            "## 16. Dette connue": "PRODUCT",
+            "## 17. Performance": "PRODUCT",
+            "## 17. Performance / ### Quêtes": "QUEST_PERF",
+            "## 17. Performance / ### Démarrage": "STARTUP_PERF",
+            "## 17. Performance / ### QtWebEngine": "WEBENGINE",
+            "## 17. Performance / ### Images": "PRODUCT",
+            "## 17. Performance / ### Refresh UI": "PRODUCT",
+            "## 17. Performance / ### Mesure": "PRODUCT"
         }
     ],
     "AI_ENTRYPOINT.md": [
-        "8c935cd66743de55b6360d5a5ad027c46a375651",
+        "53e8abb80708343ff462d6cde874e0d847472917",
         {
             "## Required loop": "BEFORE_EDIT",
             "## Required loop / ### Specialist diagnostics": "BEFORE_SPECIALIST",
+            "## Graphify (structure and consumers)": "BEFORE_SPECIALIST",
             "## Machine-readable tool execution contract": "BEFORE_EDIT",
             "## Machine-readable tool execution contract / ### Plan": "BEFORE_EDIT",
             "## Machine-readable tool execution contract / ### Check": "BEFORE_CHECK",
@@ -327,24 +324,15 @@ _READING_POLICIES = {
             "## Machine contract": "BEFORE_EDIT"
         }
     ],
-    "PERFORMANCE_GUARDRAILS.md": [
-        "dc57372db669fa795a18a610d4f0e7e15876194f",
-        {
-            "## Quêtes": "QUEST_PERF",
-            "## Démarrage": "STARTUP_PERF",
-            "## QtWebEngine": "WEBENGINE",
-            "## Images": "PRODUCT",
-            "## Refresh UI": "PRODUCT",
-            "## Mesure": "BEFORE_EDIT"
-        }
-    ],
     "PHASE_CERTIFICATION.md": [
-        "bf28219099a10a9356ca3057d9008060460824e2",
+        "c7ce58c3ca0eace386a0f202d960fc7e650b3c9c",
         {
             "## Principe": "BEFORE_EDIT",
             "## Règles de travail": "BEFORE_EDIT",
             "## Doctor en premier : orchestration automatique": "BEFORE_READY",
             "## EXE et benchmarks": "BEFORE_READY",
+            "## Livrer une PR": "BEFORE_PR_METADATA",
+            "## Protection de `main`": "BEFORE_READY",
             "## Contrôles exigés pour fusionner": "BEFORE_READY",
             "## Après fusion sur main : une FULL propriétaire unique": "BEFORE_READY",
             "## Dette préexistante et non-régression": "GUIDE",
@@ -378,9 +366,9 @@ _GUIDE_CONTENT_SCOPES = frozenset({
     "encyclopedia_guide", "dofus_data",
 })
 _STARTUP_PERF_SCOPES = frozenset({"home", "equipment", "startup_lifecycle"})
-_OPTIONAL_READING_DOCS = frozenset({"PHASE_CERTIFICATION.md", "PERFORMANCE_GUARDRAILS.md"})
+_OPTIONAL_READING_DOCS = frozenset({"PHASE_CERTIFICATION.md"})
 _CONTEXT_ONLY_PATHS = frozenset({
-    "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
+    "AGENTS.md", "AI_ENTRYPOINT.md", "CLAUDE.md",
     "docs/AI_AGENT_RULES.md", ".ai/context-map.yaml",
     ".ai/context_index.json", ".ai/scopes/quality_ci.yaml", ".github/copilot-instructions.md",
     ".cursor/rules/atlas-doctor.mdc", "tools/agent.py", "tools/agent_planner.py",

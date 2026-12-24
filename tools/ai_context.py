@@ -19,16 +19,13 @@ QUALITY_ROOT_FILES = frozenset(
         ".gitattributes",
         ".gitignore",
         "AGENTS.md",
-        "AI_CONTEXT.md",
         "AI_ENTRYPOINT.md",
         "docs/AI_AGENT_RULES.md",
         "docs/outils.md",
         "CLAUDE.md",
         ".cursor/rules/atlas-doctor.mdc",
         "DEVELOPMENT_GUARDRAILS.md",
-        "PERFORMANCE_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
-        "ZERO_TRUST_RULES.md",
         "requirements-pyside.txt",
     }
 )
@@ -58,7 +55,7 @@ DOMAIN_CANONICAL_PATHS: dict[str, tuple[str, ...]] = {
     ),
     "quality": (
         "docs/outils.md",
-        "ZERO_TRUST_RULES.md",
+        "DEVELOPMENT_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
         "tests/critical_regression_inventory.json",
     ),
@@ -136,23 +133,8 @@ def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
 
 # Documentation budget (#671). One subject = one file, corrected in place. Plans,
 # audits and reports live in issues. These limits only go down, never up.
-DOCS_MAX_FILES = 56
+DOCS_MAX_FILES = 31
 DOCS_MAX_WORDS = 1500
-DOCS_LONG_LEGACY = {
-    "docs/audits/tests/code-mort.md": 2500,
-    "docs/plans/guides-2026-10-24/04-entete-guide-succes-maquette.md": 1650,
-    "docs/plans/guides-2026-10-24/05-navigation-ergonomie-colonne-droite.md": 1750,
-    "docs/roadmap/ATLAS_IDEES_AMELIORATIONS_2026-10-28.md": 2050,
-}
-DOCS_DATED_LEGACY = frozenset({
-    "docs/plans/guides-2026-10-24/02-progression-valider-equipe.md",
-    "docs/plans/guides-2026-10-24/03-preparation-besoins-quantites.md",
-    "docs/plans/guides-2026-10-24/04-entete-guide-succes-maquette.md",
-    "docs/plans/guides-2026-10-24/05-navigation-ergonomie-colonne-droite.md",
-    "docs/plans/guides-2026-10-24/06-accueil-guides-bibliotheque.md",
-    "docs/roadmap/ATLAS_IDEES_AMELIORATIONS_2026-10-28.md",
-    "docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md",
-})
 _DOCS_DATE = re.compile(r"20\d{2}-?(?:0[1-9]|1[0-2])-?(?:0[1-9]|[12]\d|3[01])")
 _DOCS_LINK = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
 
@@ -166,13 +148,13 @@ def docs_problems(root: Path = ROOT) -> list[str]:
     if len(docs) > DOCS_MAX_FILES:
         problems.append(f"{len(docs)} .md files, limit {DOCS_MAX_FILES}: update an existing one")
     for path in docs:
-        if _DOCS_DATE.search(path) and path not in DOCS_DATED_LEGACY:
+        if _DOCS_DATE.search(path):
             problems.append(f"{path}: dated document, use an issue")
         source = root / path  # Sparse CI checkouts omit some files: read them from Git.
         text = source.read_text(encoding="utf-8") if source.is_file() else _git(root, "show", f":{path}")
-        words, limit = len(text.split()), DOCS_LONG_LEGACY.get(path, DOCS_MAX_WORDS)
-        if words > limit:
-            problems.append(f"{path}: {words} words, limit {limit}")
+        words = len(text.split())
+        if words > DOCS_MAX_WORDS:
+            problems.append(f"{path}: {words} words, limit {DOCS_MAX_WORDS}")
         for link in _DOCS_LINK.findall(text):
             target = posixpath.normpath(posixpath.join(posixpath.dirname(path), link))
             if target not in known:
@@ -229,16 +211,13 @@ def recommended_context(paths: Iterable[str]) -> list[str]:
     """Navigation inventory, not the mandatory reading queue; Doctor owns rule selection."""
     domains = {classify_path(path) for path in paths}
     documents = [
-        "AGENTS.md", "AI_CONTEXT.md", "docs/AI_AGENT_RULES.md",
+        "AGENTS.md", "AI_ENTRYPOINT.md", "docs/AI_AGENT_RULES.md",
         "DEVELOPMENT_GUARDRAILS.md",
     ]
-    if domains & {"ui", "runtime", "encyclopedia", "guide"}:
-        documents.append("PERFORMANCE_GUARDRAILS.md")
     if "guide" in domains:
         documents.append("docs/guides.md")
     if domains & {"quality", "tests"}:
         documents.append("docs/outils.md")
-        documents.append("ZERO_TRUST_RULES.md")
     if domains & {"quality", "tests", "guide"}:
         documents.append("PHASE_CERTIFICATION.md")
     return list(dict.fromkeys(documents))

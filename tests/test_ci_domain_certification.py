@@ -482,7 +482,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             ".github/workflows/atlas-tools-on-demand.yml",
             "tests/test_doctor_pr_on_demand.py",
             ".github/workflows/atlas-doctor-on-demand.yml",
-            "GRAPHIFY.md",  # Reviewed root Graphify agent contract.
+            "AI_ENTRYPOINT.md",  # Holds the reviewed Graphify agent contract.
         ]
         for path in changed:
             with self.subTest(path=path):
@@ -1004,7 +1004,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         self.assertFalse(plan["full_suite_executed"])
 
     def test_doctor_ai_workflow_and_explicit_bootstrap_are_ci_owned(self):
-        paths = ["AI_CONTEXT.md", "tools/setup_doctor_oss.ps1",
+        paths = ["AI_ENTRYPOINT.md", "tools/setup_doctor_oss.ps1",
                  "tests/test_doctor_ai_usage.py"]
         for path in paths:
             with self.subTest(path=path):
