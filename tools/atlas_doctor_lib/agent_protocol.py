@@ -380,7 +380,7 @@ _GUIDE_CONTENT_SCOPES = frozenset({
 _STARTUP_PERF_SCOPES = frozenset({"home", "equipment", "startup_lifecycle"})
 _OPTIONAL_READING_DOCS = frozenset({"PHASE_CERTIFICATION.md", "PERFORMANCE_GUARDRAILS.md"})
 _CONTEXT_ONLY_PATHS = frozenset({
-    "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "ROAD_IA.md", "CLAUDE.md",
+    "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
     "docs/AI_AGENT_RULES.md", ".ai/context-map.yaml",
     ".ai/context_index.json", ".ai/scopes/quality_ci.yaml", ".github/copilot-instructions.md",
     ".cursor/rules/atlas-doctor.mdc", "tools/agent.py", "tools/agent_planner.py",

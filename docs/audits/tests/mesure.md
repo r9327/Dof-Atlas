@@ -1,71 +1,13 @@
 # Audit des tests 1/3 : mesure
 
-Sous-issue #596 de #589. État mesuré : `main` du 22/12/2026 (`5f786052`), Linux,
-Python 3.13, PySide6 6.12.1, sans affichage, avec le catalogue de jeu épinglé que
-la CI utilise. Aucun code de l'app ni aucun test existant n'a changé.
+État du 22/12/2026 (`5f786052`), Linux. Les tableaux sont écrits par
+`tools.test_audit.report`; ne pas les corriger à la main.
 
-## Comment lire les chiffres
-
-- **Tests** : 7 213, dont 9 ajoutés par cet audit ; la suite complète prend 5 min 12 s sur 3 processus.
-  Chaque fichier de test tourne dans son propre processus, trois fois : deux fois
-  sans couverture, une fois avec. Les durées viennent de la passe la plus calme.
-- **Module** : propriétaire `.ai/scopes` du fichier de test. 3 940 tests n'en ont
-  aucun ; ils sont rattachés au module du code qu'ils exécutent le plus
-  spécifiquement.
-- **Code exécuté** : lignes de l'app exécutées par au moins un test. Une ligne
-  exécutée n'est pas forcément vérifiée : c'est l'objet de l'étape 2 (mutation).
-- **Tests de texte** : lisent des sources, des workflows ou des documents du dépôt et
-  n'exécutent aucun code de l'app. Sur 453, 144 lisent le code de l'app ; les
-  autres portent surtout sur la CI et les règles, où le texte est l'objet réel.
-- **Mêmes lignes qu'un autre** : *candidats* doublons, même fichier de test et
-  exactement les mêmes lignes exécutées. Deux tests peuvent parcourir les mêmes
-  lignes et vérifier des choses différentes.
-- **Défaut réel attrapé** : le test a échoué, puis le même job est repassé au vert
-  alors que le code avait changé et pas le fichier de test. L'attribution vient du
-  diff entre les deux commits : c'est une borne haute.
-
-## Constats
-
-1. **La suite est rapide, sauf 46 tests.** 94 % des tests durent moins de 0,1 s ;
-   46 tests de plus de 2 s font 70 % du temps (634 s cumulées, plus 228 s
-   d'imports et de préparation). Presque tous rechargent le catalogue complet.
-2. **79 % du code de l'app est exécuté.** 941 fonctions sur 4 998 ne le sont par
-   aucun test, dont 217 dans Quêtes (35), Succès (24) et Guides (158).
-   13 fichiers ne sont jamais chargés, dont `app/network/diagnostic_probe.py`,
-   `app/network/discovery_consensus.py` et `widgets/result_list.py`.
-3. **Sept vrais doublons**, au corps identique : quatre tests de
-   `ScreenshotRasterOracleTests` recopiés entre `test_doctor_ui.py` et
-   `test_doctor_ui_raster.py`, et trois contrôles « nombre d'étapes inchangé » recopiés
-   dans les fichiers `test_guide_ultime_*_causality.py`. Un huitième cas est plus
-   gênant : dans `test_ganymede_trusted_cutovers.py`,
-   `test_candidate_labels_are_not_canonical_evidence` a le même corps que
-   `test_missing_actions_never_activates` ; son nom promet donc une vérification
-   qui n'existe pas. 543 autres tests parcourent les mêmes
-   lignes qu'un voisin et restent de simples candidats.
-4. **Historique CI** : 3 229 runs rouges, dont 1 707 avec des tests en échec.
-   646 tests actuels ont déjà échoué ; 218 ont attrapé un défaut corrigé dans le
-   code (147 dans Guides). 6 567 n'ont aucun échec connu sur 90 jours.
-5. **Instabilité** : 53 tests semblaient avoir échoué puis réussi sur le même
-   commit. Vérification faite, aucun n'est confirmé instable
-   (#630). 67 autres sont tombés en groupe, signe d'un incident
-   d'environnement. Deux tests sont instables de façon mesurée ici : ils échouent
-   quand la machine est chargée et passent sinon, car ils attendent un détail de
-   succès chargé en arrière-plan :
-   `test_guides_phase3…test_achievement_quest_opens_quests_tab_and_preserves_success_context`
-   (2 échecs sur 3) et
-   `test_achievements_lot7…test_alignment_choice_can_be_cleared` (1 sur 3).
-
-## Limites
-
-- Les branches Win32, la capture réseau réelle et DOFUS ne sont pas exécutés ici :
-  leur code compte comme non exécuté, sans conclure qu'il n'est jamais testé.
-  4 tests sont ignorés (3 réservés à Windows, 1 outil optionnel absent).
-- Le code Python exécuté dans un thread natif Qt n'est pas toujours vu par la
-  couverture.
-- L'historique couvre les 90 jours de logs que GitHub conserve (23/09 au 22/12).
-  « Jamais en échec » veut dire « pas d'échec connu sur cette période ».
-
-## Refaire la mesure
+- 94 % des tests durent moins de 0,1 s; 46 tests font 70 % du temps, car ils rechargent
+  le catalogue complet.
+- 79 % du code de l'app est exécuté. Exécuté ne veut pas dire vérifié.
+- « Mêmes lignes qu'un autre » = candidat doublon, pas doublon prouvé.
+- Windows, capture réelle et Dofus ne sont pas mesurés ici.
 
 ```
 python -m tools.test_audit.runner --output .ai/runtime/test_audit/timing
@@ -75,50 +17,11 @@ python -m tools.test_audit.history classify
 python -m tools.test_audit.report
 ```
 
-`coverage` est requis pour la deuxième commande, c'est un outil de développement.
-`--checkout` (répétable) répartit la campagne sur plusieurs copies du dépôt.
+## Suivi de la CI (#634)
 
-## Suivi dans le temps (#634)
-
-```
-python -m tools.test_audit.history trend
-```
-
-Compare les dernières certifications de PR vertes à `ci-trend.json`. Code de
-sortie : 0 dans les limites, 1 alerte, 2 non mesuré (jamais un succès).
-
-| Mesure | Source | Référence (29/11 au 22/12/2026) | Alerte au-delà de |
-|---|---|---:|---|
-| Durée médiane d'une PR | 100 derniers runs verts | 14,5 min | +25 % et +3 min |
-| Durée maximale d'une PR | les mêmes | 82,8 min | +10 % et +10 min |
-| Minutes Windows par PR | 30 derniers | 17,8 min | +50 % et +3 min |
-| Minutes Linux par PR | 30 derniers | 5,7 min | +50 % et +3 min |
-| Médiane de chaque job | 30 derniers | `ci-trend.json` | +50 % et +2 min |
-| Tests instables | preuves des 30 derniers runs, verts ou rouges | – | 2 tests |
-| Quarantaine | `quarantine.json` | – | 2 tests |
-
-- Il faut 20 runs verts pour conclure, 5 passages pour un job, 5 preuves lisibles
-  pour les tests instables. Les preuves d'avant la 8/n ne contiennent pas les
-  relances : elles comptent comme illisibles.
-- Les coûts par PR dépendent aussi du type de PR : une série de PR sur l'app coûte
-  plus que des PR de CI. Regarder d'abord les jobs, qui n'ont pas ce biais.
-- Le maximum vient d'avant #624, quand une PR construisait l'EXE. À resserrer quand
-  ces runs seront sortis des 100 derniers.
-- 100 appels GitHub au plus, un par seconde ; un run déjà lu n'est pas redemandé.
-  Le premier refus arrête la lecture.
-- **Changer la référence** : `trend --lock`, puis relire le diff de `ci-trend.json`.
-  Les seuils se modifient à la main dans ce fichier, en expliquant pourquoi dans la PR.
-
-À brancher dans un workflow planifié, sur `main`, avec `actions: read` et
-`contents: read` :
-
-```yaml
-- run: python -m tools.test_audit.history trend
-  env:
-    GH_TOKEN: ${{ github.token }}
-```
-
-## Tableaux
+`python -m tools.test_audit.history trend` compare les dernières PR vertes à
+`ci-trend.json` : 0 dans les limites, 1 alerte, 2 non mesuré. `trend --lock` change la
+référence; expliquer pourquoi dans la PR.
 
 <!-- TEST_AUDIT_TABLES_START -->
 | Module | Tests | Durée (s) | Code exécuté | Fonctions jamais entrées | Tests de texte | Mêmes lignes qu'un autre | Déjà en échec en CI | Défaut réel attrapé |

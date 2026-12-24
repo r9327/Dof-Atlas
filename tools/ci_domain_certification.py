@@ -82,7 +82,7 @@ SCOPE_DOMAINS: dict[str, frozenset[str]] = {
 # decision for PHASE_CERTIFICATION.md or any executable policy change.
 REVIEWED_CI_INSTRUCTION_PATHS = frozenset({
     "AGENTS.md", "AI_ENTRYPOINT.md", "AI_CONTEXT.md", "CLAUDE.md",
-    "ROAD_IA.md", "docs/AI_AGENT_RULES.md",
+    "docs/AI_AGENT_RULES.md",
     "DEVELOPMENT_GUARDRAILS.md",  # Reviewed canonical development instructions, not runtime.
     "GRAPHIFY.md",  # Canonical architecture/agent instruction (not runtime)
     ".github/copilot-instructions.md", ".cursor/rules/atlas-doctor.mdc",
@@ -560,8 +560,7 @@ def owners_for(path: str) -> frozenset[str]:
     # Only the reviewed Organizer feature contracts are owned documentation.
     # Generic docs remain excluded rather than inheriting a broad wildcard.
     if path in {
-        "docs/organizer/radial-selector.md",
-        "docs/organizer/mirror-feasibility.md",
+        "docs/organizer.md",
     }:
         return frozenset({"organizer", "ui", "identity"})
     if path in INFRA_PATHS or (path.startswith("docs/") and path.endswith(".md")):
@@ -743,8 +742,7 @@ def owners_for(path: str) -> frozenset[str]:
         "tools/atlas_guide_sequence_gate.py",
         "tools/atlas_guide_pipeline.py",
         "tools/atlas_guide_package_publisher.py",
-        "docs/guide_source_runtime_contract.md",
-        "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
+        "docs/guides.md",
     }:
         return frozenset({"guides"})
     if path == "app/modules/encyclopedia/models/guide.py":

@@ -100,3 +100,9 @@ py -3.13 -m tools.atlas_doctor perf --deep --cycles 2 --diagnose-guide <guide>
 La campagne complète (`atlas-doctor-complete-benchmark.yml`) est volontaire, jamais
 sur une PR ordinaire. DPI, FPS réels, PC faible et vrais clients Dofus demandent un
 essai sur PC.
+
+## Contrôle DEEP
+
+`py -3.13 -m tools.atlas_doctor verify --gate deep --base-ref origin/main` : mutation,
+pannes simulées et cycle de vie long. Lancé à la main par le propriétaire avant de
+certifier une phase, ou après un changement de sauvegarde, démarrage ou tâches de fond.

@@ -335,8 +335,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
             "tests/test_organizer_mirror_ui.py": {"organizer", "ui", "identity"},
             "tests/test_organizer_radial_overlay.py": {"organizer", "ui", "identity"},
             "tests/test_organizer_hotkey_capture.py": {"organizer", "ui", "identity"},
-            "docs/organizer/radial-selector.md": {"organizer", "ui", "identity"},
-            "docs/organizer/mirror-feasibility.md": {"organizer", "ui", "identity"},
+            "docs/organizer.md": {"organizer", "ui", "identity"},
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
@@ -1806,7 +1805,7 @@ class ModularDomainRoutingTests(unittest.TestCase):
         plan = self.route(sorted(paths) + [
             ".ai/context-map.yaml", ".ai/context_index.json",
             ".ai/scopes/encyclopedia_guide.yaml",
-            "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md",
+            "docs/guides.md",
             "tools/ci_domain_certification.py", "tests/test_ci_domain_certification.py",
         ])
         self.assertEqual(plan["status"], "READY_TO_EXECUTE")

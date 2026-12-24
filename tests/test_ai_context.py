@@ -148,7 +148,6 @@ class AiContextTests(unittest.TestCase):
             "config/example.json": "data",
             "tests/test_repository_git_hooks.py": "tests",
             "tools/atlas_integrity.py": "quality",
-            "ROAD_IA.md": "quality",
             ".github/workflows/app-ci.yml": "quality",
             ".githooks/pre-commit": "quality",
             ".agents/skills/find-docs/SKILL.md": "quality",
@@ -162,25 +161,19 @@ class AiContextTests(unittest.TestCase):
         guide_docs = ai_context.recommended_context(
             ["app/modules/encyclopedia/views/guides_view.py"]
         )
-        self.assertIn("GUIDE_ULTIME_STATUS.md", guide_docs)
+        self.assertIn("docs/guides.md", guide_docs)
         self.assertIn("PERFORMANCE_GUARDRAILS.md", guide_docs)
         self.assertNotIn("ZERO_TRUST_RULES.md", guide_docs)
 
         quality_docs = ai_context.recommended_context(["tools/atlas_integrity.py"])
-        self.assertIn("ROAD_IA.md", quality_docs)
+        self.assertIn("docs/outils.md", quality_docs)
         self.assertIn("ZERO_TRUST_RULES.md", quality_docs)
         self.assertIn("PHASE_CERTIFICATION.md", quality_docs)
 
-    def test_road_ia_is_compact_and_has_one_actionable_next_lot(self) -> None:
-        roadmap = (ROOT / "ROAD_IA.md").read_text(encoding="utf-8")
-        self.assertLessEqual(len(roadmap.splitlines()), 160)
-        self.assertEqual(roadmap.count(" — NEXT — "), 1)
-        self.assertRegex(roadmap, r"(?m)^### IA-[A-Z0-9]+ — NEXT — \S")
-        self.assertIn("Maximum 160 lignes", roadmap)
+    def test_every_pull_request_runs_the_documentation_check(self) -> None:
         workflow = (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         routes = json.loads((ROOT / "tools/atlas_doctor_lib/ci_routes.json").read_text(encoding="utf-8"))
         self.assertIn("workflow_call:", workflow)
-        self.assertIn("ROAD_IA.md", routes["ai-context-ci"])
         self.assertIn("**", routes["ai-context-ci"])  # all PR diffs guard index freshness
 
     def test_v2_scope_rule_routes_reference_existing_contracts(self) -> None:

@@ -1,109 +1,21 @@
 # Audit des tests 3/3 : registre et verdicts
 
-Dernière étape des phases 1 à 3 de #589, après la mesure (#596) et la mutation (#599).
-Aucun test ni code de l'app n'est modifié ou supprimé ici : ce sont des verdicts écrits.
+`registry/` donne pour chaque test son verdict, sa preuve, ce qu'il exécute et sa durée.
+Doctor s'en sert pour **ajouter ou ordonner** des tests, jamais pour en retirer.
 
-## Le registre
+- Une absence de preuve ne justifie pas de supprimer un test.
+- « Réécrire » : le test cherche du texte dans le code au lieu de l'exécuter.
+- Les jugements relus à la main sont dans `decisions.json` et priment.
+- Trous connus : `missing-tests.json`. Code mort probable : [code-mort.md](code-mort.md).
 
-`docs/audits/tests/registry/` contient un fichier par module, découpé sous 1 000 lignes.
+`python -m tools.test_audit.registry status` compare au dépôt; `sync` ajoute les nouveaux
+tests et retire les disparus.
 
-| Champ d'un test | Sens |
-|---|---|
-| `verdict`, `reason` | garder, fusionner, réécrire, supprimer ; « à mesurer » pour un test ajouté depuis |
-| `proof` | `défaut` : a attrapé un défaut corrigé ; `mutation` : détecte une erreur volontaire ; `unique` : seul à exécuter une fonction de l'app ; `aucune` |
-| `protects` | jusqu'à 3 fonctions exécutées, la plus spécifique d'abord, sinon les fichiers lus |
-| `seconds` | durée propre du test |
-| `history` | échecs CI connus : `code` défaut corrigé, `flaky` instabilité suspectée |
-| `mutation` | statut, mutants détectés, mutants essayés |
+## À corriger dans les Guides
 
-`test_files` donne, pour chaque module de test, son coût et les fichiers de l'app
-réellement exécutés.
-
-**Lecture par Doctor (#590, 6/n)** : `tools.test_audit.registry.load()` et
-`tests_executing(registre, fichiers_modifiés)`. Les clés sont celles du moteur d'impact
-(`tests.test_x`, chemins du dépôt). Le registre mesure un état passé : il peut
-**ajouter ou ordonner** des tests, jamais en retirer.
-
-**Branchement (#626)** : la certification d'une PR ajoute les tests d'autres domaines mesurés
-en train d'exécuter un fichier modifié, sauf si le moteur d'impact prouve qu'ils n'atteignent
-pas le changement. Plafond de 60 s de durée mesurée, les moins coûteux d'abord ; les autres
-attendent la FULL à la fusion. `domain_test_evidence.json` les liste dans `test_registry`
-(`added`, `over_budget`, `unreached`). Registre absent ou illisible : sélection inchangée,
-`status` vaut `UNAVAILABLE`. Un test ajouté qui échoue bloque la PR ; un test qu'il saute
-est listé dans `skipped_registry_tests`, jamais compté comme réussi.
-
-## Lire les verdicts
-
-- **Garder sans preuve n'est pas « utile prouvé ».** La mutation n'a couvert que six
-  domaines critiques : ailleurs, l'absence de preuve ne dit rien contre le test, et ne
-  justifie pas de le supprimer.
-- **Réécrire** : le test cherche du texte dans le code de l'app et n'exécute rien. Font
-  exception les garde-fous qui parcourent toute l'app et les interdits purs (« ce module
-  n'importe jamais X »), qu'aucun test de comportement ne remplace. Les règles du dépôt
-  (docs, CI, outils) sont gardées : le texte y est l'objet du test.
-- **Supprimer : aucun.** Je n'ai trouvé aucun test dont le code visé a disparu.
-- Les jugements issus d'une relecture sont dans `docs/audits/tests/decisions.json` et priment
-  sur la règle automatique : 7 copies exactes à fusionner, 2 tests sensibles à la charge,
-  5 tests muets gardés avec leur motif. Les 10 tests qui ne vérifiaient pas ce que dit leur
-  nom ont été réécrits (#605).
-- Rien n'est à appliquer sur un module dont le lot V4 est ouvert.
-
-## Priorités
-
-1. **Bascule des guides Ganymede** (`guide_ganymede_cutover.py`) : **fait** (#605). Sur 130
-   suppressions de garde, de clause ou d'appel, 118 sont détectées, contre 45 avant. Les 12
-   restantes ne changent aucun résultat observé : une autre barrière refuse le même cas.
-2. **Risque 1** du tableau ci-dessous : code critique des prochains lots V4 jamais exécuté,
-   ou code critique exécuté sans qu'aucune erreur volontaire soit détectée.
-   **Guides, code exécuté par l'app : fait** (#607). Sur ces fonctions, les nouveaux tests détectent
-   186 erreurs volontaires sur 204 ; les 18 autres sont expliquées dans `mutation.md`. Restent
-   surtout les lecteurs du format `parts`, qu'aucun guide livré n'utilise, et les outils de génération.
-   **Quêtes, code utilisé : fait** (#609). Deux fonctions sur quatorze sont réellement appelées,
-   `_local_preparation_label` et `_majority_category` : 25 erreurs volontaires détectées sur 33,
-   les 8 autres ne changent aucun résultat. Les douze autres sont du code mort probable.
-3. **Risque 2** : reste du code critique jamais exécuté. **Risque 3** : affichage des
-   prochains lots V4. **Risque 4** : reste de l'app. **Risque 5** : code Windows ou
-   outils de développement, non mesurables ici.
-
-Liste complète des risques 1 à 4 : `docs/audits/tests/missing-tests.json`. « Instructions »
-compte les instructions jamais exécutées, ou les mutants survivants.
-
-## Code mort probable
-
-Les 125 fonctions que rien dans l'app ne citait sont vérifiées : 106 sont du code mort
-probable, 5 ne servent qu'à des tests, 5 à un outil, 9 sont appelées par Qt ou Python.
-Preuve, lot de retrait et quatre fonctions de Quêtes en plus : `code-mort.md`. Rien n'est supprimé.
-
-## À corriger dans le lot Guides (L28 #527 ou L33 #532)
-
-**Copie inutile des étapes à l'ouverture d'un guide.** `MemoryBoundGuideProvider._compact_detail_raw`
-doit retirer les étapes brutes déjà converties. Pour un guide écrit en `sections`, comme tous
-ceux livrés, `_parts_from_sections` recopie `section.raw` dans la partie et le chapitre, mais
-seules les clés `chapters` et `series` en sont retirées : la liste `steps` y reste. Effet : mémoire
-en trop tant que le guide est ouvert (environ 0,18 Mo de JSON pour `guide_complet`), aucune erreur
-visible. Correction attendue : retirer aussi `steps` de `part.raw` et `chapter.raw`, et le vérifier dans
-`tests/test_guide_runtime_contract.py`.
-
-## Limites
-
-- Mesure sous Linux, sans affichage ; mutation sur l'état `5f786052`. Les 38 fichiers de
-  test touchés par #597 et par l'audit ont été remesurés après leur fusion, puis les 37 tests
-  de #607 et #609 sur `d45a0049`, avec jusqu'à 40 mutants par fonction au lieu de 6 : leurs
-  nombres d'erreurs détectées ne se comparent pas à ceux des autres tests. Les 27 tests de CI de #604 sont mesurés sans
-  mutation, qui ne couvre pas les outils : leur valeur n'est pas prouvée ici.
-- `protects` dit ce qui est exécuté, pas ce qui est vérifié.
-- Non fait : recherche des bugs corrigés sans test de non-régression, et parcours joueur
-  de bout en bout (section 3 de #589).
-
-## Mise à jour
-
-`python -m tools.test_audit.registry status` compare le registre au dépôt ; `sync` ajoute les
-nouveaux tests en « à mesurer » et retire les disparus, sans toucher aux lignes mesurées.
-Ce n'est pas un contrôle bloquant : une PR qui ajoute un test n'échoue pas.
-Régénération complète : campagnes `runner`, `mutation` et `mutation_report`, puis
-`tools.test_audit.report` et `tools.test_audit.verdicts`.
-
-## Chiffres
+`MemoryBoundGuideProvider._compact_detail_raw` garde en mémoire une copie des étapes déjà
+converties (environ 0,18 Mo pour `guide_complet`). Retirer aussi `steps` de `part.raw` et
+`chapter.raw`, et le vérifier dans `tests/test_guide_runtime_contract.py`.
 
 <!-- TEST_REGISTRY_TABLES_START -->
 | Module | Tests | Garder | Fusionner | Réécrire | Supprimer | À mesurer | Preuve défaut | Preuve mutation | Preuve unique | Preuve aucune |

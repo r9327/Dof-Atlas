@@ -56,7 +56,6 @@ class LauncherFastPathTests(unittest.TestCase):
             "DEVELOPMENT_GUARDRAILS.md",
             "GRAPHIFY.md",
             "PHASE_CERTIFICATION.md",
-            "ROAD_IA.md",
             "launch.py",
             "main.py",
             "requirements-pyside.txt",

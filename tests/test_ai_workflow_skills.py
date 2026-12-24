@@ -43,7 +43,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
 
     def test_mirror_document_has_an_exact_organizer_owner_without_a_docs_wildcard(self):
         from tools import agent
-        path = "docs/organizer/mirror-feasibility.md"
+        path = "docs/organizer.md"
         report = agent.impact_payload(ROOT, [path])
         self.assertEqual(report["unowned_paths"], [])
         self.assertEqual(report["ambiguous_paths"], [])
@@ -115,7 +115,7 @@ class AiWorkflowSkillsTests(unittest.TestCase):
         self.assertIn("native_routes_executed_by_selection=false", canonical)
 
     def test_startup_guides_do_not_require_duplicate_preflight(self) -> None:
-        for path in ("AI_CONTEXT.md", "ROAD_IA.md",
+        for path in ("AI_CONTEXT.md",
                      "tools/skills/dofus-atlas-tools/SKILL.md",
                      ".agents/skills/codebase-navigation/SKILL.md",
                      ".agents/skills/evidence-driven-validation/SKILL.md"):

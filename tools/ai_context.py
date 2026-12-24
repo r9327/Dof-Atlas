@@ -26,10 +26,8 @@ QUALITY_ROOT_FILES = frozenset(
         "CLAUDE.md",
         ".cursor/rules/atlas-doctor.mdc",
         "DEVELOPMENT_GUARDRAILS.md",
-        "GITHUB_PROTECTION.md",
         "PERFORMANCE_GUARDRAILS.md",
         "PHASE_CERTIFICATION.md",
-        "ROAD_IA.md",
         "ZERO_TRUST_RULES.md",
         "requirements-pyside.txt",
     }
@@ -56,10 +54,10 @@ DOMAIN_TEST_MODULES: dict[str, tuple[str, ...]] = {
 DOMAIN_CANONICAL_PATHS: dict[str, tuple[str, ...]] = {
     "guide": (
         "data/routes/guide_ultime_manual/manifest_v1.json",
-        "GUIDE_ULTIME_STATUS.md",
+        "docs/guides.md",
     ),
     "quality": (
-        "ROAD_IA.md",
+        "docs/outils.md",
         "ZERO_TRUST_RULES.md",
         "PHASE_CERTIFICATION.md",
         "tests/critical_regression_inventory.json",
@@ -138,23 +136,13 @@ def check_index(root: Path = ROOT, *, ref: str = "HEAD") -> bool:
 
 # Documentation budget (#671). One subject = one file, corrected in place. Plans,
 # audits and reports live in issues. These limits only go down, never up.
-DOCS_MAX_FILES = 65
+DOCS_MAX_FILES = 56
 DOCS_MAX_WORDS = 1500
 DOCS_LONG_LEGACY = {
     "docs/audits/tests/code-mort.md": 2500,
-    "docs/audits/tests/mesure.md": 2050,
-    "docs/audits/tests/registre.md": 2350,
-    "docs/distribution/LAUNCHER_V2_IMPLEMENTATION.md": 2950,
-    "docs/distribution/SETUP.md": 2650,
-    "docs/guide_source_runtime_contract.md": 6350,
-    "docs/guides/ATLAS_GUIDE_CONFORMITY.md": 8950,
-    "docs/guides/GENERATEUR_PARCOURS_HORS_LIGNE.md": 8400,
-    "docs/organizer/mirror-feasibility.md": 17550,
-    "docs/performance/launcher-v2-startup-contract.md": 1900,
     "docs/plans/guides-2026-10-24/04-entete-guide-succes-maquette.md": 1650,
     "docs/plans/guides-2026-10-24/05-navigation-ergonomie-colonne-droite.md": 1750,
     "docs/roadmap/ATLAS_IDEES_AMELIORATIONS_2026-10-28.md": 2050,
-    "docs/roadmap/GITHUB_OPEN_SOURCE_INTEGRATION_2026-10-31.md": 4950,
 }
 DOCS_DATED_LEGACY = frozenset({
     "docs/plans/guides-2026-10-24/02-progression-valider-equipe.md",
@@ -247,9 +235,9 @@ def recommended_context(paths: Iterable[str]) -> list[str]:
     if domains & {"ui", "runtime", "encyclopedia", "guide"}:
         documents.append("PERFORMANCE_GUARDRAILS.md")
     if "guide" in domains:
-        documents.append("GUIDE_ULTIME_STATUS.md")
+        documents.append("docs/guides.md")
     if domains & {"quality", "tests"}:
-        documents.append("ROAD_IA.md")
+        documents.append("docs/outils.md")
         documents.append("ZERO_TRUST_RULES.md")
     if domains & {"quality", "tests", "guide"}:
         documents.append("PHASE_CERTIFICATION.md")

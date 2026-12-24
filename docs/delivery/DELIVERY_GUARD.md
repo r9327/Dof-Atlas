@@ -48,3 +48,13 @@ ID oublié, SHA périmé, fichier absent ou issue de suivi fermée : contrôle r
 Le garde lit la PR comme une donnée, depuis la base de confiance, sans droit
 d'écriture. Il ne prouve ni que les tests passent ni que le comportement est bon. Son
 statut doit être exigé dans le ruleset par le propriétaire (#266).
+
+## Protection de `main`
+
+- PR obligatoire, à jour avec `main`, contrôles exigés verts, discussions résolues. Ni
+  suppression ni push forcé.
+- Modèles : `.github/rulesets/integration-branch.json` (un seul mainteneur) et
+  `max-security.json` (avec un second relecteur). Un fichier du dépôt ne change pas les
+  réglages GitHub : seul le propriétaire le fait.
+- Laisser « Allow auto-merge » éteint : il compte un contrôle sauté comme vert.
+- Actions épinglées par SHA, runners GitHub seulement, dépendances Python avec empreintes.

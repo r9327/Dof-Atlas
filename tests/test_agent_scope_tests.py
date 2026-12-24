@@ -63,7 +63,7 @@ class AgentScopeTestMappingTests(unittest.TestCase):
             "app/modules/encyclopedia/views/shared_manual_guide_view.py",
             "tools/atlas_guide_package_publisher.py",
             "tests/test_atlas_guide_package_publisher.py",
-            "docs/guides/ATLAS_GUIDE_CONFORMITY.md",
+            "docs/guides.md",
         ]
 
         payload = agent.impact_payload(ROOT, paths)
