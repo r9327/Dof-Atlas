@@ -25,6 +25,7 @@ from app.ui.components import (
     AtlasGuideParticipantPortrait,
     atlas_guide_symbol_icon as _guide_symbol_icon,
 )
+from app.ui.guide_fields import AtlasGuideNote
 from app.ui.theme import PALETTE
 
 
@@ -174,8 +175,7 @@ class ParticipantsView(GuideUltimeManualView):
             self.participants_layout.addWidget(button)
             if classes.count(getattr(character, "class_key", "")) > 1:
                 # Two portraits of the same class look alike: the start of the name tells them apart.
-                short = QLabel(character.label[:SHORT_NAME])
-                short.setObjectName("GuideParticipantsEmpty")
+                short = AtlasGuideNote(character.label[:SHORT_NAME])
                 short.setToolTip(character.label)
                 self.participants_layout.addWidget(short)
         self._refresh_connection_notice(everyone)
@@ -191,14 +191,12 @@ class ParticipantsView(GuideUltimeManualView):
             self._connection_notice = QFrame(self)
             row = QHBoxLayout(self._connection_notice)
             row.setContentsMargins(0, 0, 0, 0)
-            self.connection_label = QLabel()
-            self.connection_label.setObjectName("GuideParticipantsEmpty")
+            self.connection_label = AtlasGuideNote("")
             self.show_all_button = AtlasButton("", size="compact")
             self.show_all_button.clicked.connect(
                 lambda _checked=False: self._show_all_toggled(not self._show_all_characters))
-            row.addWidget(self.connection_label)
+            row.addWidget(self.connection_label, 1)
             row.addWidget(self.show_all_button)
-            row.addStretch(1)
             self._header_content_layout.insertWidget(1, self._connection_notice)
         self.connection_label.setText("" if connected else "Aucun personnage connecté")
         self.show_all_button.setText(

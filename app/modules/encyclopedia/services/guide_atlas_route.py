@@ -56,13 +56,16 @@ def linked_text(text: str, runs: list[list[Any]]) -> list[list[Any]]:
 class LineView:
     """One line as shown: the owner's words first, and what is left to review."""
 
-    __slots__ = ("key", "line", "edit", "fingerprint")
+    __slots__ = ("key", "line", "edit")
 
     def __init__(self, step: str, line: dict[str, Any], edits: dict[str, dict[str, Any]]) -> None:
         self.key = f"{step}/{line['id']}"
         self.line = line
         self.edit = edits.get(self.key, {})
-        self.fingerprint = line_fingerprint(line["t"])
+
+    @property
+    def fingerprint(self) -> str:
+        return line_fingerprint(self.line["t"])
 
     @property
     def runs(self) -> list[list[Any]]:

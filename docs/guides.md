@@ -99,9 +99,7 @@ Il faut les données du jeu (`docs/donnees.md`). Sortie 1 : deux
 constructions différentes; 2 : entrée absente ou non conforme. Résultats et bilan chiffré
 (`_report.json`) : `data/encyclopedia/guides/unified/`.
 
-## Mettre un guide importé en service
-
-Circuit réservé à un export externe; les 95 guides suivent la section suivante.
+## Mettre en service un export externe
 
 1. **Comparer** avec `tools.atlas_guide_conformity` : zéro écart, inventaire complet.
 2. **Préparer** un candidat hors de l'app : `tools.atlas_guide_pipeline`.
@@ -124,13 +122,15 @@ py -3.13 -m tools.guide_atlas           # contrôle, n'écrit rien
 py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 ```
 
-- `* à modifier` : un fait manque, se contredit ou n'est montré que par une image. Jamais
-  deviné. Le compteur baisse quand le propriétaire valide sa version.
-- « Modifier cette étape » : texte, astuce et capture. Tout est gardé hors Git dans
-  `data/local/guide_edits/`, à côté des guides : une régénération n'y touche pas. Si la ligne
-  d'Atlas a changé depuis, l'astérisque revient et la version du propriétaire reste affichée.
-- « Captures à faire » : étape, position à copier, quoi montrer.
-- En-tête : prérequis cochés par personnage, objets, donjons, monstres, métiers.
+- Contrôle action par action avec la source : un écart bloque. Une action mal comprise garde
+  un `*` fluo, sa raison au survol et dans « à modifier ». Jamais deviné.
+- « Modifier » : texte, astuce, capture, gardés hors Git dans `data/local/guide_edits/`; une
+  régénération n'y touche pas. Si la ligne d'Atlas a changé, le `*` revient et la version du
+  propriétaire reste affichée.
+- Pages de 8 à 16 lignes, étape jamais coupée. Une case par étape; « Valider » coche les
+  étapes affichées, « Annuler » revient. Réouverture à la première étape non faite.
+- En-tête : « Ressources » et « À faire », replié après la première page, choix retenu.
+- Personnages connectés seulement; un déconnecté ne reçoit rien et garde sa progression.
 - Un fichier qui ne correspond pas à l'index ne s'ouvre pas. Retour arrière : annuler le
   commit; la progression n'est pas touchée.
 
