@@ -22,9 +22,14 @@ from app.ui.unity_skin import (
 )
 
 
-def _flush_deferred_deletes() -> None:
-    """Run pending ``deleteLater`` calls: ``processEvents`` alone never does."""
-    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+def _delete_now(widget: QWidget) -> None:
+    """Run this widget's ``deleteLater``: ``processEvents`` alone never does.
+
+    Only this widget: deleting every object left by other modules at once can
+    abort the whole test process.
+    """
+    widget.deleteLater()
+    QApplication.sendPostedEvents(widget, QEvent.DeferredDelete)
 
 
 class UnitySkinTests(unittest.TestCase):
@@ -735,11 +740,13 @@ class UnitySkinTests(unittest.TestCase):
 
     def test_top_navigation_hover_menu_is_keyboard_accessible_and_clickable(self) -> None:
         from PySide6.QtWidgets import QMenu
-        from main import HoverMenuButton
+        from main import AtlasWindow, HoverMenuButton
 
-        # Windows already released by earlier modules must not show themselves
-        # here: Qt closes an open popup when another window appears.
-        _flush_deferred_deletes()
+        # A window left by an earlier module must not show itself here once its
+        # preload ends: Qt closes an open popup when another window appears.
+        for other in QApplication.topLevelWidgets():
+            if isinstance(other, AtlasWindow):
+                other.preload_poll_timer.blockSignals(True)
         button = HoverMenuButton("Outils")
         menu = QMenu(button)
         activated: list[str] = []
@@ -888,8 +895,7 @@ class UnitySkinTests(unittest.TestCase):
         finally:
             window.quit_requested = True
             window.close()
-            window.deleteLater()
-            _flush_deferred_deletes()
+            _delete_now(window)
         # A surviving window finishes its preload during a later test, shows
         # itself and closes whatever popup that test has open.
         self.assertFalse(isValid(window))
