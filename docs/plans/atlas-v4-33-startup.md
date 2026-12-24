@@ -46,7 +46,7 @@ Preuves d'identité :
 ## Audits OPTV
 - **OPTV-001 — squelettes de chargement : sans objet.** Atlas affiche déjà une fenêtre de préparation avec progression réelle (`app/ui/preload_popup.py`), puis un Accueil complet. Un squelette ajouterait un affichage nouveau, hors du périmètre à affichage constant.
 - **OPTV-020 — rendu à la construction : équivalent en place.** Les catalogues sont compilés dans des caches locaux par des processus séparés (`app/startup_cache_domain_worker.py`), puis relus aux lancements suivants. Livrer ces caches déjà prêts supprimerait l'attente du premier lancement, mais ils sont liés aux dates et chemins des fichiers installés : changement de format et de distribution, non fait ici.
-- **OPTV-021 — scripts tiers différés : en place.** QtWebEngine, les raccourcis clavier et les macros ne sont pas importés au démarrage ; `tests/test_main_startup_import_boundaries.py` le garantit. Le retrait de QtWebEngine du paquet est suivi dans #670.
+- **OPTV-021 — scripts tiers différés : en place.** QtWebEngine, les raccourcis clavier et les macros ne sont pas importés au démarrage ; `tests/test_main_startup_import_boundaries.py` le vérifie : il passe, lancé à la main avec pytest, mais la CI ne le lance pas encore (#674). Le retrait de QtWebEngine du paquet est suivi dans #670.
 - **OPTV-033 — démarrage et caches :** réalisé ci-dessus. Les quatre temps (fenêtre peinte, action acceptée, premier résultat, fin de préparation) restent tracés par `app/distribution/startup_trace.py`.
 
 ## Limites
