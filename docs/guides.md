@@ -15,19 +15,18 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 ## Règles produit
 
 - **Une fiche source = une fiche Atlas.** Rien n'est résumé, fusionné ni inventé.
-- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu.
+- **Un seul lecteur** : `SharedGuideManualView` et ses cartes.
 - Cliquer une coordonnée copie `/travel x,y`; rien n'est envoyé au jeu. Invalide : refusée.
 - Pas à pas : cliquer un nom le copie; `↗` ouvre la fiche, une fois par étape. Ailleurs, le nom
-  ouvre la fiche. « Étape 33 » ouvre cette étape, aussi d'un autre guide; aucun lien si le
-  guide visé n'est pas dit. « ← Retour » rend étape, hauteur, personnages.
+  ouvre la fiche. Données du jeu illisibles : guide ouvert, sans `↗`. « Étape 33 » ouvre
+  cette étape, aussi d'un autre guide; aucun lien si le guide n'est pas dit. « ← Retour » rend étape, hauteur, personnages.
 - « Paramètres » : copier la position suivante en validant, ou par raccourci (jamais celui de
   l'Organizer).
 - L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
   validée par ce personnage.
 - Valider une fiche est un geste du joueur. Une quête citée ne prouve pas que la fiche
   est finie. Une case cochée ne termine ni quête ni succès.
-- Préparation : quantités réelles, sans double comptage. Une quantité absente reste
-  absente.
+- Préparation : quantités réelles, sans double comptage. Rien d'inventé.
 - L'accueil ne charge que les métadonnées; une route est chargée au clic.
 
 ## Identités et progression
@@ -36,8 +35,7 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 - Guide importé : `source_guide:<guide_id>`; fiche : `source:<guide_id>:<source_step_id>`.
 - `GuideProgressService` est le seul à écrire. Guides, Quêtes et Succès partagent la
   même vérité.
-- Droits et prérequis sont revérifiés à chaque écriture. Un service libéré ne peut
-  plus écrire.
+- Droits et prérequis sont revérifiés à chaque écriture. Un service libéré n'écrit plus.
 - Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact :
   « inconnue », jamais 100 %.
 

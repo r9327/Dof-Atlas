@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import tempfile
 import threading
 import time
 import unittest
+from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -15,13 +19,14 @@ from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip
 
-from app.constants import KEY_COPY_POSITION_HOTKEY, KEY_NEXT_CHARACTER_HOTKEY, KEY_STOP_SCRIPT_HOTKEY, KEY_SWITCH_MOVEMENT
+from app import quest_catalog_details
+from app.constants import RAW_QUEST_DATA_DIR, KEY_COPY_POSITION_HOTKEY, KEY_NEXT_CHARACTER_HOTKEY, KEY_STOP_SCRIPT_HOTKEY, KEY_SWITCH_MOVEMENT
 from app.core import runtime_state
 from app.core.hotkey_owners import COPY_POSITION, COPY_POSITION_LABEL, client_slot_hotkey_key
 from app.core.settings import load_settings
 from app.input.hotkeys import COMMAND_ACTIONS, build_hotkey_actions
 from app.modules.encyclopedia.constants import GUIDES_TAB, QUESTS_TAB
-from app.modules.encyclopedia.providers import QuestProvider
+from app.modules.encyclopedia.providers import QuestProvider, quest_provider
 from app.modules.encyclopedia.services import guide_next_position
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
 from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, PREFIX, AtlasGuideLibrary
@@ -38,7 +43,7 @@ from app.services.profile_settings_service import ProfileSettingsService
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
 
 DOMAKURO, BAMBOO_STEP = 2212, 38  # "Sous le bois de sa colère", then "Au nom de l'Art" in the next step
-LONG_STEP = 105  # its page scrolls in a low window
+LONG_GUIDE, LONG_STEP = 2239, 56  # 28 lines: taller than a low window whatever the size of the letters
 ARROW = re.compile(r'<a href="atlas-entity:(\w+):(\d+)"')
 
 
@@ -325,6 +330,78 @@ class StepLinkTests(unittest.TestCase):
         self.assertEqual(opened, [("here", 4)])
 
 
+class UnreadableGameDataTests(unittest.TestCase):
+    """The guide always opens: without the quest data it only loses its arrows, until the data is back."""
+
+    CATEGORIES = "quest_categories.json"
+    LOG = "app.modules.encyclopedia.services.guide_sheets"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
+        service = EncyclopediaService(quest_provider=QuestProvider())
+        cls.achievements, cls.provider = service.achievement_provider, service.guide_provider
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.data = self.root / "game"
+        (self.data / "languages").mkdir(parents=True)
+        for name in ("languages/fr.json", "quests.json", "achievements.json", "achievement_objectives.json", "achievement_categories.json"):
+            shutil.copyfile(RAW_QUEST_DATA_DIR / name, self.data / name)
+        load = partial(quest_catalog_details.load_lazy_catalog, cache_root=self.root / "cache")
+        for change in (patch.object(quest_catalog_details, "_CACHE_ROOT", self.root / "cache"),
+                       patch.object(quest_catalog_details, "load_lazy_catalog", load),
+                       patch.multiple(quest_provider, RAW_QUEST_DATA_DIR=self.data, _DEFAULT_DATA_DIR=self.data.resolve(),
+                                      _SHARED_DEFAULT_CATALOG=None)):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def _shown_links(self, view) -> list[str]:
+        labels = [label for sheet in view.step_pages.sheets.values() for label in sheet.findChildren(QLabel)]
+        return [link for label in (*labels, view.atlas_tools.quest) for link in _links(label)]
+
+    def _arrows(self, view) -> int:
+        return sum(link.startswith("atlas-entity:") for link in self._shown_links(view))
+
+    def _reads_without_arrows(self) -> None:
+        quests = QuestProvider(data_dir=self.data)
+        with self.assertRaises(RuntimeError):
+            quests.get_quest(1)
+        reader = AtlasReader(self.root, self.provider, quests, self.achievements)
+        self.addCleanup(QCoreApplication.sendPostedEvents, None, QEvent.Type.DeferredDelete)
+        self.addCleanup(reader.close)
+        with self.assertLogs(self.LOG, "WARNING") as log:
+            view = reader.open(DOMAKURO)
+            view._show_index(BAMBOO_STEP)
+        self.assertEqual(len(log.records), 1)  # said once, not at each name
+        self.assertIsNotNone(log.records[0].exc_info)
+        self.assertEqual(self._arrows(view), 0)
+        # Names still copy, pages turn, and a step still ticks for its character.
+        links = self._shown_links(view)
+        for copied in ("item-copy:", "travel-copy:"):
+            self.assertTrue(any(link.startswith(copied) for link in links), links)
+        before = view.step_pages.rendered
+        view.step_pages.turn(1)
+        self.assertEqual(view.step_pages.rendered.start, before.stop)
+        index = view.step_pages.rendered.start
+        view.step_pages.ticks[index].click()
+        self.assertTrue(view._card_complete("character:1", view.service.cards[index], index))
+        # The data comes back: the same reader draws its arrows again.
+        shutil.copyfile(RAW_QUEST_DATA_DIR / self.CATEGORIES, self.data / self.CATEGORIES)
+        with self.assertNoLogs(self.LOG, "WARNING"):
+            view._show_index(BAMBOO_STEP)
+        self.assertGreater(self._arrows(view), 0)
+
+    def test_file_missing(self) -> None:
+        self._reads_without_arrows()
+
+    def test_file_damaged(self) -> None:
+        (self.data / self.CATEGORIES).write_text('{"references": [', encoding="utf-8")
+        self._reads_without_arrows()
+
+
 class ReturnToGuideTests(unittest.TestCase):
     """The real Encyclopedia page: its tabs release the guide while the sheet is open."""
 
@@ -361,7 +438,7 @@ class ReturnToGuideTests(unittest.TestCase):
         return self.page._guide_return
 
     def leave(self) -> tuple[int, int]:
-        self.page.navigate_to_guide(f"source_guide:{DOMAKURO}")
+        self.page.navigate_to_guide(f"source_guide:{LONG_GUIDE}")
         self.wait(lambda: self.reader.step_pages is not None and self.reader.scroll.verticalScrollBar().maximum() > 0)
         QTest.qWait(80)
         self.reader._show_index(LONG_STEP)
@@ -385,7 +462,7 @@ class ReturnToGuideTests(unittest.TestCase):
         self.way_back.button.click()
         self.assertEqual(self.page.current_tab_label(), GUIDES_TAB)
         QTest.qWait(500)
-        self.assertEqual(self.page.guides_view.current_guide_id, f"source_guide:{DOMAKURO}")
+        self.assertEqual(self.page.guides_view.current_guide_id, f"source_guide:{LONG_GUIDE}")
         self.assertEqual((self.reader.view_index, self.reader.scroll.verticalScrollBar().value()), place)
         self.assertEqual(self.reader.shown_people(), (True, frozenset({"character:7"})))
         self.assertTrue(self.way_back.button.isHidden())
@@ -409,11 +486,15 @@ class ReturnToGuideTests(unittest.TestCase):
         sheet._copy_link_target(href)
         self.assertIs(self.reader, reader)  # same guide: nothing is built again
         self.assertEqual(reader.view_index, 23)
-        row = reader.step_pages.sheets[23].parentWidget()
-        self.assertTrue(row.property("marked"))
+        row = reader.step_pages.rows[23]
+        self.assertEqual(row.mark_strength, 1.0)
+        line = row._mark.geometry()
+        self.assertEqual((line.width(), line.top(), line.height()), (2, row.y(), row.height()))
+        self.assertLess(line.right(), row.x())  # in the margin: nothing under the text, nothing moves
         self.assertEqual((self.way_back.button.text(), self.way_back.button.isHidden()), ("← Retour", False))
         reader.step_pages._mark_timer.timeout.emit()
-        self.assertFalse(row.property("marked"))
+        self.wait(lambda: 0 < row.mark_strength < 1)  # it fades, it does not vanish
+        self.wait(lambda: row.mark_strength == 0)
         self.way_back.button.click()
         QTest.qWait(450)
         self.assertEqual((reader.view_index, bar.value()), place)
@@ -426,7 +507,7 @@ class ReturnToGuideTests(unittest.TestCase):
         self.reader.step_pages.sheets[21]._copy_link_target(f"guide-step:{guide.replace(':', '%3A')}:27")
         QTest.qWait(50)
         self.assertEqual((self.page.guides_view.current_guide_id, self.reader.view_index), (guide, step - 1))
-        self.assertTrue(self.reader.step_pages.sheets[26].parentWidget().property("marked"))
+        self.assertEqual({n: row.mark_strength for n, row in self.reader.step_pages.rows.items() if row.mark_strength}, {26: 1.0})
         quest = next(quest for row in self.reader.service.atlas_guide["steps"] for quest in row["quests"])
         self.reader._open_quest_from_card(quest, "", self.reader.view_index)
         self.assertEqual(self.way_back.button.text(), "← Retour au guide")

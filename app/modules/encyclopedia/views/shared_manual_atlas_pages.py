@@ -14,12 +14,12 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QSpinBox, QStyle, QStyleOptio
 from app.core.character_identity import is_character_key
 from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, page_lines, step_line_cost
 from app.modules.encyclopedia.views.shared_manual_atlas_links import copy_next_position
-from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox, set_unity_widget_property
-from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideTick
+from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox
+from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideStepRow, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 UNDO_MS = 8000  # how long "Annuler" stays after "Valider et continuer"
-MARK_MS = 1800  # how long the step a link opened stays marked
+MARK_MS = 2000  # how long the step a link opened stays marked, before the line fades
 # The room for lines comes from the window alone: opening the header must not regroup the pages.
 _AROUND_PX = 224  # folded header, bar and footer
 _CURSOR_PX = 8  # what the text field of a counter keeps for itself, on both sides
@@ -42,6 +42,7 @@ class AtlasStepPages:
         self.rendered = range(0)
         self.ticks: dict[int, AtlasGuideTick] = {}
         self.sheets: dict[int, Any] = {}
+        self.rows: dict[int, AtlasGuideStepRow] = {}
         self._pages: tuple[range, ...] = ()
         self._key: tuple[int, int, int] | None = None
         self._undo: list[tuple[int, tuple[str, ...]]] = []
@@ -88,14 +89,14 @@ class AtlasStepPages:
         self._marked = index
         self._mark_timer.start()
         self.view._show_index(index)
-        row = self.sheets[self.view.view_index].parentWidget() if self.view.view_index in self.sheets else None
+        row = self.rows.get(self.view.view_index)
         if row is not None:
             QTimer.singleShot(0, row, lambda: self.view.scroll.verticalScrollBar().setValue(row.y()))
 
     def _unmark(self) -> None:
-        sheet, self._marked = self.sheets.get(self._marked), -1
-        if sheet is not None:
-            set_unity_widget_property(sheet.parentWidget(), "marked", False)
+        row, self._marked = self.rows.get(self._marked), -1
+        if row is not None:
+            row.fade_mark()
 
     def refresh_counter(self) -> None:
         """« Page 5 / 45 »; the steps shown are said on hover."""
@@ -117,14 +118,15 @@ class AtlasStepPages:
         view = self.view
         self.ticks.clear()
         self.sheets.clear()
+        self.rows.clear()
         self.rendered = self.current()
         shown = None
         for number in self.rendered:
             if number > self.rendered.start:
                 view.cards_layout.addWidget(AtlasGuideDivider(view.content))
-            row = QFrame(view.content)
-            row.setObjectName("GuideManualLineRow")
-            row.setProperty("marked", number == self._marked)
+            row = self.rows[number] = AtlasGuideStepRow(view.content)
+            if number == self._marked:
+                row.mark()
             layout = QHBoxLayout(row)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(GUIDE_READING_METRICS["row_spacing"])
