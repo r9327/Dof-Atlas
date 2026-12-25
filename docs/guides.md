@@ -140,10 +140,10 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 ## Générateur de parcours
 
 `tools.guide_routes` ordonne hors ligne deux profils : **Ultime** (succès) et **Rush**
-(Dofus et niveaux). Il ne publie rien et ne lit pas la progression.
+(Dofus et niveaux). Il ne publie rien.
 
 - On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
-- Priorité : prérequis, niveaux, moins de cartes revisitées, moins de marche.
+- Priorité : prérequis, niveaux, cartes revisitées, marche.
 - Deux cartes aux mêmes coordonnées sont différentes.
 - Combat commun : boss, salle, instance, prises et prérequis identiques.
 - Stocks jamais supposés acquis. Événements exclus.
