@@ -59,7 +59,7 @@ class GuideReadingTests(unittest.TestCase):
     def test_the_way_without_the_potion_says_otherwise(self) -> None:
         said = self._lines(2263, 520)
         self.assertEqual("Sinon, aller en [-12,19]", said[said.index("Utiliser Potion de Gisgoul") + 1])
-        self.assertIn("Sinon, aller en [34,-40]", self._lines(2234, 192))
+        self.assertIn("Sinon, aller en [20,-29]", self._lines(2234, 192))
         self.assertIn("Sinon, continuer", self._lines(2289, 69))
         source = {"actions": [{"n": 1, "units": [{"path": [{"do": "at", "to": [1, 2]}], "when": ["otherwise"]}]}]}
         self.assertTrue(other_case({"lines": [_row(1, "Aller en [1,2]")]}, source))
@@ -99,6 +99,24 @@ class GuideReadingTests(unittest.TestCase):
     def test_one_goes_out_before_choosing_the_next_step(self) -> None:
         lines = self._lines(2249, 146)
         self.assertLess(lines.index("Sortir"), lines.index("Selon votre choix à l'étape 114"))
+
+    def test_the_inn_of_a_zaap_is_not_left_before_that_zaap(self) -> None:
+        self.assertEqual(["Parler à Mira Hagata", "Aller en [22,-29]"], self._lines(2212, 62))
+        self.assertIn("Sortir", self._lines(2221, 6))
+        self.assertIn("Sortir de la Taverne du Pandazaap", self._lines(2234, 7))
+
+    def test_the_way_is_never_left_after_its_arrival(self) -> None:
+        for guide, step, last in ((2289, 67, "[-74,-83]"), (2590, 8, "[-5,10]"), (2217, 38, "[27,-30]"), (2234, 192, "[34,-40]"), (2273, 11, "[2,-13]")):
+            lines = self._lines(guide, step)
+            self.assertIn(last, lines[-1])
+            self.assertFalse([line for line in lines[:-1] if last in line], f"{guide}:{step}")
+
+    def test_a_name_never_sticks_to_the_next_word(self) -> None:
+        for number, guide in self.guides.items():
+            for step in guide["steps"]:
+                for line in step["lines"]:
+                    for named, said in itertools.pairwise(line["t"]):
+                        self.assertFalse(len(named) > 1 and re.match(r"\w{2}", said[0]), f"{number}:{step['n']} {layout.text(line)}")
 
     def test_one_quest_of_a_list_is_not_the_whole_list(self) -> None:
         self.assertEqual("Parler à Darwin Chester pour commencer une des quêtes suivantes :", self._lines(3794, 255)[0])

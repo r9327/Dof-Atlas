@@ -120,7 +120,7 @@ class GuideDataTests(unittest.TestCase):
         self.assertEqual(self._lines(2263, 669)["a4"], "Rejoindre l'Atelier des bûcherons")
         self.assertEqual(list(self._lines(2263, 586).values())[-2:], ["Aller 1 map en bas", "Aller en [-23,36]"])  # then the zaap
         boat = list(self._lines(2268, 56).values())
-        self.assertEqual(boat[-6:], ["Aller en [20,-29]", "Sortir", "Aller 2 maps en bas", "Aller 7 maps à droite",
+        self.assertEqual(boat[-6:], ["Aller en [20,-29]", "Sortir de la Taverne du Pandazaap", "Aller 2 maps en bas", "Aller 7 maps à droite",
                                      "Prendre le bateau vers l'île de Grobe", "Arriver en [34,-40]"])
 
     def test_a_second_zaap_or_a_way_out_is_not_a_single_leg(self) -> None:

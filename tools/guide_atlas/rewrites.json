@@ -1305,10 +1305,10 @@
 "1|{dungeon:55} : avec {item:28448} (voir l'étape 40)",
 "1|{dungeon:51} : avec {item:28447} (voir l'étape 41)",
 "1|Chaque idole change le combat : lire ses effets avant de commencer",
-"1|2. Une fois les donjons terminés, passer à l'étape 42 et aller en [27,-30] :",
+"1|2. Une fois les donjons terminés, passer à l'étape 42 :",
 "1|Aller en [20,-29]",
 "1|Sortir",
-"1|Aller 7 maps à droite, 1 map en haut"
+"1|Aller 7 maps à droite, 1 map en haut jusqu'à [27,-30]"
 ],
 "told": [
 1
@@ -2698,6 +2698,32 @@
 "8|4. Aller en [22,-26]"
 ]
 },
+"2234.65": {
+"of": "31da9104f6d1",
+"lines": [
+"1|Si 1 heure est passée depuis l'étape 38, entrer dans la distillerie",
+"1|Au besoin, regarder l'heure indiquée sur {item:23539} dans vos objets de quête",
+"1|Cliquer sur la cuve de distillat en haut",
+"2|Sinon, en attendant, vaincre ces monstres d'Akwadala :",
+"3|☐ Vaincre 25 × {monster:6203}",
+"4|☐ Vaincre 25 × {monster:6229}",
+"5|☐ Vaincre 25 × {monster:6230}",
+"6|☐ Vaincre 25 × {monster:6231}",
+"7|Dès que la cuve de distillat est cliquable, aller en [22,-29]"
+],
+"out": [
+[
+"at",
+20,
+-29
+],
+[
+"walk",
+2,
+"à droite"
+]
+]
+},
 "2234.71": {
 "of": "3062e64aafa6",
 "lines": [
@@ -2964,6 +2990,26 @@
 "told": [
 1,
 8
+]
+},
+"2234.192": {
+"of": "684d47f92543",
+"lines": [
+"1|Entrer dans le dojo",
+"1|Parler à Maître du Pandawushu",
+"1|Lui parler à nouveau pour lancer le combat en solo (adversaire inconnu)",
+"1|Une fois le combat gagné, reparler à Maître du Pandawushu pour terminer la quête {quest:2185}",
+"1|Obtenir {item:23112}",
+"2|Avec le zaap du mont des Tombeaux, aller en [40,-44]",
+"4|Aller 1 map en haut",
+"5|Aller 3 maps à gauche",
+"6|Descendre l'escalier",
+"7|Sinon, aller en [20,-29]",
+"9|Sortir",
+"10|Aller 2 maps en bas",
+"11|Aller 7 maps à droite",
+"12|Prendre le bateau vers l'île de Grobe",
+"12|Arriver en [34,-40]"
 ]
 },
 "2234.193": {
@@ -7108,7 +7154,7 @@
 "2|{npc:3899}",
 "3|{npc:3898}",
 "4|{npc:3900}",
-"5|{npc:3901}pour commencer la quête {quest:1863}",
+"5|{npc:3901} pour commencer la quête {quest:1863}",
 "7|Aller 1 map en haut",
 "8|Aller 3 maps à droite",
 "9|Aller 1 map en haut",
@@ -9483,6 +9529,13 @@
 "8|Avant le combat, lire l'étape suivante"
 ]
 },
+"2273.11": {
+"of": "60d8d9d7052f",
+"lines": [
+"1|Parler à Chasseur d'étoiles le plus à droite",
+"1|Aller en [2,-14], puis en [2,-13]"
+]
+},
 "2274.3": {
 "of": "64596d601c7d",
 "lines": [
@@ -11120,6 +11173,21 @@
 "16|Aller en [-34,-58]"
 ]
 },
+"2289.67": {
+"of": "48e27240640a",
+"lines": [
+"1|Entrer dans la Tour des ordres",
+"2|Monter les marches",
+"3|Prendre le passage à gauche",
+"4|Monter les marches",
+"5|Cliquer sur la sphère#",
+"5|Parler à Jiva, répondre « Répondre que vous êtes prêt à revoir vos priorités le temps de vaincre Corruption »",
+"6|Sortir",
+"7|Aller en [-67,-77]",
+"8|Aller 4 maps à gauche",
+"9|Aller 1 map en bas jusqu'à [-74,-83]"
+]
+},
 "2289.68": {
 "of": "c69862221ecd",
 "lines": [
@@ -11712,6 +11780,26 @@
 "3|À 14 % sur {monster:3309}, seulement dans {dungeon:66}",
 "4|À 22 % sur {monster:793}, avec {item:8162} pour éviter la malédiction",
 "6|5. Retourner en [-1,22] avec les bonbons"
+]
+},
+"2590.8": {
+"of": "6b07d35abb17",
+"lines": [
+"1|Entrer dans la grotte",
+"1|Aller en [-6,10]",
+"1|Parler à {npc:6711}, répondre « Lui dire que vous êtes à la recherche d'un mage bwork » pour terminer la quête {quest:2034}",
+"2|Lui parler à nouveau pour commencer la quête {quest:2045}",
+"2|Vérifier que vous avez :",
+"3|☐ 30 × {item:8145} (à acheter à l'hôtel de vente des consommables)",
+"4|☐ 10 × {item:1689} (à acheter à l'hôtel de vente des ressources, ou à fabriquer, Alchimiste 20)",
+"5|Obtenir 5 × {item:20055} à 100 % sur {monster:793}, {monster:794}",
+"5|Penser à porter {item:8162} pour éviter la transformation",
+"6|Une fois les ressources obtenues, aller en [-1,13]",
+"8|Aller 4 maps en haut",
+"9|Passer par le portail des Bworks",
+"10|Aller 2 maps à gauche",
+"11|Aller 2 maps en bas",
+"12|Aller 1 map à gauche jusqu'à [-5,10]"
 ]
 },
 "2595.1": {
@@ -13737,6 +13825,33 @@
 ],
 "told": [
 2
+]
+},
+"3795.53": {
+"of": "ea2de85cd059",
+"lines": [
+"1|Une fois sur l'Île de Nowel, obtenir :",
+"2|☐ 7 × {item:12956} à 36 % sur {monster:867} (Terre de Nowel)",
+"3|☐ 3 × {item:12957} à 30 % sur {monster:843} (Taïga de Nowel)",
+"4|☐ 10 × {item:12932} à 100 % sur {monster:843} (Taïga de Nowel)",
+"9|Une fois les ressources obtenues, aller en [22,-28]"
+],
+"out": [
+[
+"at",
+20,
+-29
+],
+[
+"walk",
+1,
+"en bas"
+],
+[
+"walk",
+2,
+"à droite"
+]
 ]
 },
 "3795.59": {

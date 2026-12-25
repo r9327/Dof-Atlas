@@ -42,7 +42,7 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
             step, rest, lambda units: fidelity.expected(units, facts, number), {*listed, *fidelity.written(notes, facts)},
             "\n".join("".join(run[0] for run in row["t"]) for row in mine), counted, needs["advised"])]
     quests = [step["quests"] for step in guide["steps"]]
-    left = opponents.complete(left, quests, facts)
+    left = arrivals.name_the_inn(opponents.complete(left, quests, facts), facts)
     simple = travel.simplify(left, facts, quests)
     known = worlds.of_steps(extracted["steps"], facts)
     stood: tuple[int, int] | None = None

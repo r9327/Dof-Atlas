@@ -155,9 +155,12 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
     steps = copy.deepcopy(steps)
     known = worlds.of_steps(steps, facts)
     inside, last = "", None
+    from_zaap: set[int] = set()
     for index, step in enumerate(steps):
         place = step.get("position")
         arrivals.past_doors(slots_of(step), arrivals.place_of(step))
+        if arrivals.door_of_the_zaap(slots_of(step)):
+            from_zaap.add(index)
         if not place or known[index] != WORLD:
             inside, last = "deep", None
             continue
@@ -173,7 +176,8 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
         arrivals.quiet_quests(slots_of(step), quests[index] if quests else ())
         if index + 1 < len(steps) and known[index + 1] == WORLD and after in facts.outside and known[index] in (WORLD, "", None):  # /travel does not leave a dimension
             routes.shorten(slots_of(step), after)
-        arrivals.past_doors(slots_of(step), here, skis=True)
+        if index not in from_zaap:  # the zaap itself is no longer written by now
+            arrivals.past_doors(slots_of(step), here, skis=True)
         arrivals.without_stops(slots_of(step), here, after, facts)
         arrivals.arrival_last(slots_of(step), here, after)
         arrivals.straight(slots_of(step), after, facts)

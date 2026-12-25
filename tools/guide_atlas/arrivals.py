@@ -197,11 +197,28 @@ def is_zone(fact: Fact) -> bool:
 
 
 _INN = 848546  # "Taverne du Pandazaap": the zaap of Pandala stands inside
+_INN_AT = (20, -29)
 
 
 def is_inn(last: Fact, fact: Fact) -> bool:
     """The inn a zaap stands in: one goes out of it only when one took that zaap."""
     return last["do"] == "zaap" and fact["do"] == "exit" and fact.get("name") == _INN
+
+
+_INDOORS = frozenset({"enter", "enter_ref", "room", "through", "up", "down"})
+
+
+def name_the_inn(steps: list[dict[str, Any]], facts: Facts) -> list[dict[str, Any]]:
+    """"Zaap of Pandala, go out": one goes out of the inn it stands in, unless the step left one in another place."""
+    for step in steps:
+        inside, last = False, None
+        for fact in (fact for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
+            if fact["do"] == "exit":
+                if last and not inside and "name" not in fact and last["do"] == "zaap" and facts.zaaps.get(stop_key(last, None)) == _INN_AT:
+                    fact["name"] = _INN
+                inside = False
+            inside, last = inside or fact["do"] in _INDOORS, fact
+    return steps
 
 
 def past_the_inn(slots: list[Slot]) -> None:
@@ -227,6 +244,15 @@ def is_door(slot: Slot) -> bool:
     """Stairs, a ladder, a passage, a boat: one stands elsewhere once it is taken."""
     fact = slot.fact
     return fact["do"] in _LEADS_ON | _EDGE or fact["do"] == "enter" and fact.get("at") in _CROSSED or fact["do"] in ("named", "in_place") and not is_zone(fact)
+
+
+def door_of_the_zaap(slots: list[Slot]) -> bool:
+    """"[x,y] (zaap beside it), by the passage": the passage is taken from there, it does not lead there."""
+    slots = slots[:_tips(slots)]
+    found = next((rank for rank in range(len(slots) - 1, -1, -1) if _at(slots[rank].fact)), len(slots))
+    rest = slots[found + 1:]
+    left = list(itertools.dropwhile(lambda slot: slot.fact["do"] in STOPS, rest))
+    return len(left) < len(rest) and bool(left) and all(is_door(slot) for slot in left)
 
 
 def past_doors(slots: list[Slot], here: Place | None, skis: bool = False) -> None:

@@ -34,7 +34,7 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     left, top["preparation"]["notes"], top["prerequisites"]["told"] = ready.strip(
         extracted["steps"], level, header.counted(top), lambda unit: _told(unit, facts, number))
     quests = [_quests(solved) for _, solved in pairs]
-    simple = travel.simplify(opponents.complete(left, facts=facts, quests=quests), facts, quests)
+    simple = travel.simplify(arrivals.name_the_inn(opponents.complete(left, facts=facts, quests=quests), facts), facts, quests)
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
