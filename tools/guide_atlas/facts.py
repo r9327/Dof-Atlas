@@ -15,6 +15,8 @@ from tools.guide_atlas import travel, zaaps
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ROOT / "data/encyclopedia/guides"
+KEPT = frozenset({2, 17})  # quest objectives "show" and "make": the object stays with the player
+MOST = 0.8  # share of its zones that makes an area belong to one world
 TABLES = ("items", "item_types", "monsters", "npcs", "quests", "quest_objectives", "subareas", "areas",
           "dungeons", "achievements", "jobs", "recipes", "maps_information")
 SOUL_STONE_TYPES = frozenset({83, 85})
@@ -38,6 +40,10 @@ class Facts:
 
     def text(self, text_id: int) -> str:
         return " ".join(self.texts.get(str(text_id), "").split())
+
+    def boards(self, fact: dict[str, Any]) -> bool:
+        """A boat of the game, called by its name."""
+        return fact["do"] == "named" and self.text(fact["name"]).startswith(("Bateau", "Barque", "Péniche"))
 
     def name(self, table: str, entity: int) -> str:
         row = self.tables[table].get(entity)
@@ -86,6 +92,15 @@ class Facts:
                 found[int(row["worldMap"])].add((int(row["posX"]), int(row["posY"])))
         return {number: frozenset(places) for number, places in found.items()}
 
+    @cached_property
+    def known_places(self) -> frozenset[tuple[int, int]]:
+        """Every position of the game, rooms included."""
+        return frozenset((int(row["posX"]), int(row["posY"])) for row in self.tables["maps_information"].values())
+
+    def places(self, world: str) -> frozenset[tuple[int, int]]:
+        """Positions of a world that have a map."""
+        return self.world_maps.get(WORLDS[world].number, frozenset())
+
     def worlds_at(self, place: tuple[int, int] | None) -> list[str]:
         """Worlds that have a map there."""
         return [key for key, world in WORLDS.items() if place in self.world_maps.get(world.number, ())]
@@ -110,12 +125,72 @@ class Facts:
             found[self.name("areas", int(row.get("areaId") or 0)).casefold()].add(world)
         return {name: worlds.pop() for name, worlds in found.items() if name and len(worlds) == 1}
 
+    def zones_at(self, place: tuple[int, int]) -> frozenset[tuple[str, str]]:
+        """(world, name of its zone) of every map drawn at a position."""
+        return self._zones_at.get(place, frozenset())
+
+    @cached_property
+    def _zones_at(self) -> dict[tuple[int, int], frozenset[tuple[str, str]]]:
+        found: dict[tuple[int, int], set[tuple[str, str]]] = defaultdict(set)
+        for row in self.tables["maps_information"].values():
+            world, zone = self._world_keys.get(int(row.get("worldMap") or 0)), self.name("subareas", int(row.get("subAreaId") or 0))
+            if world and zone:
+                found[int(row["posX"]), int(row["posY"])].add((world, zone))
+        return {place: frozenset(zones) for place, zones in found.items()}
+
+    def world_of_map(self, number: int | None) -> str:
+        """The world a map is drawn in; nothing for a room, which no world map shows."""
+        row = self.tables["maps_information"].get(number or 0) or {}
+        return self._world_keys.get(int(row.get("worldMap") or 0), "")
+
+    @cached_property
+    def _world_keys(self) -> dict[int, str]:
+        return {world.number: key for key, world in WORLDS.items()}
+
+    def spot(self, row: dict[str, Any]) -> tuple[tuple[int, int], str] | None:
+        """Position and world of an objective or a quest start; a room is in the world of its zone."""
+        fact = self.tables["maps_information"].get(int(row.get("map") or 0))
+        if fact is None:
+            return None
+        world = self.world_of_map(row["map"]) or self._zone_worlds.get(int(fact.get("subAreaId") or 0), "")
+        return (int(fact["posX"]), int(fact["posY"])), world
+
+    def quest_spots(self, quest: int) -> list[tuple[tuple[int, int], str]]:
+        """Every place the game gives for a quest: where it starts, where its objectives are."""
+        row = self.quests.get(quest) or {}
+        return [spot for part in (*row.get("start", ()), *row.get("objectives", ())) if (spot := self.spot(part))]
+
+    @cached_property
+    def npc_worlds(self) -> dict[str, dict[tuple[int, int], set[str]]]:
+        """NPC name -> position -> worlds, from the exact maps of the quests; rooms are left out."""
+        found: dict[str, dict[tuple[int, int], set[str]]] = defaultdict(lambda: defaultdict(set))
+        for quest in self.quests.values():
+            for part in (*quest.get("start", ()), *quest.get("objectives", ())):
+                if part.get("npc") and self.world_of_map(part.get("map")):
+                    place, world = self.spot(part) or ((0, 0), "")
+                    found[self.name("npcs", part["npc"])][place].add(world)
+        return found
+
+    @cached_property
+    def npc_spots(self) -> dict[str, set[tuple[int, int]]]:
+        """NPC name -> every position the quests give, rooms included: a house keeps the position of its door."""
+        found: dict[str, set[tuple[int, int]]] = defaultdict(set)
+        for part in (part for quest in self.quests.values() for part in (*quest.get("start", ()), *quest.get("objectives", ()))):
+            if part.get("npc") and (spot := self.spot(part)) and spot[0] != (0, 0):
+                found[self.name("npcs", part["npc"])].add(spot[0])
+        return found
+
     def worlds_of(self, fact: dict[str, Any]) -> set[str]:
         """Worlds of the zones a source fact names."""
         zones = {int(zone) for zone in fact.get("subareas", ())}
-        areas = {int(area) for area in fact.get("areas", ())}
-        zones |= {zone for zone, row in self.tables["subareas"].items() if int(row.get("areaId") or 0) in areas} if areas else set()
-        return {self._zone_worlds[zone] for zone in zones if zone in self._zone_worlds}
+        worlds = {self._zone_worlds[zone] for zone in zones if zone in self._zone_worlds}
+        for area in map(int, fact.get("areas", ())):
+            count = Counter(self._zone_worlds[zone] for zone, row in self.tables["subareas"].items()
+                            if int(row.get("areaId") or 0) == area and zone in self._zone_worlds)
+            most = count.most_common(1)
+            # "in Incarnam": its one celestial temple does not make the area uncertain.
+            worlds |= {most[0][0]} if most and most[0][1] >= MOST * count.total() else set(count)
+        return worlds
 
     @cached_property
     def zaaps(self) -> dict[tuple[Any, ...], tuple[int, int]]:
@@ -170,13 +245,30 @@ class Facts:
         return self.text((row.get("parameters") or {}).get("parameter0", 0)) if row.get("typeId") == 0 else ""
 
     @cached_property
+    def _quest_ids(self) -> dict[str, list[int]]:
+        found: dict[str, list[int]] = defaultdict(list)
+        for quest in self.tables["quests"]:
+            found[self.name("quests", quest).casefold()].append(quest)
+        return found
+
+    def quests_named(self, name: str) -> list[int]:
+        return self._quest_ids.get(name.casefold(), []) if name else []
+
+    @cached_property
     def quest_item_needs(self) -> dict[int, dict[int, int]]:
-        """Quest -> item -> quantity its objectives ask."""
-        found: dict[int, dict[int, int]] = defaultdict(dict)
+        """Quest -> item -> how many it takes: what is made or shown is the very thing that is given."""
+        given: dict[tuple[int, int], int] = defaultdict(int)
+        once: dict[tuple[int, int], int] = defaultdict(int)
         for row in self.objectives.values():
             if row.get("item") and row.get("quantity"):
-                needs = found[row["quest"]]
-                needs[row["item"]] = needs.get(row["item"], 0) + int(row["quantity"])
+                key, quantity = (row["quest"], row["item"]), int(row["quantity"])
+                if row["type"] in KEPT:
+                    once[key] = max(once[key], quantity)
+                else:
+                    given[key] += quantity
+        found: dict[int, dict[int, int]] = defaultdict(dict)
+        for quest, item in {**given, **once}:
+            found[quest][item] = max(given[quest, item], once[quest, item])
         return found
 
 

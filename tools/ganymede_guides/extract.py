@@ -1,7 +1,9 @@
 """Build the normalized ``atlas.ganymede_guide/v1`` document of one guide.
 
 Quest blocks carry Ganymède's own quest number (``questid``), which is not a
-DofusDB ID. A block is resolved when it names exactly one DofusDB quest
+DofusDB ID. The title of the block comes first: when only one game quest bears
+that name, it is that one (``source_title``), even if the block cites another
+quest. Otherwise a block is resolved when it names exactly one DofusDB quest
 itself (``same_block``) or when other blocks across all guides pair the same
 Ganymède number with exactly one DofusDB ID (``crosswalk``). Conflicting
 pairs are ``ambiguous``; no pair at all is ``absent``. Nothing is inferred.
@@ -16,7 +18,7 @@ from collections import Counter, defaultdict
 
 from tools.ganymede_guides import fights
 from tools.ganymede_guides.actions import classify, refs_with_quantities
-from tools.ganymede_guides.npc_names import GameNames, npc_ids
+from tools.ganymede_guides.npc_names import GameNames, normalize, npc_ids
 from tools.ganymede_guides.path import read_units
 from tools.ganymede_guides.segments import Segment, split_step
 from tools.ganymede_guides.source import SourceGuide
@@ -26,6 +28,10 @@ SCHEMA_VERSION = 1
 Crosswalk = dict[int, list[int]]
 
 
+# (guide, step) -> its real quest. The three orders of Brâkmar share one page copied from the Bonta guide, with Bonta's
+# quest (1916): the steps just before and after each belong to the order's own quest, whose objectives have Merkator too,
+# and 1916 needs an order of Bonta.
+QUEST_FIXES = {(2263, 667): {1916: 1919}, (2263, 677): {1916: 1921}, (2263, 687): {1916: 1920}}
 _NAMING_STATUSES = ("start", "end", "setup")
 
 
@@ -83,10 +89,18 @@ def build_crosswalk(guides: list[SourceGuide]) -> Crosswalk:
     return {gid: sorted(ids) for gid, ids in sorted(table.items())}
 
 
-def _quest_context(seg: Segment, own: int | None, crosswalk: Crosswalk) -> dict[str, Any]:
+def _titled(segments: tuple[Segment, ...], names: GameNames) -> dict[int, int]:
+    """Block number -> the only game quest that bears the title of the block."""
+    found = {seg.block_number: names.quest_titles.get(normalize(seg.quest_title), ()) for seg in segments if seg.block_number is not None}
+    return {number: ids[0] for number, ids in found.items() if number is not None and len(ids) == 1}
+
+
+def _quest_context(seg: Segment, own: int | None, titled: int | None, crosswalk: Crosswalk) -> dict[str, Any]:
     gid = seg.ganymede_quest_id
     context: dict[str, Any] = {"ganymede_quest_id": gid, "dofusdb_quest_id": None}
-    if own is not None:
+    if titled is not None and titled != own:
+        context.update(dofusdb_quest_id=titled, resolution="source_title")
+    elif own is not None:
         context.update(dofusdb_quest_id=own, resolution="same_block")
     elif gid is None:
         context.update(resolution="absent", reason="quest_block_without_number")
@@ -155,6 +169,8 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
     told: list[fights.Sentence] = []
     parsed = split_step(step.markup)
     owns = _block_own_quests(parsed.segments)
+    fixes = QUEST_FIXES.get((guide_id, number), {})
+    titles = {block: fixes.get(quest, quest) for block, quest in _titled(parsed.segments, names).items()}
     actions: list[dict[str, Any]] = []
     bodies_seen: set[int] = set()
     waiting_images = 0
@@ -165,7 +181,8 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
             first_body = seg.block_number not in bodies_seen
             bodies_seen.add(seg.block_number)
         own = owns.get(seg.block_number) if seg.block_number is not None else None
-        action = classify(seg, first_body_of_block=first_body, own_quest=own, guide_id=guide_id)
+        titled = titles.get(seg.block_number) if seg.block_number is not None else None
+        action = classify(seg, first_body_of_block=first_body, own_quest=titled or own, guide_id=guide_id)
         lines = _ordered_units(seg, names, speaker, advice, told)
         advice = bool(lines) and _only_title(lines)
         if action is None and lines and not advice:
@@ -190,7 +207,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
         ordered: dict[str, Any] = {"n": len(actions) + 1, **action}
         if seg.block_number is not None:
             ordered["quest_block"] = seg.block_number
-            ordered["quest"] = _quest_context(seg, own, crosswalk)
+            ordered["quest"] = _quest_context(seg, own, titled, crosswalk)
         if seg.images:
             _note_image(ordered, seg.images, "inside_action")
         if waiting_images:

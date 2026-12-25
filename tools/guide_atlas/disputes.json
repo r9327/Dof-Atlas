@@ -1,0 +1,1729 @@
+{
+"2203.2.2.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [1,1], et non [-3,-3], que donne la source.",
+"game": [
+1,
+1
+],
+"guide": [
+-3,
+-3
+]
+},
+"2203.3.1.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [2,2], et non [-2,-3], que donne la source.",
+"game": [
+2,
+2
+],
+"guide": [
+-2,
+-3
+]
+},
+"2203.165.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [5,-26] ; [1,-21] est celui d'un autre moment de la quête.",
+"game": [
+1,
+-21
+],
+"guide": [
+5,
+-26
+]
+},
+"2203.205.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [1,-16] ; [-2,-16] est celui d'un autre moment de la quête.",
+"game": [
+-2,
+-16
+],
+"guide": [
+1,
+-16
+]
+},
+"2204.21.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Ronald le sage lenald, dans un autre objectif de la même quête.",
+"game": 640
+},
+"2206.30.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [37,-84] est la position de Aster Bou, que cette ligne ne nomme pas ; [36,-77] est celle de l'étape.",
+"game": [
+37,
+-84
+],
+"guide": [
+36,
+-77
+]
+},
+"2206.30.3.coords": {
+"class": "sûre",
+"proof": "Le jeu place aussi Aster Bou en [36,-77], dans la quête Dans la gueule du trankilou.",
+"game": [
+37,
+-84
+],
+"guide": [
+36,
+-77
+]
+},
+"2207.15.5.quantity": {
+"class": "sûre",
+"proof": "8 œufs sont le lot d'un échange, pas le total : la quête en demande 97.",
+"game": 97
+},
+"2209.32.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Maître des zaaps donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 2655
+},
+"2211.5.10.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [27,-28] est la position de Toungousa, que cette ligne ne nomme pas ; [-6,-3] est celle de l'étape.",
+"game": [
+27,
+-28
+],
+"guide": [
+-6,
+-3
+]
+},
+"2211.5.11.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [27,-28] est la position de Toungousa, que cette ligne ne nomme pas ; [-6,-3] est celle de l'étape.",
+"game": [
+27,
+-28
+],
+"guide": [
+-6,
+-3
+]
+},
+"2211.5.12.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [27,-28] est la position de Toungousa, que cette ligne ne nomme pas ; [-6,-3] est celle de l'étape.",
+"game": [
+27,
+-28
+],
+"guide": [
+-6,
+-3
+]
+},
+"2211.5.13.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [27,-28] est la position de Toungousa, que cette ligne ne nomme pas ; [-6,-3] est celle de l'étape.",
+"game": [
+27,
+-28
+],
+"guide": [
+-6,
+-3
+]
+},
+"2211.5.14.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [27,-28] est la position de Toungousa, que cette ligne ne nomme pas ; [-6,-3] est celle de l'étape.",
+"game": [
+27,
+-28
+],
+"guide": [
+-6,
+-3
+]
+},
+"2212.35.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [18,-29] ; [24,-29] est celui d'un autre moment de la quête.",
+"game": [
+24,
+-29
+],
+"guide": [
+18,
+-29
+]
+},
+"2213.31.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 53 donne les 9 positions et le total.",
+"game": 5
+},
+"2213.34.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 53 donne les 9 positions et le total.",
+"game": 5
+},
+"2213.35.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 53 donne les 9 positions et le total.",
+"game": 5
+},
+"2213.36.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 53 donne les 9 positions et le total.",
+"game": 5
+},
+"2213.88.2.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Ken Tucky en [-80,-46], comme le jeu, à l'étape 18 ; sa présence en [-76,-42] n'est dite que par la source.",
+"game": [
+-80,
+-46
+],
+"guide": [
+-76,
+-42
+]
+},
+"2215.9.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 31 donne les 9 positions et le total.",
+"game": 5
+},
+"2215.25.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 31 donne les 9 positions et le total.",
+"game": 5
+},
+"2215.27.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-74,-70] ; [-81,-69] est celui d'un autre moment de la quête.",
+"game": [
+-81,
+-69
+],
+"guide": [
+-74,
+-70
+]
+},
+"2215.31.4.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 40, comme l'étape 35 et le conseil de cette étape : 20 est la part à ramasser avant le donjon, qui donne le reste.",
+"game": 40
+},
+"2215.42.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Djaulien Perdu en [-77,-73], comme le jeu, à l'étape 45 ; sa présence en [-74,-66] n'est dite que par la source.",
+"game": [
+-77,
+-73
+],
+"guide": [
+-74,
+-66
+]
+},
+"2215.46.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 55 donne les 9 positions et le total.",
+"game": 5
+},
+"2215.52.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 55 donne les 9 positions et le total.",
+"game": 5
+},
+"2215.62.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 5 en tout ; cette étape ramasse celles de cette carte, et l'étape 78 donne les 9 positions et le total.",
+"game": 5
+},
+"2216.12.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-49,-82] ; [-53,-84] est celui d'un autre moment de la quête.",
+"game": [
+-53,
+-84
+],
+"guide": [
+-49,
+-82
+]
+},
+"2216.20.1.coords": {
+"class": "à tester",
+"proof": "Le jeu ne place le pilote qu'en [-73,-84] pour cette quête ; ce personnage se trouve à plusieurs arrêts, et seule la source dit qu'il est aussi en [-66,-93].",
+"game": [
+-73,
+-84
+],
+"guide": [
+-66,
+-93
+]
+},
+"2217.28.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-32,-55] ; [-30,-56] est celui d'un autre moment de la quête.",
+"game": [
+-30,
+-56
+],
+"guide": [
+-32,
+-55
+]
+},
+"2217.29.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-35,-57] ; [-30,-56] est celui d'un autre moment de la quête.",
+"game": [
+-30,
+-56
+],
+"guide": [
+-35,
+-57
+]
+},
+"2217.87.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Aguabrial, dans un autre objectif de la même quête.",
+"game": 389
+},
+"2221.63.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [37,-42] ; [39,-46] est celui d'un autre moment de la quête.",
+"game": [
+39,
+-46
+],
+"guide": [
+37,
+-42
+]
+},
+"2222.6.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Billy L'onglet, dans un autre objectif de la même quête.",
+"game": 3568
+},
+"2222.38.1.coords": {
+"class": "sûre",
+"proof": "[13,-61] est l'entrée, [16,-61] la salle ou la zone où l'on arrive (carte du jeu : Territoire Cacterre).",
+"game": [
+16,
+-61
+],
+"guide": [
+13,
+-61
+]
+},
+"2224.6.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Karl Groucho donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3855
+},
+"2226.5.1.coords": {
+"class": "à tester",
+"proof": "Dans les Canaux méphitiques, le jeu place Ramy en [-34,-59] ; la source le dit en [-34,-56], là où l'on arrive.",
+"game": [
+-34,
+-59
+],
+"guide": [
+-34,
+-56
+]
+},
+"2228.30.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Edgar Davou donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3664
+},
+"2229.13.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-36,-54] ; [-68,31] est celui d'un autre moment de la quête.",
+"game": [
+-68,
+31
+],
+"guide": [
+-36,
+-54
+]
+},
+"2229.63.2.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [-62,30], et non [-65,31], que donne la source.",
+"game": [
+-62,
+30
+],
+"guide": [
+-65,
+31
+]
+},
+"2229.63.3.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [-62,30], et non [-66,31], que donne la source.",
+"game": [
+-62,
+30
+],
+"guide": [
+-66,
+31
+]
+},
+"2230.18.1.quantity": {
+"class": "sûre",
+"proof": "Le jeu gagne : la quête ne demande qu'une bière, et aucune autre quête de ce guide n'en demande.",
+"game": 1
+},
+"2231.43.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [7,-5] est la position de Conseiller Yse Vewybad, que cette ligne ne nomme pas ; [4,-6] est celle de l'étape.",
+"game": [
+7,
+-5
+],
+"guide": [
+4,
+-6
+]
+},
+"2233.56.7.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [5,2] est la position de Incognita, que cette ligne ne nomme pas ; [8,8] est celle de l'étape.",
+"game": [
+5,
+2
+],
+"guide": [
+8,
+8
+]
+},
+"2234.22.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Fleurawa l'apprentie, dans un autre objectif de la même quête.",
+"game": 5556
+},
+"2234.25.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Fleurawa l'apprentie, dans un autre objectif de la même quête.",
+"game": 5556
+},
+"2234.68.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [20,-20] ; [21,-26] est celui d'un autre moment de la quête.",
+"game": [
+21,
+-26
+],
+"guide": [
+20,
+-20
+]
+},
+"2234.121.1.coords": {
+"class": "sûre",
+"proof": "[23,-34] est l'entrée, [2,0] la salle ou la zone où l'on arrive (carte du jeu : Village de Pandala).",
+"game": [
+2,
+0
+],
+"guide": [
+23,
+-34
+]
+},
+"2234.129.7.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [21,-27] est la position de Dikoyokai, que cette ligne ne nomme pas ; [21,-29] est celle de l'étape.",
+"game": [
+21,
+-27
+],
+"guide": [
+21,
+-29
+]
+},
+"2234.185.1.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [20,-31], et non [20,-29], que donne la source.",
+"game": [
+20,
+-31
+],
+"guide": [
+20,
+-29
+]
+},
+"2234.185.1.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Maître du Pandawushu donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 5583
+},
+"2236.14.1.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [-34,-16], et non [-81,-37], que donne la source.",
+"game": [
+-34,
+-16
+],
+"guide": [
+-81,
+-37
+]
+},
+"2236.36.1.coords": {
+"class": "sûre",
+"proof": "[22,19] est l'entrée, [21,13] la salle ou la zone où l'on arrive (carte du jeu : Fouilles sufokiennes).",
+"game": [
+21,
+13
+],
+"guide": [
+22,
+19
+]
+},
+"2239.13.3.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Vétérancien donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 2432
+},
+"2239.13.4.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Vétérancien donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 2432
+},
+"2239.13.5.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Vétérancien donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 2432
+},
+"2239.27.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-10,-4] est la position de Agent Grisebigle, que cette ligne ne nomme pas ; [-1,-1] est celle de l'étape.",
+"game": [
+-10,
+-4
+],
+"guide": [
+-1,
+-1
+]
+},
+"2239.27.2.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Colonel Mortimort en [-8,-4], comme le jeu, à l'étape 32 ; sa présence en [-1,-1] n'est dite que par la source.",
+"game": [
+-8,
+-4
+],
+"guide": [
+-1,
+-1
+]
+},
+"2239.57.5.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Richard le Trésorier donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 2364
+},
+"2241.23.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [3,7] ; [1,6] est celui d'un autre moment de la quête.",
+"game": [
+1,
+6
+],
+"guide": [
+3,
+7
+]
+},
+"2241.24.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [4,7] ; [1,6] est celui d'un autre moment de la quête.",
+"game": [
+1,
+6
+],
+"guide": [
+4,
+7
+]
+},
+"2243.33.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Doc Emiette Borgne donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 2652
+},
+"2246.22.2.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [3,7], et non [6,13], que donne la source.",
+"game": [
+3,
+7
+],
+"guide": [
+6,
+13
+]
+},
+"2246.69.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [7,-3] ; [5,-1] est celui d'un autre moment de la quête.",
+"game": [
+5,
+-1
+],
+"guide": [
+7,
+-3
+]
+},
+"2249.312.7.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-36,-60] est la position de Danathor, que cette ligne ne nomme pas ; [1,-18] est celle de l'étape.",
+"game": [
+-36,
+-60
+],
+"guide": [
+1,
+-18
+]
+},
+"2249.475.6.coords": {
+"class": "sûre",
+"proof": "Le combat se fait en Xélorium, en [0,5] ; [-34,-58] est l'endroit où la quête se rend ensuite.",
+"game": [
+-34,
+-58
+],
+"guide": [
+0,
+5
+]
+},
+"2249.493.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-14,2] ; [20,-27] est celui d'un autre moment de la quête.",
+"game": [
+20,
+-27
+],
+"guide": [
+-14,
+2
+]
+},
+"2249.586.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Musa en [1,18], comme le jeu, à l'étape 581 ; sa présence en [-7,4] n'est dite que par la source.",
+"game": [
+1,
+18
+],
+"guide": [
+-7,
+4
+]
+},
+"2250.12.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [1,-5] est la position de Rocher, que cette ligne ne nomme pas ; [3,-9] est celle de l'étape.",
+"game": [
+1,
+-5
+],
+"guide": [
+3,
+-9
+]
+},
+"2250.27.3.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Sergent Baste donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3093
+},
+"2253.37.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Kamiki, dans un autre objectif de la même quête.",
+"game": 5561
+},
+"2256.32.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-73,-76] est la position de Ilyzaelle, que cette ligne ne nomme pas ; [-74,-83] est celle de l'étape.",
+"game": [
+-73,
+-76
+],
+"guide": [
+-74,
+-83
+]
+},
+"2256.107.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-73,-76] est la position de Esprit de Menalt, que cette ligne ne nomme pas ; [-74,-83] est celle de l'étape.",
+"game": [
+-73,
+-76
+],
+"guide": [
+-74,
+-83
+]
+},
+"2258.25.11.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-13,-18] est la position de Huissier de jeustice, que cette ligne ne nomme pas ; [-9,-19] est celle de l'étape.",
+"game": [
+-13,
+-18
+],
+"guide": [
+-9,
+-19
+]
+},
+"2260.18.4.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-4,29] est la position de Dicton Karly, que cette ligne ne nomme pas ; [-80,-12] est celle de l'étape.",
+"game": [
+-4,
+29
+],
+"guide": [
+-80,
+-12
+]
+},
+"2261.23.6.coords": {
+"class": "sûre",
+"proof": "[-23,21] est le départ, [-29,25] l'arrivée après la téléportation (carte du jeu : Forge du Volcan).",
+"game": [
+-29,
+25
+],
+"guide": [
+-23,
+21
+]
+},
+"2261.23.7.coords": {
+"class": "sûre",
+"proof": "[-23,21] est l'entrée, [-2,25] la salle ou la zone où l'on arrive (carte du jeu : Antre de Crocabulia).",
+"game": [
+-2,
+25
+],
+"guide": [
+-23,
+21
+]
+},
+"2261.24.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-20,-7] ; [-2,25] est celui d'un autre moment de la quête.",
+"game": [
+-2,
+25
+],
+"guide": [
+-20,
+-7
+]
+},
+"2261.29.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [6,-15] ; [2,-15] est celui d'un autre moment de la quête.",
+"game": [
+2,
+-15
+],
+"guide": [
+6,
+-15
+]
+},
+"2261.36.1.coords": {
+"class": "sûre",
+"proof": "[-53,-73] est l'entrée, [-48,-78] la salle ou la zone où l'on arrive (carte du jeu : Mer Kantil).",
+"game": [
+-48,
+-78
+],
+"guide": [
+-53,
+-73
+]
+},
+"2261.135.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-6,-3] est la position de Mériana, que cette ligne ne nomme pas ; [-29,25] est celle de l'étape.",
+"game": [
+-6,
+-3
+],
+"guide": [
+-29,
+25
+]
+},
+"2261.135.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Volkaragnar, dans un autre objectif de la même quête.",
+"game": 2205
+},
+"2262.74.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Gralahad donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1904
+},
+"2263.102.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Oto Mustam donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6401
+},
+"2263.123.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Oto Mustam donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6401
+},
+"2263.219.5.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [15,18] est la position de Goutte, que cette ligne ne nomme pas ; [11,21] est celle de l'étape.",
+"game": [
+15,
+18
+],
+"guide": [
+11,
+21
+]
+},
+"2263.316.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Oto Mustam donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6401
+},
+"2263.392.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-25,33] est la position de Oto Mustam, que cette ligne ne nomme pas ; [3,-21] est celle de l'étape.",
+"game": [
+-25,
+33
+],
+"guide": [
+3,
+-21
+]
+},
+"2263.392.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Mage Ax, dans un autre objectif de la même quête.",
+"game": 6401
+},
+"2263.392.9.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-25,33] est la position de Oto Mustam, que cette ligne ne nomme pas ; [3,-21] est celle de l'étape.",
+"game": [
+-25,
+33
+],
+"guide": [
+3,
+-21
+]
+},
+"2263.490.6.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Uk'Not'Allag' donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3223
+},
+"2263.543.6.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Uk'Not'Allag' donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3223
+},
+"2263.562.6.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Uk'Not'Allag' donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3223
+},
+"2264.8.5.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [7,-19] (Marno Tribun) ; [-2,-11] est celui d'un autre moment de la quête.",
+"game": [
+-2,
+-11
+],
+"guide": [
+7,
+-19
+]
+},
+"2266.39.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Jeanne Porc-Vaillant en [7,-69], comme le jeu, à l'étape 40 ; sa présence en [12,-69] n'est dite que par la source.",
+"game": [
+7,
+-69
+],
+"guide": [
+12,
+-69
+]
+},
+"2266.59.1.coords": {
+"class": "sûre",
+"proof": "[8,-68] est l'entrée, [6,-70] la salle ou la zone où l'on arrive (carte du jeu : Gorge des Vents Hurlants).",
+"game": [
+6,
+-70
+],
+"guide": [
+8,
+-68
+]
+},
+"2266.62.1.coords": {
+"class": "sûre",
+"proof": "[8,-68] est l'entrée, [5,-69] la salle ou la zone où l'on arrive (carte du jeu : Gorge des Vents Hurlants).",
+"game": [
+5,
+-69
+],
+"guide": [
+8,
+-68
+]
+},
+"2268.47.1.coords": {
+"class": "sûre",
+"proof": "[-27,-37] est le départ, [-27,-34] l'arrivée après la téléportation (carte du jeu : Routes Rocailleuses).",
+"game": [
+-27,
+-34
+],
+"guide": [
+-27,
+-37
+]
+},
+"2268.48.2.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [0,0], et non [10,-8], que donne la source.",
+"game": [
+0,
+0
+],
+"guide": [
+10,
+-8
+]
+},
+"2268.58.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [10,-19] ; [6,-21] est celui d'un autre moment de la quête.",
+"game": [
+6,
+-21
+],
+"guide": [
+10,
+-19
+]
+},
+"2268.59.2.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [0,0], et non [10,-8], que donne la source.",
+"game": [
+0,
+0
+],
+"guide": [
+10,
+-8
+]
+},
+"2268.76.1.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [15,-20], et non [10,-19], que donne la source.",
+"game": [
+15,
+-20
+],
+"guide": [
+10,
+-19
+]
+},
+"2268.76.2.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [15,-20], et non [10,-19], que donne la source.",
+"game": [
+15,
+-20
+],
+"guide": [
+10,
+-19
+]
+},
+"2268.88.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [15,-20] ; [-22,-23] est celui d'un autre moment de la quête.",
+"game": [
+-22,
+-23
+],
+"guide": [
+15,
+-20
+]
+},
+"2268.98.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [15,-20] ; [-22,-23] est celui d'un autre moment de la quête.",
+"game": [
+-22,
+-23
+],
+"guide": [
+15,
+-20
+]
+},
+"2269.20.3.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Assistant de Deks, dans un autre objectif de la même quête.",
+"game": 3253
+},
+"2269.49.6.coords": {
+"class": "sûre",
+"proof": "[22,22] est l'entrée, [22,14] la salle ou la zone où l'on arrive (carte du jeu : Fouilles sufokiennes).",
+"game": [
+22,
+14
+],
+"guide": [
+22,
+22
+]
+},
+"2269.49.7.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [22,14] est la position de Estave Guiffel, que cette ligne ne nomme pas ; [22,22] est celle de l'étape.",
+"game": [
+22,
+14
+],
+"guide": [
+22,
+22
+]
+},
+"2269.49.8.coords": {
+"class": "sûre",
+"proof": "[22,22] est l'entrée, [22,14] la salle ou la zone où l'on arrive (carte du jeu : Fouilles sufokiennes).",
+"game": [
+22,
+14
+],
+"guide": [
+22,
+22
+]
+},
+"2269.50.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Pam Chollion, dans un autre objectif de la même quête.",
+"game": 1604
+},
+"2269.50.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [21,13] est la position de Pam Chollion, que cette ligne ne nomme pas ; [22,19] est celle de l'étape.",
+"game": [
+21,
+13
+],
+"guide": [
+22,
+19
+]
+},
+"2269.52.1.coords": {
+"class": "sûre",
+"proof": "[22,22] est l'entrée, [21,13] la salle ou la zone où l'on arrive (carte du jeu : Fouilles sufokiennes).",
+"game": [
+21,
+13
+],
+"guide": [
+22,
+22
+]
+},
+"2269.69.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [23,26] est la position de Capitaine Skaille, que cette ligne ne nomme pas ; [13,25] est celle de l'étape.",
+"game": [
+23,
+26
+],
+"guide": [
+13,
+25
+]
+},
+"2269.70.1.coords": {
+"class": "sûre",
+"proof": "[27,26] est l'entrée, [23,26] la salle ou la zone où l'on arrive (carte du jeu : Ville submergée).",
+"game": [
+23,
+26
+],
+"guide": [
+27,
+26
+]
+},
+"2269.106.2.coords": {
+"class": "à tester",
+"proof": "Le jeu place les Quartiers de Kralab Rah en [23,26], la source en [23,20] ; on y arrive à pied, donc le chemin reste juste.",
+"game": [
+23,
+26
+],
+"guide": [
+23,
+20
+]
+},
+"2269.106.3.coords": {
+"class": "à tester",
+"proof": "Le jeu place les Quartiers de Kralab Rah en [23,26], la source en [23,20] ; on y arrive à pied, donc le chemin reste juste.",
+"game": [
+23,
+26
+],
+"guide": [
+23,
+20
+]
+},
+"2269.118.1.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [23,24], et non [22,18], que donne la source.",
+"game": [
+23,
+24
+],
+"guide": [
+22,
+18
+]
+},
+"2269.149.1.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Plongeur de l'Astre Noir donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 3344
+},
+"2270.20.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-9,8] (Maître Yado) ; [-8,5] est celui d'un autre moment de la quête.",
+"game": [
+-8,
+5
+],
+"guide": [
+-9,
+8
+]
+},
+"2270.46.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-55,15] est la position de Otomaï, que cette ligne ne nomme pas ; [6,13] est celle de l'étape.",
+"game": [
+-55,
+15
+],
+"guide": [
+6,
+13
+]
+},
+"2270.97.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-72,-83] est la position de Gardienne des flammes, que cette ligne ne nomme pas ; [-9,-40] est celle de l'étape.",
+"game": [
+-72,
+-83
+],
+"guide": [
+-9,
+-40
+]
+},
+"2274.3.1.coords": {
+"class": "sûre",
+"proof": "[-84,-40] est le départ, [-83,-58] l'arrivée après la téléportation (carte du jeu : Roc des Salbatroces).",
+"game": [
+-83,
+-58
+],
+"guide": [
+-84,
+-40
+]
+},
+"2274.25.5.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [-84,-60], et non [-84,-57], que donne la source.",
+"game": [
+-84,
+-60
+],
+"guide": [
+-84,
+-57
+]
+},
+"2275.7.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Maisial en [-9,-40], comme le jeu, à l'étape 6 ; sa présence en [-14,-54] n'est dite que par la source.",
+"game": [
+-9,
+-40
+],
+"guide": [
+-14,
+-54
+]
+},
+"2275.10.1.coords": {
+"class": "sûre",
+"proof": "[-14,-54] est l'entrée, [-9,-40] la salle ou la zone où l'on arrive (carte du jeu : Foire du Trool).",
+"game": [
+-9,
+-40
+],
+"guide": [
+-14,
+-54
+]
+},
+"2275.11.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Maisial en [-9,-40], comme le jeu, à l'étape 6 ; sa présence en [-29,-44] n'est dite que par la source.",
+"game": [
+-9,
+-40
+],
+"guide": [
+-29,
+-44
+]
+},
+"2275.13.1.coords": {
+"class": "sûre",
+"proof": "[-29,-44] est l'entrée, [-9,-40] la salle ou la zone où l'on arrive (carte du jeu : Foire du Trool).",
+"game": [
+-9,
+-40
+],
+"guide": [
+-29,
+-44
+]
+},
+"2275.14.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Maisial en [-9,-40], comme le jeu, à l'étape 6 ; sa présence en [-16,-43] n'est dite que par la source.",
+"game": [
+-9,
+-40
+],
+"guide": [
+-16,
+-43
+]
+},
+"2275.17.1.coords": {
+"class": "sûre",
+"proof": "[-16,-43] est l'entrée, [-9,-40] la salle ou la zone où l'on arrive (carte du jeu : Foire du Trool).",
+"game": [
+-9,
+-40
+],
+"guide": [
+-16,
+-43
+]
+},
+"2276.41.1.coords": {
+"class": "sûre",
+"proof": "[-42,-17] est l'entrée, [-39,-11] la salle ou la zone où l'on arrive (carte du jeu : Centre du labyrinthe du Minotoror).",
+"game": [
+-39,
+-11
+],
+"guide": [
+-42,
+-17
+]
+},
+"2281.48.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [22,-29] est la position de Daimya Hikomi, que cette ligne ne nomme pas ; [18,-34] est celle de l'étape.",
+"game": [
+22,
+-29
+],
+"guide": [
+18,
+-34
+]
+},
+"2281.61.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [22,-29] est la position de Daimya Hikomi, que cette ligne ne nomme pas ; [37,-42] est celle de l'étape.",
+"game": [
+22,
+-29
+],
+"guide": [
+37,
+-42
+]
+},
+"2282.3.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Draconiros donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6167
+},
+"2282.3.3.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Draconiros donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6167
+},
+"2282.3.4.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Draconiros donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6167
+},
+"2283.25.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Kabahal donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6215
+},
+"2286.2.5.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Gardien du Pandamonium donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 6212
+},
+"2287.14.1.coords": {
+"class": "sûre",
+"proof": "[-53,-73] est l'entrée, [-48,-78] la salle ou la zone où l'on arrive (carte du jeu : Mer Kantil).",
+"game": [
+-48,
+-78
+],
+"guide": [
+-53,
+-73
+]
+},
+"2287.127.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [-21,27] ; [-14,23] est celui d'un autre moment de la quête.",
+"game": [
+-14,
+23
+],
+"guide": [
+-21,
+27
+]
+},
+"2287.137.1.coords": {
+"class": "sûre",
+"proof": "[3,3] est l'entrée, [10,16] la salle ou la zone où l'on arrive (carte du jeu : Cimetière).",
+"game": [
+10,
+16
+],
+"guide": [
+3,
+3
+]
+},
+"2288.4.11.coords": {
+"class": "sûre",
+"proof": "[38,-76] est le départ, [22,-80] l'arrivée après la téléportation (carte du jeu : Ephedrya).",
+"game": [
+22,
+-80
+],
+"guide": [
+38,
+-76
+]
+},
+"2288.62.1.coords": {
+"class": "à tester",
+"proof": "Le guide trouve aussi Namuna en [-1,-1], comme le jeu, à l'étape 64 ; sa présence en [21,-36] n'est dite que par la source.",
+"game": [
+-1,
+-1
+],
+"guide": [
+21,
+-36
+]
+},
+"2289.56.2.quantity": {
+"class": "sûre",
+"proof": "1 ou 2 est le gain d'un essai ; la quête en demande 20 en tout, comme le dit le guide.",
+"game": 20
+},
+"2289.57.2.quantity": {
+"class": "sûre",
+"proof": "1 ou 2 est le gain d'un essai ; la quête en demande 20 en tout, comme le dit le guide.",
+"game": 20
+},
+"2289.58.2.quantity": {
+"class": "sûre",
+"proof": "1 ou 2 est le gain d'un essai ; la quête en demande 20 en tout, comme le dit le guide.",
+"game": 20
+},
+"2289.59.2.quantity": {
+"class": "sûre",
+"proof": "1 ou 2 est le gain d'un essai ; la quête en demande 20 en tout, comme le dit le guide.",
+"game": 20
+},
+"2289.60.2.quantity": {
+"class": "sûre",
+"proof": "1 ou 2 est le gain d'un essai ; la quête en demande 20 en tout, comme le dit le guide.",
+"game": 20
+},
+"2289.61.2.quantity": {
+"class": "sûre",
+"proof": "1 ou 2 est le gain d'un essai ; la quête en demande 20 en tout, comme le dit le guide.",
+"game": 20
+},
+"2291.39.1.coords": {
+"class": "sûre",
+"proof": "Le jeu place aussi Beldivère le Manchot en [42,-55], dans la quête La Main du diable.",
+"game": [
+41,
+-57
+],
+"guide": [
+42,
+-55
+]
+},
+"2292.68.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-70,-69] est la position de Lambik, que cette ligne ne nomme pas ; [-75,-81] est celle de l'étape.",
+"game": [
+-70,
+-69
+],
+"guide": [
+-75,
+-81
+]
+},
+"2292.69.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-70,-69] est la position de Lambik, que cette ligne ne nomme pas ; [-78,-79] est celle de l'étape.",
+"game": [
+-70,
+-69
+],
+"guide": [
+-78,
+-79
+]
+},
+"2292.70.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-70,-69] est la position de Lambik, que cette ligne ne nomme pas ; [-77,-78] est celle de l'étape.",
+"game": [
+-70,
+-69
+],
+"guide": [
+-77,
+-78
+]
+},
+"2293.54.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-1,0] est la position de Pandhidharma, que cette ligne ne nomme pas ; [-2,-5] est celle de l'étape.",
+"game": [
+-1,
+0
+],
+"guide": [
+-2,
+-5
+]
+},
+"2293.106.1.coords": {
+"class": "sûre",
+"proof": "[-2,2] est l'entrée, [8,2] la salle ou la zone où l'on arrive (carte du jeu : Akwadala).",
+"game": [
+8,
+2
+],
+"guide": [
+-2,
+2
+]
+},
+"2590.4.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Diabworktik donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 4557
+},
+"2590.10.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Paindep donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 4563
+},
+"2595.10.2.coords": {
+"class": "sûre",
+"proof": "[1,-4] est l'entrée, [-1,-7] la salle ou la zone où l'on arrive (carte du jeu : Jardins à la Crème).",
+"game": [
+-1,
+-7
+],
+"guide": [
+1,
+-4
+]
+},
+"2595.12.2.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-1,-3] est la position de Écureuil maniaque, que cette ligne ne nomme pas ; [-2,-1] est celle de l'étape.",
+"game": [
+-1,
+-3
+],
+"guide": [
+-2,
+-1
+]
+},
+"2595.27.6.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-2,-5] est la position de Marmotte, que cette ligne ne nomme pas ; [-3,-9] est celle de l'étape.",
+"game": [
+-2,
+-5
+],
+"guide": [
+-3,
+-9
+]
+},
+"3737.3.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-48,44] est la position de Betty Boob, que cette ligne ne nomme pas ; [8,-5] est celle de l'étape.",
+"game": [
+-48,
+44
+],
+"guide": [
+8,
+-5
+]
+},
+"3737.3.1.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Betty Boob donne la quête, le capitaine cité ici ne fait que ramener sur l'île.",
+"game": 1455
+},
+"3737.3.3.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-48,44] est la position de Betty Boob, que cette ligne ne nomme pas ; [8,-5] est celle de l'étape.",
+"game": [
+-48,
+44
+],
+"guide": [
+8,
+-5
+]
+},
+"3737.53.1.quantity": {
+"class": "sûre",
+"proof": "Le jeu demande de vaincre 1 Sousouris Touriste ; le combat en contient 2.",
+"game": 1
+},
+"3737.56.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-45,45] est la position de Liselle de Richeterre, que cette ligne ne nomme pas ; [-55,44] est celle de l'étape.",
+"game": [
+-45,
+45
+],
+"guide": [
+-55,
+44
+]
+},
+"3737.63.3.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Régisse Kardestin donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1451
+},
+"3737.63.4.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Régisse Kardestin donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1451
+},
+"3737.63.5.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Régisse Kardestin donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1451
+},
+"3737.63.6.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Régisse Kardestin donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1451
+},
+"3737.63.7.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Régisse Kardestin donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1451
+},
+"3738.70.1.coords": {
+"class": "sûre",
+"proof": "La même quête a dans le jeu un objectif en [11,5] ; [13,1] est celui d'un autre moment de la quête.",
+"game": [
+13,
+1
+],
+"guide": [
+11,
+5
+]
+},
+"3794.8.1.quantity": {
+"class": "sûre",
+"proof": "La quête en demande 6 en tout ; cette étape donne celui de cette carte.",
+"game": 6
+},
+"3794.67.1.npc": {
+"class": "sûre",
+"proof": "Le jeu nomme aussi Ginette Capoué, dans un autre objectif de la même quête.",
+"game": 1350
+},
+"3794.182.1.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Merton Valend donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1339
+},
+"3794.182.3.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-80,-81] est la position de Chef des chasseurs de YeCh'Ti, que cette ligne ne nomme pas ; [-81,-75] est celle de l'étape.",
+"game": [
+-80,
+-81
+],
+"guide": [
+-81,
+-75
+]
+},
+"3794.246.1.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Chuck 'Niouke' Pala donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1365
+},
+"3794.260.1.coords": {
+"class": "sûre",
+"proof": "Le jeu gagne : [-65,-50], et non [-76,-33], que donne la source.",
+"game": [
+-65,
+-50
+],
+"guide": [
+-76,
+-33
+]
+},
+"3795.3.2.coords": {
+"class": "sûre",
+"proof": "[8,-6] est le départ, [-30,-84] l'arrivée après la téléportation (carte du jeu : Havre de Nowel).",
+"game": [
+-30,
+-84
+],
+"guide": [
+8,
+-6
+]
+},
+"3795.17.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Glutilitayr donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1531
+},
+"3795.30.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Docker Dularj donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1540
+},
+"3795.33.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [-30,-84] est la position de Docker Dularj, que cette ligne ne nomme pas ; [-33,-91] est celle de l'étape.",
+"game": [
+-30,
+-84
+],
+"guide": [
+-33,
+-91
+]
+},
+"3795.57.1.coords": {
+"class": "sûre",
+"proof": "Pas de désaccord : [22,-28] est la position de Adrienne, que cette ligne ne nomme pas ; [-35,-89] est celle de l'étape.",
+"game": [
+22,
+-28
+],
+"guide": [
+-35,
+-89
+]
+},
+"3795.90.2.npc": {
+"class": "sûre",
+"proof": "Pas de désaccord : Groocse donne bien la quête, l'autre nom est celui du PNJ ou de l'effet cité ensuite.",
+"game": 1416
+}
+}

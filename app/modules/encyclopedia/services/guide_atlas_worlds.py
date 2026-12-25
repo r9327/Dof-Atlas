@@ -23,6 +23,7 @@ class World:
     name: str
     number: int  # its map in the game
     travel: bool = False  # True once the owner has seen ``/travel`` work there
+    zones: tuple[tuple[str, frozenset[tuple[int, int]]], ...] = ()  # parts of the map that have a name of their own
 
 
 WORLDS = {
@@ -43,7 +44,10 @@ WORLDS = {
     "Ecaflipus": World("Ecaflipus", 16),
     "Abysses": World("Profondeurs de Sufokia", 17),
     "Pyramide": World("Pyramide Maudite", 18),
-    "Songes": World("Songes Infinis", 19),
+    "Songes": World("Songes Infinis", 19, zones=(
+        ("Arche de Vili", frozenset({(15, -20)})),
+        ("Futur imprévu", frozenset({(-29, -44), (-28, -44), (-22, -24), (-16, -44), (-16, -43), (-15, -43), (-14, -54),
+                                     (-13, -54), (-13, -53), (-2, -56), (-1, -56), (7, 23), (10, 19)})))),
     "Epave": World("Épaves Silencieuses", 20),
     "Pwak": World("Île de Pwâk", 21),
     "Crocuzko": World("Crocuzko", 22),
@@ -70,8 +74,10 @@ WORLDS = {
 
 def label(x: int, y: int, world: str) -> str:
     """"[2,2] · Srambad": the World of the Twelve and an unsure one carry no name."""
-    name = WORLDS[world].name if world not in (TWELVE, UNSURE) else ""
-    return f"[{x},{y}]" + (f" · {name}" if name else "")
+    if world in (TWELVE, UNSURE):
+        return f"[{x},{y}]"
+    name = next((zone for zone, places in WORLDS[world].zones if (x, y) in places), WORLDS[world].name)
+    return f"[{x},{y}] · {name}"
 
 
 def can_travel(world: str) -> bool:

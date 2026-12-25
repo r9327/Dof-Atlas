@@ -5,6 +5,7 @@ import re
 
 # Objects a way names on their own: the two watches of Xélorium, one uses them there.
 WATCHES = frozenset({15909, 15910})
+SKIS = frozenset({11994, 11995, 11996, 11997})  # skis of Frigost: they take one to a zone
 SKIS = frozenset({11994, 11995, 11996, 11997, 12003})
 # Key of tools.ganymede_guides.places -> noun with its article.
 PLACES = {
@@ -121,7 +122,7 @@ CONDITIONS = {
     "for_quest": "pour commencer la quête", "optional": "facultatif", "if_needed": "si besoin", "if_fail": "en cas d'échec",
     "in_parallel": "en parallèle", "night": "la nuit", "day": "le jour", "end_of_dungeon": "à la fin du donjon",
     "last_room": "dans la dernière salle", "before_boss": "avant le boss", "before_fight": "avant le combat",
-    "every_character": "avec tous les personnages"}
+    "every_character": "avec tous les personnages", "otherwise": "sinon"}
 JOBS = {"hunter": "chasseur", "farmer": "paysan", "alchemist": "alchimiste", "miner": "mineur", "lumberjack": "bûcheron",
         "fisherman": "pêcheur"}
 # {0}, {1}: the numbers of the phrase; {job}: its jobs.

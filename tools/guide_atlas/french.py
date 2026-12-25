@@ -36,8 +36,8 @@ FIXED = {
     "later": "(peut s'obtenir plus tard)", "not_used": "(ne sera pas consommé)", "drop": "à obtenir",
     "see_below": "voir la capture", "next_map": "aller à la map suivante", "same_time": "en même temps",
     "by_visit": "en passant sur la map", "next_step_for": "pour l'étape suivante", "capture_list": "à capturer",
-    "alignment": "selon votre alignement", "done_list": "avoir terminé", "give_all": "donner les ressources", "choose_list": "choisir les réponses suivantes", "start_list": "commencer les quêtes suivantes",
-    "end_list": "terminer les quêtes suivantes", "end_here": "terminer la quête", "dungeon_here": "terminer le donjon",
+    "alignment": "selon votre alignement", "done_list": "avoir terminé", "give_all": "donner les ressources", "choose_list": "choisir les réponses suivantes", "start_list": "commencer les quêtes suivantes", "start_one": "commencer une des quêtes suivantes",
+    "end_list": "terminer les quêtes suivantes", "end_one": "terminer une des quêtes suivantes", "end_here": "terminer la quête", "dungeon_here": "terminer le donjon",
     "defend": "se défendre", "help": "proposer son aide", "insist": "insister", "say_yes": "répondre oui",
 }
 
@@ -270,8 +270,12 @@ class French:
         if "npcs" in foe:
             return f"{foe['npcs']} PNJ"
         place = self.place(foe) if "subareas" in foe or "areas" in foe else ""
+        if "dungeon" in foe:
+            place = f"donjon {self.facts.name('dungeons', foe['dungeon'])}"
+            if "count" not in foe:
+                return f"les monstres du {place}"
         waves = f"{foe['waves']} vagues de " if foe.get("waves") else ""
-        return f"{waves}{foe['count']} monstre{'s' if foe['count'] > 1 else ''}" + (f" ({place})" if place else "")
+        return f"{waves}{foe['count']} monstre{'s' if foe['count'] > 1 else ''}" + (" par vague" if foe.get("each") else "") + (f" ({place})" if place else "")
 
     # -- quests and guides ----------------------------------------------------
     def _start_quest(self, fact: dict[str, Any]) -> Said:

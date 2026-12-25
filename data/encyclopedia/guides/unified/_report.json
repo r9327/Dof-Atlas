@@ -23,14 +23,14 @@
     "quests_in_a_guide": 1383,
     "quests_by_source": {
       "atlas": 1264,
-      "ganymede": 1090,
+      "ganymede": 1114,
       "manual": 815
     },
     "quests_without_start": 211,
     "requirements": {
       "by_status": {
-        "typed": 1197,
-        "typed_with_unmapped_codes": 777,
+        "typed": 1205,
+        "typed_with_unmapped_codes": 769,
         "unknown": 2
       },
       "quests_by_unmapped_code": {
@@ -42,12 +42,11 @@
         "HA": 1,
         "Nf": 1,
         "PG": 40,
-        "PO": 19,
+        "PO": 16,
         "PZ": 53,
         "Pj": 5,
         "Pr": 45,
         "Pz": 1,
-        "QF": 15,
         "SC": 10,
         "SH": 1,
         "ST": 9,
@@ -88,9 +87,8 @@
       "NC": 15,
       "NT": 3,
       "Oa": 62,
-      "PO": 29,
+      "PO": 26,
       "Pr": 10,
-      "QF": 75,
       "QQ": 18,
       "SC": 1175,
       "ST": 3,
@@ -101,11 +99,11 @@
     "farmed_monsters": 1057,
     "farmed_monsters_without_zone": 377,
     "conflicts_by_kind": {
-      "declared_prerequisite_not_in_game": 57,
+      "declared_prerequisite_not_in_game": 53,
       "game_criterion_unreadable": 2,
-      "location_mismatch": 247,
+      "location_mismatch": 243,
       "manual_name_unresolved": 198,
-      "order_before_prerequisite": 64
+      "order_before_prerequisite": 65
     },
     "all_deterministic": true
   }

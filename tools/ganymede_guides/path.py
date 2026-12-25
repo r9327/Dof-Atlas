@@ -75,8 +75,10 @@ _FACTS = tuple((code, re.compile(pattern)) for code, pattern in (
     ("quest_ends", r"\b(?:the )?quest " + _REF.format("ref") + r" (?:also |then )?ends\b"),
     ("end_here", r"\b(?:to )?(?:finish|complete|validate) the quest(?= ?(?:[.,:!)]|$))"),
     ("dungeon_here", r"\b(?:finish|complete|do) the dungeon(?= ?(?:[.,:!)]|$))"),
-    ("start_list", r"\b(?:start|accept|take|launch) (?:one of )?(?:the )?following quests\b"),
-    ("end_list", r"\b(?:finish|complete) (?:one of )?(?:the )?following quests\b"),
+    ("start_one", r"\b(?:start|accept|take|launch) one of (?:the )?following quests\b"),
+    ("start_list", r"\b(?:start|accept|take|launch) (?:the )?following quests\b"),
+    ("end_one", r"\b(?:finish|complete) one of (?:the )?following quests\b"),
+    ("end_list", r"\b(?:finish|complete) (?:the )?following quests\b"),
     ("quest_named", r"(?:\b(?:to |and |then )?(?P<verb>start|begin|launch|accept|take|get|obtain|finish|complete|validate|end|update|advance|progress|continue)s?(?:ing)? )?(?:the )?\bquests? (?P<quest>[^:!?()\[\]\x02\x04\n]{3,70})"),
     ("fight_opens", rf"\b(?:which )?(?:can|may|will) (?:trigger|start|launch) (?:a |the )?(?:(?P<waves>\d{{1,2}})[- ]waves? )?(?P<kind>group |solo )?{_FIGHT}(?: {_GROUP})?"),
     ("fight_opens", rf"\b(?:a |the )?(?:(?P<waves>\d{{1,2}})[- ]waves? )?(?P<kind>group |solo )?{_FIGHT}(?: {_GROUP})? (?:can be |will be |can |may |will |is )?(?:start|starts|started|begins|launched|triggers)\b(?: automatically)?"),
@@ -596,7 +598,8 @@ def _read(unit: units.Unit, names: GameNames, speakers: list[int]) -> dict[str, 
         return {**out, **({"when": when} if when else {}), **({"list": True} if unit.text.rstrip().endswith(":") else {}), "path": [{"do": "named", "name": called}]}
     for match in _TALKED.finditer(text):
         speakers += [npc for npc in _longest(match.group(1), names.npcs, 8)[0] if npc not in speakers]
-    for start, stop, text_id in reversed(_answers(text, speakers, names)):
+    talks = [] if re.match(r"\W*zaapi?\b", text, re.I) else speakers  # "Zaap of Frigost Village" is no answer
+    for start, stop, text_id in reversed(_answers(text, talks, names)):
         text = f"{text[:start]} {_ANSWER.format(text_id)} {text[stop:]}"
     facts, rest, unnamed = _gestures(text, names, speakers)
     if not facts:

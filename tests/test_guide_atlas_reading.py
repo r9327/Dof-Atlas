@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import re
 import unittest
@@ -11,7 +12,7 @@ from tools.guide_atlas import __main__ as cli
 from tools.guide_atlas import arrivals, arriving, catalog, header, layout, needs, rewrites
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load
-from tools.guide_atlas.fidelity import unlinked
+from tools.guide_atlas.fidelity import other_case, unlinked
 from tools.guide_atlas.reading import unreadable
 from tools.guide_atlas.words import looked
 
@@ -32,6 +33,99 @@ class GuideReadingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.guides = {number: _json(cli.OUTPUT / f"{number}.json") for number in catalog.GUIDES}
+
+    def test_a_place_alone_is_no_order(self) -> None:
+        for said in (("L'Avant-poste des Voyageurs", "Parler à Rita Foulmétal"), ("Dans l'Avant-poste des Voyageurs", "Sortir")):
+            self.assertTrue(any("lieu sans verbe" in found for found in unreadable(self._guide(*said))), said)
+        for said in (("Rester dans l'Avant-poste des Voyageurs", "Sortir"), ("Dans la grotte, suivre le chemin", "Sortir"),
+                     ("Vaincre :", "Le Chouque", "Sortir")):
+            self.assertEqual([], unreadable(self._guide(*said)), said)
+        steps = {step["n"]: [layout.text(line) for line in step["lines"]] for step in self.guides[2241]["steps"]}
+        self.assertEqual(["Rester dans l'Avant-poste des Voyageurs", "Parler à Rita Foulmétal"], steps[19][:2])
+
+    def test_answers_to_give_in_order_stand_between_quotes(self) -> None:
+        for number, guide in self.guides.items():
+            for step in guide["steps"]:
+                said = [layout.text(line) for line in step["lines"]]
+                for rank, line in enumerate(said):
+                    if re.search(r"répondre dans l'ordre :$", line):
+                        self.assertRegex(said[rank + 1], "^(?:\\d+[.] )?«", f"{number}:{step['n']}")
+                        for answer in itertools.takewhile(re.compile(r"\d+[.] ").match, said[rank + 1:]):
+                            self.assertRegex(answer, "«", f"{number}:{step['n']}")
+
+    def _lines(self, guide: int, step: int) -> list[str]:
+        return [layout.text(line) for line in self.guides[guide]["steps"][step - 1]["lines"]]
+
+    def test_the_way_without_the_potion_says_otherwise(self) -> None:
+        said = self._lines(2263, 520)
+        self.assertEqual("Sinon, aller en [-12,19]", said[said.index("Utiliser Potion de Gisgoul") + 1])
+        self.assertIn("Sinon, aller en [20,-29]", self._lines(2234, 192))
+        self.assertIn("Sinon, continuer", self._lines(2289, 69))
+        source = {"actions": [{"n": 1, "units": [{"path": [{"do": "at", "to": [1, 2]}], "when": ["otherwise"]}]}]}
+        self.assertTrue(other_case({"lines": [_row(1, "Aller en [1,2]")]}, source))
+        self.assertEqual([], other_case({"lines": [_row(1, "Sinon, aller en [1,2]")]}, source))
+
+    def test_a_zaap_taken_later_is_not_written_before_the_way_out(self) -> None:
+        said = self._lines(2272, 53)
+        self.assertEqual(1, said.count("Aller en [20,-29]"))
+        self.assertLess(said.index("Prendre le portail vers Astrub"), said.index("Aller en [20,-29]"))
+        said = self._lines(2281, 63)
+        self.assertLess(said.index("Descendre l'escalier"), said.index("Aller en [-11,-13]"))
+        self.assertNotIn("Aller en [-5,-8]", said)
+
+    def test_stairs_at_the_end_of_a_way_lead_to_the_position(self) -> None:
+        self.assertEqual(["Aller 1 map à droite", "Monter les marches", "Arriver en [27,-88]"], self._lines(2288, 18)[-3:])
+        self.assertEqual(["Aller 1 map à droite", "Descendre l'escalier", "Arriver en [-66,-69]"], self._lines(2292, 28)[-3:])
+
+    def test_what_leads_to_a_position_is_written_before_it(self) -> None:
+        for guide, number, way in (
+            (2245, 14, ["Monter les marches", "Arriver en [8,7] · Srambad"]),
+            (2239, 30, ["Prendre le passage à gauche", "Arriver en [-10,-5] · Enutrosor"]),
+            (2213, 29, ["Aller 6 maps en bas", "Prendre la barque vers le phare", "Arriver en [-85,-36]"]),
+            (2282, 10, ["Aller 5 maps en haut", "Passer par le portail des Bworks", "Arriver en [-2,8]"]),
+            (2291, 6, ["Aller 2 maps à gauche", "Passer par la bouche ouverte", "Arriver en [39,-53]"]),
+            (2211, 32, ["Prendre le passage en haut", "Aller en [-30,-58]"]),
+            (2203, 231, ["Aller en [3,-17]", "Entrer dans la maison", "Monter l'escalier 2 fois"]),  # the house stands there
+        ):
+            with self.subTest(guide=guide, step=number):
+                self.assertEqual(way, self._lines(guide, number)[-len(way):])
+
+    def test_the_stop_before_a_boat_is_kept(self) -> None:
+        self.assertIn("Rejoindre l'Atelier des bûcherons", self._lines(2249, 70))
+
+    def test_the_zaap_of_a_village_is_not_an_answer(self) -> None:
+        self.assertIn("Sinon, aller en [-78,-41]", self._lines(3794, 212))
+
+    def test_one_goes_out_before_choosing_the_next_step(self) -> None:
+        lines = self._lines(2249, 146)
+        self.assertLess(lines.index("Sortir"), lines.index("Selon votre choix à l'étape 114"))
+
+    def test_the_inn_of_a_zaap_is_not_left_before_that_zaap(self) -> None:
+        self.assertEqual(["Parler à Mira Hagata", "Aller en [22,-29]"], self._lines(2212, 62))
+        self.assertIn("Sortir", self._lines(2221, 6))
+        self.assertIn("Sortir de la Taverne du Pandazaap", self._lines(2234, 7))
+
+    def test_the_way_is_never_left_after_its_arrival(self) -> None:
+        for guide, step, last in ((2289, 67, "[-74,-83]"), (2590, 8, "[-5,10]"), (2217, 38, "[27,-30]"), (2234, 192, "[34,-40]"), (2273, 11, "[2,-13]")):
+            lines = self._lines(guide, step)
+            self.assertIn(last, lines[-1])
+            self.assertFalse([line for line in lines[:-1] if last in line], f"{guide}:{step}")
+
+    def test_a_name_never_sticks_to_the_next_word(self) -> None:
+        for number, guide in self.guides.items():
+            for step in guide["steps"]:
+                for line in step["lines"]:
+                    for named, said in itertools.pairwise(line["t"]):
+                        self.assertFalse(len(named) > 1 and re.match(r"\w{2}", said[0]), f"{number}:{step['n']} {layout.text(line)}")
+
+    def test_one_quest_of_a_list_is_not_the_whole_list(self) -> None:
+        self.assertEqual("Parler à Darwin Chester pour commencer une des quêtes suivantes :", self._lines(3794, 255)[0])
+
+    def test_an_optional_object_is_a_note_not_a_need(self) -> None:
+        for number, item, name in ((2268, 26663, "Ankre du Xélorium"), (2251, 8075, "Boomerang du Dok Alako")):
+            ready = self.guides[number]["header"]["preparation"]
+            self.assertNotIn(item, [row["id"] for row in ready["items"]])
+            self.assertTrue(any(name in layout.text(note) and "facultatif" in layout.text(note) for note in ready["notes"]), name)
 
     def _guide(self, *said: str, more: int = 0) -> dict:
         steps = [{"n": 1, "lines": [_row(number, words) for number, words in enumerate(said, 1)]},
@@ -224,7 +318,7 @@ class GuideReadingTests(unittest.TestCase):
             self.assertEqual(layout.text(row), after)
         row = {"id": "a1", "t": [["Conseil : avoir terminé la quête "], ["Star ski et Dutch", "quest", 1], [", lui parler à nouveau"]]}
         arriving.tip(row)
-        self.assertEqual(layout.text(row), "Si la quête Star ski et Dutch est terminée, lui parler à nouveau")
+        self.assertEqual(layout.text(row), "Il faut avoir terminé la quête Star ski et Dutch pour lui parler")
 
     def test_a_gesture_and_its_purpose_make_one_line(self) -> None:
         self.assertEqual(_read(_row(1, "Cliquer sur la porte"), _row(1, "Entrer")), ["Cliquer sur la porte pour entrer"])

@@ -24,7 +24,8 @@
 "1|Passer par l'établi",
 "1|Fabriquer 1 × {item:16670}",
 "3|Sortir",
-"4|Aller en [0,-3]"
+"4|Aller 1 map en haut",
+"5|Aller 1 map à droite jusqu'à [0,-3]"
 ],
 "told": [
 1
@@ -247,10 +248,14 @@
 "lines": [
 "1|Parler à {npc:6808}, puis répondre dans l'ordre :",
 "2|1. « Lancer un kama aux pieds du ménestrel »",
-"3|2. Lui demander où il a appris cette chanson",
-"4|3. Lui demander s'il est disposé à chanter de nouveau",
-"5|4. Dire qu'après réflexion, vous n'avez pas compris grand-chose",
+"3|2. « Lui demander où il a appris cette chanson »",
+"4|3. « Lui demander s'il est disposé à chanter de nouveau »",
+"5|4. « Dire qu'après réflexion, vous n'avez pas compris grand-chose »",
 "7|Aller en [38,-78]"
+],
+"said": [
+"Lui demander où il a appris cette chanson",
+"Dire qu'après réflexion, vous n'avez pas compris grand-chose"
 ]
 },
 "2206.18": {
@@ -413,7 +418,7 @@
 "of": "dbe93dd3c110",
 "lines": [
 "1|1. Parler à Zap Gobdon",
-"1|2. Parler au Berserkoffre Affectueux pour lancer le combat en solo",
+"1|2. Parler au Berserkoffre Affectueux pour lancer le combat en solo contre {monster:3671}",
 "1|3. Une fois terminé, parler à Zap Gobdon",
 "1|4. Pour faire avancer la quête {quest:1486}, passer sur ces cartes, dans l'ordre :",
 "1|[-6,-2] · Enutrosor : passer par la grille",
@@ -1087,7 +1092,7 @@
 ]
 },
 "2215.80": {
-"of": "0d5315e1c3bc",
+"of": "48d3df0001a4",
 "lines": [
 "1|Parler à {npc:1276}, répondre « En savoir plus sur l'hôtel » pour commencer la quête {quest:581}",
 "1|Ces objets s'achètent ou se fabriquent ; pour les fabriquer, il faut les ressources de l'étape 3 et de l'étape 4 :",
@@ -1111,12 +1116,12 @@
 "1|Parler à {npc:1273}",
 "1|Parler à {npc:1300}, répondre « Demander un rapport sur la situation des pêcheurs disparus » pour terminer la quête {quest:583}",
 "2|Lui parler à nouveau, répondre « Hocher la tête » pour commencer la quête {quest:1286}",
-"3|Une fois téléporté, lancer le combat contre {monster:3370}",
+"3|Une fois téléporté, lancer le combat de groupe contre {monster:3370}",
 "3|Une fois le combat gagné, remonter"
 ]
 },
 "2216.1": {
-"of": "96e9613e5741",
+"of": "0863664f0d4d",
 "lines": [
 "1|Ce guide est la suite du guide « Frigost 2 », pour obtenir {item:7043}",
 "2|Niveau conseillé : 190",
@@ -1127,10 +1132,10 @@
 ]
 },
 "2216.2": {
-"of": "75b2455cd3d7",
+"of": "7e544b767b11",
 "lines": [
 "8|Avec le zaap de l'entrée du château : passer à l'étape suivante, en [-68,-78] · Château de Harebourg",
-"9|Sans ce zaap : aller en [-68,-75]",
+"9|Sans ce zaap, suivre ce chemin pour aller en [-68,-75] :",
 "11|☐ Utiliser une {item:11994}",
 "12|Prendre le transporteur frigostien vers Mont Torrideau",
 "13|Aller 1 map à gauche",
@@ -1212,6 +1217,16 @@
 "5|Aller 1 map à gauche jusqu'à [-68,-78] · Château de Harebourg"
 ]
 },
+"2216.87": {
+"of": "e88468d7214f",
+"lines": [
+"1|Entrer dans la Tour de la Clepsydre",
+"1|Descendre l'escalier à gauche",
+"1|Cliquer sur les cadrans#",
+"3|Monter l'escalier 5 fois",
+"3|Arriver en [-59,-89] · Château de Harebourg (Tour de la Clepsydre)"
+]
+},
 "2216.92": {
 "of": "3aa776bf6ad0",
 "lines": [
@@ -1290,10 +1305,10 @@
 "1|{dungeon:55} : avec {item:28448} (voir l'étape 40)",
 "1|{dungeon:51} : avec {item:28447} (voir l'étape 41)",
 "1|Chaque idole change le combat : lire ses effets avant de commencer",
-"1|2. Une fois les donjons terminés, passer à l'étape 42 et aller en [27,-30] :",
+"1|2. Une fois les donjons terminés, passer à l'étape 42 :",
 "1|Aller en [20,-29]",
 "1|Sortir",
-"1|Aller 7 maps à droite, 1 map en haut"
+"1|Aller 7 maps à droite, 1 map en haut jusqu'à [27,-30]"
 ],
 "told": [
 1
@@ -1402,13 +1417,29 @@
 "1|Sortir de l'arbre",
 "1|Aller en [-53,15]",
 "1|Monter les marches",
-"1|Aller 1 map à droite, 1 map en bas, 2 maps à gauche"
+"1|Aller 1 map à droite, 1 map en bas, 2 maps à gauche jusqu'à [-54,16]"
 ],
 "out": [
 [
-"at",
--54,
-16
+"walk",
+1,
+"à droite"
+],
+[
+"walk",
+1,
+"en bas"
+],
+[
+"walk",
+2,
+"à gauche"
+]
+],
+"proved": [
+[
+-53,
+15
 ]
 ]
 },
@@ -1421,12 +1452,11 @@
 "1|Devant la maison d'Otomaï, passer à l'étape suivante",
 "1|Chemin inverse, de la maison d'Otomaï au zaap du Village des Zoths :",
 "1|Aller 3 maps à droite, 2 maps en bas, 1 map à gauche",
-"1|Descendre l'escalier",
-"1|Prendre le passage"
+"1|Descendre l'escalier"
 ]
 },
 "2218.8": {
-"of": "dfc8d4621b2f",
+"of": "2b3cd8e931ab",
 "lines": [
 "1|Les archimonstres apparaissent rarement et ont une flamme bleue au-dessus d'eux",
 "6|L'explication de {item:26264} est à l'étape 9 et à l'étape 10",
@@ -1559,7 +1589,7 @@
 ]
 },
 "2221.23": {
-"of": "df4b95ef6bd6",
+"of": "c1e6c07eb251",
 "lines": [
 "1|Parler à {npc:4102}, répondre « Demander comment suivre le chemin des âmes »",
 "1|1 × Élixir des Trépasseurs est nécessaire : si vous l'achetez, aller directement à l'étape 36",
@@ -1943,6 +1973,15 @@
 "16|5 × {item:6964}"
 ]
 },
+"2227.7": {
+"of": "f5ff07403e68",
+"lines": [
+"1|Cliquer sur le phénix, puis ressusciter pour terminer la quête {quest:485}",
+"1|Double-cliquer sur la Potion primitive, dans vos objets utilisables",
+"1|Débloquer le zaap du Cimetière primitif, en [-12,19]",
+"1|Aller en [-17,8]"
+]
+},
 "2228.1": {
 "of": "a9a4353c3bf9",
 "lines": [
@@ -2042,7 +2081,7 @@
 ]
 },
 "2229.60": {
-"of": "afed38df6e4f",
+"of": "353dea357fb9",
 "lines": [
 "1|Essayer de reparler à {npc:3782} et à {npc:3768}",
 "1|Sinon, aller en [-68,31] et parler à {npc:3766}",
@@ -2102,7 +2141,7 @@
 ]
 },
 "2230.5": {
-"of": "cacb7a2c21f1",
+"of": "3d3e30620c62",
 "lines": [
 "1|Cliquer sur le buisson à droite de l'orme pour obtenir {item:12793}",
 "1|Vérifier que vous avez {item:16512}",
@@ -2112,7 +2151,7 @@
 ]
 },
 "2230.17": {
-"of": "93650f909b8f",
+"of": "97507ad08e6d",
 "lines": [
 "1|1. Parler à Kerubim Crépin, puis répondre « Demander si quelque chose le tracasse », puis répondre « Accepter » pour commencer la quête {quest:1201}",
 "1|2. Lui parler à nouveau, puis répondre « Demander comment fabriquer des objets légendaires », puis répondre « Accepter » pour commencer la quête {quest:1200}",
@@ -2120,7 +2159,7 @@
 ]
 },
 "2230.39": {
-"of": "0ddb8e63290e",
+"of": "79a07c0c3586",
 "lines": [
 "1|1. Entrer dans l'Atelier des bricoleurs",
 "1|2. Parler à {npc:1589} pour terminer la quête « À la recherche des instants perdus »",
@@ -2245,6 +2284,18 @@
 "1|7. Aller en [6,-5]"
 ]
 },
+"2231.42": {
+"of": "ffb340aebc93",
+"lines": [
+"1|Parler à {npc:82}, répondre « Accepter »",
+"1|Une fois téléporté, parler à {npc:84}, puis répondre dans l'ordre :",
+"1|1. « Mon employeur a de quoi payer »",
+"1|2. « Seul votre talent et votre puissance peuvent servir à cette tâche »",
+"1|Descendre l'escalier",
+"1|Passer par l'étoile en bas",
+"1|Aller en [4,-6]"
+]
+},
 "2231.44": {
 "of": "cb016855a7cb",
 "lines": [
@@ -2319,11 +2370,18 @@
 "1|10 × {item:15071} (peut s'obtenir plus tard), 5 × {item:15070} (peut s'obtenir plus tard), 1 × {item:9688}",
 "1|Pour la quête Au temps l'emportent les landes :",
 "1|10 × {item:1894} (peut s'obtenir plus tard), 1 × {item:8364} (peut s'obtenir plus tard)",
-"1|Aller en [5,-18]",
-"1|Aller 5 maps à gauche",
-"1|Prendre la diligence vers Cimetière des Héros",
-"1|Aller 8 maps à droite, 2 maps en haut",
-"1|Aller 1 map à droite jusqu'à [-12,-60]"
+"1|Aller en [-12,-60]"
+]
+},
+"2232.16": {
+"of": "6974c1a24826",
+"lines": [
+"1|Entrer dans l'Atelier des bûcherons",
+"1|Parler à {npc:3406}, répondre « Poser des questions sur les Troollistes »",
+"1|Parler à {npc:3405}",
+"1|Vérifier que vous avez :",
+"1|20 × {item:380}, 10 × {item:1734}, 1 × {item:18198} à 31 % sur {monster:4540} (Bois de Litneg), 20 × {item:474}, 20 × {item:350}, 2 × {item:8322} à 31 % sur {monster:4539} (Bois de Litneg), 1 × {item:13505} à 48 % sur {monster:118} (Territoire des Bandits)",
+"1|Une fois les ressources obtenues, aller en [3,12]"
 ]
 },
 "2232.25": {
@@ -2640,6 +2698,32 @@
 "8|4. Aller en [22,-26]"
 ]
 },
+"2234.65": {
+"of": "31da9104f6d1",
+"lines": [
+"1|Si 1 heure est passée depuis l'étape 38, entrer dans la distillerie",
+"1|Au besoin, regarder l'heure indiquée sur {item:23539} dans vos objets de quête",
+"1|Cliquer sur la cuve de distillat en haut",
+"2|Sinon, en attendant, vaincre ces monstres d'Akwadala :",
+"3|☐ Vaincre 25 × {monster:6203}",
+"4|☐ Vaincre 25 × {monster:6229}",
+"5|☐ Vaincre 25 × {monster:6230}",
+"6|☐ Vaincre 25 × {monster:6231}",
+"7|Dès que la cuve de distillat est cliquable, aller en [22,-29]"
+],
+"out": [
+[
+"at",
+20,
+-29
+],
+[
+"walk",
+2,
+"à droite"
+]
+]
+},
 "2234.71": {
 "of": "3062e64aafa6",
 "lines": [
@@ -2770,8 +2854,8 @@
 "1|1. Cliquer sur le bol, comme à l'étape 132",
 "1|2. En moins de 1 heure, trouver l'esprit chat {npc:5744} dans la zone Plantala",
 "1|3. Lui parler, puis répondre dans l'ordre :",
-"2|Déclarer que vos motivations n'ont que peu d'intérêt, seules les conséquences de vos actes comptent",
-"3|Dire que les mortels cherchent encore leur place",
+"2|« Déclarer que vos motivations n'ont que peu d'intérêt, seules les conséquences de vos actes comptent »",
+"3|« Dire que les mortels cherchent encore leur place »",
 "4|L'esprit est transcrit",
 "7|4. Sortir",
 "8|5. Aller en [23,-27]"
@@ -2788,13 +2872,13 @@
 "2|3. Lui parler à nouveau, répondre « Exprimer votre motivation au maître » pour commencer la quête {quest:2181}",
 "2|4. Utiliser {item:23186} dans vos objets de quête",
 "2|5. Parler à {npc:5583}, puis répondre dans l'ordre :",
-"3|Réaliser un “Tsukki”",
-"4|Réaliser un “Pandokwan”",
-"5|Réaliser un “Tchouto”",
-"6|Entamer l'enchaînement par un “Pandarai”",
-"7|Entamer un “Tsukki” et continuer jusqu'à finir sur le même mouvement",
-"8|Réaliser un “Tchouto” suivi d'un “Tetzui”",
-"9|Enchaîner “Tsukki” “Tsukite” “Tetzui” “Tchouto”",
+"3|« Réaliser un “Tsukki” »",
+"4|« Réaliser un “Pandokwan” »",
+"5|« Réaliser un “Tchouto” »",
+"6|« Entamer l'enchaînement par un “Pandarai” »",
+"7|« Entamer un “Tsukki” et continuer jusqu'à finir sur le même mouvement »",
+"8|« Réaliser un “Tchouto” suivi d'un “Tetzui” »",
+"9|« Enchaîner “Tsukki” “Tsukite” “Tetzui” “Tchouto” »",
 "11|6. Sortir",
 "12|7. Aller en [23,-27]"
 ]
@@ -2908,6 +2992,26 @@
 8
 ]
 },
+"2234.192": {
+"of": "684d47f92543",
+"lines": [
+"1|Entrer dans le dojo",
+"1|Parler à Maître du Pandawushu",
+"1|Lui parler à nouveau pour lancer le combat en solo (adversaire inconnu)",
+"1|Une fois le combat gagné, reparler à Maître du Pandawushu pour terminer la quête {quest:2185}",
+"1|Obtenir {item:23112}",
+"2|Avec le zaap du mont des Tombeaux, aller en [40,-44]",
+"4|Aller 1 map en haut",
+"5|Aller 3 maps à gauche",
+"6|Descendre l'escalier",
+"7|Sinon, aller en [20,-29]",
+"9|Sortir",
+"10|Aller 2 maps en bas",
+"11|Aller 7 maps à droite",
+"12|Prendre le bateau vers l'île de Grobe",
+"12|Arriver en [34,-40]"
+]
+},
 "2234.193": {
 "of": "6fd9802e0e70",
 "lines": [
@@ -2996,6 +3100,37 @@
 ],
 "told": [
 3
+]
+},
+"2236.13": {
+"of": "5ab69e892485",
+"lines": [
+"1|Parler à {npc:6309}, répondre « L'interroger à propos de l'édit de Vhel »",
+"1|Ce chemin marche même sans être jamais allé à Frigost",
+"1|Avec la diligence : la prendre en [0,-18], vers les Routes Rocailleuses",
+"3|Aller en [-34,-16]"
+],
+"out": [
+[
+"at",
+-81,
+-37
+],
+[
+"walk",
+3,
+"en bas"
+],
+[
+"at",
+-78,
+-41
+],
+[
+"walk",
+3,
+"à gauche"
+]
 ]
 },
 "2236.17": {
@@ -3146,7 +3281,7 @@
 ]
 },
 "2237.2": {
-"of": "a32c64c78439",
+"of": "d7bb99a258b8",
 "lines": [
 "1|Pour la quête Koffrologie : 1 × {item:9687} et le sort Capture d'âmes",
 "1|Pour la quête Malladie : 1 × {item:15278}",
@@ -3191,7 +3326,7 @@
 "2|D'abord : répondre « Confirmer que prudence est mère de sûreté »",
 "3|Ensuite, avec plus de 10 × {item:15206} : répondre « Répondre par l'affirmative » ; sinon : répondre « Répondre que non »",
 "4|Puis, si {quest:1505} est terminée : répondre « Répondre par l'affirmative » ; sinon : répondre « Répondre par la négative »",
-"5|Enfin : avouer ne pas le savoir",
+"5|Enfin : répondre « Avouer ne pas le savoir »",
 "7|2. Aller 1 map à gauche jusqu'à [1,-3]"
 ]
 },
@@ -3344,7 +3479,7 @@
 ]
 },
 "2240.26": {
-"of": "b7e13b3f3d85",
+"of": "6a42669f23af",
 "lines": [
 "1|1. En [7,3], terminer le donjon {dungeon:85} (5 vagues), sans sortir à la fin",
 "1|2. Une fois terminé, utiliser {item:15874} dans vos objets de quête",
@@ -3767,7 +3902,7 @@
 "3|☐ 1 × {item:15630} à 100 % sur {monster:3569}",
 "4|☐ 1 × {item:15629} à 100 % sur {monster:3568}",
 "5|☐ 1 × {item:15631} à 100 % sur {monster:3566}",
-"6|Aller en [3,7] (Dimension Obscure)",
+"6|Aller à la Dimension Obscure :",
 "7|Entrer dans la faille",
 "8|Passer par le portail",
 "9|Aller 2 maps à gauche",
@@ -3776,7 +3911,7 @@
 "12|Passer par le portail en bas à droite",
 "13|Aller 1 map en bas",
 "14|Passer par le portail",
-"15|Aller 2 maps à droite"
+"15|Aller 2 maps à droite jusqu'à [3,7] (Dimension Obscure)"
 ]
 },
 "2246.34": {
@@ -3869,7 +4004,7 @@
 ]
 },
 "2248.2": {
-"of": "9fda86e34508",
+"of": "1fe43183fb07",
 "lines": [
 "1|L'Almanax est un calendrier qui donne un bonus différent chaque jour, même si vous ne faites pas la quête du jour",
 "2|But : rapporter 365 × {item:13345} pour finir la quête {quest:954} et obtenir {item:13344}",
@@ -4284,19 +4419,19 @@
 "of": "9e45fd3e1c04",
 "lines": [
 "1|1. Parler à {npc:1045}, puis répondre dans l'ordre :",
-"2|Une autre fois peut-être",
-"3|Coups de Piou",
-"4|Non",
+"2|« Une autre fois peut-être »",
+"3|« Coups de Piou »",
+"4|« Non »",
 "5|« Je ne suis pas d'accord avec toi »",
-"6|Mais bien sûr",
+"6|« Mais bien sûr »",
 "7|« Un Dofus c'est un gros monsieur barbu »",
 "8|« Oui, oui, très fou »",
-"9|C'était bon ?",
+"9|« C'était bon ? »",
 "10|« Se faire discrète »",
-"11|Tu n'as pas l'impression de te répéter ?",
-"12|Merci pour l'avertissement",
-"13|Bonne idée",
-"14|Attendre qu'il sorte",
+"11|« Tu n'as pas l'impression de te répéter ? »",
+"12|« Merci pour l'avertissement »",
+"13|« Bonne idée »",
+"14|« Attendre qu'il sorte »",
 "15|« Ouah, comment fais-tu ça ? »",
 "15|Si les dialogues se répètent en boucle, continuer : ce n'est pas un bug",
 "17|2. Aller en [-34,-58]"
@@ -4304,6 +4439,10 @@
 "told": [
 1,
 12
+],
+"said": [
+"Merci pour l'avertissement",
+"Attendre qu'il sorte"
 ]
 },
 "2249.370": {
@@ -4477,7 +4616,7 @@
 "lines": [
 "1|Cliquer sur la touffe d'herbe",
 "1|Entrer dans la grotte",
-"1|Parler à {npc:3085}, répondre « Commencer la forge » pour lancer un combat à 4 personnages au maximum",
+"1|Parler à {npc:3085}, répondre « Commencer la forge » pour lancer le combat de groupe, à 4 joueurs au plus contre {npc:3085}",
 "1|Une fois le combat gagné, lui parler à nouveau",
 "3|Sortir",
 "4|Parler à {npc:770} en [-45,-70]",
@@ -6434,10 +6573,16 @@
 "5|2. Terminer le donjon {dungeon:31}",
 "6|Avant le boss, équiper {item:9718}",
 "7|3. Aller en [16,27], parler à {npc:1581}",
-"7|4. Parler à {npc:1577} pour terminer la quête {quest:918}",
+"7|4. Aller en [1,-15], parler à {npc:1577} pour terminer la quête {quest:918}",
 "8|Terminé quand le guide « Dofus Ocre » est fini et que vous obtenez {item:7754}",
 "8|Finir {item:7754} maintenant fait avancer les succès « Quatre sur cinq » et « Six sur six »",
 "10|Pendant la recherche des archimonstres, ce guide peut continuer jusqu'à l'étape 133"
+],
+"proved": [
+[
+1,
+-15
+]
 ]
 },
 "2251.128": {
@@ -6810,7 +6955,7 @@
 ]
 },
 "2252.9": {
-"of": "5e97d0d1db3b",
+"of": "69915834e4fb",
 "lines": [
 "1|Vous êtes à la Plage de Corail. Vaincre :",
 "2|☐ 1 × {monster:1022}",
@@ -6823,7 +6968,7 @@
 "9|☐ 1 × {monster:1066}",
 "10|☐ 1 × {monster:1067}",
 "11|Une fois les monstres vaincus, aller dans les Plaines herbeuses, un peu à l'ouest de la Plage de Corail :",
-"13|Depuis [-47,14], aller 2 maps à gauche"
+"13|Sinon, depuis [-47,14], aller 2 maps à gauche"
 ]
 },
 "2252.11": {
@@ -6874,7 +7019,7 @@
 ]
 },
 "2253.2": {
-"of": "e50770cff7a4",
+"of": "ae2aec24f8b2",
 "lines": [
 "1|Pour la quête Sombre mystère :",
 "1|100 × {item:1984}",
@@ -6897,7 +7042,7 @@
 "1|Si la quête {quest:2173} n'est pas commencée, prévoir aussi :",
 "1|1 × {item:23598}",
 "1|Si vous l'avez acheté, aller à la fin de l'étape 5",
-"1|Aller en [20,-29]",
+"1|Sinon, aller en [20,-29]",
 "1|Sortir de la Taverne du Pandazaap",
 "1|Aller 2 maps en bas, 1 map à gauche",
 "1|Prendre la barque vers Akwadala",
@@ -6958,6 +7103,11 @@
 "walk",
 2,
 "à gauche"
+],
+[
+"at",
+20,
+-29
 ]
 ]
 },
@@ -7004,7 +7154,7 @@
 "2|{npc:3899}",
 "3|{npc:3898}",
 "4|{npc:3900}",
-"5|{npc:3901}pour commencer la quête {quest:1863}",
+"5|{npc:3901} pour commencer la quête {quest:1863}",
 "7|Aller 1 map en haut",
 "8|Aller 3 maps à droite",
 "9|Aller 1 map en haut",
@@ -7027,9 +7177,9 @@
 ]
 },
 "2254.43": {
-"of": "49066a2e50e6",
+"of": "4ad55b63cc77",
 "lines": [
-"1|1. Parler à {npc:3974} pour lancer le combat en solo",
+"1|1. Parler à {npc:3974} pour lancer le combat en solo contre {monster:4899}",
 "1|But : aller au corps à corps pour que la Fournaise vous frappe 7 fois ; elle est invulnérable, mais perd 600 points de vie à chaque coup",
 "1|Mettre ses points en vitalité et prévoir de la résistance feu : des trophées, ou {item:19629}, {item:17078}, {item:23408} et {item:737}",
 "1|2. Vérifier que vous avez :",
@@ -7233,6 +7383,24 @@
 "4|Aller 2 maps en bas, puis passer à l'étape 17, en [-15,27]"
 ]
 },
+"2256.28": {
+"of": "267c0ceacc8f",
+"lines": [
+"1|Entrer dans la crypte",
+"1|Cliquer sur la tombe pour lancer le combat en solo",
+"1|Une fois terminé, cliquer sur la tombe à nouveau",
+"3|Sortir",
+"4|Aller en [-78,-41]",
+"5|Utiliser une {item:11996}, ou passer par le donjon {dungeon:55}",
+"5|Arriver en [-64,-55]"
+],
+"proved": [
+[
+-78,
+-41
+]
+]
+},
 "2256.33": {
 "of": "e24206e06023",
 "lines": [
@@ -7373,7 +7541,7 @@
 ]
 },
 "2256.84": {
-"of": "9cf6709a512c",
+"of": "32a2b5a65204",
 "lines": [
 "1|Terminer le donjon du Bateau du Capitaine Meno, sans sortir à la fin",
 "1|Ensuite, selon la quête {quest:1736} (guide « Dofus Abyssal ») :",
@@ -7390,7 +7558,7 @@
 "1|Ne pas sortir à la fin du donjon",
 "1|Parler à {npc:3963}, répondre « Lui présenter Funestaro »",
 "1|Parler à {npc:4098}",
-"1|Avec une paire de skis rustiques jetables, aller à la Crevasse Perge",
+"1|Depuis [-78,-41], avec une paire de skis rustiques jetables, aller à la Crevasse Perge",
 "1|Aller 2 maps en bas",
 "1|Aller 2 maps à droite jusqu'à [-76,-80]"
 ]
@@ -7465,9 +7633,9 @@
 "4|3. « Boire une gorgée »",
 "5|4. « Choisir l'histoire »",
 "6|Parler à {npc:3120}, puis répondre dans l'ordre :",
-"7|1. Lui demander de raconter une histoire",
-"8|2. Se taire",
-"9|3. Secouer le loir pour le réveiller",
+"7|1. « Lui demander de raconter une histoire »",
+"8|2. « Se taire »",
+"9|3. « Secouer le loir pour le réveiller »",
 "10|Reparler à Ecalice pour lancer le combat de groupe contre {monster:4346}",
 "10|Une fois le combat gagné, parler à un {npc:3123} pour terminer {quest:1700}",
 "11|Lui parler à nouveau pour commencer la quête {quest:1701}"
@@ -7509,18 +7677,6 @@
 "1|La Nuit-qui-rugit",
 "1|Les raisons de la colère",
 "1|Le temps des secrets"
-]
-},
-"2260.5": {
-"of": "38201c1821da",
-"lines": [
-"1|Entrer dans la maison",
-"1|Parler à {npc:4961}, répondre « Tenter de le calmer et lui dire que vous ne lui voulez aucun mal » pour lancer le combat en solo",
-"1|Une fois le combat gagné, équiper le faux Dofus Vulbis obtenu",
-"1|Répondre « Sortir de la maison »",
-"1|Cliquer sur la faille",
-"1|Sortir",
-"1|Aller en [2,1]"
 ]
 },
 "2260.9": {
@@ -7715,7 +7871,7 @@
 "lines": [
 "1|Parler à {npc:4751}",
 "1|Une fois téléporté, suivre le chemin #",
-"1|Un combat peut commencer sur chaque carte",
+"1|Un combat contre {monster:5436} ou {monster:5435} peut commencer sur chaque carte",
 "1|But : obtenir {item:20453} à 25 % sur {monster:5435}, dans l'un des combats",
 "2|Aller 1 map en haut",
 "3|Aller 1 map à droite",
@@ -7734,7 +7890,7 @@
 "1|Aller 1 map à droite",
 "1|Parler à {npc:4751}",
 "1|Une fois téléporté, suivre le chemin #",
-"1|Un combat peut commencer sur chaque carte",
+"1|Un combat contre {monster:5436} ou {monster:5435} peut commencer sur chaque carte",
 "2|Aller 1 map en haut",
 "3|Aller 1 map à droite",
 "4|Aller 1 map en haut",
@@ -8161,8 +8317,7 @@
 "1|Passer par l'entrée des égouts",
 "1|Parler à {npc:3047}, répondre « Donner les poils »",
 "3|Sortir",
-"4|Aller 1 map à gauche",
-"5|Aller 3 maps en haut jusqu'à [-22,33]"
+"5|Aller en [-22,33]"
 ]
 },
 "2263.450": {
@@ -8238,9 +8393,7 @@
 "9|Enfin, pour tous : moins d'un siècle",
 "10|4. Vérifier que vous avez {item:9317}",
 "12|5. Monter les marches",
-"13|6. Aller en [-25,38]",
-"14|Aller 1 map en bas",
-"15|Aller 1 map à droite jusqu'à [-24,39]"
+"13|6. Aller en [-24,39]"
 ],
 "told": [
 1
@@ -8302,7 +8455,7 @@
 ]
 },
 "2263.530": {
-"of": "ff019bdc9da7",
+"of": "83b448a1d96a",
 "lines": [
 "1|{monster:1195} est invulnérable : il faut le débloquer",
 "1|Les monstres se partagent les dégâts : frapper en zone ou empoisonner",
@@ -8325,7 +8478,7 @@
 ]
 },
 "2263.563": {
-"of": "0d1e3f98104e",
+"of": "4a947950631a",
 "lines": [
 "1|1. Terminer le {dungeon:62}, sans sortir à la fin",
 "1|2. Cliquer sur la flamme bleue en haut",
@@ -8679,7 +8832,7 @@
 ]
 },
 "2268.25": {
-"of": "25ac20ecf50a",
+"of": "b7f73583e4ec",
 "lines": [
 "1|Équiper {item:21009} et {item:21010}",
 "1|Cliquer sur le Zaap, répondre « Suivre Entropix et entrer dans l'anomalie »",
@@ -8835,7 +8988,7 @@
 "4|Cliquer sur le zaap de l'Arche de Vili et choisir de voyager dans le temps",
 "5|Aller 1 map à droite",
 "6|Monter les marches",
-"6|Arriver en [15,-20] · Songes Infinis"
+"6|Arriver en [15,-20] · Arche de Vili"
 ]
 },
 "2268.96": {
@@ -8857,7 +9010,7 @@
 "4|Cliquer sur le zaap de l'Arche de Vili et choisir de voyager dans le temps",
 "5|Aller 1 map à droite",
 "6|Monter les marches",
-"6|Arriver en [15,-20] · Songes Infinis"
+"6|Arriver en [15,-20] · Arche de Vili"
 ]
 },
 "2268.98": {
@@ -9073,7 +9226,8 @@
 "lines": [
 "1|Garder dans votre inventaire : {item:694}, {item:737}, {item:739} et {item:7754}",
 "1|Parler à {npc:3449}",
-"3|Aller en [-28,-22]"
+"3|Aller 1 map à gauche",
+"4|Aller 12 maps en bas jusqu'à [-28,-22]"
 ]
 },
 "2270.70": {
@@ -9118,10 +9272,10 @@
 "1|2. Une fois téléporté, passer par le chemin éclairé en haut à gauche",
 "1|3. Entrer dans le tronc",
 "1|4. Parler à {npc:3498}, puis répondre dans l'ordre :",
-"2|Donner les deux clefs",
-"3|Dans le rêve de Terrakourial",
-"4|Le fragment de l'âme d'un dragon",
-"5|Un mortel qui suit le chemin tissé par les Nordes",
+"2|« Donner les deux clefs »",
+"3|« Dans le rêve de Terrakourial »",
+"4|« Le fragment de l'âme d'un dragon »",
+"5|« Un mortel qui suit le chemin tissé par les Nordes »",
 "6|5. Une fois téléporté, parler à Terrakourial, répondre « Vous incliner devant le dragon primordial des forêts »",
 "6|6. Parler à {npc:3498}",
 "7|7. Aller en [-55,15]"
@@ -9200,11 +9354,10 @@
 "1|Cliquer sur le Vase antique",
 "1|Reparler à {npc:5615}",
 "1|2 cas possibles :",
-"2|Choix 1 : parler à {npc:6014} pour lancer le combat en solo",
+"2|Choix 1 : parler à {npc:6014} pour lancer le combat en solo contre 5 × {monster:6550}",
 "2|Puis aller directement à l'étape 29",
 "3|Choix 2 : obtenir {item:23983} si {quest:2164} est terminée, puis passer à l'étape suivante",
-"6|Aller 5 maps en haut",
-"7|Aller 1 map à gauche jusqu'à [23,-29]"
+"7|Aller en [23,-29]"
 ]
 },
 "2271.29": {
@@ -9267,7 +9420,7 @@
 "1|30 × {item:23902} : Mineur 200",
 "1|Avec le métier : la récolter dans la dimension de Wukin et Wukang",
 "1|Sans le métier : l'acheter à l'hôtel de vente des ressources, à l'étape 44",
-"1|3. Aller en [-1,-3]"
+"1|3. Aller 2 maps en bas jusqu'à [-1,-3]"
 ]
 },
 "2271.61": {
@@ -9374,6 +9527,13 @@
 "6|Répondre « Le choix des Veilleurs... La voie de Septange. » : un titre et une aura bleu turquoise",
 "7|Répondre « Répondre que vous acceptez le choix du destin... mais à vos conditions » : titre de la main du destin et aura verte",
 "8|Avant le combat, lire l'étape suivante"
+]
+},
+"2273.11": {
+"of": "60d8d9d7052f",
+"lines": [
+"1|Parler à Chasseur d'étoiles le plus à droite",
+"1|Aller en [2,-14], puis en [2,-13]"
 ]
 },
 "2274.3": {
@@ -9512,7 +9672,7 @@
 ]
 },
 "2276.20": {
-"of": "4794911bf683",
+"of": "543f9dedca48",
 "lines": [
 "1|1. Entrer dans la Malle aux Trésors et traverser la salle",
 "1|2. Parler à {npc:2345}, se laisser tenter, puis répondre « Commencer une chasse au trésor archéologique » pour commencer {quest:2538}",
@@ -9523,6 +9683,13 @@
 "1|Cette quête se refait chaque jour après 7 h ; la faire 5 fois fait gagner du temps à l'étape 37",
 "1|7. Aller en [-42,-17] : utiliser {item:15413}, obtenue plus tôt",
 "1|Sans elle : aller en [-36,-10], prendre le bateau vers l'Île du Minotoror, puis aller 2 maps en haut, 1 map à droite, 1 map en bas jusqu'à [-42,-17]"
+],
+"out": [
+[
+"at",
+-34,
+-8
+]
 ]
 },
 "2276.30": {
@@ -9716,7 +9883,7 @@
 ]
 },
 "2279.13": {
-"of": "7191c3f47157",
+"of": "2cc777e7c45e",
 "lines": [
 "1|Parler à {npc:5361}, puis suivre le chemin #",
 "3|Aller 1 map en haut",
@@ -9954,10 +10121,10 @@
 ]
 },
 "2282.2": {
-"of": "be59e0af49e6",
+"of": "33e65e750b76",
 "lines": [
 "1|Pour la quête Le chant du Pandamonium, il faut 6 Shaké à haute fermentation :",
-"1|Si {quest:2170} n'est pas terminée : à l'hôtel de vente des consommables",
+"1|Si la quête {quest:2170} n'est pas terminée : à l'hôtel de vente des consommables",
 "1|Si elle est terminée : chez {npc:5582} en [20,-25], contre des artéfacts de Pandawushu",
 "1|Aller en [20,-29]",
 "1|Sortir",
@@ -10236,13 +10403,13 @@
 "1|2. Parler à {npc:6167} pour commencer la quête {quest:2409}",
 "2|3. Répondre selon le guide choisi pendant {quest:2050} :",
 "3|{npc:2205} ou {npc:3428} : répondre sans hésiter que vous ne laisserez pas le monde être détruit",
-"4|Djaul ou Norrai : laisser entendre que vous ne vous opposerez pas aux démons",
+"4|Djaul ou Nordes : laisser entendre que vous ne vous opposerez pas aux démons",
 "5|Septange ou Ratathrosk : dire que vous déciderez le moment venu",
 "6|4. Aller parler à ce guide :",
 "7|Mériana : en [-6,-3]",
 "8|Ratathrosk : en [4,-19], en haut de la Tour du Conseil",
 "9|Djaul : en [-22,33], en haut de la Tour des ordres",
-"10|Norrai : en [-76,-80], parler à {npc:2019}",
+"10|Nordes : en [-76,-80], parler à {npc:2019}",
 "11|{npc:2802} : en [2,1]",
 "12|{npc:3428} : en [38,-21]"
 ]
@@ -10703,6 +10870,29 @@
 "1|Une fois {item:19555} obtenu, passer à l'étape suivante"
 ]
 },
+"2287.20": {
+"of": "b76b86144f2d",
+"lines": [
+"1|Cliquer sur le panneau pour lancer le combat de groupe #",
+"1|Se placer dans la gueule brillante à gauche",
+"3|Aller 1 map en haut",
+"4|Aller 1 map à gauche",
+"5|Prendre la tyrolienne",
+"5|Arriver en [-30,20]"
+],
+"proved": [
+[
+"walk",
+1,
+"en haut"
+],
+[
+"walk",
+1,
+"à gauche"
+]
+]
+},
 "2287.34": {
 "of": "0c864ffc6515",
 "lines": [
@@ -10732,7 +10922,7 @@
 "1|Parler à {npc:4207}, répondre « Accepter » pour commencer la quête {quest:1948}",
 "2|Vérifier que vous avez les ressources de l'étape : elles sont dans « À préparer »",
 "9|Sortir",
-"11|Rejoindre l'Hôtel de vente des ressources",
+"11|Depuis [-26,37], rejoindre l'Hôtel de vente des ressources",
 "12|Aller 2 maps en haut",
 "13|Aller 1 map à droite",
 "14|Aller 1 map en haut",
@@ -10836,7 +11026,7 @@
 ]
 },
 "2288.69": {
-"of": "a9b2dfdf0c72",
+"of": "e44e54b8fab3",
 "lines": [
 "1|1. Entrer dans la caserne",
 "1|2. Prendre le couloir du milieu, au fond",
@@ -10983,6 +11173,21 @@
 "16|Aller en [-34,-58]"
 ]
 },
+"2289.67": {
+"of": "48e27240640a",
+"lines": [
+"1|Entrer dans la Tour des ordres",
+"2|Monter les marches",
+"3|Prendre le passage à gauche",
+"4|Monter les marches",
+"5|Cliquer sur la sphère#",
+"5|Parler à Jiva, répondre « Répondre que vous êtes prêt à revoir vos priorités le temps de vaincre Corruption »",
+"6|Sortir",
+"7|Aller en [-67,-77]",
+"8|Aller 4 maps à gauche",
+"9|Aller 1 map en bas jusqu'à [-74,-83]"
+]
+},
 "2289.68": {
 "of": "c69862221ecd",
 "lines": [
@@ -10996,7 +11201,7 @@
 ]
 },
 "2289.82": {
-"of": "60061c9458db",
+"of": "b102b731f6e1",
 "lines": [
 "1|1. Parler au familier de {npc:3449} et bien lire ce qu'il dit#",
 "1|2. Aller à la position qui correspond :",
@@ -11013,14 +11218,14 @@
 ]
 },
 "2289.83": {
-"of": "b66b4b45d9f6",
+"of": "bbc641baf63d",
 "lines": [
 "1|Passer par le portail à gauche de l'Atelier des alchimistes",
 "1|Parler à {npc:5577}, répondre « Dire que vous êtes à la recherche du Protecteur de maisial »",
 "1|Il faut avoir terminé la quête {quest:2164} (guide « Pandala 1 »)",
 "1|Parler à {npc:7170}, répondre « Accepter temporairement un examen de conscience »",
 "1|Obtenir {item:28693}",
-"2|Revenir à la liste, à l'étape 66",
+"2|Revenir à la liste, à l'étape 66 ; sinon, continuer",
 "4|Prévoir {item:15280}",
 "6|Aller 1 map en haut",
 "7|Aller 3 maps à gauche",
@@ -11112,8 +11317,10 @@
 "of": "13bd7eb229a3",
 "lines": [
 "1|Parler à {npc:6236}, répondre « Le saluer et dire qu'il n'a rien à craindre de vous » pour commencer la quête {quest:2414}",
+"3|Aller 1 map en bas",
+"4|Aller 2 maps à gauche",
 "5|Passer par la bouche ouverte",
-"5|Aller en [39,-53]"
+"5|Arriver en [39,-53]"
 ]
 },
 "2291.18": {
@@ -11195,7 +11402,7 @@
 ]
 },
 "2292.24": {
-"of": "3ec34595e4cf",
+"of": "94008bb75225",
 "lines": [
 "1|Si les quêtes de {item:7114} sont déjà terminées, continuer l'étape normalement",
 "4|Terminer le donjon {dungeon:110}",
@@ -11227,7 +11434,7 @@
 "lines": [
 "1|Parler à {npc:4497} pour lancer le combat en solo contre {monster:5338}",
 "1|Une fois terminé, parler à {npc:4498} pour terminer la quête {quest:2017}",
-"1|Utiliser Paire de skis glissants jetables",
+"1|Depuis [-78,-41], utiliser Paire de skis glissants jetables",
 "1|Aller 1 map en bas jusqu'à [-84,-48]"
 ]
 },
@@ -11573,6 +11780,26 @@
 "3|À 14 % sur {monster:3309}, seulement dans {dungeon:66}",
 "4|À 22 % sur {monster:793}, avec {item:8162} pour éviter la malédiction",
 "6|5. Retourner en [-1,22] avec les bonbons"
+]
+},
+"2590.8": {
+"of": "6b07d35abb17",
+"lines": [
+"1|Entrer dans la grotte",
+"1|Aller en [-6,10]",
+"1|Parler à {npc:6711}, répondre « Lui dire que vous êtes à la recherche d'un mage bwork » pour terminer la quête {quest:2034}",
+"2|Lui parler à nouveau pour commencer la quête {quest:2045}",
+"2|Vérifier que vous avez :",
+"3|☐ 30 × {item:8145} (à acheter à l'hôtel de vente des consommables)",
+"4|☐ 10 × {item:1689} (à acheter à l'hôtel de vente des ressources, ou à fabriquer, Alchimiste 20)",
+"5|Obtenir 5 × {item:20055} à 100 % sur {monster:793}, {monster:794}",
+"5|Penser à porter {item:8162} pour éviter la transformation",
+"6|Une fois les ressources obtenues, aller en [-1,13]",
+"8|Aller 4 maps en haut",
+"9|Passer par le portail des Bworks",
+"10|Aller 2 maps à gauche",
+"11|Aller 2 maps en bas",
+"12|Aller 1 map à gauche jusqu'à [-5,10]"
 ]
 },
 "2595.1": {
@@ -12783,7 +13010,7 @@
 ]
 },
 "3794.66": {
-"of": "3c0b8888d4d3",
+"of": "d7592a31d6bd",
 "lines": [
 "1|Entrer dans l'Atelier des alchimistes",
 "1|Parler à {npc:1260}, répondre « Donner les ingrédients pour la fabrication du sérum de vérité »",
@@ -12955,7 +13182,7 @@
 ]
 },
 "3794.190": {
-"of": "d297d3393e6b",
+"of": "7f00be6e17b0",
 "lines": [
 "1|But : le succès « Les carrières de glace »",
 "2|Le guide « Frigost 2 » a déjà fait terminer 4 de ses quêtes : {quest:581}, {quest:582}, {quest:583} et {quest:1286}",
@@ -12974,6 +13201,11 @@
 "walk",
 3,
 "à gauche"
+],
+[
+"at",
+-78,
+-41
 ]
 ]
 },
@@ -13142,7 +13374,7 @@
 "1|Ramasser 3 × {item:13863}, un à chacune de ces positions :",
 "1|1. En [-85,-44], cliquer sur les sacs à gauche",
 "1|2. En [-65,-57], cliquer sur le traîneau en bas",
-"1|3. En [-63,-47], cliquer sur la caisse en haut à droite",
+"1|3. En [-63,-49], cliquer sur la caisse en haut à droite",
 "1|Vérifier que vous avez :",
 "2|☐ 1 × {item:11250}",
 "3|☐ 1 × {item:11254}",
@@ -13231,7 +13463,7 @@
 "11|7. En [-61,-57], cliquer sur le traîneau en bas",
 "12|8. En [-59,-62], cliquer sur les bûches en haut",
 "13|9. En [-68,-60], cliquer sur les caisses à droite",
-"14|Aller en [-72,-70]"
+"14|Aller en [-72,-40]"
 ]
 },
 "3794.244": {
@@ -13269,7 +13501,7 @@
 ]
 },
 "3794.247": {
-"of": "7c507a0bf3c0",
+"of": "bdbc2b4bf526",
 "lines": [
 "1|Le succès « Chahuteur clandestin » est obtenu",
 "1|Facultatif : {npc:1254} échange les {item:11540} contre des titres :",
@@ -13509,9 +13741,9 @@
 "1|2. Parler à {npc:1531} pour terminer la quête {quest:860}",
 "2|3. Lui parler à nouveau pour commencer la quête {quest:861}",
 "2|4. Parler à Chef Gludotek, puis répondre dans l'ordre :",
-"3|Demander une clef pour resserrer des boulons",
-"4|Clef des 12",
-"5|Confirmer que vous voulez une Clef des 12",
+"3|« Demander une clef pour resserrer des boulons »",
+"4|« Clef des 12 »",
+"5|« Confirmer que vous voulez une Clef des 12 »",
 "6|5. Cliquer sur la machine en bas à droite",
 "7|6. Passer par la porte au fond à droite, puis passer à l'étape suivante"
 ]
@@ -13593,6 +13825,33 @@
 ],
 "told": [
 2
+]
+},
+"3795.53": {
+"of": "ea2de85cd059",
+"lines": [
+"1|Une fois sur l'Île de Nowel, obtenir :",
+"2|☐ 7 × {item:12956} à 36 % sur {monster:867} (Terre de Nowel)",
+"3|☐ 3 × {item:12957} à 30 % sur {monster:843} (Taïga de Nowel)",
+"4|☐ 10 × {item:12932} à 100 % sur {monster:843} (Taïga de Nowel)",
+"9|Une fois les ressources obtenues, aller en [22,-28]"
+],
+"out": [
+[
+"at",
+20,
+-29
+],
+[
+"walk",
+1,
+"en bas"
+],
+[
+"walk",
+2,
+"à droite"
+]
 ]
 },
 "3795.59": {

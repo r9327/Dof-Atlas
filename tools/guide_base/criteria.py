@@ -30,6 +30,7 @@ KINDS = {
     "Pa": ("alignment", "value"),
     "PJ": ("job", "value"),
 }
+COUNTED = {"QF": "quest_done", "PO": "item"}
 
 
 class CriterionError(ValueError):
@@ -72,6 +73,9 @@ def atom(text: str) -> dict[str, Any]:
         raise CriterionError("unreadable atom")
     code, op, raw = match.group(1), OPS.get(match.group(2), match.group(2)), match.group(3)
     kind, field = KINDS.get(code, (None, None))
+    counted = re.fullmatch(r"(\d+),0", raw) if op == ">" else None
+    if counted and code in COUNTED:  # "QF>333,0": done more than zero times; "PO>17965,0": more than none in the bag
+        return {"kind": COUNTED[code], "op": "=", "id": int(counted.group(1))}
     if kind is None or not re.fullmatch(r"-?\d+", raw) and field == "id":
         return {"kind": "unmapped", "code": code, "op": op, "value": raw}
     row: dict[str, Any] = {"kind": kind, "op": op}
