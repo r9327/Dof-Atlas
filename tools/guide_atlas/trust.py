@@ -52,7 +52,7 @@ def _fights(steps: list[dict[str, Any]]) -> Iterator[Doubt]:
     for step in steps:
         for line in step["lines"]:
             text = "".join(run[0] for run in line["t"])
-            for said in (opponents.UNKNOWN_BOTH, opponents.UNKNOWN):
+            for said in (opponents.UNKNOWN_BOTH, opponents.UNKNOWN, opponents.UNKNOWN_MODE):
                 if said in text:
                     yield step["n"], "combat", UNKNOWN, said
                     break

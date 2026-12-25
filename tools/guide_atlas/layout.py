@@ -22,7 +22,8 @@ _ANSWER = r"répondre « [^«»]* »"
 _CHAIN = re.compile(rf"(?:, |(?:, | )puis )?({_ANSWER}(?:(?:, puis |, | puis | et ){_ANSWER})+)", re.I)
 _SAID = re.compile(r"« [^«»]* »")
 # What the last answer brings about, once it has its own line.
-_AFTER = ((re.compile(r"^(?:,| pour| :)* commencer la quête "), "Quête commencée : "),
+_AFTER = ((re.compile(r"^ : un combat\b"), "Un combat"),
+          (re.compile(r"^(?:,| pour| :)* commencer la quête "), "Quête commencée : "),
           (re.compile(r"^(?:,| pour| :)* commencer les quêtes "), "Quêtes commencées : "),
           (re.compile(r"^(?:,| pour| :)* terminer la quête "), "Quête terminée : "),
           (re.compile(r"^(?:,| pour| :)* terminer les quêtes "), "Quêtes terminées : "),

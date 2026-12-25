@@ -6,7 +6,9 @@
 ``world`` the world it is in ("" when the game itself cannot tell: never copied),
 ``swap`` a position written in a line -> the right one,
 ``count`` an item -> the quantity the game asks for,
-``foes`` the monsters of the fight, when another guide has the same fight with them,
+``foes`` the opponents of the fight, when another guide names them or the source only says them in its advice;
+by rank ({"1": [...]}) when the step has several fights,
+``starts`` an answer (text ID) -> the fight it starts, when the French answer alone does not say it,
 ``mode`` "unknown": two guides say solo and group of the same fight, only the game can tell,
 ``rewards`` true when the objects of the step are what a quest gives, not what to bring,
 ``stands`` true when the position is right though the game only knows an NPC of the step one slip away,
@@ -52,14 +54,19 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
         where["settled"] = entry["world"]
     swap = {tuple(map(int, old.split(","))): new for old, new in entry.get("swap", {}).items()}
     count = {int(item): quantity for item, quantity in entry.get("count", {}).items()}
-    for fact in (fact for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
+    foes, rank = entry.get("foes", {}), 0
+    for fact, advice in ((fact, unit.get("advice")) for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
         if isinstance(fact.get("to"), list) and tuple(fact["to"]) in swap:
             fact["to"] = list(swap[tuple(fact["to"])])
-        if fact["do"].endswith("fight"):
-            fact |= {"foes": entry["foes"]} if entry.get("foes") else {}
+        if fact["do"].endswith("fight") and not advice:
+            rank += 1
+            named = foes if isinstance(foes, list) else foes.get(str(rank))
+            fact |= {"foes": named} if named else {}
             fact |= {"do": "fight"} if entry.get("mode") else {}
         if fact.get("item") in count:
             fact["quantity"] = count[fact["item"]]
+    for path in (unit.get("path", []) for action in step["actions"] for unit in action.get("units", ())):
+        path += [fight for answer, fight in entry.get("starts", {}).items() if any(str(fact.get("text")) == answer for fact in path)]
     if entry.get("rewards"):
         step["actions"] = [{**action, "type": "mention"} if action["type"] == "obtain" else action for action in step["actions"]]
     return step

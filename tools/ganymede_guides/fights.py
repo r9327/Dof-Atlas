@@ -70,9 +70,12 @@ def name_opponents(step: list[Sentence], names: GameNames) -> None:
     for index, sentence in enumerate(step):
         if not _is_fight(sentence):
             continue
-        about = [sentence]
+        about, near = [sentence], True
         for after in step[index + 1:]:
             if not after.unit.get("advice"):
+                if after.text.startswith("- ") and not _is_fight(after):
+                    near = False
+                    continue  # a tip Atlas could read whole: the advice goes on under it
                 break
             about.append(after)
         fact = next(fact for fact in sentence.unit["path"] if fact["do"] in CODES)
@@ -81,7 +84,7 @@ def name_opponents(step: list[Sentence], names: GameNames) -> None:
         foes = _foes(about, allies, names)
         if foes:
             fact["foes"] = foes
-            for after in about[1:]:
+            for after in about[1:] if near else ():  # further down, its line stays: the names of the next lines do not move
                 if _repeats(after.unit, foes):
                     after.unit["said"] = True
         elif allies:

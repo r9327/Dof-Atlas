@@ -270,8 +270,12 @@ class French:
         if "npcs" in foe:
             return f"{foe['npcs']} PNJ"
         place = self.place(foe) if "subareas" in foe or "areas" in foe else ""
+        if "dungeon" in foe:
+            place = f"donjon {self.facts.name('dungeons', foe['dungeon'])}"
+            if "count" not in foe:
+                return f"les monstres du {place}"
         waves = f"{foe['waves']} vagues de " if foe.get("waves") else ""
-        return f"{waves}{foe['count']} monstre{'s' if foe['count'] > 1 else ''}" + (f" ({place})" if place else "")
+        return f"{waves}{foe['count']} monstre{'s' if foe['count'] > 1 else ''}" + (" par vague" if foe.get("each") else "") + (f" ({place})" if place else "")
 
     # -- quests and guides ----------------------------------------------------
     def _start_quest(self, fact: dict[str, Any]) -> Said:

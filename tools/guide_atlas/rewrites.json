@@ -1954,6 +1954,15 @@
 "16|5 × {item:6964}"
 ]
 },
+"2227.7": {
+"of": "f5ff07403e68",
+"lines": [
+"1|Cliquer sur le phénix, puis ressusciter pour terminer la quête {quest:485}",
+"1|Double-cliquer sur la Potion primitive, dans vos objets utilisables",
+"1|Débloquer le zaap du Cimetière primitif, en [-12,19]",
+"1|Aller en [-17,8]"
+]
+},
 "2228.1": {
 "of": "a9a4353c3bf9",
 "lines": [
@@ -2331,6 +2340,17 @@
 "1|Pour la quête Au temps l'emportent les landes :",
 "1|10 × {item:1894} (peut s'obtenir plus tard), 1 × {item:8364} (peut s'obtenir plus tard)",
 "1|Aller en [-12,-60]"
+]
+},
+"2232.16": {
+"of": "6974c1a24826",
+"lines": [
+"1|Entrer dans l'Atelier des bûcherons",
+"1|Parler à {npc:3406}, répondre « Poser des questions sur les Troollistes »",
+"1|Parler à {npc:3405}",
+"1|Vérifier que vous avez :",
+"1|20 × {item:380}, 10 × {item:1734}, 1 × {item:18198} à 31 % sur {monster:4540} (Bois de Litneg), 20 × {item:474}, 20 × {item:350}, 2 × {item:8322} à 31 % sur {monster:4539} (Bois de Litneg), 1 × {item:13505} à 48 % sur {monster:118} (Territoire des Bandits)",
+"1|Une fois les ressources obtenues, aller en [3,12]"
 ]
 },
 "2232.25": {
@@ -7753,7 +7773,7 @@
 "lines": [
 "1|Parler à {npc:4751}",
 "1|Une fois téléporté, suivre le chemin #",
-"1|Un combat peut commencer sur chaque carte",
+"1|Un combat contre {monster:5436} ou {monster:5435} peut commencer sur chaque carte",
 "1|But : obtenir {item:20453} à 25 % sur {monster:5435}, dans l'un des combats",
 "2|Aller 1 map en haut",
 "3|Aller 1 map à droite",
@@ -7772,7 +7792,7 @@
 "1|Aller 1 map à droite",
 "1|Parler à {npc:4751}",
 "1|Une fois téléporté, suivre le chemin #",
-"1|Un combat peut commencer sur chaque carte",
+"1|Un combat contre {monster:5436} ou {monster:5435} peut commencer sur chaque carte",
 "2|Aller 1 map en haut",
 "3|Aller 1 map à droite",
 "4|Aller 1 map en haut",
@@ -9238,7 +9258,7 @@
 "1|Cliquer sur le Vase antique",
 "1|Reparler à {npc:5615}",
 "1|2 cas possibles :",
-"2|Choix 1 : parler à {npc:6014} pour lancer le combat en solo",
+"2|Choix 1 : parler à {npc:6014} pour lancer le combat en solo contre 5 × {monster:6550}",
 "2|Puis aller directement à l'étape 29",
 "3|Choix 2 : obtenir {item:23983} si {quest:2164} est terminée, puis passer à l'étape suivante",
 "7|Aller en [23,-29]"

@@ -20,6 +20,7 @@ from tools.guide_atlas.facts import Facts
 
 UNKNOWN = "adversaire inconnu"
 UNKNOWN_BOTH = "solo ou groupe et adversaire : inconnus"
+UNKNOWN_MODE = "solo ou groupe : inconnu"
 FIGHTS = frozenset({"fight", "solo_fight", "group_fight"})
 IN_ONE_FIGHT = 6  # quest objective "beat N X in one fight"
 BEATEN = frozenset({IN_ONE_FIGHT, 14, 16})
@@ -199,10 +200,10 @@ def _once(fact: dict[str, Any], facts: Facts) -> None:
 
 # --- What a line says of its fight -------------------------------------------------
 
-_STARTED = re.compile(r"(?<!avant de )(?<!celui qui )(?P<how>\bpour lancer (?:le|un)|\blance (?:le|un)|\b[Ll]ancer (?:le|un)|(?<!\w)[Uu]n) combat(?P<kind> tactique)?(?P<mode> en solo| de groupe)?(?!\w)")
+_STARTED = re.compile(r"(?<!avant de )(?<!celui qui )(?P<how>\bpour lancer (?:le|un)|\blance (?:le|un)|\b[Ll]ancer (?:le|un)|(?<!\w)[Uu]n)(?: second| deuxième| autre)? combat(?P<kind> tactique)?(?P<mode> en solo| de groupe)?(?!\w)")
 _BEGINS = re.compile(r"^(?: tactique)?(?: en solo| de groupe)? (?:peut commencer|commence)(?!\w)")
 _MODE = re.compile(r"\ben groupe\b|\bà plusieurs\b|\bpersonnages?\b|\bjoueurs\b|\ben solo\b|\bde groupe\b|\bà \d+ au maximum\b|\bà 2 au plus\b", re.I)
-_NAMED = re.compile(r"\bcontre\b|: \d|\(\d(?! vagues)| de \d+ monstres|:$", re.I)
+_NAMED = re.compile(r"\bcontre\b|: (?:\d|vague |les monstres )|\(\d(?! vagues)| de \d+ monstres|:$", re.I)
 
 
 def tell_unknown(row: dict[str, Any], after: dict[str, Any] | None) -> None:
@@ -218,9 +219,14 @@ def tell_unknown(row: dict[str, Any], after: dict[str, Any] | None) -> None:
             continue
         rest = run[0][found.end():] + "".join(mine[0] for mine in row["t"][index + 1:])
         begins = found["how"] not in ("un", "Un") or bool(_BEGINS.match(rest))
-        if not begins or _NAMED.search(rest) or any(len(mine) > 1 and mine[1] in ("monster", "boss") for mine in row["t"][index + 1:]):
+        if after and "Conseil à écrire" in after["t"][0][0]:
+            rest = rest.rstrip(" :")  # the colon announced advice, not the opponents
+        if not begins:
             return
-        known = found["mode"] or _MODE.search(rest)
-        told = f"{run[0][:found.end()]} ({UNKNOWN if known else UNKNOWN_BOTH}){run[0][found.end():]}"
+        known = found["mode"] or _MODE.search(rest) or re.search(r"\bseul\b", rest)
+        named = _NAMED.search(rest) or any(len(mine) > 1 and mine[1] in ("monster", "boss") for mine in row["t"][index + 1:])
+        if named and (known or found["how"].endswith("un") or found["how"] == "Un"):
+            return  # "lance un combat" speaks of what may happen, not of the fight of the step
+        told = f"{run[0][:found.end()]} ({UNKNOWN_MODE if named else UNKNOWN if known else UNKNOWN_BOTH}){run[0][found.end():]}"
         run[0] = re.sub(r"\) \((?=\d+ vagues\))", ", ", told)
         return
