@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.modules.encyclopedia.services.guide_atlas_worlds import PLACE, TWELVE
 from tools.ganymede_guides import hand
-from tools.guide_atlas.words import WATCHES
+from tools.guide_atlas.words import SKIS, WATCHES
 from tools.guide_atlas.zaaps import STEPS, STOPS, stop_key
 
 if TYPE_CHECKING:
@@ -82,8 +82,9 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         while index < len(slots) and _is_stop(slots[index], facts):
             index += 1
         chain, ahead = slots[first:index], [slot.fact["do"] for slot in slots[index:index + 2]]
-        if ahead[:1] == ["exit"] and "to" in chain[-1].fact and len(ahead) > 1 and _is_stop(slots[index + 1], facts):
-            _later(chain, slots[index + 1])
+        taken = _taken_later(slots, index, facts) if ahead[:1] == ["exit"] and "to" in chain[-1].fact else None
+        if taken:
+            _later(chain, taken)
             continue
         goal, near, base = None, here, None
         for slot in chain:
@@ -96,7 +97,7 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         head = slots[first - 1] if first and _at(slots[first - 1].fact) else None
         turned = way_after([slot for slot in slots if any(fact is slot.fact for fact in slot.unit["path"])], after)  # its position goes to the end of the way: the zaap is where that way starts
         first_leg = bool(turned and (goal or base) and turned[0].fact is (head.fact if head else None) and _one_leg(slots[index:]))
-        beside = head and ahead[:1] and ahead[0] not in _ON_THE_WAY and not first_leg
+        beside = head and ahead[:1] and ahead[0] not in _ON_THE_WAY and not first_leg and not facts.boards(slots[index].fact)
         told = ahead[:1] == ["at"] or ahead in (["exit", "at"], ["go_place", "at"]) or bool(beside)
         if told or not ahead and (head or after):
             if turned and not ahead and first and slots[first - 1].fact["do"] == "walk" and goal != after:
@@ -140,6 +141,13 @@ def _then_there(heading: Slot, about: list[Slot], last: Slot) -> None:
 def _one_leg(way: list[Slot]) -> bool:
     """From the zaap to the end of the way, no other position, no other zaap, no way out but that of the inn it stands in."""
     return not any(slot.fact["do"] in STOPS or _at(slot.fact) or slot.fact["do"] == "exit" and slot.fact.get("name") != _INN for slot in way)
+
+
+def _taken_later(slots: list[Slot], index: int, facts: Facts) -> Slot | None:
+    """"[x,y] (zaap: [a,b]): out, 4 maps right, a portal, the zaap": the zaap is taken where the way names it."""
+    way = list(itertools.takewhile(lambda slot: slot.fact["do"] in (_ON_THE_WAY | _DOORS) - STOPS, slots[index:]))
+    end = index + len(way)
+    return slots[end] if end < len(slots) and slots[end].fact["do"] == "zaap" and _is_stop(slots[end], facts) else None
 
 
 def _later(chain: list[Slot], taken: Slot) -> None:
@@ -209,6 +217,34 @@ def _rank(slot: Slot) -> int:
 
 def _tips(slots: list[Slot]) -> int:
     return next((rank for rank, slot in enumerate(slots) if slot.unit.get("advice") or slot.fact.get("key") == "tips"), len(slots))
+
+
+_LEADS_ON = frozenset({"through", "up", "down", "ride"})
+_CROSSED = frozenset({"passage", "foret", "tunnel"})  # one enters it to come out on another map
+
+
+def is_door(slot: Slot) -> bool:
+    """Stairs, a ladder, a passage, a boat: one stands elsewhere once it is taken."""
+    fact = slot.fact
+    return fact["do"] in _LEADS_ON | _EDGE or fact["do"] == "enter" and fact.get("at") in _CROSSED or fact["do"] in ("named", "in_place") and not is_zone(fact)
+
+
+def past_doors(slots: list[Slot], here: Place | None, skis: bool = False) -> None:
+    """"[x,y]: up the stairs", said on another map: the stairs lead there, or come before the zaap that does."""
+    slots = slots[:_tips(slots)]
+    found = next((rank for rank in range(len(slots) - 1, -1, -1) if _at(slots[rank].fact)), None)
+    if found is None or slots[found].stuck or slots[found].unit.get("when"):
+        return
+    heading, rest = slots[found], slots[found + 1:]
+    here = next((place for slot in reversed(slots[:found]) if (place := _at(slot.fact))), here)
+    sides = {id(slot) for slot, beside in itertools.pairwise(rest) if slot.fact["do"] == "exit" and beside.fact["do"] == "side"}  # "out on the left"
+    doors = list(itertools.takewhile(lambda slot: is_door(slot) or id(slot) in sides or skis and slot.fact.get("item") in SKIS, rest))
+    after = [slot.fact["do"] for slot in rest[len(doors):]]
+    if not any(slot.fact["do"] not in _EDGE for slot in doors) or here in (None, _at(heading.fact)):
+        return
+    if after and (after[0] not in STOPS or {*after} - STOPS - _EDGE - {"walk"}):
+        return
+    heading.move_after(doors[-1], heading.fact if after else {**heading.fact, "arrive": True}, alone=True)
 
 
 def way_after(slots: list[Slot], after: Place | None) -> tuple[Slot, list[Slot], list[Slot]] | None:
@@ -304,7 +340,7 @@ def _leads(goal: Place, here: Place | None, way: list[Fact], last: bool, after: 
     shift = _shift(way[stops[-1] + 1:] if stops else way)
     if start and shift and start != goal and (start[0] + shift[0], start[1] + shift[1]) == goal:
         return True
-    return last and after == goal and shift != (0, 0)
+    return last and after == goal and (shift != (0, 0) or start not in (None, goal))
 
 
 def stays(unit: Mapping[str, Any]) -> bool:

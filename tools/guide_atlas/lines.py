@@ -19,7 +19,7 @@ from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT, SKIS, WAT
 UNREAD = "Action à préciser"
 FIGHTS = frozenset({"fight", "solo_fight", "group_fight"})
 ANSWERS = frozenset({"say", "choose", "choose_list", "defend", "help", "insist", "say_yes"})
-QUESTS = frozenset({"start_quest", "do_quest", "end_quest", "quest_moves", "end_here", "start_list", "end_list"})
+QUESTS = frozenset({"start_quest", "do_quest", "end_quest", "quest_moves", "end_here", "start_list", "start_one", "end_list", "end_one"})
 WALKS = frozenset({"walk", "go"})
 # Words that complete the gesture before them.
 PRECISIONS = frozenset({
@@ -126,6 +126,8 @@ class Writer:
         if path and path[0]["do"] == "phrase":
             if path[0]["key"] == "next_step" and "teleported" in unit.get("when", ()):
                 return [Line([["Vous êtes ensuite téléporté"]], [], path)]
+            if path[0]["key"] == "next_step" and "otherwise" in unit.get("when", ()):
+                return [Line([["Sinon, continuer"]], [], path)]
             lines = [self._phrase(path[0], unit)] if path[0]["key"] not in SILENT else []
         elif path:
             lines = [self._line(group) for group in _groups(path)]

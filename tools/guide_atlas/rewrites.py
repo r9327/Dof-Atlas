@@ -10,7 +10,8 @@ lines (``fidelity.rewritten``). ``out`` lists what is left out on purpose: a mis
 source that Atlas data proves, or a way replaced by its arrival.
 Lines left to the owner ("Conseil à écrire") are kept after their action, except those of the
 actions in ``told``: the lines say that advice now. ``said``: answers of the source
-whose words read as something else ("wait for him to leave").
+whose words read as something else ("wait for him to leave"). ``proved``: positions, or moves, the source
+writes badly ("[1-15]") or skips, which its own walks or its other guides give.
 """
 from __future__ import annotations
 

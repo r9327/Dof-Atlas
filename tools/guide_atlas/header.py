@@ -173,6 +173,7 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
     unknown: set[int] = set()
     first: dict[int, int] = {}
     made: set[int] = set()
+    optional = {step["step"]: ready.optional_things(step) for step, _ in steps}
     for step, action, solved in _pairs(steps):
         quest = (solved.get("quest") or {}).get("id")
         for ref in solved.get("refs", ()):
@@ -183,7 +184,7 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
             given = action["type"] in GIVEN and action["checklist"]
             if not given and facts.item_type(item) not in SOUL_STONE_TYPES:
                 continue
-            if facts.is_quest_item(item):
+            if facts.is_quest_item(item) or item in optional[step["step"]]:
                 continue
             first.setdefault(item, step["step"])
             if action["type"] == "craft":

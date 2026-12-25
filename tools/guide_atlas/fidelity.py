@@ -30,6 +30,7 @@ _WRITTEN = re.compile(
     r"|(?P<kind>objet|monstre|donjon|quête) n° (?P<id>\d+)", re.I)
 _RAW_AT = re.compile(r"\[\s*(?:zaap\s*:\s*)?(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]", re.I)
 _RAW_WALK = re.compile(r"(?<![\d,])(\d{1,2}) maps? (?:to the )?(?:up|down|left|right|top|bottom|north|south|east|west|back|behind|below|above|lower|upper)", re.I)
+_OTHER_CASE = re.compile(r"\b(?:[Ss]inon|[Ss]ans|[Oo]u)\b")
 _RAW_TAG = re.compile(r"<(item|monster|quest|dungeon|guide)\b[^>]*?\b(?:dofusdb|dofusdbid|data-id|id)=\"(\d+)\"")
 KINDS = {"item": "objet", "monster": "monstre", "dungeon": "donjon", "quest": "quête"}
 _KIND = {french: kind for kind, french in KINDS.items()}
@@ -139,7 +140,7 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
     if rewrites.of(guide, step.get("n", 0)):
         return rewritten(step, source, facts, guide)
     listed = _answers(source, facts)
-    order = [int(_action(line)[1:]) for line in lines]
+    order = [int(_action(line)[1:]) for line in lines if not line["id"].endswith("-out")]
     if order != sorted(order):
         problems.append("lignes dans un autre ordre")
     for action in source["actions"]:
@@ -179,11 +180,19 @@ def rewritten(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide:
     hinted = [line for line in step["lines"] if "conseil" in line.get("r", ())]
     found = Counter(written([line for line in step["lines"] if line not in hinted and line["id"] != START], facts))
     lost = [token for token in set(wanted) if wanted[token] > 0 and not found[token]]
-    told = {token for token in [*wanted, *expected(vague, facts, guide), *(("at", *place) for place in _stood(step)), *(("say", answer) for answer in entry.get("said", ())), *_answers(source, facts)]}
+    told = {token for token in [*wanted, *expected(vague, facts, guide), *(("at", *place) for place in _stood(step)), *(("say", answer) for answer in entry.get("said", ())),
+                                *(("at", *fact) if isinstance(fact[0], int) else tuple(fact) for fact in entry.get("proved", ())), *_answers(source, facts)]}
     new = [token for token in found if token not in told and token[0] in ("at", "walk", "say", "x")]
-    order = [int(_action(line)[1:]) for line in step["lines"] if line["id"] != START]
+    order = [int(_action(line)[1:]) for line in step["lines"] if line["id"] != START and not line["id"].endswith("-out")]
     return [*([f"réécriture : il manque {lost[:6]}"] if lost else []), *([f"réécriture : en trop {new[:6]}"] if new else []),
             *(["lignes dans un autre ordre"] if order != sorted(order) else [])]
+
+
+def other_case(step: dict[str, Any], source: dict[str, Any]) -> list[str]:
+    """ "Otherwise go to [x,y]" read without its first word is one more trip for everybody."""
+    asked = any("otherwise" in unit.get("when", ()) for action in source["actions"] for unit in action.get("units", ()) if not unit.get("advice"))
+    said = " ".join(run[0] for line in step["lines"] for run in line["t"])
+    return ["« sinon » de la source perdu"] if asked and not _OTHER_CASE.search(said) else []
 
 
 def _answers(source: dict[str, Any], facts: Facts) -> set[Token]:

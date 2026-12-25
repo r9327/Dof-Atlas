@@ -39,6 +39,19 @@ def _phrase(unit: Unit) -> str:
     return path[0].get("key", "") if path[0].get("do") == "phrase" else ""
 
 
+def _optional(unit: Unit) -> bool:
+    return "optional" in unit.get("when", ())
+
+
+def _all_optional(rows: list[tuple[dict[str, Any], Unit]]) -> bool:
+    """ "(Optional) Prepare the following resources:": said of the whole list."""
+    return _optional(rows[0][1]) and not things(rows[0][1])
+
+
+def optional_things(step: dict[str, Any]) -> set[int]:
+    return {item for kind, rows in sections(step) if kind == "bring" for _, unit in rows if _all_optional(rows) or _optional(unit) for item, _ in things(unit)}
+
+
 def _codes(unit: Unit) -> set[str]:
     return {fact["do"] for fact in unit.get("path", ())}
 
@@ -70,7 +83,7 @@ def _opens(unit: Unit) -> str:
 
 def _belongs(unit: Unit, section: str) -> bool:
     if "hand" in unit:
-        return section != "needs" and ("× {item:" in _said(unit) or bool(things(unit))) and _codes(unit) <= _WHERE
+        return section != "needs" and ("× {item:" in _said(unit) or bool(things(unit))) and _codes(unit) <= _WHERE | {"end_quest"}
     if section == "needs":
         return _codes(unit) <= _DONE and any(kind in fact for fact in unit["path"] for kind in ("guide", "quest", "achievement")) and not things(unit) and not _back(unit)
     return bool(things(unit)) and _codes(unit) <= _WHERE
@@ -117,8 +130,10 @@ def asked(steps: Iterable[dict[str, Any]], facts: Facts) -> Iterator[tuple[int, 
     here = {(action.get("quest") or {}).get("dofusdb_quest_id") for step in steps for action in step["actions"]}
     for step in steps:
         for kind, rows in sections(step):
-            title = 0
+            title, optional = 0, _all_optional(rows)
             for _, unit in rows if kind == "bring" else ():
+                if optional or _optional(unit):  # said as such in the notes, never counted as needed
+                    continue
                 if _title(unit) and ((named := _heading(unit, facts, here)) or "in_place" in _codes(unit)):
                     title = named  # none: a quest named as nowhere in the game
                 elif not {"or", "in_place"} & _codes(unit):
@@ -156,7 +171,7 @@ def strip(steps: list[dict[str, Any]], level: int | None, counted: dict[int, int
     for step in steps:
         gone: list[Unit] = []
         for kind, rows in sections(step):
-            leaving = [_leaves(unit, kind, counted) for _, unit in rows]
+            leaving = [_all_optional(rows) or _optional(unit) or _leaves(unit, kind, counted) for _, unit in rows]
             for index in reversed(range(len(rows))):
                 if _title(rows[index][1]):  # a title goes with all that is under it, up to the next title
                     under = list(itertools.takewhile(lambda row: not _title(rows[row][1]), range(index + 1, len(rows)))) or [index + 1]
@@ -180,12 +195,14 @@ def _sentences(kind: str, going: list[Unit], level: int | None) -> Iterator[list
     optional, open_side = False, []
     for unit in going:
         if kind == "needs":
-            optional = optional or _phrase(unit) == "prerequisites" and "optional" in unit.get("when", ())
+            optional = optional or _phrase(unit) == "prerequisites" and _optional(unit)
             if _phrase(unit) in ("prerequisites", "prerequisites_optional") or _codes(unit) == {"done_list"} or _title(unit) and "hand" in unit:
                 continue
             if _phrase(unit) == "level_advised" and unit["path"][0]["n"][-1] == level:
                 continue
             yield [{**unit, "when": [*unit.get("when", ()), "optional"]} if optional else unit]
+        elif things(unit) and "hand" not in unit and (_optional(unit) or not things(going[0]) and _optional(going[0])):
+            yield [{**unit, "when": ["optional"]}]
         elif not _title(unit) and _codes(unit) != {"phrase"} and ("hand" in unit or open_side or _codes(unit) - {"ref", "total"}):
             open_side.append(unit)
             if not unit.get("path") or unit["path"][-1]["do"] != "or":

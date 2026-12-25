@@ -41,6 +41,10 @@ class Facts:
     def text(self, text_id: int) -> str:
         return " ".join(self.texts.get(str(text_id), "").split())
 
+    def boards(self, fact: dict[str, Any]) -> bool:
+        """A boat of the game, called by its name."""
+        return fact["do"] == "named" and self.text(fact["name"]).startswith(("Bateau", "Barque", "Péniche"))
+
     def name(self, table: str, entity: int) -> str:
         row = self.tables[table].get(entity)
         return self.text(row["nameId"]) if row else RETIRED_ITEMS.get(entity, "") if table == "items" else ""

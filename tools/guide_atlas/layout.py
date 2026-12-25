@@ -250,6 +250,7 @@ def _pictures(rows: list[Row]) -> list[Row]:
         runs = [list(run) for run in row["t"]]
         for run in runs:
             if len(run) == 1:
+                run[0] = re.sub(r"^Sinon, S(?=uivre)", "Sinon, s", run[0])
                 run[0] = re.sub(r"[Ss]uivre le chemin[^,(]* de la capture(?=$| :$)", lambda way: way[0].removesuffix(" de la capture"), run[0])
                 run[0] = run[0].replace(" comme sur la capture", " au bon endroit").replace(" (voir la capture)", "")
         out.append({**row, "t": runs if any(run[0] for run in runs) else row["t"]})
@@ -287,8 +288,7 @@ def _steps(row: Row) -> None:
     last = row["t"][-1]
     if len(last) > 1 or _owner(row):
         return
-    if text(row) == "Revenir à la liste, à l'étape 1, l'étape 2":
-        last[0] = "Revenir à une des listes : étape 1 ou étape 2"
+    last[0] = re.sub(r"^((?:Sinon, r|R)evenir à) la liste, à l'étape 1, l'étape 2$", r"\1 une des listes : étape 1 ou étape 2", last[0]) if len(row["t"]) == 1 else last[0]
     found = _STEPS.search(last[0])
     if found and not re.search(r"étape \d+$", last[0][:found.start()]):
         numbers = [f"étape {number}" for number in re.findall(r"\d+", found[0])]

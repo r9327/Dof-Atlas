@@ -159,12 +159,14 @@ def _rate(found: re.Match[str]) -> str:
 
 
 def listed(rows: list[Row]) -> None:
-    """"Vérifier que vous avez :" then "35 × Bois", without a second verb."""
+    """"Vérifier que vous avez :" then "35 × Bois", without a second verb; what is in the bag is used, not clicked."""
     heading = ""
     for row in rows:
+        if row["t"][0][0].startswith("Cliquer sur ") and re.match(r"Cliquer sur (?!le puits)[^,]*,? dans vos (?:objets de quête|consommables)", "".join(run[0] for run in row["t"])):
+            row["t"][0] = ["Utiliser " + row["t"][0][0].removeprefix("Cliquer sur "), *row["t"][0][1:]]
         if row.get("check"):
             verb = re.match(r"(Rapporter|Montrer|Obtenir) (?=\d|$)", row["t"][0][0])
-            if verb and re.search(r"obtenir|vaincre|vérifier|avez|fabriquer" if verb[1] == "Obtenir" else r"vérifier|avez|préparer|réuni|obtenir|récupérer|donner|acheter", heading, re.I):
+            if verb and re.search(r"obtenir|vaincre|vérifier|avez|fabriquer" if verb[1] == "Obtenir" else r"vérifier|avez|avoir|préparer|réuni|obtenir|récupérer|donner|acheter", heading, re.I):
                 row["t"] = tidy([[row["t"][0][0][verb.end():], *row["t"][0][1:]], *row["t"][1:]])
         elif not row.get("r"):
             said_ = "".join(run[0] for run in row["t"])
