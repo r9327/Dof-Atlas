@@ -37,24 +37,28 @@ _AT_HIM = re.compile(rf"\b(?i:l'{_ATTACK}|l[ea] {_ATTACK}|se défendre|relever (
 def complete(steps: list[dict[str, Any]], quests: list[list[int]], facts: Facts) -> list[dict[str, Any]]:
     """The steps with ``foes`` on each fight whose opponents the game gives."""
     steps = deepcopy(steps)
-    unknown = [found for step, ids in zip(steps, quests, strict=True) for found in _unknown(step, ids)]
-    unsaid = [(found, step.get("position")) for step, ids in zip(steps, quests, strict=True) if not ids for found in _unknown(step, ids)]
+    unknown = [(found, _place(step)) for step, ids in zip(steps, quests, strict=True) for found in _unknown(step, ids)]
     left = []
-    for fact, npcs, said, ids in unknown:
+    for (fact, npcs, said, ids), place in unknown:
         foes = _by_name(fact, npcs, said, ids, facts)
         if foes:
             fact["foes"] = foes
         else:
-            left.append((fact, npcs, ids))
+            left.append((fact, npcs, ids, place))
     _only_fight(steps, quests, left, facts)
     whole = list(dict.fromkeys(quest for ids in quests for quest in ids))
-    for (fact, npcs, _, _), place in unsaid:
-        if place and "foes" not in fact and (foes := _in_guide(npcs, (place["x"], place["y"]), whole, facts)):
+    for (fact, npcs, _, ids), place in unknown:
+        if place and not ids and "foes" not in fact and (foes := _in_guide(npcs, place, whole, facts)):
             fact["foes"] = foes
     for step in steps:
         for _, fact in _fights(step):
             _once(fact, facts)
     return steps
+
+
+def _place(step: dict[str, Any]) -> tuple[int, int] | None:
+    where = step.get("position")
+    return (where["x"], where["y"]) if where else None
 
 
 def _fights(step: dict[str, Any]) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
@@ -174,14 +178,27 @@ def _only_fight(steps, quests, left, facts) -> None:
         for quest in ids:
             count[quest] += fights
             named[quest] |= beaten
-    unnamed = Counter(quest for _, _, ids in left for quest in ids)
-    for fact, _, ids in left:
+    unnamed = Counter(quest for _, _, ids, _ in left for quest in ids)
+    for fact, npcs, ids, place in left:
         asked = [row for quest in ids if count[quest] == 1 for row in _asked([quest], facts, BEATEN)]
         kinds = [row["type"] for quest in ids for row in (facts.quests.get(quest) or {}).get("objectives", ()) if row.get("monster")]
         if len(asked) == 1 and kinds == [IN_ONE_FIGHT] and asked[0]["monster"] not in {*named[ids[0]], *fact.get("allies", ())}:
-            fact["foes"] = asked
+            if _there(ids, npcs, place, facts):
+                fact["foes"] = asked
         elif band := _band([quest for quest in ids if unnamed[quest] == 1], facts):
             fact["foes"] = band
+
+
+def _there(quests: list[int], npcs: list[int], place: tuple[int, int] | None, facts: Facts) -> bool:
+    """Whether the game puts that one fight where the step is, or where it puts the NPC of the line."""
+    rows = [row for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())]
+    fight = next(row for row in rows if row["type"] == IN_ONE_FIGHT and row.get("monster"))
+    spot = facts.spot(fight)
+    if spot is None or spot[0] == (0, 0):  # the game does not say where: a dungeon boss is met later, in its dungeon
+        return not facts.is_boss(fight["monster"])
+    if place and abs(spot[0][0] - place[0]) + abs(spot[0][1] - place[1]) <= 1:
+        return True
+    return any(row.get("npc") in npcs and facts.spot(row) == spot for row in rows)
 
 
 def _once(fact: dict[str, Any], facts: Facts) -> None:

@@ -7569,18 +7569,6 @@
 "1|Le temps des secrets"
 ]
 },
-"2260.5": {
-"of": "38201c1821da",
-"lines": [
-"1|Entrer dans la maison",
-"1|Parler à {npc:4961}, répondre « Tenter de le calmer et lui dire que vous ne lui voulez aucun mal » pour lancer le combat en solo",
-"1|Une fois le combat gagné, équiper le faux Dofus Vulbis obtenu",
-"1|Répondre « Sortir de la maison »",
-"1|Cliquer sur la faille",
-"1|Sortir",
-"1|Aller en [2,1]"
-]
-},
 "2260.9": {
 "of": "44da2f5a9c47",
 "lines": [

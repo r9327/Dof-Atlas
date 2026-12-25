@@ -9,6 +9,7 @@
 ``foes`` the opponents of the fight, when another guide names them or the source only says them in its advice;
 by rank ({"1": [...]}) when the step has several fights,
 ``starts`` an answer (text ID) -> the fight it starts, when the French answer alone does not say it,
+``gesture`` a text of the game (its ID) that is a move of the player here, not an answer to an NPC,
 ``mode`` "unknown": two guides say solo and group of the same fight, only the game can tell,
 ``rewards`` true when the objects of the step are what a quest gives, not what to bring,
 ``stands`` true when the position is right though the game only knows an NPC of the step one slip away,
@@ -63,6 +64,8 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
             named = foes if isinstance(foes, list) else foes.get(str(rank))
             fact |= {"foes": named} if named else {}
             fact |= {"do": "fight"} if entry.get("mode") else {}
+        if fact["do"] == "say" and fact["text"] == entry.get("gesture"):
+            fact |= {"do": "named", "name": fact.pop("text")}
         if fact.get("item") in count:
             fact["quantity"] = count[fact["item"]]
     for path in (unit.get("path", []) for action in step["actions"] for unit in action.get("units", ())):
