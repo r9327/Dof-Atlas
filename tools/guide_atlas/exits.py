@@ -26,7 +26,7 @@ _BUILDING = re.compile(
     r"\b[Ee]ntrer (?:à nouveau )?(?:dans|à) (?:une? |la |le |les |l')(?:[Aa]telier|maison|[Tt]averne|[Tt]our\b|[Tt]emple|[Bb]ibliothèque|[Pp]alais|[Mm]ilice|"
     r"[Aa]vant-poste|tente|dojo|château|cabinet|hôtel|[Hh]ôtel|bâtiment|épicerie|[Aa]uberge|phare|distillerie|cabane|banque|boutique|"
     r"forge\b|musée|prison|caserne|bar\b|café|église|serre|cathédrale|bureau|étable|chapiteau|relais|volière|laboratoire|ferme|hutte|grange)")
-_HOLE = re.compile(r"\b[Ee]ntrer dans (?:une? |la |le |les |l')(?:grotte|mine|[Cc]rypte|égouts|tombeau|ruche|puits|nid|caverne|terrier)")
+_HOLE = re.compile(r"\b(?:[Ee]ntrer dans|[Aa]ller au fond de) (?:une? |la |le |les |l')(?:grotte|mine|[Cc]rypte|égouts|tombeau|ruche|puits|nid|caverne|terrier)")
 _ENTERS = re.compile(r"\b[Ee]ntrer\b")
 _IF = re.compile(r"^(?:Si |Sinon|Facultatif|Pour )|\((?:facultatif|si )", re.I)
 _LED_OUT = re.compile(
@@ -81,8 +81,16 @@ class _Walk:
         return goal[0] == world and goal[1:] in known and (not cave or away > _FAR)
 
 
-def _places(steps: list[dict[str, Any]], facts: Facts) -> Iterator[tuple[list[Row], int]]:
-    """Each missing « Sortir »: the lines it belongs to, and the index it would take."""
+def _before_choices(lines: list[Row]) -> int:
+    """One goes out before "if A, go to the next step; else, to step 148"."""
+    end = len(lines)
+    while end > 1 and re.match(r"(?:Si|Sinon|Selon|Pour la suite|Pour les quêtes)\b", text(lines[end - 1])):
+        end -= 1
+    return end if re.search(r"\bétape", " ".join(map(text, lines[end:]))) else len(lines)
+
+
+def _places(steps: list[dict[str, Any]], facts: Facts) -> Iterator[tuple[list[Row], int, int]]:
+    """Each missing « Sortir »: the lines it belongs to, the index it would take, and the line its identifier hangs on."""
     walk = _Walk(facts)
     last: list[Row] = []
     before = None
@@ -94,20 +102,19 @@ def _places(steps: list[dict[str, Any]], facts: Facts) -> Iterator[tuple[list[Ro
                 continue
             if walk.leaves(row, before):
                 opens = row["id"] == arrivals.START
-                yield (last, len(last)) if opens else (step["lines"], index)
+                yield (last, _before_choices(last), len(last) - 1) if opens else (step["lines"], index, index)
             before = row
         last = step["lines"]
 
 
 def add(steps: list[dict[str, Any]], facts: Facts) -> None:
     """Write each missing « Sortir »; its identifier hangs on the line beside it: the others keep theirs."""
-    for lines, index in reversed(list(_places(steps, facts))):
-        beside = lines[min(index, len(lines) - 1)]
-        lines.insert(index, {"id": f"{beside['id']}-out", "t": [["Sortir"]]})
+    for lines, index, beside in reversed(list(_places(steps, facts))):
+        lines.insert(index, {"id": f"{lines[beside]['id']}-out", "t": [["Sortir"]]})
 
 
 def missing(steps: list[dict[str, Any]], facts: Facts) -> list[str]:
-    return [f"« Sortir » manque avant {text(lines[index]) if index < len(lines) else 'la position suivante'!r}" for lines, index in _places(steps, facts)]
+    return [f"« Sortir » manque avant {text(lines[index]) if index < len(lines) else 'la position suivante'!r}" for lines, index, _ in _places(steps, facts)]
 
 
 __all__ = ["add", "missing"]

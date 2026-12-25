@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, exits, header, layout, needs, opponents, ready, rewrites, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, conditions, disputes, exits, header, layout, needs, opponents, ready, rewrites, settled, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -23,7 +23,7 @@ REASONS = frozenset({"capture", "conseil", "info"})
 
 def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mapping[str, Any],
                 facts: Facts) -> dict[str, Any]:
-    number = int(extracted["source"]["guide_id"])
+    number, extracted = int(extracted["source"]["guide_id"]), settled.source(extracted)
     pairs = list(zip(extracted["steps"], resolved["steps"], strict=True))
     top = {"prerequisites": header.prerequisites(pairs, facts, row.get("public_tree_prerequisite_guide_ids") or []),
            "preparation": header.preparation(pairs, facts)}
@@ -34,7 +34,7 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     left, top["preparation"]["notes"], top["prerequisites"]["told"] = ready.strip(
         extracted["steps"], level, header.counted(top), lambda unit: _told(unit, facts, number))
     quests = [_quests(solved) for _, solved in pairs]
-    simple = travel.simplify(opponents.complete(left, facts=facts, quests=quests), facts, quests)
+    simple = travel.simplify(arrivals.name_the_inn(opponents.complete(left, facts=facts, quests=quests), facts), facts, quests)
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
@@ -42,6 +42,7 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     needs.levels(steps, top["prerequisites"])
     top["prerequisites"]["told"] += needs.asked(steps)
     header.once(top)
+    conditions.announce(top, steps, resolved["steps"], facts)
     top["preparation"]["notes"] = [{**row, "t": part["t"]} for row in top["preparation"]["notes"] for part in layout.objects({"id": "n", **row})]
     title, category = catalog.GUIDES[number]
     guide = {
@@ -111,6 +112,8 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):
         rows[-1]["img"] = images
+    for row, after in zip(rows, [*rows[1:], None], strict=True):
+        opponents.tell_unknown(row, after)
     if step.get("start") and where:
         rows.insert(0, {"id": arrivals.START, "t": [["Aller en "], position([where["x"], where["y"]])]})
     return {
@@ -138,30 +141,23 @@ def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
     out = []
     pictured = [index for index, line in enumerate(lines) if "capture" in line.todo]
     shown = (pictured or [0])[0] if action.get("image") else -1
+    legs = 0
     for index, line in enumerate(lines):
-        row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{index}" if index else ""), "t": line.runs, "line": line}
+        # The zaap a way starts from hangs on the line beside it: the others keep their identifiers.
+        leg = next((fact["do"] for fact in line.facts if fact.get("first_leg")), "") if len(lines) > 1 else ""
+        rank = index - legs
+        legs += bool(leg)
+        row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{rank}" if rank else "") + {"at": "-zaap", "reach": "-zaapi"}.get(leg, ""), "t": line.runs, "line": line}
         if action["checklist"] and line.listed:
             row["check"] = 1
         if line.todo:
             row["r"] = line.todo
         if index == shown:
             row["img"] = action["image"]["count"]
-        if not index and gap is not None:
-            row["gap"] = _gap(gap, writer.facts)
+        if not index and gap is not None and (doubt := disputes.doubt(gap)):
+            row["gap"] = doubt
         out.append(row)
     return out
-
-
-def _gap(gap: Mapping[str, Any], facts: Facts) -> str:
-    """What the source and the game each say, for the owner to settle."""
-    if gap["kind"] == "coords_mismatch":
-        there = f"[{gap['guide'][0]},{gap['guide'][1]}]" if gap["guide"] else "une position inconnue"
-        return f"le guide d'origine donne {there}, le jeu [{gap['game'][0]},{gap['game'][1]}]"
-    if gap["kind"] == "npc_name_mismatch":
-        named = facts.common_name("npcs", gap["source_names"]) or "un autre PNJ"
-        return f"le guide d'origine nomme {named}, la quête du jeu {facts.name('npcs', gap['game'])}"
-    item = facts.name("items", int(gap["ref"].split(":")[1])) if gap["ref"].startswith("item:") else gap["ref"]
-    return f"la quête du jeu demande {gap['game']} × {item}"
 
 
 def _counts(steps: list[dict[str, Any]]) -> dict[str, Any]:

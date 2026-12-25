@@ -119,20 +119,21 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 
 - Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
   devient sa position d'arrivée.
-- « Modifier » compte photos, conseils et infos à compléter; un clic ouvre la prochaine
-  ligne.
 - Textes et captures : `data/local/guide_edits/`, hors Git. Ils suivent leur ligne après une
   régénération; si elle a changé, elle passe dans « Infos à compléter ».
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
   seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
-- Combat : adversaires de la source ou du jeu, jamais devinés.
+- Combat : adversaire et mode prouvés, sinon « inconnu ».
 - Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
+- Donnée corrigée : `settled.json`; désaccord avec le jeu : `disputes.json`. Sans
+  preuve écrite : blocage.
+- Bloquent aussi : quête avant son prérequis, guides qui se contredisent.
+- `guide_trust.json` liste l'inconnu et l'« à tester en jeu »; le reste est sûr. Rush et Full
+  Succès n'utilisent que le sûr.
 - `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
-- `exits.py` : « Sortir » d'un bâtiment, seulement si c'est sûr.
+- `exits.py` : « Sortir » d'un bâtiment, si c'est sûr.
 - Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Page 1 / 45 » suit la
-  fenêtre; progression et position restent par étape. « Annuler » 8 secondes.
-- « Ressources » : cases. « À faire » : liste à lire.
-- Personnages connectés seulement.
+  fenêtre; progression et position restent par étape.
 
 ## Générateur de parcours
 
@@ -141,7 +142,7 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 
 - On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
 - Priorité : prérequis et niveaux, puis moins de cartes revisitées, puis moins de marche.
-- Une carte inconnue reste inconnue. Deux cartes aux mêmes coordonnées sont différentes.
+- Deux cartes aux mêmes coordonnées sont différentes.
 - Combat commun proposé seulement si boss, salle, instance, prises et prérequis
   concordent. Le même boss ne suffit pas.
 - Stocks annoncés, jamais supposés acquis. Événements exclus.
@@ -152,7 +153,7 @@ py -3.13 -m tools.guide_routes bilan --inputs <sources> --snapshot <instantané>
 py -3.13 -m tools.guide_routes regressions --inputs <sources>
 ```
 
-Gain calculé, pas mesuré en jeu : #460.
+Gain non mesuré en jeu : #460.
 
 ## Contrôler les guides
 
@@ -184,9 +185,9 @@ corriger une phrase de la route qui cite une ancienne version : des identifiants
 - Import : `services/guide_shared_route_contract.py`,
   `guide_imported_manual_runtime_service.py`, `guide_trusted_source_package.py`.
 - Guides pas à pas : `services/guide_atlas_*.py`, `views/shared_manual_atlas_*.py`,
-  `tools/guide_atlas/`; contrôle des 95 : `tests/test_guide_atlas*.py`.
+  `tools/guide_atlas/`; contrôle : `test_guide_atlas*.py`.
 - Progression : `services/guide_progress_service.py`.
-- Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
+- Tests : `test_guide_*.py`, `test_ganymede_*.py`.
 
 Point lent : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s (route
 calculée). L'app installée embarque la route; durée à mesurer (#502).

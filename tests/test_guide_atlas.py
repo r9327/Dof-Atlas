@@ -14,7 +14,7 @@ from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
 from app.modules.encyclopedia.services.guide_atlas_library import AtlasGuideLibrary
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import arrivals, catalog, exits, fidelity, header, lines, opponents, ready, routes, travel, worlds
+from tools.guide_atlas import arrivals, catalog, exits, fidelity, header, lines, opponents, ready, routes, settled, travel, worlds
 from tools.guide_atlas.build import _told, build_guide, dump
 from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
@@ -577,7 +577,7 @@ class GuideAtlasTests(unittest.TestCase):
 
     def _placed(self, source: list[dict], *lines: list[list]) -> list[dict]:
         steps = [{"n": row["step"], "at": [row["position"]["x"], row["position"]["y"]] if row["position"] else None,
-                  "lines": [{"id": "a1", "t": line}], "tips": []} for row, line in zip(source, lines, strict=True)]
+                  "quests": [], "lines": [{"id": "a1", "t": line}], "tips": []} for row, line in zip(source, lines, strict=True)]
         worlds.place(steps, source, self.facts)
         self.assertEqual(worlds.misplaced(steps, source, self.facts), [])
         return steps
@@ -611,15 +611,15 @@ class GuideAtlasTests(unittest.TestCase):
     def test_a_copy_to_the_wrong_world_blocks(self) -> None:
         source = self._source(((2, 2, "Srambad"), []), ((3, 2, "Srambad"), []))
         line = [["Aller en "], ["[3,2]", "position"]]
-        steps = [{"n": 1, "at": [2, 2], "world": "Srambad", "lines": [{"t": line}], "tips": []},
-                 {"n": 2, "at": [3, 2], "lines": [], "tips": []}]
+        steps = [{"n": 1, "at": [2, 2], "world": "Srambad", "quests": [], "lines": [{"t": line}], "tips": []},
+                 {"n": 2, "at": [3, 2], "quests": [], "lines": [], "tips": []}]
         told = worlds.misplaced(steps, source, self.facts)
         self.assertEqual(len(told), 2, told)  # the line of step 1, and the header of step 2
 
     def test_no_copy_of_the_95_guides_leads_to_another_world(self) -> None:
         away = 0
         for path in cli.OUTPUT.glob("[0-9]*.json"):
-            guide, source = _json(path), _json(GUIDES / f"ganymede_extracted/{path.stem}.json")["steps"]
+            guide, source = _json(path), settled.source(_json(GUIDES / f"ganymede_extracted/{path.stem}.json"))["steps"]
             self.assertEqual(worlds.misplaced(guide["steps"], source, self.facts), [], path.name)
             away += sum("world" in step for step in guide["steps"])
         self.assertGreater(away, 1500)

@@ -64,13 +64,19 @@ class CriteriaTests(unittest.TestCase):
         self.assertEqual(referenced(req, "quest_done"), {1, 2})
 
     def test_unknown_codes_are_kept_never_interpreted(self) -> None:
-        self.assertEqual(requires("QF>333,0")["any_of"],
-                         [[{"kind": "unmapped", "code": "QF", "op": ">", "value": "333,0"}]])
+        for code, op, value in (("QF", ">", "333,2"), ("QF", "<", "333,1"), ("PO", ">", "17965,4"), ("Qo", ">", "333,0")):
+            with self.subTest(code=code, op=op):
+                self.assertEqual(requires(f"{code}{op}{value}")["any_of"],
+                                 [[{"kind": "unmapped", "code": code, "op": op, "value": value}]])
         self.assertEqual(requires("Ad=16")["any_of"][0][0]["kind"], "unmapped")
         self.assertEqual(requires(""), {"any_of": [[]]})
         broken = requires("PL>162&POE11563")
         self.assertEqual((broken["status"], broken["reason"]), ("unknown", "unreadable_atom"))
         self.assertEqual(requires("(Qf=1")["reason"], "unbalanced_parentheses")
+
+    def test_more_than_zero_times_is_done_or_owned(self) -> None:
+        self.assertEqual(requires("QF>333,0&PO>17965,0")["any_of"],
+                         [[{"kind": "quest_done", "op": "=", "id": 333}, {"kind": "item", "op": "=", "id": 17965}]])
 
 
 class GraphTests(unittest.TestCase):

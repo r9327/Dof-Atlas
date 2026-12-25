@@ -33,9 +33,10 @@ _ALLY = re.compile(
     rf"|(?:do not|don't) let (?P<pulls>{_ONE}) pull")
 _SUMMONED = re.compile(rf"\bsummon(?:s|ed|ing)?\b(?! to )[^.;:\x02]{{0,60}}?({_LIST})|({_REF}) summoned")
 _FOE = re.compile(
-    rf"(?:^|[.:] |, )(?:\W|when |if |as long as |once |only |on turn \d+,? |also,? |be careful (?:of|with) |the \d+ )*(?:the |an? |\d+ )?({_REF})(?! ?(?:as a|in|to|of|and|is your|{_REF}))"
+    rf"(?:^|[.:] |, )(?:\W|when |if |as long as |once |only |on turn \d+,? |also,? |be careful (?:of|with) |the \d+ )*(?:the |an? |\d+ )?({_REF})(?! ?(?:(?:as a|in|to|of|and|is your)\b|{_REF}))"
     rf"|\b(?:kill|killing|eliminating|defeating|defeat|beat|eliminate|focus|focusing|hit|hitting|attack|push|push back|pull|avoid|tackle|start with|finish with|finish|prioritize|keep|leave|from|against|on|reduce|unlock|remove|vulnerable) (?:on )?(?:his |her |its )?({_LIST})")
 _NEVER = re.compile(r"\b(?:cannot|can't|do not|don't) (?:attack|defeat|kill)|^\W*(?:or )?go (?!focus)")
+_ONE_OF = re.compile(r"\brandom\w*(?! effects?\b)\b")
 _HELPED = re.compile(r"\byour (?:melee|ranged) allies\b")
 _NUMBER = re.compile(r"(?:\b(\d{1,2}) ?x? )?\x02(\d+)\x03")
 
@@ -69,9 +70,12 @@ def name_opponents(step: list[Sentence], names: GameNames) -> None:
     for index, sentence in enumerate(step):
         if not _is_fight(sentence):
             continue
-        about = [sentence]
+        about, near = [sentence], True
         for after in step[index + 1:]:
             if not after.unit.get("advice"):
+                if after.text.startswith("- ") and not _is_fight(after):
+                    near = False
+                    continue  # a tip Atlas could read whole: the advice goes on under it
                 break
             about.append(after)
         fact = next(fact for fact in sentence.unit["path"] if fact["do"] in CODES)
@@ -80,7 +84,7 @@ def name_opponents(step: list[Sentence], names: GameNames) -> None:
         foes = _foes(about, allies, names)
         if foes:
             fact["foes"] = foes
-            for after in about[1:]:
+            for after in about[1:] if near else ():  # further down, its line stays: the names of the next lines do not move
                 if _repeats(after.unit, foes):
                     after.unit["said"] = True
         elif allies:
@@ -115,7 +119,7 @@ def _foes(about: list[Sentence], allies: set[int], names: GameNames) -> list[dic
     for row in faced or described:
         if row.get("monster") not in allies and row not in kept:
             kept.append(row)
-    if len(kept) > 1 and any("random" in sentence.text for sentence in about):
+    if len(kept) > 1 and any(_ONE_OF.search(sentence.text) for sentence in about):
         kept[0]["one_of"] = True
     return kept
 

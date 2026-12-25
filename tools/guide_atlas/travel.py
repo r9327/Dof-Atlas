@@ -12,7 +12,7 @@ import copy
 import itertools
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
@@ -36,12 +36,16 @@ _EDGE = frozenset({"side", "furthest"})  # which edge of the map to cross
 _MIN_ZAAP_PROOFS = 3
 
 
+_STAIRS = frozenset({733383, 545571})  # "Monter les marches", "Descendre l'escalier"
+
+
 @dataclass
 class Slot:
     """One fact of the step, and where it is written."""
     action: dict[str, Any]
     unit: dict[str, Any]
     fact: Fact
+    following: list[dict[str, Any]] = field(default_factory=list)  # the actions after its own
 
     @property
     def stuck(self) -> bool:
@@ -59,8 +63,12 @@ class Slot:
         self.unit["gone"] = True
         units = self.action["units"]
         rest = [unit for unit in units[next(rank for rank, unit in enumerate(units) if unit is self.unit) + 1:] if not unit.get("gone") and not unit.get("advice")]
-        if self.unit.get("when") and rest:
-            rest[0]["when"] = [*self.unit["when"], *rest[0].get("when", ())]
+        when = self.unit.get("when", ())
+        if not rest and "otherwise" in when:  # "otherwise go to [x,y]:" opens the way below, written one action a line
+            when = ["otherwise"]
+            rest = [unit for action in self.following for unit in action.get("units", ()) if unit.get("path") and not unit.get("gone") and not unit.get("advice")]
+        if when and rest:
+            rest[0]["when"] = [*when, *rest[0].get("when", ())]
 
     def replace(self, fact: Fact) -> None:
         self.unit["path"][self._rank()] = fact
@@ -83,7 +91,7 @@ class Slot:
 
 
 def slots_of(step: dict[str, Any]) -> list[Slot]:
-    return [Slot(action, unit, fact) for action in step["actions"] for unit in action.get("units", ())
+    return [Slot(action, unit, fact, step["actions"][rank + 1:]) for rank, action in enumerate(step["actions"]) for unit in action.get("units", ())
             if not unit.get("advice") for fact in unit.get("path", ())]
 
 
@@ -147,8 +155,12 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
     steps = copy.deepcopy(steps)
     known = worlds.of_steps(steps, facts)
     inside, last = "", None
+    from_zaap: set[int] = set()
     for index, step in enumerate(steps):
         place = step.get("position")
+        arrivals.past_doors(slots_of(step), arrivals.place_of(step))
+        if arrivals.door_of_the_zaap(slots_of(step)):
+            from_zaap.add(index)
         if not place or known[index] != WORLD:
             inside, last = "deep", None
             continue
@@ -162,8 +174,10 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
     for index, step in enumerate(steps):
         here, after = arrivals.place_of(step), arrivals.place_of(steps[index + 1]) if index + 1 < len(steps) else None
         arrivals.quiet_quests(slots_of(step), quests[index] if quests else ())
-        if index + 1 < len(steps) and known[index + 1] == WORLD and after in facts.outside:
+        if index + 1 < len(steps) and known[index + 1] == WORLD and after in facts.outside and known[index] in (WORLD, "", None):  # /travel does not leave a dimension
             routes.shorten(slots_of(step), after)
+        if index not in from_zaap:  # the zaap itself is no longer written by now
+            arrivals.past_doors(slots_of(step), here, skis=True)
         arrivals.without_stops(slots_of(step), here, after, facts)
         arrivals.arrival_last(slots_of(step), here, after)
         arrivals.straight(slots_of(step), after, facts)
@@ -216,6 +230,8 @@ class _Step:
                 self.inside = ""
             if written:  # "[5,2] in this dimension: the way there": nobody stands there yet
                 self.here = self.here if self.slots[stop:stop + 1] and arrivals.is_zone(self.slots[stop].fact) else written
+                if self.slots[stop:stop + 1] and self.slots[stop].fact.get("name") in _STAIRS:
+                    self.here = None  # the stairs are on the way there
             elif code in _INSIDE:
                 self._goes_in(slot.fact)
             return max(stop, index + 1)
@@ -270,11 +286,22 @@ class _Step:
         """The arrival when it is certain: an outdoor map of the game, and nothing says otherwise."""
         ahead = next((slot.fact for slot in self.slots[stop:] if slot.fact["do"] in {"at", "exit", *WAY, *_INSIDE}), None)
         confirmed = tuple(ahead["to"]) if ahead and ahead["do"] == "at" else self.after if ahead is None else None
+        if written and self.slots[stop:stop + 1] and self._boat(self.slots[stop].fact):
+            return None  # the way so far leads to the boat
+        if written and arrival != written and self._doors(stop):
+            return None  # "[27,-88]: 1 map right, up the stairs": the stairs end there, they do not start there
         if written:
             return written if written in self.facts.outside and written in (arrival, confirmed) else None
         if arrival not in self.facts.outside or ahead is None and self.after not in (None, arrival):
             return None
         return arrival
+
+    def _doors(self, stop: int) -> bool:
+        """The step ends by walking to stairs, a passage, a portal."""
+        return self.slots[stop - 1].fact["do"] == "walk" and stop < len(self.slots) and all(map(arrivals.is_door, self.slots[stop:]))
+
+    def _boat(self, fact: Fact) -> bool:
+        return fact["do"] == "ride" or self.facts.boards(fact)
 
     @staticmethod
     def _clear(heading: Slot, way: list[Slot]) -> bool:

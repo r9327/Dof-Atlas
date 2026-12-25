@@ -38,6 +38,9 @@ MAX_OFFICIAL = 140
 _EDGES = " \t\n.,;:!?'\"()[]«»“”‘’"
 
 NameTable = dict[str, tuple[int, ...]]
+# A quest title the source kept after the game changed it. "Woyal Suite" is "Woyal Escowt" (222, "Suite woyale"):
+# the guide does it between 221 and 224, and the game puts 222 between those two.
+RENAMED_QUESTS: NameTable = {"woyal suite": (222,)}
 
 
 class NpcNamesError(RuntimeError):
@@ -78,6 +81,10 @@ def build_table(npc_rows: dict[int, dict[str, object]], names: dict[str, str]) -
     return {key: tuple(sorted(ids)) for key, ids in sorted(table.items())}
 
 
+def _merged(*tables: NameTable) -> NameTable:
+    return {key: tuple(sorted({number for table in tables for number in table.get(key, ())})) for key in sorted(set().union(*tables))}
+
+
 @dataclass(frozen=True)
 class GameNames:
     """English game names -> IDs, only used to recognise what a line names."""
@@ -92,6 +99,7 @@ class GameNames:
     items: NameTable = field(default_factory=dict)
     monsters: NameTable = field(default_factory=dict)
     dungeons: NameTable = field(default_factory=dict)
+    quest_titles: NameTable = field(default_factory=dict)  # English and French: some quest blocks are in French
 
     def finished(self, said: str) -> dict[str, Any]:
         """A dungeon or a quest to finish, written by the name only it has."""
@@ -185,7 +193,8 @@ def load(game_dir: Path = GAME_DIR) -> GameNames:
     return GameNames(build_table(rows["npcs"], names), build_table(rows["subareas"], names),
                      build_table(rows["areas"], names), build_table(rows["quests"], names), build_replies(rows["npcs"], names),
                      official, frozenset(number for number in official.values() if is_place(french[str(number)])),
-                     build_table(rows["items"], names), build_table(rows["monsters"], names), build_table(rows["dungeons"], names))
+                     build_table(rows["items"], names), build_table(rows["monsters"], names), build_table(rows["dungeons"], names),
+                     _merged(build_table(rows["quests"], names), build_table(rows["quests"], french), RENAMED_QUESTS))
 
 
 _CLOSE, _APART, _MAX_LENGTH_GAP = 0.84, 0.08, 12  # how alike two spellings are, and how much better than the next one

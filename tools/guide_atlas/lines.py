@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tools.ganymede_guides import hand
+from tools.guide_atlas import arrivals
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import KINDS, French, Run, answer, entity, position
 from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT, SKIS, WATCHES
@@ -18,7 +19,7 @@ from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT, SKIS, WAT
 UNREAD = "Action à préciser"
 FIGHTS = frozenset({"fight", "solo_fight", "group_fight"})
 ANSWERS = frozenset({"say", "choose", "choose_list", "defend", "help", "insist", "say_yes"})
-QUESTS = frozenset({"start_quest", "do_quest", "end_quest", "quest_moves", "end_here", "start_list", "end_list"})
+QUESTS = frozenset({"start_quest", "do_quest", "end_quest", "quest_moves", "end_here", "start_list", "start_one", "end_list", "end_one"})
 WALKS = frozenset({"walk", "go"})
 # Words that complete the gesture before them.
 PRECISIONS = frozenset({
@@ -125,6 +126,8 @@ class Writer:
         if path and path[0]["do"] == "phrase":
             if path[0]["key"] == "next_step" and "teleported" in unit.get("when", ()):
                 return [Line([["Vous êtes ensuite téléporté"]], [], path)]
+            if path[0]["key"] == "next_step" and "otherwise" in unit.get("when", ()):
+                return [Line([["Sinon, continuer"]], [], path)]
             lines = [self._phrase(path[0], unit)] if path[0]["key"] not in SILENT else []
         elif path:
             lines = [self._line(group) for group in _groups(path)]
@@ -141,10 +144,13 @@ class Writer:
             lines[0].missed = True
         if unit.get("list"):
             self.listing = True
-            if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "miss" not in unit:
-                lines[-1].todo = []  # the title of the list below
             lines[-1].lead = True
-            lines[-1].runs = [*lines[-1].runs, [" :"]]
+            if action["n"] == 1 and arrivals.stays(unit) and not self.french.place(unit["path"][0]).startswith("l'Atelier"):
+                lines[-1].runs = [[f"Rester dans {self.french.place(unit['path'][0])}"]]
+            else:
+                if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "miss" not in unit:
+                    lines[-1].todo = []  # the title of the list below
+                lines[-1].runs = [*lines[-1].runs, [" :"]]
         for line in lines:
             line.runs = tidy(line.runs)
             if self._alone(line):

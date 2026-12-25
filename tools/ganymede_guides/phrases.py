@@ -69,6 +69,7 @@ _OPENING = re.compile(rf"^(?:\W*{_EDGE}\b[ ,:]*)+")
 _FIGHT = r"(?:the )?(?:fights?|combats?|battles?)"
 DONE = r"(?:finished|completed|done|over|validated|dropped|obtained|collected|crafted|recovered|captured|killed|defeated)"
 _CONDITIONS = tuple((key, re.compile(pattern)) for key, pattern in (
+    ("otherwise", r"^\W*otherwise\b,?"),
     ("fight_won", rf"\b(?:once|after|when|if) (?:you (?:have )?(?:win|won|finish(?:ed)?) )?{_FIGHT}(?: (?:is|are|has been))?(?: {DONE}| won)?\b"),
     ("everyone_done", rf"\bonce (?:everyone|all characters|all your characters) (?:has|have) (?:finished|completed)(?: their| the)?(?: {_FIGHT}s?)?"),
     ("teleported", r"\b(?:once|after being|when) (?:you are |you have been )?teleported\b"),

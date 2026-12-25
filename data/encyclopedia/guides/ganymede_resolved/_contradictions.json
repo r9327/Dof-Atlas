@@ -133,6 +133,7 @@
     {"guide_id":2246,"at":"ganymede_2246_s0064.3","kind":"coords_mismatch","guide":[3,2],"game":[2,2],"distance":1,"decision":"game_map_kept_adjacent_source_position","review":false},
     {"guide_id":2246,"at":"ganymede_2246_s0069.1","kind":"coords_mismatch","guide":[7,-3],"game":[5,-1],"distance":2,"decision":"game_map_kept_source_position_to_review","review":true},
     {"guide_id":2249,"at":"ganymede_2249_s0007.1","kind":"coords_mismatch","guide":[-23,-57],"game":[10,15],"distance":72,"decision":"game_dungeon_entrance_kept","review":false},
+    {"guide_id":2249,"at":"ganymede_2249_s0022.1","kind":"coords_mismatch","guide":[-26,31],"game":[-26,32],"distance":1,"decision":"game_map_kept_adjacent_source_position","review":false},
     {"guide_id":2249,"at":"ganymede_2249_s0189.1","kind":"coords_mismatch","guide":[-34,-57],"game":[-34,-58],"distance":1,"decision":"game_map_kept_adjacent_source_position","review":false},
     {"guide_id":2249,"at":"ganymede_2249_s0312.7","kind":"coords_mismatch","guide":[1,-18],"game":[-36,-60],"distance":42,"decision":"game_map_kept_source_position_to_review","review":true},
     {"guide_id":2249,"at":"ganymede_2249_s0338.1","kind":"coords_mismatch","guide":[-34,-57],"game":[-34,-58],"distance":1,"decision":"game_map_kept_adjacent_source_position","review":false},
