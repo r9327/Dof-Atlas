@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
     QLabel,
@@ -83,13 +83,16 @@ class SharedGuideManualView(PreparationView):
         self._build_preparation_panel(root)
         self._build_sheet_header(root)
         if getattr(self.service, "atlas_guide", None) is not None:
+            from app.modules.encyclopedia.views.shared_manual_atlas_auto import AutoValidationNotice
             from app.modules.encyclopedia.views.shared_manual_atlas_pages import AtlasStepPages
             from app.modules.encyclopedia.views.shared_manual_atlas_view import AtlasGuideTools
 
             self.atlas_tools = AtlasGuideTools(self)
             self.step_pages = AtlasStepPages(self)
             self.sheet_header.title_label.hide()
-            self.sheet_header.layout().itemAt(0).layout().insertWidget(1, self.atlas_tools.build_bar(), 1)
+            top: Any = self.sheet_header.layout().itemAt(0).layout()
+            top.itemAt(1).layout().addWidget(AutoValidationNotice(self), 0, Qt.AlignmentFlag.AlignRight)
+            top.insertWidget(1, self.atlas_tools.build_bar(), 1)
 
         self.scroll = configure_unity_scroll_area(QScrollArea(), borderless=True)
         self.scroll.setObjectName("GuideManualScroll")

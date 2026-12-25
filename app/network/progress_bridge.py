@@ -7,6 +7,7 @@ from logging import Logger
 from typing import Any
 
 from app.core.numbers import coerce_positive_int
+from app.core.live_network import quests_confirmed
 from app.core.logger import get_runtime_logger
 from app.modules.encyclopedia.services.quest_progress_service import QuestProgressService
 from app.modules.encyclopedia.services.serialized_achievement_progress_service import (
@@ -334,7 +335,8 @@ class NetworkProgressBridge:
             self.quest_progress_service,
             self.guide_provider,
         )
-        changed = bool(quest_changed or achievement_changed)
+        steps_changed = self._tick_guide_steps(character_key, known_finished)
+        changed = bool(quest_changed or achievement_changed or steps_changed)
         if not known_finished:
             reason = "quest_journal_no_known_finished_quests"
         elif quest_changed:
@@ -415,13 +417,22 @@ class NetworkProgressBridge:
             self.quest_progress_service,
             self.guide_provider,
         )
-        changed = bool(quest_changed or achievement_changed)
+        steps_changed = self._tick_guide_steps(character_key, {quest_id})
+        changed = bool(quest_changed or achievement_changed or steps_changed)
         return EventApplicationResult(
             True,
             changed,
             "quest_completed" if quest_changed else "quest_already_completed",
             character_key,
         )
+
+    def _tick_guide_steps(self, character_key: str, quest_ids: set[int]) -> bool:
+        """Guide steps follow the quests just saved; their failure never loses a quest."""
+        try:
+            return quests_confirmed(character_key, quest_ids, self.quest_progress_service)
+        except Exception:
+            self.logger.exception("Automatic guide steps not applied: character=%s", character_key)
+            return False
 
     def _complete_quest_objective(
         self,

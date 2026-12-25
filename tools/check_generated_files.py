@@ -18,6 +18,7 @@ FORBIDDEN_EXACT = {
     "config/zaap_shortcuts.json",
     "data/bootstrap_status.txt",
     "data/encyclopedia/progress/achievement_progress.json",
+    "data/encyclopedia/progress/guide_auto_steps.json",
     "data/encyclopedia/progress/guide_progress.json",
     "data/encyclopedia/quests/enrichment_report.json",
     "data/encyclopedia/quests/orphan_images_report.json",
