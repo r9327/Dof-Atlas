@@ -158,7 +158,7 @@ class AtlasGuideHeader:
         for row in needs["alignments"]:
             rank = f" rang {row['rank']}" if row["rank"] else ""
             rows.append(Do([[f"Alignement {row['name']}{rank}"]]))
-        rows += [Do([[f"Guide {row['title']}"]], guide=row["id"]) for row in needs["guides"]]
+        rows += [Do([["Guide "], [row["title"], "guide", row["id"]]], guide=row["id"]) for row in needs["guides"]]
         rows += [Do([["Quête "], self._entity(row, "quest")], quests=(row["id"],)) for row in needs["quests"]]
         for row in needs["one_of"]:
             runs: list[list[Any]] = [["Une de ces quêtes : "]]
@@ -169,9 +169,9 @@ class AtlasGuideHeader:
         rows += [Do([[f"Métier {row['name']} : pour fabriquer "], [row["item_name"], "item", row["item"]],
                      [f" (objet de niveau {row['level']})"]]) for row in bring["jobs"]]
         for row in bring["dungeons"]:
-            steps = ", ".join(map(str, row["steps"][:8]))
+            steps = [run for step in row["steps"][:8] for run in ([str(step), "step", step], [", "])]
             rows.append(Do([["Donjon "], [row["name"], "dungeon", row["id"]],
-                            [f" · niveau {row['level'] or UNKNOWN} · étape {steps}"]]))
+                            [f" · niveau {row['level'] or UNKNOWN} · étape "], *steps[:-1]]))
         return (*rows, *(Do(self._from_step(row["t"], row["step"]), quests=self._only_quest(row["t"])) for row in needs["told"]))
 
     @staticmethod
@@ -222,7 +222,7 @@ class AtlasGuideHeader:
 
     @staticmethod
     def _from_step(runs: list[list[Any]], step: int) -> list[list[Any]]:
-        return runs if step <= FIRST_PAGES else [[f"Pour l'étape {step} : "], *runs]
+        return runs if step <= FIRST_PAGES else [["Pour l'"], [f"étape {step}", "step", step], [" : "], *runs]
 
     def _line(self, runs: list[list[Any]], links: StepLinks, step: int = 0, *, done: bool = False) -> None:
         runs = self._from_step(runs, step)

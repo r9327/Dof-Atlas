@@ -3496,6 +3496,12 @@ QFrame#GuideManualActionGroup {
     border: none;
 }
 
+/* The step a link has just opened, for a moment. */
+QFrame#GuideManualLineRow[marked="true"] {
+    background: @GUIDE_TOGGLE_ACTIVE;
+    border-radius: @RADIUS_SM;
+}
+
 QLabel#GuideManualCombatInlineText {
     background: transparent;
     border: none;

@@ -665,13 +665,17 @@
 "1|Monter les marches",
 "1|Parler à {npc:2224}",
 "1|Parler à {npc:2253} pour lancer le combat en solo contre {monster:3584} (ce PNJ)",
-"1|Une fois terminé, parler à {npc:2224} : il vous suit ensuite ({item:14968})",
+"1|Une fois terminé, parler à {npc:2224} : il vous suit ensuite",
 "3|Aller en [4,-6]"
 ],
 "out": [
 [
 "step",
 27
+],
+[
+"item",
+14968
 ]
 ]
 },

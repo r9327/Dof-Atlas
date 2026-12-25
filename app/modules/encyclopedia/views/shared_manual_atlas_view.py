@@ -84,12 +84,17 @@ class AtlasGuideTools:
         NEXT_POSITIONS.follow(self.service.guide_id, self.service.positions(), self.step_to_do())
 
     # -- clicks --------------------------------------------------------------------
-    def links(self, opened_above: Iterable[tuple[str, int]] = ()) -> StepLinks:
-        return StepLinks(self.view.has_sheet, opened_above)
+    def links(self, opened_above: Iterable[tuple[str, int]] = (), *, in_order: bool = False) -> StepLinks:
+        return StepLinks(self.view.has_sheet, opened_above, steps=self.service.steps_named(), open_step=self._open_step, in_order=in_order)
 
     def step_links(self) -> StepLinks:
-        """The arrows of one step: a quest of the top bar already has its own up there."""
-        return self.links(("quest", quest) for quest in self.quests_above())
+        """The links of one step: a quest of the top bar already has its arrow up there."""
+        return self.links((("quest", quest) for quest in self.quests_above()), in_order=True)
+
+    def _open_step(self, guide: str, step: int) -> None:
+        """Another place to read; the page keeps the way back."""
+        if callable(self.view.navigate_entity):
+            self.view.navigate_entity("guide", guide, source="guide_step", step=step)
 
     # -- the three lists -----------------------------------------------------------
     def _refresh_bar(self) -> None:
@@ -154,7 +159,7 @@ class AtlasGuideTools:
 
     def rich_label(self, runs: list[list[Any]], links: StepLinks) -> AtlasGuideRichLine:
         label = AtlasGuideRichLine(self._markup(runs, links))
-        label.linkActivated.connect(lambda href: self.view._open_source_requirement_link(href, 0))
+        label.linkActivated.connect(lambda href: links.follow(href) or self.view._open_source_requirement_link(href, 0))
         return label
 
     @staticmethod

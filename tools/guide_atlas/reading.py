@@ -19,6 +19,7 @@ _DEFECTS = (
     ("lieu sans verbe", re.compile(r"^Dans (?:la|le|les) (?:mine|égouts|grotte)$")),
     ("majuscule après la virgule", re.compile(r"\bUne fois [^,«]{3,60}, (?:Aller|Cliquer|Entrer|Parler|Passer|Prendre|Sortir|Utiliser|Vérifier)\b")),
     ("ponctuation de trop", re.compile(r"\( | \)| ,|,,|\S  \S")),
+    ("nom répété entre parenthèses", re.compile(r"\b([A-ZÀ-Ý][\w'’-]*(?: [\w'’-]+)*)\b[^().]*\(\1\)")),
     ("réponse coupée", re.compile(r"«\s*»|^[^«]*»")),
 )
 _STEP = re.compile(r"\bétapes? (\d+)")

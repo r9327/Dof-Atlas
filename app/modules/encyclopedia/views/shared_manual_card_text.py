@@ -217,6 +217,8 @@ class SourceTextCard(GuideUltimeManualCard):
         return tuple(links)
 
     def _copy_link_target(self, href: str) -> None:
+        if self.links and self.links.follow(str(href or "")):
+            return
         # Keep item names and /travel copy behavior independent of Bestiary.
         match = re.fullmatch(r"atlas-entity:(monster|boss|quest|achievement):([1-9]\d{0,9})", str(href or ""))
         if match and int(match.group(2)) <= 2**31 - 1:

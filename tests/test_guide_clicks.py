@@ -24,9 +24,10 @@ from app.modules.encyclopedia.constants import GUIDES_TAB, QUESTS_TAB
 from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services import guide_next_position
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
-from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR
+from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, PREFIX, AtlasGuideLibrary
 from app.modules.encyclopedia.services.guide_atlas_route import source_runs
 from app.modules.encyclopedia.services.guide_next_position import NextPositions, Position, guide_positions
+from app.modules.encyclopedia.services.guide_step_links import GuideSteps, step_links, step_of_href
 from app.modules.encyclopedia.views import shared_manual_atlas_links as links_module
 from app.modules.encyclopedia.views.memory_bound_encyclopedia_page import EncyclopediaPage
 from app.modules.encyclopedia.views.shared_manual_atlas_links import StepLinks, copy_next_position
@@ -257,6 +258,73 @@ class GuideClickTests(unittest.TestCase):
         self.assertTrue(view.service.positions())
 
 
+class StepLinkTests(unittest.TestCase):
+    """« Étape 33 » in a line: the right step of the right guide, or no link."""
+
+    GUIDES = {"Ici": ("here", 90), "Là": ("there", 40), "Ailleurs": ("else", 12)}
+
+    def said(self, line: str, *, other_above: bool = False) -> list[tuple[str, str, int]]:
+        return [(line[link.start:link.end], link.guide, link.step)
+                for link in step_links(line, "here", self.GUIDES, 90, other_above=other_above) if link.step]
+
+    def test_a_step_belongs_to_the_guide_its_sentence_attaches_it_to(self) -> None:
+        for line, found in {
+            "Refaire l'étape 33": [("étape 33", "here", 33)],
+            "Voir les étapes 3 à 5 et l'étape 7": [("3", "here", 3), ("5", "here", 5), ("étape 7", "here", 7)],
+            "Prévoir l'étape 4, 2 × Blé": [("étape 4", "here", 4)],
+            "À l'étape 6 du guide « Là » commence la quête": [("étape 6", "there", 6)],
+            "Suivre le guide « Là » de l'étape 9 à l'étape 10": [("étape 9", "there", 9), ("étape 10", "there", 10)],
+            "Faire de l'étape 3 à l'étape 6 du guide « Là »": [("étape 3", "there", 3), ("étape 6", "there", 6)],
+            "Commencer le guide « Là » jusqu'à l'étape 25, sans aller à l'étape 26": [("étape 25", "there", 25), ("étape 26", "there", 26)],
+            "Si vous suivez aussi le guide « Là », lire son étape 24": [("étape 24", "there", 24)],
+            "En venant du guide « Là », prendre les ressources à l'étape 2": [("étape 2", "here", 2)],
+            "Les monstres de l'étape 8 du guide « Là » et ceux de l'étape 9 du guide « Ailleurs »": [("étape 8", "there", 8), ("étape 9", "else", 9)],
+        }.items():
+            with self.subTest(line=line):
+                self.assertEqual(self.said(line), found)
+
+    def test_when_nothing_says_which_guide_there_is_no_link(self) -> None:
+        for line in ("Commencer le guide « Là » jusqu'au bout, sans acheter les ressources des étapes 2 à 4",
+                     "Déjà obtenu avec le guide « Là », à refaire plus tard à l'étape 8 de ce guide",
+                     "Les étapes 5 et 6 de ces 2 guides ont un combat", "Voir l'étape 13 du guide « Ailleurs »", "Voir l'étape 91", "Voir l'étape 0"):
+            with self.subTest(line=line):
+                self.assertEqual(self.said(line), [])
+        self.assertEqual(self.said("À l'étape 6 de ce guide commence la quête", other_above=True), [])
+
+    def test_every_link_of_the_95_guides_opens_a_real_step(self) -> None:
+        library = AtlasGuideLibrary()
+        titles = library.by_title()
+        self.assertEqual(len(titles), 95)
+        size, count = dict(titles.values()), 0
+        for title, (guide, total) in titles.items():
+            steps = library.load(guide.removeprefix(PREFIX))["steps"]
+            self.assertEqual([step["n"] for step in steps], list(range(1, total + 1)))
+            texts = [["".join(run[0] for run in line["t"]) for line in (*step["tips"], *step["lines"])] for step in steps]
+            named = GuideSteps(guide, total, titles, texts)
+            self.assertEqual(named.leads, title == "Guide complet")
+            for step in texts:
+                above = False
+                for line in step:
+                    for link in named.of(line, other_above=above):
+                        self.assertIn(link.step, range(size[link.guide] + 1), line)
+                        self.assertRegex(line[link.start:link.end], r"« .+ »$|\d+$")
+                        count += 1
+                    above |= named.names_another(line)
+        self.assertGreater(count, 1400)
+
+    def test_the_line_keeps_its_words_and_its_other_links(self) -> None:
+        opened: list[tuple[str, int]] = []
+        steps = GuideSteps("here", 90, self.GUIDES)
+        links = StepLinks(lambda _kind, _number: False, steps=steps, open_step=lambda *target: opened.append(target))
+        runs = source_runs([["Comme à l'étape 4, parler à "], ["Bob", "npc", 3], [" en "], ["[1,2]", "position"], [" (étape 5)"]])
+        page = links.markup(runs)
+        self.assertEqual(re.sub("<[^>]+>", "", page).replace("&#x27;", "'"), "Comme à l'étape 4, parler à Bob en [1,2] (étape 5)")
+        self.assertEqual(re.findall(r'href="([^"]+)"', page), ["guide-step:here:4", "travel-copy:1,2", "guide-step:here:5"])
+        self.assertTrue(links.follow("guide-step:here:4"))
+        self.assertFalse(links.follow("travel-copy:1,2"))
+        self.assertEqual(opened, [("here", 4)])
+
+
 class ReturnToGuideTests(unittest.TestCase):
     """The real Encyclopedia page: its tabs release the guide while the sheet is open."""
 
@@ -313,7 +381,7 @@ class ReturnToGuideTests(unittest.TestCase):
         self.assertEqual(self.page.current_tab_label(), QUESTS_TAB)
         self.assertFalse(self.way_back.button.isHidden())
         self.assertEqual(self.way_back.button.text(), "← Retour au guide")
-        self.way_back.place = self.way_back.place._replace(people=(True, frozenset({"character:7"})))
+        self.way_back.places[-1] = self.way_back.places[-1]._replace(people=(True, frozenset({"character:7"})))
         self.way_back.button.click()
         self.assertEqual(self.page.current_tab_label(), GUIDES_TAB)
         QTest.qWait(500)
@@ -321,6 +389,63 @@ class ReturnToGuideTests(unittest.TestCase):
         self.assertEqual((self.reader.view_index, self.reader.scroll.verticalScrollBar().value()), place)
         self.assertEqual(self.reader.shown_people(), (True, frozenset({"character:7"})))
         self.assertTrue(self.way_back.button.isHidden())
+
+    def _open(self, guide: int, step: int):
+        self.page.navigate_to_guide(f"source_guide:{guide}")
+        self.wait(lambda: self.reader.step_pages is not None)
+        QTest.qWait(30)
+        self.reader._show_index(step - 1)
+        QTest.qWait(30)
+        return self.reader
+
+    def test_a_step_named_opens_marked_and_the_way_back_is_exact(self) -> None:
+        reader = self._open(2211, 27)  # "la même qu'à l'étape 24"
+        bar = reader.scroll.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        place = (26, bar.value())
+        sheet = reader.step_pages.sheets[26]
+        href = next(link for label in sheet.findChildren(QLabel) for link in _links(label) if link.startswith("guide-step:"))
+        self.assertEqual(step_of_href(href), ("source_guide:2211", 24))
+        sheet._copy_link_target(href)
+        self.assertIs(self.reader, reader)  # same guide: nothing is built again
+        self.assertEqual(reader.view_index, 23)
+        row = reader.step_pages.sheets[23].parentWidget()
+        self.assertTrue(row.property("marked"))
+        self.assertEqual((self.way_back.button.text(), self.way_back.button.isHidden()), ("← Retour", False))
+        reader.step_pages._mark_timer.timeout.emit()
+        self.assertFalse(row.property("marked"))
+        self.way_back.button.click()
+        QTest.qWait(450)
+        self.assertEqual((reader.view_index, bar.value()), place)
+        self.assertTrue(self.way_back.button.isHidden())
+
+    def test_a_step_of_another_guide_then_a_sheet_come_back_one_by_one(self) -> None:
+        self._open(2214, 22)  # "à l'étape 27 du guide « Forêt maléfique »"
+        links = [link for label in self.reader.step_pages.sheets[21].findChildren(QLabel) for link in _links(label)]
+        guide, step = next(target for target in map(step_of_href, links) if target and target[1] == 27)
+        self.reader.step_pages.sheets[21]._copy_link_target(f"guide-step:{guide.replace(':', '%3A')}:27")
+        QTest.qWait(50)
+        self.assertEqual((self.page.guides_view.current_guide_id, self.reader.view_index), (guide, step - 1))
+        self.assertTrue(self.reader.step_pages.sheets[26].parentWidget().property("marked"))
+        quest = next(quest for row in self.reader.service.atlas_guide["steps"] for quest in row["quests"])
+        self.reader._open_quest_from_card(quest, "", self.reader.view_index)
+        self.assertEqual(self.way_back.button.text(), "← Retour au guide")
+        self.way_back.button.click()
+        QTest.qWait(50)
+        self.assertEqual((self.page.guides_view.current_guide_id, self.reader.view_index), (guide, 26))
+        self.assertEqual((self.way_back.button.text(), self.way_back.button.isHidden()), ("← Retour", False))
+        self.way_back.button.click()
+        QTest.qWait(50)
+        self.assertEqual((self.page.guides_view.current_guide_id, self.reader.view_index), ("source_guide:2214", 21))
+        self.assertTrue(self.way_back.button.isHidden())
+
+    def test_leaving_by_hand_forgets_the_way_back(self) -> None:
+        reader = self._open(2211, 27)
+        reader.navigate_entity("guide", "source_guide:2211", source="guide_step", step=24)
+        self.assertFalse(self.way_back.button.isHidden())
+        self.page._restore_guides_catalog_home()
+        self.assertTrue(self.way_back.button.isHidden())
+        self.assertFalse(self.page.navigate_to_entity("guide", "source_guide:2211", source="guide_step", step=24))
 
     def test_a_sheet_opened_otherwise_offers_no_way_back(self) -> None:
         self.leave()

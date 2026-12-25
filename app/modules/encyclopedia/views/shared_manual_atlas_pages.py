@@ -9,19 +9,31 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import QSignalBlocker, QTimer
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QSpinBox, QStyle, QStyleOptionSpinBox, QVBoxLayout
 
 from app.core.character_identity import is_character_key
 from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, page_lines, step_line_cost
 from app.modules.encyclopedia.views.shared_manual_atlas_links import copy_next_position
-from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox
+from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox, set_unity_widget_property
 from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 UNDO_MS = 8000  # how long "Annuler" stays after "Valider et continuer"
+MARK_MS = 1800  # how long the step a link opened stays marked
 # The room for lines comes from the window alone: opening the header must not regroup the pages.
 _AROUND_PX = 224  # folded header, bar and footer
+_CURSOR_PX = 8  # what the text field of a counter keeps for itself, on both sides
 _LINE_PX = 27  # one line of a step, with its spacing
+
+
+def _never_cut(jump: QSpinBox) -> None:
+    """Widen the counter by what the arrows of this style really take: they never cover the number."""
+    option = QStyleOptionSpinBox()
+    jump.initStyleOption(option)
+    field = jump.style().subControlRect(QStyle.CC_SpinBox, option, QStyle.SC_SpinBoxEditField, jump).width()
+    digits = len(str(jump.maximum()))
+    widest = max(jump.fontMetrics().horizontalAdvance(f"{jump.prefix()}{digit * digits}{jump.suffix()}") for digit in "0123456789")
+    jump.setFixedWidth(jump.width() + max(0, widest + _CURSOR_PX - field))
 
 
 class AtlasStepPages:
@@ -37,6 +49,11 @@ class AtlasStepPages:
         self._undo_timer.setSingleShot(True)
         self._undo_timer.setInterval(UNDO_MS)
         self._undo_timer.timeout.connect(self._forget_undo)
+        self._marked = -1
+        self._mark_timer = QTimer(view)
+        self._mark_timer.setSingleShot(True)
+        self._mark_timer.setInterval(MARK_MS)
+        self._mark_timer.timeout.connect(self._unmark)
 
     # -- which steps are shown --------------------------------------------------
     def pages(self) -> tuple[range, ...]:
@@ -61,25 +78,39 @@ class AtlasStepPages:
             self.view._show_index(pages[target].start)
 
     def jump(self, value: int) -> None:
-        """A typed step number, or one arrow click: the page before or after."""
-        jump, page = self.view.page_jump, self.current()
-        # One arrow click below the first step stops at 1.
-        if value == max(1, page.start + 1 - jump.singleStep()) and not jump.lineEdit().isModified():
-            self.turn(-1)
-        else:
-            self.view._show_index(value - 1)
+        """A typed page number, or one arrow click: that page."""
+        pages = self.pages()
+        if 0 < value <= len(pages):
+            self.view._show_index(pages[value - 1].start)
+
+    def show_step(self, index: int) -> None:
+        """Where a link leads: the page of that step, the step at the top, marked for a moment."""
+        self._marked = index
+        self._mark_timer.start()
+        self.view._show_index(index)
+        row = self.sheets[self.view.view_index].parentWidget() if self.view.view_index in self.sheets else None
+        if row is not None:
+            QTimer.singleShot(0, row, lambda: self.view.scroll.verticalScrollBar().setValue(row.y()))
+
+    def _unmark(self) -> None:
+        sheet, self._marked = self.sheets.get(self._marked), -1
+        if sheet is not None:
+            set_unity_widget_property(sheet.parentWidget(), "marked", False)
 
     def refresh_counter(self) -> None:
-        """Steps shown, out of the whole guide: "14 à 16 / 120"."""
-        page, total = self.current(), len(self.view.service.cards)
-        until = f" à {page.stop}" if len(page) > 1 else ""
-        jump = self.view.page_jump
+        """« Page 5 / 45 »; the steps shown are said on hover."""
+        pages, page, jump = self.pages(), self.current(), self.view.page_jump
         with QSignalBlocker(jump):
+            jump.setPrefix("Page ")
             configure_unity_number_spinbox(
-                jump, minimum=1, maximum=total, value=page.start + 1, suffix=f"{until} / {total}")
-            jump.setSingleStep(max(1, len(page)))
-        jump.setToolTip("Aller à une étape ; les flèches changent de page")
-        jump.setAccessibleName("Étapes affichées")
+                jump, minimum=min(1, len(pages)), maximum=len(pages), value=pages.index(page) + 1 if page else 0, suffix=f" / {len(pages)}")
+            _never_cut(jump)
+        jump.setToolTip(f"Aller à une page. Ici : {self._said(page)}")
+        jump.setAccessibleName("Page affichée")
+
+    @staticmethod
+    def _said(page: range) -> str:
+        return f"étapes {page.start + 1} à {page.stop}" if len(page) > 1 else f"étape {page.start + 1}"
 
     # -- the steps and their ticks ----------------------------------------------
     def render(self, *, reset_scroll: bool) -> None:
@@ -93,6 +124,7 @@ class AtlasStepPages:
                 view.cards_layout.addWidget(AtlasGuideDivider(view.content))
             row = QFrame(view.content)
             row.setObjectName("GuideManualLineRow")
+            row.setProperty("marked", number == self._marked)
             layout = QHBoxLayout(row)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(GUIDE_READING_METRICS["row_spacing"])
@@ -102,6 +134,7 @@ class AtlasStepPages:
             with QSignalBlocker(tick):
                 tick.setText("")
             tick.setAccessibleName(f"Étape {number + 1} faite")
+            tick.setToolTip(f"Étape {number + 1}")
             tick.toggled.connect(lambda checked, sheet=card, index=number, team=view._progress_participant_keys():
                                  self._tick(sheet, index, checked, team))
             self.ticks[number] = tick
@@ -158,7 +191,7 @@ class AtlasStepPages:
         writable = getattr(view.service, "can_write_progress", lambda: True)() is True
         button.setEnabled(writable and not (done and last))
         many = len(self.rendered) > 1
-        steps = f"les étapes {self.rendered.start + 1} à {self.rendered.stop}" if many else "l'étape affichée"
+        steps = f"les {self._said(self.rendered)}" if many else "l'étape affichée"
         button.setToolTip(f"Cocher {steps}" + ("" if last else " et passer à la page suivante"))
         button.clicked.connect(lambda _checked=False, team=view._progress_participant_keys(): self._validate(team))
         view._set_validation_widget(button)
@@ -212,11 +245,13 @@ class AtlasStepPages:
         view._show_index(batch[0][0])
 
     def reflow(self) -> None:
-        """After a resize: regroup only when the shown steps are no longer one page."""
+        """After a resize: the same step; its page is drawn again only when it holds other steps now."""
         view = self.view
         if self.current() != self.rendered:
             view._refresh_header()
             view._render_window(reset_scroll=True)
+        else:
+            self.refresh_counter()  # as many pages before, or not
 
 
 __all__ = ["AtlasStepPages"]

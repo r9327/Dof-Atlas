@@ -160,6 +160,10 @@ class Facts:
         return {row["id"]: {**row, "quest": quest["id"]} for quest in self.quests.values()
                 for row in quest.get("objectives", ())}
 
+    def monsters_of_family(self, family: str) -> list[int]:
+        """Monsters of two words whose last one is that family: "Malo Crâne", "Jude Crâne"."""
+        return sorted(ids[0] for name, ids in self._monster_names.items() if name.split(" ")[1:] == [family.casefold()])
+
     def objective_text(self, objective: int) -> str:
         """The game's own sentence of a free objective (type 0)."""
         row = self.tables["quest_objectives"].get(objective) or {}

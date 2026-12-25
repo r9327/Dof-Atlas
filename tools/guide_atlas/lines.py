@@ -123,6 +123,8 @@ class Writer:
             self.listing = self.listing or bool(unit.get("list"))
             return self.by_hand(unit)
         if path and path[0]["do"] == "phrase":
+            if path[0]["key"] == "next_step" and "teleported" in unit.get("when", ()):
+                return [Line([["Vous êtes ensuite téléporté"]], [], path)]
             lines = [self._phrase(path[0], unit)] if path[0]["key"] not in SILENT else []
         elif path:
             lines = [self._line(group) for group in _groups(path)]
