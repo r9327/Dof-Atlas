@@ -56,6 +56,18 @@ def network_summary(status: NetworkApplicationStatus) -> tuple[str, str]:
     return "Préparation…", "pending"
 
 
+_UNKNOWN_VERSION = frozenset({
+    "mapping_no_exact_match", "mapping_missing_required_events", "mapping_current_profile_noncanonical",
+    "mapping_invalid", "mapping_ambiguous_exact_match", "quest_snapshot_missed",
+})
+
+
+def automatic_validation_inactive(status: NetworkApplicationStatus) -> bool:
+    """This version of Dofus is not recognised: nothing is ticked until its calibration ends."""
+    reason = str(status.reason or "")
+    return bool(status.calibrating) or not status.running and (reason in _UNKNOWN_VERSION or reason.startswith("calibration_"))
+
+
 def capture_retry_allowed(reason: object) -> bool:
     """An unconfirmed shutdown must not be followed by another capture."""
     return not any(marker in str(reason or "") for marker in ("stop_failed", "cleanup_failed"))

@@ -7,6 +7,7 @@ from typing import Any, Iterable, TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
+from app.core.live_network import publish_network
 from app.validation_log import record_validation
 
 _PROGRESS_REFRESH_DEBOUNCE_MS = 120
@@ -154,6 +155,7 @@ class NetworkUiBridge(QObject):
             # second call (for example via aboutToQuit after window closing).
             return self._stop_result is True
         self._stopped = True
+        publish_network(None)
         self._timer.stop()
         self._progress_timer.stop()
         self._pending_progress_characters.clear()
@@ -369,6 +371,7 @@ def network_ui_bridge() -> NetworkUiBridge:
         # A failed stop may leave a capture helper or worker alive: fail closed
         # rather than starting a second coordinator against the same client.
         _BRIDGE = NetworkUiBridge(app)
+        publish_network(_BRIDGE)
         if app is not None:
             app.aboutToQuit.connect(_BRIDGE.stop)
     return _BRIDGE

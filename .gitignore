@@ -25,6 +25,7 @@ data/local/craft_selection.json
 data/local/guide_edits/
 data/encyclopedia/progress/achievement_progress.json
 data/encyclopedia/progress/guide_progress.json
+data/encyclopedia/progress/guide_auto_steps.json
 data/bootstrap_status.txt
 config/zaap_shortcuts.json
 data/client_index.ini

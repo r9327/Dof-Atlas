@@ -15,7 +15,7 @@ from app.core.character_identity import is_character_key
 from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, page_lines, step_line_cost
 from app.modules.encyclopedia.views.shared_manual_atlas_links import copy_next_position
 from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox
-from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideStepRow, AtlasGuideTick
+from app.ui.guide_fields import AtlasGuideAutoMark, AtlasGuideDivider, AtlasGuideStepRow, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 UNDO_MS = 8000  # how long "Annuler" stays after "Valider et continuer"
@@ -144,6 +144,10 @@ class AtlasStepPages:
             beside = QVBoxLayout()
             beside.setContentsMargins(0, GUIDE_READING_METRICS["sheet_vertical"], 0, 0)
             beside.addWidget(tick)
+            if tick.isChecked() and view.service.auto_ticked(view._progress_participant_keys(), number):
+                mark = AtlasGuideAutoMark(row)
+                beside.addWidget(mark)  # the word is wider than the tick: the text of the step stays in line
+                layout.setSpacing(layout.spacing() - max(0, mark.sizeHint().width() - tick.sizeHint().width()))
             beside.addStretch(1)
             layout.addLayout(beside)
             sheet = view._mount_sheet(number, show_header_title=False, links=view.atlas_tools.step_links())

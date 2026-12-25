@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
 from app.constants import DATA_DIR
+from app.core.logger import get_runtime_logger
 from app.core.character_identity import require_character_key
 from app.core.json_store import read_json_validated, write_json_atomic
 from app.core.progress_coordinator import (
@@ -12,6 +14,7 @@ from app.core.progress_coordinator import (
     mutable_progress_character, progress_characters_for_validation, progress_mapping_values_error, read_progress_character,
     read_progress_mapping, mutable_progress_mapping,
 )
+from app.modules.encyclopedia.services.guide_auto_steps import AUTO, MARKS_NAME, REFUSED, GuideStepMarks
 
 
 GUIDE_PROGRESS_FILE = DATA_DIR / "encyclopedia" / "progress" / "guide_progress.json"
@@ -55,6 +58,7 @@ class GuideProgressService(CoordinatedProgressReader):
         self.path = Path(path)
         self._coordinator = coordinator_for(self.path)
         self._manual_steps_cache: dict[tuple[str, str], frozenset[str]] = {}
+        self._marks = GuideStepMarks(self.path.with_name(MARKS_NAME))
         with self._coordinator.lock:
             self.progress = self._load()
             self._record_snapshot_identity_locked()
@@ -244,9 +248,13 @@ class GuideProgressService(CoordinatedProgressReader):
 
     def set_manual_steps_for_characters(
         self, character_keys, guide_id: str, step_id: str, completed: bool,
-        *, expected_completed: dict[str, bool] | None = None,
+        *, expected_completed: dict[str, bool] | None = None, undo: bool = False,
     ) -> bool:
-        """Apply one explicit multi-character check in a single atomic write."""
+        """Apply one explicit multi-character check in a single atomic write.
+
+        A step unticked by hand is never ticked alone again; ``undo`` only takes
+        back the tick just given, which says nothing about the step.
+        """
         keys = tuple(require_character_key(key) for key in character_keys)
         if len(set(keys)) != len(keys):
             raise ValueError("duplicate character in manual progress selection")
@@ -269,6 +277,8 @@ class GuideProgressService(CoordinatedProgressReader):
                         self._coordinated_invalidate()
                         raise RuntimeError("Guide progress changed since selection; reload before validating")
             changed = False
+            if not completed and not undo:
+                self._refuse_auto(keys, str(guide_id), str(step_id))
             for key in keys:
                 guide_steps = self._manual_steps_map(key)
                 raw = guide_steps.get(str(guide_id), [])
@@ -290,6 +300,44 @@ class GuideProgressService(CoordinatedProgressReader):
             else:
                 self._accept_snapshot_locked(changed=False)
             return changed
+
+    def _refuse_auto(self, keys: tuple[str, ...], guide_id: str, step_id: str) -> None:
+        """Kept before the untick itself: a crash in between never lets the step come back alone."""
+        unticked = [key for key in keys if step_id in self._read_manual_steps_map(key).get(guide_id, [])]
+        if not unticked or not guide_id.startswith("source_guide:") or step_id.startswith("__ui:"):
+            return
+        try:
+            self._marks.put(REFUSED, unticked, {guide_id: (step_id,)})
+        except (OSError, ValueError):
+            # Unreadable marks stop the automatic ticks too: the hand still decides.
+            get_runtime_logger().exception("Marque d'étape non enregistrée.")
+
+    def tick_confirmed_steps(self, character_key: str, guides: Mapping[str, Collection[str]]) -> bool:
+        """Tick, in one write, the steps the game confirmed and Atlas never ticked nor saw taken back."""
+        key = require_character_key(character_key)
+        with self._coordinator.lock:
+            self.progress = self._load()
+            ticked = self._read_manual_steps_map(key)
+            fresh = {guide_id: sorted({*steps} - {*ticked.get(guide_id, ())} - {*self._marks.of(key, guide_id)})
+                     for guide_id, steps in guides.items()}
+            fresh = {guide_id: steps for guide_id, steps in fresh.items() if steps}
+            if not fresh:
+                self._accept_snapshot_locked(changed=False)
+                return False
+            self._marks.put(AUTO, (key,), fresh)
+            own = self._manual_steps_map(key)
+            for guide_id, steps in fresh.items():
+                own[guide_id] = sorted({*own.get(guide_id, ()), *steps})
+            self._commit_locked()
+            return True
+
+    def auto_steps(self, character_key: str, guide_id: str) -> frozenset[str]:
+        """The steps still ticked that Atlas ticked by itself."""
+        try:
+            marks = self._marks.of(str(character_key), str(guide_id))
+        except (OSError, ValueError):
+            return frozenset()
+        return self._manual_steps_snapshot(character_key, guide_id) & {step for step, mark in marks.items() if mark == AUTO}
 
     def set_manual_step_completed(
         self,
