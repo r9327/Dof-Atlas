@@ -38,7 +38,7 @@ from app.services.profile_settings_service import ProfileSettingsService
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
 
 DOMAKURO, BAMBOO_STEP = 2212, 38  # "Sous le bois de sa colère", then "Au nom de l'Art" in the next step
-LONG_STEP = 105  # its page scrolls in a low window
+LONG_GUIDE, LONG_STEP = 2239, 56  # 28 lines: taller than a low window whatever the size of the letters
 ARROW = re.compile(r'<a href="atlas-entity:(\w+):(\d+)"')
 
 
@@ -361,7 +361,7 @@ class ReturnToGuideTests(unittest.TestCase):
         return self.page._guide_return
 
     def leave(self) -> tuple[int, int]:
-        self.page.navigate_to_guide(f"source_guide:{DOMAKURO}")
+        self.page.navigate_to_guide(f"source_guide:{LONG_GUIDE}")
         self.wait(lambda: self.reader.step_pages is not None and self.reader.scroll.verticalScrollBar().maximum() > 0)
         QTest.qWait(80)
         self.reader._show_index(LONG_STEP)
@@ -385,7 +385,7 @@ class ReturnToGuideTests(unittest.TestCase):
         self.way_back.button.click()
         self.assertEqual(self.page.current_tab_label(), GUIDES_TAB)
         QTest.qWait(500)
-        self.assertEqual(self.page.guides_view.current_guide_id, f"source_guide:{DOMAKURO}")
+        self.assertEqual(self.page.guides_view.current_guide_id, f"source_guide:{LONG_GUIDE}")
         self.assertEqual((self.reader.view_index, self.reader.scroll.verticalScrollBar().value()), place)
         self.assertEqual(self.reader.shown_people(), (True, frozenset({"character:7"})))
         self.assertTrue(self.way_back.button.isHidden())
