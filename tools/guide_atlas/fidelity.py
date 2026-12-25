@@ -26,7 +26,7 @@ Token = tuple[Any, ...]
 _WAYS = {text: way for way, text in DIRECTIONS.items()}
 _WRITTEN = re.compile(
     rf"\[(?P<x>-?\d+),(?P<y>-?\d+)\]|\b(?P<maps>\d+) maps? (?P<way>{'|'.join(map(re.escape, sorted(_WAYS, key=len, reverse=True)))})"
-    r"|\b(?P<quantity>\d+) × |(?:répondre « (?P<said>[^«»]*) »|^\d+\. « (?P<listed>[^«»]*) »$)|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
+    r"|\b(?P<quantity>\d+) × |(?:répondre « (?P<said>[^«»]*) »|^\d+\. « (?P<listed>[^«»]*) »(?: \([^()]*\))?$)|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
     r"|(?P<kind>objet|monstre|donjon|quête) n° (?P<id>\d+)", re.I)
 _RAW_AT = re.compile(r"\[\s*(?:zaap\s*:\s*)?(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]", re.I)
 _RAW_WALK = re.compile(r"(?<![\d,])(\d{1,2}) maps? (?:to the )?(?:up|down|left|right|top|bottom|north|south|east|west|back|behind|below|above|lower|upper)", re.I)
@@ -136,7 +136,7 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
     for line in lines:
         rows.setdefault(_action(line), []).append(line)
         covered.update(line.get("with", ()))
-    if rewrites.of(guide, step["n"]):
+    if rewrites.of(guide, step.get("n", 0)):
         return rewritten(step, source, facts, guide)
     order = [int(_action(line)[1:]) for line in lines]
     if order != sorted(order):
@@ -144,10 +144,7 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
     for action in source["actions"]:
         mine, units = rows.get(f"a{action['n']}", []), action.get("units", [])
         if action["n"] in covered and not mine:
-            wanted = expected(units, facts, guide)
-            if wanted:
-                problems.append(f"action {action['n']} : regroupée alors qu'elle dit {wanted[:3]}")
-            continue
+            continue  # read with the line that took it in
         if not mine:
             if any(not _silent(unit) for unit in units):
                 problems.append(f"action {action['n']} : oubliée")
@@ -157,7 +154,9 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
         lost = set(expected(vague, facts, guide)) - set(written(hinted, facts))
         if lost:
             problems.append(f"action {action['n']} : conseil sans {sorted(lost, key=str)[:4]}")
-        wanted = expected([unit for unit in units if unit not in vague], facts, guide)
+        taken = {number for line in mine for number in line.get("with", ()) if f"a{number}" not in rows}
+        more = [unit for other in source["actions"] if other["n"] in taken for unit in other.get("units", [])]
+        wanted = expected([unit for unit in [*units, *more] if unit not in vague], facts, guide)
         found = written([line for line in mine if line not in hinted], facts)
         if wanted != found:
             missing, added = Counter(wanted) - Counter(found), Counter(found) - Counter(wanted)

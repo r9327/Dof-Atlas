@@ -32,6 +32,7 @@ ANNOUNCES = re.compile(
     r"terminer|réponses?|pour|manières|façons|vagues|règles|effets|états?|mécaniques|étapes|conditions|positions|personnages|dépend|1 sur|une seule)\b", re.I)
 _BRACKETS = re.compile(r"^\((.*)\)\.?$", re.S)
 _OBJECT = re.compile(r", (?=\d+ × $)")
+_CHOICES = re.compile(r"\bpositions (?:possibles|suivantes)|\bces positions", re.I)
 LONG = 150
 
 
@@ -40,7 +41,7 @@ def text(row: Row) -> str:
 
 
 def arrange(rows: list[Row]) -> list[Row]:
-    return _colons(_together([part for row in rows for part in _objects(row)]))
+    return _colons(_back_to_list(_places(_together([part for row in rows for part in _objects(row)]))))
 
 
 def _owner(row: Row) -> bool:
@@ -55,7 +56,8 @@ def dialogue(row: Row) -> list[Row]:
             continue
         before = tidy([*row["t"][:index], [run[0][:match.start()].rstrip(" ,:")]])
         alone = not "".join(part[0] for part in before)
-        head = [["Répondre dans l'ordre :"]] if alone else [*before, [", puis répondre dans l'ordre :"]]
+        advice = len(before) == 1 and before[0][0] == "Conseil"
+        head = [["Conseil : répondre dans l'ordre :"]] if advice else [["Répondre dans l'ordre :"]] if alone else [*before, [", puis répondre dans l'ordre :"]]
         parts = [head, *[[[f"{number}. {said}"]] for number, said in enumerate(_SAID.findall(match[1]), 1)]]
         left = [[run[0][match.end():]], *row["t"][index + 1:]]
         if "".join(part[0] for part in left).strip(" .,"):
@@ -121,6 +123,42 @@ def _absorb(last: Row, row: Row) -> None:
         last["img"] = last.get("img", 0) + row["img"]
     if row.get("r"):
         last["r"] = [*last.get("r", ()), *[reason for reason in row["r"] if reason not in last.get("r", ())]]
+
+
+def _places(rows: list[Row]) -> list[Row]:
+    """"Positions possibles :" then one "Aller en [x,y]" each: they are choices, on one line, not a trip."""
+    out: list[Row] = []
+    index = 0
+    while index < len(rows):
+        row = rows[index]
+        out.append(row)
+        index += 1
+        if row.get("r") or not _CHOICES.search(text(row)):
+            continue
+        size = 0
+        while index + size < len(rows) and _lone(rows[index + size], rows[index + size + 1:]):
+            size += 1
+        if size > 1:
+            row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0].removesuffix(" :"), *row["t"][-1][1:]]])
+            for number, place in enumerate(rows[index:index + size]):
+                row["t"] = tidy([*row["t"], [", " if number else " : "], place["t"][1]])
+                _absorb(row, place)
+            index += size
+    return out
+
+
+def _lone(row: Row, after: list[Row]) -> bool:
+    """A position with nothing to do there."""
+    return (len(row["t"]) == 2 and row["t"][0] == ["Aller en "] and not row.get("img") and not row.get("r")
+            and (not after or after[0]["id"].split(".")[0] != row["id"].split(".")[0]))
+
+
+def _back_to_list(rows: list[Row]) -> list[Row]:
+    """The source's link to the list one comes from, alone on its line."""
+    for row in rows:
+        if re.fullmatch(r"L'étape \d+", text(row)):
+            row["t"] = [[f"Revenir à la liste, à {text(row)[0].lower()}{text(row)[1:]}"]]
+    return rows
 
 
 # -- colons -------------------------------------------------------------------

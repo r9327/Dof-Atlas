@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from tools.guide_atlas.facts import Facts
 
 Place = tuple[int, int]
+ROOM_FAR = 5
 # After these words one may stand in another world.
 CROSSING = re.compile(r"portail|téléport|anomalie|voyager dans le temps|transporteur|bateau|dimension", re.I)
 _LEAVING = re.compile(CROSSING.pattern + r"|\bzaap|sortir|quitter", re.I)
@@ -30,6 +31,12 @@ _NAME = re.compile(r"(?<!\w)(" + "|".join(map(re.escape, sorted(_NAMES, key=len,
 def among(place: Place, facts: Facts) -> set[str]:
     """Worlds that have a map there."""
     return {key for key, world in WORLDS.items() if place in facts.world_maps.get(world.number, ())}
+
+
+def _beside(place: Place, world: str, facts: Facts) -> bool:
+    """A room has no map of its own, but the world it is in has one close by."""
+    maps = facts.world_maps.get(WORLDS[world].number, ()) if world in WORLDS else ()
+    return not maps or any(abs(x - place[0]) <= ROOM_FAR and abs(y - place[1]) <= ROOM_FAR for x, y in maps)
 
 
 def named(text: str, facts: Facts) -> set[str]:
@@ -56,7 +63,7 @@ def of_steps(steps: Sequence[dict[str, Any]], facts: Facts) -> list[str | None]:
         elif zone in here or way == "zaap" and TWELVE in here:
             world = zone if zone in here else TWELVE
             inside = world if world != TWELVE else UNSURE
-        elif said != TWELVE and not here:
+        elif said != TWELVE and not here and _beside(place, said, facts):
             world, inside = said, UNSURE  # a room of that dimension
         elif TWELVE not in here or said != TWELVE:
             world = next(iter(here)) if len(here) == 1 else inside if walked and inside in here else UNSURE
@@ -79,8 +86,8 @@ def _doubt_mislabelled(found: list[str | None], steps: Sequence[dict[str, Any]],
         where = step.get("position")
         if where is None or found[index] != TWELVE or not mistaken & among((where["x"], where["y"]), facts):
             continue
-        way = _arrival(steps[index - 1] if index else None, (where["x"], where["y"]), facts)[1]
-        if way != "zaap" and not (way == "walk" and found[index - 1] == TWELVE):
+        zone, way = _arrival(steps[index - 1] if index else None, (where["x"], where["y"]), facts)
+        if zone != TWELVE and way != "zaap" and not (way == "walk" and found[index - 1] == TWELVE):
             found[index] = UNSURE
 
 
@@ -116,6 +123,8 @@ def _arrival(step: dict[str, Any] | None, place: Place, facts: Facts) -> tuple[s
     place_before = (stood["x"], stood["y"]) if stood else None
     zones = {world for unit, fact in path if unit is path[last][0] for world in facts.worlds_of(fact)}
     way = [fact for _, fact in path[last + 1:]] or [fact for _, fact in path[:last]]
+    ferried = next((facts.worlds_of(fact) for fact in reversed(way) if fact["do"] != "walk"), set()) if any(fact["do"] == "ride" for fact in way) else set()
+    zones = zones or ferried  # "the ferryman to that zone, 2 maps up"
     rides = [fact for fact in way if fact["do"] in ("zaap", "ride", "exit", "enter", "enter_ref", "through") or "teleported" in str(fact.get("at"))]
     far = 0 if place_before is None else abs(place[0] - place_before[0]) + abs(place[1] - place_before[1])
     rides += [] if sum(fact["maps"] for fact in way if fact["do"] == "walk") >= far else way[:1]  # further than it walks

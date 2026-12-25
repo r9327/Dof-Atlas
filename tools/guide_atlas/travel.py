@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from tools.guide_atlas import arrivals, worlds
+from tools.guide_atlas import arrivals, routes, worlds
 from tools.guide_atlas.zaaps import STEPS, stop_key
 
 if TYPE_CHECKING:
@@ -161,6 +161,8 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
     for index, step in enumerate(steps):
         here, after = arrivals.place_of(step), arrivals.place_of(steps[index + 1]) if index + 1 < len(steps) else None
         arrivals.quiet_quests(slots_of(step), quests[index] if quests else ())
+        if index + 1 < len(steps) and known[index + 1] == WORLD and after in facts.outside:
+            routes.shorten(slots_of(step), after)
         arrivals.without_stops(slots_of(step), here, after, facts)
         arrivals.arrival_last(slots_of(step), here, after)
         arrivals.straight(slots_of(step), after, facts)
@@ -320,6 +322,10 @@ def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str 
     ways = {*WAY, *_EDGE, "at", "reach"} if world == WORLD else {"zaap", "zaapi", "at", "reach"}
     named = [fact for fact in before if fact["do"] in ("quest", "quest_moves") and fact.get("quest") in quests]
     freed = [id(fact) for rank, fact in enumerate(before) if fact["do"] == "walk" and _from_zaap(before[:rank])]
+    road = routes.road(slots_of(step), after)
+    passed = {tuple(slot.fact["to"]) for slot in road[1] if slot.fact["do"] == "at"} if road else set()
+    out = next((slot for slot in road[1] if slot.fact["do"] == "exit"), None) if road else None
+    freed += [id(slot.fact) for slot in road[1] if slot is not out] if road else []
     wanted = [fact for fact in before if fact["do"] not in ways and fact not in named]
     left = iter(wanted)
     for fact in (fact for fact in kept if fact["do"] not in ways and fact not in named):
@@ -331,7 +337,7 @@ def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str 
         problems.append("une action autre qu'un déplacement a disparu")
     said = {tuple(fact["to"]) for fact in kept if fact["do"] == "at"}
     known = dict.fromkeys(tuple(fact["to"]) for fact in before if fact["do"] == "at")
-    problems += [f"position [{x},{y}] perdue" for x, y in known if (x, y) not in said | told]
+    problems += [f"position [{x},{y}] perdue" for x, y in known if (x, y) not in said | told | passed]
     reached = _reached(step, before, facts)
     if any(fact["do"] in ("zaap", "zaapi") and not stop_key(fact, (0, 0)) and "to" not in fact for fact in before):
         reached |= {*facts.zaaps.values()}  # named in a sentence written by hand

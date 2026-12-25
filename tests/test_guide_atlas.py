@@ -443,7 +443,7 @@ class GuideAtlasTests(unittest.TestCase):
                 ids = [line["id"] for line in step["lines"]]
                 actions = {f"a{action['n']}" for action in read["actions"]} | {"a0", arrivals.START}
                 self.assertEqual((step["id"], len(ids)), (read["stable_id"], len(set(ids))), (number, ids))
-                self.assertLessEqual({name.partition(".")[0] for name in ids}, actions, (number, step["n"]))
+                self.assertLessEqual({re.split("[.-]", name)[0] for name in ids}, actions, (number, step["n"]))
 
     # -- worlds ------------------------------------------------------------------
     @staticmethod
