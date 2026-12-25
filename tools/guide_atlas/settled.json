@@ -149,6 +149,7 @@
 "3738.92": {"of": "60ade605a63e", "world": "Osavora", "proof": "Osavora n'est quittée nulle part entre l'étape d'avant et la suivante ; le jeu y a une carte à cette position."},
 "3738.93": {"of": "9a87c4e08fd9", "world": "Osavora", "proof": "Osavora n'est quittée nulle part entre l'étape d'avant et la suivante ; le jeu y a une carte à cette position."},
 "3794.169": {"of": "eca2eac651eb", "world": "Harebourg", "proof": "L'étape combat les monstres du Bastion des froides légions, qui a une carte en [-73,-84] dans le château."},
+"3794.181": {"of": "49672c9052bd", "rewards": true, "proof": "La source écrit « récompense obtenue » : ces objets sont les cadeaux au choix de la quête Bonmonstres de neige, rien à apporter."},
 "3794.204": {"of": "b897d6a6a6b5", "world": "Douze", "proof": "Même grotte qu'à l'étape 134 : Transporteur frigostien vers les Larmes d'Ouronigride, 2 maps à gauche, 4 en bas."},
 "3794.205": {"of": "c3d8821076c5", "world": "Douze", "proof": "Même grotte qu'à l'étape 134 : Transporteur frigostien vers les Larmes d'Ouronigride, 2 maps à gauche, 4 en bas."},
 "3794.213": {"of": "a2639435217c", "world": "Douze", "proof": "Entrée du donjon Cavernes du Kolosso, dans les Crocs de verre : on y va par le Transporteur frigostien, sans entrer au château."},

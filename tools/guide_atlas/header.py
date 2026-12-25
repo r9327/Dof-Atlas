@@ -19,6 +19,7 @@ from tools.guide_base.criteria import mandatory, referenced
 # Named without a number in the source, and read there: one is enough, or the guide itself gives them.
 ONE = frozenset({9718, 9688, 23324, 9687, 15910, 9973, 17442, 17443, 17444, 28342, 29100})
 FOUND_THERE = frozenset({10417, *range(23875, 23882), 23891, 23892, 23893})
+NEXT = 1  # quests of one story follow each other in the game
 GIVEN = frozenset({"prepare", "deliver", "objective", "collect", "obtain", "craft"})
 ALIGNMENTS = {0: "Neutre", 1: "Bonta", 2: "Brâkmar"}
 
@@ -207,6 +208,7 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
             asked[item, title or None] = max(asked[item, title or None], amount)
         else:
             unknown.add(item)
+    _same_need(asked, facts)
     totals: dict[int, int] = defaultdict(int)
     for (item, quest), quantity in asked.items():
         if quest is not None:
@@ -214,12 +216,26 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
     for (item, quest), quantity in asked.items():
         if quest is None:  # asked without naming the quest: it may be one already counted
             totals[item] = max(totals[item], quantity)
+    asks = [needs for quest in quests_of(steps) if (needs := facts.quest_item_needs.get(quest))]
+    for item, count in ready.totals(step for step, _ in steps).items():
+        if item in totals:  # the source counted for the whole guide; the game may still ask for more
+            totals[item] = max(count, sum(needs.get(item, 0) for needs in asks))
     # An item the game no longer knows keeps its number and no name: the reader says "inconnu".
     return [{"id": item, "name": facts.name("items", item) or None, "quantity": totals.get(item) or None, "step": step,
              **({"soul_stone": True} if facts.item_type(item) in SOUL_STONE_TYPES else {}),
              **({"craft": True} if item in made or item in facts.recipe_of else {})}
             for item, step in sorted(first.items(), key=lambda row: (row[1], row[0]))
             if totals.get(item) or item in unknown]
+
+
+def _same_need(asked: dict[tuple[int, int | None], int], facts: Facts) -> None:
+    """A guide lists under one quest what the game takes in the next: that is one need, not two."""
+    needs = facts.quest_item_needs
+    for (item, quest), quantity in list(asked.items()):
+        if quest and item not in needs.get(quest, {}) and any(
+                other and other != quest and needs.get(other, {}).get(item) == quantity == amount and abs(other - quest) <= NEXT
+                for (thing, other), amount in asked.items() if thing == item):
+            del asked[item, quest]
 
 
 def _souls(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]:

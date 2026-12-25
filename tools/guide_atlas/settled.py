@@ -5,7 +5,8 @@
 ``at`` the position of the step (null: the source only fills a blank, there is nowhere to go),
 ``world`` the world it is in ("" when the game itself cannot tell: never copied),
 ``swap`` a position written in a line -> the right one,
-``count`` an item -> the quantity the game asks for.
+``count`` an item -> the quantity the game asks for,
+``rewards`` true when the objects of the step are what a quest gives, not what to bring.
 
 The proof always is a fact of the game data or of the source way, never a guess: what
 nothing proves stays out of this table and is told as unsure.
@@ -52,6 +53,8 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
             fact["to"] = list(swap[tuple(fact["to"])])
         if fact.get("item") in count:
             fact["quantity"] = count[fact["item"]]
+    if entry.get("rewards"):
+        step["actions"] = [{**action, "type": "mention"} if action["type"] == "obtain" else action for action in step["actions"]]
     return step
 
 

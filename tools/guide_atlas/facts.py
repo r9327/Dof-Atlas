@@ -15,6 +15,7 @@ from tools.guide_atlas import travel, zaaps
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ROOT / "data/encyclopedia/guides"
+KEPT = frozenset({2, 17})  # quest objectives "show" and "make": the object stays with the player
 MOST = 0.8  # share of its zones that makes an area belong to one world
 TABLES = ("items", "item_types", "monsters", "npcs", "quests", "quest_objectives", "subareas", "areas",
           "dungeons", "achievements", "jobs", "recipes", "maps_information")
@@ -213,13 +214,30 @@ class Facts:
         return self.text((row.get("parameters") or {}).get("parameter0", 0)) if row.get("typeId") == 0 else ""
 
     @cached_property
+    def _quest_ids(self) -> dict[str, list[int]]:
+        found: dict[str, list[int]] = defaultdict(list)
+        for quest in self.tables["quests"]:
+            found[self.name("quests", quest).casefold()].append(quest)
+        return found
+
+    def quests_named(self, name: str) -> list[int]:
+        return self._quest_ids.get(name.casefold(), []) if name else []
+
+    @cached_property
     def quest_item_needs(self) -> dict[int, dict[int, int]]:
-        """Quest -> item -> quantity its objectives ask."""
-        found: dict[int, dict[int, int]] = defaultdict(dict)
+        """Quest -> item -> how many it takes: what is made or shown is the very thing that is given."""
+        given: dict[tuple[int, int], int] = defaultdict(int)
+        once: dict[tuple[int, int], int] = defaultdict(int)
         for row in self.objectives.values():
             if row.get("item") and row.get("quantity"):
-                needs = found[row["quest"]]
-                needs[row["item"]] = needs.get(row["item"], 0) + int(row["quantity"])
+                key, quantity = (row["quest"], row["item"]), int(row["quantity"])
+                if row["type"] in KEPT:
+                    once[key] = max(once[key], quantity)
+                else:
+                    given[key] += quantity
+        found: dict[int, dict[int, int]] = defaultdict(dict)
+        for quest, item in {**given, **once}:
+            found[quest][item] = max(given[quest, item], once[quest, item])
         return found
 
 

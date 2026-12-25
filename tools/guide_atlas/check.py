@@ -72,8 +72,23 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
     problems += [f"quête {quest} : nom absent ou différent du jeu" for quest in {quest for step in guide["steps"] for quest in step["quests"]}
                  if not facts.name("quests", quest) or guide["quests"].get(str(quest)) != facts.name("quests", quest)]
     problems += [f"en-tête : {found}" for found in _header(guide["header"], facts)]
+    problems += [f"en-tête : {found}" for found in quantities(guide, extracted["steps"], facts)]
     problems += unreadable(guide)
     return problems
+
+
+def quantities(guide: dict[str, Any], steps: list[dict[str, Any]], facts: Facts) -> list[str]:
+    """What the game asks for each quest, and what the source counts for the whole guide, is in "Ressources"."""
+    said = header.counted(guide["header"])
+    told = ready.totals(steps)
+    needs = [facts.quest_item_needs.get(quest, {}) for quest in {quest for step in guide["steps"] for quest in step["quests"]}]
+    found = [f"{facts.name('items', item)} : la source compte {count}, l'en-tête {said[item]}" for item, count in told.items()
+             if item in said and (said[item] or 0) < count]
+    for item in {item for need in needs for item in need} & said.keys():
+        most = max(need.get(item, 0) for need in needs)
+        if (said[item] or 0) < most:
+            found.append(f"{facts.name('items', item)} : le jeu en demande {most}, l'en-tête {said[item]}")
+    return found
 
 
 def _runs(runs: list[list[Any]], facts: Facts) -> list[str]:

@@ -113,16 +113,38 @@ def _back(unit: Unit) -> bool:
 
 def asked(steps: Iterable[dict[str, Any]], facts: Facts) -> Iterator[tuple[int, int, int | None, int]]:
     """(step, item, quantity, quest or list) of every list to bring: two lists for two quests add up."""
-    names = {row["nameId"]: number for number, row in facts.tables["quests"].items() if row.get("nameId")}
+    steps = list(steps)
+    here = {(action.get("quest") or {}).get("dofusdb_quest_id") for step in steps for action in step["actions"]}
     for step in steps:
         for kind, rows in sections(step):
             title = 0
             for _, unit in rows if kind == "bring" else ():
-                fact = next((fact for fact in unit.get("path", ()) if "quest" in fact or fact["do"] == "named"), None)
-                if _title(unit) and fact:
-                    title = fact.get("quest") or names.get(fact["name"]) or -fact["name"]
+                if _title(unit) and ((named := _heading(unit, facts, here)) or "in_place" in _codes(unit)):
+                    title = named  # none: a quest named as nowhere in the game
                 elif not {"or", "in_place"} & _codes(unit):
                     yield from ((step["step"], item, quantity, title) for item, quantity in things(unit))
+
+
+def _heading(unit: Unit, facts: Facts, here: set[int | None]) -> int:
+    """The quest a list is for, by its name: a guide may keep an old name, or one two quests share."""
+    fact = next((fact for fact in unit.get("path", ()) if "quest" in fact or fact["do"] == "named"), {})
+    if "quest" in fact:
+        return int(fact["quest"])
+    name = facts.text(fact["name"]) if fact else _said(unit).removesuffix(" :")
+    quests = facts.quests_named(name)
+    return next((quest for quest in quests if quest in here), quests[0] if quests else -fact["name"] if fact else 0)
+
+
+def totals(steps: Iterable[dict[str, Any]]) -> dict[int, int]:
+    """Item -> what the source itself writes "for the entire guide"."""
+    found: dict[int, int] = {}
+    for unit in (unit for step in steps for action in step["actions"] for unit in action.get("units", ())):
+        item = 0
+        for fact in unit.get("path", ()):
+            item = fact.get("item", item)
+            if fact["do"] == "total" and item and fact.get("count"):
+                found[item] = max(found.get(item, 0), int(fact["count"]))
+    return found
 
 
 def strip(steps: list[dict[str, Any]], level: int | None, counted: dict[int, int | None],
