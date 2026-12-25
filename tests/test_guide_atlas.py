@@ -454,7 +454,7 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertIsNone(self._foes([talk, {**fight, "allies": [7]}], self._game([beat])))
 
     def test_a_quest_sentence_names_all_the_opponents_or_none(self) -> None:
-        told = {1: "Battre Ravel et Bouftou", 2: "Vaincre les Trois Crânes", 3: "Battre Ravel et un inconnu"}
+        told = {1: "Battre Ravel et Bouftou", 2: "Vaincre les Trois Crânes", 3: "Battre Ravel et un inconnu", 4: "Vaincre Ravel et ses hommes de main"}
         talk, click, fight = {"do": "talk", "npcs": [5]}, {"do": "click", "at": "statue"}, {"do": "group_fight"}
 
         def foes(path: list[dict], sentence: int, band: tuple[int, ...] = ()) -> list[dict] | None:
@@ -465,6 +465,7 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual(foes([talk, fight], 1), [{"monster": 7}, {"monster": 8}])
         self.assertIsNone(foes([click, fight], 1))  # nobody of the sentence is spoken to
         self.assertIsNone(foes([talk, fight], 3))
+        self.assertEqual(foes([talk, fight], 4), [{"monster": 7}])  # his men have no name in the game
         self.assertEqual(foes([click, fight], 2, (11, 12, 13)), [{"monster": 11}, {"monster": 12}, {"monster": 13}])
         self.assertIsNone(foes([click, fight], 2, (11, 12)))
         self.assertIsNone(foes([click, fight], 2, (11, 40, 900)))  # three monsters that share a word are not a band

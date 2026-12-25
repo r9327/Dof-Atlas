@@ -25,6 +25,7 @@ _TARGET = re.compile(rf"\b{_ATTACK} (?:l[ea] |l')?([^.,;!?]+)", re.I)
 # "L'attaquer", "Attaquer le tavernier": the answer is given to that NPC; a capital would name someone else.
 _TOLD = re.compile(rf"^{_ATTACK} (.+?)\.?$", re.I)
 _BAND = re.compile(rf"^{_ATTACK} les (deux|trois|quatre|cinq|six) ([a-zà-ÿ'-]+?)s\.?$", re.I)
+_PAIR = re.compile(r" et (?!ses |son |sa |leurs? )", re.I)
 _NUMBERS = {"deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6}
 _AT_HIM = re.compile(rf"\b(?i:l'{_ATTACK}|l[ea] {_ATTACK}|se défendre|relever (?:le|son) défi)\b|^(?i:{_ATTACK}) (?:l[ea] |l')[a-zà-ÿ-]+[.!]?$")
 
@@ -83,7 +84,8 @@ def _by_name(fact: dict[str, Any], npcs: list[int], said: list[int], quests: lis
     together = _together(names - allies, sentences, facts)
     if together:
         return together
-    told = " ".join(sentence for sentence in sentences if " et " not in sentence)  # half of a pair is not the whole fight
+    # Half of a pair is not the whole fight; "X et ses hommes" still names X.
+    told = " ".join(sentence for sentence in sentences if not _PAIR.search(sentence))
     attacked = _attacked(answers, facts)
     if attacked and facts.name("monsters", attacked).casefold() not in allies:
         return [{"monster": attacked}]
