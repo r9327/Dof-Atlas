@@ -204,6 +204,8 @@ _GESTURES = frozenset({"at", "walk", "zaap", "zaapi", "click", "talk", "say", "c
 # "to make them leave", "you obtain a success", "[MG9]": why, what follows, or a guide code. The gesture is complete without.
 _PURPOSE = re.compile(r"\b(?:to|you|which|that|will|it|this) (?:will |also |then |now )?[a-z]+\b|\[? ?\b[a-z]{2}\d{1,3}\b ?\]?|\bnext step\b")
 
+_NOTE = re.compile(r"see\b|.*\b(?:summary|list|table of contents)\b")  # not a move: a reminder, or the way back to a list
+
 # The source writes a few places otherwise than the game.
 _ALIASES = {"breeders' village": "breeder village", "dune of bones": "dunes of bones", "bone dune": "dunes of bones", "grobe island": "grobe",
             "island of otomai": "otomai island", "island of moon": "moon island", "city of astrub": "astrub city"}
@@ -435,7 +437,8 @@ def _fact(code: str, match: re.Match[str], names: GameNames
         called, used = _official(groups["thing"], names, 2, places=False)
         verb = _VERBS.get(str(groups["verb"]).split()[0], "obtain")
         count = {"quantity": int(groups["count"])} if groups["count"] else {}
-        return ({"do": verb, "name": called, **count}, match.start("thing") + used, "") if called else (None, 0, "")
+        whole = names.finished(groups["thing"][:used]) if called and verb == "complete" else {}
+        return ({**(whole or {"do": verb, "name": called}), **count}, match.start("thing") + used, "") if called else (None, 0, "")
     if code in ("in_place", "near", "return_place"):
         return *_named(match, names), ""
     if "what" in groups:
@@ -449,7 +452,8 @@ def _fact(code: str, match: re.Match[str], names: GameNames
     if groups.get("ref"):
         numbers = {key: int(groups[key] or 0) for key in ("least", "count", "times") if groups.get(key)}
         loose = {} if _ONE.search(match.group()) else {"loose": True}
-        return {"do": "ref" if code == "path_ref_times" else code, "ref": int(groups["ref"]), **numbers, **loose}, end, ""
+        how = {"how": "note" if match.group().startswith("see") else "list"} if code == "see" and _NOTE.match(match.group()) else {}
+        return {"do": "ref" if code == "path_ref_times" else code, "ref": int(groups["ref"]), **numbers, **loose, **how}, end, ""
     return _fixed(code, groups), end, ""
 
 

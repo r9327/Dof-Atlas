@@ -258,6 +258,13 @@ class UnitTests(unittest.TestCase):
             "path": [{"do": "click", "look": ["red"], "at": "porte"}, {"do": "side", "side": "left"}], "when": ["teleported"]})
         self.assertEqual(self._units("Enter the Tower of Invention.")[0]["path"], [{"do": "enter", "name": 77}])
 
+    def test_a_dungeon_or_a_quest_finished_by_its_name_has_its_id(self) -> None:
+        names = npc_names.GameNames(quests={"tour of wonders": (12,), "old tale": (1, 2)}, dungeons={"tower of invention": (4,)},
+                                    official={"tower of invention": 77, "tour of wonders": 78, "old tale": 79})
+        self.assertEqual(names.finished("Tower of Invention"), {"do": "complete", "dungeon": 4, "untagged": True})
+        self.assertEqual(names.finished("Tour of Wonders"), {"do": "end_quest", "quest": 12, "untagged": True})
+        self.assertEqual(names.finished("Old Tale"), {})
+
     def test_a_glued_list_of_untagged_items_is_read_or_left_whole(self) -> None:
         unit = self._units("5 Invented Amber6 Odd Bark (12 for the entire guide) (sold in [3,-4])")[0]
         self.assertEqual(unit["path"], [

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from tools.guide_atlas import arriving
 from tools.guide_atlas.lines import tidy
 
 Row = dict[str, Any]
@@ -67,8 +68,13 @@ def text(row: Row) -> str:
 
 def arrange(rows: list[Row], by_hand: bool = False) -> list[Row]:
     """``by_hand``: a step written whole by Atlas, whose colons were put on purpose."""
-    out = _pictures(_ways(_places(_together(_answers([part for row in rows for part in objects(row)])))))
+    rows = arriving.choices(rows, _absorb)
+    out = _pictures(_ways(_places(_together(_answers([part for row in _met(rows) for part in objects(row)])))))
     return out if by_hand else _colons(out)
+
+
+def _met(rows: list[Row]) -> list[Row]:
+    return arriving.said(rows, _owner, _absorb)
 
 
 def _owner(row: Row) -> bool:
@@ -236,7 +242,9 @@ def _pictures(rows: list[Row]) -> list[Row]:
 
 def _ways(rows: list[Row]) -> list[Row]:
     """A way the source only names gets its verb; its link to the list one comes from says so."""
+    arriving.listed(rows)
     for row in rows:
+        arriving.word(row)
         for run in row["t"][:1]:
             run[0] = re.sub(r"^(Une fois [^,:«]*, )([A-ZÉ])(?=[a-z]+(?:er|re|ir)\b)", lambda found: found[1] + found[2].lower(), run[0])
         way = _WAY.match(row["t"][0][0]) if row["t"] and len(row["t"][0]) == 1 and not _owner(row) and not row.get("check") else None
@@ -260,7 +268,7 @@ def _steps(row: Row) -> None:
     last = row["t"][-1]
     if len(last) > 1 or _owner(row):
         return
-    if text(row) == "Aller à l'étape 1, l'étape 2":
+    if text(row) == "Revenir à la liste, à l'étape 1, l'étape 2":
         last[0] = "Revenir à une des listes : étape 1 ou étape 2"
     found = _STEPS.search(last[0])
     if found and not re.search(r"étape \d+$", last[0][:found.start()]):

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "format": "atlas.ganymede_resolved/v1",
-  "source": {"guide_id":2285,"extracted_fingerprint":"sha256:e88dfeaa11b28954841b6a8d0adecccf4ba1f64e0966e742fc1620109b07256c","game_release":"dofusdude/dofus3-main@3.7.10.10"},
+  "source": {"guide_id":2285,"extracted_fingerprint":"sha256:a39ee45d042fcaa30bc82b5609f8857d5f76251cb4b58317524870440b1fe114","game_release":"dofusdude/dofus3-main@3.7.10.10"},
   "coverage": {"by_field":{"map":{"ambiguous":7,"unknown":7},"npc":{"resolved":2},"ref:item":{"resolved":2}},"steps_by_world_status":{"ambiguous":2,"unknown":2},"contradictions":[],"unresolved":{"map:ambiguous:candidates":["ganymede_2285_s0003.1","ganymede_2285_s0004.1","ganymede_2285_s0004.2","ganymede_2285_s0004.3","ganymede_2285_s0004.4","ganymede_2285_s0004.5","ganymede_2285_s0004.6"],"map:unknown:no_position_in_source":["ganymede_2285_s0001.1","ganymede_2285_s0001.2","ganymede_2285_s0001.3","ganymede_2285_s0001.4","ganymede_2285_s0001.5","ganymede_2285_s0001.6","ganymede_2285_s0002.1"]}},
   "fingerprint": "sha256:93ed4bae484368a26f47fa7feb7beebc8c5420a4eed77c204dd4d1c484a981b4",
   "steps": [

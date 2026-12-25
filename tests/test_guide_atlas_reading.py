@@ -105,6 +105,48 @@ class GuideReadingTests(unittest.TestCase):
         self.assertEqual(_read(_row(1, "Temple des Douze"), _row(2, "Cloche vers l'île"), _row(3, "1 map en bas")),
                          ["Entrer dans le Temple des Douze", "Prendre la cloche vers l'île", "Aller 1 map en bas"])
 
+    def test_having_arrived_or_won_is_said_with_the_gesture_that_follows(self) -> None:
+        self.assertEqual(_read(_row(1, "En arrivant, la Tour des Voyageurs"), _row(2, "Parler à Otomaï")),
+                         ["Une fois dans la Tour des Voyageurs, parler à Otomaï"])
+        self.assertEqual(_read(_row(1, "Entrer"), _row(2, "Passer par la porte à droite")), ["Entrer par la porte à droite"])
+        self.assertEqual(_read(_row(1, "En arrivant, un combat commence"), _row(2, "Sortir")), ["En arrivant, un combat commence", "Sortir"])
+        won = {"id": "a1", "t": [["Après avoir obtenu ou vaincu "], ["Ougah", "boss", 1159]]}
+        self.assertEqual(_read(won, _row(2, "Sortir")), ["Après avoir vaincu Ougah, sortir"])
+        bread = {"id": "a1", "t": [["Après avoir obtenu ou vaincu "], ["Pain", "item", 5], [" en "], ["[1,2]", "position"]]}
+        self.assertEqual(_read(bread), ["Une fois que vous avez Pain, aller en [1,2]"])
+
+    def test_set_phrases_read_well_once_the_names_are_in(self) -> None:
+        bought = {"id": "a1", "t": [["Acheter auprès de "], ["Sirea", "npc", 1], [", "], ["Pain", "item", 5]]}
+        self.assertEqual(_read(bought), ["Acheter à Sirea : Pain"])
+        self.assertEqual(_read(_row(1, "Parler à Max, répondre « Payer » 75000 kamas ou répondre « Refuser »")),
+                         ["Parler à Max, répondre « Payer » 75 000 kamas ou répondre « Refuser »"])
+        self.assertEqual(_read(_row(1, "Répondre « Oui » ou répondre « Non »")), ["Répondre « Oui » ou « Non »"])
+
+    def test_a_list_does_not_repeat_the_verb_of_its_heading(self) -> None:
+        self.assertEqual(_read(_row(1, "Vérifier que vous avez :"), _row(2, "Rapporter 3 × Bois", check=1)),
+                         ["Vérifier que vous avez :", "3 × Bois"])
+        self.assertEqual(_read(_row(1, "Sortir"), _row(2, "Obtenir 3 × Bois", check=1)), ["Sortir", "Obtenir 3 × Bois"])
+
+    def test_the_other_case_says_otherwise(self) -> None:
+        self.assertEqual(_read(_row(1, "Vérifier que vous n'avez pas la clef"),
+                               _row(2, "Si vous l'avez déjà, aller à la position donnée à la fin de l'étape suivante"),
+                               {"id": "a3", "t": [["Aller en "], ["[1,2]", "position"]]}),
+                         ["Vérifier que vous n'avez pas déjà la clef",
+                          "Si vous l'avez déjà, aller à la position donnée à la fin de l'étape suivante", "Sinon, aller en [1,2]"])
+
+    def test_a_reminder_a_list_and_a_way_are_not_the_same(self) -> None:
+        said = {number: [layout.text(row) for step in guide["steps"] for row in step["lines"]] for number, guide in self.guides.items()}
+        self.assertIn("Revenir à la liste, à l'étape 66", said[2289])  # "return to the list at step 66"
+        self.assertTrue(any(line.endswith("(voir l'étape 1)") for line in said[3794]))  # "(see step 1)"
+        self.assertIn("Aller à l'étape 29", said[2271])  # "go directly to step 29"
+
+    def test_a_step_to_read_again_goes_with_the_line_it_explains(self) -> None:
+        self.assertEqual(_read(_row(1, "Avoir la clef"), _row(2, "Voir l'étape 3"), _row(3, "Sortir")), ["Avoir la clef (voir l'étape 3)", "Sortir"])
+
+    def test_what_a_finished_guide_gives_is_one_line(self) -> None:
+        self.assertEqual(_read(_row(1, "Terminer le guide « Dokoko »"), {"id": "a2", "t": [["Obtenir "], ["Dokoko", "item", 5]]}),
+                         ["Le guide « Dokoko », une fois terminé, donne Dokoko"])
+
     def test_a_heading_whose_content_is_only_advice_to_write_is_not_shown_alone(self) -> None:
         rows = layout.arrange([_row(1, "Remarques sur le gardien :"), _row(2, "Conseil à écrire", r=["conseil"]), _row(3, "Sortir")])
         self.assertEqual([layout.text(row) for row in rows], ["Conseil à écrire", "Sortir"])

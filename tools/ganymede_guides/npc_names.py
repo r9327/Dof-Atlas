@@ -55,7 +55,8 @@ def _pins() -> dict[str, dict[str, object]]:
     if (lock["source_repo"], lock["tag"]) != (quest["source_repo"], quest["tag"]):
         raise NpcNamesError("npc_names_lock.json and the quest lock pin different releases")
     return {LANGUAGE: lock["assets"][LANGUAGE],
-            **{name: quest["assets"][name] for name in ("npcs.json", "subareas.json", "areas.json", "quests.json", "items.json", "monsters.json")}}
+            **{name: quest["assets"][name] for name in ("npcs.json", "subareas.json", "areas.json", "quests.json", "items.json", "monsters.json",
+                                                           "dungeons.json")}}
 
 
 def _verified(path: Path, pin: dict[str, object]) -> bytes:
@@ -90,6 +91,14 @@ class GameNames:
     official_places: frozenset[int] = frozenset()  # those of ``official`` that name a place
     items: NameTable = field(default_factory=dict)
     monsters: NameTable = field(default_factory=dict)
+    dungeons: NameTable = field(default_factory=dict)
+
+    def finished(self, said: str) -> dict[str, Any]:
+        """A dungeon or a quest to finish, written by the name only it has."""
+        key = normalize(said)
+        found = [{"do": code, kind: table[key][0], "untagged": True} for code, kind, table in (("complete", "dungeon", self.dungeons), ("end_quest", "quest", self.quests))
+                 if len(table.get(key, ())) == 1]
+        return found[0] if len(found) == 1 else {}
 
     def thing(self, said: str) -> dict[str, int]:
         """An item or a monster written by its name; when several IDs share it, the name alone."""
@@ -169,14 +178,14 @@ def load(game_dir: Path = GAME_DIR) -> GameNames:
     names = json.loads(_verified(game_dir / LANGUAGE, pins[LANGUAGE]))["entries"]
     french = json.loads((game_dir / FRENCH).read_text(encoding="utf-8"))["entries"]
     rows = {}
-    for name in ("npcs", "subareas", "areas", "quests", "items", "monsters"):
+    for name in ("npcs", "subareas", "areas", "quests", "items", "monsters", "dungeons"):
         payload = json.loads(_verified(game_dir / f"{name}.json", pins[f"{name}.json"]))
         rows[name] = rows_by_id(payload) or keyed_rows(payload)
     official = build_official(names, french)
     return GameNames(build_table(rows["npcs"], names), build_table(rows["subareas"], names),
                      build_table(rows["areas"], names), build_table(rows["quests"], names), build_replies(rows["npcs"], names),
                      official, frozenset(number for number in official.values() if is_place(french[str(number)])),
-                     build_table(rows["items"], names), build_table(rows["monsters"], names))
+                     build_table(rows["items"], names), build_table(rows["monsters"], names), build_table(rows["dungeons"], names))
 
 
 _CLOSE, _APART, _MAX_LENGTH_GAP = 0.84, 0.08, 12  # how alike two spellings are, and how much better than the next one

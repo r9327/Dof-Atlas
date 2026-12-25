@@ -202,7 +202,7 @@
 ]
 },
 "2211.20": {
-"of": "cbe57e36ec7d",
+"of": "8f3e18da17a6",
 "lines": [
 "1|Parler à {npc:2218} pour terminer la quête {quest:1464}",
 "2|Lui parler à nouveau pour commencer la quête {quest:1465}",
@@ -250,7 +250,7 @@
 ]
 },
 "2211.33": {
-"of": "2642022a3103",
+"of": "90dd7c09cd79",
 "lines": [
 "1|Parler à {npc:2228}",
 "1|Parler à {npc:2229}",
@@ -456,10 +456,10 @@
 ]
 },
 "2216.117": {
-"of": "50ec9c8520c4",
+"of": "b13ddb95ff1c",
 "lines": [
 "1|1. Avant le donjon, vérifier que la quête {quest:655} est terminée",
-"1|2. Terminer le donjon du comte Harebourg",
+"1|2. Terminer le {dungeon:71}",
 "1|3. Ne pas sortir à la fin du donjon",
 "1|4. Parler à {npc:2008}, répondre « Monter jusqu'au sommet de la tour »",
 "1|5. Combattre le comte Harebourg",
@@ -500,7 +500,7 @@
 ]
 },
 "2217.59": {
-"of": "d462794dd437",
+"of": "b918ea22c16f",
 "lines": [
 "1|1. Fabriquer ces 4 idoles à l'atelier :",
 "2|☐ {item:28445}",
@@ -901,7 +901,7 @@
 ]
 },
 "2231.1": {
-"of": "ebcd06bfd39e",
+"of": "654f2f4e4af2",
 "lines": [
 "1|Commencer au niveau 30 ; il faut le niveau 70 pour finir",
 "1|But : 4 succès",
@@ -923,7 +923,7 @@
 ]
 },
 "2231.4": {
-"of": "961e5bd9c41d",
+"of": "8f41d507ec71",
 "lines": [
 "1|1. Terminer {dungeon:34} (Boostache)",
 "1|2. Terminer {dungeon:32}",
@@ -1706,7 +1706,7 @@
 ]
 },
 "2248.2": {
-"of": "9ab78f0d1a84",
+"of": "9fda86e34508",
 "lines": [
 "1|L'Almanax est un calendrier qui donne un bonus différent chaque jour, même si vous ne faites pas la quête du jour",
 "2|But : rapporter 365 × {item:13345} pour finir la quête {quest:954} et obtenir {item:13344}",
@@ -2394,13 +2394,12 @@
 ]
 },
 "2251.20": {
-"of": "d0486da78e36",
+"of": "624ca3b4f5fa",
 "lines": [
 "1|Objectif : Tour du monde",
-"1|Terminer le donjon « Akadémie des Gobs » en [-5,3]",
+"1|Terminer le donjon {dungeon:138} en [-5,3]",
 "1|Aller en [1,-15]",
-"1|Parler à {npc:1577}",
-"1|Terminer le « Donjon éducatif »",
+"1|Parler à {npc:1577} pour terminer la quête {quest:2504}",
 "1|Lui parler à nouveau pour commencer la quête {quest:898}",
 "1|Double-cliquer ensuite sur « Parchemin du Foudroiement de Grunob » pour apprendre le sort",
 "1|Faire un défi sur un {monster:6900}"
@@ -2425,10 +2424,10 @@
 "of": "2a49862f88c2",
 "lines": [
 "1|Objectifs : Sufokia, tour du monde et alignement",
-"2|Si vous êtes bontarien, avancer les 2 guides en parallèle jusqu'au donjon {dungeon:21}",
+"2|Si vous êtes bontarien, avancer les 2 guides en parallèle jusqu'au {dungeon:21}",
 "3|Facultatif : suivre le guide « Sufokia » de l'étape 23 à l'étape 29",
 "4|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 6 à l'étape 37",
-"5|Terminer le donjon {dungeon:21} :",
+"5|Terminer le {dungeon:21}",
 "6|Si vous êtes bontarien, à la fin du donjon, cliquer sur le pot",
 "7|Aller en [5,0]",
 "7|Parler à {npc:814}"
@@ -2455,13 +2454,9 @@
 "lines": [
 "2|Étape bonus : améliorer votre équipement",
 "3|1. Du niveau 40 au niveau 60, la panoplie du Kwak s'obtient très facilement sur les Kwaks",
-"4|2. Choisir celle de votre élément :",
-"5|Terre",
-"6|Eau",
-"7|Feu",
-"8|Air",
+"4|2. Choisir celle de votre élément : Terre, Eau, Feu ou Air",
 "9|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
-"9|Trophées et dragodinde : au choix, selon vos kamas"
+"9|4. Trophées et dragodinde : au choix, selon vos kamas"
 ]
 },
 "2251.26": {
@@ -2555,6 +2550,16 @@
 "13|Pour savoir quels monstres donnent {item:17130} : la chercher dans l'encyclopédie (touche B), parmi les ressources"
 ]
 },
+"2251.33": {
+"of": "89acd0b04a72",
+"lines": [
+"1|Objectif : {item:737}",
+"2|Commencer le guide « Dofus Émeraude » jusqu'à l'étape 20, sans la terminer",
+"4|À l'étape 20, terminer seulement le donjon {dungeon:34}",
+"4|Y capturer {monster:2975}",
+"5|En profiter pour y faire les succès"
+]
+},
 "2251.35": {
 "of": "50477d61c985",
 "lines": [
@@ -2574,7 +2579,7 @@
 "lines": [
 "1|Objectifs : Sufokia, alignement et tour du monde",
 "2|Lire toute l'étape avant de commencer",
-"3|Facultatif, terminer le guide « Sufokia » à partir de l'étape 30, avec ce donjon à l'étape 37",
+"3|Facultatif : terminer le guide « Sufokia » à partir de l'étape 30, avec ce donjon à l'étape 37",
 "4|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 26 à l'étape 51",
 "5|Terminer le donjon {dungeon:24} (gardien à capturer pour le {item:7754})",
 "6|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur l'arbre à gelée jaune",
@@ -2583,9 +2588,12 @@
 "7|Passer par la porte à gauche",
 "7|Parler à {npc:1578} pour terminer la quête {quest:906}",
 "8|Lui parler à nouveau pour commencer la quête {quest:2506}",
-"9|Pour affronter les 4 Gelées Royales, choisir dans chaque salle un groupe surtout composé de Gelées pas encore combattues",
-"10|Exemple de groupe à vaincre :",
-"11|Salle 1, {monster:55} salle 2, {monster:56} salle 3, {monster:57} salle 4, {monster:429}"
+"9|Le donjon a 4 Gelées Royales : dans chaque salle, choisir un groupe fait surtout de Gelées pas encore combattues",
+"10|Exemple, avec la Gelée la plus nombreuse du groupe :",
+"11|Salle 1 : {monster:55}",
+"11|Salle 2 : {monster:56}",
+"11|Salle 3 : {monster:57}",
+"11|Salle 4 : {monster:429}"
 ]
 },
 "2251.37": {
@@ -2603,7 +2611,7 @@
 ]
 },
 "2251.38": {
-"of": "e51e3690b7df",
+"of": "532daefa157a",
 "lines": [
 "1|Objectifs : Cania 1, alignement et tour du monde",
 "1|Lire toute l'étape avant de commencer",
@@ -2620,7 +2628,7 @@
 ]
 },
 "2251.40": {
-"of": "474ae576b188",
+"of": "7ad7e78fe800",
 "lines": [
 "1|Objectif : tour du monde",
 "1|Facultatif : faire le guide « Otomaï 2 »",
@@ -2634,7 +2642,7 @@
 ]
 },
 "2251.41": {
-"of": "5a6c59b29c3f",
+"of": "51a6007a2e77",
 "lines": [
 "1|Objectifs : Krosmoz, Sidimote 1 et alignement",
 "1|Lire toute l'étape avant de commencer : il y a beaucoup d'actions",
@@ -2643,7 +2651,7 @@
 "1|Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 85 à l'étape 104",
 "1|Terminer le guide « Krosmoz » à partir de l'étape 34, en prévoyant seulement 1 × {item:281}",
 "1|Faire le guide « Sidimote 1 » en entier",
-"1|Terminer le donjon « Laboratoire de Brumen Tinctorias »",
+"1|Terminer le donjon {dungeon:35}",
 "1|Capturer le {monster:3100} pour le guide « Dofus Émeraude »",
 "1|Si vous êtes bontarien, à la fin du donjon, cliquer sur le tuyau qui brille",
 "1|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur le tuyau de couleur verte",
@@ -2659,16 +2667,9 @@
 "lines": [
 "2|Étape bonus : améliorer votre équipement, pour le niveau 60 à 100",
 "3|1. Regarder si la portée de vos sorts est modifiable : la portée ne sert que dans ce cas",
-"6|2. Choisir un équipement de votre élément, avec ou sans portée :",
-"7|Terre",
-"8|Eau",
-"9|Feu",
-"10|Air",
+"6|2. Choisir un équipement de votre élément (Terre, Eau, Feu ou Air), avec ou sans portée",
 "11|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
-"11|Trophées et dragodinde : au choix, selon vos kamas"
-],
-"told": [
-3
+"11|4. Trophées et dragodinde : au choix, selon vos kamas"
 ]
 },
 "2251.43": {
@@ -2686,11 +2687,11 @@
 ]
 },
 "2251.44": {
-"of": "f314b834a169",
+"of": "353c99ff3943",
 "lines": [
 "1|Objectifs : Saharach 1 et tour du monde",
 "1|Facultatif : faire le guide « Saharach 1 »",
-"1|Terminer le donjon « Cimetière des mastodontes »",
+"1|Terminer le donjon {dungeon:100}",
 "1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:909}",
 "1|Lui parler à nouveau pour commencer la quête {quest:1431}",
 "1|À la fin du donjon, cliquer sur l'os pour obtenir « Parchemin du Mantiscroc » :",
@@ -2698,12 +2699,12 @@
 ]
 },
 "2251.45": {
-"of": "155fa12518e0",
+"of": "8ff3d36fdba5",
 "lines": [
 "1|Objectifs : Dofus Cawotte et tour du monde",
 "1|Lire toute l'étape avant de commencer",
 "1|Terminer le guide « Dofus Cawotte » à partir de l'étape 50",
-"1|Terminer le donjon « Terrier du Wa Wabbit »",
+"1|Terminer le donjon {dungeon:17}",
 "1|Capturer le {monster:3460} pour le guide « Dofus Émeraude »",
 "1|Terminer le guide « Dofus Cawotte » donne le Dofus Cawotte",
 "1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:1431}",
@@ -2726,7 +2727,7 @@
 ]
 },
 "2251.47": {
-"of": "1f0ca351d733",
+"of": "9ca2fec2ba31",
 "lines": [
 "1|Objectifs : île de Moon et tour du monde",
 "1|Continuer le guide « Dokoko » de l'étape 19 à l'étape 22",
@@ -2736,20 +2737,19 @@
 ]
 },
 "2251.48": {
-"of": "0f4fc79bc4d8",
+"of": "5368bb44c7f0",
 "lines": [
-"1|Objectifs : le guide « Sidimote 2 » et tour du monde",
+"1|Objectifs : Sidimote 2 et tour du monde",
 "1|Facultatif : commencer le guide « Sidimote 2 » jusqu'à l'étape 39",
 "1|Terminer le donjon {dungeon:105} (gardien à capturer pour le {item:7754})",
 "1|Aller en [-16,2] et parler à {npc:1579}",
 "1|Aller en [-45,19]",
-"1|Parler à {npc:1580}",
-"1|Terminer le donjon « Le spectacle vivant »",
+"1|Parler à {npc:1580} pour terminer la quête {quest:2508}",
 "1|Lui parler à nouveau pour commencer la quête {quest:2509}"
 ]
 },
 "2251.49": {
-"of": "20b1b4e63ff1",
+"of": "3c883576d76f",
 "lines": [
 "1|Objectifs : prérequis du Dofus Sylvestre, Ocre d'ambre, alignement et tour du monde",
 "1|Lire toute l'étape avant de commencer",
@@ -2761,13 +2761,12 @@
 "1|Si vous êtes brâkmarien, cliquer d'abord sur la boule de soie à la fin du donjon",
 "1|À la fin du donjon, parler à {npc:2846}",
 "1|Aller en [-45,19]",
-"1|Parler à {npc:1580}",
-"1|Terminer la quête « Tour du propriétaire »",
+"1|Parler à {npc:1580} pour terminer la quête {quest:2509}",
 "1|Lui parler à nouveau pour commencer la quête {quest:2510}"
 ]
 },
 "2251.50": {
-"of": "411c97647120",
+"of": "f49651c709ba",
 "lines": [
 "1|Objectifs : prérequis du Dofus Sylvestre, alignement et tour du monde",
 "1|Lire toute l'étape avant de commencer",
@@ -2812,19 +2811,18 @@
 ]
 },
 "2251.53": {
-"of": "4fea22f49860",
+"of": "c4230fc66271",
 "lines": [
 "1|Objectif : tour du monde",
 "1|Facultatif, terminer le guide « Cania 1 » si les combats des étapes 57 à 59 n'étaient pas réussis",
-"1|Terminer le donjon « Repaire du Kharnozor »",
+"1|Terminer le donjon {dungeon:115}",
 "1|Aller en [-45,19]",
-"1|Parler à {npc:1580}",
-"1|Terminer la quête « Tour d'honneur »",
+"1|Parler à {npc:1580} pour terminer la quête {quest:2510}",
 "1|Lui parler à nouveau pour commencer la quête {quest:1432}"
 ]
 },
 "2251.54": {
-"of": "b8ddf3edbcdf",
+"of": "8bbc7675e739",
 "lines": [
 "1|Objectifs : Domakuro, Justiciers et tour du monde",
 "1|Lire toute l'étape avant de commencer",
@@ -2833,45 +2831,42 @@
 "1|Commencer le guide « Frigost 1 » jusqu'à l'étape 5, sans prévoir les ressources de l'étape 2",
 "1|À l'étape 13 du guide « Justiciers », penser au zaap de la Bourgade",
 "1|Facultatif : continuer le guide « Justiciers » de l'étape 14 à l'étape 19, pour finir {quest:1425}",
-"1|Terminer le donjon « Théâtre de Dramak »",
+"1|Terminer le donjon {dungeon:72}",
 "1|À la fin du donjon, à l'étape 18, parler à {npc:2174}",
 "1|Aller en [-45,19]",
-"1|Parler à {npc:1580}",
-"1|Terminer la quête « Tour de marionnettes »",
+"1|Parler à {npc:1580} pour terminer la quête {quest:1432}",
 "1|Lui parler à nouveau pour commencer la quête {quest:910}"
 ]
 },
 "2251.55": {
-"of": "91dc3c88a1ab",
+"of": "6385235b4681",
 "lines": [
-"1|Objectifs :",
-"1|Dokoko et tour du monde",
+"1|Objectifs : Dokoko et tour du monde",
 "1|Lire toute l'étape avant de commencer",
 "1|Terminer le guide « Dokoko » à partir de l'étape 22",
 "1|Terminer le donjon {dungeon:92} (gardien à capturer pour le {item:7754})",
 "1|À la fin du donjon, à l'étape 32, parler à {npc:160}",
 "1|Le guide « Dokoko », une fois terminé, donne le Dokoko",
 "1|Aller en [-45,19]",
-"1|Parler à {npc:1580}",
-"1|Terminer la quête « Tour d'horizon »",
+"1|Parler à {npc:1580} pour terminer la quête {quest:910}",
 "1|Lui parler à nouveau pour commencer la quête {quest:911}",
 "1|{item:272} : le monter de niveau aide à obtenir du butin",
 "1|Faire un défi sur un Domoizelle"
 ]
 },
 "2251.56": {
-"of": "c1c84662519f",
+"of": "8af56ed613d3",
 "lines": [
 "1|Objectifs : Dofus Turquoise et tour du monde",
 "1|Commencer le guide « Dofus Turquoise » jusqu'à l'étape 7, sans acheter les ressources des étapes 2 à 4",
-"1|Terminer le donjon « Antre du Dragon Cochon » (gardien à capturer pour le {item:7754})",
+"1|Terminer le donjon {dungeon:6} (gardien à capturer pour le {item:7754})",
 "1|À la fin du donjon, cliquer sur le piédestal à gauche du trône",
 "1|Aller en [-29,-47]",
 "1|Parler à {npc:815}"
 ]
 },
 "2251.57": {
-"of": "8b48061f14b8",
+"of": "836cebde7e9c",
 "lines": [
 "1|Objectifs : Koalaks, tour du monde et alignement",
 "1|Facultatif : commencer le guide « Koalaks » jusqu'à l'étape 3",
@@ -2901,7 +2896,7 @@
 ]
 },
 "2251.60": {
-"of": "51f3bc73d15f",
+"of": "c5140a6b1a70",
 "lines": [
 "1|Objectifs : Sidimote 2, tour du monde, Dofus Émeraude et alignement",
 "1|Avancer les guides en parallèle jusqu'au donjon {dungeon:15}",
@@ -2910,7 +2905,7 @@
 "1|Terminer le guide « Dofus Émeraude » à partir de l'étape 42",
 "1|Terminer le donjon {dungeon:15} (gardien à capturer pour le {item:7754})",
 "1|Terminer le guide « Dofus Émeraude » donne le Dofus Émeraude",
-"1|Terminer le guide « Sidimote 2 ». Aller en [-29,-47] et parler à {npc:815}",
+"1|Terminer le guide « Sidimote 2 », puis aller en [-29,-47] et parler à {npc:815}",
 "1|Cette fois, le guide « Sidimote 2 » n'est pas facultatif : 2 quêtes, de l'étape 40 à la fin, sont des prérequis du Dofus Ivoire"
 ]
 },
@@ -2945,12 +2940,12 @@
 ]
 },
 "2251.63": {
-"of": "ca06d34641f3",
+"of": "0947d21a9fbe",
 "lines": [
 "1|Objectifs : Bonta et Brâkmar, alignement et tour du monde",
 "1|Facultatif : commencer le guide « Bonta et Brâkmar » jusqu'à l'étape 17",
 "1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 175 à l'étape 201",
-"1|Terminer le donjon « Garde-manger du Rat Blanc »",
+"1|Terminer le donjon {dungeon:42}",
 "1|À la fin du donjon, parler à {npc:6612}",
 "1|Aller en [-29,-47]",
 "1|Parler à {npc:815}",
@@ -2958,25 +2953,24 @@
 ]
 },
 "2251.64": {
-"of": "f673d3b75334",
+"of": "51dee2a0e29e",
 "lines": [
 "1|Objectifs : Bonta et Brâkmar, alignement et tour du monde",
 "1|Facultatif : reprendre le guide « Bonta et Brâkmar » de l'étape 17 à l'étape 42",
 "1|Si vous êtes brâkmarien, reprendre le guide « Alignement Brâkmar » de l'étape 135 à l'étape 165",
-"1|Terminer le donjon « Sousouricière du Rat Noir »",
+"1|Terminer le donjon {dungeon:43}",
 "1|Parler à {npc:6616} dans la salle 3, puis au {npc:6614} à la fin du donjon",
 "1|Facultatif, terminer le guide « Bonta et Brâkmar »",
 "1|Aller en [-29,-47]",
 "1|Parler à {npc:815}",
 "1|Aller en [-19,30]",
-"1|Parler à {npc:817}",
-"1|Terminer la quête « Un juge hystérique »",
+"1|Parler à {npc:817} pour terminer la quête {quest:155}",
 "1|Lui parler à nouveau pour commencer la quête {quest:156}",
 "1|Ne pas capturer le Rat Noir pour le Dofus Ocre : il se capture plus tard avec le {monster:943}"
 ]
 },
 "2251.65": {
-"of": "7f6234608d4c",
+"of": "aea6f9adfcba",
 "lines": [
 "1|Objectifs : Dofus Pourpre, Cania 2 et tour du monde",
 "1|Lire toute l'étape avant de commencer",
@@ -3036,22 +3030,22 @@
 ]
 },
 "2251.69": {
-"of": "e79a94818002",
+"of": "a200b0771656",
 "lines": [
 "1|Objectifs : Dofus des Glaces (partie 1) et tour du monde",
 "1|Continuer le guide « Frigost 1 » de l'étape 6 à l'étape 66",
-"1|Terminer le donjon « Serre du Royalmouth »",
+"1|Terminer le donjon {dungeon:54}",
 "1|Aller en [-19,30]",
 "1|Parler à {npc:817}"
 ]
 },
 "2251.70": {
-"of": "0a149273d451",
+"of": "bb5c44a12632",
 "lines": [
 "1|Objectifs : Dofus Pourpre et tour du monde",
 "1|Lire toute l'étape avant de commencer",
 "1|Continuer le guide « Dofus Pourpre » de l'étape 11 à l'étape 14",
-"1|Terminer le donjon « Centre du labyrinthe du Minotoror » :",
+"1|Terminer le donjon {dungeon:4} :",
 "1|À la fin du donjon, cliquer sur le trône",
 "1|Parler à {npc:2482}",
 "1|Aller en [-19,30]",
@@ -3081,19 +3075,18 @@
 ]
 },
 "2251.72": {
-"of": "a40c3cd75bf1",
+"of": "681feaa66c0f",
 "lines": [
 "1|Objectifs : Dofus Pourpre et tour du monde",
 "1|Reprendre le guide « Dofus Pourpre » de l'étape 16 à l'étape 18, sans faire la {dungeon:50}",
-"1|Terminer le donjon « Goulet du Rasboul » (gardien à capturer pour le {item:7754})",
+"1|Terminer le donjon {dungeon:41} (gardien à capturer pour le {item:7754})",
 "1|Aller en [-45,19]",
-"1|Parler à {npc:1580}",
-"1|Terminer la quête « Tour à tour »",
+"1|Parler à {npc:1580} pour terminer la quête {quest:911}",
 "1|Lui parler à nouveau pour commencer la quête {quest:912}"
 ]
 },
 "2251.73": {
-"of": "3fbfcd9176c7",
+"of": "ac1c68066860",
 "lines": [
 "1|Objectifs : Dofus Pourpre et tour du monde",
 "1|Continuer le guide « Dofus Pourpre » de l'étape 18 à l'étape 19",
@@ -3103,15 +3096,14 @@
 ]
 },
 "2251.74": {
-"of": "a58ab5debc90",
+"of": "965c028fff08",
 "lines": [
 "1|Objectifs : Dofus Pourpre et tour du monde",
 "1|Reprendre le guide « Dofus Pourpre » de l'étape 19 à l'étape 23",
-"1|Terminer le donjon « Antre du Blop Multicolore Royal » (gardien à capturer pour le {item:7754})",
+"1|Terminer le donjon {dungeon:49} (gardien à capturer pour le {item:7754})",
 "1|Aller en [-45,19] et parler à {npc:1580} pour faire avancer {quest:912}",
 "1|Aller en [16,27]",
-"1|Parler à {npc:1581}",
-"1|Terminer la quête « Tour de table »",
+"1|Parler à {npc:1581} pour terminer la quête {quest:912}",
 "1|Lui parler à nouveau pour commencer la quête {quest:913}"
 ]
 },
@@ -3142,7 +3134,7 @@
 ]
 },
 "2251.78": {
-"of": "a5b0fb76cab6",
+"of": "86f7767935e7",
 "lines": [
 "1|Objectifs : Dofus Ébène et tour du monde",
 "1|Lire toute l'étape avant de commencer",
@@ -3152,8 +3144,7 @@
 "1|Aller en [-19,30]",
 "1|Parler à {npc:817}",
 "1|Aller en [-6,-37]",
-"1|Parler à {npc:813}",
-"1|Terminer la quête « Des donjons, encore des donjons »",
+"1|Parler à {npc:813} pour terminer la quête {quest:156}",
 "1|Lui parler à nouveau pour commencer la quête {quest:157}"
 ]
 },
@@ -3263,7 +3254,7 @@
 ]
 },
 "2251.87": {
-"of": "7bab187010be",
+"of": "49939f2914e6",
 "lines": [
 "1|Objectifs : Dofus Turquoise, prérequis du Dofus Sylvestre, tour du monde et alignement",
 "1|Lire toute l'étape avant de commencer",
@@ -3286,7 +3277,7 @@
 "5|Suivre le guide « Dofus Turquoise » de l'étape 9 à l'étape 39",
 "6|Terminer le donjon {dungeon:124} avec {item:28444}",
 "7|Obtenir en même temps les objets de l'étape 86 du guide « Domakuro » et ceux de l'étape 76 du guide « Pandala 1 »",
-"8|Ne pas faire le donjon {dungeon:124} : il se commence à la salle 1, à l'étape 99 du guide « Domakuro »"
+"8|Pendant cette récolte, ne pas terminer le donjon {dungeon:124} : l'étape 99 du guide « Domakuro » demande de le commencer à la salle 1"
 ]
 },
 "2251.89": {
@@ -3374,7 +3365,7 @@
 ]
 },
 "2251.95": {
-"of": "34b044f12525",
+"of": "bf712a687b11",
 "lines": [
 "1|Objectifs : Dofus des Glaces (partie 1) et Dofus Turquoise",
 "1|Lire toute l'étape avant de commencer",
@@ -3384,8 +3375,7 @@
 "1|Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 290 à l'étape 304",
 "1|Terminer le donjon {dungeon:44} (gardien à capturer pour le {item:7754}) avec {item:28445}",
 "1|Aller en [16,27]",
-"1|Parler à {npc:1581}",
-"1|Terminer la quête « Tour de rein »",
+"1|Parler à {npc:1581} pour terminer la quête {quest:914}",
 "1|Lui parler à nouveau pour commencer la quête {quest:915}"
 ]
 },
@@ -3429,13 +3419,13 @@
 ]
 },
 "2251.99": {
-"of": "9e86353dd6f8",
+"of": "06effe192397",
 "lines": [
 "1|Objectifs : Dofus des Glaces (partie 1) et Dofus Turquoise",
 "1|Continuer le guide « Frigost 1 » de l'étape 105 à l'étape 152",
 "1|Terminer le donjon {dungeon:57} avec {item:28451}",
 "1|Continuer le guide « Dofus Turquoise » de l'étape 63 à l'étape 68, pour fabriquer les idoles suivantes",
-"1|Elle sert seulement sans accès aux larmes d'Ouronigride, déjà obtenu à l'étape 84",
+"1|Le donjon de l'étape 106 du guide « Frigost 1 » n'est pas à faire : il sert à ouvrir l'accès aux Larmes d'Ouronigride, déjà obtenu à l'étape 84 de ce guide",
 "1|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
 ]
 },
@@ -3490,13 +3480,13 @@
 ]
 },
 "2251.104": {
-"of": "eaa3d21f0927",
+"of": "625bfccf11e8",
 "lines": [
 "1|Objectifs : Dofus des Glaces (partie 1), Dorigami et Ocre d'ambre",
 "1|Lire toute l'étape avant de commencer",
 "1|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:131}",
 "1|Terminer le guide « Frigost 1 » à partir de l'étape 152",
-"1|Terminer le donjon « Tanière Givrefoux »",
+"1|Terminer le donjon {dungeon:58}",
 "1|Terminer le guide « Dorigami » à partir de l'étape 15",
 "1|Terminer le guide « Ocre d'ambre » à partir de l'étape 22",
 "1|Terminer le donjon {dungeon:131}, en faisant en même temps l'étape 17 du guide « Dorigami » et l'étape 26 du guide « Ocre d'ambre »",
@@ -3578,8 +3568,7 @@
 "1|Objectifs : {item:739} et le guide « Sidimote 3 »",
 "2|Terminer le guide « Dofus Turquoise » à partir de l'étape 72",
 "3|Facultatif : suivre le guide « Sidimote 3 »",
-"4|Terminer le guide « Dofus Turquoise »",
-"4|Obtenir {item:739}"
+"4|Le guide « Dofus Turquoise », une fois terminé, donne {item:739}"
 ]
 },
 "2251.111": {
@@ -3712,12 +3701,12 @@
 ]
 },
 "2251.124": {
-"of": "a0d0ac4c9920",
+"of": "48d5a5638946",
 "lines": [
 "1|Objectif : Dofus des Glaces",
 "1|Terminer le guide « Frigost 3 et Dofus des Glaces » à partir de l'étape 84",
 "1|Facultatif : faire le guide « Frigost : compléments »",
-"1|Terminer le « Donjon du Comte Harebourg »",
+"1|Terminer le {dungeon:71}",
 "1|Terminer le guide « Frigost 3 et Dofus des Glaces » donne le Dofus des Glaces",
 "1|Faire un défi contre {monster:3411} pour le succès des monstres",
 "1|Le guide « Frigost : compléments » se fait sur la durée : le finir plus tard est possible",
@@ -3792,14 +3781,13 @@
 "lines": [
 "1|Objectifs : {item:7115} et le guide « Roc des Salbatroces »",
 "2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:84}",
-"3|Commencer le guide « Osavora » jusqu'à l'étape 34, sans acheter {item:31653} ni ces ressources",
+"3|Commencer le guide « Osavora » jusqu'à l'étape 34, sans acheter {item:31653} ni les ressources écrites dessous",
 "4|Suivre le guide « Dofus Ivoire » jusqu'à l'étape 31",
 "5|Facultatif : suivre le guide « Roc des Salbatroces »",
 "6|Terminer le donjon {dungeon:84}",
 "7|À la fin du donjon, parler à {npc:2635}",
-"8|Facultatif : à la fin du donjon, parler à {npc:2641} salle 4",
-"8|Parler à {npc:2635}",
-"9|But : débloquer les objets de quête des donjons {dungeon:82}, {dungeon:76} et {dungeon:84}",
+"8|Facultatif, pour le guide « Roc des Salbatroces » : parler à {npc:2641} dans la salle 4, puis à {npc:2635} à la fin du donjon",
+"9|Le guide « Osavora » se commence maintenant pour débloquer les objets de quête des donjons {dungeon:82}, {dungeon:76} et {dungeon:84}",
 "10|Faire un défi sur {monster:3827} pour le succès du monstre"
 ]
 },
@@ -3862,8 +3850,7 @@
 "4|Facultatif : suivre le guide « Sidimote 5 »",
 "5|Terminer le donjon {dungeon:106}",
 "6|À la fin du donjon, ne pas sortir : il y a des actions à faire pour les 2 guides",
-"7|Terminer le guide « Dofus Ivoire »",
-"7|Obtenir {item:7115}",
+"7|Le guide « Dofus Ivoire », une fois terminé, donne {item:7115}",
 "8|Conseil : faire un défi sur {monster:4877} pour le succès du monstre"
 ]
 },
@@ -3898,8 +3885,7 @@
 "4|Terminer le guide « Dofus Abyssal » à partir de l'étape 122",
 "5|Terminer le donjon {dungeon:98}",
 "6|À l'étape 140, faire les tâches de la fin du donjon",
-"7|Terminer le guide « Dofus Abyssal »",
-"7|Obtenir {item:18043}"
+"7|Le guide « Dofus Abyssal », une fois terminé, donne {item:18043}"
 ]
 },
 "2251.140": {
@@ -3942,8 +3928,7 @@
 "4|Terminer le guide « Dofus Forgelave » à partir de l'étape 34",
 "5|Terminer le donjon {dungeon:109}",
 "6|À la fin du donjon, monter l'escalier, cliquer sur la sphère, puis parler à {npc:2448}",
-"7|Terminer le guide « Dofus Ébène », le guide « Dofus Forgelave »",
-"7|Obtenir {item:19398}, {item:7114}",
+"7|Les guides « Dofus Ébène » et « Dofus Forgelave », une fois terminés, donnent {item:19398} et {item:7114}",
 "8|Conseil : faire un défi sur {monster:5101} pour le succès du monstre"
 ]
 },
@@ -3986,14 +3971,13 @@
 "lines": [
 "1|Objectifs : {item:7112} et le guide « Pandala 3 »",
 "2|Lire toute l'étape avant de commencer",
-"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:133}, donjon {dungeon:134}",
+"3|Avancer les 2 guides en parallèle jusqu'aux donjons {dungeon:133} et {dungeon:134}",
 "4|Suivre le guide « Dofus Tacheté »",
 "5|Facultatif : suivre le guide « Pandala 3 »",
-"6|Terminer le donjon {dungeon:133}, donjon {dungeon:134}",
+"6|Terminer les donjons {dungeon:133} et {dungeon:134}",
 "7|Aux étapes 49 et 50, parler aux PNJ des donjons",
 "8|À l'étape 123 du guide (facultatif), augmenter votre prospection au maximum pour les donjons",
-"9|Terminer le guide « Dofus Tacheté »",
-"9|Obtenir {item:7112}",
+"9|Le guide « Dofus Tacheté », une fois terminé, donne {item:7112}",
 "10|Tous les succès de Pandala 3 (donjons, quêtes, monstres, exploration) donnent l'ornement D'encre et de papier",
 "11|Le succès « Les secrets du Pandawushu » demande une quête par jour",
 "12|{quest:2203} demande ensuite de réunir des Haïkus, ce qui prend plusieurs jours",
@@ -4004,7 +3988,7 @@
 "2251.149": {
 "of": "4be467784d2c",
 "lines": [
-"1|Objectifs : Rasé et Atoll des Possédés",
+"1|Objectifs : Ravagés et Atoll des Possédés",
 "2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:135}",
 "3|Suivre le guide « Après la pluie »",
 "4|Suivre le guide « Ravagés »",
@@ -4043,7 +4027,7 @@
 "2251.154": {
 "of": "eaa01da6f597",
 "lines": [
-"1|Objectifs : prérequis de {item:29134} et {item:27803} et {item:29134}",
+"1|Objectifs : prérequis de {item:29134}, {item:27803} et {item:29134}",
 "2|Suivre le guide « Dom de Pin »",
 "3|Terminer le guide « L'arbre qui cache la forêt » à partir de l'étape 48",
 "4|Suivre le guide « Dofus Sylvestre »",
@@ -4206,7 +4190,7 @@
 ]
 },
 "2256.1": {
-"of": "edcb95b2784a",
+"of": "ffac7b6717cf",
 "lines": [
 "1|Ce guide permet d'obtenir le {item:7115}",
 "1|Il faut avoir terminé ces guides, comme indiqué dans l'en-tête :",
@@ -4523,6 +4507,21 @@
 ],
 "told": [
 1
+]
+},
+"2263.428": {
+"of": "85bae249ec02",
+"lines": [
+"1|Passer par l'entrée des égouts",
+"1|Parler à {npc:3047}, répondre « Donner les caisses »",
+"2|Aller en [-55,15]"
+],
+"out": [
+[
+"at",
+-55,
+15
+]
 ]
 },
 "2263.450": {
@@ -4958,9 +4957,9 @@
 ]
 },
 "2276.11": {
-"of": "a79f94ec21a9",
+"of": "d1bf9f0dd48f",
 "lines": [
-"1|1. Terminer le donjon « Bibliothèque du Maître Corbac »",
+"1|1. Terminer le donjon {dungeon:3}",
 "1|Pour entrer dans la salle du Maître Corbac, vaincre d'abord ces 3 monstres :",
 "1|Rono le Renarbo",
 "1|Horace le Corbac Apprivoisé",
@@ -5138,7 +5137,7 @@
 ]
 },
 "2282.23": {
-"of": "bafb37b5573c",
+"of": "1471843a267f",
 "lines": [
 "1|1. Entrer dans la Taverne du Pandamonium",
 "1|2. Parler 4 fois à {npc:6221}, dans cet ordre :",
@@ -5768,14 +5767,14 @@
 ]
 },
 "2288.69": {
-"of": "3fc20ad50c48",
+"of": "a9b2dfdf0c72",
 "lines": [
 "1|1. Entrer dans la caserne",
 "1|2. Prendre le couloir du milieu, au fond",
 "1|3. Cliquer sur le bouton à droite du panneau",
 "1|4. Emprunter le passage secret",
 "1|5. Aller 1 map à gauche",
-"1|6. Terminer le donjon « Belvédère d'Ilyzaelle », sans sortir à la fin",
+"1|6. Terminer le donjon {dungeon:107}, sans sortir à la fin",
 "1|Si le gardien du donjon propose de vous téléporter à la salle qui suit {npc:4057}, le donjon n'est pas à refaire ; c'est possible si le Dofus Ivoire n'est pas terminé",
 "1|7. Parler à Ilyzaelle, répondre « Lui montrer l'insigne de Nascherite »",
 "1|8. Sortir",
@@ -5891,7 +5890,7 @@
 ]
 },
 "2289.82": {
-"of": "eefb2dcacdce",
+"of": "60061c9458db",
 "lines": [
 "1|1. Parler au familier de {npc:3449} et bien lire ce qu'il dit#",
 "1|2. Aller à la position qui correspond :",
@@ -6066,9 +6065,9 @@
 "21|1. Aller en [20,-29]",
 "22|2. Sortir",
 "23|3. Aller 1 map en haut",
-"24|4. Aller 1 map à droite jusqu'à [23,-32]",
+"24|4. Aller 1 map à droite",
 "25|5. Passer par la porte",
-"26|6. Monter l'escalier 2 fois"
+"26|6. Monter l'escalier 2 fois : vous arrivez en [23,-32]"
 ]
 },
 "2293.95": {
@@ -6131,8 +6130,22 @@
 2
 ]
 },
+"2293.122": {
+"of": "b07699dde306",
+"lines": [
+"1|Haïkus de papier",
+"1|Obtenir {item:23889} à 4 % sur les monstres du Royaume d'encre",
+"1|Double-cliquer sur {item:23889} pour obtenir ces 5 haïkus de papier :",
+"2|☐ 1 × {item:23845}",
+"3|☐ 1 × {item:23846}",
+"4|☐ 1 × {item:23847}",
+"5|☐ 1 × {item:23848}",
+"6|☐ 1 × {item:23849}",
+"8|Retourner au résumé (étape 120), ou continuer si vous suivez l'ordre"
+]
+},
 "2293.123": {
-"of": "c4794a344ffa",
+"of": "30f283e35463",
 "lines": [
 "1|But : obtenir 4 haïkus dans les 2 donjons de Wukin et Wukang, et un double d'un des 4 à échanger à la fin d'un donjon",
 "1|1. Dans le donjon {dungeon:133}, obtenir :",
@@ -6147,7 +6160,7 @@
 ]
 },
 "2293.124": {
-"of": "30b6ec51636a",
+"of": "6474ea65e14b",
 "lines": [
 "1|Haïkus des deux royaumes : 2 méthodes, la première est la meilleure",
 "1|Première méthode, avec le métier mineur, alchimiste ou pêcheur au niveau 200 :",
@@ -6169,7 +6182,7 @@
 ]
 },
 "2293.125": {
-"of": "85745e559a58",
+"of": "a2458acc80df",
 "lines": [
 "1|Deuxième méthode, à faire dans l'un ou l'autre royaume :",
 "2|Royaume de papier :",
@@ -6190,7 +6203,7 @@
 ]
 },
 "2293.126": {
-"of": "a7265f9e53b2",
+"of": "8d1332c70b13",
 "lines": [
 "1|But : obtenir les 5 haïkus de Wukin",
 "1|1. En [-1,-3], échanger à {npc:6019} 2 ressources d'un même monstre de Wukin et Wukang contre 1 × {item:24102}",
@@ -6211,7 +6224,7 @@
 ]
 },
 "2293.127": {
-"of": "99e82117ffaf",
+"of": "49fa1f9f8327",
 "lines": [
 "1|But : obtenir les 5 haïkus de Wukang",
 "1|1. En [0,2], échanger à {npc:6019} 2 ressources d'un même monstre de Wukin et Wukang contre 1 × {item:24102}",
@@ -6245,7 +6258,7 @@
 ]
 },
 "2293.129": {
-"of": "68ec9ff77ef0",
+"of": "317773278c38",
 "lines": [
 "1|Chaque haïku de Pandala s'obtient à une position :",
 "2|☐ [22,-32] : {item:23875}",
@@ -6265,7 +6278,7 @@
 ]
 },
 "2293.130": {
-"of": "a52545812850",
+"of": "883f846f8111",
 "lines": [
 "1|Haïkus des samouraïs",
 "1|1. Vérifier que vous avez gardé ces mots :",
@@ -6348,6 +6361,24 @@
 "1|Aller en [6,3]"
 ]
 },
+"2595.17": {
+"of": "12cc9a7462be",
+"lines": [
+"1|Monter l'échelle",
+"1|Parler à {npc:389}, répondre « Lui confier Brig Hendain »",
+"1|Parler à {npc:4809} pour terminer la quête {quest:2057}",
+"1|Lui parler à nouveau pour commencer la quête {quest:2058}",
+"1|Vérifier que vous avez :",
+"1|5 × {item:6458}",
+"1|12 × {item:7149} (achetés à l'étape 9)",
+"1|7 × {item:7147} (achetés à l'étape 9)",
+"1|7 × {item:7148} (achetés à l'étape 9)",
+"1|Les attitudes « Pointer du doigt », « Baiser » et « Péter »",
+"1|Aller en [1,-4]",
+"1|Prendre la cloche vers l'Île de Pwâk",
+"1|Arriver en [-4,-5] · Île de Pwâk"
+]
+},
 "2595.19": {
 "of": "c96c174bd094",
 "lines": [
@@ -6397,6 +6428,41 @@
 ],
 "told": [
 8
+]
+},
+"2595.39": {
+"of": "7c30afd7c406",
+"lines": [
+"1|Parler à {npc:4801}, répondre « Montrer le poil d'écureuil trouvé dans le bureau du Docteur Kaboss »",
+"1|Fabriquer {item:20957} (Bricoleur niveau 1)",
+"1|Vérifier que vous avez 5 × {item:16495}, 8 × {item:424}",
+"2|Retourner en [-1,-7] · Île de Pwâk"
+]
+},
+"2595.49": {
+"of": "753f31c40413",
+"lines": [
+"1|Entrer dans le trou dans le mur",
+"1|Équiper {item:20833}",
+"1|Utiliser {item:20853}",
+"1|Parler à {npc:4842}, puis répondre dans l'ordre :",
+"1|1. « Prononcer “Il restera entier ce Mystère au chocolat jusqu'à ce que Kao ouvre la voie.” »",
+"1|2. « Crier une dernière fois “Il restera entier ce Mystère au chocolat jusqu'à ce que Kao ouvre la voie.” »",
+"1|Une fois téléporté, parler à {npc:4832}",
+"1|Entrer dans la maison",
+"1|Parler à Kao 2 fois",
+"3|Une fois téléporté, prendre la {npc:4868} vers l'Île de Pwâk",
+"4|Aller 2 maps à droite",
+"5|Aller 1 map en bas",
+"6|Aller 2 maps à droite",
+"7|Aller 2 maps en haut jusqu'à [0,-6]"
+]
+},
+"2595.51": {
+"of": "947f35ac9eba",
+"lines": [
+"1|Parler à {npc:4863} pour terminer la quête {quest:2069}",
+"1|Aller en [6,3], dans le Monde des Douze"
 ]
 },
 "2595.53": {
@@ -6540,6 +6606,15 @@
 "1|2. Aller en [5,6], dans le Monde des Douze"
 ]
 },
+"2595.64": {
+"of": "29bd333a351c",
+"lines": [
+"1|Cliquer sur un blé pour obtenir 1 × {item:20828}",
+"1|Aller en [1,-4]",
+"1|Prendre la cloche vers l'Île de Pwâk",
+"1|Arriver en [0,-2] · Île de Pwâk"
+]
+},
 "2595.67": {
 "of": "90d8a14d10cf",
 "lines": [
@@ -6573,6 +6648,30 @@
 1
 ]
 },
+"3737.2": {
+"of": "d942204ee4be",
+"lines": [
+"1|Cette partie donne les succès « Tampon saisonnier » et « L'envers du décor »",
+"2|Aller en [8,-5]"
+],
+"out": [
+[
+"at",
+8,
+-5
+]
+]
+},
+"3737.4": {
+"of": "5c328d4dc580",
+"lines": [
+"1|Parler à {npc:1474}, répondre « Frauder » ou « Accepter » (100 kamas)",
+"1|Une fois téléporté, la quête {quest:725} avance",
+"1|Parler à {npc:1474} pour revenir, répondre « Frauder » ou « Accepter » (100 kamas)",
+"3|Aller 1 map à gauche",
+"4|Aller 2 maps en haut jusqu'à [-47,42]"
+]
+},
 "3737.6": {
 "of": "6af17650fa6f",
 "lines": [
@@ -6602,6 +6701,19 @@
 ],
 "told": [
 10
+]
+},
+"3737.16": {
+"of": "d49af19f8007",
+"lines": [
+"1|Parler à {npc:1478}, répondre « Frauder » ou « Accepter » (100 kamas)",
+"2|Une fois téléporté, aller 1 map à droite",
+"3|Cliquer sur la bannière rouge #",
+"4|Le clic donne aussi {item:12494}",
+"5|Aller 1 map à gauche",
+"6|Parler à {npc:1478}, répondre « Frauder » ou « Accepter » (100 kamas)",
+"8|Aller 2 maps en bas",
+"9|Aller 1 map à droite jusqu'à [-53,40]"
 ]
 },
 "3737.23": {
@@ -6675,6 +6787,24 @@
 "11|Stok : [-50,45]",
 "12|Stak : [-55,43]",
 "13|Seb Hultur : [-53,40]"
+]
+},
+"3737.86": {
+"of": "1a60a521c7ae",
+"lines": [
+"1|Parler à {npc:1451}, puis répondre dans l'ordre :",
+"1|1. « Parler du trafic que vous avez découvert, et exiger des kamas pour votre silence »",
+"1|2. « Accepter » : vous recevez jusqu'à 75000 kamas, selon votre niveau",
+"1|Quête terminée : {quest:757}",
+"2|Lui parler à nouveau, puis répondre dans l'ordre :",
+"2|1. « Lui dire que vous cherchez un travail bien rémunéré »",
+"2|2. « Accepter »",
+"2|Quête commencée : {quest:936}",
+"4|Aller 2 maps en haut",
+"5|Parler à {npc:1499} : vous êtes téléporté",
+"6|Aller 1 map à gauche",
+"7|Aller 5 maps en haut",
+"8|Aller 1 map à gauche jusqu'à [-49,36]"
 ]
 },
 "3737.93": {
@@ -6962,7 +7092,7 @@
 ]
 },
 "3737.112": {
-"of": "e1086108ecde",
+"of": "fd244aeb4a89",
 "lines": [
 "1|But : obtenir {item:10907}, pour le succès « Trophée de chasse »",
 "2|Il faut avoir terminé la quête {quest:742} : voir l'étape 30",
@@ -7246,6 +7376,112 @@
 "6|Aller en [-74,-32]"
 ]
 },
+"3794.65": {
+"of": "3a5d39931a2d",
+"lines": [
+"1|Cliquer sur le sac #",
+"1|Vérifier que vous avez :",
+"2|☐ 2 × {item:11102}",
+"3|☐ 1 × {item:1324}, à acheter à {npc:4353} (Astrub) en [6,-21]",
+"5|Aller en [-81,-44]"
+]
+},
+"3794.66": {
+"of": "3c0b8888d4d3",
+"lines": [
+"1|Entrer dans l'Atelier des alchimistes",
+"1|Parler à {npc:1260}, répondre « Donner les ingrédients pour la fabrication du sérum de vérité »",
+"4|Sortir",
+"4|Entre 21 h et 17 h (heure de Dofus, commande /time), aller en [-73,-40]",
+"5|Sinon, aller en [-74,-32]"
+]
+},
+"3794.84": {
+"of": "408610237a4a",
+"lines": [
+"1|Entrer dans la maison à gauche",
+"1|Parler à {npc:1348}, puis choisir une réponse :",
+"1|Répondre « Refuser sa proposition » : vous obtiendrez 2 × {item:11196} à l'étape 86",
+"2|Répondre « Accepter sa proposition » : 20 000 kamas, et la quête {quest:643} est terminée",
+"3|Si vous avez refusé, aller en [-77,-42]"
+]
+},
+"3794.92": {
+"of": "67db435f5157",
+"lines": [
+"1|Entrer dans la maison",
+"1|Parler à {npc:1283}",
+"1|Conseil : avoir terminé la quête {quest:542}, dans la liste de l'étape 1",
+"1|Descendre l'escalier",
+"1|Cliquer sur le tonneau d'alcool #",
+"3|Sortir",
+"4|Aller en [-77,-42]"
+],
+"told": [
+1
+]
+},
+"3794.95": {
+"of": "a882f8bf1993",
+"lines": [
+"1|Parler à {npc:1270}",
+"1|Conseil : avoir terminé la quête {quest:554}, dans la liste de l'étape 1",
+"2|Aller en [-65,-50]"
+],
+"told": [
+1
+]
+},
+"3794.97": {
+"of": "01864dc3e3a4",
+"lines": [
+"1|Cliquer sur la fleur pour lancer le combat de groupe #",
+"1|Gagner le combat pour obtenir {item:11704}",
+"1|Vérifier que vous avez :",
+"2|☐ 10 × {item:11475}",
+"3|☐ 1 × {item:11239}",
+"4|☐ 1 × {item:11226}",
+"5|☐ 5 × {item:11371}, à acheter à {npc:1362} en [-81,-41]",
+"6|☐ 5 × {item:11370}, à acheter à {npc:1244} en [-77,-44]",
+"7|Fabriquer 1 × {item:11701} (Alchimiste niveau 60)",
+"9|Aller en [-80,-45]"
+]
+},
+"3794.119": {
+"of": "eee1f5606b77",
+"lines": [
+"1|Terminer le donjon {dungeon:60}",
+"1|Obtenir {item:11990} sur {monster:2986}",
+"1|Si besoin, finir d'obtenir ces objets de quête, à 37,2 % :",
+"2|☐ {item:11984} sur {monster:2883}",
+"3|☐ {item:11985} sur {monster:2966}",
+"4|☐ {item:11986} sur {monster:2884}",
+"5|☐ {item:11987} sur {monster:2886}",
+"6|☐ {item:11988} sur {monster:2965}",
+"7|☐ {item:11989} sur {monster:2885}",
+"9|Aller en [-80,-45]"
+]
+},
+"3794.181": {
+"of": "49672c9052bd",
+"lines": [
+"1|Parler à {npc:1331}, puis choisir un des bonhommes de neige, selon la récompense voulue :",
+"2|Répondre « Le bonmonstre de neige de Nico » : 4 × {item:11196}",
+"3|Répondre « Le bonmonstre de neige de Jojo Akim » : 1 × {item:34258} (donne 1 âme de {monster:2854} ou de {monster:2848})",
+"4|Répondre « Le bonmonstre de neige de Sufur » : 1 × {item:7799}, et {item:11177} ou {item:11178}",
+"5|Répondre « Le bonmonstre de neige d'Elcaste » : 10 × {item:11106}, 20 × {item:11109}, 70 × {item:11110}, 10 × {item:11102}",
+"6|Répondre « Le bonmonstre de neige de Klétor » : 3 × {item:11337}",
+"7|Répondre « Le bonmonstre de neige de Joe Froid » : 40 000 kamas",
+"8|Une fois la récompense obtenue, {quest:642} se termine",
+"10|Aller 1 map en bas",
+"11|Aller 2 maps à gauche",
+"12|Aller 1 map en bas",
+"13|Entrer dans la grotte",
+"14|Passer par le passage 4 fois",
+"15|Aller 2 maps à gauche",
+"16|Aller 3 maps en bas jusqu'à [-81,-75]"
+]
+},
 "3794.183": {
 "of": "d2986c3c73ca",
 "lines": [
@@ -7261,7 +7497,7 @@
 ]
 },
 "3794.185": {
-"of": "1224e9a5ec8e",
+"of": "a64ca33e5414",
 "lines": [
 "1|Entrer dans le cabinet du docteur",
 "1|Parler à {npc:1251}, répondre « Aider le chasseur blessé à s'asseoir » pour terminer la quête {quest:636}",
@@ -7278,7 +7514,7 @@
 ]
 },
 "3794.187": {
-"of": "7e9a27dbbaa2",
+"of": "ab500024326a",
 "lines": [
 "1|Entrer dans le cabinet du docteur",
 "1|Parler à {npc:1251}, répondre « Aider le chasseur blessé à s'asseoir » pour terminer la quête {quest:637}",
@@ -7298,22 +7534,22 @@
 "of": "d297d3393e6b",
 "lines": [
 "1|But : le succès « Les carrières de glace »",
-"2|{guide:2215} a déjà fait terminer 4 de ses quêtes : {quest:581}, {quest:582}, {quest:583} et {quest:1286}",
+"2|Le guide « Frigost 2 » a déjà fait terminer 4 de ses quêtes : {quest:581}, {quest:582}, {quest:583} et {quest:1286}",
 "8|Prévoir 2 × {item:11994} et 3 × {item:11996}",
-"9|Où en êtes-vous de la quête {quest:1287} ?",
-"9|Déjà avancée à l'étape 130 : aller en [-75,-38], puis passer à l'étape 192",
+"9|Selon la quête {quest:1287} :",
+"9|Si vous l'avez déjà avancée à l'étape 130 : aller en [-75,-38], puis passer à l'étape 192",
 "9|Sinon : aller en [-58,-69]"
 ],
 "out": [
 [
 "walk",
-3,
-"à gauche"
+1,
+"en bas"
 ],
 [
 "walk",
-1,
-"en bas"
+3,
+"à gauche"
 ]
 ]
 },
@@ -7347,7 +7583,7 @@
 ]
 },
 "3794.216": {
-"of": "9abaf6b502ed",
+"of": "545a37196773",
 "lines": [
 "1|But : le succès « Intérimaire frigostien »",
 "2|Terminer 2 quêtes de cette liste, selon vos métiers",
@@ -7418,6 +7654,17 @@
 "3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
 ]
 },
+"3794.225": {
+"of": "8ac5cbb6056d",
+"lines": [
+"1|Entrer dans l'Atelier des chasseurs",
+"1|Parler à {npc:1278} pour commencer la quête {quest:534}",
+"1|Obtenir 10 × {item:13112} à 20 % sur les monstres des Champs de glace, de la Forêt des pins perdus ou du Lac gelé",
+"2|Revenir en [-79,-46] et entrer dans l'Atelier des chasseurs",
+"2|Parler à {npc:1278} pour terminer la quête {quest:534}",
+"3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
 "3794.228": {
 "of": "342e0057486c",
 "lines": [
@@ -7426,6 +7673,23 @@
 "2|Revenir en [-76,-33]",
 "2|Parler à {npc:1242} pour terminer la quête {quest:535}",
 "3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.232": {
+"of": "675cdad05fa4",
+"lines": [
+"1|Entrer dans l'Atelier des bricoleurs",
+"1|Parler à {npc:1291}",
+"1|Utiliser « Atelier de Francky »",
+"1|Fabriquer {item:13877}",
+"1|Lui parler à nouveau pour terminer la quête {quest:1273}",
+"2|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+],
+"out": [
+[
+"quest",
+1272
+]
 ]
 },
 "3794.233": {
@@ -7506,6 +7770,27 @@
 "21|Aller en [-74,-33]"
 ]
 },
+"3794.241": {
+"of": "cec35adb02a1",
+"lines": [
+"1|Entrer dans l'Atelier des forgerons",
+"2|Parler à {npc:1994} pour faire avancer toutes les quêtes",
+"3|Vérifier que vous avez :",
+"4|☐ 5 × {item:11250}",
+"5|☐ 5 × {item:11254}",
+"6|☐ 5 × {item:11257}",
+"7|☐ 5 × {item:11253}",
+"8|☐ 5 × {item:11475}",
+"9|À l'« Atelier de Brokkeitri », fabriquer ces objets :",
+"10|☐ {item:13884}",
+"11|☐ {item:13881}",
+"12|☐ {item:13879}",
+"13|☐ {item:13882}",
+"14|☐ {item:13883}",
+"15|Lui parler à nouveau pour terminer les quêtes de l'étape 239",
+"16|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
 "3794.243": {
 "of": "48aa1f68e83a",
 "lines": [
@@ -7525,8 +7810,38 @@
 "14|Aller en [-72,-70]"
 ]
 },
+"3794.244": {
+"of": "07ffe7c85b8b",
+"lines": [
+"1|Entrer dans l'Atelier des sculpteurs",
+"2|Parler à {npc:1255} pour faire avancer toutes les quêtes",
+"3|Vérifier que vous avez :",
+"4|☐ 3 × {item:11250}",
+"5|☐ 3 × {item:11254}",
+"6|☐ 3 × {item:11257}",
+"7|☐ 3 × {item:11253}",
+"8|☐ 3 × {item:11475}",
+"9|À l'« Atelier d'Annette Daimpeau », fabriquer ces objets :",
+"10|☐ {item:13887}",
+"11|☐ {item:13886}",
+"12|☐ {item:13888}",
+"13|Lui parler à nouveau pour terminer les quêtes de l'étape 242",
+"14|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.246": {
+"of": "9225d439d137",
+"lines": [
+"1|Entrer dans la Taverne du Paradis Frigostien",
+"1|Parler à {npc:1365}",
+"1|Une fois téléporté, lui parler à nouveau et choisir la somme à parier (en cas de victoire, la mise est doublée)",
+"1|Un combat en solo commence alors contre l'un de ces monstres : {monster:2947}, {monster:2948}, {monster:2949}, {monster:2984}, {monster:2990} ou {monster:2991}",
+"1|Une fois terminé, lui parler à nouveau pour terminer la quête {quest:656}",
+"1|Garder vos {item:11540} : leur usage est expliqué à l'étape suivante"
+]
+},
 "3794.247": {
-"of": "851eb3f0f99a",
+"of": "7c507a0bf3c0",
 "lines": [
 "1|Le succès « Chahuteur clandestin » est obtenu",
 "1|Facultatif : {npc:1254} échange les {item:11540} contre des titres :",
@@ -7561,7 +7876,7 @@
 ]
 },
 "3794.268": {
-"of": "ffc7146cd5a3",
+"of": "f5162abc6e73",
 "lines": [
 "1|But : avoir {item:11563} pour la quête {quest:676}",
 "2|L'acheter à l'hôtel de vente des équipements, ou la faire fabriquer par un bijoutier de niveau 127",
@@ -7596,7 +7911,7 @@
 ]
 },
 "3794.275": {
-"of": "ac8c80262426",
+"of": "105f3c140396",
 "lines": [
 "1|But : le succès « On a tous 5 Apéwicubes en commun »",
 "1|Double-cliquer sur 5 × {item:11134}, à obtenir ainsi :",
@@ -7712,7 +8027,7 @@
 ]
 },
 "3794.287": {
-"of": "bac5ceb73a43",
+"of": "233c88a872d0",
 "lines": [
 "1|But : le succès « Porte, monstre, trésor »",
 "2|Refaire les 8 donjons de Frigost 1 et 2 : chaque quête commence à l'entrée et se termine à la sortie, une fois le boss vaincu",
@@ -7729,7 +8044,7 @@
 ]
 },
 "3794.288": {
-"of": "e5805b0d8988",
+"of": "6c66b720d7d7",
 "lines": [
 "1|But : le succès « Donjons à l'ancienne »",
 "2|Refaire les 5 donjons de Frigost 3 : chaque quête commence à l'entrée et se termine à la sortie, une fois le boss vaincu",
@@ -7837,6 +8152,14 @@
 ]
 ]
 },
+"3795.59": {
+"of": "f340ae9f1cfc",
+"lines": [
+"1|Parler à {npc:1419}, répondre « Parler des munitions du lance-mansot »",
+"1|Aller à ces positions et cliquer sur un mansot : [-35,-87], [-34,-87], [-34,-88], [-33,-86], [-32,-85], [-31,-85], [-32,-88], [-31,-90]",
+"10|Une fois toutes les {item:12933} obtenues, aller en [-37,-86]"
+]
+},
 "3795.64": {
 "of": "0a5ebbc939ca",
 "lines": [
@@ -7909,6 +8232,16 @@
 "13|3. Retourner en [4,0] et parler à {npc:1232} pour terminer les 2 quêtes"
 ]
 },
+"3795.68": {
+"of": "3516e3eb9341",
+"lines": [
+"1|Pour la suite, il faut être au moins au niveau 150",
+"12|Avoir le métier Bricoleur au niveau 10 ou plus",
+"13|Les ressources de cette étape sont dans « À préparer » : elles servent aux quêtes suivantes, dont {quest:2053}",
+"26|Vérifier que vous avez accès aux Larmes d'Ouronigride",
+"27|Aller en [-32,-86]"
+]
+},
 "3795.71": {
 "of": "db67d25fa027",
 "lines": [
@@ -7925,6 +8258,16 @@
 "10|Une fois le gardien vaincu, la quête {quest:707} se termine",
 "12|Sortir du donjon",
 "13|Aller en [-32,-86]"
+]
+},
+"3795.82": {
+"of": "a78114dac945",
+"lines": [
+"1|Parler à {npc:1298}, puis répondre dans l'ordre :",
+"1|1. « Demander du bois pour Zézette Nowel »",
+"1|2. « Payer la somme demandée, le remercier et s'en aller »",
+"1|Vérifier que vous avez les 5 fées de chaque couleur, à préparer depuis l'étape 68",
+"3|Aller en [4,0]"
 ]
 },
 "3795.87": {

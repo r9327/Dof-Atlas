@@ -131,7 +131,7 @@ PHRASES = {
     "pass_map": "Passer par la carte pour faire avancer la quête", "quest_updated": "La quête avance",
     "dialogue": "Choisir les réponses suivantes", "capture_list": "À capturer", "consists": "Contenu : {0} quêtes, {1} donjon",
     "next_list": "La liste est plus bas", "one_order": "Un seul ordre suffit, voir la liste",
-    "skip_step": "Si c'est le cas, aller à la position de fin de l'étape suivante", "example": "Exemple", "boss_unlock": "Débloquer le boss",
+    "skip_step": "Si vous l'avez déjà, aller à la position donnée à la fin de l'étape suivante", "example": "Exemple", "boss_unlock": "Débloquer le boss",
     "level_advised": "Niveau conseillé : {0}", "world_tour": "Tour du monde", "daily": "Quête à refaire chaque jour",
     "tomorrow": "Revenir le lendemain", "next_step": "Passer à l'étape suivante", "summary": "Sommaire", "tips": "Conseils",
     "congratulations": "Fin de cette partie", "step": "Étape {0}", "legend": "Légende"}

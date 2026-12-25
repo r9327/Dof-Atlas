@@ -26,7 +26,7 @@ Token = tuple[Any, ...]
 _WAYS = {text: way for way, text in DIRECTIONS.items()}
 _WRITTEN = re.compile(
     rf"\[(?P<x>-?\d+),(?P<y>-?\d+)\]|\b(?P<maps>\d+) maps? (?P<way>{'|'.join(map(re.escape, sorted(_WAYS, key=len, reverse=True)))})"
-    r"|\b(?P<quantity>\d+) × |(?:répondre « (?P<said>[^«»]*) »|^(?:\d+\. )?« (?P<listed>[^«»]*) »(?: \([^()]*\))?$)|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
+    r"|\b(?P<quantity>\d+) × |(?:(?:répondre|(?<=») ou) « (?P<said>[^«»]*) »|^(?:\d+\. )?« (?P<listed>[^«»]*) »(?: \([^()]*\))?$)|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
     r"|(?P<kind>objet|monstre|donjon|quête) n° (?P<id>\d+)", re.I)
 _RAW_AT = re.compile(r"\[\s*(?:zaap\s*:\s*)?(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]", re.I)
 _RAW_WALK = re.compile(r"(?<![\d,])(\d{1,2}) maps? (?:to the )?(?:up|down|left|right|top|bottom|north|south|east|west|back|behind|below|above|lower|upper)", re.I)

@@ -308,7 +308,8 @@ class French:
         return [["suivre " if "guide" in fact else "faire avancer "], *self.thing(fact)], ""
 
     def _see(self, fact: dict[str, Any]) -> Said:
-        return [["aller à " if fact.get("guide") == self.guide else "voir "], *self.thing(fact)], ""
+        own = fact.get("guide") == self.guide
+        return [["voir " if fact.get("how") == "note" or not own else "revenir à la liste, à " if fact.get("how") else "aller à "], *self.thing(fact)], ""
 
     def _whole_guide(self, fact: dict[str, Any]) -> Said:
         return [["faire en entier "], *self.thing(fact)], ""
