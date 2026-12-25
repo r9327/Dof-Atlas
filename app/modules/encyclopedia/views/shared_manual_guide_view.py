@@ -90,7 +90,7 @@ class SharedGuideManualView(PreparationView):
             self.atlas_tools = AtlasGuideTools(self)
             self.step_pages = AtlasStepPages(self)
             self.sheet_header.title_label.hide()
-            top = self.sheet_header.layout().itemAt(0).layout()
+            top: Any = self.sheet_header.layout().itemAt(0).layout()
             top.itemAt(1).layout().addWidget(AutoValidationNotice(self), 0, Qt.AlignmentFlag.AlignRight)
             top.insertWidget(1, self.atlas_tools.build_bar(), 1)
 
