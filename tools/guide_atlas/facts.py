@@ -119,6 +119,10 @@ class Facts:
         beside, every = zaaps.written_beside([slot.fact for slot in travel.slots_of(step)] for guide in guides for step in guide["steps"])
         return zaaps.places(beside, every, travel.learn_zaaps(iter(guides)), self)
 
+    @cached_property
+    def quest_names(self) -> frozenset[str]:
+        return frozenset(self.name("quests", quest).casefold() for quest in self.tables["quests"]) - {""}
+
     def item_type(self, item: int) -> int:
         return int((self.tables["items"].get(item) or {}).get("typeId") or 0)
 

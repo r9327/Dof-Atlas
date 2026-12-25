@@ -179,6 +179,18 @@ class GuideAtlasTests(unittest.TestCase):
         left, problems = self._travel(house, [_at(-7, -3)], [{"do": "exit"}], [_walk(1, "left")], after=(-7, -3))
         self.assertEqual((left, problems), ([*house, {"do": "exit"}, _at(-7, -3)], []))
 
+    def test_the_maps_walked_inside_before_the_exit_stay(self) -> None:
+        tree = [{"do": "enter", "at": "maison"}]
+        left, problems = self._travel(tree, [_walk(1, "left")], [{"do": "exit"}], [_walk(2, "down")], after=(-7, -1))
+        self.assertEqual((left, problems), ([*tree, _walk(1, "left"), {"do": "exit"}, _at(-7, -1)], []))
+
+    def test_one_goes_out_before_taking_the_zaap(self) -> None:
+        zaap = {"do": "zaap", "to": [5, 7]}
+        slots = travel.slots_of({"actions": [{"n": 1, "units": [{"path": [fact]} for fact in ({"do": "at", "to": [8, 7]}, dict(zaap), {"do": "exit"}, dict(zaap), _walk(3, "right"))]}]})
+        arrivals.without_stops(slots, (0, 0), (8, 7), self.facts)
+        left = [fact["do"] for unit in slots[0].action["units"] if not unit.get("gone") for fact in unit["path"]]
+        self.assertEqual(left, ["at", "exit", "at", "walk"])
+
     def test_a_way_inside_or_uncertain_or_in_another_world_is_kept(self) -> None:
         cave, way = [{"do": "enter", "at": "grotte"}], [_walk(1, "left")]
         self.assertEqual(self._travel(cave, way)[0], [*cave, *way])

@@ -127,6 +127,16 @@ class GuideReadingTests(unittest.TestCase):
                          ["Vérifier que vous avez :", "3 × Bois"])
         self.assertEqual(_read(_row(1, "Sortir"), _row(2, "Obtenir 3 × Bois", check=1)), ["Sortir", "Obtenir 3 × Bois"])
 
+    def test_the_name_of_a_quest_over_its_objects_says_so(self) -> None:
+        rows = [_row(1, "Pain noir"), _row(2, "2 × Farine")]
+        self.assertEqual([layout.text(row) for row in layout.arrange(rows, quests={"pain noir"})], ["Pour la quête Pain noir :", "2 × Farine"])
+        self.assertEqual([layout.text(row) for row in layout.arrange([rows[0], _row(2, "Sortir")], quests={"pain noir"})], ["Pain noir", "Sortir"])
+        self.assertEqual(_read(_row(1, "Vaincre les monstres suivants"), _row(2, "3 × Bouftou")), ["Vaincre ces monstres :", "3 × Bouftou"])
+
+    def test_the_aim_of_a_fight_and_its_waves_are_no_advice(self) -> None:
+        self.assertEqual(_read(_row(1, "Conseil : but, vaincre Ougah")), ["But : vaincre Ougah"])
+        self.assertEqual(_read(_row(1, "Conseil : (5 vagues)")), ["Le combat compte 5 vagues"])
+
     def test_the_other_case_says_otherwise(self) -> None:
         self.assertEqual(_read(_row(1, "Vérifier que vous n'avez pas la clef"),
                                _row(2, "Si vous l'avez déjà, aller à la position donnée à la fin de l'étape suivante"),

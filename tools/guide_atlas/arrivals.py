@@ -82,6 +82,9 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         while index < len(slots) and _is_stop(slots[index], facts):
             index += 1
         chain, ahead = slots[first:index], [slot.fact["do"] for slot in slots[index:index + 2]]
+        if ahead[:1] == ["exit"] and "to" in chain[-1].fact and len(ahead) > 1 and _is_stop(slots[index + 1], facts):
+            _later(chain, slots[index + 1])
+            continue
         goal, near = None, here
         for slot in chain:
             known = slot.fact.get("to") or facts.zaaps.get(stop_key(slot.fact, near))
@@ -111,6 +114,13 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         here = goal
         for slot in chain[:-1]:
             slot.drop()
+
+
+def _later(chain: list[Slot], taken: Slot) -> None:
+    """"[x,y] (zaap: [a,b])", then "go out", then "the zaap": one goes out before taking it."""
+    taken.replace({**taken.fact, "to": chain[-1].fact["to"]})
+    for slot in chain:
+        slot.drop()
 
 
 def _name_world(slot: Slot | None, world: dict[str, str], facts: Facts) -> None:

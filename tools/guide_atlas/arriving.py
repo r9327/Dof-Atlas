@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Container
+from itertools import pairwise
 from typing import Any
 
 from tools.guide_atlas.lines import tidy
@@ -84,15 +85,45 @@ def word(row: Row) -> None:
     if seller and not re.match(r"L(?:e|es|a|')\b", runs[1][0]):
         runs[0][0] = runs[0][0].removesuffix("auprès de ") + "à "
         runs[2][0] = re.sub(r"^, ", " : ", runs[2][0])
+    for run, after in pairwise(runs):
+        if len(run) == 1 and after[1:2] in (["monster"], ["boss"]):
+            run[0] = re.sub(r"( %|^|obtenir) depuis $", r"\1 sur ", run[0]).replace("  ", " ")
+    if runs[0][0] == "Aller au donjon " and len(runs) > 2:
+        runs[2][0] = re.sub(r"^ (?=dans )", ", ", runs[2][0])
     buys = bool(re.search(r"(?:^A|: a)cheter $", runs[0][0]) or runs[0][0].startswith("Acheter "))
     for run in runs:
         if len(run) == 1:
             said = " à " if buys and run[0] == " avec " else run[0].replace("» ou répondre «", "» ou «")
+            said = re.sub(r"^Conseil : but, (?=[Vv]aincre|obtenir)", "But : ", said).replace("But : Vaincre", "But : vaincre")
+            said = re.sub(r"^Conseil : \((\d+ vagues)\)$", r"Le combat compte \1", said).replace("Conseil : Ne ", "Conseil : ne ")
+            said = re.sub(r"\b(\d+ vagues)( de \d+ monstres.*) \(\1\)$", r"\1\2", said)
             said = re.sub(r"» (\d[\d ]*kamas)$", r"» (\1)", said)
             said = re.sub(r"\b(\d{2,3})(\d{3})(?= kamas)", r"\1 \2", said)
             said = re.sub(r"^, (l'étape \d+) jusqu'à (?=l'étape)", r" : de \1 à ", said)
-            said = re.sub(r"(?:^|,)( ?)à (\d+) à (\d+ %)", r"\1de \2 à \3", said)
+            said = re.sub(r"(?:^|,)( ?)à (\d+) à (\d+ %)|(?<=obtenir) à (\d+) à (\d+ %)", _rate, said)
             run[0] = re.sub(r"\b(en solo|de groupe), (\d+ vagues) contre\b", r"\1, en \2, contre", said)
+
+
+def titled(rows: list[Row], names: Container[str]) -> None:
+    """What stands over a list of objects or monsters says what the list is for."""
+    for row, after in pairwise(rows):
+        first = row["t"][0]
+        whole = "".join(run[0] for run in row["t"]).removesuffix(" :")
+        if row.get("check") or not re.match(r"\d+ × ", after["t"][0][0]):
+            continue
+        quests = [run for run in row["t"] if run[1:2] == ["quest"]]
+        if len(quests) == 1 and whole.removeprefix("La quête ") == quests[0][0]:
+            row["t"] = [["Pour la quête "], quests[0], [" :"]]
+        elif len(first) == 1 and re.match(r"Vaincre les monstres (?:suivants|ci-dessous)$", whole):
+            row["t"] = [["Vaincre ces monstres :"]]
+        elif len(first) == 1 and re.match(r"Sur les monstres \(", whole):
+            row["t"] = tidy([["Vaincre ces monstres" + first[0].removeprefix("Sur les monstres").removesuffix(" :")], *row["t"][1:], [" :"]])
+        elif len(row["t"]) == 1 and len(first) == 1 and whole.casefold() in names:
+            row["t"] = [[f"Pour la quête {whole} :"]]
+
+
+def _rate(found: re.Match[str]) -> str:
+    return f"{found[1]}de {found[2]} à {found[3]}" if found[2] else f" de {found[4]} à {found[5]}"
 
 
 def listed(rows: list[Row]) -> None:
@@ -101,7 +132,7 @@ def listed(rows: list[Row]) -> None:
     for row in rows:
         if row.get("check"):
             verb = re.match(r"(Rapporter|Montrer|Obtenir) (?=\d|$)", row["t"][0][0])
-            if verb and re.search(r"obtenir|vaincre" if verb[1] == "Obtenir" else r"vérifier|avez|préparer|réuni", heading, re.I):
+            if verb and re.search(r"obtenir|vaincre|vérifier|avez" if verb[1] == "Obtenir" else r"vérifier|avez|préparer|réuni", heading, re.I):
                 row["t"] = tidy([[row["t"][0][0][verb.end():], *row["t"][0][1:]], *row["t"][1:]])
         elif not row.get("r"):
             said_ = "".join(run[0] for run in row["t"])

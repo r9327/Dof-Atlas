@@ -10,6 +10,7 @@ A line cut in several keeps its ID: the parts are ``a1-1``, ``a1-2``.
 from __future__ import annotations
 
 import re
+from collections.abc import Container
 from typing import Any
 
 from tools.guide_atlas import arriving
@@ -66,10 +67,12 @@ def text(row: Row) -> str:
     return "".join(run[0] for run in row["t"])
 
 
-def arrange(rows: list[Row], by_hand: bool = False) -> list[Row]:
-    """``by_hand``: a step written whole by Atlas, whose colons were put on purpose."""
+def arrange(rows: list[Row], by_hand: bool = False, quests: Container[str] = ()) -> list[Row]:
+    """``by_hand``: a step written whole by Atlas, whose colons were put on purpose; ``quests``: their names in the game."""
     rows = arriving.choices(rows, _absorb)
-    out = _pictures(_ways(_places(_together(_answers([part for row in _met(rows) for part in objects(row)])))))
+    placed = _places(_together(_answers([part for row in _met(rows) for part in objects(row)])))
+    arriving.titled([row for row in placed if not _owner(row)], quests)
+    out = _pictures(_ways(placed))
     return out if by_hand else _colons(out)
 
 
@@ -131,8 +134,9 @@ def _together(rows: list[Row]) -> list[Row]:
             continue
         if said:
             runs = [list(run) for run in row["t"]]
-            runs[0][0], runs[-1][0] = runs[0][0].removeprefix("("), runs[-1][0].rstrip(".")
-            runs[-1][0] = runs[-1][0].removesuffix(")")
+            runs[0][0] = runs[0][0].removeprefix("(")
+            runs[-1][0] = runs[-1][0].rstrip(".").removesuffix(")")
+            runs[0][0] = runs[0][0][:1].upper() + runs[0][0][1:]
             row = {**row, "t": tidy(runs)}
         if out and row["t"] == out[-1]["t"] and not _owner(row) and not row.get("check"):
             if text(row) == "Sortir":
@@ -311,7 +315,7 @@ def _unwritten(rows: list[Row]) -> list[Row]:
 def announces(row: Row, after: Row | None) -> bool:
     if after is None:
         return False
-    if after.get("check") or re.match(r"\d+[.)] ", text(after)):
+    if after.get("check") or re.match(r"\d+[.)] ", text(after)) or text(row).startswith("Pour la quête ") and not text(after).startswith(("Aller en ", "Sortir")):
         return True
     if text(after).startswith(("Aller en ", "Sortir")) or not ANNOUNCES.search(text(row)):
         return False

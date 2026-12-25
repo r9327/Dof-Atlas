@@ -65,7 +65,7 @@ def _colons(step: dict[str, Any]) -> Iterator[str]:
 def _backwards(step: dict[str, Any], goal: list[int] | None) -> Iterator[str]:
     """"Aller en [x,y]", then the way that leads there: the player reads the way first."""
     said = [layout.text(line) for line in _shown(step)]
-    starts = [rank for rank, line in enumerate(said) if goal and re.match(rf"Aller en \[{goal[0]},{goal[1]}\][^:]*$", line)]
+    starts = [rank for rank, line in enumerate(said) if goal and re.match(rf"(?:Aller|[^:]*, aller) en \[{goal[0]},{goal[1]}\][^:]*$", line)]
     way = said[starts[-1] + 1:] if starts and goal else []
     if goal and any(f"[{goal[0]},{goal[1]}]" in line for line in way):
         return  # a round trip: the way back says it
