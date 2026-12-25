@@ -795,6 +795,15 @@
 "9|Une fois ces objets obtenus, aller en [6,30]"
 ]
 },
+"2229.38": {
+"of": "fb8c17c5a47e",
+"lines": [
+"1|Cliquer sur la plante en bas",
+"1|Parler à {npc:3799} 2 fois",
+"2|Aller 2 maps à droite, en passant par [-63,30]",
+"4|Aller 1 map en haut jusqu'à [-62,29]"
+]
+},
 "2229.63": {
 "of": "e53bc07a9570",
 "lines": [
@@ -1621,6 +1630,28 @@
 "7|Utiliser la {item:15910} 2 fois"
 ]
 },
+"2244.12": {
+"of": "2ee66fc4c7cf",
+"lines": [
+"1|Parler à {npc:2549}, répondre « Combattre Leny en vous assurant que l'agent suive vos instructions » pour lancer le combat en solo",
+"2|Parler à {npc:2498}",
+"4|Aller 1 map en bas",
+"5|Aller 1 map à gauche",
+"6|Monter l'escalier",
+"7|Aller 1 map à droite (près du bord) jusqu'à [7,2] · Srambad"
+]
+},
+"2244.15": {
+"of": "cb8db1fb9379",
+"lines": [
+"1|Parler à {npc:2440}",
+"3|Monter l'escalier",
+"4|Aller 1 map à gauche",
+"5|Descendre l'escalier",
+"6|Aller 1 map à gauche jusqu'à [3,3] · Srambad",
+"6|Si vous êtes Roublard ou Sram, aller en [4,1] · Srambad"
+]
+},
 "2246.34": {
 "of": "5a180b968b7d",
 "lines": [
@@ -1876,13 +1907,13 @@
 "1|3. Réunir 6 personnages :",
 "2|3 alchimistes de niveau 80 ou plus",
 "3|3 paysans de niveau 40 ou plus",
-"4|4. Aller en [-30,-44] par ce chemin :",
+"4|4. Suivre ce chemin :",
 "5|Aller en [-34,-54]",
 "6|Aller 1 map en bas",
 "7|Prendre la péniche vers les Champs",
 "8|Aller 5 maps en bas",
 "9|Aller 5 maps à droite",
-"10|Aller 1 map en bas"
+"10|Aller 1 map en bas jusqu'à [-30,-44]"
 ]
 },
 "2249.289": {
@@ -4089,10 +4120,10 @@
 "1|Salle 4 : {monster:5703} et {monster:5707}",
 "1|Salle 5 : parler à {npc:932}, répondre « Rentrer dans le laboratoire » pour sortir du petit donjon",
 "1|3. Reparler à {npc:930} pour terminer la quête {quest:237}",
-"1|4. Aller en [-52,16] :",
+"1|4. Suivre ce chemin :",
 "1|Aller en [-53,18]",
 "1|Descendre l'escalier 2 fois",
-"1|Aller 1 map en haut"
+"1|Aller 1 map en haut jusqu'à [-52,16]"
 ]
 },
 "2253.4": {
@@ -4557,11 +4588,11 @@
 "8|☐ 1 × {item:34240} : {monster:150}, dans les Cryptes du cimetière",
 "9|4. Retourner en [-23,21] et parler à {npc:3214}, répondre « Livrer les créatures »",
 "9|5. Vaincre 1 × {monster:1156} pour obtenir {item:17764} à 100 %",
-"11|6. Retourner en [-23,21] par ce chemin :",
+"11|6. Suivre ce chemin :",
 "11|Aller en [-25,12]",
 "12|Aller 1 map à droite",
 "13|Prendre le kart de Satanusse",
-"14|Aller 1 map à gauche"
+"14|Aller 1 map à gauche jusqu'à [-23,21]"
 ]
 },
 "2263.530": {
@@ -4881,8 +4912,8 @@
 "1|« Lui demander ce qu'il fait ici »",
 "1|« Répondre que vous allez réfléchir à la question »",
 "1|{dungeon:87} : obtenir « Destin brisé de Vortex »",
-"1|5. Revenir en [38,-20] : depuis [-2,0], aller 2 maps en haut, 2 maps à gauche",
-"1|6. Prendre la plate-forme Huppermage, puis aller 1 map en haut"
+"1|5. Depuis [-2,0], aller 2 maps en haut, 2 maps à gauche",
+"1|6. Prendre la plate-forme Huppermage, puis aller 1 map en haut jusqu'à [38,-20]"
 ]
 },
 "2275.48": {
@@ -5014,6 +5045,19 @@
 "8|3. Aller 1 map à droite",
 "9|4. Aller 1 map en bas",
 "10|5. Aller 3 maps à droite jusqu'à [3,1]"
+]
+},
+"2280.24": {
+"of": "84071183da30",
+"lines": [
+"1|Descendre l'escalier",
+"1|Parler à Dieu Sadida pour obtenir « Idole Mérydique »",
+"1|Sortir",
+"1|Aller en [-54,16] · Village de la Canopée",
+"1|Aller 2 maps à droite, 1 map en bas",
+"1|Monter les marches",
+"1|Aller 1 map à gauche, 2 maps en bas, 2 maps à gauche",
+"1|Aller 1 map en haut jusqu'à [-54,16] · Village de la Canopée"
 ]
 },
 "2280.32": {
@@ -5442,13 +5486,12 @@
 "1|2 cas possibles :",
 "2|Soit la quête avance",
 "3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
-"5|Aller en [-30,-49]",
 "6|Aller 1 map en bas",
 "7|Aller 2 maps à droite",
 "8|Aller 2 maps en bas",
-"9|Péniche vers les Champs",
+"9|Prendre la péniche vers les Champs",
 "10|Aller 1 map en bas",
-"11|Aller 5 maps à droite"
+"11|Aller 5 maps à droite jusqu'à [-30,-49]"
 ]
 },
 "2286.31": {
@@ -7015,6 +7058,29 @@
 "5|6. Parler à {npc:7659} pour terminer la quête {quest:2520}",
 "6|Vous obtenez {item:31494} : il remplace {item:15990} et s'active tout seul, même en dehors de la dimension",
 "8|7. Aller 2 maps à droite jusqu'à [2,16]"
+]
+},
+"3738.16": {
+"of": "facbda016abe",
+"lines": [
+"1|Parler à {npc:7688}, répondre « Articuler distinctement “Bon-jour-bz !” »",
+"1|Parler à {npc:7689}, répondre « Désigner l'un des zœufs : “Larve-bz ?” »",
+"1|Parler à {npc:7690}, répondre « Critiquer les transports toujours en retard : “Retard-bz ? Marre-bz !” »",
+"3|Cliquer sur le trou en haut",
+"4|Aller 1 map en haut",
+"5|Cliquer sur l'ascenseur, puis descendre",
+"5|Arriver en [24,26]"
+]
+},
+"3738.25": {
+"of": "d5d421c56b15",
+"lines": [
+"1|Parler à {npc:7659}",
+"3|Aller 4 maps à droite",
+"4|Aller 6 maps en haut",
+"5|Aller 1 map à droite",
+"6|Cliquer sur le passage de la station Bombarnazzzbz",
+"6|Arriver en [21,26]"
 ]
 },
 "3738.39": {

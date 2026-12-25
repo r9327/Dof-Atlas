@@ -182,6 +182,20 @@ class ActionTests(unittest.TestCase):
             self.assertNotIn("example.invalid", json.dumps(doc))
             self.assertNotIn("ratio", json.dumps(doc))
 
+    def test_a_lost_step_does_not_shift_the_numbers_but_keeps_the_ids(self) -> None:
+        pages = [source.SourceStep(None, order, None, None, None, "<checkbox>Use it</checkbox>") for order in (1, 2, 4)]
+        guide = build_guide(source.SourceGuide(901, None, tuple(pages)), {"listed_step_count": 3}, {}, None)
+        self.assertEqual([(step["step"], step["stable_id"]) for step in guide["steps"]],
+                         [(1, "ganymede_901_s0001"), (2, "ganymede_901_s0002"), (3, "ganymede_901_s0004")])
+        self.assertEqual((guide["coverage"]["missing_steps"], guide["coverage"]["source_order_gaps"]), ([], [3]))
+
+    def test_an_answer_is_never_borrowed_from_another_npc(self) -> None:
+        names = npc_names.GameNames(npcs={"invented keeper": (5,), "guard": (7,)},
+                                    replies={5: (("ask about the strange noise", 900),), 7: (("ask about the hidden room upstairs", 901),)})
+        markup = "<checkbox>Talk to the Invented Keeper to Ask about the hidden room...</checkbox>"
+        step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, names)
+        self.assertNotIn("901", json.dumps(step["actions"][0].get("units")))
+
     def test_highlighted_npc_name_gives_game_ids_only(self) -> None:
         table = npc_names.build_table(
             {5: {"nameId": 1}, 7: {"nameId": 2}, 8: {"nameId": 2}, 9: {"nameId": 3}},

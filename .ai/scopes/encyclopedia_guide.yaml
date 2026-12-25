@@ -88,6 +88,7 @@ working_set:
   - tests/atlas_guide_reader_case.py
   - tests/test_guide_atlas.py
   - tests/test_guide_atlas_reader.py
+  - tests/test_guide_atlas_reading.py
   - tools/atlas_guide_candidate_store.py
   - tools/atlas_guide_conformity.py
   - tools/atlas_guide_importer.py

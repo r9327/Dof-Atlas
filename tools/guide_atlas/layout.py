@@ -40,7 +40,13 @@ _WALKED = re.compile(r"Aller (?:en|\d)|(?:Comme|Passer|Prendre|Monter|Descendre|
 _VERBS = {"bateau": "Prendre le bateau", "kart": "Prendre le kart", "péniche": "Prendre la péniche", "barque": "Prendre la barque",
           "plate-forme": "Prendre la plate-forme", "escalier": "Prendre l'escalier", "zaapi": "Prendre le zaapi", "zaap": "Prendre le zaap",
           "portail": "Passer par le portail", "tunnel": "Passer par le tunnel", "passage": "Passer par le passage",
-          "porte": "Passer par la porte", "l'arche": "Passer par l'arche"}
+          "porte": "Passer par la porte", "la porte": "Passer par la porte", "l'arche": "Passer par l'arche", "cloche": "Prendre la cloche",
+          "sous-marin": "Prendre le Sous-marin", "scaraplane": "Prendre le Scaraplane", "vers les": "Aller vers les",
+          "l'entrée des égouts": "Passer par l'entrée des égouts", "entrée des égouts": "Passer par l'entrée des égouts",
+          "temple des douze": "Entrer dans le Temple des Douze", "tour des voyageurs": "Entrer dans la Tour des Voyageurs",
+          "palais de sufokia": "Passer par le Palais de Sufokia", "salle du portail": "Aller dans la Salle du Portail",
+          "l'avant-poste des voyageurs": "Aller à l'Avant-poste des Voyageurs", "avant-poste des voyageurs": "Aller à l'Avant-poste des Voyageurs",
+          "la caserne": "Entrer dans la caserne", "sous terre": "Aller sous terre"}
 _WAY = re.compile(rf"({'|'.join(_VERBS)})\b", re.I)
 _SIGN = re.compile(r"(?:Station )?\w+bz(?: \w+bz)*")  # the signs of Osavora, in the language of the place
 _SHOWN = re.compile(r"\b(?:ainsi|dans l'ordre)\b[^:]* :$")  # only a picture says how
@@ -236,6 +242,8 @@ def _ways(rows: list[Row]) -> list[Row]:
         way = _WAY.match(row["t"][0][0]) if row["t"] and len(row["t"][0]) == 1 and not _owner(row) and not row.get("check") else None
         if way and not re.search(r":$|étape", text(row)):
             row["t"] = [[_VERBS[way[1].lower()] + row["t"][0][0][way.end():]], *row["t"][1:]]
+        if not row.get("check") and re.match(r"\d+ maps? (?:à|en) ", row["t"][0][0]):
+            row["t"] = [["Aller " + row["t"][0][0]], *row["t"][1:]]
         if len(row["t"]) == 1 and len(row["t"][0]) == 1 and _SIGN.fullmatch(text(row)):
             name = text(row).removeprefix("Station ")
             row["t"] = [[f"Choisir la station {name}" if name != text(row) else f"Cliquer sur « {name} »"]]

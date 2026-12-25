@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.modules.encyclopedia.services.guide_atlas_worlds import PLACE, TWELVE
 from tools.ganymede_guides import hand
+from tools.guide_atlas.words import WATCHES
 from tools.guide_atlas.zaaps import STEPS, STOPS, stop_key
 
 if TYPE_CHECKING:
@@ -26,6 +27,9 @@ START = "at"  # ID of the line "Aller en [x,y]" that opens a step
 _AWAY = frozenset({"ride", "go", "next_map", "path_follow", "go_place", "reach"})  # one stands elsewhere after these, nobody knows where
 _EDGE = frozenset({"side", "furthest"})
 _ON_THE_WAY = STOPS | _AWAY | _EDGE | {"walk", "exit", "through", "up", "down", "enter", "enter_ref"}
+_DOORS = frozenset({"named", "in_place", "surface"})  # a door, a stair, a passage: on the way only when nothing else follows
+_THERE = frozenset({"front_ref", "group_fight", "solo_fight", "phrase", "run_guide"})  # said of the position itself
+_GESTURES = frozenset({"say", "talk", "click", "ref", "place", "near", "stand"})  # what opens the way
 _TELLS = frozenset({"quest", "quest_moves"})  # neither starts nor ends a quest
 
 
@@ -117,6 +121,8 @@ def _name_world(slot: Slot | None, world: dict[str, str], facts: Facts) -> None:
 
 def arrival_last(slots: list[Slot], here: Place | None, after: Place | None) -> None:
     """"[x,y]: go out, 2 maps left": the way first, then where it ends."""
+    if _through_doors(slots, after):
+        return
     for index, heading in enumerate(slots):
         goal = _at(heading.fact)
         if goal is None or heading.fact.get("stop") or heading.stuck:
@@ -139,6 +145,80 @@ def arrival_last(slots: list[Slot], here: Place | None, after: Place | None) -> 
         elif out:
             continue
         here = goal
+
+
+def is_zone(fact: Fact) -> bool:
+    """"[x,y] (Srambad)": where a position is, not a place to go to."""
+    return fact["do"] == "in_place" and "at" not in fact
+
+
+def _rank(slot: Slot) -> int:
+    return next(rank for rank, unit in enumerate(slot.action["units"]) if unit is slot.unit)
+
+
+def _tips(slots: list[Slot]) -> int:
+    return next((rank for rank, slot in enumerate(slots) if slot.unit.get("advice") or slot.fact.get("key") == "tips"), len(slots))
+
+
+def way_after(slots: list[Slot], after: Place | None) -> tuple[Slot, list[Slot], list[Slot]] | None:
+    """"[x,y] (zone), a fight starts there: door, 2 maps up": the position of the next step, what is said of it, its way."""
+    slots = slots[:_tips(slots)]
+    found = next((rank for rank in range(len(slots) - 1, -1, -1) if _at(slots[rank].fact) == after and not slots[rank].fact.keys() & {"stop", "end"}), None) if after else None
+    if found is None or slots[found].stuck:
+        return None
+    heading, rest = slots[found], slots[found + 1:]
+    about = list(itertools.takewhile(lambda slot: is_zone(slot.fact) or slot.fact["do"] in _THERE or slot.fact["do"] == "ref" and "dungeon" in slot.fact, rest))
+    way = rest[len(about):]
+    codes = [slot.fact["do"] for slot in way]
+    watch = codes and way[-1].fact.get("item") in WATCHES
+    moved = codes and ({"walk", "at", "ride"} & {*codes} or codes[0] == "exit" or watch or codes[-1] == "say")
+    ends = codes and (codes[-1] not in _GESTURES | {"at"} or watch or codes[-1] == "say" and {"ride", "through"} & {*codes})
+    if not moved or not ends or any("miss" in slot.unit for slot in way):
+        return None
+    known = _ON_THE_WAY | _DOORS | _GESTURES | {"at"}
+    if any(code not in known and not slot.fact.get("stop") for code, slot in zip(codes, way, strict=True)):
+        return None
+    return (heading, about, way) if about or {*codes} - {"walk"} - _EDGE else None
+
+
+def _through_doors(slots: list[Slot], after: Place | None) -> bool:
+    """The way to the next step is read before its position, whatever door it passes."""
+    found = way_after(slots, after)
+    if not found:
+        return False
+    heading, about, way = found
+    last, goal = way[-1], heading.fact
+    beside = [slot for slot in about if slot.unit is heading.unit]
+    apart = list({id(slot.unit): slot for slot in about if slot.unit is not heading.unit}.values())
+    for slot in beside:
+        slot.drop()
+    walking = next((slot.fact["do"] for slot in reversed(way) if slot.fact["do"] not in _EDGE), "") == "walk"
+    if last.fact["do"] == "exit":
+        heading.move_after(last, goal, alone=True)
+    elif walking and not last.unit.get("hand"):
+        heading.move_after(last, {**goal, "end": True})
+    else:
+        heading.move_after(last, {**goal, "arrive": True}, alone=True)
+    holder, rank = next((unit, rank) for unit in last.action["units"][_rank(last):] for rank, fact in enumerate(unit.get("path", ())) if fact.get("to") == goal["to"])
+    holder["path"][rank + 1:rank + 1] = [slot.fact for slot in beside]
+    units = last.action["units"]
+    place = next(number for number, unit in enumerate(units) if unit is holder) + 1
+    for slot in apart:
+        units.insert(place, {key: value for key, value in slot.unit.items()})
+        slot.unit["path"], slot.unit["gone"] = [], True
+        place += 1
+    return True
+
+
+def rotated(slots: list[Slot], after: Place | None) -> list[Fact]:
+    """The facts in the order ``_through_doors`` gives them."""
+    slots = [slot for slot in slots if slot.fact["do"] not in ("zaap", "zaapi")]  # gone when the way is turned
+    found = way_after(slots, after)
+    if not found:
+        return [slot.fact for slot in slots]
+    heading, about, way = found
+    before = slots[:next(rank for rank, slot in enumerate(slots) if slot.fact is heading.fact)]
+    return [slot.fact for slot in (*before, *way, heading, *about, *slots[_tips(slots):])]
 
 
 def straight(slots: list[Slot], after: Place | None, facts: Facts) -> None:
@@ -253,4 +333,4 @@ def unsaid(steps: Sequence[dict[str, Any]]) -> list[str]:
     return problems
 
 
-__all__ = ["START", "Said", "arrival_last", "place_of", "quiet_quests", "straight", "unsaid", "without_stops"]
+__all__ = ["START", "Said", "arrival_last", "is_zone", "place_of", "quiet_quests", "rotated", "straight", "unsaid", "without_stops"]

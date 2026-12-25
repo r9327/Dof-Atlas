@@ -12,7 +12,7 @@ from typing import Any
 from tools.guide_atlas import catalog
 from tools.guide_atlas.facts import WORN, Facts
 from tools.guide_atlas.words import (
-    BAGS, DIRECTIONS, EXITS, LOOKS, PLACES, RANKS, RELATIONS, SIDES, UNITS, bare, of, times, with_article,
+    BAGS, DIRECTIONS, EXITS, LOOKS, PLACES, RANKS, RELATIONS, SIDES, UNITS, WATCHES, bare, of, times, with_article,
 )
 
 Run = list[Any]
@@ -139,7 +139,7 @@ class French:
         return [[f"aller {fact['maps']} map{'s' if fact['maps'] > 1 else ''} {DIRECTIONS[fact['to']]}"]], ""
 
     def _at(self, fact: dict[str, Any]) -> Said:
-        return [["jusqu'à " if fact.get("end") else "aller en "], position(fact["to"], fact.get("world", ""))], ""
+        return [["jusqu'à " if fact.get("end") else "arriver en " if fact.get("arrive") else "aller en "], position(fact["to"], fact.get("world", ""))], ""
 
     def _reach(self, fact: dict[str, Any]) -> Said:
         """The stop of a zaap whose position nobody knows."""
@@ -328,6 +328,8 @@ class French:
     def _ref(self, fact: dict[str, Any]) -> Said:
         if "dungeon" in fact:
             return self.dungeon(fact), ""
+        if fact.get("item") in WATCHES and not fact.get("quantity"):
+            return [["utiliser la "], *self.thing(fact)], ""
         return self.quest(fact) if "quest" in fact else self.thing(fact), ""
 
     # -- precisions -----------------------------------------------------------

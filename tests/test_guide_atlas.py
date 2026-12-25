@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import arrivals, catalog, fidelity, header, opponents, ready, travel, worlds
+from tools.guide_atlas import arrivals, catalog, fidelity, header, lines, opponents, ready, routes, travel, worlds
 from tools.guide_atlas.build import _told, build_guide, dump
 from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
@@ -187,6 +187,38 @@ class GuideAtlasTests(unittest.TestCase):
         there = {**_at(-7, -3), "end": True}  # the way stays, and says where it ends
         self.assertEqual(self._travel(way, after=(-7, -3), world="Xelorium"), ([*way, there], []))
         self.assertEqual(self._travel(way, after=(-7, -3), miss=True, more=2)[0], way)  # something there was not read
+
+    def test_a_road_with_a_ride_becomes_its_arrival(self) -> None:
+        way = [_at(-7, -3), {"do": "ride", "at": "bateau"}, _walk(1, "left")]
+        slots = travel.slots_of({"actions": [{"n": 1, "units": [{"path": copy.deepcopy(way)}]}]})
+        routes.shorten(slots, (-7, -3))
+        self.assertEqual(slots[0].unit["path"], way[:1])
+        kept = travel.slots_of({"actions": [{"n": 1, "units": [{"path": copy.deepcopy(way)}]}]})
+        routes.shorten(kept, (20, 20))  # the next step is elsewhere: the way stays
+        self.assertEqual(kept[0].unit["path"], way)
+
+    def test_the_way_to_the_next_step_is_read_before_its_position(self) -> None:
+        zone, stairs = {"do": "in_place", "areas": [54]}, {"do": "named", "name": 545571}
+
+        def turned(*path: dict) -> list[dict]:
+            slots = travel.slots_of({"actions": [{"n": 1, "units": [{"path": [fact]} for fact in copy.deepcopy([*path])]}]})
+            order = arrivals.rotated(slots, (2, 2))
+            arrivals.arrival_last(slots, None, (2, 2))
+            left = [fact for unit in slots[0].action["units"] if not unit.get("gone") for fact in unit["path"]]
+            self.assertEqual([fact["do"] for fact in left], [fact["do"] for fact in order])
+            return left
+
+        self.assertEqual(turned(_at(2, 2), zone, stairs, _walk(1, "left")), [stairs, _walk(1, "left"), {**_at(2, 2), "end": True}, zone])
+        self.assertEqual(turned(_at(2, 2), _walk(1, "left"), stairs), [_walk(1, "left"), stairs, {**_at(2, 2), "arrive": True}])
+        fight = {"do": "group_fight"}  # it starts there, not on the way
+        self.assertEqual(turned(_at(2, 2), fight, {"do": "exit"}, _walk(1, "left"))[-1], fight)
+        click = {"do": "click", "at": "coffre"}
+        self.assertEqual(turned(_at(2, 2), _walk(1, "left"), click)[0], _at(2, 2))  # done once there
+
+    def test_an_object_won_on_a_monster_says_so(self) -> None:
+        writer = lines.Writer(self.facts, 2286)
+        said = writer.write({"n": 1, "units": [{"path": [{"do": "ref", "item": 26096}, {"do": "rate", "percent": "10"}, {"do": "ref", "monster": 6790}]}]}, {})
+        self.assertEqual("".join(run[0] for run in said[0].runs), "Jouet brigandin à 10 % sur Démoloch")
 
     def test_the_control_blocks_anything_else_that_goes(self) -> None:
         talk = {"do": "talk", "npcs": [393]}

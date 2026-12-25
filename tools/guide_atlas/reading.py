@@ -21,11 +21,15 @@ _STEP = re.compile(r"\bétapes? (\d+)")
 _ELSEWHERE = re.compile(r"\bguide\b", re.I)
 
 
+_ON_THE_WAY = re.compile(r"(?:Aller|Passer|Prendre|Sortir|Monter|Descendre|Entrer|Utiliser la|Arriver)\b")
+
+
 def unreadable(guide: dict[str, Any]) -> list[str]:
     """What the player would stumble on, step by step, then in the header."""
     problems: list[str] = []
-    for step in guide["steps"]:
-        problems += [f"étape {step['n']} : {found}" for found in (*_empty(step), *_colons(step), *_far(step, len(guide["steps"])))]
+    for step, after in zip(guide["steps"], [*guide["steps"][1:], {}], strict=True):
+        problems += [f"étape {step['n']} : {found}" for found in (
+            *_empty(step), *_colons(step), *_far(step, len(guide["steps"])), *_backwards(step, after.get("at")))]
         for line in _shown(step):
             problems += [f"étape {step['n']} : {found}" for found in _defects(layout.text(line))]
     top = guide["header"]
@@ -56,6 +60,18 @@ def _colons(step: dict[str, Any]) -> Iterator[str]:
     lines = _shown(step)
     if lines and layout.text(lines[-1]).endswith(":"):
         yield f"« : » sans liste : {layout.text(lines[-1])[-80:]!r}"
+
+
+def _backwards(step: dict[str, Any], goal: list[int] | None) -> Iterator[str]:
+    """"Aller en [x,y]", then the way that leads there: the player reads the way first."""
+    said = [layout.text(line) for line in _shown(step)]
+    starts = [rank for rank, line in enumerate(said) if goal and re.match(rf"Aller en \[{goal[0]},{goal[1]}\][^:]*$", line)]
+    way = said[starts[-1] + 1:] if starts and goal else []
+    if goal and any(f"[{goal[0]},{goal[1]}]" in line for line in way):
+        return  # a round trip: the way back says it
+    if way and all(_ON_THE_WAY.match(line) for line in way) and {line.split(" ")[0] for line in way} - {"Aller"} and any(
+            re.match(r"Aller \d", line) for line in way):
+        yield f"chemin écrit après son arrivée : {said[starts[-1]]!r}"
 
 
 def _far(step: dict[str, Any], last: int) -> Iterator[str]:

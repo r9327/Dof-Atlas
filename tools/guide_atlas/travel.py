@@ -212,8 +212,8 @@ class _Step:
         if not any(row.fact["do"] in WAY for row in way):
             if code == "exit" or written and any(row.fact["do"] == "exit" for row in way):
                 self.inside = ""
-            if written:
-                self.here = written
+            if written:  # "[5,2] in this dimension: the way there": nobody stands there yet
+                self.here = self.here if self.slots[stop:stop + 1] and arrivals.is_zone(self.slots[stop].fact) else written
             elif code in _INSIDE:
                 self._goes_in(slot.fact)
             return max(stop, index + 1)
@@ -318,7 +318,7 @@ def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str 
     before, kept = [slot.fact for slot in slots_of(step)], [slot.fact for slot in slots_of(simple)]
     if before == kept:
         return []
-    problems = []
+    problems: list[str] = []
     ways = {*WAY, *_EDGE, "at", "reach"} if world == WORLD else {"zaap", "zaapi", "at", "reach"}
     named = [fact for fact in before if fact["do"] in ("quest", "quest_moves") and fact.get("quest") in quests]
     freed = [id(fact) for rank, fact in enumerate(before) if fact["do"] == "walk" and _from_zaap(before[:rank])]
@@ -326,15 +326,11 @@ def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str 
     passed = {tuple(slot.fact["to"]) for slot in road[1] if slot.fact["do"] == "at"} if road else set()
     out = next((slot for slot in road[1] if slot.fact["do"] == "exit"), None) if road else None
     freed += [id(slot.fact) for slot in road[1] if slot is not out] if road else []
-    wanted = [fact for fact in before if fact["do"] not in ways and fact not in named]
-    left = iter(wanted)
-    for fact in (fact for fact in kept if fact["do"] not in ways and fact not in named):
-        skipped = list(itertools.takewhile(lambda row, fact=fact: row != fact, left))
-        if any(id(row) not in freed for row in skipped):
-            problems.append("une action autre qu'un déplacement a changé")
-            break
-    if any(id(row) not in freed for row in left) or len([fact for fact in kept if fact["do"] not in ways and fact not in named]) > len(wanted):
-        problems.append("une action autre qu'un déplacement a disparu")
+    told_now = [fact for fact in kept if fact["do"] not in ways and fact not in named]
+    orders = [[fact for fact in facts_in if fact["do"] not in ways and fact not in named]
+              for facts_in in (before, arrivals.rotated(slots_of(step), after))]
+    gaps = [_gap(told_now, order, freed) for order in orders]
+    problems += [] if "" in gaps else [gaps[0]]
     said = {tuple(fact["to"]) for fact in kept if fact["do"] == "at"}
     known = dict.fromkeys(tuple(fact["to"]) for fact in before if fact["do"] == "at")
     problems += [f"position [{x},{y}] perdue" for x, y in known if (x, y) not in said | told | passed]
@@ -349,6 +345,17 @@ def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str 
     return problems
 
 
+def _gap(kept: list[Fact], order: list[Fact], freed: list[int]) -> str:
+    """What stands between the written facts and this order of the source: only a freed way may be missing."""
+    left = iter(order)
+    for fact in kept:
+        if any(id(row) not in freed for row in itertools.takewhile(lambda row, fact=fact: row != fact, left)):
+            return "une action autre qu'un déplacement a changé"
+    if any(id(row) not in freed for row in left) or len(kept) > len(order):
+        return "une action autre qu'un déplacement a disparu"
+    return ""
+
+
 def _from_zaap(before: list[Fact]) -> bool:
     """Whole maps walked straight from a zaap: outdoors, whatever the world of the step."""
     last = next((fact for fact in reversed(before) if fact["do"] not in ("walk", *_EDGE)), None)
@@ -360,9 +367,9 @@ def _reached(step: dict[str, Any], before: list[Fact], facts: Facts) -> set[Plac
     here = arrivals.place_of(step)
     told: Place | None = None
     found = set()
-    for fact in before:
+    for fact, following in zip(before, [*before[1:], None], strict=True):
         if fact["do"] == "at":
-            told = tuple(fact["to"])
+            told = told if following and arrivals.is_zone(following) else tuple(fact["to"])
             continue
         if fact["do"] not in WAY:
             here, told = told or here, None

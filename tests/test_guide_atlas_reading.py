@@ -58,6 +58,13 @@ class GuideReadingTests(unittest.TestCase):
         written["steps"][0]["lines"][0]["r"] = ["conseil"]
         self.assertIn("rien de visible", unreadable(written)[0])
 
+    def test_a_way_written_after_its_arrival_blocks(self) -> None:
+        guide = self._guide("Aller en [3,4]", "Sortir", "Aller 2 maps à droite", more=1)
+        guide["steps"][1]["at"] = [3, 4]
+        self.assertIn("chemin écrit après son arrivée", " | ".join(unreadable(guide)))
+        guide["steps"][0]["lines"].reverse()
+        self.assertEqual(unreadable(guide), [])
+
     def test_what_reads_well_does_not_block(self) -> None:
         self.assertEqual(unreadable(self._guide(
             "Vérifier les objets :", "1 × Pomme", "Répondre « Tenter de le calmer »", "Aller à l'étape 3",
@@ -93,6 +100,10 @@ class GuideReadingTests(unittest.TestCase):
     def test_a_way_has_its_verb_and_a_link_back_says_so(self) -> None:
         self.assertEqual(_read(_row(1, "Porte du fond"), _row(2, "L'étape 4"), _row(3, "Temple, l'étape 8, l'étape 9")),
                          ["Passer par la porte du fond", "Revenir à la liste, à l'étape 4", "Temple (étape 8 et étape 9)"])
+
+    def test_a_place_named_alone_gets_its_verb(self) -> None:
+        self.assertEqual(_read(_row(1, "Temple des Douze"), _row(2, "Cloche vers l'île"), _row(3, "1 map en bas")),
+                         ["Entrer dans le Temple des Douze", "Prendre la cloche vers l'île", "Aller 1 map en bas"])
 
     def test_a_heading_whose_content_is_only_advice_to_write_is_not_shown_alone(self) -> None:
         rows = layout.arrange([_row(1, "Remarques sur le gardien :"), _row(2, "Conseil à écrire", r=["conseil"]), _row(3, "Sortir")])

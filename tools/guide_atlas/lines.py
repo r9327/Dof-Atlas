@@ -13,7 +13,7 @@ from typing import Any
 from tools.ganymede_guides import hand
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import KINDS, French, Run, answer, entity, position
-from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT
+from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT, SKIS, WATCHES
 
 UNREAD = "Action à préciser"
 FIGHTS = frozenset({"fight", "solo_fight", "group_fight"})
@@ -82,7 +82,7 @@ class Line:
     def listed(self) -> bool:
         """A thing to have or a monster to beat: the only lines with their own tick."""
         first = next((fact for fact in self.facts if fact["do"] not in PIECES), {})
-        return first.get("do") in LISTED and ("item" in first or "monster" in first)
+        return first.get("do") in LISTED and (first.get("item") not in WATCHES or "quantity" in first) and ("item" in first or "monster" in first)
 
     def flag(self, reason: str) -> None:
         if reason and reason not in self.todo:
@@ -213,6 +213,7 @@ class Writer:
     def _line(self, group: list[dict[str, Any]]) -> Line:
         line = Line(facts=group)
         before = ""
+        line_before: dict[str, Any] = {}
         for fact in group:
             code = fact["do"]
             runs, reason = self.french.say(fact)
@@ -228,7 +229,7 @@ class Writer:
             if code == "at" and before and before not in WALKS and before != "at" and (before == "reach" or not fact.get("end")):
                 runs = [["en "], runs[1]]
             if line.runs:
-                line.runs.append([" : " if fact.get("opens") else _link(before, code)])
+                line.runs.append([" : " if fact.get("opens") else _dropped_on(line_before, fact) or _link(before, code)])
                 runs = [[f"({runs[0][0]})"]] if code == "see_below" else runs
                 if code in WALKS and before in WALKS:
                     runs = [[runs[0][0].removeprefix("aller ")]]
@@ -236,6 +237,7 @@ class Writer:
             before = code if code not in PRECISIONS or not before else before
             if code == "or":
                 before = "or"
+            line_before = fact
         return line
 
     def _explain(self, lines: list[Line], action: dict[str, Any], solved: dict[str, Any], unit: dict[str, Any]) -> None:
@@ -245,6 +247,10 @@ class Writer:
             if first.get("do") != "ref" or not ("item" in first or "monster" in first):
                 continue
             verb = self._game_verb(first, solved)
+            if verb and "item" in first and any(fact["do"] == "rate" for fact in line.facts):
+                verb = "Obtenir"  # "at 10 % on this monster": shown or brought later, won first
+            if not verb and first.get("item") in SKIS and "quantity" not in first:
+                verb = "Prévoir"  # the frigostian carrier asks for them
             if verb:
                 line.runs = [[verb + " "], *line.runs]
 
@@ -365,6 +371,14 @@ def _joined(lines: list[Line]) -> list[Line]:
             continue
         out.append(line)
     return out
+
+
+def _dropped_on(before: dict[str, Any], fact: dict[str, Any]) -> str:
+    """"At 20 % on the monsters and 100 % on this one"."""
+    monster = fact["do"] == "ref" and "monster" in fact
+    if monster and (before.get("do") == "rate" or before.get("do") == "obtain" and "item" in before):
+        return " sur "
+    return " et " if fact["do"] == "rate" and before.get("do") == "monsters" else ""
 
 
 def is_unread(line: Line) -> bool:
