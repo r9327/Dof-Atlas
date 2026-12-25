@@ -1403,13 +1403,23 @@
 "1|Sortir de l'arbre",
 "1|Aller en [-53,15]",
 "1|Monter les marches",
-"1|Aller 1 map à droite, 1 map en bas, 2 maps à gauche"
+"1|Aller 1 map à droite, 1 map en bas, 2 maps à gauche jusqu'à [-54,16]"
 ],
 "out": [
 [
-"at",
--54,
-16
+"walk",
+1,
+"à droite"
+],
+[
+"walk",
+1,
+"en bas"
+],
+[
+"walk",
+2,
+"à gauche"
 ]
 ]
 },
@@ -8158,8 +8168,7 @@
 "1|Passer par l'entrée des égouts",
 "1|Parler à {npc:3047}, répondre « Donner les poils »",
 "3|Sortir",
-"4|Aller 1 map à gauche",
-"5|Aller 3 maps en haut jusqu'à [-22,33]"
+"5|Aller en [-22,33]"
 ]
 },
 "2263.450": {
@@ -9264,7 +9273,7 @@
 "1|30 × {item:23902} : Mineur 200",
 "1|Avec le métier : la récolter dans la dimension de Wukin et Wukang",
 "1|Sans le métier : l'acheter à l'hôtel de vente des ressources, à l'étape 44",
-"1|3. Aller en [-1,-3]"
+"1|3. Aller 2 maps en bas jusqu'à [-1,-3]"
 ]
 },
 "2271.61": {
@@ -13139,7 +13148,7 @@
 "1|Ramasser 3 × {item:13863}, un à chacune de ces positions :",
 "1|1. En [-85,-44], cliquer sur les sacs à gauche",
 "1|2. En [-65,-57], cliquer sur le traîneau en bas",
-"1|3. En [-63,-47], cliquer sur la caisse en haut à droite",
+"1|3. En [-63,-49], cliquer sur la caisse en haut à droite",
 "1|Vérifier que vous avez :",
 "2|☐ 1 × {item:11250}",
 "3|☐ 1 × {item:11254}",

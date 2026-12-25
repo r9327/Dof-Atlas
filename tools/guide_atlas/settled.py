@@ -1,0 +1,59 @@
+"""Positions and worlds settled one by one, each with its written proof.
+
+``settled.json``: "guide.step" -> ``of`` (fingerprint of the source facts the proof was written from),
+``proof`` (French, one sentence) and what it settles:
+``at`` the position of the step (null: the source only fills a blank, there is nowhere to go),
+``world`` the world it is in ("" when the game itself cannot tell: never copied),
+``swap`` a position written in a line -> the right one.
+
+The proof always is a fact of the game data or of the source way, never a guess: what
+nothing proves stays out of this table and is told as unsure.
+"""
+from __future__ import annotations
+
+import copy
+import json
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from tools.guide_atlas.rewrites import fingerprint
+
+TABLE = Path(__file__).with_name("settled.json")
+
+
+@cache
+def table() -> dict[str, Any]:
+    return json.loads(TABLE.read_text(encoding="utf-8"))
+
+
+def source(extracted: dict[str, Any]) -> dict[str, Any]:
+    """The source facts of a guide with what was settled; the facts given are left as they are."""
+    number = extracted["source"]["guide_id"]
+    if not any(key.startswith(f"{number}.") for key in table()):
+        return extracted
+    steps = [_step(step, entry) if (entry := table().get(f"{number}.{step['step']}")) else step for step in extracted["steps"]]
+    return {**extracted, "steps": steps}
+
+
+def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    step = copy.deepcopy(step)
+    where = step.get("position")
+    if "at" in entry:
+        place = entry["at"]
+        step["position"] = where = {**(where or {}), "x": place[0], "y": place[1]} if place else None
+    if "world" in entry and where:
+        where["settled"] = entry["world"]
+    swap = {tuple(map(int, old.split(","))): new for old, new in entry.get("swap", {}).items()}
+    for action in step["actions"] if swap else ():
+        for unit in action.get("units", ()):
+            for fact in unit.get("path", ()):
+                if isinstance(fact.get("to"), list) and tuple(fact["to"]) in swap:
+                    fact["to"] = list(swap[tuple(fact["to"])])
+    return step
+
+
+def outdated(number: int, steps: list[dict[str, Any]]) -> list[str]:
+    """Proofs written from a source that has changed since."""
+    return [f"étape {step['step']} : preuve écrite d'après une source qui a changé, à relire" for step in steps
+            if (entry := table().get(f"{number}.{step['step']}")) and entry["of"] != fingerprint(step)]

@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, conditions, exits, header, layout, needs, opponents, ready, rewrites, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, conditions, exits, header, layout, needs, opponents, ready, rewrites, settled, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -23,7 +23,7 @@ REASONS = frozenset({"capture", "conseil", "info"})
 
 def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mapping[str, Any],
                 facts: Facts) -> dict[str, Any]:
-    number = int(extracted["source"]["guide_id"])
+    number, extracted = int(extracted["source"]["guide_id"]), settled.source(extracted)
     pairs = list(zip(extracted["steps"], resolved["steps"], strict=True))
     top = {"prerequisites": header.prerequisites(pairs, facts, row.get("public_tree_prerequisite_guide_ids") or []),
            "preparation": header.preparation(pairs, facts)}

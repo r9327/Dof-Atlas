@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import arrivals, exits, fidelity, header, opponents, ready, rewrites, travel, worlds
+from tools.guide_atlas import arrivals, exits, fidelity, header, opponents, ready, rewrites, settled, travel, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.reading import unreadable
@@ -23,11 +23,15 @@ MAX_BLOCKS = 128
 
 
 def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> list[str]:
-    problems: list[str] = []
+    number = extracted["source"]["guide_id"]
+    problems = settled.outdated(number, extracted["steps"])
+    problems += [f"étape {step['step']} : réécrite d'après une source qui a changé, à relire" for step in extracted["steps"]
+                 if (entry := rewrites.of(number, step["step"])) and entry["of"] != rewrites.fingerprint(step)]
+    extracted = settled.source(extracted)
     wanted = [(step["stable_id"], step["step"]) for step in extracted["steps"]]
     if [(step["id"], step["n"]) for step in guide["steps"]] != wanted:
         problems.append("étapes ou ordre différents de la source")
-    number, counted = extracted["source"]["guide_id"], header.counted(guide["header"])
+    counted = header.counted(guide["header"])
     notes = [*guide["header"]["preparation"]["notes"], *guide["header"]["prerequisites"]["told"]]
     needs = guide["header"]["prerequisites"]
     left = ready.strip(extracted["steps"], needs["advised"], counted, lambda _unit: [])[0]
@@ -37,8 +41,6 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         problems += [f"étape {step['step']} : {gap}" for gap in ready.lost(
             step, rest, lambda units: fidelity.expected(units, facts, number), {*listed, *fidelity.written(notes, facts)},
             "\n".join("".join(run[0] for run in row["t"]) for row in mine), counted, needs["advised"])]
-    problems += [f"étape {step['step']} : réécrite d'après une source qui a changé, à relire" for step in extracted["steps"]
-                 if (entry := rewrites.of(number, step["step"])) and entry["of"] != rewrites.fingerprint(step)]
     quests = [step["quests"] for step in guide["steps"]]
     left = opponents.complete(left, quests, facts)
     simple = travel.simplify(left, facts, quests)

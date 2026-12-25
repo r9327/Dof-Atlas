@@ -54,7 +54,11 @@ def of_steps(steps: Sequence[dict[str, Any]], facts: Facts) -> list[str | None]:
         where = step.get("position")
         if where is None:
             found.append(None)
-            before = None
+            before = step
+            continue
+        if "settled" in where:
+            world, inside, before = where["settled"], UNSURE, step
+            found.append(world)
             continue
         place, said, here = (where["x"], where["y"]), where["world"], among((where["x"], where["y"]), facts)
         zone, way = _arrival(before, place, facts)
@@ -83,7 +87,7 @@ def of_steps(steps: Sequence[dict[str, Any]], facts: Facts) -> list[str | None]:
 
 def _doubt_mislabelled(found: list[str | None], steps: Sequence[dict[str, Any]], facts: Facts) -> None:
     """Where the source once said "Twelve" for a dimension, a map that also exists there needs a proof."""
-    mistaken = {world for world, step in zip(found, steps, strict=True) if world and world != TWELVE and step["position"]["world"] == TWELVE}
+    mistaken = {world for world, step in zip(found, steps, strict=True) if world and world != TWELVE and step["position"]["world"] == TWELVE and "settled" not in step["position"]}
     for index, step in enumerate(steps):
         where = step.get("position")
         if where is None or found[index] != TWELVE or not mistaken & among((where["x"], where["y"]), facts):
@@ -211,7 +215,7 @@ def misplaced(steps: Sequence[dict[str, Any]], source: Sequence[dict[str, Any]],
             problems.append(f"{where} : le jeu place ce PNJ en {', '.join(WORLDS[key].name for key in sorted(seen))}, pas au Monde des Douze")
         if step["at"] and "world" not in step and tuple(step["at"]) not in by_zaap:
             problems += [f"{where} : {why}" for why in _wrong(tuple(step["at"]), said[:1], "", facts)]
-        if step["at"] and "world" in step and origin["position"]["world"] == TWELVE and among(tuple(step["at"]), facts) == {TWELVE}:
+        if step["at"] and step.get("world") and origin["position"]["world"] == TWELVE and among(tuple(step["at"]), facts) == {TWELVE}:
             problems.append(f"{where} : position du monde normal donnée ailleurs")
         before = ""
         for line in (*step["lines"], *step["tips"]):

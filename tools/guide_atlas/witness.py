@@ -89,6 +89,9 @@ def settle(worlds: list[str | None], steps: Sequence[dict[str, Any]], facts: Fac
     for index, step in enumerate(steps):
         if worlds[index] is None:
             continue
+        if "settled" in step["position"]:
+            worlds[index], proved[index] = step["position"]["settled"], bool(step["position"]["settled"])
+            continue
         seen, wanted = met(step, facts), asked(step, facts)
         if len(seen) == 1 and worlds[index] not in seen | wanted and (worlds[index] in (UNSURE, TWELVE) or seen == {TWELVE}):
             worlds[index], proved[index] = next(iter(seen)), True
@@ -111,12 +114,14 @@ def _shifted(start: tuple[int, int] | None, way: list[dict[str, Any]]) -> tuple[
 
 def _way(step: dict[str, Any], place: tuple[int, int], facts: Facts) -> str | None:
     """How the step reaches the next place, map by map: world of the zaap taken, "" on foot, None when it does not add up."""
-    path = [fact for fact in _facts(step) if fact["do"] in ("walk", "zaap") or fact["do"] in MOVES and fact["do"] != "at" or _crosses(fact)]
+    path = [fact for fact in _facts(step) if fact["do"] in ("walk", "zaap", "zaapi") or fact["do"] in MOVES and fact["do"] != "at" or _crosses(fact)]
     stops = [rank for rank, fact in enumerate(path) if fact["do"] == "zaap"]
     way = path[stops[-1]:] if stops else path
     out = max((rank for rank, fact in enumerate(way) if fact["do"] == "exit"), default=0)
-    if any(fact["do"] in MOVES - {"zaap", "walk", "exit"} for fact in way[out:]):
+    if any(fact["do"] in MOVES - {"zaap", "zaapi", "walk", "exit"} for fact in way[out:]):
         return None  # went in somewhere, and never came out
+    if any(fact["do"] == "zaapi" for fact in way) and not any(_crosses(fact) for fact in way[1 if stops else 0:]):
+        return TWELVE  # only the cities of the World of the Twelve have zaapis
     if any(_crosses(fact) for fact in way[1 if stops else 0:]) or not any(fact["do"] == "walk" for fact in way):
         return None
     landings = [tuple(path[rank]["to"]) if path[rank].get("to") else facts.zaaps.get(stop_key(path[rank], place)) for rank in stops]

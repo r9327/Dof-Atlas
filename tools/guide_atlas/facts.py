@@ -15,6 +15,7 @@ from tools.guide_atlas import travel, zaaps
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = ROOT / "data/encyclopedia/guides"
+MOST = 0.8  # share of its zones that makes an area belong to one world
 TABLES = ("items", "item_types", "monsters", "npcs", "quests", "quest_objectives", "subareas", "areas",
           "dungeons", "achievements", "jobs", "recipes", "maps_information")
 SOUL_STONE_TYPES = frozenset({83, 85})
@@ -150,9 +151,14 @@ class Facts:
     def worlds_of(self, fact: dict[str, Any]) -> set[str]:
         """Worlds of the zones a source fact names."""
         zones = {int(zone) for zone in fact.get("subareas", ())}
-        areas = {int(area) for area in fact.get("areas", ())}
-        zones |= {zone for zone, row in self.tables["subareas"].items() if int(row.get("areaId") or 0) in areas} if areas else set()
-        return {self._zone_worlds[zone] for zone in zones if zone in self._zone_worlds}
+        worlds = {self._zone_worlds[zone] for zone in zones if zone in self._zone_worlds}
+        for area in map(int, fact.get("areas", ())):
+            count = Counter(self._zone_worlds[zone] for zone, row in self.tables["subareas"].items()
+                            if int(row.get("areaId") or 0) == area and zone in self._zone_worlds)
+            most = count.most_common(1)
+            # "in Incarnam": its one celestial temple does not make the area uncertain.
+            worlds |= {most[0][0]} if most and most[0][1] >= MOST * count.total() else set(count)
+        return worlds
 
     @cached_property
     def zaaps(self) -> dict[tuple[Any, ...], tuple[int, int]]:
