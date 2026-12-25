@@ -34,6 +34,7 @@ class _Block:
     status: str | None
     questid: int | None
     number: int
+    title: str = ""
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Segment:
     pieces: list[str | Ref] = field(default_factory=list)
     images: int = 0
     highlights: list[str] = field(default_factory=list)  # transient, never written
+    quest_title: str = ""  # transient, never written
 
     @property
     def refs(self) -> list[Ref]:
@@ -88,7 +90,7 @@ class _StepParser(HTMLParser):
         block = self.block
         self.current = Segment(kind=kind, block_status=block.status if block else None,
                                ganymede_quest_id=block.questid if block else None,
-                               block_number=block.number if block else None)
+                               block_number=block.number if block else None, quest_title=block.title if block else "")
         return self.current
 
     def _target(self) -> Segment:
@@ -106,7 +108,7 @@ class _StepParser(HTMLParser):
                 self._flush()
                 self.blocks_seen += 1
                 status = a.get("status", "").strip() or None
-                self.block = _Block(status, _positive_int(a.get("questid")), self.blocks_seen)
+                self.block = _Block(status, _positive_int(a.get("questid")), self.blocks_seen, a.get("questname", ""))
             elif self.current is not None and self.current.kind == "free":
                 self._flush()
         elif tag == "checkbox":

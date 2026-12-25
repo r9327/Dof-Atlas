@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.ganymede_guides import source
-from tools.guide_atlas import catalog
+from tools.guide_atlas import catalog, conditions
 from tools.guide_atlas.build import FORMAT, build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.fidelity import misread, unlinked
@@ -48,8 +48,9 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
         output.mkdir(parents=True, exist_ok=True)
     for number in selected or sorted(catalog.GUIDES):
         extracted = _json(GUIDES / f"ganymede_extracted/{number}.json")
-        guide = build_guide(extracted, _json(GUIDES / f"ganymede_resolved/{number}.json"), listed[number], facts)
-        problems = blocking(guide, extracted, facts) + _against_source(number, guide, extracted, report)
+        resolved = _json(GUIDES / f"ganymede_resolved/{number}.json")
+        guide = build_guide(extracted, resolved, listed[number], facts)
+        problems = blocking(guide, extracted, facts) + conditions.problems(guide, resolved["steps"], facts) + _against_source(number, guide, extracted, report)
         if problems:
             report["blocking"][guide["id"]] = problems
         report["guides"] += 1
