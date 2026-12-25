@@ -17,6 +17,8 @@ from typing import Any
 
 from tools.guide_atlas.facts import Facts
 
+UNKNOWN = "adversaire inconnu"
+UNKNOWN_BOTH = "solo ou groupe et adversaire : inconnus"
 FIGHTS = frozenset({"fight", "solo_fight", "group_fight"})
 IN_ONE_FIGHT = 6  # quest objective "beat N X in one fight"
 BEATEN = frozenset({IN_ONE_FIGHT, 14, 16})
@@ -176,3 +178,31 @@ def _once(fact: dict[str, Any], facts: Facts) -> None:
         kept.append(row)
     if kept:
         fact["foes"] = kept
+
+
+# --- What a line says of its fight -------------------------------------------------
+
+_STARTED = re.compile(r"(?<!avant de )(?<!celui qui )(?P<how>\bpour lancer (?:le|un)|\blance (?:le|un)|\b[Ll]ancer (?:le|un)|(?<!\w)[Uu]n) combat(?P<kind> tactique)?(?P<mode> en solo| de groupe)?(?!\w)")
+_BEGINS = re.compile(r"^(?: tactique)?(?: en solo| de groupe)? (?:peut commencer|commence)(?!\w)")
+_MODE = re.compile(r"\ben groupe\b|\bà plusieurs\b|\bpersonnages?\b|\bjoueurs\b|\ben solo\b|\bde groupe\b|\bà \d+ au maximum\b|\bà 2 au plus\b", re.I)
+_NAMED = re.compile(r"\bcontre\b|: \d|\(\d| de \d+ monstres|:$", re.I)
+
+
+def tell_unknown(row: dict[str, Any], after: dict[str, Any] | None) -> None:
+    """A fight the line starts without saying against whom, or how many may join: the line says it is unknown."""
+    if after and after["t"][0][0].startswith("Vaincre "):
+        return  # the next line names them
+    text = "".join(run[0] for run in row["t"])
+    if "Conseil à écrire" in text or UNKNOWN in text:
+        return
+    for index, run in enumerate(row["t"]):
+        found = _STARTED.search(run[0]) if len(run) == 1 else None
+        if found is None:
+            continue
+        rest = run[0][found.end():] + "".join(mine[0] for mine in row["t"][index + 1:])
+        begins = found["how"] not in ("un", "Un") or bool(_BEGINS.match(rest))
+        if not begins or _NAMED.search(rest) or any(len(mine) > 1 and mine[1] in ("monster", "boss") for mine in row["t"][index + 1:]):
+            return
+        known = found["mode"] or _MODE.search(rest)
+        run[0] = f"{run[0][:found.end()]} ({UNKNOWN if known else UNKNOWN_BOTH}){run[0][found.end():]}"
+        return

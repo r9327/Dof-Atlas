@@ -112,6 +112,8 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
     images = sum((action.get("image") or {}).get("count", 0) for action in step["actions"])
     if images and not any(row.get("img") for row in rows):
         rows[-1]["img"] = images
+    for row, after in zip(rows, [*rows[1:], None], strict=True):
+        opponents.tell_unknown(row, after)
     if step.get("start") and where:
         rows.insert(0, {"id": arrivals.START, "t": [["Aller en "], position([where["x"], where["y"]])]})
     return {
