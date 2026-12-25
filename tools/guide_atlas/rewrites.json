@@ -9,6 +9,21 @@
 "6|2. Aller 1 map en haut jusqu'à [-2,-4]"
 ]
 },
+"2203.28": {
+"of": "8fda06e3e700",
+"lines": [
+"1|Équiper {item:30832} reçu, puis combattre sur cette map jusqu'à obtenir {item:16663}",
+"1|Garder le couteau équipé tant que vous êtes à Incarnam : d'autres viandes serviront, sauf si vous les avez achetées",
+"1|Entrer dans l'atelier des chasseurs",
+"1|Passer par l'établi",
+"1|Fabriquer 1 × {item:16670}",
+"3|Sortir",
+"4|Aller en [0,-3]"
+],
+"told": [
+1
+]
+},
 "2203.61": {
 "of": "82ea39ccae8c",
 "lines": [
@@ -24,6 +39,19 @@
 "1|Entrer par la grille d'entrée"
 ]
 },
+"2203.171": {
+"of": "29f32817f6d2",
+"lines": [
+"1|Entrer dans la bibliothèque",
+"1|Monter les marches",
+"1|Parler à Aisling, répondre « Montrer le parchemin »",
+"1|Descendre l'escalier",
+"1|Parler à {npc:1574}, répondre « Se renseigner sur la nouvelle bibliothèque de la cité » pour terminer la quête {quest:1990}",
+"2|Lui parler à nouveau, répondre « Demander s'il est possible de parcourir l'ouvrage qu'il a imprimé » pour commencer la quête {quest:1991}",
+"2|Bien lire le document jusqu'au bout",
+"3|Monter l'escalier"
+]
+},
 "2203.174": {
 "of": "c9ad62640b34",
 "lines": [
@@ -31,6 +59,16 @@
 "2|Vérifier que vous avez les ressources de l'étape : elles sont dans « À préparer »",
 "9|Sortir",
 "10|Aller en [2,-14]"
+]
+},
+"2203.230": {
+"of": "16940246c397",
+"lines": [
+"1|Débloquer d'abord le zaap de la Montagne des Craqueleurs en [-5,-8], puis revenir ici",
+"1|Utiliser {item:19749} dans vos objets de quête",
+"1|Parler à {npc:4386}, répondre « Comprendre que vous n'avez pas affaire à un fantôme pacifique et défendre votre peau » pour lancer le combat de groupe contre {monster:5287} (ce PNJ)",
+"1|Une fois le combat gagné, reparler à {npc:4386}",
+"3|Aller en [2,-14]"
 ]
 },
 "2205.1": {
@@ -229,6 +267,21 @@
 1
 ]
 },
+"2208.32": {
+"of": "c4e3d545c81d",
+"lines": [
+"1|En recherche de groupe : parler à {npc:3007} devant le donjon, avant de le faire",
+"1|Terminer le donjon {dungeon:92}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:160}, répondre « Lui offrir la racine lunaire de ginsengoku » pour terminer la quête {quest:1670}",
+"2|Obtenir {item:17078}",
+"3|La suite termine à 100 % l'Île de Moon",
+"5|Aller en [30,5]"
+],
+"told": [
+1
+]
+},
 "2209.2": {
 "of": "2ab331dc8730",
 "lines": [
@@ -307,6 +360,35 @@
 "1|Aller en [-22,-24]"
 ]
 },
+"2209.66": {
+"of": "5960f9820991",
+"lines": [
+"1|Bien choisir la réponse : une erreur peut coûter 30 000 kamas",
+"1|Parler à {npc:2584}, répondre « Donner un Insigne de Malveilleur »",
+"3|Aller 1 map en haut",
+"4|Aller 1 map à gauche",
+"5|Monter les marches",
+"6|Aller 1 map à gauche",
+"7|Descendre l'escalier",
+"7|Arriver en [4,3] · Srambad"
+],
+"told": [
+1
+]
+},
+"2209.71": {
+"of": "bf40c84bdd5d",
+"lines": [
+"1|Parler à {npc:2814}",
+"1|Bien choisir la réponse : une erreur peut coûter 100 000 kamas",
+"1|Parler à {npc:2583}, répondre « Donner l'Anneau du Bandit »",
+"3|Descendre l'escalier 2 fois",
+"4|Aller 1 map en bas jusqu'à [8,6] · Srambad"
+],
+"told": [
+1
+]
+},
 "2210.18": {
 "of": "2c5cf709dee5",
 "lines": [
@@ -338,6 +420,13 @@
 "1|Aller tout droit, en passant sur ces 2 cartes :",
 "1|[18,-62]",
 "1|[19,-62]"
+]
+},
+"2210.52": {
+"of": "1abb6ead7d56",
+"lines": [
+"1|Cliquer sur le squelette au pied d'un os pour lancer le combat de groupe contre 3 Scordions",
+"1|Aller en [15,-60]"
 ]
 },
 "2210.69": {
@@ -564,6 +653,15 @@
 "2|Terminé quand vous recevez {item:737}"
 ]
 },
+"2212.14": {
+"of": "65498375a413",
+"lines": [
+"1|Dans la Taverne du Pandazaap, parler à {npc:5595} pour commencer la quête {quest:2150}",
+"1|Lui acheter {item:7045} et {item:23180}",
+"1|Cliquer sur le bocal #",
+"2|Une fois téléporté à Éther, passer à l'étape suivante"
+]
+},
 "2212.29": {
 "of": "96b0446945f2",
 "lines": [
@@ -578,6 +676,22 @@
 "1|« Boire une chope de Pandaporo »"
 ]
 },
+"2212.34": {
+"of": "c6819332f17c",
+"lines": [
+"1|En arrivant, un combat de 3 vagues commence, faisable en groupe",
+"1|Parler à {npc:5601}, répondre « En savoir plus sur l'exploitation envahie par les Plantalas »",
+"1|Aller à la quatrième salle du donjon {dungeon:125}",
+"1|Cliquer sur le squelette sous la tente",
+"1|Utiliser {item:23206} dans vos objets de quête",
+"1|Terminer le donjon",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:5606}, répondre « En savoir plus sur elle »",
+"1|Répondre « Quitter la Bambusaie pour partir à la poursuite de Kykori », ou rester un peu plus longtemps si besoin",
+"4|Sortir",
+"5|Aller en [18,-29]"
+]
+},
 "2212.76": {
 "of": "45975b147058",
 "lines": [
@@ -589,6 +703,28 @@
 "6|2. Quand elles sont toutes parties, cliquer sur l'eau à côté du pont (photo à ajouter) #",
 "6|3. Parler à {npc:5618} 2 fois",
 "6|Terminé quand vous êtes téléporté"
+]
+},
+"2212.110": {
+"of": "a1e98628e57f",
+"lines": [
+"1|Parler à {npc:5632}, répondre « Dire que vous avez combattu au nom de Ten Rowa et qu'elle souhaite exercer son droit de parole »",
+"1|Parler à ces PNJ, dans l'ordre :",
+"2|{npc:5628}",
+"3|{npc:5631}",
+"4|{npc:5628}",
+"5|{npc:5631}",
+"6|{npc:5632}",
+"8|Sortir",
+"9|Aller en [21,-35]"
+]
+},
+"2212.117": {
+"of": "7be346eea76e",
+"lines": [
+"1|Utiliser {item:23241} dans vos objets de quête",
+"1|Parler à {npc:5698}, en choisissant de parler fort",
+"3|Aller en [22,-38]"
 ]
 },
 "2213.1": {
@@ -623,6 +759,47 @@
 "14|{quest:540} : Larmes d'Ouronigride"
 ]
 },
+"2213.86": {
+"of": "8ccb340653c4",
+"lines": [
+"1|Avant le donjon, cliquer sur le traîneau de glace à droite",
+"2|Terminer le donjon {dungeon:55}",
+"5|Une fois terminé, vous obtenez sur {monster:2848} ces objets de quête :",
+"6|☐ {item:11262}",
+"7|☐ Rapporter {item:11245}",
+"10|Aller en [-75,-38]"
+],
+"told": [
+1
+]
+},
+"2213.94": {
+"of": "1ba1d6eada44",
+"lines": [
+"1|Parler à {npc:1274}",
+"1|Vous avez 30 minutes pour chaque aller-retour entre la destination et {npc:1274}",
+"4|Aller 3 maps en bas",
+"5|Aller 2 maps à droite jusqu'à [-64,-51]",
+"5|En arrivant, un combat de groupe commence"
+],
+"told": [
+1
+]
+},
+"2213.104": {
+"of": "dc8ff710d861",
+"lines": [
+"1|Équiper « Moyenne pierre d'âme »",
+"1|Parler à {npc:1308}, répondre « Combattre pour capturer l'âme » pour lancer le combat en solo",
+"1|Pendant ce combat, lancer le sort Capture d'âmes",
+"1|Aller 4 maps en haut, 2 maps à gauche",
+"1|Aller 2 maps en haut jusqu'à [-58,-83]",
+"1|En arrivant, un combat de groupe commence"
+],
+"told": [
+1
+]
+},
 "2213.159": {
 "of": "5127e7dbc5d0",
 "lines": [
@@ -635,6 +812,17 @@
 "1|« Compter sur la chance uniquement »",
 "1|5. Mettre la paire de skis sombres jetables",
 "1|6. Aller 1 map à droite, 3 maps en haut jusqu'à [-63,-58]"
+]
+},
+"2213.176": {
+"of": "cb8c71f12b1c",
+"lines": [
+"1|Aller à la cinquième salle du donjon {dungeon:58}",
+"2|En arrivant, parler à {npc:1385}, puis répondre dans l'ordre :",
+"2|1. « Rendre hommage à Tengu Givrefoux »",
+"2|2. « Confirmer ce choix »",
+"3|Finir le donjon, puis tomber dans un trou pour sortir",
+"7|Aller en [-77,-73] (Village enseveli)"
 ]
 },
 "2214.1": {
@@ -697,6 +885,21 @@
 "1|Suite des ressources de la quête {quest:581} : elles sont dans « À préparer », en haut du guide"
 ]
 },
+"2215.17": {
+"of": "c7bbe2897da9",
+"lines": [
+"1|Si votre niveau est bas, prévoir de l'aide pour ce donjon",
+"1|Entrer dans le donjon {dungeon:54}",
+"1|Salle 6, avant le boss : garder seulement les Dofus et les trophées, enlever le reste de l'équipement",
+"1|Équiper {item:13423}",
+"1|Finir le donjon ainsi",
+"3|Sortir 2 fois",
+"5|Aller en [17,-34]"
+],
+"told": [
+1
+]
+},
 "2215.37": {
 "of": "7265d714b866",
 "lines": [
@@ -739,6 +942,17 @@
 "14|Aller en [-76,-71]"
 ]
 },
+"2215.56": {
+"of": "1cf3e2c5931c",
+"lines": [
+"1|Entrer dans {dungeon:60}",
+"1|Parler à {npc:1393}, répondre « Donner les reliques pour ouvrir la porte »",
+"1|S'arrêter à la quatrième salle, comme à l'étape 47"
+],
+"told": [
+1
+]
+},
 "2215.57": {
 "of": "00d811141c72",
 "lines": [
@@ -747,6 +961,19 @@
 "2|Si vous n'avez pas encore accès au mont Torrideau, terminer le donjon {dungeon:60}",
 "7|Sortir",
 "8|Aller en [-80,-71]"
+]
+},
+"2215.76": {
+"of": "3113303b14a1",
+"lines": [
+"1|Entrer dans la ruche",
+"1|Descendre l'échelle",
+"1|Parler à {npc:1394}, répondre « Demander où est passée Maya »",
+"2|Entrer dans {dungeon:61}",
+"2|S'arrêter à la troisième salle",
+"2|Cliquer sur le miel pour obtenir {item:14027}",
+"3|Sans accès à l'entrée du château du Comte Harebourg, terminer le donjon {dungeon:61}",
+"5|Sinon, passer directement au chemin de l'étape suivante"
 ]
 },
 "2215.80": {
@@ -789,6 +1016,46 @@
 "7|Si {quest:646} est terminée, racheter quelques skis"
 ]
 },
+"2216.2": {
+"of": "75b2455cd3d7",
+"lines": [
+"8|Avec le zaap de l'entrée du château : passer à l'étape suivante, en [-68,-78] · Château de Harebourg",
+"9|Sans ce zaap : aller en [-68,-75]",
+"11|☐ Utiliser une {item:11994}",
+"12|Prendre le transporteur frigostien vers Mont Torrideau",
+"13|Aller 1 map à gauche",
+"14|Aller 1 map en haut",
+"15|Aller 3 maps à gauche",
+"16|Aller 1 map en haut",
+"17|Aller 2 maps à gauche",
+"18|Aller 1 map en haut",
+"19|Aller 2 maps à droite",
+"20|Monter l'escalier à gauche"
+]
+},
+"2216.61": {
+"of": "0107a8e8dec2",
+"lines": [
+"1|Terminer le donjon {dungeon:70} (combat expliqué à l'étape suivante)",
+"2|Dans la salle de {npc:2028}, avant le combat, cliquer sur la machine à droite",
+"4|Ne pas sortir à la fin du donjon",
+"5|Une fois le gardien vaincu, parler à {npc:2028}, répondre « L'interroger à propos de sa potion de longévité »",
+"6|Lui parler à nouveau, répondre « Poser des questions sur son jardinier »",
+"7|Prochain lieu : [-52,-87], donjon {dungeon:67}",
+"8|Sortir",
+"9|Aller 3 maps à droite",
+"10|Aller 1 map en bas",
+"11|Aller 3 maps à droite",
+"12|Aller 2 maps en haut",
+"13|Aller 1 map à droite",
+"14|Aller 1 map en haut",
+"15|Aller 1 map à gauche",
+"16|Aller 1 map en haut à droite"
+],
+"told": [
+2
+]
+},
 "2216.62": {
 "of": "f8e61de416ca",
 "lines": [
@@ -805,6 +1072,44 @@
 "1|De 100 à 75 % de sa vie : chaque attaque donne 1 % de dommages finaux, mais retire 2 % de résistances",
 "1|De 74 à 40 % : 10 % de soins finaux en plus, mais chaque soin fait des dégâts neutres",
 "1|De 39 à 0 % : chaque coup critique donne 30 % de critique, mais retire 1 PM pendant 2 tours, sans limite de cumul"
+]
+},
+"2216.79": {
+"of": "738c9a503e86",
+"lines": [
+"1|Terminer le donjon {dungeon:67}",
+"1|Dans la troisième salle, cliquer sur la carte sur la caisse",
+"1|Ne pas sortir à la fin du donjon",
+"1|Une fois le gardien vaincu, parler à {npc:2046}, puis répondre dans l'ordre :",
+"1|1. « Lui mettre la carte sous le nez et le sommer de s'expliquer »",
+"1|2. « Mettre fin à la conversation »",
+"3|Sortir",
+"4|Aller en [-67,-77] · Château de Harebourg",
+"5|Aller 1 map à gauche jusqu'à [-68,-78] · Château de Harebourg"
+]
+},
+"2216.81": {
+"of": "be97b33bf2f7",
+"lines": [
+"1|Terminer le donjon {dungeon:68}",
+"1|Dans la troisième salle, cliquer sur la commode jaune",
+"1|Ne pas sortir à la fin du donjon",
+"1|Une fois le gardien vaincu, parler à {npc:2045}, puis répondre dans l'ordre :",
+"1|1. « Montrer la peau magique que vous avez trouvée »",
+"1|2. « Mettre fin à la conversation »",
+"3|Sortir",
+"4|Aller en [-67,-77] · Château de Harebourg",
+"5|Aller 1 map à gauche jusqu'à [-68,-78] · Château de Harebourg"
+]
+},
+"2216.106": {
+"of": "7fa9e69ed1fc",
+"lines": [
+"1|Terminer les 4 premières salles du donjon {dungeon:69}",
+"1|Vérifier que vous avez les 2 {item:14238} à 100 % sur {monster:3390}",
+"3|Sortir",
+"4|Aller en [-67,-77] · Château de Harebourg",
+"5|Aller 5 maps à droite jusqu'à [-59,-74] · Château de Harebourg"
 ]
 },
 "2216.117": {
@@ -889,6 +1194,14 @@
 ],
 "told": [
 1
+]
+},
+"2217.71": {
+"of": "152da04d562a",
+"lines": [
+"1|Terminer le donjon {dungeon:75}",
+"2|Avant le boss, avec tous les personnages, utiliser {item:28452}",
+"6|Revenir à la liste, à l'étape 68"
 ]
 },
 "2217.72": {
@@ -1116,6 +1429,17 @@
 "3|Sinon, pour le fabriquer, aller en [36,-43]"
 ]
 },
+"2221.38": {
+"of": "b65df805c6df",
+"lines": [
+"1|{quest:2198} avance",
+"2|En arrivant à l'étape suivante, un combat commence tout seul",
+"4|Aller en [37,-44]"
+],
+"told": [
+2
+]
+},
 "2221.43": {
 "of": "6028c0dad478",
 "lines": [
@@ -1160,6 +1484,19 @@
 "1|Pour la quête Le monde entier est un cactus :",
 "1|10 × {item:311} (11 pour tout le guide, soit 2 × {item:16824})",
 "1|Aller en [15,-57]"
+]
+},
+"2222.13": {
+"of": "7757a6c04aa8",
+"lines": [
+"1|Parler à {npc:3568}",
+"1|Parler à {npc:3569} pour lancer le combat en solo",
+"1|Parler à {npc:3568}",
+"1|Parler à {npc:3572}",
+"1|Avant ce combat, s'équiper pour avoir plus de 6 000 d'initiative",
+"1|Parler à {npc:3575} pour lancer le combat en solo contre {monster:4684} (ce PNJ)",
+"1|Parler à {npc:3576} avec {npc:3568} pour terminer la quête {quest:1806}",
+"3|Aller en [14,-60]"
 ]
 },
 "2222.22": {
@@ -1295,6 +1632,17 @@
 "1|Aller 1 map à droite",
 "1|Passer par le Kart de Satanusse 2 fois",
 "1|Aller 3 maps en haut, 1 map à gauche jusqu'à [-25,26]"
+]
+},
+"2224.17": {
+"of": "d85d5f2c003c",
+"lines": [
+"1|Parler à {npc:3868}",
+"4|Aller en [-28,20]",
+"4|En arrivant, un combat en solo difficile commence"
+],
+"told": [
+3
 ]
 },
 "2224.18": {
@@ -2234,6 +2582,39 @@
 6
 ]
 },
+"2234.159": {
+"of": "010174b2571e",
+"lines": [
+"1|Entrer dans l'Atelier des forgerons",
+"1|Parler à {npc:5607}, répondre « Demander si elle est bien Anatakwa la forgeronne »",
+"1|Utiliser le moule pour fabriquer {item:23104} avec :",
+"2|☐ 200 × {item:14635}",
+"3|☐ 40 × {item:7032}",
+"4|☐ 30 × {item:444}",
+"5|☐ 20 × {item:447}",
+"6|Reparler à {npc:5607}, répondre « Présenter l'alliage incandescent à Anatakwa »",
+"6|Monter les marches",
+"6|Cliquer sur le bassin de trempe en haut",
+"6|Sortir de la salle",
+"6|Parler à {npc:5607}, répondre « Montrer votre lame à la forgeronne »",
+"6|Choisir l'élément de votre katana :",
+"7|☐ Agilité, {item:7223} : répondre « Un style de combat rapide et agile »",
+"8|☐ Force, {item:7224} : choisir le style de combat fondé sur la force brute",
+"9|☐ Chance, {item:7222} : répondre « Un style de combat imprévisible et risqué »",
+"10|☐ Intelligence, {item:7225} : répondre « Un style de combat réfléchi et analytique »",
+"11|☐ Puissance, {item:23311} : répondre « Un style de combat équilibré et neutre »",
+"12|Monter les marches",
+"12|Cliquer sur la Forge de Katana en haut pour fabriquer le katana de votre choix",
+"12|Sortir de la salle",
+"12|Parler à {npc:5607}, répondre « Montrer votre Katana renforcé »",
+"12|Monter les marches",
+"12|Cliquer sur la meule à aiguiser",
+"12|Sortir de la salle",
+"12|Parler à {npc:5607}, répondre « Présenter votre katana finalisé à Anatakwa »",
+"14|Sortir",
+"15|Aller en [24,-27]"
+]
+},
 "2234.163": {
 "of": "e2107ccfa44b",
 "lines": [
@@ -2893,6 +3274,67 @@
 "11|Aller 1 map à droite"
 ]
 },
+"2243.65": {
+"of": "c580b78eb306",
+"lines": [
+"1|Regarder le nom de l'explosif fabriqué, dans vos objets de quête",
+"1|Cliquer sur la faille rose et utiliser le détonateur qui correspond à l'explosif fabriqué",
+"3|Aller 1 map à gauche",
+"4|Utiliser la {item:15909} 2 fois",
+"5|Aller 2 maps en haut",
+"6|Aller 2 maps à gauche jusqu'à [1,6] · Xélorium"
+],
+"told": [
+1
+]
+},
+"2243.67": {
+"of": "571c80522ecd",
+"lines": [
+"1|Regarder le nom de l'explosif fabriqué, dans vos objets de quête",
+"1|Cliquer sur la faille rose et utiliser le détonateur qui correspond à l'explosif fabriqué",
+"3|Aller 1 map en haut",
+"4|Aller 1 map à gauche",
+"5|Utiliser la {item:15909} 2 fois",
+"6|Aller 2 maps en haut",
+"7|Aller 2 maps à gauche jusqu'à [1,6] · Xélorium"
+],
+"told": [
+1
+]
+},
+"2243.69": {
+"of": "ca51dee4dd2f",
+"lines": [
+"1|Regarder le nom de l'explosif fabriqué, dans vos objets de quête",
+"1|Cliquer sur la faille rose et utiliser le détonateur qui correspond à l'explosif fabriqué",
+"1|Parler à Gardien Xélomorphe pour lancer le combat de groupe : 8 monstres (Chemins d'hier)",
+"1|Une fois le combat gagné, cliquer à nouveau sur la faille rose",
+"3|Utiliser la {item:15909}",
+"4|Aller 1 map en haut",
+"5|Aller 1 map à droite",
+"6|Utiliser la {item:15909}",
+"7|Aller 1 map à droite",
+"8|Utiliser la {item:15910} 2 fois",
+"8|Arriver en [7,-7] · Xélorium"
+]
+},
+"2243.70": {
+"of": "45be43e1ef28",
+"lines": [
+"1|En recherche de groupe : parler à {npc:2662} devant le donjon, avant de le faire",
+"2|Terminer le donjon {dungeon:87}",
+"3|Ne pas sortir à la fin du donjon",
+"19|Parler à {npc:2659}, répondre « L'interroger sur ses liens avec le Docteur William Blême »",
+"19|Vous êtes téléporté dans le Puits des âmes : avancer à l'intérieur",
+"19|Parler à Dieu Xélor",
+"19|Vous êtes téléporté au portail de Xélorium",
+"20|Aller à l'Avant-poste des Voyageurs en [1,6] · Xélorium"
+],
+"told": [
+1
+]
+},
 "2244.1": {
 "of": "23dfbc966377",
 "lines": [
@@ -2980,6 +3422,18 @@
 "8|Aller en [8,4] · Srambad"
 ]
 },
+"2245.45": {
+"of": "04fb19534b4b",
+"lines": [
+"1|Parler à {npc:2509}",
+"1|Cliquer sur le tonneau en feu #",
+"1|Parler à {npc:2510}",
+"1|Ne pas choisir de repartir à l'avant-poste, sinon il faudra revenir ici"
+],
+"told": [
+1
+]
+},
 "2245.62": {
 "of": "acfc1703082f",
 "lines": [
@@ -2994,6 +3448,39 @@
 "8|Aller 1 map en bas",
 "9|Entrer dans le passage",
 "9|Arriver en [7,9] · Srambad"
+]
+},
+"2245.68": {
+"of": "e560450a08a8",
+"lines": [
+"1|Entrer dans le bâtiment",
+"1|Parler à {npc:2555}",
+"1|Terminer le donjon {dungeon:82}",
+"1|Réussir le succès « Toxoliath (Circulez) » : il est obligatoire pour une quête du guide « Srambad 3 »",
+"1|Ne pas sortir à la fin du donjon",
+"1|Une fois le gardien vaincu, parler à {npc:2445}"
+]
+},
+"2246.21": {
+"of": "8c0a4aca142e",
+"lines": [
+"1|Passer absolument par cette carte : elle permet d'obtenir les objets ci-dessous",
+"1|Même à plusieurs, ne pas utiliser la téléportation au donjon {dungeon:74}",
+"1|En suivant le chemin, obtenir en même temps ces objets de quête :",
+"2|☐ 1 × {item:15632} à 100 % sur {monster:3567}",
+"3|☐ 1 × {item:15630} à 100 % sur {monster:3569}",
+"4|☐ 1 × {item:15629} à 100 % sur {monster:3568}",
+"5|☐ 1 × {item:15631} à 100 % sur {monster:3566}",
+"6|Aller en [3,7] (Dimension Obscure)",
+"7|Entrer dans la faille",
+"8|Passer par le portail",
+"9|Aller 2 maps à gauche",
+"10|Aller 1 map en bas",
+"11|Aller 1 map à droite",
+"12|Passer par le portail en bas à droite",
+"13|Aller 1 map en bas",
+"14|Passer par le portail",
+"15|Aller 2 maps à droite"
 ]
 },
 "2246.34": {
@@ -3474,6 +3961,37 @@
 1
 ]
 },
+"2249.705": {
+"of": "dd911e6f7d82",
+"lines": [
+"1|Cliquer sur la tyrolienne #",
+"1|Se placer sur la marque verte",
+"2|Aller dans la dernière zone de la pyramide, soit par téléportation, soit par ce chemin :",
+"4|Entrer dans la Pyramide Maudite en [9,-72]",
+"5|Avec 4 personnages, faire 2 groupes de 2 : un groupe va en [14,-72], l'autre en [8,-78]",
+"6|Chaque groupe prend la porte la plus proche, en [14,-73] ou en [9,-77]",
+"7|Se retrouver en [14,-75]",
+"8|Lancer le combat contre {monster:4763}, seul",
+"9|Passer par la porte en [11,-74]",
+"9|Aller en [12,-76]"
+],
+"told": [
+3,
+4,
+5,
+6,
+7,
+8
+]
+},
+"2249.714": {
+"of": "d01031dea273",
+"lines": [
+"1|Entrer dans la Taverne de Lisa Kaya",
+"1|Parler à {npc:1258}",
+"1|Aller en [-68,-34], avec une paire de skis rustiques jetables"
+]
+},
 "2249.719": {
 "of": "9ec199d65a80",
 "lines": [
@@ -3496,6 +4014,35 @@
 "1|Une fois sur l'Îlot Estitch, aller en [-47,-69]"
 ]
 },
+"2249.733": {
+"of": "b04b6bdfc668",
+"lines": [
+"1|Entrer dans la milice",
+"1|Prendre le passage au centre au fond",
+"1|Cliquer sur le bouton à droite du panneau",
+"1|Emprunter le passage secret",
+"1|Aller 1 map à gauche",
+"1|En recherche de groupe : sortir du donjon pour valider l'objectif de découverte de la carte, avant de le faire",
+"1|Terminer {dungeon:107}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à Ilyzaelle, répondre « Expliquer la mission confiée par Jiva »",
+"1|Sortir",
+"1|Aller en [-32,-57]"
+]
+},
+"2249.740": {
+"of": "2e0f69d62da3",
+"lines": [
+"1|Parler à {npc:4119}",
+"1|Ne marcher sur aucun trou d'où sortent des pics",
+"1|Suivre le chemin #",
+"1|Cliquer sur le levier #",
+"1|Traverser la salle suivante"
+],
+"told": [
+1
+]
+},
 "2249.746": {
 "of": "e8ea2001adcb",
 "lines": [
@@ -3506,6 +4053,51 @@
 "5|Ordre de l'Esprit Salvateur : de l'étape 765 à l'étape 773",
 "7|Sortir",
 "8|Aller en [-34,-58]"
+],
+"told": [
+1
+]
+},
+"2249.748": {
+"of": "0b130c8e6f33",
+"lines": [
+"1|En recherche de groupe : sortir devant {npc:2196}, hors du donjon, avant de le faire",
+"1|Terminer {dungeon:73}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2197}, répondre « Demander son aide pour localiser le puits de pouvoir englouti »",
+"1|Vérifier que vous avez « Accélérateur de propulsion » pour le chemin ci-dessous",
+"1|Aller en [20,29] (Profondeurs de Sufokia)",
+"1|Aller vers les Profondeurs de Sufokia, en [23,24]"
+],
+"told": [
+1
+]
+},
+"2249.757": {
+"of": "0b130c8e6f33",
+"lines": [
+"1|En recherche de groupe : sortir devant {npc:2196}, hors du donjon, avant de le faire",
+"1|Terminer {dungeon:73}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2197}, répondre « Demander son aide pour localiser le puits de pouvoir englouti »",
+"1|Vérifier que vous avez « Accélérateur de propulsion » pour le chemin ci-dessous",
+"1|Aller en [20,29] (Profondeurs de Sufokia)",
+"1|Aller vers les Profondeurs de Sufokia, en [23,24]"
+],
+"told": [
+1
+]
+},
+"2249.766": {
+"of": "d55701549b6f",
+"lines": [
+"1|En recherche de groupe : sortir devant {npc:2196}, hors du donjon, avant de le faire",
+"1|Terminer {dungeon:73}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2197}, répondre « Demander son aide pour localiser le puits de pouvoir englouti »",
+"1|Vérifier que vous avez « Accélérateur de propulsion » pour le chemin ci-dessous",
+"1|Aller en [20,29] (Profondeurs de Sufokia)",
+"1|Aller vers les Profondeurs de Sufokia, en [23,24]"
 ],
 "told": [
 1
@@ -5667,6 +6259,19 @@
 "1|Aller en [21,-27]"
 ]
 },
+"2253.49": {
+"of": "97d9bc9d11e0",
+"lines": [
+"1|Cette quête est peut-être déjà commencée, par exemple avec le guide « Dorigami »",
+"1|Double-cliquer sur l'{item:23598} pour recevoir la bénédiction Je vois des gens qui sont morts",
+"1|Cliquer sur le panneau de la route des morts et suivre les conseils des autorités d'Externam pour commencer la quête {quest:2173}",
+"1|But : vaincre les monstres suivants :",
+"1|16 × {monster:6390}, 16 × {monster:6391}, 16 × {monster:6389}, 16 × {monster:6392}",
+"1|Une fois les monstres vaincus, la quête {quest:2173} est terminée",
+"1|Vous obtenez le succès « À tombeaux ouverts »",
+"1|Avec 100 % du guide « Pandala 1 », passer à l'étape suivante"
+]
+},
 "2254.2": {
 "of": "b8df4eb407f6",
 "lines": [
@@ -5703,6 +6308,28 @@
 "1|☐ 1 × {item:13502}",
 "1|☐ 1 × {item:11226}",
 "1|3. Une fois le combat gagné, aller en [-14,29]"
+],
+"told": [
+1
+]
+},
+"2254.50": {
+"of": "7633a49e1cf9",
+"lines": [
+"1|Entrer dans la grotte à gauche",
+"1|Parler à {npc:3896}",
+"1|Cliquer 3 fois sur l'amas de champignons phosphorescents",
+"1|Chaque clic peut lancer un combat, téléporter ou donner une malédiction ; si vous êtes téléporté, revenir ici",
+"1|Parler à {npc:3896}",
+"3|Sortir de la grotte",
+"4|Aller 1 map à droite",
+"5|Aller 1 map en bas",
+"6|Aller 1 map à gauche",
+"7|Aller 1 map en bas",
+"8|Aller 1 map à droite",
+"9|Aller 1 map en haut",
+"10|Aller 2 maps à gauche",
+"11|Aller 4 maps en bas jusqu'à [-14,34] (à la surface)"
 ],
 "told": [
 1
@@ -5829,6 +6456,35 @@
 "7|Le guide « Sidimote 2 » : la liste des quêtes utiles est à l'étape 57"
 ]
 },
+"2256.2": {
+"of": "7b7001401288",
+"lines": [
+"20|Aller en [-6,-3], dans les Marécages nauséabonds"
+]
+},
+"2256.14": {
+"of": "c793dcc1eb04",
+"lines": [
+"1|Entrer dans la maison",
+"1|Parler à {npc:3956}, répondre « Dire que vous êtes à la recherche d'un masque mortuaire »",
+"1|Selon votre alignement :",
+"2|Brâkmarien : aller en [-22,33], puis passer à l'étape 16",
+"3|Bontarien : aller en [-34,-58], puis passer à l'étape suivante"
+]
+},
+"2256.15": {
+"of": "4758b847846e",
+"lines": [
+"1|Entrer dans la Tour des ordres",
+"1|Prendre le passage à droite",
+"1|Parler à Concierge de la tour, répondre « Dire que vous avez le rang nécessaire »",
+"1|Aller 1 map en haut",
+"1|Monter les marches",
+"1|Cliquer sur la boîte au milieu de la salle",
+"3|Aller en [-15,25]",
+"4|Aller 2 maps en bas, puis passer à l'étape 17, en [-15,27]"
+]
+},
 "2256.33": {
 "of": "e24206e06023",
 "lines": [
@@ -5862,6 +6518,147 @@
 ],
 "told": [
 1
+]
+},
+"2256.46": {
+"of": "719d4902e198",
+"lines": [
+"1|Entrer dans la milice",
+"1|Aller à droite 2 fois",
+"1|Descendre l'escalier",
+"1|Passer par la porte à droite",
+"1|2 cas possibles :",
+"1|La quête {quest:1910} n'est pas terminée : passer à l'étape suivante pour la terminer",
+"1|Cette quête est déjà terminée : parler à {npc:4079} pour obtenir {item:19170}, puis suivre le chemin à la fin de l'étape 51"
+]
+},
+"2256.50": {
+"of": "20719dc8dcb7",
+"lines": [
+"1|Cliquer sur le casque pour lancer le combat de groupe",
+"1|Vaincre 10 fois chacun de ces monstres :",
+"2|☐ {monster:4972}",
+"3|☐ {monster:4969}",
+"4|☐ {monster:4970}",
+"5|☐ {monster:4971}",
+"6|Une fois terminé, aller en [-72,-79] · Château de Harebourg"
+]
+},
+"2256.51": {
+"of": "45568f45ff27",
+"lines": [
+"1|Parler à {npc:4079}, répondre « Annoncer que vous avez montré aux Brûlâmes et aux Armutins qu'ils n'étaient pas en terrain conquis » pour terminer la quête {quest:1910}",
+"1|Lui parler à nouveau pour obtenir « Poisskaille fantôme »",
+"1|Une fois {item:19170} obtenu, aller en [-74,-53]"
+]
+},
+"2256.52": {
+"of": "e9f59348c555",
+"lines": [
+"1|Cliquer sur l'échelle",
+"1|Cliquer sur le Mansot de Galaethiel, puis l'utiliser",
+"1|Cliquer à nouveau dessus pour naviguer vers l'ouest",
+"1|En arrivant, parler à Galaethiel",
+"1|Parler à Maewin",
+"1|Parler à Galaethiel",
+"1|Reparler à Maewin",
+"1|Parler au Mansot de Galaethiel pour revenir sur la côte",
+"1|Aller en [-77,-44]"
+]
+},
+"2256.57": {
+"of": "266ed671df5b",
+"lines": [
+"1|Pour cette étape, il faut avoir terminé :",
+"2|{quest:1872}",
+"3|{quest:1871}",
+"4|Parler à Cronan le Mérien",
+"6|Aller 2 maps en bas",
+"7|Aller 1 map à gauche jusqu'à [-27,-3]"
+]
+},
+"2256.59": {
+"of": "b13fac506c5b",
+"lines": [
+"1|Parler à {npc:2026}",
+"1|Une fois téléporté, parler à Atroskulda, répondre « Dire que vous avez fait ce qu'elle vous a demandé »",
+"1|Lui parler à nouveau pour commencer les quêtes suivantes :",
+"1|« Le mort dans l'âme »",
+"1|« Le guerrier noir »",
+"1|Parler à Clothurde, répondre « Annoncer que vous êtes disponible pour la tâche qu'elle souhaite vous confier » pour commencer la quête {quest:1911}",
+"1|Parler à Lachandi, répondre « Annoncer que vous êtes disponible pour la tâche qu'elle souhaite vous confier » pour commencer la quête {quest:1912}",
+"1|Sortir",
+"1|Aller en [-36,-60]"
+]
+},
+"2256.61": {
+"of": "622a5591a2c4",
+"lines": [
+"1|Entrer dans la bibliothèque",
+"1|Monter les marches",
+"1|Parler à {npc:6383}",
+"1|Vérifier que vous avez ces livres ; sinon, lui parler à nouveau pour les acheter :",
+"1|« L'Avènement d'Hyrkul »",
+"1|Les 2 livres sur l'Aurore Pourpre : partie 1 et partie 2",
+"1|Double-cliquer sur les 3 livres",
+"1|Aller en [-25,12]",
+"1|Aller 1 map à droite",
+"1|Prendre le kart de Satanusse, une fois",
+"1|Aller 4 maps en haut, 4 maps à droite",
+"1|Aller 1 map en haut jusqu'à [-18,16]"
+]
+},
+"2256.79": {
+"of": "9074491c637e",
+"lines": [
+"1|Cliquer sur la dalle comme indiqué dans l'étape 69",
+"1|Parler à {npc:3809} pour lancer le combat tactique en solo",
+"1|Une fois terminé, lui parler à nouveau",
+"3|Sortir",
+"4|Aller en [-76,-71]"
+],
+"out": [
+[
+"step",
+68
+]
+]
+},
+"2256.84": {
+"of": "9cf6709a512c",
+"lines": [
+"1|Terminer le donjon du Bateau du Capitaine Meno, sans sortir à la fin",
+"1|Ensuite, selon la quête {quest:1736} (guide « Dofus Abyssal ») :",
+"1|Terminée : parler à {npc:3258}, répondre « Parler de Kallishindri et des crystaux »",
+"1|Pas terminée : avoir suivi le guide « Dofus Abyssal » jusqu'à l'étape 85, puis parler à {npc:3258}, répondre « Dire que son message a été transmis aux Steamers »",
+"1|Pas terminée : vérifier aussi que les 2 quêtes avancent après lui avoir parlé",
+"1|Aller en [3,17]"
+]
+},
+"2256.105": {
+"of": "164ecd3f53f2",
+"lines": [
+"1|Terminer {dungeon:106}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:3963}, répondre « Lui présenter Funestaro »",
+"1|Parler à {npc:4098}",
+"1|Avec une paire de skis rustiques jetables, aller à la Crevasse Perge",
+"1|Aller 2 maps en bas",
+"1|Aller 2 maps à droite jusqu'à [-76,-80]"
+]
+},
+"2256.110": {
+"of": "00448d0a4912",
+"lines": [
+"1|En recherche de groupe : sortir puis entrer à nouveau, pour valider l'objectif de la quête",
+"1|Terminer {dungeon:67}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Se placer 2 cases devant {npc:4116} pour voir la réponse qui détruit le Mécaniac à distance",
+"1|Sortir",
+"1|Parler à {npc:4101}",
+"1|Aller en [-16,1]",
+"1|Aller 1 map à gauche, 6 maps en bas",
+"1|Traverser le labyrinthe jusqu'à [-16,13]"
 ]
 },
 "2257.2": {
@@ -5976,6 +6773,15 @@
 "1|Cliquer sur la faille",
 "1|Sortir",
 "1|Aller en [2,1]"
+]
+},
+"2260.9": {
+"of": "44da2f5a9c47",
+"lines": [
+"1|Lire toute l'étape avant d'entrer",
+"1|Entrer dans le Temple Osamodas",
+"1|Un combat en solo, avec compagnon, commence en arrivant sur la carte",
+"1|Une fois le combat gagné, parler à {npc:42}, répondre « Poser des questions sur les Dragoeufs et sur le Dofus Vulbis »"
 ]
 },
 "2260.12": {
@@ -6115,6 +6921,43 @@
 "2|☐ 10 × {item:17205}",
 "3|☐ 5 × {item:19954} (hôtel de vente, ou {npc:4504} en [-70,-69] si {quest:2014} est terminée)",
 "4|Aller en [-63,-75]"
+]
+},
+"2261.99": {
+"of": "0e9b1f875d37",
+"lines": [
+"1|Parler à {npc:4751}",
+"1|Une fois téléporté, suivre le chemin #",
+"1|Un combat peut commencer sur chaque carte",
+"1|But : obtenir {item:20453} à 25 % sur {monster:5435}, dans l'un des combats",
+"2|Aller 1 map en haut",
+"3|Aller 1 map à droite",
+"4|Aller 1 map en haut",
+"5|Aller 1 map à droite",
+"6|Le combat est contre {monster:5436} ou {monster:5435}"
+],
+"told": [
+1
+]
+},
+"2261.141": {
+"of": "4af898b8bb5a",
+"lines": [
+"1|Cliquer sur le portail",
+"1|Aller 1 map à droite",
+"1|Parler à {npc:4751}",
+"1|Une fois téléporté, suivre le chemin #",
+"1|Un combat peut commencer sur chaque carte",
+"2|Aller 1 map en haut",
+"3|Aller 1 map à droite",
+"4|Aller 1 map en haut",
+"5|Aller 2 maps à droite",
+"6|Prendre l'escalier",
+"7|Aller 1 map à gauche",
+"8|Le combat est contre {monster:5436} ou {monster:5435}"
+],
+"told": [
+1
 ]
 },
 "2262.36": {
@@ -6272,6 +7115,15 @@
 1
 ]
 },
+"2263.276": {
+"of": "d896ce881b99",
+"lines": [
+"1|Placer les 4 personnages ainsi (photo à ajouter)  IMG",
+"1|Cliquer sur l'os #",
+"1|Lancer le combat de groupe contre {npc:3023}",
+"3|Aller en [-22,33]"
+]
+},
 "2263.285": {
 "of": "1f1f021a0709",
 "lines": [
@@ -6382,6 +7234,20 @@
 "6|Ordre de l'Esprit Malsain : de l'étape 469 à l'étape 478",
 "8|Sortir",
 "9|Aller en [-22,33]"
+]
+},
+"2263.453": {
+"of": "0334e8229176",
+"lines": [
+"1|Entrer dans l'Atelier des paysans",
+"1|Parler à {npc:51}",
+"8|☐ 2 × {item:10314} à obtenir sur {monster:1069}",
+"9|Fabriquer {item:9571} (Paysan niveau 180)",
+"9|Vous avez 1 heure pour faire l'étape suivante, sinon il faudra en fabriquer une autre",
+"12|Aller en [-22,33]"
+],
+"told": [
+9
 ]
 },
 "2263.485": {
@@ -6530,6 +7396,34 @@
 "8|4. Aller 2 maps à droite jusqu'à [5,2]"
 ]
 },
+"2263.652": {
+"of": "1963601eab1a",
+"lines": [
+"1|Entrer dans la milice",
+"1|Prendre le passage au centre au fond",
+"1|Cliquer sur le bouton à droite du panneau",
+"1|Emprunter le passage secret",
+"1|Aller 1 map à gauche",
+"1|En recherche de groupe : sortir du donjon pour valider l'objectif de découverte de la carte, avant de le faire",
+"1|Terminer {dungeon:107}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à Ilyzaelle, répondre « Expliquer la mission confiée par Brumaire »",
+"1|Aller en [-25,33]"
+]
+},
+"2263.659": {
+"of": "39790c006a93",
+"lines": [
+"1|Parler à {npc:4119}",
+"1|Ne marcher sur aucun trou d'où sortent des pics",
+"1|Suivre le chemin #",
+"1|Cliquer sur le bouton #",
+"2|Traverser la salle suivante"
+],
+"told": [
+1
+]
+},
 "2263.665": {
 "of": "1f9688e32212",
 "lines": [
@@ -6540,6 +7434,51 @@
 "5|Ordre de l'Esprit Malsain : de l'étape 686 à l'étape 695",
 "7|Sortir",
 "8|Aller en [-22,33]"
+],
+"told": [
+1
+]
+},
+"2263.667": {
+"of": "9aaf7b7c5a00",
+"lines": [
+"1|En recherche de groupe : sortir devant {npc:2196}, hors du donjon, avant de le faire",
+"1|Terminer le donjon {dungeon:73}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2197}, répondre « Demander son aide pour localiser le puits de pouvoir englouti »",
+"1|Vérifier que vous avez {item:17965} pour le chemin ci-dessous",
+"2|Aller en [20,29] (Profondeurs de Sufokia)",
+"3|Aller vers les Profondeurs de Sufokia, en [23,24]"
+],
+"told": [
+1
+]
+},
+"2263.677": {
+"of": "0c2813d4947c",
+"lines": [
+"1|En recherche de groupe : sortir devant {npc:2196}, hors du donjon, avant de le faire",
+"1|Terminer le donjon {dungeon:73}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2197}, répondre « Demander son aide pour localiser le puits de pouvoir englouti »",
+"1|Vérifier que vous avez {item:17965} pour le chemin ci-dessous",
+"2|Aller en [20,29] (Profondeurs de Sufokia)",
+"3|Aller vers les Profondeurs de Sufokia, en [23,24]"
+],
+"told": [
+1
+]
+},
+"2263.687": {
+"of": "0c2813d4947c",
+"lines": [
+"1|En recherche de groupe : sortir devant {npc:2196}, hors du donjon, avant de le faire",
+"1|Terminer le donjon {dungeon:73}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2197}, répondre « Demander son aide pour localiser le puits de pouvoir englouti »",
+"1|Vérifier que vous avez {item:17965} pour le chemin ci-dessous",
+"2|Aller en [20,29] (Profondeurs de Sufokia)",
+"3|Aller vers les Profondeurs de Sufokia, en [23,24]"
 ],
 "told": [
 1
@@ -6565,6 +7504,25 @@
 "13|Aller en [5,-18]"
 ]
 },
+"2264.32": {
+"of": "c7f51ea69744",
+"lines": [
+"1|Prévoir plus de 8 000 points d'énergie",
+"1|Cliquer sur le poteau en bois",
+"1|Parler à {npc:4988}, puis répondre dans l'ordre :",
+"2|1. « Tourner sur soi-même dans le sens contre-horaire »",
+"3|2. « Taper trois fois dans ses mains, une fois sur ses cuisses et deux fois sur ses joues »",
+"4|3. « Tourner autour du crapaud-mufle albinos dans le sens horaire »",
+"5|4. « Gifler la joue gauche »",
+"7|Aller 1 map en haut",
+"8|Aller 2 maps à droite",
+"9|Aller 2 maps en haut",
+"10|Aller 1 map à droite jusqu'à [-81,-16] · Crocuzko"
+],
+"told": [
+1
+]
+},
 "2265.1": {
 "of": "4e8843091cbf",
 "lines": [
@@ -6574,6 +7532,20 @@
 "1|Chercher un Marteau-Aigri dans une galerie d'Ereboria",
 "1|La fin des maningances",
 "1|Il faut aussi connaître le sort Flamiche"
+]
+},
+"2265.11": {
+"of": "2626b80e2c10",
+"lines": [
+"1|Les monstres de cette étape ont 100 % de résistance au feu",
+"1|Aller en [35,-70]",
+"1|Un combat de groupe commence",
+"1|Aller 1 map à gauche en évitant les flaques",
+"1|Un deuxième combat de groupe commence",
+"1|Aller 1 map à gauche en évitant les flaques"
+],
+"told": [
+1
 ]
 },
 "2266.65": {
@@ -6880,6 +7852,15 @@
 ]
 ]
 },
+"2269.61": {
+"of": "b29d23fee4a5",
+"lines": [
+"1|Entrer dans l'Atelier des bijoutiers",
+"1|Parler à {npc:52}, répondre « Donner la reconnaissance de dette »",
+"1|Un combat contre 2 Détrousseurs Sram peut commencer en sortant de l'atelier",
+"1|Aller en [2,29]"
+]
+},
 "2269.103": {
 "of": "5568d6c62a22",
 "lines": [
@@ -7017,6 +7998,17 @@
 "7|7. Aller en [-55,15]"
 ]
 },
+"2270.128": {
+"of": "edd176a6d1cc",
+"lines": [
+"1|Terminer le donjon {dungeon:99}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Après avoir vaincu {monster:4444}, parler à {npc:3505}, répondre « Répondre que Lerty Denture menace de l'exclure du club si elle ne lâche pas l'information »",
+"1|Vérifier que vous avez 1 × {item:7415}",
+"3|Prendre obligatoirement le portail vers Ecaflipus, dans la Tour des Voyageurs",
+"3|Aller en [2,1] (Ecaflipus)"
+]
+},
 "2271.2": {
 "of": "b4bb34e0b5a7",
 "lines": [
@@ -7110,6 +8102,25 @@
 "19|Les fois suivantes, prendre directement ce passage",
 "19|Il faut une clef pour les donjons de cette dimension",
 "19|À 10 % de leur vie, les monstres deviennent invulnérables et appellent leur double : le tuer tue aussi le monstre"
+]
+},
+"2271.38": {
+"of": "69a3198cef73",
+"lines": [
+"1|Entrer dans le Palais de bambou",
+"1|Parler à {npc:5584}",
+"1|Parler à {npc:5560} pour terminer la quête {quest:2158}",
+"2|Dans les ressources des monstres de Wukin et Wukang, acheter 4 fois la même, ou 2 lots différents de 2",
+"2|{item:23965} et {item:23957} ne conviennent pas",
+"2|Vérifier que vous avez aussi :",
+"3|☐ 5 × {item:24007}",
+"4|☐ 10 × {item:24056}",
+"5|☐ 1 × {item:23957}",
+"6|☐ 1 × {item:23965}",
+"7|☐ 20 × {item:7014}",
+"8|☐ 100 × {item:7018}",
+"10|Sortir",
+"11|Aller en [15,-31]"
 ]
 },
 "2271.42": {
@@ -7386,6 +8397,31 @@
 "1|5. Aller en [22,-28]"
 ]
 },
+"2276.37": {
+"of": "8be0bf8c3832",
+"lines": [
+"1|Vérifier que vous avez 10 × « Trésor archéologique » dans vos objets de quête",
+"1|Il en faut 25 en tout",
+"1|2 façons d'obtenir {item:32378} :",
+"1|Chaque gardien des donjons de niveau 120 à 130 (hors arène, liste ci-dessous) donne 1 × {item:32378}",
+"1|La quête de chaque jour {quest:2538} donne aussi 5 × « Trésor archéologique » (voir l'étape 20)",
+"1|Aucun trésor archéologique si vous avez des morceaux de tablette totankama dans l'inventaire",
+"1|Donjons de niveau 120 à 130 qui donnent {item:32378} à 100 %",
+"1|Centre du labyrinthe du Minotoror",
+"1|Tofulailler Royal",
+"1|Repaire de Skeunk",
+"1|Antre de Crocabulia",
+"1|Antre du Blop Multicolore Royal",
+"1|Serre du Royalmouth",
+"1|Volière de la Haute Truche",
+"1|Ring du Capitaine Ekarlatte",
+"1|Mégalithe de Fraktale",
+"1|Caverne d'El Piko",
+"1|Atelier du Tanukouï San",
+"1|Vallée de la Dame des eaux",
+"1|Une fois les 25 × {item:32378} obtenus, aller en [-24,-36]"
+]
+},
 "2276.38": {
 "of": "1d88ace49bca",
 "lines": [
@@ -7413,6 +8449,19 @@
 "1|Entrer dans la grotte",
 "1|Parler à {npc:1034}, répondre « Lui demander s'il sait où se trouve le Gamino qui traînait dans les parages »",
 "1|Aller en [-84,-49], par exemple avec {item:11995}"
+]
+},
+"2276.44": {
+"of": "302af6753406",
+"lines": [
+"1|Aller dans la sixième salle du donjon {dungeon:54}",
+"1|Ne pas lancer tout de suite le combat contre le boss",
+"1|Parler à {npc:2466}",
+"1|Vaincre ensuite « Royalmouth »",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à {npc:2466}",
+"1|Sortir",
+"1|Aller en [-42,-17]"
 ]
 },
 "2277.1": {
@@ -8470,6 +9519,26 @@
 "9|Pour aller au temple de votre classe : parler à {npc:4355} en [6,-19]"
 ]
 },
+"2287.11": {
+"of": "c6b242ae0961",
+"lines": [
+"1|Parler à {npc:4287}  IMG",
+"1|Si 2 épées apparaissent à gauche de « Rester aux aguets », fermer le dialogue et recommencer",
+"1|Cela évite de lancer un combat de groupe contre {monster:5202}",
+"1|Une fois {item:19555} obtenu, passer à l'étape suivante"
+]
+},
+"2287.12": {
+"of": "d7c424499e97",
+"lines": [
+"1|Entrer dans la grotte à gauche",
+"1|Monter les marches",
+"1|Parler à {npc:4287}",
+"1|Si 2 épées apparaissent, ne pas répondre « Se tenir prêt à défendre le shaman en cas d'attaque »",
+"1|Cela évite de lancer un combat de groupe contre {monster:5202}",
+"1|Une fois {item:19555} obtenu, passer à l'étape suivante"
+]
+},
 "2287.34": {
 "of": "0c864ffc6515",
 "lines": [
@@ -8719,6 +9788,25 @@
 "12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape suivante"
 ]
 },
+"2289.66": {
+"of": "73cb9c3247d1",
+"lines": [
+"1|Obtenir 11 sceaux, dont voici la liste :",
+"2|☐ {item:28689} (de l'étape 67 à l'étape 69)",
+"3|☐ {item:28690} (de l'étape 70 à l'étape 78)",
+"4|☐ {item:28691} (de l'étape 79 à l'étape 81)",
+"5|☐ {item:28692} (étape 82)",
+"6|☐ {item:28693} (étape 83)",
+"7|☐ {item:28694} (étape 84)",
+"8|☐ {item:28695} (de l'étape 85 à l'étape 87)",
+"9|☐ {item:28696} (étape 88)",
+"10|☐ {item:28697} (étape 89)",
+"11|☐ {item:28698} (de l'étape 90 à l'étape 91)",
+"12|☐ {item:28699} (de l'étape 92 à l'étape 95)",
+"13|Si vous n'avez pas suivi l'ordre : les 11 sceaux une fois réunis, passer à l'étape 95",
+"16|Aller en [-34,-58]"
+]
+},
 "2289.68": {
 "of": "c69862221ecd",
 "lines": [
@@ -8746,6 +9834,49 @@
 "9|4. Revenir à la liste, à l'étape 66, ou continuer si vous suivez l'ordre :",
 "13|Sortir",
 "13|Aller en [23,-29]"
+]
+},
+"2289.83": {
+"of": "b66b4b45d9f6",
+"lines": [
+"1|Passer par le portail à gauche de l'Atelier des alchimistes",
+"1|Parler à {npc:5577}, répondre « Dire que vous êtes à la recherche du Protecteur de maisial »",
+"1|Il faut avoir terminé la quête {quest:2164} (guide « Pandala 1 »)",
+"1|Parler à {npc:7170}, répondre « Accepter temporairement un examen de conscience »",
+"1|Obtenir {item:28693}",
+"2|Revenir à la liste, à l'étape 66",
+"4|Prévoir {item:15280}",
+"6|Aller 1 map en haut",
+"7|Aller 3 maps à gauche",
+"8|Aller 2 maps en haut",
+"9|Monter les marches",
+"9|Arriver en [-5,-5] (Enutrosor)"
+]
+},
+"2289.85": {
+"of": "6e9c4c4cf282",
+"lines": [
+"1|Il faut déjà avoir {item:28691} pour obtenir {item:28695}",
+"10|Fabriquer {item:29024} (Forgeron niveau 180)",
+"12|Aller en [-1,13]"
+]
+},
+"2289.86": {
+"of": "0ba37ad89b14",
+"lines": [
+"1|Obtenir {item:26710} à 5 % sur les Malters",
+"1|Aller à ces positions et parler aux Malters pour lancer un combat de groupe :",
+"2|[0,16] : combat contre 4 monstres",
+"3|[-1,15] : combat contre 3 monstres",
+"4|[-4,13] : combat contre 4 monstres",
+"5|[-6,15] : combat contre 2 monstres",
+"6|[-7,17] : combat contre 4 monstres",
+"7|[-6,20] : combat contre 2 monstres",
+"8|[-5,21] : combat contre 3 monstres",
+"9|[-4,23] : combat contre 4 monstres",
+"10|Il faut avoir terminé la quête {quest:2446} (guide « Ocre d'ambre »)",
+"10|Une fois terminé, utiliser {item:26710} dans vos objets de quête",
+"12|Aller en [-3,19]"
 ]
 },
 "2289.90": {
@@ -8876,6 +10007,15 @@
 9,
 10,
 11
+]
+},
+"2292.15": {
+"of": "82001eb0b9cd",
+"lines": [
+"1|Parler à {npc:4523}, répondre « Demander du pain de viande chaud pour les Ninsoumis » pour lancer le combat de groupe : 1 × {monster:5357} et 1 × {monster:5356}",
+"1|Ensuite, faire vite : le temps est limité pour l'étape suivante",
+"3|Descendre l'escalier 2 fois",
+"4|Aller 2 maps à droite jusqu'à [-63,-70]"
 ]
 },
 "2292.24": {
@@ -10134,6 +11274,23 @@
 "8|7. Aller 2 maps à droite jusqu'à [2,16]"
 ]
 },
+"3738.12": {
+"of": "d3a913d9972a",
+"lines": [
+"1|Parler à {npc:7640}, puis répondre dans l'ordre :",
+"2|1. « En savoir plus sur les dangers qui menacent l'avant-poste »",
+"3|2. « Dire que vous êtes prêt à défendre l'avant-poste »",
+"4|3. « Confirmer votre envie de batailler ferme »",
+"5|4. « Répondre que vous avez hâte d'en découdre »",
+"6|La quête {quest:2534} commence",
+"6|Prévoir de l'aide pour ce combat",
+"6|Parler à {npc:7770} pour lancer le combat : 5 vagues de 8 monstres",
+"7|Une fois le combat gagné, parler à {npc:7640} pour terminer la quête {quest:2534}",
+"9|Aller 1 map à droite",
+"10|Aller 1 map en haut",
+"11|Aller 6 maps à droite jusqu'à [8,15] · Osavora"
+]
+},
 "3738.16": {
 "of": "facbda016abe",
 "lines": [
@@ -10501,6 +11658,19 @@
 "9|Aller en [-80,-45]"
 ]
 },
+"3794.175": {
+"of": "671ecb617627",
+"lines": [
+"1|Parler à {npc:1331}, répondre « Accepter » pour commencer la quête {quest:642}",
+"1|Cliquer sur 5 bonhommes de neige en moins de 5 minutes ; sinon, attendre 30 minutes pour recommencer",
+"3|Aller 4 maps en haut",
+"4|Aller 1 map à droite jusqu'à [-75,-83]",
+"4|Vous avez 5 minutes pour faire de l'étape 176 à l'étape 181"
+],
+"told": [
+1
+]
+},
 "3794.181": {
 "of": "49672c9052bd",
 "lines": [
@@ -10519,6 +11689,17 @@
 "14|Passer par le passage 4 fois",
 "15|Aller 2 maps à gauche",
 "16|Aller 3 maps en bas jusqu'à [-81,-75]"
+]
+},
+"3794.182": {
+"of": "a09f2a362564",
+"lines": [
+"1|Parler à {npc:1339} pour commencer la quête {quest:644}",
+"1|Avant ce combat, ne former aucun groupe sur la carte : risque de perdre 10 000 kamas et 3 × {item:11196}",
+"1|Parler à {npc:1344} pour lancer le combat de groupe : 7 monstres (Crevasse Perge)",
+"2|Une fois terminé, reparler à {npc:1339} pour terminer la quête {quest:644}",
+"3|Si besoin, obtenir 5 × {item:11385} à 3 % sur les monstres (Crevasse Perge)",
+"4|Aller en [-80,-81]"
 ]
 },
 "3794.183": {
@@ -11189,6 +12370,17 @@
 "step",
 98
 ]
+]
+},
+"3795.46": {
+"of": "7d5ea5c7f788",
+"lines": [
+"1|Parler à {npc:1416}, répondre « Annoncer que vous avez accompli votre travail » pour terminer la quête {quest:851}",
+"2|Pour la suite, il faut être au moins au niveau 141",
+"12|Aller en [-35,-89]"
+],
+"told": [
+2
 ]
 },
 "3795.59": {

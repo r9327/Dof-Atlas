@@ -250,7 +250,7 @@ class Writer:
             if verb and "item" in first and any(fact["do"] == "rate" for fact in line.facts):
                 verb = "Obtenir"  # "at 10 % on this monster": shown or brought later, won first
             if not verb and first.get("item") in SKIS and "quantity" not in first:
-                verb = "Prévoir"  # the frigostian carrier asks for them
+                verb = "Utiliser une"  # they take one near the frigostian carrier
             if verb:
                 line.runs = [[verb + " "], *line.runs]
 

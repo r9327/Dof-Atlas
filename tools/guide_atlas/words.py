@@ -5,7 +5,7 @@ import re
 
 # Objects a way names on their own: the two watches of Xélorium, one uses them there.
 WATCHES = frozenset({15909, 15910})
-SKIS = frozenset({11994, 11995, 11996, 11997})
+SKIS = frozenset({11994, 11995, 11996, 11997, 12003})
 # Key of tools.ganymede_guides.places -> noun with its article.
 PLACES = {
     "algues": "les algues", "arbre": "l'arbre", "arbre_a_lanternes": "l'arbre à lanternes", "arche": "l'arche",

@@ -104,6 +104,7 @@ def word(row: Row) -> None:
             said = re.sub(r"^Puis encore : (?:passer par|(aller)) ", lambda found: "Aller encore " if found[1] else "Prendre encore ", said)
             said = re.sub(r"\(l'(étape \d+)\)", r"(\1)", said)
             said = re.sub(r"^Passer par (l'échelle|l'escalier|le passage)\b", r"Prendre \1", said)
+            said = re.sub(r"^Passer par (?=l'(?:alambic|établi|enclume)\b)", "Utiliser ", said)
             said = re.sub(r"^Passer par la carte$", "Traverser simplement cette carte", said)
             said = re.sub(r"^(|Lui parler à nouveau(?: \d fois)?), (?=donner les ressources\b)", r"\1 pour ", said)
             said = re.sub(r"^, donner (?=\d|l'|la |le )", " et lui donner ", said)
