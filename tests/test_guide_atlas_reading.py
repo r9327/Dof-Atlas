@@ -33,6 +33,23 @@ class GuideReadingTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.guides = {number: _json(cli.OUTPUT / f"{number}.json") for number in catalog.GUIDES}
 
+    def test_a_place_alone_is_no_order(self) -> None:
+        for said in (("L'Avant-poste des Voyageurs", "Parler à Rita Foulmétal"), ("Dans l'Avant-poste des Voyageurs", "Sortir")):
+            self.assertTrue(any("lieu sans verbe" in found for found in unreadable(self._guide(*said))), said)
+        for said in (("Rester dans l'Avant-poste des Voyageurs", "Sortir"), ("Dans la grotte, suivre le chemin", "Sortir"),
+                     ("Vaincre :", "Le Chouque", "Sortir")):
+            self.assertEqual([], unreadable(self._guide(*said)), said)
+        steps = {step["n"]: [layout.text(line) for line in step["lines"]] for step in self.guides[2241]["steps"]}
+        self.assertEqual(["Rester dans l'Avant-poste des Voyageurs", "Parler à Rita Foulmétal"], steps[19][:2])
+
+    def test_answers_to_give_in_order_stand_between_quotes(self) -> None:
+        for number, guide in self.guides.items():
+            for step in guide["steps"]:
+                said = [layout.text(line) for line in step["lines"]]
+                for line, after in zip(said, said[1:], strict=False):
+                    if re.search(r"répondre dans l'ordre :$", line):
+                        self.assertRegex(after, "^(?:\\d+[.] )?«", f"{number}:{step['n']}")
+
     def _guide(self, *said: str, more: int = 0) -> dict:
         steps = [{"n": 1, "lines": [_row(number, words) for number, words in enumerate(said, 1)]},
                  *({"n": number, "lines": [_row(1, "Sortir")]} for number in range(2, more + 2))]

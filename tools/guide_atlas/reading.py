@@ -16,12 +16,14 @@ _DEFECTS = (
     ("guide inconnu", re.compile(r"\bun guide à repérer\b", re.I)),
     ("article en double", re.compile(r"\b(le|la|les|du|des) \1\b|\b(?:à|de) (?:[Ll]e|[Ll]es) (?=[A-Z])")),
     ("mot seul", re.compile(r"^(?:Sinon|Ensuite|Puis|Et|Ou)$")),
-    ("lieu sans verbe", re.compile(r"^Dans (?:la|le|les) (?:mine|égouts|grotte)$")),
+    ("lieu sans verbe", re.compile(r"^Dans (?:la |le |les |l')[^:,]+$")),
     ("majuscule après la virgule", re.compile(r"\bUne fois [^,«]{3,60}, (?:Aller|Cliquer|Entrer|Parler|Passer|Prendre|Sortir|Utiliser|Vérifier)\b")),
     ("ponctuation de trop", re.compile(r"\( | \)| ,|,,|\S  \S")),
     ("nom répété entre parenthèses", re.compile(r"\b([A-ZÀ-Ý][\w'’-]*(?: [\w'’-]+)*)\b[^().]*\(\1\)")),
     ("réponse coupée", re.compile(r"«\s*»|^[^«]*»")),
 )
+_PLACE = re.compile(r"^(?:L'|La |Le |Les )[A-ZÀ-Ý](?!.*\b(?:doit|doivent|est|sont|a|ont)\b)[^:,.«]*$")
+_MOVE = re.compile(r"^\w+(?:er|ir|re)\b")
 _STEP = re.compile(r"\bétapes? (\d+)")
 _ELSEWHERE = re.compile(r"\bguide\b", re.I)
 
@@ -34,7 +36,7 @@ def unreadable(guide: dict[str, Any]) -> list[str]:
     problems: list[str] = []
     for step, after in zip(guide["steps"], [*guide["steps"][1:], {}], strict=True):
         problems += [f"étape {step['n']} : {found}" for found in (
-            *_empty(step), *_colons(step), *_far(step, len(guide["steps"])), *_backwards(step, after.get("at")))]
+            *_empty(step), *_nowhere(step), *_colons(step), *_far(step, len(guide["steps"])), *_backwards(step, after.get("at")))]
         for line in _shown(step):
             problems += [f"étape {step['n']} : {found}" for found in _defects(layout.text(line))]
     top = guide["header"]
@@ -59,6 +61,15 @@ def _defects(said: str) -> Iterator[str]:
 def _empty(step: dict[str, Any]) -> Iterator[str]:
     if not any(layout.text(line).strip() for line in _shown(step)):
         yield "rien de visible"
+
+
+def _nowhere(step: dict[str, Any]) -> Iterator[str]:
+    """A place named alone between two moves: nothing says to go there, to enter or to stay."""
+    lines = _shown(step)
+    for before, line, after in zip([None, *lines], lines, lines[1:], strict=False):
+        if len(line["t"]) == len(line["t"][0]) == 1 and _PLACE.match(layout.text(line)) and _MOVE.match(layout.text(after)) and not (
+                before and layout.text(before).endswith(":")):
+            yield f"lieu sans verbe : {layout.text(line)[:80]!r}"
 
 
 def _colons(step: dict[str, Any]) -> Iterator[str]:

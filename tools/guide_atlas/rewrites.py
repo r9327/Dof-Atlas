@@ -9,7 +9,8 @@ Nothing may be lost: every position, walk, quantity, answer and game ID of the s
 lines (``fidelity.rewritten``). ``out`` lists what is left out on purpose: a mistake of the
 source that Atlas data proves, or a way replaced by its arrival.
 Lines left to the owner ("Conseil à écrire") are kept after their action, except those of the
-actions in ``told``: the lines say that advice now.
+actions in ``told``: the lines say that advice now. ``said``: answers of the source
+whose words read as something else ("wait for him to leave").
 """
 from __future__ import annotations
 

@@ -2797,8 +2797,8 @@
 "1|1. Cliquer sur le bol, comme à l'étape 132",
 "1|2. En moins de 1 heure, trouver l'esprit chat {npc:5744} dans la zone Plantala",
 "1|3. Lui parler, puis répondre dans l'ordre :",
-"2|Déclarer que vos motivations n'ont que peu d'intérêt, seules les conséquences de vos actes comptent",
-"3|Dire que les mortels cherchent encore leur place",
+"2|« Déclarer que vos motivations n'ont que peu d'intérêt, seules les conséquences de vos actes comptent »",
+"3|« Dire que les mortels cherchent encore leur place »",
 "4|L'esprit est transcrit",
 "7|4. Sortir",
 "8|5. Aller en [23,-27]"
@@ -2815,13 +2815,13 @@
 "2|3. Lui parler à nouveau, répondre « Exprimer votre motivation au maître » pour commencer la quête {quest:2181}",
 "2|4. Utiliser {item:23186} dans vos objets de quête",
 "2|5. Parler à {npc:5583}, puis répondre dans l'ordre :",
-"3|Réaliser un “Tsukki”",
-"4|Réaliser un “Pandokwan”",
-"5|Réaliser un “Tchouto”",
-"6|Entamer l'enchaînement par un “Pandarai”",
-"7|Entamer un “Tsukki” et continuer jusqu'à finir sur le même mouvement",
-"8|Réaliser un “Tchouto” suivi d'un “Tetzui”",
-"9|Enchaîner “Tsukki” “Tsukite” “Tetzui” “Tchouto”",
+"3|« Réaliser un “Tsukki” »",
+"4|« Réaliser un “Pandokwan” »",
+"5|« Réaliser un “Tchouto” »",
+"6|« Entamer l'enchaînement par un “Pandarai” »",
+"7|« Entamer un “Tsukki” et continuer jusqu'à finir sur le même mouvement »",
+"8|« Réaliser un “Tchouto” suivi d'un “Tetzui” »",
+"9|« Enchaîner “Tsukki” “Tsukite” “Tetzui” “Tchouto” »",
 "11|6. Sortir",
 "12|7. Aller en [23,-27]"
 ]
@@ -4342,19 +4342,19 @@
 "of": "9e45fd3e1c04",
 "lines": [
 "1|1. Parler à {npc:1045}, puis répondre dans l'ordre :",
-"2|Une autre fois peut-être",
-"3|Coups de Piou",
-"4|Non",
+"2|« Une autre fois peut-être »",
+"3|« Coups de Piou »",
+"4|« Non »",
 "5|« Je ne suis pas d'accord avec toi »",
-"6|Mais bien sûr",
+"6|« Mais bien sûr »",
 "7|« Un Dofus c'est un gros monsieur barbu »",
 "8|« Oui, oui, très fou »",
-"9|C'était bon ?",
+"9|« C'était bon ? »",
 "10|« Se faire discrète »",
-"11|Tu n'as pas l'impression de te répéter ?",
-"12|Merci pour l'avertissement",
-"13|Bonne idée",
-"14|Attendre qu'il sorte",
+"11|« Tu n'as pas l'impression de te répéter ? »",
+"12|« Merci pour l'avertissement »",
+"13|« Bonne idée »",
+"14|« Attendre qu'il sorte »",
 "15|« Ouah, comment fais-tu ça ? »",
 "15|Si les dialogues se répètent en boucle, continuer : ce n'est pas un bug",
 "17|2. Aller en [-34,-58]"
@@ -4362,6 +4362,10 @@
 "told": [
 1,
 12
+],
+"said": [
+"Merci pour l'avertissement",
+"Attendre qu'il sorte"
 ]
 },
 "2249.370": {
@@ -7528,9 +7532,9 @@
 "4|3. « Boire une gorgée »",
 "5|4. « Choisir l'histoire »",
 "6|Parler à {npc:3120}, puis répondre dans l'ordre :",
-"7|1. Lui demander de raconter une histoire",
-"8|2. Se taire",
-"9|3. Secouer le loir pour le réveiller",
+"7|1. « Lui demander de raconter une histoire »",
+"8|2. « Se taire »",
+"9|3. « Secouer le loir pour le réveiller »",
 "10|Reparler à Ecalice pour lancer le combat de groupe contre {monster:4346}",
 "10|Une fois le combat gagné, parler à un {npc:3123} pour terminer {quest:1700}",
 "11|Lui parler à nouveau pour commencer la quête {quest:1701}"
@@ -9169,10 +9173,10 @@
 "1|2. Une fois téléporté, passer par le chemin éclairé en haut à gauche",
 "1|3. Entrer dans le tronc",
 "1|4. Parler à {npc:3498}, puis répondre dans l'ordre :",
-"2|Donner les deux clefs",
-"3|Dans le rêve de Terrakourial",
-"4|Le fragment de l'âme d'un dragon",
-"5|Un mortel qui suit le chemin tissé par les Nordes",
+"2|« Donner les deux clefs »",
+"3|« Dans le rêve de Terrakourial »",
+"4|« Le fragment de l'âme d'un dragon »",
+"5|« Un mortel qui suit le chemin tissé par les Nordes »",
 "6|5. Une fois téléporté, parler à Terrakourial, répondre « Vous incliner devant le dragon primordial des forêts »",
 "6|6. Parler à {npc:3498}",
 "7|7. Aller en [-55,15]"
@@ -13564,9 +13568,9 @@
 "1|2. Parler à {npc:1531} pour terminer la quête {quest:860}",
 "2|3. Lui parler à nouveau pour commencer la quête {quest:861}",
 "2|4. Parler à Chef Gludotek, puis répondre dans l'ordre :",
-"3|Demander une clef pour resserrer des boulons",
-"4|Clef des 12",
-"5|Confirmer que vous voulez une Clef des 12",
+"3|« Demander une clef pour resserrer des boulons »",
+"4|« Clef des 12 »",
+"5|« Confirmer que vous voulez une Clef des 12 »",
 "6|5. Cliquer sur la machine en bas à droite",
 "7|6. Passer par la porte au fond à droite, puis passer à l'étape suivante"
 ]

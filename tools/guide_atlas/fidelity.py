@@ -179,7 +179,7 @@ def rewritten(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide:
     hinted = [line for line in step["lines"] if "conseil" in line.get("r", ())]
     found = Counter(written([line for line in step["lines"] if line not in hinted and line["id"] != START], facts))
     lost = [token for token in set(wanted) if wanted[token] > 0 and not found[token]]
-    told = {token for token in [*wanted, *expected(vague, facts, guide), *(("at", *place) for place in _stood(step)), *_answers(source, facts)]}
+    told = {token for token in [*wanted, *expected(vague, facts, guide), *(("at", *place) for place in _stood(step)), *(("say", answer) for answer in entry.get("said", ())), *_answers(source, facts)]}
     new = [token for token in found if token not in told and token[0] in ("at", "walk", "say", "x")]
     order = [int(_action(line)[1:]) for line in step["lines"] if line["id"] != START]
     return [*([f"réécriture : il manque {lost[:6]}"] if lost else []), *([f"réécriture : en trop {new[:6]}"] if new else []),

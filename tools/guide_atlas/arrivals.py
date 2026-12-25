@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.encyclopedia.services.guide_atlas_worlds import PLACE, TWELVE
@@ -307,6 +307,12 @@ def _leads(goal: Place, here: Place | None, way: list[Fact], last: bool, after: 
     return last and after == goal and shift != (0, 0)
 
 
+def stays(unit: Mapping[str, Any]) -> bool:
+    """"Still in the Voyagers' Outpost:" opens a step: the player is there already, nobody goes anywhere."""
+    path = unit.get("path") or []
+    return bool(unit.get("list")) and "miss" not in unit and len(path) == 1 and path[0]["do"] == "in_place" and "name" in path[0]
+
+
 def quiet_quests(slots: list[Slot], quests: Sequence[int]) -> None:
     """The quest under way is in the top bar: a line only says which one starts or ends."""
     if len(set(quests)) != 1:
@@ -340,7 +346,7 @@ class Said:
                 self.last.add({"do": "at", "to": list(place), "end": True})
                 same = True
             opens = bool(slots) and _at(slots[0].fact) == place
-            starts = not same and not opens
+            starts = not same and not opens and not (slots and stays(slots[0].unit))
             self.here = self.read = place
             self.told, self.moved, self.before = True, False, (place, world)
             if opens and not same:
@@ -378,10 +384,11 @@ def unsaid(steps: Sequence[dict[str, Any]]) -> list[str]:
         place = tuple(step["at"]) if step["at"] else None
         read = [(int(x), int(y)) for line in step["lines"] if not line["t"][0][0].startswith("Conseil")
                 for run in line["t"] for x, y in PLACE.findall(run[0])]
-        if place and here != place and place not in read[:1]:
+        stayed = any("".join(run[0] for run in line["t"]).startswith("Rester dans ") for line in step["lines"][:1])
+        if place and here != place and place not in read[:1] and not stayed:
             problems.append(f"étape {step['n']} : position [{place[0]},{place[1]}] jamais dite")
         here = read[-1] if read else place or here
     return problems
 
 
-__all__ = ["START", "Said", "arrival_last", "is_zone", "place_of", "quiet_quests", "rotated", "straight", "unsaid", "without_stops"]
+__all__ = ["START", "Said", "arrival_last", "is_zone", "place_of", "quiet_quests", "rotated", "stays", "straight", "unsaid", "without_stops"]

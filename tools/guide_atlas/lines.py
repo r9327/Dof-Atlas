@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tools.ganymede_guides import hand
+from tools.guide_atlas import arrivals
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import KINDS, French, Run, answer, entity, position
 from tools.guide_atlas.words import CONDITIONS, JOBS, PHRASES, SILENT, SKIS, WATCHES
@@ -141,10 +142,13 @@ class Writer:
             lines[0].missed = True
         if unit.get("list"):
             self.listing = True
-            if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "miss" not in unit:
-                lines[-1].todo = []  # the title of the list below
             lines[-1].lead = True
-            lines[-1].runs = [*lines[-1].runs, [" :"]]
+            if action["n"] == 1 and arrivals.stays(unit) and not self.french.place(unit["path"][0]).startswith("l'Atelier"):
+                lines[-1].runs = [[f"Rester dans {self.french.place(unit['path'][0])}"]]
+            else:
+                if lines[-1].facts and all(fact["do"] == "in_place" for fact in lines[-1].facts) and "miss" not in unit:
+                    lines[-1].todo = []  # the title of the list below
+                lines[-1].runs = [*lines[-1].runs, [" :"]]
         for line in lines:
             line.runs = tidy(line.runs)
             if self._alone(line):
