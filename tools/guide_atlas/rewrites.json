@@ -31,7 +31,7 @@
 ]
 },
 "2203.110": {
-"of": "9ac6f7527df4",
+"of": "5db7dcde7fd5",
 "lines": [
 "1|Se placer au bon endroit (photo à ajouter) #",
 "1|Parler l'un après l'autre aux deux PNJ {npc:4416} jusqu'à ce qu'ils disparaissent",
@@ -62,7 +62,7 @@
 ]
 },
 "2203.230": {
-"of": "16940246c397",
+"of": "1ef0ddfd5795",
 "lines": [
 "1|Débloquer d'abord le zaap de la Montagne des Craqueleurs en [-5,-8], puis revenir ici",
 "1|Utiliser {item:19749} dans vos objets de quête",
@@ -229,7 +229,7 @@
 ]
 },
 "2207.23": {
-"of": "4de91027bb2b",
+"of": "87d3e12e8418",
 "lines": [
 "1|But : obtenir 5 × {item:8515}, avec un de ces 3 moyens :",
 "2|Très rapide mais cher : à l'hôtel de vente des ressources",
@@ -289,7 +289,7 @@
 ]
 },
 "2209.5": {
-"of": "9d885a9c3879",
+"of": "fcd14674c516",
 "lines": [
 "1|Parler à {npc:2340}, répondre « Dire que vous avez hâte de partir en mission pour découvrir la dimension Enutrosor » pour terminer la quête {quest:1484}",
 "2|Lui parler à nouveau pour commencer la quête {quest:1485}",
@@ -677,7 +677,7 @@
 ]
 },
 "2212.34": {
-"of": "c6819332f17c",
+"of": "12af29a0f5cc",
 "lines": [
 "1|En arrivant, un combat de 3 vagues commence, faisable en groupe",
 "1|Parler à {npc:5601}, répondre « En savoir plus sur l'exploitation envahie par les Plantalas »",
@@ -741,7 +741,7 @@
 ]
 },
 "2213.12": {
-"of": "dc17ce8a3968",
+"of": "faeabe869478",
 "lines": [
 "1|1. Entrer dans la milice",
 "1|2. Parler à {npc:1252}",
@@ -826,7 +826,7 @@
 ]
 },
 "2214.1": {
-"of": "9c7db1cbc342",
+"of": "4ad11de8d73e",
 "lines": [
 "1|Ce guide compte ces quêtes :",
 "3|{quest:1781}",
@@ -841,7 +841,7 @@
 ]
 },
 "2214.3": {
-"of": "ed9dc7fb1559",
+"of": "1c44db1ce85b",
 "lines": [
 "1|1. Entrer dans la maison",
 "1|2. Parler à Mériana, répondre « Parler du Dofus Ocre » pour commencer la quête {quest:1781}",
@@ -964,7 +964,7 @@
 ]
 },
 "2215.76": {
-"of": "3113303b14a1",
+"of": "312c55c77d12",
 "lines": [
 "1|Entrer dans la ruche",
 "1|Descendre l'échelle",
@@ -977,7 +977,7 @@
 ]
 },
 "2215.80": {
-"of": "56a32bc6a283",
+"of": "0d5315e1c3bc",
 "lines": [
 "1|Parler à {npc:1276}, répondre « En savoir plus sur l'hôtel » pour commencer la quête {quest:581}",
 "1|Ces objets s'achètent ou se fabriquent ; pour les fabriquer, il faut les ressources de l'étape 3 et de l'étape 4 :",
@@ -1289,7 +1289,7 @@
 ]
 },
 "2218.8": {
-"of": "219a8f5a1e24",
+"of": "dfc8d4621b2f",
 "lines": [
 "1|Les archimonstres apparaissent rarement et ont une flamme bleue au-dessus d'eux",
 "6|L'explication de {item:26264} est à l'étape 9 et à l'étape 10",
@@ -1333,7 +1333,7 @@
 ]
 },
 "2218.14": {
-"of": "911f0b7f6ce7",
+"of": "3f85ef9358a1",
 "lines": [
 "1|1. Réunir 48 personnages et les placer sur les dalles de 4 salles :",
 "2|[-52,15] : Feuillage de l'arbre Hakam",
@@ -1646,8 +1646,9 @@
 ]
 },
 "2224.18": {
-"of": "3b1fbc2aadea",
+"of": "6efd567bcd1d",
 "lines": [
+"1|En cas de défaite, revenir en [-28,20] depuis le zaap de la Route des Roulottes",
 "1|En arrivant, un combat en solo commence",
 "1|Vaincre d'abord Mawtwa, puis sortir du glyphe marron pour récupérer vos PA",
 "1|Une fois le combat gagné, parler à {npc:3870}",
@@ -1657,6 +1658,9 @@
 "1|Passer par le Kart de Satanusse 2 fois",
 "1|Aller 3 maps en haut",
 "1|Aller 1 map à gauche jusqu'à [-25,26]"
+],
+"told": [
+1
 ]
 },
 "2224.20": {
@@ -1698,7 +1702,7 @@
 ]
 },
 "2225.25": {
-"of": "3dce9634ca5b",
+"of": "faf04221bc6f",
 "lines": [
 "1|1. Entrer dans la gueule",
 "1|2. Parler à ces PNJ, dans l'ordre :",
@@ -1741,7 +1745,7 @@
 ]
 },
 "2225.41": {
-"of": "a893eb197b66",
+"of": "651e30a0b3de",
 "lines": [
 "1|1. Parler à {npc:3935}",
 "1|2. Obtenir ces ressources, sur les monstres de la zone ou dans le donjon {dungeon:15} (sans battre le gardien, à garder pour plus tard) :",
@@ -1842,6 +1846,9 @@
 "6|☐ 10 × {item:18475} à 100 %, {monster:57}",
 "7|☐ 10 × {item:18474} à 100 %, {monster:56}",
 "9|Une fois ces objets obtenus, aller en [6,30]"
+],
+"told": [
+8
 ]
 },
 "2229.22": {
@@ -1878,7 +1885,11 @@
 "1|Si vous arrivez trop tard, continuer quand même",
 "1|Vérifier que vous avez :",
 "1|8 × {item:16389}, 10 × {item:311}, 1 × {item:361}",
+"1|Ne pas fabriquer la boisson maintenant : cela bloque le dialogue suivant",
 "1|Dans les deux cas, aller en [-1,-39]"
+],
+"told": [
+1
 ]
 },
 "2229.59": {
@@ -2249,6 +2260,7 @@
 "2233.43": {
 "of": "5ce9b9aebc88",
 "lines": [
+"1|Garder Imaguni pour la fin",
 "1|Parler à Serviteur d'Imaguni",
 "1|Une fois téléporté, parler à {npc:3919}",
 "1|Cliquer sur « Sifflet enchanté »",
@@ -2258,6 +2270,15 @@
 "1|Lui parler à nouveau pour commencer la quête {quest:1869}",
 "1|Sortir",
 "1|Aller en [-28,33]"
+],
+"out": [
+[
+"say",
+"S'en aller"
+]
+],
+"told": [
+1
 ]
 },
 "2233.51": {
@@ -2629,7 +2650,7 @@
 ]
 },
 "2234.164": {
-"of": "4ad4be26a7c6",
+"of": "964726415a6b",
 "lines": [
 "1|But : transcrire l'esprit frappeur",
 "1|1. Vérifier que vous avez {item:23094} ; sinon, en fabriquer un dans un atelier de façonneurs",
@@ -2662,7 +2683,7 @@
 ]
 },
 "2234.180": {
-"of": "22797279883a",
+"of": "7d062e630370",
 "lines": [
 "1|But : transcrire l'esprit dérangé, {npc:5743}, dans la zone Akwadala",
 "1|1. Vaincre 8 monstres sur la bonne map : elle change d'un personnage à l'autre",
@@ -3275,7 +3296,7 @@
 ]
 },
 "2243.65": {
-"of": "c580b78eb306",
+"of": "16469d9f0e5b",
 "lines": [
 "1|Regarder le nom de l'explosif fabriqué, dans vos objets de quête",
 "1|Cliquer sur la faille rose et utiliser le détonateur qui correspond à l'explosif fabriqué",
@@ -3289,7 +3310,7 @@
 ]
 },
 "2243.67": {
-"of": "571c80522ecd",
+"of": "c4565d38921c",
 "lines": [
 "1|Regarder le nom de l'explosif fabriqué, dans vos objets de quête",
 "1|Cliquer sur la faille rose et utiliser le détonateur qui correspond à l'explosif fabriqué",
@@ -3304,7 +3325,7 @@
 ]
 },
 "2243.69": {
-"of": "ca51dee4dd2f",
+"of": "376d77a3b79b",
 "lines": [
 "1|Regarder le nom de l'explosif fabriqué, dans vos objets de quête",
 "1|Cliquer sur la faille rose et utiliser le détonateur qui correspond à l'explosif fabriqué",
@@ -3362,11 +3383,15 @@
 "of": "2ee66fc4c7cf",
 "lines": [
 "1|Parler à {npc:2549}, répondre « Combattre Leny en vous assurant que l'agent suive vos instructions » pour lancer le combat en solo",
+"1|Si {monster:3771} ne vous suit plus, le reprendre en [2,2]",
 "2|Parler à {npc:2498}",
 "4|Aller 1 map en bas",
 "5|Aller 1 map à gauche",
 "6|Monter l'escalier",
 "7|Aller 1 map à droite (près du bord) jusqu'à [7,2] · Srambad"
+],
+"told": [
+1
 ]
 },
 "2244.15": {
@@ -3414,12 +3439,16 @@
 "1|Équiper {item:15505} dans vos équipements",
 "1|Parler à {npc:2551} : un combat de groupe peut commencer",
 "1|Obtenir {item:15510} (personnage qui vous suit)",
+"1|S'il ne vous suit plus, le reprendre en [8,6]",
 "2|Obtenir ces objets de quête :",
 "3|☐ 1 × {item:15513} à 100 % sur {monster:3737}",
 "4|☐ 1 × {item:15517} à 100 % sur {monster:3736}",
 "5|☐ 1 × {item:15511} à 100 % sur {monster:3738}",
 "6|☐ 1 × {item:15509} à 100 % sur {monster:3735}",
 "8|Aller en [8,4] · Srambad"
+],
+"told": [
+7
 ]
 },
 "2245.45": {
@@ -3706,7 +3735,7 @@
 ]
 },
 "2249.73": {
-"of": "54693eb645cb",
+"of": "3103385446a6",
 "lines": [
 "1|1. Parler à {npc:6309} pour terminer la quête {quest:74}",
 "2|Alignement 20 atteint : la première quête d'ordre se débloque",
@@ -3760,7 +3789,7 @@
 ]
 },
 "2249.176": {
-"of": "87bbc626ae34",
+"of": "156f3475c98e",
 "lines": [
 "1|Alignement 40 atteint : la deuxième quête d'ordre se débloque",
 "1|Choisir votre ordre et suivre seulement ses étapes :",
@@ -3839,7 +3868,7 @@
 ]
 },
 "2249.324": {
-"of": "5161eb54bfba",
+"of": "a4f1e16ee72b",
 "lines": [
 "1|Alignement 60 atteint : la troisième quête d'ordre se débloque",
 "1|Choisir votre ordre et suivre seulement ses étapes :",
@@ -4031,7 +4060,7 @@
 ]
 },
 "2249.740": {
-"of": "2e0f69d62da3",
+"of": "d590d56f2a5c",
 "lines": [
 "1|Parler à {npc:4119}",
 "1|Ne marcher sur aucun trou d'où sortent des pics",
@@ -4044,7 +4073,7 @@
 ]
 },
 "2249.746": {
-"of": "e8ea2001adcb",
+"of": "fab7016c39b6",
 "lines": [
 "1|Alignement 100 atteint : la cinquième quête d'ordre se débloque",
 "1|Choisir votre ordre et suivre seulement ses étapes :",
@@ -6365,6 +6394,7 @@
 "2255.27": {
 "of": "60d06a36b98a",
 "lines": [
+"1|La sauvegarde du donjon ne marche pas ici : commencer à la salle 1",
 "1|Terminer le donjon {dungeon:139}",
 "1|Ne pas sortir à la fin du donjon",
 "1|Parler à {npc:2217}, répondre « Jeter un regard circulaire autour de vous » pour terminer la quête {quest:2451}",
@@ -6373,6 +6403,10 @@
 "5|Sortir",
 "6|Descendre l'escalier",
 "7|Aller 2 maps à droite jusqu'à [-1,19]"
+],
+"told": [
+1,
+2
 ]
 },
 "2255.36": {
@@ -6872,7 +6906,7 @@
 ]
 },
 "2261.64": {
-"of": "39bcb8b015be",
+"of": "cad007a7bb0d",
 "lines": [
 "1|1. Cliquer sur les 3 Lins de la destinée pour obtenir 3 × {item:20165}",
 "1|Il faut le métier Paysan 80 pour les récolter ; ils repoussent en 3 minutes",
@@ -7014,7 +7048,7 @@
 ]
 },
 "2263.56": {
-"of": "5a64e45527d3",
+"of": "532072bdbead",
 "lines": [
 "1|Alignement 20 atteint : la première quête d'ordre se débloque",
 "2|Choisir votre ordre et suivre seulement ses étapes :",
@@ -7029,7 +7063,7 @@
 ]
 },
 "2263.136": {
-"of": "0546930ed0f5",
+"of": "cba29b019614",
 "lines": [
 "1|Alignement 40 atteint : la deuxième quête d'ordre se débloque",
 "2|Choisir votre ordre et suivre seulement ses étapes :",
@@ -7101,7 +7135,7 @@
 ]
 },
 "2263.267": {
-"of": "c4d1eecbe031",
+"of": "c4bb06f792ff",
 "lines": [
 "1|Alignement 60 atteint : la troisième quête d'ordre se débloque",
 "2|Choisir votre ordre et suivre seulement ses étapes :",
@@ -7116,7 +7150,7 @@
 ]
 },
 "2263.276": {
-"of": "d896ce881b99",
+"of": "8a63be319f18",
 "lines": [
 "1|Placer les 4 personnages ainsi (photo à ajouter)  IMG",
 "1|Cliquer sur l'os #",
@@ -7412,7 +7446,7 @@
 ]
 },
 "2263.659": {
-"of": "39790c006a93",
+"of": "f5c2669c19a6",
 "lines": [
 "1|Parler à {npc:4119}",
 "1|Ne marcher sur aucun trou d'où sortent des pics",
@@ -7425,7 +7459,7 @@
 ]
 },
 "2263.665": {
-"of": "1f9688e32212",
+"of": "46bf8cfb4b49",
 "lines": [
 "1|Alignement 100 atteint : la cinquième quête d'ordre se débloque",
 "2|Choisir votre ordre et suivre seulement ses étapes :",
@@ -7731,7 +7765,11 @@
 "3|[3,-1] · Blessures de Guerre",
 "4|[4,-2] · Blessures de Guerre",
 "5|[4,0] · Blessures de Guerre",
+"6|Elles réapparaissent au bout de 12 minutes",
 "7|Une fois l'aiguille obtenue, retourner en [0,0] · Blessures de Guerre"
+],
+"told": [
+6
 ]
 },
 "2268.83": {
@@ -8057,7 +8095,11 @@
 "lines": [
 "1|Parler à Zangzang pour obtenir {item:23725} (personnage qui vous suit)",
 "1|Avec {item:23724} (personnage qui vous suit), lui parler à nouveau",
+"1|S'il ne vous suit plus, le reprendre auprès de {npc:5950} en [18,-29]",
 "3|Aller en [25,-34]"
+],
+"told": [
+1
 ]
 },
 "2271.27": {
@@ -8264,7 +8306,7 @@
 ]
 },
 "2274.14": {
-"of": "0aaa7b5eb628",
+"of": "41364663c8b5",
 "lines": [
 "1|Entrer dans le cabinet du docteur",
 "1|Parler à {npc:1251}, répondre « Expliquer le problème et donner la Plante Ureuse » pour lancer le combat en solo",
@@ -8759,6 +8801,9 @@
 "7|Si {item:25145} ne vous suit plus : le reprendre en [38,-45]",
 "9|6. Sortir",
 "10|7. Aller en [19,-21]"
+],
+"told": [
+7
 ]
 },
 "2281.46": {
@@ -8882,7 +8927,7 @@
 ]
 },
 "2283.6": {
-"of": "e105853514b5",
+"of": "998c1125af04",
 "lines": [
 "1|But : placer les 12 classes d'origine sur les 12 cercles du pentacle, en [43,-59]",
 "1|Chaque cercle n'accepte qu'une classe. Pour chacune, au choix :",
@@ -8952,7 +8997,11 @@
 "3|En [2,1] : 3 × {monster:6750}",
 "4|En [0,2] : 1 × {monster:6750}",
 "5|En [1,4] : 4 × {monster:6750}",
+"6|Chaque {monster:6750} réapparaît au bout de 10 minutes",
 "7|Une fois terminé, aller en [4,0]"
+],
+"told": [
+6
 ]
 },
 "2283.28": {
@@ -9100,6 +9149,9 @@
 "1|« Se défendre d'avoir un quelconque lien avec l'engeance démoniaque »",
 "1|« Se taire pour ne pas envenimer la situation et quitter le temple »",
 "1|6. Aller en [37,-42]"
+],
+"told": [
+1
 ]
 },
 "2284.12": {
@@ -9130,7 +9182,7 @@
 ]
 },
 "2286.3": {
-"of": "9c6064470a9b",
+"of": "8d652fd722d9",
 "lines": [
 "1|But : placer les 12 classes d'origine sur les 12 cercles du pentacle, en [43,-59]",
 "1|Chaque cercle n'accepte que sa classe. Pour chacune, choisir :",
@@ -10192,17 +10244,23 @@
 ]
 },
 "2293.122": {
-"of": "b07699dde306",
+"of": "171493083bcd",
 "lines": [
 "1|Haïkus de papier",
 "1|Obtenir {item:23889} à 4 % sur les monstres du Royaume d'encre",
+"1|Le donjon {dungeon:133} n'en donne pas ; la prospection de l'étape 118 aide",
 "1|Double-cliquer sur {item:23889} pour obtenir ces 5 haïkus de papier :",
 "2|☐ 1 × {item:23845}",
 "3|☐ 1 × {item:23846}",
 "4|☐ 1 × {item:23847}",
 "5|☐ 1 × {item:23848}",
 "6|☐ 1 × {item:23849}",
+"7|Le même peut tomber plusieurs fois ; ils s'échangent entre vos personnages",
 "8|Retourner au résumé (étape 120), ou continuer si vous suivez l'ordre"
+],
+"told": [
+1,
+7
 ]
 },
 "2293.123": {
@@ -10264,7 +10322,7 @@
 ]
 },
 "2293.126": {
-"of": "8d1332c70b13",
+"of": "dd3eaffb3aeb",
 "lines": [
 "1|But : obtenir les 5 haïkus de Wukin",
 "1|1. En [-1,-3], échanger à {npc:6019} 2 ressources d'un même monstre de Wukin et Wukang contre 1 × {item:24102}",
@@ -10285,7 +10343,7 @@
 ]
 },
 "2293.127": {
-"of": "49fa1f9f8327",
+"of": "2dece381c28e",
 "lines": [
 "1|But : obtenir les 5 haïkus de Wukang",
 "1|1. En [0,2], échanger à {npc:6019} 2 ressources d'un même monstre de Wukin et Wukang contre 1 × {item:24102}",
@@ -10443,9 +10501,13 @@
 "1|7 × {item:7147} (achetés à l'étape 9)",
 "1|7 × {item:7148} (achetés à l'étape 9)",
 "1|Les attitudes « Pointer du doigt », « Baiser » et « Péter »",
+"1|Si {npc:4809} ne vous suit plus, retourner en [-2,-4] · Île de Pwâk",
 "1|Aller en [1,-4]",
 "1|Prendre la cloche vers l'Île de Pwâk",
 "1|Arriver en [-4,-5] · Île de Pwâk"
+],
+"told": [
+1
 ]
 },
 "2595.19": {
@@ -10745,12 +10807,17 @@
 "of": "6af17650fa6f",
 "lines": [
 "1|1. Parler à {npc:1460} pour commencer la quête {quest:726}",
+"1|Avec plusieurs personnages, commencer la quête un par un",
+"1|Selon votre niveau, une deuxième quête de coquillages commence aussi",
 "1|2. Cliquer sur le plus de coquillages possible en 15 minutes, à ces positions :",
 "2|Bas de l'île : [-49,45], [-50,45], [-51,45]",
 "6|Gauche de l'île : [-53,44], [-54,44], [-55,44], [-55,43]",
 "11|Haut de l'île : [-54,38], [-53,38], [-53,37]",
 "14|Haut de l'île aussi, mais un peu isolé, donc déconseillé : [-55,36]",
 "15|3. Une fois les 15 minutes écoulées, aller en [-49,44]"
+],
+"told": [
+1
 ]
 },
 "3737.7": {
@@ -10763,12 +10830,14 @@
 "5|{item:12471} : 1 point",
 "6|{item:12470} : 0 point",
 "7|1. Parler à {npc:1460}, répondre « Donner des assortiments de coquillages », puis donner le reste des coquillages",
+"7|Il faut parfois donner plusieurs assortiments ; un assortiment compte 4 coquillages (11 points) et en rapporte 15",
 "7|2. Selon votre total :",
 "8|Plus de 80 points : la quête est réussie et ne recommence pas",
 "9|Moins de 80 points : la quête est à refaire le lendemain ; sans elle, le guide s'arrête à l'étape 31",
 "12|3. Aller 1 map à gauche jusqu'à [-50,44]"
 ],
 "told": [
+7,
 10
 ]
 },
@@ -10801,7 +10870,7 @@
 ]
 },
 "3737.26": {
-"of": "7ad0303835cf",
+"of": "85304b5e8960",
 "lines": [
 "1|1. Aller dans la sous-zone de votre niveau (photo à ajouter)#",
 "2|2. Obtenir :",
@@ -10900,7 +10969,7 @@
 ]
 },
 "3737.100": {
-"of": "e323e3e90ce5",
+"of": "06fc637bc1ff",
 "lines": [
 "1|But : terminer les succès « Kohrog en force » et « Lantamaï en force »",
 "2|Il faut 20 × {item:13220} pour l'un, 20 × {item:13219} pour l'autre",
@@ -10939,7 +11008,7 @@
 ]
 },
 "3737.102": {
-"of": "92fe4d73d10d",
+"of": "1466e3ea601e",
 "lines": [
 "1|1. Commencer la quête {quest:933} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
 "2|Équipe jaune : pour rejoindre {npc:1606}, passer par {npc:1477} en [-49,45]",
@@ -10961,7 +11030,7 @@
 ]
 },
 "3737.103": {
-"of": "6aea5d2461d1",
+"of": "c7818a8471d4",
 "lines": [
 "1|1. Commencer la quête {quest:929} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
 "2|Équipe jaune : pour rejoindre {npc:1606}, passer par {npc:1477} en [-49,45]",
@@ -10983,7 +11052,7 @@
 ]
 },
 "3737.104": {
-"of": "95a2c459b8f6",
+"of": "7565cc3f006c",
 "lines": [
 "1|1. Commencer la quête {quest:937} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
 "2|Équipe jaune : pour rejoindre {npc:1606}, passer par {npc:1477} en [-49,45]",
@@ -11001,7 +11070,7 @@
 ]
 },
 "3737.105": {
-"of": "f0cdb8883f7c",
+"of": "fbff21999db9",
 "lines": [
 "1|Il faut le métier Alchimiste au niveau 100 ou plus",
 "2|1. Commencer la quête {quest:2457} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
@@ -11019,7 +11088,7 @@
 ]
 },
 "3737.106": {
-"of": "99e1d4f97e73",
+"of": "64315a76747c",
 "lines": [
 "1|Il faut le métier Bûcheron au niveau 100 ou plus",
 "2|1. Commencer la quête {quest:2458} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
@@ -11037,7 +11106,7 @@
 ]
 },
 "3737.107": {
-"of": "0520968df10e",
+"of": "23b6c0747d0c",
 "lines": [
 "1|Il faut le métier Mineur au niveau 100 ou plus",
 "2|1. Commencer la quête {quest:2459} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
@@ -11059,7 +11128,7 @@
 ]
 },
 "3737.108": {
-"of": "4c2ef10e982b",
+"of": "450dcd814c43",
 "lines": [
 "1|Il faut le métier Pêcheur au niveau 100 ou plus",
 "2|1. Commencer la quête {quest:2461} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
@@ -11081,7 +11150,7 @@
 ]
 },
 "3737.109": {
-"of": "8a9166815017",
+"of": "f5f168e38b01",
 "lines": [
 "1|Il faut le métier Paysan au niveau 100 ou plus",
 "2|1. Commencer la quête {quest:2460} avec {npc:1606} en [-49,47] (équipe jaune) ou avec {npc:1607} en [-54,34] (équipe rouge)",
@@ -11272,6 +11341,9 @@
 "5|6. Parler à {npc:7659} pour terminer la quête {quest:2520}",
 "6|Vous obtenez {item:31494} : il remplace {item:15990} et s'active tout seul, même en dehors de la dimension",
 "8|7. Aller 2 maps à droite jusqu'à [2,16]"
+],
+"told": [
+5
 ]
 },
 "3738.12": {
@@ -11402,13 +11474,17 @@
 ]
 },
 "3738.49": {
-"of": "c9cfe5c5825a",
+"of": "4ca7de40b702",
 "lines": [
 "1|Avec l'établi, fabriquer {item:31706} (photo à ajouter) #",
 "1|Parler à {npc:7753}",
 "1|Obtenir {item:31741}",
 "1|Vérifier que vous avez 3 × {item:31653}",
+"1|Elles s'achètent aussi au collectionneur en [1,17], contre 6 × {item:15206}",
 "2|Aller 1 map à droite jusqu'à [12,4], puis passer à l'étape 52"
+],
+"told": [
+1
 ]
 },
 "3738.62": {
@@ -11633,6 +11709,7 @@
 "lines": [
 "1|Cliquer sur la fleur pour lancer le combat de groupe #",
 "1|Gagner le combat pour obtenir {item:11704}",
+"1|La fleur repousse au bout d'environ 1 heure",
 "1|Vérifier que vous avez :",
 "2|☐ 10 × {item:11475}",
 "3|☐ 1 × {item:11239}",
@@ -11641,6 +11718,9 @@
 "6|☐ 5 × {item:11370}, à acheter à {npc:1244} en [-77,-44]",
 "7|Fabriquer 1 × {item:11701} (Alchimiste niveau 60)",
 "9|Aller en [-80,-45]"
+],
+"told": [
+1
 ]
 },
 "3794.119": {
@@ -12056,8 +12136,12 @@
 "1|Parler à {npc:1365}",
 "1|Une fois téléporté, lui parler à nouveau et choisir la somme à parier (en cas de victoire, la mise est doublée)",
 "1|Un combat en solo commence alors contre l'un de ces monstres : {monster:2947}, {monster:2948}, {monster:2949}, {monster:2984}, {monster:2990} ou {monster:2991}",
+"1|Un seul essai par semaine : parier seulement ce que vous pouvez perdre",
 "1|Une fois terminé, lui parler à nouveau pour terminer la quête {quest:656}",
 "1|Garder vos {item:11540} : leur usage est expliqué à l'étape suivante"
+],
+"told": [
+1
 ]
 },
 "3794.247": {
@@ -12180,7 +12264,7 @@
 ]
 },
 "3794.280": {
-"of": "ba28152b7970",
+"of": "47e0dc8a71ac",
 "lines": [
 "1|But : le succès « Des trucs sans intérêt », composé de 5 succès :",
 "3|1. « Expérimentations hasardeuses » : étape 282",
@@ -12210,10 +12294,14 @@
 "1|But : le succès « Drôle d'assemblage »",
 "1|1. Ramasser 5 × {item:14223} aux Remparts à vent",
 "2|Positions possibles : [-55,-88] (à l'intérieur), [-55,-87], [-54,-85], [-54,-84], [-53,-84], [-52,-82], [-53,-83]",
-"10|Exemple : [-55,-88]#",
+"10|Exemple : [-55,-88] #",
 "11|2. Avec les 5 × {item:14223}, aller en [-53,-82]",
 "12|3. Passer la porte et cliquer sur le robot de la salle pour obtenir {item:14228}",
+"13|Le robot met du temps à réapparaître, lui aussi",
 "14|Pour le succès suivant, revenir à la liste de l'étape 280"
+],
+"told": [
+13
 ]
 },
 "3794.284": {
@@ -12373,7 +12461,7 @@
 ]
 },
 "3795.46": {
-"of": "7d5ea5c7f788",
+"of": "723bffc5e215",
 "lines": [
 "1|Parler à {npc:1416}, répondre « Annoncer que vous avez accompli votre travail » pour terminer la quête {quest:851}",
 "2|Pour la suite, il faut être au moins au niveau 141",
