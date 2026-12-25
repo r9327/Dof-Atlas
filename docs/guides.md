@@ -4,7 +4,7 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## État
 
-- **Guide Ultime** : route canonique `data/routes/guide_ultime_manual/manifest_v1.json`,
+- **Guide Ultime** : route `data/routes/guide_ultime_manual/manifest_v1.json`,
   statut `CERTIFIED`. Un seul fichier par contenu, sans version empilée. Verrou :
   `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
@@ -14,12 +14,12 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## Règles produit
 
-- **Une fiche source = une fiche Atlas.** Ordre, actions, notes et choix sont gardés.
-  Rien n'est résumé, fusionné ni inventé.
+- **Une fiche source = une fiche Atlas.** Rien n'est résumé, fusionné ni inventé.
 - **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu.
 - Cliquer une coordonnée copie `/travel x,y`; rien n'est envoyé au jeu. Invalide : refusée.
 - Pas à pas : cliquer un nom le copie; `↗` ouvre la fiche, une fois par étape. Ailleurs, le nom
-  ouvre la fiche. « ← Retour au guide » rend étape, hauteur, personnages.
+  ouvre la fiche. « Étape 33 » ouvre cette étape, aussi d'un autre guide; aucun lien si le
+  guide visé n'est pas dit. « ← Retour » rend étape, hauteur, personnages.
 - « Paramètres » : copier la position suivante en validant, ou par raccourci (jamais celui de
   l'Organizer).
 - L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
@@ -55,9 +55,8 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 - PNJ : Ganymède surligne les noms en jaune. Un surlignage égal à un nom de PNJ du jeu
   (anglais, épinglé) donne les IDs de ce nom ; seuls les IDs sont écrits. Ce nom départage
   les candidats du jeu et refuse un objectif qui en nomme un autre.
-- Parcours : `path` donne les gestes de chaque ligne dans l'ordre (entrer, monter, cliquer,
-  parler, répondre, zaap, cartes à parcourir), avec des codes d'Atlas (`places.py`) et des IDs
-  du jeu. `more` : mots non lus; `miss` : ils comptent; `tips` : astuce non reprise.
+- Parcours : `path` donne les gestes de chaque ligne dans l'ordre, avec des codes d'Atlas
+  (`places.py`) et des IDs du jeu. `more` : mots non lus; `miss` : ils comptent; `tips` : astuce non reprise.
 - Images : seulement leur nombre et leur action (`image`), jamais l'image ni son adresse.
 - Quantités : guide, sinon objectif de quête qui nomme l'objet ou le monstre, sinon
   `quantity_reason`.
@@ -104,7 +103,7 @@ constructions différentes; 2 : entrée absente ou non conforme. Résultats et b
 3. **Installer** en transaction : `tools.atlas_guide_package_publisher`, retour arrière
    sans toucher à la progression.
 4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source, version et témoin
-   indépendant contrôlés. Un doute : guide fermé, jamais un autre à la place.
+   indépendant contrôlés. Un doute : guide fermé.
 5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362).
 
 Le registre de production et ce témoin n'existent pas encore.
@@ -130,9 +129,10 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
   seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
 - Combat : adversaires de la source ou du jeu, jamais devinés.
 - Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
-- Lecture : `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
-- Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Valider et continuer »
-  coche la page; « Annuler » 8 secondes.
+- `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
+- `exits.py` : « Sortir » d'un bâtiment, seulement si c'est sûr.
+- Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Page 1 / 45 » suit la
+  fenêtre; progression et position restent par étape. « Annuler » 8 secondes.
 - « Ressources » : cases. « À faire » : liste à lire.
 - Personnages connectés seulement.
 
@@ -190,6 +190,5 @@ corriger une phrase de la route qui cite une ancienne version : des identifiants
 - Progression : `services/guide_progress_service.py`.
 - Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
 
-Point lent connu : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s,
-car la route est alors calculée. L'app installée embarque la route calculée; durée sur
-l'EXE à mesurer (#502).
+Point lent : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s (route
+calculée). L'app installée embarque la route; durée à mesurer (#502).
