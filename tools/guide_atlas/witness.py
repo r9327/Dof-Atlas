@@ -52,6 +52,8 @@ def _place(step: dict[str, Any]) -> tuple[int, int] | None:
 def met(step: dict[str, Any], facts: Facts) -> set[str]:
     """Worlds where the game puts, at this very position, an NPC the step meets before it goes anywhere."""
     place = _place(step)
+    if place is None:
+        return set()
     found: set[str] | None = None
     housed = False
     for fact in _facts(step):
@@ -73,8 +75,10 @@ def slips(step: dict[str, Any], facts: Facts) -> list[str]:
     """NPCs the step meets where it starts, that the game only knows one typing slip away: a lost sign, a wrong digit."""
     place = _place(step)
     found: list[str] = []
+    if place is None:
+        return found
     said = {tuple(fact["to"]) for fact in _facts(step) if fact["do"] == "at"}
-    for fact in _facts(step) if place else ():
+    for fact in _facts(step):
         if fact["do"] in FAR | {"walk", "zaapi", "at", "exit"} and not _stays(fact, place):
             break
         for name in (facts.name("npcs", npc) for npc in fact.get("npcs", ()) if fact["do"] == "talk"):
@@ -98,7 +102,7 @@ def _slip(one: tuple[int, int], other: tuple[int, int]) -> bool:
 def asked(step: dict[str, Any], facts: Facts) -> set[str]:
     """Worlds where the quests of the step have something to do at this very position."""
     place = _place(step)
-    quests = {(action.get("quest") or {}).get("dofusdb_quest_id") for action in step["actions"]} - {None}
+    quests: set[int] = {quest for action in step["actions"] if (quest := (action.get("quest") or {}).get("dofusdb_quest_id"))}
     return {world for quest in quests for spot, world in facts.quest_spots(quest) if spot == place and world and place in facts.places(world)}
 
 

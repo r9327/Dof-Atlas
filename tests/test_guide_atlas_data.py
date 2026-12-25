@@ -74,6 +74,8 @@ class GuideDataTests(unittest.TestCase):
             source = _json(GUIDES / f"ganymede_extracted/{guide}.json")["steps"]
             self.assertTrue(entry["proof"].strip(), key)
             self.assertEqual(entry["of"], fingerprint(source[step - 1]), key)
+        guide, step = map(int, next(iter(settled.table())).split("."))
+        source = _json(GUIDES / f"ganymede_extracted/{guide}.json")["steps"]
         changed = copy.deepcopy(source)
         changed[step - 1]["actions"].append({"n": 99, "units": []})
         self.assertEqual(settled.outdated(guide, source), [])
