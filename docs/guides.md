@@ -145,9 +145,8 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 - On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
 - Priorité : prérequis, niveaux, moins de cartes revisitées, moins de marche.
 - Deux cartes aux mêmes coordonnées sont différentes.
-- Combat commun : seulement si boss, salle, instance, prises et prérequis
-  concordent. Le même boss ne suffit pas.
-- Stocks annoncés, jamais supposés acquis. Événements exclus.
+- Combat commun : boss, salle, instance, prises et prérequis identiques.
+- Stocks jamais supposés acquis. Événements exclus.
 
 ```powershell
 py -3.13 -m tools.guide_routes generer --inputs <sources> --stable <export-client> --sortie <nouveau-dossier>
