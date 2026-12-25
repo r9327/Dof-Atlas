@@ -68,6 +68,16 @@ class ParticipantsView(GuideUltimeManualView):
         """Offline characters picked while all of them are shown; never remembered."""
         return self.__dict__.setdefault("_offline_picks", set())
 
+    def shown_people(self) -> tuple[bool, frozenset[str]]:
+        """What the reader changed for this visit only: everyone shown, and who was picked among them."""
+        return self._show_all_characters, frozenset(self._offline_keys)
+
+    def show_people(self, people: tuple[bool, frozenset[str]]) -> None:
+        if people[0]:
+            self._show_all_toggled(True)
+            self._offline_keys.update(people[1])
+            self._participants_changed()
+
     def _show_all_toggled(self, shown: bool) -> None:
         self._show_all_characters = shown
         self._offline_keys.clear()

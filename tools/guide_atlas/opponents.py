@@ -4,12 +4,13 @@ Proofs, in order: a quest of the step asks to beat a monster with the name of th
 NPC who starts the fight, or named by the chosen answer; a quest sentence or the
 answer itself says to fight that NPC; without an answer, the game gives that NPC
 one that does ("Attaquer le Koffrefor Esseulé"); the only fight of a quest that asks for one
-single fight. Otherwise nothing is written.
+single fight; a quest sentence that names them all, the NPC spoken to among them ("Battre X et Y"), or a band by its
+number and its name ("Vaincre les Trois Crânes": the game has exactly three, made together). Otherwise nothing is written.
 """
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from copy import deepcopy
 from typing import Any
@@ -22,6 +23,10 @@ BEATEN = frozenset({IN_ONE_FIGHT, 14, 16})
 _ATTACK = r"(?:attaquer|combattre|affronter|vaincre|battre|défier|éliminer|terrasser)"
 _TARGET = re.compile(rf"\b{_ATTACK} (?:l[ea] |l')?([^.,;!?]+)", re.I)
 # "L'attaquer", "Attaquer le tavernier": the answer is given to that NPC; a capital would name someone else.
+_TOLD = re.compile(rf"^{_ATTACK} (.+?)\.?$", re.I)
+_BAND = re.compile(rf"^{_ATTACK} les (deux|trois|quatre|cinq|six) ([a-zà-ÿ'-]+?)s\.?$", re.I)
+_PAIR = re.compile(r" et (?!ses |son |sa |leurs? )", re.I)
+_NUMBERS = {"deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6}
 _AT_HIM = re.compile(rf"\b(?i:l'{_ATTACK}|l[ea] {_ATTACK}|se défendre|relever (?:le|son) défi)\b|^(?i:{_ATTACK}) (?:l[ea] |l')[a-zà-ÿ-]+[.!]?$")
 
 
@@ -75,7 +80,12 @@ def _by_name(fact: dict[str, Any], npcs: list[int], said: list[int], quests: lis
              and (name in names or re.search(rf"\b{_ATTACK} (?:l[ea]s? |l')?{re.escape(name)}\b", answers, re.I))]
     if found:
         return found[:1]
-    told = " ".join(facts.objective_text(row["id"]) for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ()))
+    sentences = _sentences(quests, facts)
+    together = _together(names - allies, sentences, facts)
+    if together:
+        return together
+    # Half of a pair is not the whole fight; "X et ses hommes" still names X.
+    told = " ".join(sentence for sentence in sentences if not _PAIR.search(sentence))
     attacked = _attacked(answers, facts)
     if attacked and facts.name("monsters", attacked).casefold() not in allies:
         return [{"monster": attacked}]
@@ -84,6 +94,29 @@ def _by_name(fact: dict[str, Any], npcs: list[int], said: list[int], quests: lis
         monsters = facts.monsters_named(name) if fought or _AT_HIM.search(answers) or not said and _fights_back(name, npcs, facts) else []
         if monsters:
             return [{"monster": monsters[0]}]
+    return []
+
+
+def _sentences(quests: list[int], facts: Facts) -> list[str]:
+    return [facts.objective_text(row["id"]) for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())]
+
+
+def _together(spoken: set[str], sentences: list[str], facts: Facts) -> list[dict[str, Any]]:
+    """"Battre X et Y", said of the NPC who starts the fight: X and Y, each a monster of that very name."""
+    for match in filter(None, map(_TOLD.match, sentences)):
+        named = re.split(r", | et ", match[1])
+        monsters = [facts.monsters_named(name) for name in named]
+        if len(named) > 1 and all(monsters) and spoken & {name.casefold() for name in named}:
+            return [{"monster": found[0]} for found in monsters]
+    return []
+
+
+def _band(quests: list[int], facts: Facts) -> list[dict[str, Any]]:
+    """"Vaincre les Trois Crânes": the monsters that bear that last name: that very number, made together (their IDs follow)."""
+    for match in filter(None, map(_BAND.match, _sentences(quests, facts))):
+        monsters = facts.monsters_of_family(match[2])
+        if len(monsters) == _NUMBERS[match[1].casefold()] == monsters[-1] - monsters[0] + 1:
+            return [{"monster": monster} for monster in monsters]
     return []
 
 
@@ -121,11 +154,14 @@ def _only_fight(steps, quests, left, facts) -> None:
         for quest in ids:
             count[quest] += fights
             named[quest] |= beaten
-    for fact, npcs, ids in left:
+    unnamed = Counter(quest for _, _, ids in left for quest in ids)
+    for fact, _, ids in left:
         asked = [row for quest in ids if count[quest] == 1 for row in _asked([quest], facts, BEATEN)]
         kinds = [row["type"] for quest in ids for row in (facts.quests.get(quest) or {}).get("objectives", ()) if row.get("monster")]
         if len(asked) == 1 and kinds == [IN_ONE_FIGHT] and asked[0]["monster"] not in {*named[ids[0]], *fact.get("allies", ())}:
             fact["foes"] = asked
+        elif band := _band([quest for quest in ids if unnamed[quest] == 1], facts):
+            fact["foes"] = band
 
 
 def _once(fact: dict[str, Any], facts: Facts) -> None:

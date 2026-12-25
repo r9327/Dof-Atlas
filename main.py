@@ -16,7 +16,6 @@ from PySide6.QtCore import QSignalBlocker, QDate, QDateTime, QObject, QEvent, QP
 from PySide6.QtGui import QCloseEvent, QColor, QCursor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -2015,28 +2014,13 @@ class AtlasWindow(QMainWindow):
         return page
 
     def create_settings_page(self) -> QWidget:
-        page = QWidget()
-        page.setObjectName("SettingsPage")
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(12)
-        title = AtlasPageTitle("Paramètres")
-        layout.addWidget(title)
-        self.settings_topmost_check = QCheckBox("Toujours au premier plan")
-        self.settings_topmost_check.setChecked(self.topmost_enabled)
-        self.settings_topmost_check.toggled.connect(self.set_topmost)
-        layout.addWidget(self.settings_topmost_check)
-        info = QLabel("Les autres paramètres seront regroupés ici progressivement.")
-        info.setObjectName("MutedLabel")
-        info.setWordWrap(True)
-        layout.addWidget(info)
-        developer_button = AtlasButton("Dev · Bibliothèque UI Unity", variant="secondary")
-        developer_button.setToolTip(
-            "Prévisualiser les vrais composants UI communs et tester leurs clics."
+        from app.pages.settings_page import SettingsPage
+
+        page = SettingsPage(
+            topmost=self.topmost_enabled, set_topmost=self.set_topmost, shortcut_saved=self.reload_runtime,
+            open_dev_ui=lambda: self.show_page("Dev UI"),
         )
-        developer_button.clicked.connect(lambda: self.show_page("Dev UI"))
-        layout.addWidget(developer_button)
-        layout.addStretch(1)
+        self.settings_topmost_check = page.topmost_check
         return page
 
     def create_dev_ui_page(self) -> QWidget:
@@ -2974,8 +2958,15 @@ class AtlasWindow(QMainWindow):
         if self.runtime is None:
             from app.core.runtime_state import AtlasRuntime
 
-            self.runtime = AtlasRuntime(self.set_status, self.update_runtime_badge)
+            self.runtime = AtlasRuntime(
+                self.set_status, self.update_runtime_badge, self.copy_next_guide_position)
         return self.runtime
+
+    @staticmethod
+    def copy_next_guide_position() -> None:
+        from app.modules.encyclopedia.views.shared_manual_atlas_links import copy_next_position
+
+        copy_next_position()
 
     def start_runtime(self) -> None:
         if self.quit_requested or self._background_services_stopped:

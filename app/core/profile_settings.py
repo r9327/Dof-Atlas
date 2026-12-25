@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +49,7 @@ def default_profiles() -> dict[str, Any]:
     }
 
 
-def profile_bool(payload: dict[str, Any], key: str, default: bool = False) -> bool:
+def profile_bool(payload: Mapping[str, Any], key: str, default: bool = False) -> bool:
     value = payload.get(key, default)
     if isinstance(value, str):
         return value.strip().casefold() not in ("0", "false", "faux", "non", "off", "")

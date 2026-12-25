@@ -4,7 +4,7 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## État
 
-- **Guide Ultime** : route canonique `data/routes/guide_ultime_manual/manifest_v1.json`,
+- **Guide Ultime** : route `data/routes/guide_ultime_manual/manifest_v1.json`,
   statut `CERTIFIED`. Un seul fichier par contenu, sans version empilée. Verrou :
   `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
@@ -14,17 +14,19 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## Règles produit
 
-- **Une fiche source = une fiche Atlas.** Ordre, actions, notes et choix sont gardés.
-  Rien n'est résumé, fusionné ni inventé.
-- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu.
-- Cliquer une coordonnée copie `/travel x,y`; rien n'est envoyé au jeu. Coordonnée invalide : refusée. Pas de calculateur de Zaap dans les Guides.
-- Quête, succès, monstre et boss ouvrent la fiche Atlas; un objet copie son nom.
+- **Une fiche source = une fiche Atlas.** Rien n'est résumé, fusionné ni inventé.
+- **Un seul lecteur** : `SharedGuideManualView` et ses cartes.
+- Cliquer une coordonnée copie `/travel x,y`; rien n'est envoyé au jeu. Invalide : refusée.
+- Pas à pas : cliquer un nom le copie; `↗` ouvre la fiche, une fois par étape. Ailleurs, le nom
+  ouvre la fiche. Données du jeu illisibles : guide ouvert, sans `↗`. « Étape 33 » ouvre
+  cette étape, aussi d'un autre guide; aucun lien si le guide n'est pas dit. « ← Retour » rend étape, hauteur, personnages.
+- « Paramètres » : copier la position suivante en validant, ou par raccourci (jamais celui de
+  l'Organizer).
 - L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
   validée par ce personnage.
 - Valider une fiche est un geste du joueur. Une quête citée ne prouve pas que la fiche
   est finie. Une case cochée ne termine ni quête ni succès.
-- Préparation : quantités réelles, sans double comptage. Une quantité absente reste
-  absente.
+- Préparation : quantités réelles, sans double comptage. Rien d'inventé.
 - L'accueil ne charge que les métadonnées; une route est chargée au clic.
 
 ## Identités et progression
@@ -33,8 +35,7 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 - Guide importé : `source_guide:<guide_id>`; fiche : `source:<guide_id>:<source_step_id>`.
 - `GuideProgressService` est le seul à écrire. Guides, Quêtes et Succès partagent la
   même vérité.
-- Droits et prérequis sont revérifiés à chaque écriture. Un service libéré ne peut
-  plus écrire.
+- Droits et prérequis sont revérifiés à chaque écriture. Un service libéré n'écrit plus.
 - Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact :
   « inconnue », jamais 100 %.
 
@@ -51,17 +52,14 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 - Le numéro de quête Ganymède n'est pas l'ID du jeu.
 - PNJ : Ganymède surligne les noms en jaune. Un surlignage égal à un nom de PNJ du jeu
   (anglais, épinglé) donne les IDs de ce nom ; seuls les IDs sont écrits. Ce nom départage
-  les candidats du jeu, et refuse un objectif choisi par élimination s'il nomme un autre PNJ.
-- Parcours : `path` donne les gestes de chaque ligne dans l'ordre (entrer, monter, cliquer,
-  parler, répondre, zaap, cartes à parcourir), avec des codes d'Atlas (`places.py`) et des IDs
-  du jeu. `more` : mots non lus; `miss` : ils comptent; `tips` : astuce non reprise.
-- Images : on note seulement qu'une action a une image (`image.count`, `relation`), jamais
-  l'image ni son adresse.
-- Quantités : celle du guide, sinon celle de l'objectif de quête qui nomme l'objet ou le
-  monstre. Sinon `quantity_reason`.
+  les candidats du jeu et refuse un objectif qui en nomme un autre.
+- Parcours : `path` donne les gestes de chaque ligne dans l'ordre, avec des codes d'Atlas
+  (`places.py`) et des IDs du jeu. `more` : mots non lus; `miss` : ils comptent; `tips` : astuce non reprise.
+- Images : seulement leur nombre et leur action (`image`), jamais l'image ni son adresse.
+- Quantités : guide, sinon objectif de quête qui nomme l'objet ou le monstre, sinon
+  `quantity_reason`.
 
-Résolu au 24/12 : quêtes 97 %, objets 99,8 %, PNJ 83 %, objectifs 49 %, cartes 11 %
-(surtout à cause des déplacements relatifs).
+Résolu au 24/12 : quêtes 97 %, objets 99,8 %, PNJ 83 %, objectifs 49 %, cartes 11 %.
 
 ```powershell
 py -3.13 -m tools.ganymede_guides.npc_names --download  # noms de PNJ anglais épinglés
@@ -103,7 +101,7 @@ constructions différentes; 2 : entrée absente ou non conforme. Résultats et b
 3. **Installer** en transaction : `tools.atlas_guide_package_publisher`, retour arrière
    sans toucher à la progression.
 4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source, version et témoin
-   indépendant contrôlés. Un doute : guide fermé, jamais un autre à la place.
+   indépendant contrôlés. Un doute : guide fermé.
 5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362).
 
 Le registre de production et ce témoin n'existent pas encore.
@@ -129,9 +127,10 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
   seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
 - Combat : adversaires de la source ou du jeu, jamais devinés.
 - Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
-- Lecture : `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
-- Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Valider et continuer »
-  coche la page; « Annuler » 8 secondes.
+- `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
+- `exits.py` : « Sortir » d'un bâtiment, seulement si c'est sûr.
+- Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Page 1 / 45 » suit la
+  fenêtre; progression et position restent par étape. « Annuler » 8 secondes.
 - « Ressources » : cases. « À faire » : liste à lire.
 - Personnages connectés seulement.
 
@@ -145,7 +144,7 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 - Une carte inconnue reste inconnue. Deux cartes aux mêmes coordonnées sont différentes.
 - Combat commun proposé seulement si boss, salle, instance, prises et prérequis
   concordent. Le même boss ne suffit pas.
-- Les stocks sont annoncés, jamais supposés acquis. Événements exclus.
+- Stocks annoncés, jamais supposés acquis. Événements exclus.
 
 ```powershell
 py -3.13 -m tools.guide_routes generer --inputs <sources> --stable <export-client> --sortie <nouveau-dossier>
@@ -153,7 +152,7 @@ py -3.13 -m tools.guide_routes bilan --inputs <sources> --snapshot <instantané>
 py -3.13 -m tools.guide_routes regressions --inputs <sources>
 ```
 
-Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460.
+Gain calculé, pas mesuré en jeu : #460.
 
 ## Contrôler les guides
 
@@ -163,7 +162,7 @@ py -3.13 -m tools.guide_tools_cli doctor
 
 Entrées officielles : `tools.guide_gps` (GPS du joueur),
 `tools.guide_forensic`, `tools.validate_guide_ultime_manual_transversals` et
-`tools.guide_tools` (Guide Integrity). Les anciennes versions restent dans l'historique Git.
+`tools.guide_tools` (Guide Integrity).
 
 `tools.guide_integrity_contracts` fixe la frontière : chaque action devient une `GuideAction`,
 et on contrôle ces données, pas le texte affiché. Text heuristics stay compatibility
@@ -189,6 +188,5 @@ corriger une phrase de la route qui cite une ancienne version : des identifiants
 - Progression : `services/guide_progress_service.py`.
 - Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
 
-Point lent connu : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s,
-car la route est alors calculée. L'app installée embarque la route calculée; durée sur
-l'EXE à mesurer (#502).
+Point lent : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s (route
+calculée). L'app installée embarque la route; durée à mesurer (#502).

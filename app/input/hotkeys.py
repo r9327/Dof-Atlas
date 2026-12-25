@@ -10,6 +10,7 @@ from functools import lru_cache
 from logging import Logger
 from typing import Callable
 
+from app.core.hotkey_owners import COPY_POSITION, COPY_POSITION_LABEL
 from app.core.settings import AtlasSettings
 from app.input.hook_lifecycle import current_native_thread_id, stop_message_hook
 from app.input.input_state import InputState
@@ -259,7 +260,21 @@ def parsed_hotkey_keys(text: str) -> frozenset[int]:
     return spec.keys if spec is not None and not error else frozenset()
 
 
+# Atlas keys, not game keystrokes: their press and release never reach Dofus.
+COMMAND_ACTIONS = frozenset({"stop_script", "mirror_toggle", "next_character", "previous_character", COPY_POSITION})
+
+
 def build_hotkey_actions(settings: AtlasSettings) -> list[HotkeyAction]:
+    """Organizer's actions first: on a shared key in an old profile, the guide's one gives way."""
+    actions = _organizer_actions(settings)
+    binding = getattr(settings, "copy_position_hotkey", "")
+    if binding:
+        actions.append(HotkeyAction(
+            action_id=COPY_POSITION, label=COPY_POSITION_LABEL, hotkey_text=binding, kind="press"))
+    return actions
+
+
+def _organizer_actions(settings: AtlasSettings) -> list[HotkeyAction]:
     # Mutually exclusive modes. Mirror begins disarmed, and its explicit
     # activation shortcut is the only non-emergency macro action in this mode.
     if settings.macro_mode == "mirror":
@@ -630,10 +645,8 @@ class HotkeyRegistry:
                         # errors, profile reloads and macro focus changes.
                         if released and command_pair:
                             for action in self._actions:
-                                if (action.action_id in {
-                                        "stop_script", "mirror_toggle",
-                                        "next_character", "previous_character",
-                                    } and action.spec is not None
+                                if (action.action_id in COMMAND_ACTIONS
+                                        and action.spec is not None
                                         and vk_code in action.spec.keys):
                                     # Without rearming here, a consumed UP
                                     # leaves the action active forever and a
@@ -646,10 +659,7 @@ class HotkeyRegistry:
                             command_owned = (
                                 vk_code in self._command_key_ups
                                 or any(
-                                    action.action_id in {
-                                        "stop_script", "mirror_toggle",
-                                        "next_character", "previous_character",
-                                    }
+                                    action.action_id in COMMAND_ACTIONS
                                     and action.spec is not None
                                     and vk_code in (action.spec.keys - MODIFIER_VKS)
                                     and action.spec.matches(snapshot)

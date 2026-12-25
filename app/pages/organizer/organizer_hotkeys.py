@@ -21,6 +21,7 @@ from app.constants import (
     KEY_SWITCH_MOVEMENT,
 )
 from app.storage import invoke_compatible_callback, key_sequence_to_hotkey, profile_bool
+from app.core.hotkey_owners import global_hotkey_owner
 from app.core.settings import normalize_script_speed
 from .common import SESSION_SLOT_COUNT, client_slot_hotkey_key
 
@@ -123,21 +124,7 @@ class OrganizerHotkeysMixin:
         return ""
 
     def global_hotkey_owner(self, hotkey: str) -> str:
-        value = str(hotkey or "").strip().upper()
-        if not value:
-            return ""
-        for key, label in (
-            (KEY_CLICK_HOTKEY, "Switch Clique"),
-            (KEY_DOUBLE_CLICK_HOTKEY, "Switch clic x2"),
-            (KEY_STOP_SCRIPT_HOTKEY, "Stop script"),
-            (KEY_RADIAL_HOTKEY, "Sélection personnage"),
-            (KEY_NEXT_CHARACTER_HOTKEY, "Personnage suivant"),
-            (KEY_PREVIOUS_CHARACTER_HOTKEY, "Personnage précédent"),
-            (KEY_MIRROR_TOGGLE_HOTKEY, "Activation Miroir"),
-        ):
-            if value == self.hotkey_label(key):
-                return label
-        return ""
+        return global_hotkey_owner(self.profiles, hotkey)
 
     def script_speed(self) -> str:
         return normalize_script_speed(

@@ -17,6 +17,7 @@ from app.constants import CLIENT_INDEX_JSON, PROFILE_FILE, QUEST_PROGRESS_FILE
 from app.ui.guide_glyphs import atlas_icon
 from app.modules.encyclopedia.models import Guide
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
+from app.modules.encyclopedia.services.guide_sheets import GuideSheets
 from app.modules.encyclopedia.services import (
     ACHIEVEMENT_PROGRESS_FILE,
     GUIDE_PROGRESS_FILE,
@@ -726,6 +727,7 @@ class GuidesView(
             character_key=self.current_character_key,
             quest_provider=self.quest_provider,
             participant_service=self.guide_participant_service,
+            has_sheet=GuideSheets(self.quest_provider, self.achievement_provider),
         )
         view.navigate_entity = self.link_service.navigate_to_entity
         return view

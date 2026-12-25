@@ -14,6 +14,7 @@ from app.core.json_store import read_json_resilient
 from app.core.file_stamp import file_revision
 from app.core.profile_settings import default_profiles
 from app.quest_catalog import QuestCharacter
+from app.services.copy_options import CopyOptions
 from app.services.quest_character_cache import cached_load_quest_characters as load_quest_characters
 from app.services.profile_settings_service import ProfileSettingsService
 
@@ -111,6 +112,9 @@ class GuideParticipantService:
     def save_header_open(self, place: str, opened: bool) -> None:
         self.settings.update_values(
             {KEY_GUIDE_HEADER_OPEN: {**self.header_open(), place: bool(opened)}}, default=default_profiles())
+
+    def copies_next_position(self) -> bool:
+        return CopyOptions(self.settings).on_validate
 
 
 __all__ = ["GuideParticipantService"]

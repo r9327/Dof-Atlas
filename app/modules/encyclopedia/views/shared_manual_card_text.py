@@ -11,7 +11,6 @@ from typing import Any
 from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
-    QApplication,
     QLabel,
     QVBoxLayout,
     QWidget,
@@ -27,6 +26,7 @@ from app.ui.components import (
     AtlasImagePopup, exec_transient_dialog,
 )
 from app.constants import DATA_DIR
+from app.ui.copied import copy_text
 from app.ui.theme import PALETTE
 from app.ui.unity_palette import (
     UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS,
@@ -111,7 +111,7 @@ def copy_source_link(href: str) -> None:
     """A source link only copies its text; it never opens a browser."""
     copied = GuideUltimeManualCard._copy_text_for_link(href)
     if copied:
-        QApplication.clipboard().setText(copied)
+        copy_text(copied)
 
 
 class SourceTextCard(GuideUltimeManualCard):
@@ -121,6 +121,10 @@ class SourceTextCard(GuideUltimeManualCard):
     card: dict[str, Any]
     index: int
     _continuous_source: bool
+    links: Any = None  # set for an Atlas guide: a name copies itself, an arrow opens its sheet
+
+    def _line_markup(self, runs: list[dict[str, Any]]) -> str:
+        return self.links.markup(runs) if self.links else self._source_rich_markup(runs)
 
     def _display_position(self, raw_position: str) -> str:
         """Show one coordinate per contiguous map group for every shared guide."""
@@ -213,6 +217,8 @@ class SourceTextCard(GuideUltimeManualCard):
         return tuple(links)
 
     def _copy_link_target(self, href: str) -> None:
+        if self.links and self.links.follow(str(href or "")):
+            return
         # Keep item names and /travel copy behavior independent of Bestiary.
         match = re.fullmatch(r"atlas-entity:(monster|boss|quest|achievement):([1-9]\d{0,9})", str(href or ""))
         if match and int(match.group(2)) <= 2**31 - 1:

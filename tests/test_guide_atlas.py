@@ -14,12 +14,13 @@ from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
 from app.modules.encyclopedia.services.guide_atlas_library import AtlasGuideLibrary
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import arrivals, catalog, fidelity, header, lines, opponents, ready, routes, travel, worlds
+from tools.guide_atlas import arrivals, catalog, exits, fidelity, header, lines, opponents, ready, routes, travel, worlds
 from tools.guide_atlas.build import _told, build_guide, dump
 from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
 from tools.guide_atlas.fidelity import expected, gaps, misread
 from tools.guide_atlas.header import preparation
+from tools.guide_atlas.layout import text
 from tools.guide_atlas.lines import Writer, tidy
 
 
@@ -423,8 +424,8 @@ class GuideAtlasTests(unittest.TestCase):
         used = {unit["hand"] for path in (GUIDES / "ganymede_extracted").glob("[0-9]*.json") for step in _json(path)["steps"]
                 for action in step["actions"] for unit in action["units"] if "hand" in unit}
         self.assertLessEqual(used, set(hand.table()))
-        for text in hand.table().values():
-            self.assertNotRegex(text, r"\[-?\d+, ?-?\d+\]|https?:")
+        for sentence in hand.table().values():
+            self.assertNotRegex(sentence, r"\[-?\d+, ?-?\d+\]|https?:")
 
     # -- fights ------------------------------------------------------------------
     @staticmethod
@@ -451,6 +452,69 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual(self._foes(answer, self._game([], "Attaquer le bouftou")), [{"monster": 8}])
         self.assertIsNone(self._foes(answer, self._game([], "Lui dire bonjour")))
         self.assertIsNone(self._foes([talk, {**fight, "allies": [7]}], self._game([beat])))
+
+    def test_a_quest_sentence_names_all_the_opponents_or_none(self) -> None:
+        told = {1: "Battre Ravel et Bouftou", 2: "Vaincre les Trois Crânes", 3: "Battre Ravel et un inconnu", 4: "Vaincre Ravel et ses hommes de main"}
+        talk, click, fight = {"do": "talk", "npcs": [5]}, {"do": "click", "at": "statue"}, {"do": "group_fight"}
+
+        def foes(path: list[dict], sentence: int, band: tuple[int, ...] = ()) -> list[dict] | None:
+            game = self._game([{"id": sentence, "type": 0}])
+            game.objective_text, game.monsters_of_family = told.get, lambda family: list(band) if family == "Crâne" else []
+            return self._foes(path, game)
+
+        self.assertEqual(foes([talk, fight], 1), [{"monster": 7}, {"monster": 8}])
+        self.assertIsNone(foes([click, fight], 1))  # nobody of the sentence is spoken to
+        self.assertIsNone(foes([talk, fight], 3))
+        self.assertEqual(foes([talk, fight], 4), [{"monster": 7}])  # his men have no name in the game
+        self.assertEqual(foes([click, fight], 2, (11, 12, 13)), [{"monster": 11}, {"monster": 12}, {"monster": 13}])
+        self.assertIsNone(foes([click, fight], 2, (11, 12)))
+        self.assertIsNone(foes([click, fight], 2, (11, 40, 900)))  # three monsters that share a word are not a band
+
+    def test_the_two_fights_of_the_emerald_dofus_say_against_whom(self) -> None:
+        steps = _json(cli.OUTPUT / "2211.json")["steps"]
+        self.assertEqual(text(steps[30]["lines"][0]), "Parler à Nikono Klaste pour lancer le combat de groupe contre Profana Tryss et Nikono Klaste")
+        self.assertEqual(text(steps[48]["lines"][0]), "Cliquer sur la statue (crâne) pour lancer le combat de groupe contre Malo Crâne, Jude Crâne et Brizh Crâne")
+
+    # -- leaving a building ------------------------------------------------------
+    def _left(self, *lines: list[list], at: tuple[int, int] = (3, -17)) -> list[str]:
+        steps = [{"id": "s", "n": 1, "at": list(at), "quests": [], "tips": [], "lines": [{"id": f"a{n}", "t": line} for n, line in enumerate(lines, 1)]}]
+        exits.add(steps, self.facts)
+        self.assertEqual(exits.missing(steps, self.facts), [])
+        self.assertEqual([line["id"] for line in steps[0]["lines"] if not line["id"].endswith("-out")], [f"a{n}" for n in range(1, len(lines) + 1)])
+        return [text(line) for line in steps[0]["lines"]]
+
+    def test_leaving_a_building_is_said_once_and_only_when_it_is_sure(self) -> None:
+        go, talk = [["Aller en "], ["[-4,25]", "position"]], [["Parler à X"]]
+        house, cave = [["Entrer dans la maison"]], [["Entrer dans la grotte"]]
+        self.assertEqual(self._left(house, talk, go), ["Entrer dans la maison", "Parler à X", "Sortir", "Aller en [-4,25]"])
+        self.assertIn("Sortir", self._left(house, [["Monter les marches"]], [["Aller 1 map à droite"]], talk, go))
+        self.assertIn("Sortir", self._left(cave, talk, go))
+        near = [["Aller en "], ["[3,-16]", "position"]]
+        self.assertNotIn("Sortir", self._left(cave, talk, near))  # may be another room of the cave
+        for unsure in ([["Aller 1 map à droite"]], [["Vous êtes ensuite téléporté"]], [["Prendre le passage à gauche"]], [["Sortir par la porte"]],
+                       [["Une fois téléporté, parler à X"]], [["Répondre « Se rendre au temple »"]], [["Faire l'un de ces choix :"]]):
+            self.assertNotIn("Sortir", self._left(house, unsure, go), unsure)
+        self.assertNotIn("Sortir", self._left([["Si vous êtes neutre, entrer dans la maison"]], talk, go))
+        self.assertNotIn("Sortir", self._left(house, talk, [["Aller en "], ["[-4,25] · Incarnam", "place", "Incarnam"]]))
+
+    def test_leaving_is_said_at_the_end_when_the_next_step_starts_elsewhere(self) -> None:
+        row = {"quests": [], "tips": []}
+        steps = [{**row, "id": "a", "n": 1, "at": [3, -17], "lines": [{"id": "a1", "t": [["Entrer dans la maison"]]}, {"id": "a2", "t": [["Parler à X"]]}]},
+                 {**row, "id": "b", "n": 2, "at": [-4, 25], "lines": [{"id": "at", "t": [["Aller en "], ["[-4,25]", "position"]]}]}]
+        exits.add(steps, self.facts)
+        self.assertEqual([[line["id"] for line in step["lines"]] for step in steps], [["a1", "a2", "a2-out"], ["at"]])
+
+    def test_a_forgotten_exit_or_a_name_said_twice_blocks(self) -> None:
+        source, guide = _json(GUIDES / "ganymede_extracted/2211.json"), _json(cli.OUTPUT / "2211.json")
+        self.assertEqual(blocking(guide, source, self.facts), [])
+        self.assertEqual(text(guide["steps"][12]["lines"][-1]), "Vous êtes ensuite téléporté")  # step 13: nobody walks out
+        self.assertEqual([text(line) for line in guide["steps"][22]["lines"]][-2:], ["Sortir", "Aller en [-4,25]"])
+        lines = guide["steps"][22]["lines"]
+        lines[:] = [line for line in lines if text(line) != "Sortir"]
+        guide["steps"][26]["lines"][4]["t"].append([" (Maître Nabur)"])
+        found = " ".join(blocking(guide, source, self.facts))
+        self.assertIn("« Sortir » manque", found)
+        self.assertIn("nom répété entre parenthèses", found)
 
     def test_the_fight_line_says_against_whom_and_how_many(self) -> None:
         line = next(line for line in _json(cli.OUTPUT / "2268.json")["steps"][12]["lines"] if "pour lancer le combat" in str(line["t"]))

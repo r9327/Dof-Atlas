@@ -7,6 +7,7 @@ from typing import Any
 from app.constants import (
     CLIENT_INDEX_JSON,
     KEY_CLICK_HOTKEY,
+    KEY_COPY_POSITION_HOTKEY,
     KEY_ORGANIZER_MACRO_MODE,
     KEY_DEBUG_MODE,
     KEY_DOUBLE_CLICK_HOTKEY,
@@ -29,6 +30,7 @@ from app.constants import (
     ZAAP_CLICK_X,
     ZAAP_CLICK_Y,
 )
+from app.core.hotkey_owners import hotkey_text
 from app.core.json_store import read_json_resilient
 from app.core.numbers import optional_int
 from app.core.profile_settings import (
@@ -115,6 +117,7 @@ class AtlasSettings:
     mirror_toggle_hotkey: str = ""
     radial_hotkey: str = ""
     radial_enabled: bool = True
+    copy_position_hotkey: str = ""
 
     def client_by_handle(self, hwnd: int) -> AtlasClient | None:
         # The persisted compatibility roster can contain corrupt HWNDs.
@@ -411,4 +414,5 @@ def load_settings() -> AtlasSettings:
         ).strip().upper(),
         radial_hotkey=str(profile.get(KEY_RADIAL_HOTKEY) or "").strip().upper(),
         radial_enabled=profile_bool(profile, KEY_RADIAL_ENABLED, True),
+        copy_position_hotkey=hotkey_text(profile, KEY_COPY_POSITION_HOTKEY),
     )

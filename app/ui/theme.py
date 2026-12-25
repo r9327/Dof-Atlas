@@ -3490,6 +3490,8 @@ QFrame#GuideManualCombatSection {
     border-radius: @RADIUS_SM;
 }
 
+QFrame#GuideManualWarningSection QLabel#GuideManualLine,
+QLabel#GuideManualCombatInlineText,
 QFrame#GuideManualLineRow,
 QFrame#GuideManualActionGroup {
     background: transparent;
@@ -3497,14 +3499,10 @@ QFrame#GuideManualActionGroup {
 }
 
 QLabel#GuideManualCombatInlineText {
-    background: transparent;
-    border: none;
     padding: 5px 7px;
 }
 
 QFrame#GuideManualWarningSection QLabel#GuideManualLine {
-    background: transparent;
-    border: none;
     padding: @SPACE_XXS 0;
 }
 

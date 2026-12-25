@@ -46,8 +46,10 @@ class SharedGuideManualCard(CombatCard):
         *,
         show_header_title: bool = True,
         page_validation_callback=None,
+        links=None,
     ) -> None:
         QFrame.__init__(self, parent)
+        self.links = links
         self.service = service
         self.character_key = character_key
         self.card = card
@@ -445,7 +447,7 @@ class SharedGuideManualCard(CombatCard):
                             "" if self._continuous_source
                             else "— " if is_coordinate else prefix
                         )
-                        + self._source_rich_markup(source_rich[0]["runs"])
+                        + self._line_markup(source_rich[0]["runs"])
                     )
                 else:
                     rendered_text = ""

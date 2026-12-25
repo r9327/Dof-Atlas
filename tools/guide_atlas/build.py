@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, header, layout, needs, opponents, ready, rewrites, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, exits, header, layout, needs, opponents, ready, rewrites, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -38,6 +38,7 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
+    exits.add(steps, facts)
     needs.levels(steps, top["prerequisites"])
     top["prerequisites"]["told"] += needs.asked(steps)
     header.once(top)

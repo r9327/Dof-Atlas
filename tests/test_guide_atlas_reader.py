@@ -29,6 +29,7 @@ from app.modules.encyclopedia.views.shared_manual_atlas_pages import UNDO_MS
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.modules.encyclopedia.widgets.guide_card import GuideListModel
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
+from app.ui.theme import atlas_stylesheet
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
 
 SOURCE = ATLAS_GUIDES_DIR.parent / "ganymede_extracted"
@@ -248,8 +249,9 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.assertGreater(len(pages.rendered), 1)
         self.assertFalse(view.sheet_header.title_label.isVisibleTo(view))
         self.assertFalse(view.reading_header.summary_column.isVisibleTo(view.reading_header))
-        first, last, total = pages.rendered.start, pages.rendered.stop, len(view.service.cards)
-        self.assertEqual(view.page_jump.text(), f"{first + 1} à {last} / {total}")
+        first, last = pages.rendered.start, pages.rendered.stop
+        self.assertEqual(view.page_jump.text(), f"Page {pages.pages().index(pages.rendered) + 1} / {len(pages.pages())}")
+        self.assertEqual([tick.toolTip() for tick in pages.ticks.values()], [f"Étape {number}" for number in range(first + 1, last + 1)])
 
         def done(index: int, key: str = FIRST) -> bool:
             return view.service.page_checked(key, view.service.cards[index], index)
@@ -304,7 +306,7 @@ class AtlasGuideReaderTests(unittest.TestCase):
                 QTest.qWait(1)
                 self.assertEqual(view.step_pages.pages(), pages, (height, opened))
 
-    def test_arrows_change_page_and_a_typed_number_opens_its_step(self) -> None:
+    def test_arrows_change_page_and_a_typed_number_opens_that_page(self) -> None:
         view = self.start().open(2212)
         pages = view.step_pages
         for _ in range(3):
@@ -314,9 +316,41 @@ class AtlasGuideReaderTests(unittest.TestCase):
             view.page_jump.stepDown()
             self.assertEqual(pages.rendered, before)
             view.next_button.click()
-        view.page_jump.setValue(60)
-        self.assertEqual(view.view_index, 59)
-        self.assertIn(59, pages.rendered)
+            self.assertEqual(view.page_jump.value(), pages.pages().index(pages.rendered) + 1)
+        view.page_jump.setValue(20)
+        self.assertEqual(pages.rendered, pages.pages()[19])
+        self.assertEqual((view.page_jump.minimum(), view.page_jump.maximum()), (1, len(pages.pages())))
+
+    def test_another_size_regroups_the_pages_but_keeps_the_step(self) -> None:
+        reader = self.start()
+        view = reader.open(2212)
+        counts = set()
+        view._show_index(60)
+        for height in (420, 700, 1100, 1700):
+            reader.view.resize(1180, height)
+            reader.view.show()
+            QTest.qWait(30)
+            view.step_pages.reflow()
+            pages = view.step_pages.pages()
+            counts.add(len(pages))
+            self.assertEqual(view.view_index, 60)
+            self.assertIn(60, view.step_pages.rendered)
+            self.assertEqual(view.page_jump.text(), f"Page {pages.index(view.step_pages.rendered) + 1} / {len(pages)}")
+        self.assertGreater(len(counts), 1)
+
+    def test_the_arrows_never_cover_the_number(self) -> None:
+        self.addCleanup(self.app.setStyleSheet, self.app.styleSheet())
+        self.app.setStyleSheet(atlas_stylesheet())  # as in the app: before the guide opens
+        view = self.start().open(2211)
+        view.show()
+        jump = view.page_jump
+        for number in range(jump.minimum(), jump.maximum() + 1):
+            jump.setValue(number)
+            QTest.qWait(0)
+            field, needed = jump.lineEdit(), jump.fontMetrics().horizontalAdvance(jump.text())
+            self.assertGreaterEqual(field.contentsRect().width() - 4, needed, jump.text())  # 2 px of Qt on each side
+            field.home(False)
+            self.assertLess(field.cursorPositionAt(field.rect().topLeft()), 1)
 
     # -- header ------------------------------------------------------------------
     def test_the_header_folds_after_the_first_page_and_keeps_the_choice(self) -> None:
