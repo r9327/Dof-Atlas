@@ -86,6 +86,10 @@ class Facts:
                 found[int(row["worldMap"])].add((int(row["posX"]), int(row["posY"])))
         return {number: frozenset(places) for number, places in found.items()}
 
+    def places(self, world: str) -> frozenset[tuple[int, int]]:
+        """Positions of a world that have a map."""
+        return self.world_maps.get(WORLDS[world].number, frozenset())
+
     def worlds_at(self, place: tuple[int, int] | None) -> list[str]:
         """Worlds that have a map there."""
         return [key for key, world in WORLDS.items() if place in self.world_maps.get(world.number, ())]
@@ -109,6 +113,39 @@ class Facts:
             found[self.name("subareas", zone).casefold()].add(world)
             found[self.name("areas", int(row.get("areaId") or 0)).casefold()].add(world)
         return {name: worlds.pop() for name, worlds in found.items() if name and len(worlds) == 1}
+
+    def world_of_map(self, number: int | None) -> str:
+        """The world a map is drawn in; nothing for a room, which no world map shows."""
+        row = self.tables["maps_information"].get(number or 0) or {}
+        return self._world_keys.get(int(row.get("worldMap") or 0), "")
+
+    @cached_property
+    def _world_keys(self) -> dict[int, str]:
+        return {world.number: key for key, world in WORLDS.items()}
+
+    def _spot(self, row: dict[str, Any]) -> tuple[tuple[int, int], str] | None:
+        """Position and world of an objective or a quest start; a room is in the world of its zone."""
+        fact = self.tables["maps_information"].get(int(row.get("map") or 0))
+        if fact is None:
+            return None
+        world = self.world_of_map(row["map"]) or self._zone_worlds.get(int(fact.get("subAreaId") or 0), "")
+        return (int(fact["posX"]), int(fact["posY"])), world
+
+    def quest_spots(self, quest: int) -> list[tuple[tuple[int, int], str]]:
+        """Every place the game gives for a quest: where it starts, where its objectives are."""
+        row = self.quests.get(quest) or {}
+        return [spot for part in (*row.get("start", ()), *row.get("objectives", ())) if (spot := self._spot(part))]
+
+    @cached_property
+    def npc_worlds(self) -> dict[str, dict[tuple[int, int], set[str]]]:
+        """NPC name -> position -> worlds, from the exact maps of the quests; rooms are left out."""
+        found: dict[str, dict[tuple[int, int], set[str]]] = defaultdict(lambda: defaultdict(set))
+        for quest in self.quests.values():
+            for part in (*quest.get("start", ()), *quest.get("objectives", ())):
+                if part.get("npc") and self.world_of_map(part.get("map")):
+                    place, world = self._spot(part) or ((0, 0), "")
+                    found[self.name("npcs", part["npc"])][place].add(world)
+        return found
 
     def worlds_of(self, fact: dict[str, Any]) -> set[str]:
         """Worlds of the zones a source fact names."""

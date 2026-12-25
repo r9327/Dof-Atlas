@@ -162,7 +162,7 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
     for index, step in enumerate(steps):
         here, after = arrivals.place_of(step), arrivals.place_of(steps[index + 1]) if index + 1 < len(steps) else None
         arrivals.quiet_quests(slots_of(step), quests[index] if quests else ())
-        if index + 1 < len(steps) and known[index + 1] == WORLD and after in facts.outside:
+        if index + 1 < len(steps) and known[index + 1] == WORLD and after in facts.outside and known[index] in (WORLD, "", None):  # /travel does not leave a dimension
             routes.shorten(slots_of(step), after)
         arrivals.without_stops(slots_of(step), here, after, facts)
         arrivals.arrival_last(slots_of(step), here, after)

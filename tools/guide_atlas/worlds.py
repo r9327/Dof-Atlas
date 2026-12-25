@@ -14,6 +14,7 @@ from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.encyclopedia.services.guide_atlas_worlds import AWAY, PLACE as _AT, TWELVE, UNSURE, WORLDS, label
+from tools.guide_atlas import witness
 from tools.guide_atlas.zaaps import STEPS, STOPS, stop_key
 
 if TYPE_CHECKING:
@@ -76,6 +77,7 @@ def of_steps(steps: Sequence[dict[str, Any]], facts: Facts) -> list[str | None]:
         before = step
     _doubt_before(found, steps, facts)
     _doubt_mislabelled(found, steps, facts)
+    witness.settle(found, steps, facts)
     return found
 
 
@@ -197,11 +199,16 @@ def positions(line: list[list[Any]]) -> Iterator[tuple[Place, str]]:
 def misplaced(steps: Sequence[dict[str, Any]], source: Sequence[dict[str, Any]], facts: Facts) -> list[str]:
     """Copies that could lead to the wrong world, checked against the source labels and the game, not against the writer."""
     problems = []
+    normal = witness.normal(source, facts)
     for index, (step, origin) in enumerate(zip(steps, source, strict=False)):
         where = f"étape {step['n']}"
         said = [(row.get("position") or {}) for row in source[index:index + 2]]
         by_zaap = {place_ for place_ in _said_positions(source[max(index - 1, 0):index + 1]) if any(_told_normal(row, place_, facts) for row in source[max(index - 1, 0):index + 1])}
         by_zaap |= _normal_zaaps(source[max(index - 1, 0):index + 1], facts)
+        by_zaap |= {(row["position"]["x"], row["position"]["y"]) for row, ok in zip(source[index:index + 2], normal[index:index + 2], strict=True) if ok}
+        seen = witness.met(origin, facts)
+        if step["at"] and "world" not in step and seen and TWELVE not in seen | witness.asked(origin, facts):
+            problems.append(f"{where} : le jeu place ce PNJ en {', '.join(WORLDS[key].name for key in sorted(seen))}, pas au Monde des Douze")
         if step["at"] and "world" not in step and tuple(step["at"]) not in by_zaap:
             problems += [f"{where} : {why}" for why in _wrong(tuple(step["at"]), said[:1], "", facts)]
         if step["at"] and "world" in step and origin["position"]["world"] == TWELVE and among(tuple(step["at"]), facts) == {TWELVE}:

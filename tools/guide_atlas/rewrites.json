@@ -24,7 +24,8 @@
 "1|Passer par l'établi",
 "1|Fabriquer 1 × {item:16670}",
 "3|Sortir",
-"4|Aller en [0,-3]"
+"4|Aller 1 map en haut",
+"5|Aller 1 map à droite jusqu'à [0,-3]"
 ],
 "told": [
 1
@@ -2319,11 +2320,7 @@
 "1|10 × {item:15071} (peut s'obtenir plus tard), 5 × {item:15070} (peut s'obtenir plus tard), 1 × {item:9688}",
 "1|Pour la quête Au temps l'emportent les landes :",
 "1|10 × {item:1894} (peut s'obtenir plus tard), 1 × {item:8364} (peut s'obtenir plus tard)",
-"1|Aller en [5,-18]",
-"1|Aller 5 maps à gauche",
-"1|Prendre la diligence vers Cimetière des Héros",
-"1|Aller 8 maps à droite, 2 maps en haut",
-"1|Aller 1 map à droite jusqu'à [-12,-60]"
+"1|Aller en [-12,-60]"
 ]
 },
 "2232.25": {
@@ -9073,7 +9070,8 @@
 "lines": [
 "1|Garder dans votre inventaire : {item:694}, {item:737}, {item:739} et {item:7754}",
 "1|Parler à {npc:3449}",
-"3|Aller en [-28,-22]"
+"3|Aller 1 map à gauche",
+"4|Aller 12 maps en bas jusqu'à [-28,-22]"
 ]
 },
 "2270.70": {
@@ -9203,8 +9201,7 @@
 "2|Choix 1 : parler à {npc:6014} pour lancer le combat en solo",
 "2|Puis aller directement à l'étape 29",
 "3|Choix 2 : obtenir {item:23983} si {quest:2164} est terminée, puis passer à l'étape suivante",
-"6|Aller 5 maps en haut",
-"7|Aller 1 map à gauche jusqu'à [23,-29]"
+"7|Aller en [23,-29]"
 ]
 },
 "2271.29": {
