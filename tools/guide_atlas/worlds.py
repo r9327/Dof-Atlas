@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 Place = tuple[int, int]
 ROOM_FAR = 5
+LISTED = 3  # positions of one line
 # After these words one may stand in another world.
 CROSSING = re.compile(r"portail|téléport|anomalie|voyager dans le temps|transporteur|bateau|dimension", re.I)
 _LEAVING = re.compile(CROSSING.pattern + r"|\bzaap|sortir|quitter", re.I)
@@ -153,6 +154,69 @@ def place(steps: list[dict[str, Any]], source: Sequence[dict[str, Any]], facts: 
                 row["t"][1] = [label(*step["at"], world or UNSURE), AWAY, world]
             else:
                 reader.read(row["t"])
+        _prove(step, source[index], ahead, facts)
+
+
+_OUT = re.compile(r"(?:quitter|sortir de) la dimension\b(?! [A-ZÉ])", re.I)
+
+
+def _prove(step: dict[str, Any], origin: dict[str, Any], ahead: tuple[Any, str | None] | None, facts: Facts) -> None:
+    """A position still without a world takes the one the game proves; where the step itself is unsure, so is its position."""
+    doubtful = {tuple(step["at"])} if step["at"] and step.get("world") == UNSURE else set()
+    doubtful |= {ahead[0]} if ahead and ahead[1] == UNSURE else set()
+    for line, place_, run in _unsure(step):
+        if place_ not in doubtful and (world := proof(step, line, place_, origin, facts)):
+            text = f"[{place_[0]},{place_[1]}]"
+            run[:] = [text, "position"] if world == TWELVE else [label(*place_, world), AWAY, world]
+    for line in (*step["lines"], *step["tips"]):
+        _name_once([run for run in line["t"] if len(run) > 2 and run[1] == AWAY])
+
+
+def _name_once(runs: list[list[Any]]) -> None:
+    """A list of positions of one dimension names it at its end only."""
+    if len(runs) >= LISTED and len({run[2] for run in runs}) == 1:
+        for run in runs[:-1]:
+            run[0] = run[0].split(" · ")[0]
+
+
+def _unsure(step: dict[str, Any]) -> Iterator[tuple[int, Place, list[Any]]]:
+    for number, line in enumerate((*step["lines"], *step["tips"])):
+        for run in line["t"]:
+            if len(run) > 2 and run[1] == AWAY and run[2] == UNSURE:
+                x, y = map(int, _AT.search(run[0]).groups())  # type: ignore[union-attr]
+                yield number, (x, y), run
+
+
+def proof(step: dict[str, Any], number: int, place: Place, origin: dict[str, Any], facts: Facts) -> str:
+    """The only world a fact of the game leaves for a position: the NPC met there, the zaap taken, a goal of the
+    quest, the zone the step names, the way out of a dimension, or the only map of that position. "" without one."""
+    here = among(place, facts)
+    rows = [*step["lines"], *step["tips"]]
+    met = _whom(rows[number:], place)
+    quests = {spot[1] for quest in step["quests"] for spot in facts.quest_spots(quest) if spot[0] == place}
+    text = "\n".join("".join(run[0] for run in row["t"]) for row in rows)
+    before = text[:len("\n".join("".join(run[0] for run in row["t"]) for row in rows[:number]))]
+    for found in ({world for name in met for world in facts.npc_worlds.get(name, {}).get(place, ())},
+                  {TWELVE} if place in _normal_zaaps([origin], facts) else set(),
+                  quests, {world for world, zone in facts.zones_at(place) if re.search(rf"(?<!\w){re.escape(zone)}(?!\w)", text)},
+                  {TWELVE} if _OUT.search(before) else set(), here if len(here) == 1 else set()):
+        if found & here:
+            return next(iter(found & here)) if len(found & here) == 1 else UNSURE
+    return UNSURE
+
+
+def _whom(rows: Sequence[dict[str, Any]], place: Place) -> set[str]:
+    """NPCs the line names, or the next ones before any other place."""
+    for rank, row in enumerate(rows):
+        spots = {spot for spot, _ in positions(row["t"])}
+        if rank and (spots - {place} or MOVED.search("".join(run[0] for run in row["t"]))):
+            return set()
+        if names := {run[0] for run in row["t"] if len(run) > 1 and run[1] == "npc"}:
+            return names
+    return set()
+
+
+MOVED = re.compile(r"^(?:Aller|Entrer|Sortir|Monter|Descendre|Passer|Prendre|Arriver|Traverser|Terminer)\b|téléport", re.I)
 
 
 class _Reader:
@@ -219,11 +283,11 @@ def misplaced(steps: Sequence[dict[str, Any]], source: Sequence[dict[str, Any]],
         if step["at"] and step.get("world") and origin["position"]["world"] == TWELVE and among(tuple(step["at"]), facts) == {TWELVE}:
             problems.append(f"{where} : position du monde normal donnée ailleurs")
         before = ""
-        for line in (*step["lines"], *step["tips"]):
+        for number, line in enumerate((*step["lines"], *step["tips"])):
             text = "".join(run[0] for run in line["t"])
             for place_, world in positions(line["t"]):
                 if world == TWELVE:
-                    problems += [] if place_ in by_zaap and place_ in facts.outside else [f"{where} : {why}" for why in _wrong(place_, said, before + text[:text.find(f"[{place_[0]},")], facts)]
+                    problems += [] if place_ in facts.outside and (place_ in by_zaap or proof(step, number, place_, origin, facts) == TWELVE) else [f"{where} : {why}" for why in _wrong(place_, said, before + text[:text.find(f"[{place_[0]},")], facts)]
                     if among(place_, facts) & named(text, facts):
                         problems.append(f"{where} : [{place_[0]},{place_[1]}] copiée alors que la ligne nomme une dimension")
                 elif world and place_ not in facts.world_maps.get(WORLDS[world].number, ()) and all(row.get("world") != world for row in said):
@@ -244,7 +308,8 @@ def _normal_zaaps(steps: Sequence[dict[str, Any]], facts: Facts) -> set[Place]:
     here: Place | None = None
     for fact in (fact for step in steps for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
         if fact["do"] in STOPS:
-            here = facts.zaaps.get(stop_key(fact, here)) if facts.worlds_of(fact) == {TWELVE} else None
+            named_ = facts.worlds_of(fact)  # "zaap of Bonta": its sewers have none, and only cities have zaapis
+            here = facts.zaaps.get(stop_key(fact, here)) if TWELVE in named_ or fact["do"] == "zaapi" and not named_ else None
         elif fact["do"] == "walk" and here and fact["to"] in STEPS:
             here = here[0] + STEPS[fact["to"]][0] * fact["maps"], here[1] + STEPS[fact["to"]][1] * fact["maps"]
         elif fact["do"] != "at":

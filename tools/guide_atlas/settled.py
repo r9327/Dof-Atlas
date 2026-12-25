@@ -6,7 +6,8 @@
 ``world`` the world it is in ("" when the game itself cannot tell: never copied),
 ``swap`` a position written in a line -> the right one,
 ``count`` an item -> the quantity the game asks for,
-``rewards`` true when the objects of the step are what a quest gives, not what to bring.
+``rewards`` true when the objects of the step are what a quest gives, not what to bring,
+``nowhere`` positions of the source that no map of the game has, and nothing corrects: told as unknown.
 
 The proof always is a fact of the game data or of the source way, never a guess: what
 nothing proves stays out of this table and is told as unsure.
@@ -56,6 +57,11 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     if entry.get("rewards"):
         step["actions"] = [{**action, "type": "mention"} if action["type"] == "obtain" else action for action in step["actions"]]
     return step
+
+
+def nowhere(number: int, step: int) -> set[tuple[int, int]]:
+    """Positions known to be wrong, with nothing to correct them."""
+    return {(x, y) for x, y in (table().get(f"{number}.{step}") or {}).get("nowhere", ())}
 
 
 def outdated(number: int, steps: list[dict[str, Any]]) -> list[str]:

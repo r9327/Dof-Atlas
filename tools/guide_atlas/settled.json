@@ -33,6 +33,7 @@
 "2218.32": {"of": "770651e750cf", "at": null, "proof": "Page d'information : la source remplit la position avec une case vide, il n'y a nulle part où aller."},
 "2218.33": {"of": "b040f6fec0bb", "at": null, "proof": "Page d'information : la source remplit la position avec une case vide, il n'y a nulle part où aller."},
 "2230.18": {"of": "ca59dbc7e102", "count": {"6857": 1}, "proof": "Le jeu gagne : la quête Shushu et Lulu ne demande qu'une Bière d'Astrub."},
+"2233.74": {"of": "720b932d3d35", "nowhere": [[20, 64]], "proof": "Aucune carte du jeu en [20,64], et le jeu ne dit pas où est ce PNJ : la vraie position reste inconnue."},
 "2236.14": {"of": "ff48db72c7c7", "at": [-34, -16], "world": "Douze", "proof": "Le jeu gagne : la quête place Capitaine Ardier en [-34,-16], position que l'étape 13 donne aussi, sans avoir besoin de Frigost."},
 "2236.29": {"of": "be07a333f5c1", "world": "Dimension Obscure", "proof": "Donjon Pyramide d'Ombre : l'étape d'avant y va par la crevasse et le portail de la Dimension Obscure."},
 "2238.1": {"of": "3e43a7f5c084", "at": null, "proof": "Page d'information : la source remplit la position avec une case vide, il n'y a nulle part où aller."},

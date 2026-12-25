@@ -88,6 +88,11 @@ class Facts:
                 found[int(row["worldMap"])].add((int(row["posX"]), int(row["posY"])))
         return {number: frozenset(places) for number, places in found.items()}
 
+    @cached_property
+    def known_places(self) -> frozenset[tuple[int, int]]:
+        """Every position of the game, rooms included."""
+        return frozenset((int(row["posX"]), int(row["posY"])) for row in self.tables["maps_information"].values())
+
     def places(self, world: str) -> frozenset[tuple[int, int]]:
         """Positions of a world that have a map."""
         return self.world_maps.get(WORLDS[world].number, frozenset())
@@ -115,6 +120,19 @@ class Facts:
             found[self.name("subareas", zone).casefold()].add(world)
             found[self.name("areas", int(row.get("areaId") or 0)).casefold()].add(world)
         return {name: worlds.pop() for name, worlds in found.items() if name and len(worlds) == 1}
+
+    def zones_at(self, place: tuple[int, int]) -> frozenset[tuple[str, str]]:
+        """(world, name of its zone) of every map drawn at a position."""
+        return self._zones_at.get(place, frozenset())
+
+    @cached_property
+    def _zones_at(self) -> dict[tuple[int, int], frozenset[tuple[str, str]]]:
+        found: dict[tuple[int, int], set[tuple[str, str]]] = defaultdict(set)
+        for row in self.tables["maps_information"].values():
+            world, zone = self._world_keys.get(int(row.get("worldMap") or 0)), self.name("subareas", int(row.get("subAreaId") or 0))
+            if world and zone:
+                found[int(row["posX"]), int(row["posY"])].add((world, zone))
+        return {place: frozenset(zones) for place, zones in found.items()}
 
     def world_of_map(self, number: int | None) -> str:
         """The world a map is drawn in; nothing for a room, which no world map shows."""

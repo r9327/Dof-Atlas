@@ -40,9 +40,9 @@ def problems(resolved: Mapping[str, Any]) -> list[str]:
     return [f"{key(entry)} : {why}" for entry in _open(resolved) if (why := _wrong(entry))]
 
 
-def unused(guides: list[Mapping[str, Any]]) -> list[str]:
-    """Proofs of disagreements that no longer exist."""
-    return sorted(set(table()) - {key(entry) for resolved in guides for entry in _open(resolved)})
+def known(resolved: Mapping[str, Any]) -> set[str]:
+    """The disagreements of a guide: a proof of anything else is out of date."""
+    return {key(entry) for entry in _open(resolved)}
 
 
 def _open(resolved: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
@@ -58,4 +58,4 @@ def _wrong(entry: Mapping[str, Any]) -> str:
     return ""
 
 
-__all__ = ["SURE", "TRY", "doubt", "key", "problems", "table", "unused"]
+__all__ = ["SURE", "TRY", "doubt", "key", "known", "problems", "table"]

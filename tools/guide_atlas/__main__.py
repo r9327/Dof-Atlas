@@ -9,11 +9,12 @@ import argparse
 import hashlib
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 from tools.ganymede_guides import source
-from tools.guide_atlas import catalog, conditions, disputes
+from tools.guide_atlas import catalog, conditions, disputes, trust
 from tools.guide_atlas.build import FORMAT, build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.fidelity import misread, unlinked
@@ -33,6 +34,7 @@ TOOL_SPEC = {
     "target_scopes": ["data/encyclopedia/guides/atlas_guides/"],
 }
 OUTPUT = GUIDES / "atlas_guides"
+TRUST = "guide_trust.json"  # beside the guides: what is not sure in them
 INDEX_KEYS = ("id", "title", "category", "category_label", "level", "counts")
 
 
@@ -46,6 +48,9 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
     report: dict[str, Any] = {"guides": 0, "steps": 0, "photos": 0, "advice": 0, "infos": 0, "checked_against_source": 0, "blocking": {}}
     if write:
         output.mkdir(parents=True, exist_ok=True)
+    doubts: dict[str, list[trust.Doubt]] = {}
+    totals: Counter[str] = Counter()
+    disagreements: set[str] = set()
     for number in selected or sorted(catalog.GUIDES):
         extracted = _json(GUIDES / f"ganymede_extracted/{number}.json")
         resolved = _json(GUIDES / f"ganymede_resolved/{number}.json")
@@ -53,14 +58,21 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
         problems = blocking(guide, extracted, facts) + disputes.problems(resolved) + conditions.problems(guide, resolved["steps"], facts) + _against_source(number, guide, extracted, report)
         if problems:
             report["blocking"][guide["id"]] = problems
+        doubts[guide["id"]] = trust.doubts(guide, resolved, facts)
+        totals += trust.totals(guide)
+        disagreements |= disputes.known(resolved)
         report["guides"] += 1
         report["steps"] += guide["counts"]["steps"]
         for kind in ("photos", "advice", "infos"):
             report[kind] += guide["counts"][kind]
         if write:
             (output / f"{guide['id']}.json").write_text(dump(guide), encoding="utf-8")
+    if not selected and (useless := sorted(set(disputes.table()) - disagreements)):
+        report["blocking"]["disputes.json"] = [f"{key} : preuve d'un désaccord qui n'existe plus" for key in useless]
     if write:
         (output / "index.json").write_text(index(output), encoding="utf-8")
+    if write and not selected:
+        (output.parent / TRUST).write_text(trust.report(doubts, totals), encoding="utf-8")
     return (1 if report["blocking"] else 0), report
 
 

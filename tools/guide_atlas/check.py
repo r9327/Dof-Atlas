@@ -59,6 +59,8 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         if step["at"] != ([place["x"], place["y"]] if place else None):
             problems.append(f"{where} : position différente")
         problems += [f"{where} : {gap}" for gap in fidelity.gaps(step, source, facts, number)]
+        problems += [f"{where} : [{x},{y}] n'existe sur aucune carte du jeu" for line in (*step["lines"], *step["tips"])
+                     for (x, y), _ in worlds.positions(line["t"]) if (x, y) not in facts.known_places and (x, y) not in settled.nowhere(number, step["n"])]
         ids = [line["id"] for line in (*step["lines"], *step["tips"])]
         if len(ids) != len(set(ids)):
             problems.append(f"{where} : identifiants en double")
