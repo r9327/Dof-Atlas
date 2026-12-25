@@ -28,3 +28,26 @@ def asked(steps: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
             listing = listing and named
             if named and not _CHOICE.search(said) and (listing or _ALONE.match(said)):
                 yield {"step": step["n"], "t": [run[:1] if run[1:2] == ["position"] else run for run in line["t"]]}
+
+
+_LEVEL = re.compile(r"Niveau (?:conseillé|\d+\b.*\b(?:conseillé|commencer|minimum|terminer))\b|Commencer au niveau")
+_LONG = 90
+
+
+def levels(steps: list[dict[str, Any]], needs: dict[str, Any]) -> None:
+    """The level is said once, in the header: the first step no longer repeats it."""
+    lines = steps[0]["lines"]
+    said = [line for line in lines if not line.get("r") and not line.get("img") and "with" not in line and len(line["t"]) == 1
+            and _LEVEL.match(line["t"][0][0]) and "étape" not in line["t"][0][0] and len(line["t"][0][0]) <= _LONG]
+    if len(said) == len(lines):
+        return
+    for line in said:
+        text = line["t"][0][0]
+        numbers = [int(number) for number in re.findall(r"\d+", text)]
+        if text.startswith("Niveau conseillé") and numbers:
+            needs["advised"] = numbers[-1]
+        already = any("iveau" in told and all(str(number) in told for number in numbers)
+                      for told in ("".join(run[0] for run in row["t"]) for row in needs["told"]))
+        if not already and (len(numbers) != 1 or numbers[0] != needs["advised"]):
+            needs["told"].append({"step": steps[0]["n"], "t": line["t"]})
+    steps[0]["lines"] = [line for line in lines if line not in said]

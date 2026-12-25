@@ -38,8 +38,10 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
     steps = [_step(step, solved, writer, facts, gaps, advice.get(step["step"], []))
              for step, (_, solved) in zip(simple, pairs, strict=True)]
     worlds.place(steps, extracted["steps"], facts)
+    needs.levels(steps, top["prerequisites"])
     top["prerequisites"]["told"] += needs.asked(steps)
     header.once(top)
+    top["preparation"]["notes"] = [{**row, "t": part["t"]} for row in top["preparation"]["notes"] for part in layout.objects({"id": "n", **row})]
     title, category = catalog.GUIDES[number]
     guide = {
         "format": FORMAT, "id": catalog.atlas_id(number), "title": title, "category": category,

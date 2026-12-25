@@ -61,7 +61,7 @@ def text(row: Row) -> str:
 
 def arrange(rows: list[Row], by_hand: bool = False) -> list[Row]:
     """``by_hand``: a step written whole by Atlas, whose colons were put on purpose."""
-    out = _pictures(_ways(_places(_together(_answers([part for row in rows for part in _objects(row)])))))
+    out = _pictures(_ways(_places(_together(_answers([part for row in rows for part in objects(row)])))))
     return out if by_hand else _colons(out)
 
 
@@ -93,7 +93,7 @@ def dialogue(row: Row) -> list[Row]:
 
 
 # -- lists --------------------------------------------------------------------
-def _objects(row: Row) -> list[Row]:
+def objects(row: Row) -> list[Row]:
     """"3 × A, 2 × B, 5 × C" too long for one line."""
     if len(text(row)) <= LONG or _owner(row):
         return dialogue(row)

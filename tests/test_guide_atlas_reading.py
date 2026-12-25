@@ -1,0 +1,152 @@
+"""How the 95 guides read: each defect the owner listed blocks, each rule of the last look is tested."""
+from __future__ import annotations
+
+import copy
+import json
+import re
+import unittest
+
+from tools.ganymede_guides import hand
+from tools.guide_atlas import __main__ as cli
+from tools.guide_atlas import catalog, header, layout, needs, rewrites
+from tools.guide_atlas.check import blocking
+from tools.guide_atlas.facts import GUIDES, load
+from tools.guide_atlas.reading import unreadable
+
+
+def _json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _row(number: int, said: str, **more) -> dict:
+    return {"id": f"a{number}", "t": [[said]], **more}
+
+
+def _read(*rows: dict, by_hand: bool = False) -> list[str]:
+    return [layout.text(row) for row in layout.arrange([*rows], by_hand)]
+
+
+class GuideReadingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.guides = {number: _json(cli.OUTPUT / f"{number}.json") for number in catalog.GUIDES}
+
+    def _guide(self, *said: str, more: int = 0) -> dict:
+        steps = [{"n": 1, "lines": [_row(number, words) for number, words in enumerate(said, 1)]},
+                 *({"n": number, "lines": [_row(1, "Sortir")]} for number in range(2, more + 2))]
+        return {"steps": steps, "header": {"prerequisites": {"told": []}, "preparation": {"notes": []}}}
+
+    # -- what blocks -------------------------------------------------------------
+    def test_the_95_guides_have_none_of_the_listed_defects(self) -> None:
+        self.assertEqual(len(self.guides), 95)
+        for number, guide in self.guides.items():
+            with self.subTest(guide=number):
+                self.assertEqual(unreadable(guide), [])
+
+    def test_each_listed_defect_blocks(self) -> None:
+        for said, name in (
+            ("Cliquer sur la dalle (voir la capture)", "capture"), ("(facultatif)", "parenthèse seule"),
+            ("Entrer dans le Donjon Donjon des Bouftous", "dit deux fois"), ("Revenir au sommaire", "sommaire"),
+            ("Suivre un guide à repérer", "guide inconnu"), ("Parler à Le Tavernier", "article"),
+            ("Suivre le le guide", "article"), ("Répondre « »", "réponse coupée"), ("Vérifier les objets :", "sans liste"),
+            ("Aller à l'étape 9", "renvoi à l'étape 9"), ("a" * 241, "241 caractères"),
+        ):
+            with self.subTest(said=said[:40]):
+                self.assertIn(name, " | ".join(unreadable(self._guide("Sortir", said))))
+        self.assertIn("rien de visible", unreadable(self._guide())[0])
+        written = self._guide("Conseil à écrire")
+        written["steps"][0]["lines"][0]["r"] = ["conseil"]
+        self.assertIn("rien de visible", unreadable(written)[0])
+
+    def test_what_reads_well_does_not_block(self) -> None:
+        self.assertEqual(unreadable(self._guide(
+            "Vérifier les objets :", "1 × Pomme", "Répondre « Tenter de le calmer »", "Aller à l'étape 3",
+            "Suivre le guide « Krosmoz » jusqu'à l'étape 200", "Parler au PNJ Le Grandapan", more=3)), [])
+
+    def test_the_blocking_check_reads_the_header_too(self) -> None:
+        guide = copy.deepcopy(self.guides[2212])
+        guide["header"]["prerequisites"]["told"].append({"step": 1, "t": [["Suivre un guide à repérer"]]})
+        found = blocking(guide, _json(GUIDES / "ganymede_extracted/2212.json"), load())
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith("en-tête : guide inconnu"))
+
+    # -- last look at the lines ----------------------------------------------------
+    def test_answers_in_a_row_are_numbered_under_the_npc(self) -> None:
+        self.assertEqual(_read(_row(1, "Parler à Otomaï, répondre « Un », puis répondre « Deux »")),
+                         ["Parler à Otomaï, puis répondre dans l'ordre :", "1. « Un »", "2. « Deux »"])
+
+    def test_a_colon_stays_only_before_a_list(self) -> None:
+        self.assertEqual(_read(_row(1, "Sortir de la grotte :"), _row(2, "Aller en [1,2]")), ["Sortir de la grotte", "Aller en [1,2]"])
+        self.assertEqual(_read(_row(1, "Acheter ces objets :"), _row(2, "1 × Pomme", check=1))[0], "Acheter ces objets :")
+
+    def test_an_order_only_a_picture_shows_keeps_the_place_of_the_photo(self) -> None:
+        rows = layout.arrange([_row(1, "Placer les personnages ainsi :"), _row(2, "Aller en [1,2]")])
+        self.assertEqual((layout.text(rows[0]), rows[0]["img"]), ("Placer les personnages ainsi (photo à ajouter)", 1))
+
+    def test_a_remark_between_brackets_joins_the_line_before(self) -> None:
+        self.assertEqual(_read(_row(1, "Entrer dans la maison"), _row(2, "(à gauche)")), ["Entrer dans la maison (à gauche)"])
+
+    def test_the_same_gesture_twice_is_said_as_such(self) -> None:
+        self.assertEqual(_read(_row(1, "Sortir"), _row(2, "Sortir")), ["Sortir 2 fois"])
+        self.assertEqual(_read(_row(1, "Tuer un Bouftou"), _row(2, "Tuer un Bouftou")), ["Tuer un Bouftou", "Puis encore : tuer un Bouftou"])
+
+    def test_a_way_has_its_verb_and_a_link_back_says_so(self) -> None:
+        self.assertEqual(_read(_row(1, "Porte du fond"), _row(2, "L'étape 4"), _row(3, "Temple, l'étape 8, l'étape 9")),
+                         ["Passer par la porte du fond", "Revenir à la liste, à l'étape 4", "Temple (étape 8 et étape 9)"])
+
+    def test_a_heading_whose_content_is_only_advice_to_write_is_not_shown_alone(self) -> None:
+        rows = layout.arrange([_row(1, "Remarques sur le gardien :"), _row(2, "Conseil à écrire", r=["conseil"]), _row(3, "Sortir")])
+        self.assertEqual([layout.text(row) for row in rows], ["Conseil à écrire", "Sortir"])
+        self.assertEqual(rows[0]["with"], [1])
+
+    # -- header ---------------------------------------------------------------------
+    def test_a_condition_of_the_first_steps_reaches_the_header(self) -> None:
+        steps = [{"n": 1, "lines": [_row(1, "Il faut avoir terminé les quêtes suivantes :"), {"id": "a2", "t": [["Un pas", "quest", 5]]}, _row(3, "Sortir")]},
+                 {"n": 2, "lines": [_row(1, "Avoir terminé le guide « Krosmoz »"), _row(2, "Avoir terminé le guide « Osavora » (facultatif)")]},
+                 {"n": 3, "lines": [_row(1, "Avoir terminé le guide « Otomaï 1 »")]}]
+        self.assertEqual([(row["step"], layout.text(row)) for row in needs.asked(steps)], [(1, "Un pas"), (2, "Avoir terminé le guide « Krosmoz »")])
+
+    def test_the_level_is_said_once_in_the_header(self) -> None:
+        steps = [{"n": 1, "lines": [_row(1, "Niveau conseillé : 60"), _row(2, "Niveau 30 pour commencer, niveau 60 pour terminer"),
+                                    _row(3, "Niveau 80 nécessaire pour l'étape 39"), _row(4, "Sortir")]}]
+        top = {"advised": 70, "told": []}
+        needs.levels(steps, top)
+        self.assertEqual((top["advised"], [layout.text(row) for row in top["told"]]), (60, ["Niveau 30 pour commencer, niveau 60 pour terminer"]))
+        self.assertEqual([row["id"] for row in steps[0]["lines"]], ["a3", "a4"])
+
+    def test_a_step_that_only_tells_the_level_keeps_it(self) -> None:
+        steps = [{"n": 1, "lines": [_row(1, "Niveau conseillé : 60")]}]
+        needs.levels(steps, {"advised": 60, "told": []})
+        self.assertEqual(len(steps[0]["lines"]), 1)
+
+    def test_every_object_to_bring_has_a_quantity_except_the_six_bars_nobody_counts(self) -> None:
+        unknown = [(number, row["id"]) for number, guide in self.guides.items() for row in guide["header"]["preparation"]["items"] if not row["quantity"]]
+        self.assertEqual({number for number, _ in unknown}, {2230})
+        self.assertEqual(len(unknown), 6)
+
+    def test_an_object_worn_or_earned_is_asked_once(self) -> None:
+        self.assertEqual(header.WORN, 23)
+        self.assertTrue(header.ONE)
+        self.assertFalse({row["id"] for guide in self.guides.values() for row in guide["header"]["preparation"]["items"]} & set(header.FOUND_THERE))
+
+    # -- steps and sentences written by hand ------------------------------------------
+    def test_a_step_written_by_hand_is_written_from_the_source_of_today(self) -> None:
+        sources = {}
+        for name, entry in rewrites.table().items():
+            guide, step = map(int, name.split("."))
+            if guide not in sources:
+                sources[guide] = _json(GUIDES / f"ganymede_extracted/{guide}.json")["steps"]
+            source = sources[guide][step - 1]
+            self.assertEqual(entry["of"], rewrites.fingerprint(source), name)
+            numbers = {action["n"] for action in source["actions"]}
+            self.assertLessEqual({int(line.split("|")[0]) for line in entry["lines"]} | set(entry.get("told", ())), numbers, name)
+            self.assertFalse(re.search(r"dofuspourlesnoobs|ganym|https?:", " ".join(entry["lines"]), re.I), name)
+
+    def test_no_sentence_written_by_hand_is_in_english(self) -> None:
+        english = re.compile(r"\b(the|with|you|your|then|from|click|talk|this|fight)\b", re.I)
+        for key, said in hand.table().items():
+            self.assertFalse(len(english.findall(said)) > 1, (key, said))
+
+
+if __name__ == "__main__":
+    unittest.main()

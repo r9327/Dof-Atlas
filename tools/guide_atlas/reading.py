@@ -1,0 +1,69 @@
+"""How a guide reads: the defects the owner listed, each one blocks (``check.blocking``)."""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from typing import Any
+
+from tools.guide_atlas import layout
+
+LONGEST = 240
+_DEFECTS = (
+    ("renvoi à une capture", re.compile(r"\bvoir la capture\b|\b(?:comme|chemin) [^,.:]*\bla capture$|\bcapture (?:ci-dessous|ci-dessus|suivante)\b", re.I)),
+    ("parenthèse seule", re.compile(r"^\([^()]*\)\.?$")),
+    ("mot dit deux fois", re.compile(r"\b(donjon|quête|guide|succès|zaap) \1\b", re.I)),
+    ("« sommaire » n'existe plus", re.compile(r"\bsommaires?\b", re.I)),
+    ("guide inconnu", re.compile(r"\bun guide à repérer\b", re.I)),
+    ("article en double", re.compile(r"\b(le|la|les|du|des) \1\b|\b(?:à|de) (?:[Ll]e|[Ll]es) (?=[A-Z])")),
+    ("réponse coupée", re.compile(r"«\s*»|^[^«]*»")),
+)
+_STEP = re.compile(r"\bétapes? (\d+)")
+_ELSEWHERE = re.compile(r"\bguide\b", re.I)
+
+
+def unreadable(guide: dict[str, Any]) -> list[str]:
+    """What the player would stumble on, step by step, then in the header."""
+    problems: list[str] = []
+    for step in guide["steps"]:
+        problems += [f"étape {step['n']} : {found}" for found in (*_empty(step), *_colons(step), *_far(step, len(guide["steps"])))]
+        for line in _shown(step):
+            problems += [f"étape {step['n']} : {found}" for found in _defects(layout.text(line))]
+    top = guide["header"]
+    for row in (*top["prerequisites"]["told"], *top["preparation"]["notes"]):
+        problems += [f"en-tête : {found}" for found in _defects(layout.text(row))]
+    return problems
+
+
+def _shown(step: dict[str, Any]) -> list[dict[str, Any]]:
+    """The lines the player sees: advice still to write is only in the owner's list."""
+    return [line for line in step["lines"] if "conseil" not in line.get("r", ())]
+
+
+def _defects(said: str) -> Iterator[str]:
+    for name, pattern in _DEFECTS:
+        if pattern.search(said):
+            yield f"{name} : {said[:80]!r}"
+    if len(said) > LONGEST:
+        yield f"ligne de {len(said)} caractères : {said[:80]!r}"
+
+
+def _empty(step: dict[str, Any]) -> Iterator[str]:
+    if not any(layout.text(line).strip() for line in _shown(step)):
+        yield "rien de visible"
+
+
+def _colons(step: dict[str, Any]) -> Iterator[str]:
+    lines = _shown(step)
+    if lines and layout.text(lines[-1]).endswith(":"):
+        yield f"« : » sans liste : {layout.text(lines[-1])[-80:]!r}"
+
+
+def _far(step: dict[str, Any], last: int) -> Iterator[str]:
+    """A step number beyond the end of this guide, on a line that names no other guide."""
+    for line in _shown(step):
+        said = layout.text(line)
+        if not _ELSEWHERE.search(said):
+            yield from (f"renvoi à l'étape {number}, le guide finit à {last}" for number in _STEP.findall(said) if int(number) > last)
+
+
+__all__ = ["unreadable"]

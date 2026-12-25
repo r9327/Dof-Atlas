@@ -2000,6 +2000,25 @@
 "12|Aller en [-5,25]"
 ]
 },
+"2249.444": {
+"of": "cc583dd3ecf7",
+"lines": [
+"1|1. Cliquer sur la racine (photo à ajouter) #",
+"5|2. Aller en [3,12]"
+],
+"out": [
+[
+"walk",
+1,
+"en haut"
+],
+[
+"walk",
+4,
+"à droite"
+]
+]
+},
 "2249.507": {
 "of": "5a6696c3a3a3",
 "lines": [
@@ -2271,7 +2290,7 @@
 "2|1. Suivre le guide « Dofus Argenté » de l'étape 145 à l'étape 172",
 "3|2. Reprendre le guide « Krosmoz » de l'étape 11 à l'étape 34, sans prévoir {item:281} à la fin",
 "4|3. Terminer le guide « Dofus Argenté »",
-"4|À son étape 232, bien commencer la quête {quest:1607}",
+"4|À l'étape 232 de ce guide, bien commencer la quête {quest:1607}",
 "5|4. Commencer le guide « Fratrie des Oubliés » jusqu'à l'étape 6",
 "6|Le guide « Dofus Argenté », une fois terminé, donne le {item:19629}",
 "7|Le combat contre {monster:3140} est difficile : le faire en groupe"
@@ -2436,7 +2455,7 @@
 "of": "fc4f87cf6a6b",
 "lines": [
 "1|Objectifs : tour du monde, Gobelins et Bworks",
-"2|Facultatif : terminer le guide « Camps des Bworks et des Gobelins » à partir de l'étape 12",
+"2|Facultatif, terminer le guide « Camps des Bworks et des Gobelins » à partir de l'étape 12",
 "3|Terminer le donjon {dungeon:13} (gardien à capturer pour le {item:7754})",
 "4|Aller en [5,0]",
 "4|Parler à {npc:814}"
@@ -2524,7 +2543,7 @@
 "lines": [
 "1|Objectifs : Sufokia, alignement et tour du monde",
 "2|Lire toute l'étape avant de commencer",
-"3|Facultatif : terminer le guide « Sufokia » à partir de l'étape 30, avec ce donjon à l'étape 37",
+"3|Facultatif, terminer le guide « Sufokia » à partir de l'étape 30, avec ce donjon à l'étape 37",
 "4|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 26 à l'étape 51",
 "5|Terminer le donjon {dungeon:24} (gardien à capturer pour le {item:7754})",
 "6|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur l'arbre à gelée jaune",
@@ -2765,7 +2784,7 @@
 "of": "4fea22f49860",
 "lines": [
 "1|Objectif : tour du monde",
-"1|Facultatif : terminer le guide « Cania 1 » si les combats des étapes 57 à 59 n'étaient pas réussis",
+"1|Facultatif, terminer le guide « Cania 1 » si les combats des étapes 57 à 59 n'étaient pas réussis",
 "1|Terminer le donjon « Repaire du Kharnozor »",
 "1|Aller en [-45,19]",
 "1|Parler à {npc:1580}",
@@ -2839,13 +2858,13 @@
 "lines": [
 "1|Objectifs : le guide « Royaume d'Amakna », le guide « Koalaks » et le guide « Otomaï 1 »",
 "2|Lire toute l'étape avant de commencer",
-"3|Facultatif : terminer le guide « Koalaks » à partir de l'étape 3",
+"3|Facultatif, terminer le guide « Koalaks » à partir de l'étape 3",
 "4|Pendant la quête sur les dragodindes, en profiter pour capturer au filet :",
 "5|☐ 3 × {item:7809}",
 "6|☐ 2 × {item:7807}",
 "7|☐ 1 × {item:7864}",
-"8|Facultatif : terminer le guide « Royaume d'Amakna » à partir de l'étape 5, avec les ressources de l'étape 2",
-"9|Facultatif : terminer le guide « Otomaï 1 » à partir de l'étape 5",
+"8|Facultatif, terminer le guide « Royaume d'Amakna » à partir de l'étape 5, avec les ressources de l'étape 2",
+"9|Facultatif, terminer le guide « Otomaï 1 » à partir de l'étape 5",
 "10|Les dragodindes servent aux 2 guides ci-dessous, puis au guide « Dofus Émeraude »",
 "11|Sans le contenu facultatif, prévoir un seul de chaque pour {item:737}"
 ]
@@ -2915,7 +2934,7 @@
 "1|Si vous êtes brâkmarien, reprendre le guide « Alignement Brâkmar » de l'étape 135 à l'étape 165",
 "1|Terminer le donjon « Sousouricière du Rat Noir »",
 "1|Parler à {npc:6616} dans la salle 3, puis au {npc:6614} à la fin du donjon",
-"1|Facultatif : terminer le guide « Bonta et Brâkmar »",
+"1|Facultatif, terminer le guide « Bonta et Brâkmar »",
 "1|Aller en [-29,-47]",
 "1|Parler à {npc:815}",
 "1|Aller en [-19,30]",
@@ -3024,7 +3043,7 @@
 "10|☐ Capturer {monster:3618}, {item:9688}",
 "11|À la fin du donjon, parler à {npc:2486}",
 "12|☐ Facultatif : capturer {monster:3618} à nouveau",
-"13|Facultatif : terminer le guide « Cania 2 »",
+"13|Facultatif, terminer le guide « Cania 2 »",
 "14|Conseil : faire un défi sur {monster:3619}",
 "15|Capturer ce gardien 2 fois en tout : une pour {item:7754}, une pour le guide « Cania 2 »",
 "16|Pour ne pas le refaire, garder la capture pour le guide : {item:7754} est moins urgent"
@@ -3257,7 +3276,7 @@
 "of": "8448fc632bd0",
 "lines": [
 "1|Objectif : le guide « Pandala 1 »",
-"2|Facultatif : terminer le guide « Pandala 1 » à partir de l'étape 112",
+"2|Facultatif, terminer le guide « Pandala 1 » à partir de l'étape 112",
 "2|Il demande de faire chaque jour :",
 "4|1 quête de la série martiale de Pandawushu (dojo)",
 "4|4 esprits à trouver avec {item:23317}, pour la quête {quest:2157}",
@@ -3407,7 +3426,7 @@
 "3|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 363 à l'étape 387",
 "4|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 304 à l'étape 341",
 "5|Commencer le guide « Cania 3 » jusqu'à l'étape 50",
-"6|Facultatif : terminer le guide « Cania 3 »",
+"6|Facultatif, terminer le guide « Cania 3 »",
 "7|Terminer le donjon {dungeon:75} avec {item:28452}",
 "8|À la fin du donjon, parler à {npc:2294}",
 "9|Avancer ce guide au moins jusqu'à l'étape 50 : c'est nécessaire pour un prérequis de {item:26066}",
@@ -3511,9 +3530,9 @@
 "5|Suivre le guide « L'arbre qui cache la forêt » de l'étape 33 à l'étape 48",
 "6|À la fin du donjon, ne pas sortir",
 "7|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 477 à l'étape 602",
-"7|Ne pas faire les quêtes de l'ordre 4 (de l'étape 507 à l'étape 533) : passer directement à l'étape 534",
+"7|Ne pas faire les quêtes de l'ordre 4 (de l'étape 507 à l'étape 533 de ce guide) : passer directement à l'étape 534 du guide",
 "9|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 341 à l'étape 525",
-"9|Ne pas faire les quêtes de l'ordre 4 (de l'étape 450 à l'étape 478) : passer directement à l'étape 479",
+"9|Ne pas faire les quêtes de l'ordre 4 (de l'étape 450 à l'étape 478 de ce guide) : passer directement à l'étape 479 du guide",
 "11|Terminer le donjon {dungeon:59} avec {item:28453}",
 "12|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
 ],
@@ -3680,7 +3699,7 @@
 "1|Objectifs : alignement, Justiciers et tour du monde",
 "2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:73}",
 "3|Terminer le guide « Alignement Bonta » ou le guide « Alignement Brâkmar »",
-"4|Facultatif : terminer le guide « Justiciers » à partir de l'étape 30",
+"4|Facultatif, terminer le guide « Justiciers » à partir de l'étape 30",
 "5|Terminer le donjon {dungeon:73}",
 "6|Aller en [16,27]",
 "6|Parler à {npc:1581} pour terminer la quête {quest:917}",
@@ -3772,7 +3791,7 @@
 "1|Objectifs : {item:7115} et le guide « Saharach 3 »",
 "2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:103}",
 "3|Suivre le guide « Dofus Ivoire » de l'étape 38 à l'étape 56",
-"4|Facultatif : terminer le guide « Saharach 3 » à partir de l'étape 31",
+"4|Facultatif, terminer le guide « Saharach 3 » à partir de l'étape 31",
 "5|Terminer le donjon {dungeon:103}",
 "6|À la fin du donjon, ne pas sortir : il y a des actions à faire pour les 2 guides",
 "7|Conseil : faire un défi sur {monster:4743} pour le succès du monstre"
@@ -4218,7 +4237,7 @@
 "1|De 13 h à 16 h et de 19 h à 20 h : proposer de se déshabiller, en harmonie avec la nature",
 "1|De 12 h à 13 h, de 16 h à 17 h et de 20 h à 21 h : proposer une pause pour manger",
 "1|De 21 h à 9 h : proposer de s'allonger pour se reposer",
-"2|6. Aller 1 map en haut, 2 maps à gauche jusqu'à [-13,-19]"
+"1|6. Aller 1 map en haut, 2 maps à gauche jusqu'à [-13,-19]"
 ]
 },
 "2260.1": {
@@ -4315,6 +4334,20 @@
 "7|3. Parler à {npc:2311}",
 "9|4. Sortir",
 "10|5. Aller en [-6,-53]"
+]
+},
+"2263.15": {
+"of": "627507a7effc",
+"lines": [
+"1|1. Parler à {npc:255}, répondre « Montrer les deux listes »",
+"4|2. Aller en [-23,39]"
+],
+"out": [
+[
+"walk",
+1,
+"à gauche"
+]
 ]
 },
 "2263.56": {
@@ -4692,6 +4725,27 @@
 "11|Passer par le portail"
 ]
 },
+"2269.46": {
+"of": "99f368214ec6",
+"lines": [
+"1|1. Entrer dans la Taverne du Ripate",
+"1|2. Acheter {item:7517}",
+"1|3. Parler à {npc:711}, répondre « Demander s'il connaît un certain Ilkor »",
+"5|4. Aller en [10,29]"
+],
+"out": [
+[
+"at",
+13,
+26
+],
+[
+"walk",
+2,
+"à gauche"
+]
+]
+},
 "2269.103": {
 "of": "5568d6c62a22",
 "lines": [
@@ -4738,6 +4792,30 @@
 "1|1 map à gauche",
 "1|Prendre 2 fois la porte en bas à droite (sans l'escalier)",
 "1|1 map à droite"
+]
+},
+"2269.152": {
+"of": "fb8322c9e671",
+"lines": [
+"1|1. Parler à {npc:3347}",
+"2|2. Aller en [9,28] (à la surface)"
+],
+"out": [
+[
+"at",
+13,
+26
+],
+[
+"walk",
+3,
+"à gauche"
+],
+[
+"walk",
+1,
+"en haut"
+]
 ]
 },
 "2270.117": {
@@ -4839,6 +4917,13 @@
 "6|Avidité (4) : air, air, feu",
 "6|Avec les 4 états, il n'appelle plus d'illusions et perd des points de vie à chaque fin de tour",
 "6|Éviter le glyphe violet : chaque pas vous retire 1 PM et lui en donne 1"
+]
+},
+"2276.1": {
+"of": "dcce8a794555",
+"lines": [
+"1|Ce guide couvre les quêtes nécessaires pour obtenir {item:694}",
+"2|Niveau 110 pour commencer, niveau 130 pour terminer"
 ]
 },
 "2276.11": {
@@ -5835,6 +5920,33 @@
 "step",
 65
 ]
+]
+},
+"2292.2": {
+"of": "bed6d5fea05a",
+"lines": [
+"2|À savoir : les monstres de cette zone deviennent plus dangereux quand ils n'ont pu attaquer personne",
+"3|Leur état Impatience monte alors d'un niveau, jusqu'à 3",
+"4|Aux niveaux 1 et 2, chaque monstre a son propre bonus",
+"5|Au niveau 3, il gagne aussi un sort, ou un de ses sorts devient plus fort ; lancer ce sort lui retire l'état",
+"6|Ce que fait chacun au niveau 3 :",
+"7|{monster:5316} : gagne 3 PM et retire environ 25 % de votre vitalité",
+"8|{monster:5315} : gagne 150 % de dommages finaux et passe en état pacifiste",
+"9|{monster:5317} : gagne 3 PM et retire 7 PA (esquivables)",
+"10|{monster:5318} : gagne 3 en portée et retire 100 PM à tous les joueurs",
+"11|{monster:5314} : dommages subis réduits de 75 %, 3 fois ; ne peut plus être déplacé et téléporte 4 joueurs au corps à corps"
+],
+"told": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9,
+10,
+11
 ]
 },
 "2292.54": {

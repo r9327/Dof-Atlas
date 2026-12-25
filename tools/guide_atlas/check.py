@@ -11,6 +11,7 @@ from typing import Any
 from tools.guide_atlas import arrivals, fidelity, header, opponents, ready, rewrites, travel, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
+from tools.guide_atlas.reading import unreadable
 
 TABLES = {"item": "items", "monster": "monsters", "boss": "monsters", "npc": "npcs", "quest": "quests",
           "dungeon": "dungeons"}
@@ -68,6 +69,7 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
     problems += [f"quête {quest} : nom absent ou différent du jeu" for quest in {quest for step in guide["steps"] for quest in step["quests"]}
                  if not facts.name("quests", quest) or guide["quests"].get(str(quest)) != facts.name("quests", quest)]
     problems += [f"en-tête : {found}" for found in _header(guide["header"], facts)]
+    problems += unreadable(guide)
     return problems
 
 
