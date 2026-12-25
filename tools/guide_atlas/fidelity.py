@@ -63,7 +63,7 @@ def expected(units: list[dict[str, Any]], facts: Facts, guide: int) -> list[Toke
             if "guide" in fact and not named:
                 if fact["guide"] != guide and fact["guide"] in catalog.GUIDES:
                     out.append(("guide", catalog.title(fact["guide"])))
-                if fact.get("step"):
+                if fact.get("step") and (fact["guide"] == guide or fact["step"] != 1):  # step 1 of another guide is the guide itself
                     out.append(("step", fact["step"]))
             if fact.get("quantity") and not named and fact.get("name"):
                 out.append(("x", fact["quantity"]))

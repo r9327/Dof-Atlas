@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from tools.guide_atlas import catalog, ready
-from tools.guide_atlas.facts import SOUL_STONE_TYPES, Facts
+from tools.guide_atlas.facts import RETIRED_ITEMS, SOUL_STONE_TYPES, Facts
 from tools.guide_base.criteria import mandatory, referenced
 
 GIVEN = frozenset({"prepare", "deliver", "objective", "collect", "obtain", "craft"})
@@ -120,7 +120,7 @@ def advised(steps: list[dict], listed: int | None) -> int | None:
 
 
 _GUIDE = re.compile(r"guide « (.+?) »")
-_NOTHING_MORE = re.compile(r"(Avoir terminé|Terminer|la quête|le|du|, étape 1\b|et|[ ,])*", re.IGNORECASE)
+_NOTHING_MORE = re.compile(r"(Avoir terminé|Terminer|la quête|le|du|et|[ ,])*", re.IGNORECASE)
 
 
 def once(header: dict[str, Any]) -> None:
@@ -137,6 +137,10 @@ def once(header: dict[str, Any]) -> None:
             rows.append(row)
         seen.add(text)
     needs["told"] = rows
+    items = header["preparation"].get("items", [])
+    current = {row["name"]: row["quantity"] or 0 for row in items if row["id"] not in RETIRED_ITEMS}
+    header["preparation"]["items"] = [row for row in items if row["id"] not in RETIRED_ITEMS
+                                      or current.get(row["name"], -1) < (row["quantity"] or 0)]
     header["preparation"]["notes"] = [row for row in header["preparation"]["notes"] if row["t"]]
 
 

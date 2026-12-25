@@ -20,6 +20,9 @@ TABLES = ("items", "item_types", "monsters", "npcs", "quests", "quest_objectives
 SOUL_STONE_TYPES = frozenset({83, 85})
 TWELVE = 1  # maps_information.worldMap of the World of the Twelve
 QUEST_CATEGORY = 3  # item_types.categoryId of quest objects
+# Objects the source still names by an ID the game data no longer has: the source says which one it is.
+RETIRED_ITEMS = {7807: "Dragodinde Amande sauvage", 7809: "Dragodinde Rousse sauvage", 7864: "Dragodinde Dorée sauvage",
+                 7811: "Dragodinde Rousse", 7817: "Dragodinde Dorée", 7819: "Dragodinde Amande", 16863: "Nékinéko"}
 
 
 class FactsError(RuntimeError):
@@ -37,7 +40,7 @@ class Facts:
 
     def name(self, table: str, entity: int) -> str:
         row = self.tables[table].get(entity)
-        return self.text(row["nameId"]) if row else ""
+        return self.text(row["nameId"]) if row else RETIRED_ITEMS.get(entity, "") if table == "items" else ""
 
     def common_name(self, table: str, ids: list[int]) -> str:
         """The name shared by every ID, or nothing."""

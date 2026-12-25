@@ -113,11 +113,27 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertTrue(misread(page + "<br>1 map left", source))
         self.assertTrue(misread(page.replace("381", "382"), source))
 
+    def test_no_object_is_left_without_a_name(self) -> None:
+        for path in cli.OUTPUT.glob("[0-9]*.json"):
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"(objet|monstre|donjon|quête) n° \d", path.stem)
+            names = [row["name"] for row in json.loads(text)["header"]["preparation"]["items"]]
+            self.assertTrue(all(names), path.stem)
+            self.assertEqual(sum("Dragodinde" in name for name in names),
+                             len({name for name in names if "Dragodinde" in name}), path.stem)
+
+    def test_a_guide_is_resumed_from_the_step_the_source_says(self) -> None:
+        guide = _json(cli.OUTPUT / "2251.json")
+        lines = ["".join(run[0] for run in line["t"]) for line in guide["steps"][57]["lines"]]
+        self.assertIn("Facultatif, terminer le guide « Koalaks » à partir de l'étape 3", lines)
+        for path in cli.OUTPUT.glob("[0-9]*.json"):
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"», étape 1\b", path.stem)
+
     def test_what_must_be_done_first_is_never_listed_twice(self) -> None:
         needs = {"quests": [{"id": 7}], "guides": [{"title": "Srambad 1"}], "told": [
-            {"step": 1, "t": [["Avoir terminé le guide « Srambad 1 », étape 1"]]},
+            {"step": 1, "t": [["Avoir terminé le guide « Srambad 1 »"]]},
             {"step": 1, "t": [["La quête "], ["Deux", "quest", 7], [", le guide « Srambad 1 »"]]},
-            {"step": 1, "t": [["Avoir terminé le guide « Srambad 1 », étape 1 pour la partie de niveau 160"]]},
+            {"step": 1, "t": [["Avoir terminé le guide « Srambad 1 » pour la partie de niveau 160"]]},
             {"step": 1, "t": [["Terminer le guide « Srambad 2 »"]]}]}
         header.once({"prerequisites": needs, "preparation": {"notes": []}})
         self.assertEqual(["".join(run[0] for run in row["t"])[-10:] for row in needs["told"]], ["niveau 160", "Srambad 2 »"[-10:]])

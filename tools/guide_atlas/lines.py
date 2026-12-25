@@ -295,7 +295,7 @@ class Writer:
             if said in seen:
                 continue
             seen.append(said)
-            if fact["do"] == "say" or any(len(run) > 1 for run in said) or any(char.isdigit() for run in said for char in run[0]):
+            if fact["do"] == "say" or "guide" in fact or any(len(run) > 1 for run in said) or any(char.isdigit() for run in said for char in run[0]):
                 runs += [[" : " if not runs else ", "], *said]
         return runs
 

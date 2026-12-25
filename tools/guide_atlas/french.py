@@ -62,6 +62,7 @@ class French:
         self.facts = facts
         self.guide = guide
         self.spoken = ""  # the NPC of the last "talk to"
+        self.other_guide = False  # another guide was named just before
         self.npc: int | None = None  # the NPC the resolver settled for this line
 
     def say(self, fact: dict[str, Any]) -> Said:
@@ -94,6 +95,8 @@ class French:
         if fact["guide"] == self.guide:
             return [[f"l'{step}" if step else "ce guide"]]
         title = f"le guide « {catalog.title(fact['guide'])} »" if fact["guide"] in catalog.GUIDES else "un guide à repérer"
+        self.other_guide = fact.get("step") == 1  # its first step: the guide itself
+        step = "" if self.other_guide else step
         return [[f"{title}, {step}" if step else title]]
 
     def quest(self, fact: dict[str, Any]) -> list[Run]:
@@ -394,10 +397,12 @@ class French:
             return [["attendre"]], ""
         return [[f"attendre {fact['count']} {UNITS[fact['unit']]}{'s' if fact['count'] > 1 else ''}"]], ""
 
-    @staticmethod
-    def _steps(fact: dict[str, Any]) -> Said:
+    def _steps(self, fact: dict[str, Any]) -> Said:
+        after_guide, self.other_guide = self.other_guide, False
         if "first" in fact and "last" in fact:
             return [[f"de l'étape {fact['first']} à l'étape {fact['last']}"]], ""
+        if after_guide and "last" not in fact:
+            return [[f"à partir de l'étape {fact['first']}"]], ""
         return [[f"jusqu'à l'étape {fact['last']}" if "last" in fact else f"à l'étape {fact['first']}"]], ""
 
 
