@@ -209,7 +209,7 @@ ORGANIZER_UI_PATHS = frozenset({
     "app/pages/organizer/radial_overlay.py",
 })
 ORGANIZER_RUNTIME_PATHS = frozenset({
-    "app/core/runtime_state.py", "app/core/macro_lock.py",
+    "app/core/runtime_state.py", "app/core/runtime_callbacks.py", "app/core/macro_lock.py",
     "app/input/input_state.py", "app/input/managed_hooks.py",
     "app/input/hotkeys.py", "app/windows/clicks.py",
     "app/input/mouse_hooks.py",
@@ -410,6 +410,8 @@ PR365_REVIEWED_DOMAIN_GROUPS = (
         "app/services/character_order_logic.py",
         "app/services/character_order_service.py",
         "app/services/guide_participant_service.py",
+        "app/services/copy_options.py",
+        "app/core/hotkey_owners.py",
         "app/services/profile_settings_service.py",
         "tests/test_profile_settings_service.py",
         "tests/test_shared_profile_and_manual_contracts.py",
@@ -758,6 +760,9 @@ def owners_for(path: str) -> frozenset[str]:
         # Shared Home/lazy tab lifetime: Quest, Success, Guide and Qt startup.
         # Keep a reviewed exact path, not a broad Encyclopedia view wildcard.
         return frozenset({"quests", "guides", "ui", "startup"})
+    if path == "app/modules/encyclopedia/views/guide_return.py":
+        # The button on a Quest or Success sheet that goes back to the guide.
+        return frozenset({"quests", "guides", "ui"})
     if path == "app/modules/encyclopedia/views/achievements_view.py":
         # The Success catalogue is a Qt view whose detail links and completion
         # interact with Quest and Guide providers; fail closed for siblings.
@@ -788,7 +793,7 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"quests", "guides", "ui"})
     if path in {
         *(f"app/modules/encyclopedia/views/shared_manual_{part}.py" for part in (
-            "guide_view", "atlas_edit", "atlas_header", "atlas_pages", "atlas_view", "card", "card_combat",
+            "guide_view", "atlas_edit", "atlas_header", "atlas_links", "atlas_pages", "atlas_view", "card", "card_combat",
             "card_text", "objectives", "participants", "preparation", "source_page", "source_view")),
         "app/ui/guide_fields.py",
         "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",

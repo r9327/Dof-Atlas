@@ -1501,7 +1501,7 @@ def atlas_preparation_copy_button(name: str, display: str | None = None) -> Atla
     button.setToolTip(f"Cliquer pour copier : {name}")
     button.setAccessibleName(f"Copier {name}")
     button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-    button.clicked.connect(lambda _checked=False: copy_text(name, button))
+    button.clicked.connect(lambda _checked=False: copy_text(name))
     return button
 
 

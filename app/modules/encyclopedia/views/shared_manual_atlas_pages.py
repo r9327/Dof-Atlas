@@ -190,7 +190,7 @@ class AtlasStepPages:
             view._follow_active_after_progress_change()
             view._reset_scroll_to_top()
             if getattr(view.participant_service, "copies_next_position", lambda: False)():
-                copy_next_position(view, after_last=False)
+                copy_next_position(after_last=False)
         else:
             view._follow_active_after_progress_change()
 

@@ -500,7 +500,7 @@ class GuideUltimeManualCard(QFrame):
         value = self._copy_text_for_link(href)
         if not value:
             return
-        copy_text(value, self)
+        copy_text(value)
 
     def _page_toggled(self, checked: bool) -> None:
         self.service.set_page_checked(self.character_key, self.card, self.index, bool(checked))

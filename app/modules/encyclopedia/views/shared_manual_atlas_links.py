@@ -39,17 +39,17 @@ class StepLinks:
         return f"{copied}&nbsp;{entity_link_markup(ARROW, role, f'atlas-entity:{role}:{number}', PALETTE)}"
 
 
-def copy_next_position(widget: Any = None, *, after_last: bool = True) -> None:
+def copy_next_position(*, after_last: bool = True) -> None:
     """Clipboard only: nothing is sent to the game."""
     row = NEXT_POSITIONS.take(after_last=after_last)
     if row is None:
-        say("Plus de position dans ce guide" if NEXT_POSITIONS.reading else "Ouvre d'abord un guide", widget, READ_MS)
+        say("Plus de position dans ce guide" if NEXT_POSITIONS.reading else "Ouvre d'abord un guide", READ_MS)
         return
     command = travel_command_from_link(f"travel-copy:{row.pair}", manual=True) if row.pair else None
     if command:
-        copy_text(command, widget, f"Copié : {command}")
+        copy_text(command, f"Copié : {command}")
     else:
-        say(f"Pas copié : {row.text} n'est pas sûr avec /travel", widget, READ_MS)
+        say(f"Pas copié : {row.text} n'est pas sûr avec /travel", READ_MS)
 
 
 __all__ = ["StepLinks", "copy_next_position"]

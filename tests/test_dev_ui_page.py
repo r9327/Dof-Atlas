@@ -8,12 +8,13 @@ from __future__ import annotations
 import os
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QGridLayout, QLabel, QLineEdit, QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QGridLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QWidget
 from app.ui.unity_palette import UNITY_CONTROL_SIZES_PX
 
 
@@ -2043,12 +2044,26 @@ class DevUiPageTests(unittest.TestCase):
         )
         self.assertIn('self.register_page("Dev UI", self.loading_page(', source)
         self.assertIn('self.page_factories["Dev UI"] = self.create_dev_ui_page', source)
-        self.assertIn('developer_button.clicked.connect(lambda: self.show_page("Dev UI"))', source)
+        self.assertIn('open_dev_ui=lambda: self.show_page("Dev UI")', source)
+        self.assertIn("page = SettingsPage(", source)
         self.assertIn(
             'self.release_reconstructible_page("Dev UI", self.create_dev_ui_page)',
             source,
         )
 
+    def test_the_settings_button_opens_the_dev_ui_gallery(self) -> None:
+        from unittest.mock import Mock
+
+        from app.pages.settings_page import SettingsPage
+
+        opened = Mock()
+        options = SimpleNamespace(on_validate=True, hotkey="", save_on_validate=Mock())
+        page = SettingsPage(topmost=False, set_topmost=Mock(), shortcut_saved=Mock(), open_dev_ui=opened, options=options)
+        try:
+            next(button for button in page.findChildren(QPushButton) if button.text().startswith("Dev")).click()
+            opened.assert_called_once_with()
+        finally:
+            page.deleteLater()
 
 
 if __name__ == "__main__":
