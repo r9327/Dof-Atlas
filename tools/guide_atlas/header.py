@@ -16,6 +16,10 @@ from tools.guide_atlas import catalog, ready
 from tools.guide_atlas.facts import RETIRED_ITEMS, SOUL_STONE_TYPES, Facts
 from tools.guide_base.criteria import mandatory, referenced
 
+# Named without a number in the source, and read there: one is enough, or the guide itself gives them.
+WORN = 23  # item_types.id of the Dofus: a character wears one of each
+ONE = frozenset({9718, 9688, 23324, 9687, 15910, 9973, 17442, 17443, 17444, 28342, 29100})
+FOUND_THERE = frozenset({10417, *range(23875, 23882), 23891, 23892, 23893})
 GIVEN = frozenset({"prepare", "deliver", "objective", "collect", "obtain", "craft"})
 ALIGNMENTS = {0: "Neutre", 1: "Bonta", 2: "Brâkmar"}
 
@@ -173,7 +177,7 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
         quest = (solved.get("quest") or {}).get("id")
         for ref in solved.get("refs", ()):
             item = ref.get("id")
-            if ref["kind"] != "item" or not item:
+            if ref["kind"] != "item" or not item or item in FOUND_THERE:
                 continue
             # A soul stone is always brought from outside, wherever the guide names it.
             given = action["type"] in GIVEN and action["checklist"]
@@ -186,6 +190,8 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
                 made.add(item)
             if ref.get("quantity"):
                 asked[item, quest] = max(asked[item, quest], int(ref["quantity"]))
+            elif item in ONE or facts.item_type(item) == WORN:
+                asked[item, quest] = max(asked[item, quest], 1)
             else:
                 unknown.add(item)
     for quest, start in quests_of(steps).items():
@@ -194,10 +200,11 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
                 first.setdefault(item, start)
                 asked[item, quest] = max(asked[item, quest], quantity)
     for start, item, amount, title in ready.asked((step for step, _ in steps), facts):
-        if facts.is_quest_item(item):
+        if facts.is_quest_item(item) or item in FOUND_THERE:
             continue
         first[item] = min(first.get(item, start), start)
-        if amount:
+        if amount or item in ONE or facts.item_type(item) == WORN:
+            amount = amount or 1
             asked[item, title or None] = max(asked[item, title or None], amount)
         else:
             unknown.add(item)

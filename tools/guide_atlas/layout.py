@@ -43,6 +43,10 @@ _VERBS = {"bateau": "Prendre le bateau", "kart": "Prendre le kart", "péniche": 
           "porte": "Passer par la porte", "l'arche": "Passer par l'arche"}
 _WAY = re.compile(rf"({'|'.join(_VERBS)})\b", re.I)
 _SIGN = re.compile(r"(?:Station )?\w+bz(?: \w+bz)*")  # the signs of Osavora, in the language of the place
+_SHOWN = re.compile(r"\b(?:ainsi|dans l'ordre)\b[^:]* :$")  # only a picture says how
+_NEXT = re.compile(r"(?:Une fois|Vérifier|Équiper|Reparler|Entrer|Descendre|Monter|Aller|Parler|Cliquer|Passer|Prendre|Traverser)\b")
+_LISTING = re.compile(r"\b(?:cas|choix|choisir|objectifs|chemin|tâches|étapes|instructions|voulu|suivante?s?|positions?|façons|ces PNJ|S'il)\b|^\d+\. ")
+_VERB = re.compile(r"(?:[A-ZÉ][a-zéè]+(?:er|ir|re)|Se \w+|Une fois|Avec)\b(?<!Pour)")
 _ONE_OF = re.compile(r",? choisir une des réponses suivantes(?=[^:]* :$)")
 _ANSWERED = re.compile(r"(?:\d+\. )?répondre « ([^«»]*) »", re.I)
 # A line of the guide, not something to say to an NPC.
@@ -226,6 +230,8 @@ def _pictures(rows: list[Row]) -> list[Row]:
 def _ways(rows: list[Row]) -> list[Row]:
     """A way the source only names gets its verb; its link to the list one comes from says so."""
     for row in rows:
+        for run in row["t"][:1]:
+            run[0] = re.sub(r"^(Une fois [^,:«]*, )([A-ZÉ])(?=[a-z]+(?:er|re|ir)\b)", lambda found: found[1] + found[2].lower(), run[0])
         way = _WAY.match(row["t"][0][0]) if row["t"] and len(row["t"][0]) == 1 and not _owner(row) and not row.get("check") else None
         if way and not re.search(r":$|étape", text(row)):
             row["t"] = [[_VERBS[way[1].lower()] + row["t"][0][0][way.end():]], *row["t"][1:]]
@@ -241,11 +247,30 @@ def _ways(rows: list[Row]) -> list[Row]:
 
 # -- colons -------------------------------------------------------------------
 def _colons(rows: list[Row]) -> list[Row]:
+    rows = _unwritten(rows)
     seen = [row for row in rows if not _owner(row)]
     for row, after in zip(seen, [*seen[1:], None][:len(seen)], strict=True):
-        if text(row).endswith(":") and not announces(row, after):
-            row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0].rstrip(" :")]])
+        said = text(row)
+        if not said.endswith(":") or announces(row, after):
+            continue
+        shown = _SHOWN.search(said)
+        row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0].rstrip(" :") + (" (photo à ajouter)" if shown else "")]])
+        if shown:
+            row["img"] = row.get("img") or 1
     return rows
+
+
+def _unwritten(rows: list[Row]) -> list[Row]:
+    """A heading whose whole content is still a piece of advice to write says nothing to the player."""
+    out: list[Row] = []
+    for index, row in enumerate(rows):
+        after = next((other for other in rows[index + 1:] if not _owner(other)), None)
+        if index + 1 < len(rows) and _owner(rows[index + 1]) and not _owner(row) and text(row).endswith(":") and not announces(row, after):
+            if not _VERB.match(text(row)) and all(len(run) == 1 for run in row["t"]):
+                _absorb(rows[index + 1], row)
+                continue
+        out.append(row)
+    return out
 
 
 def announces(row: Row, after: Row | None) -> bool:
@@ -253,4 +278,7 @@ def announces(row: Row, after: Row | None) -> bool:
         return False
     if after.get("check") or re.match(r"\d+[.)] ", text(after)):
         return True
-    return bool(ANNOUNCES.search(text(row))) and not text(after).startswith(("Aller en ", "Sortir"))
+    if text(after).startswith(("Aller en ", "Sortir")) or not ANNOUNCES.search(text(row)):
+        return False
+    first = text(after).split(" ")[0]
+    return not _NEXT.match(text(after)) or text(row).startswith(first) or bool(_LISTING.search(text(row)))
