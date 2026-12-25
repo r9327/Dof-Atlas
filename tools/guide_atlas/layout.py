@@ -34,11 +34,15 @@ _BRACKETS = re.compile(r"^\((.*)\)\.?$", re.S)
 _OBJECT = re.compile(r", (?=\d+ × $)")
 _CHOICES = re.compile(r"\bpositions (?:possibles|suivantes)|\bces positions", re.I)
 _TO_SAY = re.compile(r"\bchoisir les réponses suivantes( pour [^:]*?)? :$", re.I)
+_SEE = re.compile(r"(?:Conseil : )?[Vv]oir la capture")
+_PATH = re.compile(r"Suivre le chemin[\w ]* de la capture(?: :)?")
+_WALKED = re.compile(r"Aller (?:en|\d)|(?:Comme|Passer|Prendre|Monter|Descendre|Sortir|Entrer|La porte|Le passage|Revenir)\b")
 _VERBS = {"bateau": "Prendre le bateau", "kart": "Prendre le kart", "péniche": "Prendre la péniche", "barque": "Prendre la barque",
           "plate-forme": "Prendre la plate-forme", "escalier": "Prendre l'escalier", "zaapi": "Prendre le zaapi", "zaap": "Prendre le zaap",
           "portail": "Passer par le portail", "tunnel": "Passer par le tunnel", "passage": "Passer par le passage",
           "porte": "Passer par la porte", "l'arche": "Passer par l'arche"}
 _WAY = re.compile(rf"({'|'.join(_VERBS)})\b", re.I)
+_SIGN = re.compile(r"(?:Station )?\w+bz(?: \w+bz)*")  # the signs of Osavora, in the language of the place
 _ANSWERED = re.compile(r"(?:\d+\. )?répondre « ([^«»]*) »", re.I)
 # A line of the guide, not something to say to an NPC.
 _GESTURE = re.compile(r"(?:aller|parler|quête|une fois|entrer|sortir|obtenir|utiliser|cliquer|passer|monter|descendre|lui |reparler|vérifier|un combat|voir|combat|\d+ (?:×|cas))\b", re.I)
@@ -51,7 +55,7 @@ def text(row: Row) -> str:
 
 def arrange(rows: list[Row], by_hand: bool = False) -> list[Row]:
     """``by_hand``: a step written whole by Atlas, whose colons were put on purpose."""
-    out = _ways(_places(_together(_answers([part for row in rows for part in _objects(row)]))))
+    out = _pictures(_ways(_places(_together(_answers([part for row in rows for part in _objects(row)])))))
     return out if by_hand else _colons(out)
 
 
@@ -195,12 +199,35 @@ def _is_answer(row: Row) -> bool:
         "«" not in text(row) or bool(_ANSWERED.fullmatch(text(row))))
 
 
+def _pictures(rows: list[Row]) -> list[Row]:
+    """No line sends to a picture Atlas does not have: the written way is enough, the place for the photo stays."""
+    out: list[Row] = []
+    for row, after in zip(rows, [*rows[1:], None], strict=True):
+        said = text(row)
+        if after is not None and not _owner(row) and (_SEE.fullmatch(said) or _PATH.fullmatch(said) and _WALKED.match(text(after))):
+            if row.get("img"):
+                after["img"] = after.get("img", 0) + row["img"]
+                after["r"] = list(dict.fromkeys([*after.get("r", ()), *row.get("r", ())]))
+            _absorb(after, {"id": row["id"], "t": [], **({"with": row["with"]} if row.get("with") else {})})
+            continue
+        runs = [list(run) for run in row["t"]]
+        for run in runs:
+            if len(run) == 1:
+                run[0] = re.sub(r"[Ss]uivre le chemin[^,(]* de la capture(?=$| :$)", lambda way: way[0].removesuffix(" de la capture"), run[0])
+                run[0] = run[0].replace(" comme sur la capture", " au bon endroit").replace(" (voir la capture)", "")
+        out.append({**row, "t": runs if any(run[0] for run in runs) else row["t"]})
+    return out
+
+
 def _ways(rows: list[Row]) -> list[Row]:
     """A way the source only names gets its verb; its link to the list one comes from says so."""
     for row in rows:
         way = _WAY.match(row["t"][0][0]) if row["t"] and len(row["t"][0]) == 1 and not _owner(row) and not row.get("check") else None
         if way and not re.search(r":$|étape", text(row)):
             row["t"] = [[_VERBS[way[1].lower()] + row["t"][0][0][way.end():]], *row["t"][1:]]
+        if len(row["t"]) == 1 and len(row["t"][0]) == 1 and _SIGN.fullmatch(text(row)):
+            name = text(row).removeprefix("Station ")
+            row["t"] = [[f"Choisir la station {name}" if name != text(row) else f"Cliquer sur « {name} »"]]
         if re.fullmatch(r"L'étape \d+", text(row)):
             row["t"] = [[f"Revenir à la liste, à {text(row)[0].lower()}{text(row)[1:]}"]]
     return rows
