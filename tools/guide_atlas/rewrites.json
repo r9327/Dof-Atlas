@@ -55,6 +55,19 @@
 ]
 ]
 },
+"2206.19": {
+"of": "57e95dc340a6",
+"lines": [
+"1|1. Parler à ces PNJ, dans l'ordre :",
+"2|{npc:6803} : faire votre rapport",
+"3|{npc:6802} : montrer les plans du barrage",
+"4|{npc:6814} : le rassurer",
+"5|{npc:6802} : vous tourner vers {monster:7257}",
+"6|2. Parler à {npc:6814} pour terminer la quête {quest:2465}",
+"7|3. Répondre « Reparler à Thorbjarn » pour commencer la quête {quest:2466}",
+"9|4. Aller en [36,-78]"
+]
+},
 "2209.5": {
 "of": "9d885a9c3879",
 "lines": [
@@ -267,6 +280,19 @@
 "1|Une fois gagné, parler à Goultard, puis à Mériana",
 "1|Cliquer sur le Dofus au milieu de la map pour terminer la quête {quest:1471}",
 "2|Terminé quand vous recevez {item:737}"
+]
+},
+"2212.76": {
+"of": "45975b147058",
+"lines": [
+"1|1. Parler aux {npc:5685}s et répondre « Jeter un kama à la granouille », dans cet ordre :",
+"2|La grande, à droite : 8 fois",
+"3|La moyenne, à gauche : 4 fois",
+"4|La petite, au milieu à droite : 2 fois",
+"5|La toute petite, au milieu à gauche : 1 fois",
+"6|2. Quand elles sont toutes parties, cliquer sur l'eau à côté du pont (photo à ajouter) #",
+"6|3. Parler à {npc:5618} 2 fois",
+"6|Terminé quand vous êtes téléporté"
 ]
 },
 "2213.1": {
@@ -497,6 +523,62 @@
 6
 ]
 },
+"2220.4": {
+"of": "d0b300c31558",
+"lines": [
+"1|1. Parler à {npc:928}, répondre « Accepter » pour commencer la quête {quest:230}",
+"2|2. Répondre à ses questions :",
+"2|Première question : n'importe quelle réponse, sauf « J'aime une autre couleur »",
+"2|Deuxième question : le sexe de votre personnage",
+"2|Troisième question : oui si vous avez l'attitude « Croiser les bras », sinon non",
+"2|La suite des questions est à l'étape suivante"
+]
+},
+"2220.5": {
+"of": "acc2edf039e7",
+"lines": [
+"1|1. Quatrième question, selon vos pods libres :",
+"2|De 0 à 499 : répondre 100 coraux",
+"3|De 500 à 1499 : répondre 200 coraux",
+"4|De 1500 à 2499 : répondre 400 coraux",
+"5|2500 ou plus : répondre 600 coraux",
+"6|2. Cinquième question : répondre blanc",
+"6|3. Sixième question : répondre un corbac ordinaire ou un bébé corbac géant",
+"6|4. Lui parler à nouveau pour terminer la quête {quest:230}",
+"8|5. Aller en [-55,-4]"
+]
+},
+"2224.1": {
+"of": "864fad243787",
+"lines": [
+"1|But : finir le premier des 5 succès des Landes de Sidimote",
+"2|Niveau conseillé : 60 et plus",
+"3|Quelques quêtes mènent au donjon {dungeon:35} ({monster:3100})",
+"4|Facultatif : prendre les avis de recherche de {monster:464} et de {monster:481} à la milice d'Astrub, en [5,-19]",
+"5|Pour les seuls prérequis de {item:7115}, suivre le guide jusqu'à l'étape 14",
+"7|Facultatif, pour ne faire {dungeon:35} qu'une fois, avancer d'abord jusqu'à ces quêtes :",
+"7|Alignement 29 de Bonta : {quest:83}",
+"7|Alignement 29 de Brâkmar : {quest:403}",
+"8|Tour du monde des donjons : {quest:908}"
+]
+},
+"2224.20": {
+"of": "bb2dbf370e4c",
+"lines": [
+"1|1. Entrer dans l'auberge",
+"1|2. Faire le donjon {dungeon:35}, sans sortir à la fin",
+"1|Dans chaque salle, cliquer sur l'objet avant de lancer le combat :",
+"1|Salle 1, les potions : obtenir « Potion du laboratoire de Brumen »",
+"1|Salle 2, les tuyaux : obtenir « Liquide du laboratoire de Brumen »",
+"1|Salle 3, le livre : prendre {item:18890}",
+"1|Salle 4, la potion : obtenir une deuxième {item:18888}",
+"1|Salle 6, les notes : obtenir de nouvelles {item:18890}",
+"1|Avec la quête d'alignement 29 de Bonta ou de Brâkmar : cliquer aussi sur les tubes en haut à droite, pour le venin de scorbute",
+"1|3. Depuis [-25,12], aller 1 map à droite",
+"1|4. Prendre le Kart de Satanusse 2 fois",
+"1|5. Aller 3 maps en haut, 1 map à gauche jusqu'à [-25,26]"
+]
+},
 "2225.1": {
 "of": "7e7c1096ec57",
 "lines": [
@@ -559,6 +641,63 @@
 "1|8. Depuis [-25,12], aller 1 map à droite",
 "1|9. Prendre le Kart de Satanusse 5 fois",
 "1|10. Aller 3 maps à gauche, 2 maps en bas jusqu'à [-26,-5]"
+]
+},
+"2227.1": {
+"of": "de88b4dc2ca5",
+"lines": [
+"1|Ce guide porte sur le succès « Convoyeur de fond en comble » et la suite, à la Montagne des Koalaks",
+"2|Niveau conseillé : 80",
+"3|3 quêtes de chaque jour, sans donjon : elles demandent des objets obtenus à 6 % à 15 %",
+"5|Elles rapportent en tout 39 830 kamas",
+"5|Facultatif : le guide ouvre aussi le Cimetière primitif et son zaap",
+"6|Récompenses en plus :",
+"7|10 × {item:548}",
+"8|10 × {item:283}",
+"9|10 × {item:539}",
+"10|10 × {item:580}",
+"11|10 × {item:989}",
+"12|10 × {item:991}",
+"13|6 × {item:281}",
+"14|5 × {item:17179}",
+"15|5 × {item:6965}",
+"16|5 × {item:6964}"
+]
+},
+"2229.63": {
+"of": "e53bc07a9570",
+"lines": [
+"1|1. Parler à {npc:3826}",
+"1|2. Parler à {npc:3827} et retenir les 2 classes qu'il cite",
+"1|3. Parler à la classe qu'il n'a pas citée :",
+"2|Le Crâ, en [-65,31]",
+"3|Le Sram, en [-66,31]",
+"4|Le Pandawa, en [-66,32]"
+]
+},
+"2229.65": {
+"of": "91fa790de411",
+"lines": [
+"1|1. Parler à {npc:3826}",
+"1|2. Parler à {npc:3827} et retenir quelle {item:18735} il cite",
+"1|3. Ramasser cette bouteille :",
+"2|{item:18786} en [-62,31]",
+"3|{item:18787} en [-68,30]",
+"4|{item:18788} en [-63,32]"
+]
+},
+"2229.66": {
+"of": "110d474eb0e4",
+"lines": [
+"1|1. Aller à la position de la bouteille ramassée :",
+"2|{item:18786} : [-66,33]",
+"3|{item:18787} : [-65,32]",
+"4|{item:18788} : [-65,33]",
+"5|2. Parler à {npc:3829} et donner le nom de cette bouteille",
+"5|Nom oublié : essayer les 3 positions. Une erreur lance un combat contre 3 monstres",
+"5|3. Chercher {npc:3828} à ces positions : [-64,31], [-63,31], [-63,30]",
+"9|4. Parler à {npc:3828}",
+"10|5. Aller en [-62,30]"
 ]
 },
 "2230.1": {
@@ -1010,6 +1149,23 @@
 ],
 "told": [
 7
+]
+},
+"2235.4": {
+"of": "77e989b54620",
+"lines": [
+"1|1. Parler à {npc:3876} pour commencer la quête {quest:1862}",
+"2|2. Parler à {npc:4001}",
+"2|3. Entrer dans la Tour de Gisgoul",
+"2|4. Reparler à {npc:4001}",
+"2|5. Passer par le passage à droite de la statue, puis monter les marches",
+"2|6. Parler à {npc:4001}, puis cliquer sur :",
+"3|Les statues",
+"4|Les os",
+"5|Le livre",
+"6|7. Parler à {npc:4001}",
+"8|8. Sortir de la Tour de Gisgoul",
+"9|9. Aller en [-17,21]"
 ]
 },
 "2236.1": {
@@ -2325,6 +2481,23 @@
 "12|Avec ces ressources, fabriquer {item:17183}"
 ]
 },
+"2251.52": {
+"of": "d0f850742d57",
+"lines": [
+"1|But : obtenir {item:16061} et avancer vers {item:8698}",
+"2|Lire toute l'étape avant de commencer :",
+"3|1. Suivre le guide « Dofus des Veilleurs » jusqu'à l'étape 48, sans obtenir {item:16050}",
+"4|2. Faire en entier le guide « Enutrosor 1 »",
+"5|3. Terminer le donjon {dungeon:77}",
+"6|À l'étape 28, parler aux PNJ à la fin du donjon",
+"7|4. Terminer le guide « Dofus des Veilleurs »",
+"8|Terminé quand vous obtenez {item:16061}",
+"9|Niveau : rester au niveau 114 ou moins, en bloquant l'expérience",
+"10|Pour la bloquer : dans les caractéristiques, cliquer sur la flèche à droite de l'expérience du prochain niveau",
+"11|Au-dessus du niveau 114 : obtenir {item:16050} dans un des autres donjons de l'étape 48",
+"12|Combats du guide « Dofus des Veilleurs » trop difficiles : le terminer plus tard, il n'est pas demandé avant l'étape 75"
+]
+},
 "2251.53": {
 "of": "4fea22f49860",
 "lines": [
@@ -3251,6 +3424,21 @@
 "7|Lui parler à nouveau pour commencer la quête {quest:918}"
 ]
 },
+"2251.127": {
+"of": "12db5ff43916",
+"lines": [
+"1|But : obtenir {item:7754}",
+"2|Lire toute l'étape avant de commencer :",
+"4|1. Terminer la quête {quest:439}, avec le guide « Dofus Ocre »",
+"5|2. Terminer le donjon {dungeon:31}",
+"6|Avant le boss, équiper {item:9718}",
+"7|3. Aller en [16,27], parler à {npc:1581}",
+"7|4. Parler à {npc:1577} pour terminer la quête {quest:918}",
+"8|Terminé quand le guide « Dofus Ocre » est fini et que vous obtenez {item:7754}",
+"8|Finir {item:7754} maintenant fait avancer les succès « Quatre sur cinq » et « Six sur six »",
+"10|Pendant la recherche des archimonstres, ce guide peut continuer jusqu'à l'étape 133"
+]
+},
 "2251.128": {
 "of": "db7946a911e2",
 "lines": [
@@ -3523,6 +3711,20 @@
 "6|☐ Faire des défis sur {monster:6790} pour obtenir {item:26096}",
 "7|À la fin du donjon, parler à Cauchemar des Ravageurs",
 "8|Facultatif : faire en entier le guide « Aurore Pourpre »"
+]
+},
+"2251.153": {
+"of": "2959964ae8b0",
+"lines": [
+"1|But : avancer vers {item:27803} et obtenir {item:26066}",
+"2|Lire toute l'étape avant de commencer :",
+"3|1. Suivre le guide « Le secret des Dofus : prologue » jusqu'à l'étape 14",
+"4|2. Terminer le guide « Dofus du Cauchemar » à partir de l'étape 53",
+"5|3. Terminer le guide « Le secret des Dofus : prologue »",
+"6|Terminé quand vous obtenez {item:26066}",
+"7|Les étapes 53 et 14 de ces 2 guides ont chacune un combat tactique, sur la même carte",
+"8|Faire les 2 combats avant de terminer le guide « Le secret des Dofus : prologue »",
+"9|Avec la quête {quest:2420}, {item:26070} téléporte à la carte de ces combats"
 ]
 },
 "2251.154": {
@@ -4087,6 +4289,105 @@
 "11|Passer par le portail"
 ]
 },
+"2269.103": {
+"of": "5568d6c62a22",
+"lines": [
+"1|But : faire ouvrir la porte en [22,21] par un autre personnage, qui a accès aux Salles des Courants",
+"1|Ce que fait cet autre personnage :",
+"1|S'il a terminé {quest:1441} : depuis l'ascenseur des Salles des Courants, aller 1 map en bas à gauche",
+"1|S'il ne l'a pas terminée : prévoir 4 × {item:14795} et suivre ce chemin depuis l'ascenseur des Salles des Embruns :",
+"2|1 map en bas à gauche",
+"3|1 map en haut à gauche",
+"4|1 map en haut à droite",
+"5|Cliquer sur le levier",
+"6|Passer par la porte ouverte",
+"7|2 maps à droite",
+"8|1 map en bas à gauche",
+"9|Cliquer sur les 2 leviers",
+"10|Passer par la porte ouverte",
+"11|1 map en bas à gauche",
+"12|Dans les deux cas, en [21,26], il clique sur le levier en haut du balcon",
+"12|Ce que vous faites :",
+"12|1. En [22,21], passer par la porte en haut à droite, qui vient de s'ouvrir",
+"12|2. Passer par la porte en haut à gauche : c'est la Salle des Minerais, pour la quête {quest:1442}",
+"14|3. Sortir",
+"15|4. Passer par la porte à gauche 2 fois",
+"16|5. Passer par la porte en haut à droite"
+]
+},
+"2269.117": {
+"of": "920873a2e5ba",
+"lines": [
+"1|1. En [22,19], prendre le « Sous-marin Steamer » jusqu'au temple",
+"1|2. Passer par la porte, puis descendre l'escalier",
+"1|3. Parler à {npc:1593}, répondre « Le féliciter pour l'ensemble de son œuvre littéraire »",
+"1|4. Avoir {item:17965}, un objet d'exploration : l'acheter, ou le fabriquer avec le métier Tailleur 200 :",
+"1|50 × {item:17975}",
+"1|50 × {item:17977}",
+"1|50 × {item:17978}",
+"1|20 × {item:17994}",
+"1|20 × {item:17991}",
+"1|10 × {item:17995}",
+"1|1 × {item:17867} (vous l'avez déjà)",
+"1|1 × {item:34537} : {npc:3253}, à la surface en [23,24]",
+"1|5. Aller en [23,24], depuis l'ascenseur des Salles des Courants en [22,25] :",
+"1|Passer par la porte en haut à gauche",
+"1|1 map à gauche",
+"1|Prendre 2 fois la porte en bas à droite (sans l'escalier)",
+"1|1 map à droite"
+]
+},
+"2271.34": {
+"of": "286578d513bc",
+"lines": [
+"1|1. Entrer dans la grotte",
+"2|2. Aller en [16,-31]",
+"3|3. Entrer dans le temple",
+"5|4. La première fois seulement : parler à {npc:6019}, répondre « En savoir plus sur cet endroit »",
+"6|Première question, selon votre classe :",
+"7|Ecaflip, Eniripsa, Iop, Crâ, Féca, Sacrieur, Eliotrope : répondre « Le Feu Blanc »",
+"8|Sadida, Osamodas, Enutrof, Sram, Xélor, Pandawa, Roublard, Zobal, Steamer, Ouginak : répondre « Le Feu Noir »",
+"9|Huppermage, Forgelance : répondre « Le Feu Blanc et le Feu Noir »",
+"10|Deuxième question, pour toutes les classes :",
+"11|Répondre « Le dragon de Pandala »",
+"16|5. Passer par le passage en bas à gauche",
+"18|6. Aller 2 maps à droite",
+"19|7. Aller 3 maps en haut jusqu'à [2,-1]",
+"19|Les fois suivantes, prendre directement ce passage",
+"19|Il faut une clef pour les donjons de cette dimension",
+"19|À 10 % de leur vie, les monstres deviennent invulnérables et appellent leur double : le tuer tue aussi le monstre"
+]
+},
+"2271.42": {
+"of": "3074c69f63b0",
+"lines": [
+"1|1. Cliquer sur l'autel, répondre « Faire une offrande aux esprits de récolte »",
+"1|2. Choisir une seule de ces ressources, celle que vous pouvez récolter ou la moins chère :",
+"1|30 × {item:23825} : Pêcheur 200",
+"1|30 × {item:23824} : Alchimiste 200",
+"1|30 × {item:23903} : Mineur 200",
+"1|30 × {item:23902} : Mineur 200",
+"1|Avec le métier : la récolter dans la dimension de Wukin et Wukang",
+"1|Sans le métier : l'acheter à l'hôtel de vente des ressources, à l'étape 44",
+"1|3. Aller en [-1,-3]"
+]
+},
+"2272.39": {
+"of": "a50721d7a8f7",
+"lines": [
+"1|1. En [38,-20], entrer dans la maison",
+"1|2. Parler à {npc:3046}, répondre « Dire que vous voulez créer des Ciseaux du Destin »",
+"1|3. Vérifier que vous avez le Troisième œil, sinon double-cliquer sur l'Œil de la sorcière dans vos objets de quête",
+"1|4. Terminer ces 2 donjons, dans l'ordre voulu :",
+"1|{dungeon:71} : obtenir « Destin brisé de Harebourg »",
+"1|Dans ce donjon, ne pas sortir à la fin : parler à Djaul, puis répondre dans l'ordre :",
+"1|« Lui demander ce qu'il fait ici »",
+"1|« Répondre que vous allez réfléchir à la question »",
+"1|{dungeon:87} : obtenir « Destin brisé de Vortex »",
+"1|5. Revenir en [38,-20] : depuis [-2,0], aller 2 maps en haut, 2 maps à gauche",
+"1|6. Prendre la plate-forme Huppermage, puis aller 1 map en haut"
+]
+},
 "2276.11": {
 "of": "a79f94ec21a9",
 "lines": [
@@ -4137,6 +4438,34 @@
 ],
 "told": [
 1
+]
+},
+"2277.53": {
+"of": "8e21c9488c48",
+"lines": [
+"1|1. Parler à Guerre",
+"1|2. Parler à {npc:5327} pour terminer la quête {quest:2116}",
+"1|Terminé quand vous obtenez {item:22172}",
+"2|S'il vous manque un des autres Cavaliers, suivre son guide :",
+"3|Le guide « Misère »",
+"4|Le guide « Corruption »",
+"5|Le guide « Servitude »",
+"6|Sinon, reprendre le guide « L'avenir du futur », étape 22"
+]
+},
+"2279.19": {
+"of": "2aa00d1da90c",
+"lines": [
+"1|1. Parler à {npc:5357}",
+"1|2. Obtenir 5 × {item:22116}, une à chaque position :",
+"2|[2,1] : cliquer sur les débris en bas à droite",
+"3|[2,0] : cliquer sur la barrière en haut",
+"4|[1,1] : cliquer sur le poteau",
+"5|[0,1] : cliquer sur la tente en mauvais état",
+"6|[-1,0] : cliquer sur le parapluie",
+"8|3. Aller 1 map à droite",
+"9|4. Aller 1 map en bas",
+"10|5. Aller 3 maps à droite jusqu'à [3,1]"
 ]
 },
 "2281.1": {
@@ -4646,6 +4975,34 @@
 "7|Aller 1 map en haut jusqu'à [2,0]"
 ]
 },
+"2287.1": {
+"of": "8963d15863de",
+"lines": [
+"1|Ce guide permet d'obtenir {item:19398}",
+"2|Avoir terminé le guide « Fratrie des Oubliés »",
+"3|Il a 3 parties, une par succès :",
+"4|« L'armée des morts » : de l'étape 4 à l'étape 35",
+"5|Cimetière des marins : de l'étape 36 à l'étape 91",
+"6|« Marche et crève » : de l'étape 92 à l'étape 149",
+"7|Bloqué sur un combat : faire une autre partie en attendant, et noter le numéro de l'étape",
+"9|Pour aller au temple de votre classe : parler à {npc:4355} en [6,-19]"
+]
+},
+"2287.34": {
+"of": "0c864ffc6515",
+"lines": [
+"1|1. Parler à la prêtresse d'Ouginak pour terminer {quest:1940}",
+"2|2. Parler à {npc:4197}",
+"2|3. Terminer ces 2 donjons, sans sortir à la fin :",
+"3|{dungeon:108}",
+"4|{dungeon:109}",
+"5|4. À la fin de chacun, monter les marches et cliquer sur la sphère au centre",
+"5|5. Puis parler au PNJ, selon le donjon :",
+"5|{dungeon:109} : parler au {npc:4203}",
+"5|{dungeon:108} : parler à {npc:4292}",
+"6|6. Retourner au Domaine des dieux"
+]
+},
 "2288.8": {
 "of": "0f85ca8ef692",
 "lines": [
@@ -4858,6 +5215,43 @@
 ],
 "told": [
 5
+]
+},
+"2292.1": {
+"of": "5faaed028a93",
+"lines": [
+"1|Ce guide mène au succès « Là-bas sous la montagne »",
+"2|Avoir accès au zaap de l'Entrée du château de Harebourg",
+"3|Il a 2 parties :",
+"4|Prérequis de {item:7114} : de l'étape 4 à l'étape 24",
+"5|Suite du succès à 100 % : de l'étape 24 à l'étape 71",
+"6|Avant la partie 1 : terminer {quest:1869}, dans le guide « Fratrie des Oubliés »",
+"7|Avant la partie 1 aussi : terminer le guide « Dofus Argenté »",
+"8|Avant la partie 2 : terminer {quest:646}, dans le guide « Frigost 1 » (de l'étape 55 à l'étape 66)"
+],
+"out": [
+[
+"step",
+54
+],
+[
+"step",
+65
+]
+]
+},
+"2292.54": {
+"of": "81415dce9eed",
+"lines": [
+"1|1. Entrer dans {dungeon:59}",
+"1|2. Dans ces 4 salles, cliquer sur les champignons phosphorescents (photo à ajouter) : #",
+"1|Salle 1",
+"1|Salle 2",
+"1|Salle 3",
+"1|Salle 4",
+"1|Pas besoin de vaincre {monster:2968}",
+"3|3. Sortir",
+"3|4. Aller en [-63,-72]"
 ]
 },
 "2293.1": {
@@ -5116,6 +5510,33 @@
 ],
 "told": [
 9
+]
+},
+"2590.1": {
+"of": "50a2d5aa43eb",
+"lines": [
+"1|Halouine est ouvert quelques semaines par an ; les dates changent chaque année",
+"2|Pour savoir si l'événement est ouvert, regarder le calendrier en jeu (touche « x »)",
+"4|Niveau conseillé : 100",
+"5|Pendant Halouine :",
+"6|{monster:36} devient {monster:793}, et {monster:98} devient {monster:794}",
+"7|Les combattre vous transforme : {item:8169} ou {item:8170}",
+"8|Transformé, vous n'avez plus qu'une seule attaque",
+"9|Pour l'éviter, équiper {item:8162}, à 100 % sur {monster:794} et {monster:793}",
+"10|Il faut donc subir la malédiction une fois, ou l'acheter à l'hôtel de vente"
+]
+},
+"2590.3": {
+"of": "23d29ae032d3",
+"lines": [
+"1|1. Entrer dans l'arbre en haut à droite (photo à ajouter) #",
+"1|2. Parler à {npc:4557}, répondre « Demander quel est son problème » pour commencer la quête {quest:2033}",
+"1|3. Parler à {npc:1768}, répondre « Demander où trouver les Friandises Cauchemardesques »",
+"1|4. Obtenir 5 × {item:13456}, au choix :",
+"2|À l'hôtel de vente des consommables",
+"3|À 14 % sur {monster:3309}, seulement dans {dungeon:66}",
+"4|À 22 % sur {monster:793}, avec {item:8162} pour éviter la malédiction",
+"6|5. Retourner en [-1,22] avec les bonbons"
 ]
 },
 "2595.1": {
@@ -5847,6 +6268,26 @@
 ]
 ]
 },
+"3738.10": {
+"of": "be7d14329f4d",
+"lines": [
+"1|1. Parler plusieurs fois à {npc:7659}",
+"1|2. Cliquer sur « Compilateur à micro-ondes » à gauche",
+"1|3. Parler à {npc:2532}",
+"1|4. Avoir {item:31499}, selon votre métier :",
+"1|Sans Bricoleur 20 : répondre « Fournir trois blocs d'orichor » (vous perdez 3 × {item:15206})",
+"1|Avec Bricoleur 20 : répondre « Dire que vous préférez vous déplacer », puis cliquer sur les caisses à ces positions :",
+"2|1 caisse en [0,31]",
+"3|2 caisses en [0,18]",
+"4|1 caisse en [1,17]",
+"5|Revenir en [0,18] et cliquer sur l'enclume pour fabriquer {item:31499}",
+"5|5. Cliquer sur le réducteur à micro-ondes, puis répondre « Fixer la plaque »",
+"5|Si rien ne se passe, sortir de la map et revenir",
+"5|6. Parler à {npc:7659} pour terminer la quête {quest:2520}",
+"6|Vous obtenez {item:31494} : il remplace {item:15990} et s'active tout seul, même en dehors de la dimension",
+"8|7. Aller 2 maps à droite jusqu'à [2,16]"
+]
+},
 "3738.39": {
 "of": "331872a8fe3e",
 "lines": [
@@ -5874,6 +6315,27 @@
 "told": [
 1,
 7
+]
+},
+"3738.62": {
+"of": "9489dc77d6ce",
+"lines": [
+"1|1. En [13,2], entrer dans la tente",
+"1|2. Parler à {npc:7762}, répondre « Confirmer que vous avez donné aux esprits les six marques en votre possession »",
+"1|3. Parler à ces PNJ, dans l'ordre :",
+"2|{npc:7760}",
+"3|Grimaslan",
+"4|{npc:7760}",
+"5|Grimaslan",
+"6|{npc:7762}",
+"7|Grimaslan",
+"8|4. Parler à {npc:7760}, répondre « Répondre que vous êtes prêt à défendre votre cause »",
+"8|5. Une fois téléporté, parler au Garde royal",
+"8|6. Parler à Grimaslan pour lancer le combat en solo contre {monster:8155} (ce PNJ)",
+"8|À 3 300 points de vie, il appelle un double : tuer les deux",
+"8|Il frappe à 5 cases et attire de 4 cases, à 7 cases en ligne",
+"8|7. Une fois terminé, lui parler à nouveau",
+"9|8. Retourner en [13,2], puis passer à l'étape suivante"
 ]
 },
 "3738.83": {
