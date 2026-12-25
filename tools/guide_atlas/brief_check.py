@@ -24,6 +24,7 @@ _ENDS = re.compile(r"\bterminer(?: la quête| les quêtes)? $|^(?:\d+\. )?Quête
 _NOISE = re.compile(r"\(ce PNJ\)|\(photo à ajouter\)|adversaire inconnu|solo ou groupe : inconnu|^(?:\d+\. )?Vérifier que vous avez\b|\bparler (?:enfin |ensuite )?à nouveau\b|\bles marches\b", re.I)
 
 
+_NUMBER = re.compile(r"^\d+\. ")  # one number for a whole way: the next ones follow
 _WORD = re.compile(r"[a-zà-ÿœæ]{3,}|\d+")
 _WAY_LINE = re.compile(r"^(?:Aller|Arriver|Sortir|Monter|Descendre|Prendre|Passer par|Traverser|Entrer|Rejoindre)\b[^«:;]*$")
 _LEAVES = re.compile(r"\([^()]*(?:adversaire inconnu|solo ou groupe : inconnu|solo ou groupe et adversaire : inconnus)|[Vv]érifier que vous avez|[Pp]arler (?:enfin |ensuite )?(?:à|de) nouveau|(?:les|la) quêtes? [^:]*$"
@@ -108,7 +109,7 @@ def _words(old: list[dict[str, Any]], new: list[dict[str, Any]], solved: set[str
     """Words written by Atlas, outside the ways: each is still there, or is one of those the owner no longer wants."""
     kept = set(_WORD.findall(" ".join(map(text, new)).casefold()))
     honest = {line["id"] for line in new if "inconnu" in text(line)} | solved
-    gone = {word for line in old if line["id"] not in honest and not _WAY_LINE.match(text(line)) for run in line["t"] if len(run) == 1 for word in _WORD.findall(_LEAVES.sub(" ", run[0]).casefold())} - kept - _FREE
+    gone = {word for line in old if line["id"] not in honest and not _WAY_LINE.match(text(line)) for run in line["t"] if len(run) == 1 for word in _WORD.findall(_LEAVES.sub(" ", _NUMBER.sub("", run[0])).casefold())} - kept - _FREE
     return [f"mots perdus : {sorted(gone)[:6]}"] if gone else []
 
 

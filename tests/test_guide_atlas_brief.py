@@ -105,6 +105,22 @@ class GuideBriefTests(unittest.TestCase):
         self.assertNotIn((2, 0), reader.sky)  # Village d'Amakna and La Cuirasse share it
         self.assertIn((2, 0), facts().outside)
 
+    def test_a_numbered_way_has_one_number(self) -> None:
+        self.assertEqual(_read(_row(1, "1. Entrer dans la grotte"), _row(2, "2. Aller 1 map à droite"), _row(3, "3. Parler à Otto"), _row(4, "4. Cliquer sur le levier")),
+                         ["1. Entrer dans la grotte, aller 1 map à droite", "2. Parler à Otto", "3. Cliquer sur le levier"])
+
+    def test_somebody_who_just_appeared_is_not_met_again(self) -> None:
+        self.assertEqual(_read(_row(1, "Au clic, un esprit apparaît"), _row(2, "Lui parler à nouveau"), _row(3, "Lui parler à nouveau, répondre « Oui »")),
+                         ["Au clic, un esprit apparaît", "Lui parler", "Lui reparler, répondre « Oui »"])
+
+    def test_nobody_is_sent_away_from_where_they_just_went_in(self) -> None:
+        """Volkaragnar: the cave takes the player to [-29,25]; copied as a trip, it led out of the cave."""
+        for number, step in (("2261", 23), ("2261", 132), ("2278", 16), ("2233", 78)):
+            said = [text(line) for line in self.guides[number]["steps"][step - 1]["lines"]]
+            self.assertRegex(said[0], r"^Entrer dans la (grotte|mine), arriver en \[-29,25\]$", (number, step))
+        sbab = [text(line) for line in self.guides["2263"]["steps"][122]["lines"]]
+        self.assertIn("Descendre l'escalier, aller 1 map à gauche", sbab)  # Sbab is downstairs, not at [-26,33]
+
     def test_places_to_visit_one_after_the_other_all_stay(self) -> None:
         steps = {step["n"]: [text(line) for line in step["lines"]] for step in self.guides[2255]["steps"]}
         self.assertEqual(sum(line.startswith("Aller en [") for line in steps[26]), 8)

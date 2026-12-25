@@ -119,13 +119,16 @@ py -3.13 -m tools.guide_atlas           # contrôle, n'écrit rien
 py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 ```
 
-- Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
-  devient sa position d'arrivée.
+- Principe : le minimum pour jouer, chaque info une fois. Un guide complet est contrôlé contre la
+  source, puis `brief.py` le raccourcit; `brief_check.py` bloque toute perte.
+- Trajet extérieur sûr : « Aller en [x,y] ». Grotte, tour, dimension ou transport : chemin sur
+  une ligne.
+- Ligne sans sens : `unclear.py`, avec preuve ou « inconnu ». « À faire » : `announce.py`.
 - Textes et captures : `data/local/guide_edits/`, hors Git. Ils suivent leur ligne après une
   régénération; si elle a changé, elle passe dans « Infos à compléter ».
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
   seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
-- Combat : adversaire et mode prouvés, sinon « inconnu ».
+- Adversaire ou mode inconnu : seulement dans « Infos à compléter ».
 - Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
 - Donnée corrigée : `settled.json`; désaccord avec le jeu : `disputes.json`. Sans
   preuve écrite : blocage.

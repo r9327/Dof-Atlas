@@ -183,7 +183,7 @@ def _joins(last: Row, row: Row) -> bool:
         last["t"] = [["Entrer" + first[0].removeprefix("Passer")], *row["t"][1:]]
         return True
     if [first[0]] == ["Entrer"] and len(row["t"]) == 1 and re.match(r"(?:Cliquer sur|Parler à) [^,:]*$", before):
-        last["t"] = tidy([*last["t"], [" pour entrer"]])
+        last["t"] = tidy([*last["t"], [", puis entrer" if " pour " in before else " pour entrer"]])
         return True
     waits = re.match(r"(?:Une fois (?:que vous avez|dans|sur|à|au)|Après avoir vaincu) [^,:]*$", before)
     again = first[0].removeprefix("En arrivant, ")

@@ -53,6 +53,7 @@ _THEN = re.compile(r"^(?:,| et) (?=commencer )")
 
 # -- ways -----------------------------------------------------------------------
 _STEP = r"\d+ maps? (?:à|en) (?:haut|bas|droite|gauche)(?: à (?:droite|gauche))?"
+_NUMBER = re.compile(r"^(\d+)\. ")
 _AGAIN = re.compile(r"\b([Ll])ui reparler")
 _MET = re.compile(r"\b(?:re)?parler\b|\bdiscuter\b|\bcombat\b|une fois terminé|\brépondre\b|\bquestion\b", re.I)
 _WALK = re.compile(rf"^Aller {_STEP}(?:, {_STEP})*(?: jusqu'à )?$")
@@ -83,7 +84,7 @@ def shorten(guide: dict[str, Any], facts: Facts) -> dict[str, Any]:
     for step in guide["steps"]:
         rows = _first_words([row for row in (_said(line, facts) for line in step["lines"]) if row["t"]])
         rows = _things(unclear.clear(guide["id"], step, rows))
-        step["lines"] = ways.read(step, rows) or [{"id": "a0", "t": [["Passer à l'étape suivante."]]}]
+        step["lines"] = _numbered(ways.read(step, rows)) or [{"id": "a0", "t": [["Passer à l'étape suivante."]]}]
         for tip in step["tips"]:
             tip["t"] = _same_words(tip["t"])
     top = guide["header"]
@@ -188,7 +189,7 @@ def _thing(row: Row) -> bool:
     return bool(_THING.match(runs[0][0]) if len(runs[0]) == 1 else runs[0][1] == "item") and not text(row).endswith(":")
 
 
-def _noted(runs: list[Run]) -> list[Run]:
+def _noted(runs: list[list[Any]]) -> list[list[Any]]:
     """"1 × Agathe : chez Urakoru" -> "1 × Agathe (chez Urakoru)", since a comma follows."""
     for index, run in enumerate(runs):
         if len(run) == 1 and " : " in run[0] and "(" not in run[0]:
@@ -417,6 +418,31 @@ def _gathered(way: list[Row]) -> list[Row]:
             runs.pop()  # the portal just taken says where one is
         last["t"] = tidy([*last["t"], [", "], *runs])
         _absorb(last, row)
+    return out
+
+
+def _numbered(rows: list[Row]) -> list[Row]:
+    """"3. Sortir", "4. Aller 1 map à gauche": one number for the whole way, and the next ones follow."""
+    out: list[Row] = []
+    fewer, expected = 0, 0
+    for row in rows:
+        number = _NUMBER.match(text(row))
+        if not number:
+            out.append(row)
+            continue
+        if int(number[1]) != expected + 1:
+            fewer = 0  # another list
+        expected = int(number[1])
+        bare = {**row, "t": [[_NUMBER.sub("", row["t"][0][0], count=1), *row["t"][0][1:]], *row["t"][1:]]}
+        last = _NUMBER.match(text(out[-1])) if out else None
+        if last and expected > 1 and _moves(bare):
+            before = {**out[-1], "t": [[_NUMBER.sub("", out[-1]["t"][0][0], count=1), *out[-1]["t"][0][1:]], *out[-1]["t"][1:]]}
+            way = _gathered([before, bare]) if _moves(before) and not _arrival(before) and not (_photo(before) or _photo(bare)) else []
+            if len(way) == 1:
+                out[-1] = {**way[0], "t": tidy([[last[0]], *way[0]["t"]])}
+                fewer += 1
+                continue
+        out.append({**bare, "t": tidy([[f"{expected - fewer}. "], *bare["t"]])} if fewer else row)
     return out
 
 
