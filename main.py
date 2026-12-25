@@ -1495,9 +1495,9 @@ class AtlasWindow(QMainWindow):
 
     def start_network_tracking(self) -> None:
         """Load the compact network context on its worker after Home is ready."""
-
-        bridge = getattr(self.home_page, "network_bridge", None)
-        configure = getattr(bridge, "configure_compact_context", None)
+        from app.modules.encyclopedia.services.guide_auto_steps import follow_the_network
+        follow_the_network()
+        configure = getattr(getattr(self.home_page, "network_bridge", None), "configure_compact_context", None)
         if callable(configure):
             configure()
 

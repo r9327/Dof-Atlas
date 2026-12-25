@@ -62,6 +62,7 @@ on:
       - 'app/modules/encyclopedia/views/guides_steps_section.py'
       - 'app/modules/encyclopedia/views/manual_route_guides_view.py'
       - 'app/modules/encyclopedia/views/shared_manual_card.py'
+      - 'app/modules/encyclopedia/views/shared_manual_atlas_auto.py'
       - 'app/modules/encyclopedia/views/shared_manual_atlas_edit.py'
       - 'app/modules/encyclopedia/views/shared_manual_atlas_header.py'
       - 'app/modules/encyclopedia/views/shared_manual_atlas_pages.py'

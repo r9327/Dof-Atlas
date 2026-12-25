@@ -774,6 +774,9 @@ def owners_for(path: str) -> frozenset[str]:
         # Reviewed semantic entity links: Success/Quest detail and Guides all
         # reuse the shared Qt-free color roles. Keep both paths explicit.
         return frozenset({"quests", "guides", "ui"})
+    if path == "app/core/live_network.py":
+        # Joins the running network and the guide steps it ticks.
+        return frozenset({"startup", "ui", "identity", "guides"})
     if path in {"app/core/network_presentation.py", "tests/test_network_home_status.py", "tests/test_home_page.py"}:
         # The reviewed Home network presentation and tests own startup/UI/identity:
         # state reduction and actual mini-indicator transition. This does
@@ -793,7 +796,7 @@ def owners_for(path: str) -> frozenset[str]:
         return frozenset({"quests", "guides", "ui"})
     if path in {
         *(f"app/modules/encyclopedia/views/shared_manual_{part}.py" for part in (
-            "guide_view", "atlas_edit", "atlas_header", "atlas_links", "atlas_pages", "atlas_view", "card", "card_combat",
+            "guide_view", "atlas_auto", "atlas_edit", "atlas_header", "atlas_links", "atlas_pages", "atlas_view", "card", "card_combat",
             "card_text", "objectives", "participants", "preparation", "source_page", "source_view")),
         "app/ui/guide_fields.py",
         "app/modules/encyclopedia/services/guide_ultime_manual_runtime_core.py",

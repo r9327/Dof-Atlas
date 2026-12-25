@@ -505,6 +505,7 @@ class ParticipantsView(GuideUltimeManualView):
             batcher(
                 targets, progress_id, page_key(card, index), checked,
                 expected_completed={key: manual for key, _, manual, _ in statuses if key in targets},
+                **({"undo": True} if only is not None else {}),  # a tick just given and taken back
             )
         except RuntimeError:
             # Another instance updated the same page after we read its state.

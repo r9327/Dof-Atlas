@@ -17,6 +17,8 @@ from app.modules.encyclopedia.providers import QuestProvider
 from app.modules.encyclopedia.services.encyclopedia_service import EncyclopediaService
 from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits, line_fingerprint
 from app.modules.encyclopedia.services.guide_atlas_library import ATLAS_GUIDES_DIR, AtlasGuideLibrary
+from app.modules.encyclopedia.services.guide_auto_steps import GuideAutoSteps, step_quests
+from app.modules.encyclopedia.services.guide_progress_service import GuideProgressService
 from app.modules.encyclopedia.services.guide_atlas_route import (
     ACTION, ADVICE, INFO, PHOTO, TO_DO, shown_rows, step_card_source, step_views,
 )
@@ -29,6 +31,7 @@ from app.modules.encyclopedia.views.shared_manual_atlas_pages import UNDO_MS
 from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
 from app.modules.encyclopedia.widgets.guide_card import GuideListModel
 from tests.atlas_guide_reader_case import AtlasReader, temporary_root
+from app.ui.guide_fields import AtlasGuideAutoMark
 from app.ui.theme import atlas_stylesheet
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
 
@@ -80,6 +83,30 @@ class AtlasGuideReaderTests(unittest.TestCase):
         self.addCleanup(QCoreApplication.sendPostedEvents, None, QEvent.Type.DeferredDelete)
         self.addCleanup(reader.close)
         return reader
+
+    def test_a_step_the_game_confirmed_says_it_and_can_be_taken_back(self) -> None:
+        reader = self.start()
+        view = reader.open(2203)
+        steps = view.service.atlas_guide["steps"]
+        index = next(index for index in view.step_pages.rendered if step_quests(steps[index]))
+        network = GuideAutoSteps(GuideProgressService(reader.progress.path), reader.library)
+        quests = step_quests(steps[index])
+        reader.quest_progress.set_quests_completed("character:1", quests, True)
+        self.assertTrue(network.confirm("character:1", quests, reader.quest_progress))
+        reader.view.refresh_external_progress()
+
+        def automatic() -> bool:
+            row = view.step_pages.rows.get(index)
+            return row is not None and bool(row.findChildren(AtlasGuideAutoMark))
+
+        view._show_index(index)
+        self.assertTrue(view.step_pages.ticks[index].isChecked())
+        self.assertTrue(automatic())
+        view.step_pages.ticks[index].click()
+        view._show_index(index)
+        self.assertFalse(view.step_pages.ticks[index].isChecked())
+        self.assertFalse(automatic())
+        self.assertFalse(network.confirm("character:1", quests, reader.quest_progress))
 
     def test_every_guide_opens_and_keeps_each_character_progress_after_a_restart(self) -> None:
         self.assertEqual(len(NUMBERS), 95)

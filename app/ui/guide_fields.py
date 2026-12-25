@@ -61,6 +61,15 @@ class AtlasGuideTick(QCheckBox):
         self.setObjectName("GuidePreparationReady")
 
 
+class AtlasGuideAutoMark(AtlasGuideNote):
+    """Under a tick Atlas gave by itself: one small quiet word."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__("auto", parent)
+        self.setWordWrap(False)
+        self.setToolTip("Cochée automatiquement : le jeu a confirmé la fin de ses quêtes")
+
+
 class _StepMark(QWidget):
     """The thin line itself, in the margin: it moves nothing and takes no click."""
 

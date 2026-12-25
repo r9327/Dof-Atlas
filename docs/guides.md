@@ -24,8 +24,10 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
   l'Organizer).
 - L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
   validée par ce personnage.
-- Valider une fiche est un geste du joueur. Une quête citée ne prouve pas que la fiche
-  est finie. Une case cochée ne termine ni quête ni succès.
+- Valider une fiche est un geste du joueur. Une case cochée ne termine ni quête ni succès.
+- Pas à pas, seule exception : le réseau confirme une fin de quête et toutes celles de l'étape
+  sont finies : cochée, marquée « auto ». Décochée à la main : jamais recochée seule
+  (`guide_auto_steps.json`, hors Git). Version de Dofus inconnue : inactive.
 - Préparation : quantités réelles, sans double comptage. Rien d'inventé.
 - L'accueil ne charge que les métadonnées; une route est chargée au clic.
 
@@ -104,7 +106,7 @@ constructions différentes; 2 : entrée absente ou non conforme. Résultats et b
    indépendant contrôlés. Un doute : guide fermé.
 5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362).
 
-Le registre de production et ce témoin n'existent pas encore.
+Registre et témoin : pas encore créés.
 
 ## Les 95 guides pas à pas
 
@@ -140,10 +142,9 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 (Dofus et niveaux). Il ne publie rien et ne lit pas la progression.
 
 - On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
-- Priorité : prérequis et niveaux, puis moins de cartes revisitées, puis moins de marche.
-- Une carte inconnue reste inconnue. Deux cartes aux mêmes coordonnées sont différentes.
-- Combat commun proposé seulement si boss, salle, instance, prises et prérequis
-  concordent. Le même boss ne suffit pas.
+- Priorité : prérequis, niveaux, moins de cartes revisitées, moins de marche.
+- Deux cartes aux mêmes coordonnées sont différentes.
+- Combat commun : seulement si boss, salle, instance, prises et prérequis concordent.
 - Stocks annoncés, jamais supposés acquis. Événements exclus.
 
 ```powershell
@@ -152,7 +153,7 @@ py -3.13 -m tools.guide_routes bilan --inputs <sources> --snapshot <instantané>
 py -3.13 -m tools.guide_routes regressions --inputs <sources>
 ```
 
-Gain calculé, pas mesuré en jeu : #460.
+Gain non mesuré en jeu : #460.
 
 ## Contrôler les guides
 
@@ -160,7 +161,7 @@ Gain calculé, pas mesuré en jeu : #460.
 py -3.13 -m tools.guide_tools_cli doctor
 ```
 
-Entrées officielles : `tools.guide_gps` (GPS du joueur),
+Entrées : `tools.guide_gps`,
 `tools.guide_forensic`, `tools.validate_guide_ultime_manual_transversals` et
 `tools.guide_tools` (Guide Integrity).
 
@@ -188,5 +189,4 @@ corriger une phrase de la route qui cite une ancienne version : des identifiants
 - Progression : `services/guide_progress_service.py`.
 - Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
 
-Point lent : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s (route
-calculée). L'app installée embarque la route; durée à mesurer (#502).
+Point lent : première ouverture de Dofus Sylvestre **depuis les sources**, 16 à 21 s (#502).

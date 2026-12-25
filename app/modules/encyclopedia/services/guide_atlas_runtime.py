@@ -1,6 +1,7 @@
 """One opened Atlas guide: the shared runtime, its header and the owner's edits."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from app.modules.encyclopedia.services.guide_atlas_edits import line_fingerprint
@@ -45,6 +46,11 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
             return False
         done, total, _ = source_catalog_progress(guide, character_key, self.guide_progress)
         return bool(total) and done == total
+
+    def auto_ticked(self, character_keys: Iterable[str], index: int) -> bool:
+        """Ticked by Atlas itself for one of these characters."""
+        step = self.page_key(self.cards[index], index)
+        return any(step in self.guide_progress.auto_steps(key, self.progress_id) for key in character_keys)
 
     def step_lines(self, index: int) -> list[LineView]:
         return step_views(self.atlas_guide["steps"][index], self.edits)
