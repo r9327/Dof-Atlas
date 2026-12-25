@@ -1,0 +1,201 @@
+{
+"2211.1": {
+"of": "14a90053cb99",
+"lines": [
+"1|Ce guide mène au {item:737}",
+"4|Vous savez déjà capturer un boss, faire un avis de recherche et élever une monture : aller à l'étape 5",
+"4|Sinon, passer à l'étape suivante : ces trois sujets y sont expliqués"
+]
+},
+"2211.2": {
+"of": "92374005d679",
+"lines": [
+"1|But : savoir capturer l'âme d'un boss, demandé plus loin par la quête {quest:1465}",
+"5|1. Terminer le donjon {dungeon:32}, puis parler à {npc:5817} à la fin pour obtenir le sort Capture d'âmes",
+"6|2. Avant le combat contre un boss, équiper une pierre d'âme dont le niveau atteint au moins celui du monstre le plus fort",
+"7|3. Juste avant de gagner, lancer Capture d'âmes",
+"7|Terminé quand vous recevez {item:10417} après la victoire"
+]
+},
+"2211.3": {
+"of": "1ba74e2bc467",
+"lines": [
+"1|But : savoir faire un avis de recherche",
+"2|1. Prendre l'avis dans une milice ; certains demandent un niveau ou une quête",
+"3|2. Regarder dans quelle zone la cible se trouve",
+"4|3. Payer 500 kamas au garde de la prison pour savoir si elle est là en ce moment",
+"6|4. Vaincre la cible, puis la ramener au garde de la prison, dans la milice où l'avis a été pris",
+"6|Terminé quand le garde a pris la cible"
+]
+},
+"2211.4": {
+"of": "d67930188e80",
+"lines": [
+"1|But : préparer l'élevage demandé à l'étape 33 pour {item:737}",
+"2|Il faut 2 succès, « Ce n'est qu'un prélèvement » et « Elle a peut-être trop mangé ? », et le métier Éleveur au niveau 20",
+"4|1. « Ce n'est qu'un prélèvement » : capturer 1 × {item:7817}, 1 × {item:7811} et 1 × {item:7819}",
+"6|Garder ces 3 dragodindes jusqu'à l'étape 33",
+"7|2. « Elle a peut-être trop mangé ? » : faire naître une monture",
+"11|3. Éleveur au niveau 20, de quatre façons au choix :",
+"13|Capturer des montures (dragodindes, muldos ou volkornes)",
+"14|Fabriquer les objets du métier",
+"15|Accoupler des montures",
+"16|Utiliser {item:34203}",
+"17|{item:34203} s'achète à l'hôtel de vente des consommables ; une quête par jour, selon votre alignement, en donne aussi 5",
+"18|Le guide de ces quêtes répétables n'est pas dans Atlas",
+"18|Terminé quand vous avez les 2 succès et le niveau 20"
+],
+"out": [
+[
+"step",
+24
+],
+[
+"step",
+27
+]
+]
+},
+"2211.5": {
+"of": "e6502654087a",
+"lines": [
+"1|Dès que possible, avancer 3 choses en parallèle :",
+"1|1. Le métier Éleveur jusqu'au niveau 20 (étape 4)",
+"1|2. Les 9 avis de recherche (étape 38)",
+"1|3. Un métier jusqu'au niveau 50",
+"15|Aller en [-6,-3]"
+]
+},
+"2211.20": {
+"of": "cbe57e36ec7d",
+"lines": [
+"1|Parler à {npc:2218} pour terminer la quête {quest:1464}",
+"2|Lui parler à nouveau pour commencer la quête {quest:1465}",
+"2|Capturer l'âme de ces 5 boss avec le sort Capture d'âmes (voir l'étape 2) :",
+"3|☐ {monster:2975}, avec 1 × {item:9686}",
+"4|☐ {monster:2960}, avec 1 × {item:9687}",
+"5|☐ {monster:5823}, avec 1 × {item:9687}",
+"6|☐ {monster:3460}, avec 1 × {item:9687}",
+"7|☐ {monster:3100}, avec 1 × {item:9687}",
+"8|Une fois les 5 boss capturés, aller en [27,-28]"
+],
+"out": [
+[
+"at",
+20,
+-29
+],
+[
+"walk",
+7,
+"à droite"
+],
+[
+"walk",
+1,
+"en bas"
+]
+]
+},
+"2211.27": {
+"of": "3a87d3398502",
+"lines": [
+"1|Entrer dans la maison, la même qu'à l'étape 24",
+"1|Monter les marches",
+"1|Parler à {npc:2224}",
+"1|Parler à {npc:2253} pour lancer le combat en solo contre {monster:3584} (ce PNJ)",
+"1|Une fois terminé, parler à {npc:2224} : il vous suit ensuite ({item:14968})",
+"3|Aller en [4,-6]"
+],
+"out": [
+[
+"step",
+27
+]
+]
+},
+"2211.33": {
+"of": "2642022a3103",
+"lines": [
+"1|Parler à {npc:2228}",
+"1|Parler à {npc:2229}",
+"1|Pour continuer, il faut 2 succès, un métier et 3 montures (voir l'étape 4)",
+"2|1. Le succès « Ce n'est qu'un prélèvement »",
+"3|2. Le succès « Elle a peut-être trop mangé ? »",
+"4|3. Le métier Éleveur au niveau 20",
+"4|4. Avoir sur vous ces 3 dragodindes :",
+"5|☐ 1 × {item:7811}",
+"6|☐ 1 × {item:7819}",
+"7|☐ 1 × {item:7817}",
+"8|Quand tout est prêt, parler à {npc:2229} et valider les conditions une par une",
+"8|Parler à {npc:2228}",
+"10|Aller en [-30,-60]"
+]
+},
+"2211.38": {
+"of": "fa2d8b56dde0",
+"lines": [
+"1|Entrer dans la milice",
+"1|Parler à {npc:5963}, répondre « Se déclarer intéressé »",
+"1|But : gagner 9 × {item:23746}, puis les échanger contre les 3 copies de carte de Cania",
+"1|Chaque cible recherchée de niveau 120 ou moins que vous capturez rapporte 1 × {item:23746} (voir l'étape 3)",
+"1|Prendre les avis de recherche dans l'une de ces milices :",
+"1|1. Château d'Amakna",
+"1|2. Bonta et Brâkmar (ordre 1 minimum)",
+"1|3. Cité d'Astrub",
+"1|4. Frigost",
+"1|5. Sandloon de Saharach",
+"1|6. Tour des Voyageurs (4 dimensions)",
+"1|7. Base des Justiciers",
+"1|Avec les 9 × {item:23746}, acheter à {npc:5963} « Copie de carte de Cania 1/3 », « Copie de carte de Cania 2/3 » et « Copie de carte de Cania 3/3 »",
+"1|Terminé quand vous avez les 3 copies",
+"1|Aller en [-25,-36]"
+],
+"out": [
+[
+"monster",
+3787
+]
+]
+},
+"2211.50": {
+"of": "9fa529c81666",
+"lines": [
+"1|Entrer dans la milice",
+"1|Parler à {npc:2880}",
+"1|Cliquer sur le tapis à gauche",
+"1|Cliquer sur l'Orbalantyr et l'examiner, puis choisir dans l'ordre :",
+"2|1. Placer 100 kamas dans le creuset",
+"3|2. Tourner la figurine qui se couvre les oreilles",
+"4|3. Tourner celle qui se couvre la bouche, puis celle qui se couvre les yeux",
+"5|Monter les marches",
+"5|Parler à {npc:2880}",
+"7|Sortir",
+"8|Aller 2 maps à gauche jusqu'à [-2,-4]"
+]
+},
+"2211.51": {
+"of": "874fb49e98d8",
+"lines": [
+"1|Parler à {npc:2232} et choisir dans l'ordre (ces choix font gagner un sort en plus) :",
+"2|1. Lui dire que vous êtes plutôt pressé",
+"3|2. Garder le silence",
+"4|3. Dire que vous aimeriez être plus clairvoyant",
+"5|4. « Aerafal »",
+"6|5. Accepter et ouvrir la boîte",
+"7|6. Placer la quatrième écaille sur le talisman",
+"9|Aller 6 maps à droite jusqu'à [4,-4]"
+]
+},
+"2211.52": {
+"of": "c48a406ce661",
+"lines": [
+"1|Parler à {npc:2206}",
+"1|Une fois téléporté, aller 2 maps à gauche, puis 1 map à droite",
+"1|Gagner le combat tactique : c'est le dernier avant {item:737}",
+"1|Une fois gagné, parler à Goultard, puis à Mériana",
+"1|Cliquer sur le Dofus au milieu de la map pour terminer la quête {quest:1471}",
+"2|Terminé quand vous recevez {item:737}"
+]
+}
+}

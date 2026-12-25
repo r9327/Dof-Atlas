@@ -176,14 +176,14 @@ class Writer:
                 line.runs += foes
                 foes = []
             elif part.startswith("{"):
-                line.runs += self._written_name(*part[1:-1].split(":"))
+                line.runs += self.written_name(*part[1:-1].split(":"))
             elif part:
                 line.runs.append([part])
         line.runs = tidy([*line.runs, *foes])
         line.lead = line.runs[-1][0].endswith(" :")
         return [line]
 
-    def _written_name(self, kind: str, number: str) -> list[Run]:
+    def written_name(self, kind: str, number: str) -> list[Run]:
         if kind == "npc":
             return [[self.facts.name("npcs", int(number)), "npc", int(number)]]
         if kind == "text":

@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, header, layout, opponents, ready, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, header, layout, opponents, ready, rewrites, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -96,6 +96,9 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
         if alone and row["t"][-1][0].endswith(" :"):
             row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0][:-2]]])
         row.pop("line")
+    by_hand = rewrites.of(writer.french.guide, step["step"])
+    if by_hand:
+        rows = rewrites.rows(by_hand, rows, writer)
     if not rows:
         written = any(action.get("units") for action in step["actions"])
         rows = [{"id": "a0", "t": [["Tout est dans « À préparer »." if step.get("ready") else "Passer à l'étape suivante."]]}

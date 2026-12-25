@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import arrivals, fidelity, header, opponents, ready, travel, worlds
+from tools.guide_atlas import arrivals, fidelity, header, opponents, ready, rewrites, travel, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 
@@ -36,6 +36,8 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
         problems += [f"étape {step['step']} : {gap}" for gap in ready.lost(
             step, rest, lambda units: fidelity.expected(units, facts, number), {*listed, *fidelity.written(notes, facts)},
             "\n".join("".join(run[0] for run in row["t"]) for row in mine), counted, needs["advised"])]
+    problems += [f"étape {step['step']} : réécrite d'après une source qui a changé, à relire" for step in extracted["steps"]
+                 if (entry := rewrites.of(number, step["step"])) and entry["of"] != rewrites.fingerprint(step)]
     quests = [step["quests"] for step in guide["steps"]]
     left = opponents.complete(left, quests, facts)
     simple = travel.simplify(left, facts, quests)
