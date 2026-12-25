@@ -4,10 +4,14 @@ from __future__ import annotations
 import copy
 import json
 import re
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
+from app.modules.encyclopedia.services.guide_atlas_library import AtlasGuideLibrary
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
 from tools.guide_atlas import arrivals, catalog, fidelity, header, lines, opponents, ready, routes, travel, worlds
@@ -51,6 +55,15 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual(cli.index(cli.OUTPUT), (cli.OUTPUT / "index.json").read_text(encoding="utf-8"))
         self.assertEqual({row["id"] for row in _json(cli.OUTPUT / "index.json")["guides"]},
                          {str(number) for number in catalog.GUIDES})
+
+    def test_a_windows_checkout_gives_the_same_index_and_opens_the_same_guides(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            checkout = Path(folder)
+            for path in cli.OUTPUT.glob("*.json"):
+                (checkout / path.name).write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            self.assertEqual(cli.index(checkout), (cli.OUTPUT / "index.json").read_text(encoding="utf-8"))
+            library = AtlasGuideLibrary(checkout, edits=GuideEdits(checkout / "edits"))
+            self.assertEqual(library.load("2212")["id"], _json(cli.OUTPUT / "2212.json")["id"])
 
     def test_a_moved_step_a_lost_box_a_wrong_name_and_a_foreign_link_block(self) -> None:
         source = _json(GUIDES / "ganymede_extracted/2212.json")

@@ -75,10 +75,13 @@ def _against_source(number: int, guide: dict[str, Any], extracted: dict[str, Any
 
 
 def index(output: Path) -> str:
-    """What the home page needs without opening any guide, and the digest of each file."""
+    """What the home page needs without opening any guide, and the digest of each file.
+
+    Digests are over LF bytes, as the reader checks them: Windows may check the files out with CRLF.
+    """
     rows = []
     for path in sorted(output.glob("[0-9]*.json")):
-        raw = path.read_bytes()
+        raw = path.read_bytes().replace(b"\r\n", b"\n")
         guide = json.loads(raw)
         rows.append({**{key: guide[key] for key in INDEX_KEYS}, "sha256": hashlib.sha256(raw).hexdigest(),
                      "steps": [step["id"] for step in guide["steps"]]})
