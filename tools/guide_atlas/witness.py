@@ -8,9 +8,11 @@ step is in the world of that map. The game wins over the source label.
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from app.modules.encyclopedia.services.guide_atlas_worlds import TWELVE, UNSURE
+from tools.guide_atlas.zaaps import STEPS, stop_key
 
 if TYPE_CHECKING:
     from tools.guide_atlas.facts import Facts
@@ -94,7 +96,47 @@ def settle(worlds: list[str | None], steps: Sequence[dict[str, Any]], facts: Fac
             worlds[index], proved[index] = next(iter(wanted)), True
         elif worlds[index] in seen | wanted:
             proved[index] = True
+    for _ in range(2):  # what the way proves forwards may prove an earlier step backwards, and the other way round
+        _follow(worlds, steps, proved, facts)
     _between(worlds, steps, proved, facts)
+
+
+def _shifted(start: tuple[int, int] | None, way: list[dict[str, Any]]) -> tuple[int, int] | None:
+    walks = [fact for fact in way if fact["do"] == "walk"]
+    if start is None or any(fact["to"] not in STEPS for fact in walks):
+        return None
+    return (start[0] + sum(STEPS[fact["to"]][0] * fact["maps"] for fact in walks),
+            start[1] + sum(STEPS[fact["to"]][1] * fact["maps"] for fact in walks))
+
+
+def _way(step: dict[str, Any], place: tuple[int, int], facts: Facts) -> str | None:
+    """How the step reaches the next place, map by map: world of the zaap taken, "" on foot, None when it does not add up."""
+    path = [fact for fact in _facts(step) if fact["do"] in ("walk", "zaap") or fact["do"] in MOVES and fact["do"] != "at" or _crosses(fact)]
+    stops = [rank for rank, fact in enumerate(path) if fact["do"] == "zaap"]
+    way = path[stops[-1]:] if stops else path
+    out = max((rank for rank, fact in enumerate(way) if fact["do"] == "exit"), default=0)
+    if any(fact["do"] in MOVES - {"zaap", "walk", "exit"} for fact in way[out:]):
+        return None  # went in somewhere, and never came out
+    if any(_crosses(fact) for fact in way[1 if stops else 0:]) or not any(fact["do"] == "walk" for fact in way):
+        return None
+    landings = [tuple(path[rank]["to"]) if path[rank].get("to") else facts.zaaps.get(stop_key(path[rank], place)) for rank in stops]
+    start = next(filter(None, reversed(landings)), None) if stops else _place(step)
+    named = {world for rank in stops for world in facts.worlds_of(path[rank])}
+    if _shifted(start, way) != place or stops and len(named) != 1:
+        return None
+    return named.pop() if stops else ""
+
+
+def _follow(worlds: list[str | None], steps: Sequence[dict[str, Any]], proved: list[bool], facts: Facts) -> None:
+    """Whole maps walked from a proved step, or from a zaap, end in the same world: the count of maps adds up."""
+    ways = [_way(step, place, facts) if (place := _place(after)) else None for step, after in pairwise(steps)]
+    links = [(index, index + 1, way) for index, way in enumerate(ways)]
+    for before, after, way in (*links, *((after, before, way) for before, after, way in reversed(links) if way == "")):
+        world = way or worlds[before]
+        place = _place(steps[after])
+        if way is None or proved[after] or not (way or proved[before]) or not world or place not in facts.places(world):
+            continue
+        worlds[after], proved[after] = world, True
 
 
 def _between(worlds: list[str | None], steps: Sequence[dict[str, Any]], proved: Sequence[bool], facts: Facts) -> None:
