@@ -478,6 +478,270 @@
 7
 ]
 },
+"2249.73": {
+"of": "54693eb645cb",
+"lines": [
+"1|1. Parler à {npc:6309} pour terminer la quête {quest:74}",
+"2|Alignement 20 atteint : la première quête d'ordre se débloque",
+"3|2. Choisir un seul ordre et suivre seulement ses étapes :",
+"4|Ordre du Cœur Vaillant : de l'étape 74 à l'étape 78",
+"5|Ordre de l'Œil Attentif : de l'étape 79 à l'étape 83",
+"6|Ordre de l'Esprit Salvateur : de l'étape 84 à l'étape 88",
+"8|3. Aller en [-34,-58]"
+],
+"told": [
+2
+]
+},
+"2249.89": {
+"of": "0adaf60758c9",
+"lines": [
+"1|Cette partie couvre les quêtes d'alignement 21 à 40 et la deuxième quête d'ordre",
+"1|Préparer ces ressources, avec celles de « À préparer » :",
+"1|Quête « Corvée de patates » :",
+"1|25 × Pommes de Terre épluchées (à récolter plus tard)",
+"1|☐ 4 × {item:2588}",
+"1|☐ 4 × {item:2586}",
+"1|Quête « Au service de Danathor » :",
+"1|☐ 5 × {item:1773}",
+"1|☐ 1 × {item:1732}, en [-33,-57]",
+"1|☐ 3 × {item:1734}",
+"1|Quête « Tabi t'a fleuri ? » :",
+"1|☐ 1 × {item:393}",
+"1|Aller en [-32,-57]"
+],
+"told": [
+1
+]
+},
+"2249.127": {
+"of": "5415cd5af14b",
+"lines": [
+"1|1. Parler à {npc:6309} pour terminer la quête {quest:81}",
+"1|2. Lui parler à nouveau pour commencer la quête {quest:82}",
+"1|3. La suite dépend de votre choix à l'étape 114 :",
+"1|Si vous avez refusé : la quête est différente, même avec le même nom ; aller voir dans l'ordre :",
+"1|{npc:233} en [-32,-57] : monter l'escalier, puis prendre la porte à droite",
+"1|Le Colonel Lyeno en [-35,-56]",
+"1|{npc:262} en [-35,-55]",
+"1|{npc:215} en [-31,-56]",
+"1|{npc:6309} en [-32,-57], puis passer à l'étape 132",
+"1|Si vous avez accepté : aller en [-36,-60] et passer à l'étape suivante"
+],
+"told": [
+1
+]
+},
+"2249.176": {
+"of": "87bbc626ae34",
+"lines": [
+"1|Alignement 40 atteint : la deuxième quête d'ordre se débloque",
+"1|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Vaillant : de l'étape 177 à l'étape 183",
+"4|Ordre de l'Œil Attentif : de l'étape 184 à l'étape 189",
+"5|Ordre de l'Esprit Salvateur : de l'étape 190 à l'étape 196",
+"7|Sortir",
+"8|Aller en [-34,-58]"
+],
+"told": [
+1
+]
+},
+"2249.180": {
+"of": "d829871d8338",
+"lines": [
+"1|1. Entrer dans l'Atelier des alchimistes",
+"1|2. Parler à Merlan l'Enchaîneur",
+"1|3. Réunir 6 personnages :",
+"2|3 alchimistes de niveau 80 ou plus",
+"3|3 paysans de niveau 40 ou plus",
+"4|4. Aller en [-30,-44] par ce chemin :",
+"5|Aller en [-34,-54]",
+"6|Aller 1 map en bas",
+"7|Prendre la péniche vers les Champs",
+"8|Aller 5 maps en bas",
+"9|Aller 5 maps à droite",
+"10|Aller 1 map en bas"
+]
+},
+"2249.289": {
+"of": "7437408637b7",
+"lines": [
+"1|Envoyer chaque personnage par une porte : chacune lance un combat tactique en solo et donne une lettre",
+"1|Porte de gauche, lettre N : y envoyer 1 personnage, il suffit de vaincre l'ennemi",
+"1|Porte du milieu, lettre A : y envoyer 2 personnages, il faut survivre 11 tours",
+"1|Porte de droite, lettre R : y envoyer 1 personnage, il faut vaincre l'ennemi en 6 tours",
+"1|S'il y a plus de personnages, les autres passent par une porte au hasard",
+"1|Terminé quand chacun a une lettre : passer à la salle suivante"
+],
+"told": [
+1
+]
+},
+"2249.302": {
+"of": "076af07bd54c",
+"lines": [
+"1|1. Parler à {npc:807}, répondre « Donner le matériel nécessaire au sauvetage de la poupée »",
+"1|2. Prévoir l'aide de ces personnages ; vous pouvez être l'un d'eux :",
+"2|1 personnage avec l'attitude « Fleurs »",
+"3|1 bûcheron de niveau 150",
+"4|1 alchimiste de niveau 150",
+"5|1 Sadida de niveau 55",
+"6|L'attitude « Fleurs » s'obtient en terminant la quête {quest:673}",
+"8|3. Aller en [-17,-3]"
+],
+"told": [
+6
+]
+},
+"2249.303": {
+"of": "4448f5c1d197",
+"lines": [
+"1|1. Placer les personnages, de la dalle la plus à gauche à la dalle la plus à droite :#",
+"1|Le personnage avec l'attitude « Fleurs »",
+"1|Le bûcheron de niveau 150 ou plus",
+"1|Vous",
+"1|Le Sadida de niveau 56 ou plus",
+"1|L'alchimiste de niveau 150 ou plus",
+"1|La dalle du milieu peut être laissée à un autre : vous pouvez alors aller sur une autre dalle, si vous en remplissez la condition",
+"1|Si plusieurs personnages font la quête, chacun quitte sa case et y revient, l'un après l'autre",
+"3|2. Aller en [-36,-60]"
+],
+"told": [
+1
+]
+},
+"2249.324": {
+"of": "5161eb54bfba",
+"lines": [
+"1|Alignement 60 atteint : la troisième quête d'ordre se débloque",
+"1|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Vaillant : de l'étape 325 à l'étape 330",
+"4|Ordre de l'Œil Attentif : de l'étape 331 à l'étape 338",
+"5|Ordre de l'Esprit Salvateur : de l'étape 339 à l'étape 347",
+"7|Sortir",
+"8|Aller en [-34,-58]"
+],
+"told": [
+1
+]
+},
+"2249.342": {
+"of": "9e45fd3e1c04",
+"lines": [
+"1|1. Parler à {npc:1045}, puis répondre dans l'ordre :",
+"2|Une autre fois peut-être",
+"3|Coups de Piou",
+"4|Non",
+"5|« Je ne suis pas d'accord avec toi »",
+"6|Mais bien sûr",
+"7|« Un Dofus c'est un gros monsieur barbu »",
+"8|« Oui, oui, très fou »",
+"9|C'était bon ?",
+"10|« Se faire discrète »",
+"11|Tu n'as pas l'impression de te répéter ?",
+"12|Merci pour l'avertissement",
+"13|Bonne idée",
+"14|Attendre qu'il sorte",
+"15|« Ouah, comment fais-tu ça ? »",
+"15|Si les dialogues se répètent en boucle, continuer : ce n'est pas un bug",
+"17|2. Aller en [-34,-58]"
+],
+"told": [
+1,
+12
+]
+},
+"2249.370": {
+"of": "785803929762",
+"lines": [
+"1|1. Parler à {npc:980} pour lancer le combat de groupe",
+"1|2. Ensuite, au choix :",
+"2|Aller tout de suite voir Amayiro en [-32,-57] et passer à l'étape 372",
+"3|Ou gagner 5000 kamas en faisant un détour en [-36,-60], à l'étape suivante"
+]
+},
+"2249.415": {
+"of": "6d7071f3d5f5",
+"lines": [
+"1|1. Entrer dans la maison en haut",
+"1|2. Passer par la trappe en haut",
+"1|3. S'il est plus de 19 h, parler à ces PNJ dans l'ordre :",
+"2|{npc:371}",
+"3|{npc:370}",
+"4|{npc:202}",
+"5|{npc:6426}",
+"6|{npc:372}",
+"7|Aller ensuite en [-32,-57] et passer à l'étape 421",
+"7|S'il est moins de 19 h :",
+"8|Parler à {npc:371}, puis à {npc:370}, puis de nouveau à {npc:371}",
+"9|☐ Obtenir 1 × {item:16011} à 100 % sur {monster:666}",
+"12|Aller en [-5,25]"
+]
+},
+"2249.507": {
+"of": "5a6696c3a3a3",
+"lines": [
+"1|Alignement 80 atteint : la quatrième quête d'ordre se débloque",
+"2|Avec plusieurs comptes : les 3 ordres demandent de terminer {dungeon:22}",
+"3|Choisir votre ordre et suivre seulement ses étapes :",
+"4|Ordre du Cœur Vaillant : de l'étape 508 à l'étape 513",
+"5|Ordre de l'Œil Attentif : de l'étape 514 à l'étape 524",
+"6|Ordre de l'Esprit Salvateur : de l'étape 525 à l'étape 533",
+"8|Sortir",
+"9|Aller en [-34,-58]"
+],
+"told": [
+1,
+3
+]
+},
+"2249.607": {
+"of": "ee7d3c0dc9c2",
+"lines": [
+"1|{npc:3225} est invulnérable : il faut le débloquer",
+"1|Les monstres se partagent les dégâts : frapper en zone ou empoisonner",
+"1|{npc:3225} ne fait revenir que le premier monstre vaincu",
+"1|Le frapper à moins de 3 cases fait perdre 200 de Puissance ; marcher sur le glyphe noir tue en un coup",
+"1|Pour le débloquer, selon le diablotin invoqué :",
+"1|Diablotin Tamarre : il donne un effet à un personnage, qui doit aller au corps à corps de {npc:3225} ; {npc:3225} doit commencer et finir son tour contre lui, puis le personnage doit aussi commencer le sien contre {npc:3225}",
+"1|Diablotin Tain : il doit mourir au corps à corps de {npc:3225}",
+"1|Diablotin Beurlaik : le déplacer sur un allié sans lui faire de dégâts de poussée, pour que l'allié soit synchronisé ; cet allié va ensuite au corps à corps de {npc:3225} et reçoit des dégâts d'arme",
+"1|Diablotin Beurlaik meurt seul après 3 tours ; à sa mort, il tue tous les personnages à 3 cases",
+"1|Une fois terminé, parler à {npc:3225}",
+"1|Aller en [-32,-57]"
+],
+"told": [
+1
+]
+},
+"2249.719": {
+"of": "9ec199d65a80",
+"lines": [
+"1|1. Entrer dans l'Avant-poste des Voyageurs",
+"1|2. Parler à ces 3 PNJ :",
+"2|{npc:2571}",
+"3|{npc:2438}",
+"4|{npc:2437}",
+"6|3. Aller 1 map en bas",
+"7|4. Aller 2 maps à droite jusqu'à [5,2]"
+]
+},
+"2249.746": {
+"of": "e8ea2001adcb",
+"lines": [
+"1|Alignement 100 atteint : la cinquième quête d'ordre se débloque",
+"1|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Vaillant : de l'étape 747 à l'étape 755",
+"4|Ordre de l'Œil Attentif : de l'étape 756 à l'étape 764",
+"5|Ordre de l'Esprit Salvateur : de l'étape 765 à l'étape 773",
+"7|Sortir",
+"8|Aller en [-34,-58]"
+],
+"told": [
+1
+]
+},
 "2251.1": {
 "of": "928c3b618419",
 "lines": [
@@ -2363,6 +2627,256 @@
 "of": "cf8115e6d6b4",
 "lines": [
 "2|Le guide complet est terminé : bravo !"
+]
+},
+"2263.56": {
+"of": "5a64e45527d3",
+"lines": [
+"1|Alignement 20 atteint : la première quête d'ordre se débloque",
+"2|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Saignant : de l'étape 57 à l'étape 61",
+"4|Ordre de l'Œil Putride : de l'étape 62 à l'étape 66",
+"5|Ordre de l'Esprit Malsain : de l'étape 67 à l'étape 71",
+"7|Sortir",
+"8|Aller en [-22,33]"
+],
+"told": [
+1
+]
+},
+"2263.136": {
+"of": "0546930ed0f5",
+"lines": [
+"1|Alignement 40 atteint : la deuxième quête d'ordre se débloque",
+"2|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Saignant : de l'étape 137 à l'étape 142",
+"4|Ordre de l'Œil Putride : de l'étape 143 à l'étape 152",
+"5|Ordre de l'Esprit Malsain : de l'étape 153 à l'étape 158",
+"7|Sortir",
+"8|Aller en [-22,33]"
+],
+"told": [
+1
+]
+},
+"2263.213": {
+"of": "bd0c7a907afc",
+"lines": [
+"1|Vérifier que vous avez les bonnes classes de l'étape précédente",
+"1|1. Entrer dans la maison en haut à gauche",
+"1|2. La première classe (Sram, Roublard ou Enutrof) clique sur le levier",
+"1|3. Passer par le passage en bas à gauche (planche en bois)",
+"1|4. La deuxième classe (Xélor, Sadida ou Zobal) clique sur le levier",
+"1|5. Passer par le passage en bas à gauche",
+"1|6. La dernière classe (Osamodas, Pandawa ou Ouginak) clique sur le levier",
+"1|7. Passer par le passage qui vient de s'ouvrir derrière la bibliothèque"
+]
+},
+"2263.252": {
+"of": "7ad6276f3b9c",
+"lines": [
+"1|Envoyer chaque personnage par une porte : chacune lance un combat tactique en solo et donne une lettre",
+"1|Porte de gauche, lettre N : y envoyer 1 personnage, il suffit de vaincre l'ennemi",
+"1|Porte du milieu, lettre A : y envoyer 2 personnages, il faut survivre 11 tours",
+"1|Porte de droite, lettre R : y envoyer 1 personnage, il faut vaincre l'ennemi en 6 tours",
+"1|S'il y a plus de personnages, les autres passent par une porte au hasard",
+"2|Terminé quand chacun a une lettre : passer à la salle suivante"
+],
+"told": [
+1
+]
+},
+"2263.267": {
+"of": "c4d1eecbe031",
+"lines": [
+"1|Alignement 60 atteint : la troisième quête d'ordre se débloque",
+"2|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Saignant : de l'étape 268 à l'étape 271",
+"4|Ordre de l'Œil Putride : de l'étape 272 à l'étape 277",
+"5|Ordre de l'Esprit Malsain : de l'étape 278 à l'étape 284",
+"7|Sortir",
+"8|Aller en [-22,33]"
+],
+"told": [
+1
+]
+},
+"2263.306": {
+"of": "66619e4cbdda",
+"lines": [
+"1|Il faut les métiers Forgeron, Sculpteur et Bricoleur au niveau 155, vous ou quelqu'un d'autre",
+"1|Si vous n'avez pas un métier, donner {item:9974} ou {item:9972} à l'artisan",
+"1|1. Cliquer sur le levier",
+"1|2. Entrer dans le passage",
+"1|3. Fabriquer ces 3 objets, seulement dans les ateliers de cette salle ; passer ceux que vous avez déjà :",
+"3|{item:9975} : Sculpteur 155, avec {item:9974} équipée, à l'établi, sculpter un racloir avec Mulic Bere",
+"5|{item:9973} : Forgeron 155, avec {item:9972} équipé, à l'enclume, forger un racloir avec Mulic Bere",
+"7|{item:9976} : Bricoleur 155, avec {item:9974} équipée, à l'atelier, bricoler un racloir avec Mulic Bere",
+"7|4. Fabriquer {item:9977} à l'assembleur de Mulic Bere",
+"9|5. Sortir",
+"10|6. Aller en [-25,33]"
+],
+"told": [
+1
+]
+},
+"2263.328": {
+"of": "a32e366907a3",
+"lines": [
+"1|1. Cliquer sur la case (photo à ajouter)#",
+"1|2. Dans le tunnel, aller en [27,8] avec le pilote automatique",
+"2|3. Suivre ce chemin dans le tunnel :",
+"3|En bas à droite",
+"4|3 fois à droite",
+"5|Passer par l'échelle",
+"6|2 fois l'étoile en bas",
+"7|2 fois l'étoile à droite",
+"8|L'étoile en bas",
+"9|L'étoile à gauche"
+]
+},
+"2263.353": {
+"of": "74411c7a2132",
+"lines": [
+"1|Il faut les métiers Forgeron, Sculpteur et Bricoleur au niveau 172, vous ou quelqu'un d'autre",
+"1|Si vous n'avez pas un métier, donner {item:9974} ou {item:9972} à l'artisan",
+"1|1. Cliquer sur le levier",
+"1|2. Entrer dans le passage",
+"1|3. Fabriquer ces 3 objets, seulement dans les ateliers de cette salle ; passer ceux que vous avez déjà :",
+"3|{item:17443} : Sculpteur 172, avec {item:9974} équipée, à l'établi, sculpter un fouet avec Mulic Bere",
+"5|{item:17442} : Forgeron 172, avec {item:9972} équipé, à l'enclume, forger un fouet avec Mulic Bere",
+"7|{item:17444} : Bricoleur 172, avec {item:9974} équipée, à l'atelier, bricoler un fouet avec Mulic Bere",
+"7|4. Fabriquer {item:10046} à l'assembleur de Mulic Bere",
+"9|5. Sortir",
+"10|6. Aller en [8,2]"
+],
+"told": [
+1
+]
+},
+"2263.450": {
+"of": "6355ac7e3857",
+"lines": [
+"1|Alignement 80 atteint : la quatrième quête d'ordre se débloque",
+"2|Avec plusieurs comptes : les 3 ordres demandent de terminer {dungeon:22}",
+"3|Choisir votre ordre et suivre seulement ses étapes :",
+"4|Ordre du Cœur Saignant : de l'étape 451 à l'étape 458",
+"5|Ordre de l'Œil Putride : de l'étape 459 à l'étape 468",
+"6|Ordre de l'Esprit Malsain : de l'étape 469 à l'étape 478",
+"8|Sortir",
+"9|Aller en [-22,33]"
+]
+},
+"2263.486": {
+"of": "8a594c463e35",
+"lines": [
+"1|1. Entrer dans la milice",
+"1|2. Descendre l'escalier",
+"1|3. Parler à {npc:1012} et répondre selon votre personnage :",
+"2|Au niveau 200 : affirmer qu'il n'y a pas de problème",
+"3|Avant le niveau 200 : promettre d'en parler à Uk'Not'Allag",
+"5|Ensuite, si vous êtes Osamodas : en proposer plus",
+"7|Si vous n'êtes pas Osamodas : en proposer moins",
+"9|Enfin, pour tous : moins d'un siècle",
+"10|4. Vérifier que vous avez {item:9317}",
+"12|5. Monter les marches",
+"13|6. Aller en [-25,38]",
+"14|Aller 1 map en bas",
+"15|Aller 1 map à droite jusqu'à [-24,39]"
+],
+"told": [
+1
+]
+},
+"2263.488": {
+"of": "8be3ea7498d4",
+"lines": [
+"1|1. Entrer dans la mine",
+"2|Aller 1 map à gauche",
+"3|1 map en bas (lumière)",
+"4|1 map à droite (lumière)",
+"5|2. Parler à {npc:3214}, répondre « Donner l'enveloppe confiée par Uk'Not'Allag »",
+"5|3. Obtenir ces 3 cobayes, à 100 % sur les monstres :",
+"6|☐ 1 × {item:34238} : {monster:106}, dans la Montagne basse des Craqueleurs",
+"7|☐ 1 × {item:34239} : {monster:301}, dans le donjon {dungeon:35}",
+"8|☐ 1 × {item:34240} : {monster:150}, dans les Cryptes du cimetière",
+"9|4. Retourner en [-23,21] et parler à {npc:3214}, répondre « Livrer les créatures »",
+"9|5. Vaincre 1 × {monster:1156} pour obtenir {item:17764} à 100 %",
+"11|6. Retourner en [-23,21] par ce chemin :",
+"11|Aller en [-25,12]",
+"12|Aller 1 map à droite",
+"13|Prendre le kart de Satanusse",
+"14|Aller 1 map à gauche"
+]
+},
+"2263.530": {
+"of": "ff019bdc9da7",
+"lines": [
+"1|{monster:1195} est invulnérable : il faut le débloquer",
+"1|Les monstres se partagent les dégâts : frapper en zone ou empoisonner",
+"1|{monster:1195} ne fait revenir que le premier monstre vaincu",
+"1|Le frapper à moins de 3 cases fait perdre 200 de Puissance ; marcher sur le glyphe noir tue en un coup",
+"1|Pour le débloquer, selon le diablotin invoqué :",
+"1|{monster:3503} : il donne un effet à un personnage, qui doit aller au corps à corps de {monster:1195} ; {npc:3225} doit commencer et finir son tour contre lui",
+"1|{monster:3502} : il doit mourir au corps à corps de {npc:3225}",
+"1|{monster:3504} : le pousser sur un allié, pour que l'allié soit synchronisé ; cet allié va ensuite au corps à corps de {npc:3225} et reçoit des dégâts d'arme",
+"1|{monster:3504} meurt seul après 4 tours ; à sa mort, il tue tous les personnages à 3 cases",
+"1|Une fois terminé, parler à {npc:3225}",
+"2|Utiliser {item:17766} pour rentrer ; sinon, suivre ce chemin :",
+"4|Aller en [-12,19]",
+"5|Aller 1 map à gauche : la grotte à gauche",
+"7|Aller 3 maps à gauche",
+"8|Aller 2 maps en haut jusqu'à [-16,17]"
+],
+"told": [
+1
+]
+},
+"2263.563": {
+"of": "0d1e3f98104e",
+"lines": [
+"1|1. Terminer le {dungeon:62}, sans sortir à la fin",
+"1|2. Cliquer sur la flamme bleue en haut",
+"1|3. Aller à ces 3 positions :",
+"2|[-50,-45] : cliquer sur la caisse dans la première salle de la mine",
+"3|[-51,-44] : cliquer sur la caisse dans la mine",
+"4|[-52,-41] : cliquer sur la foreuse renversée",
+"5|4. Vérifier que vous avez :",
+"6|☐ 1 × {item:15533}",
+"7|☐ 1 × {item:11522}",
+"8|5. Utiliser {item:17766} ; sinon, suivre ce chemin :",
+"10|Aller en [-12,19]",
+"11|Aller 1 map à gauche : la grotte à gauche",
+"13|Aller 3 maps à gauche",
+"14|Aller 2 maps en haut jusqu'à [-16,17]"
+]
+},
+"2263.638": {
+"of": "a20611639ed8",
+"lines": [
+"1|1. Entrer dans l'Avant-poste des Voyageurs",
+"1|2. Parler à ces 4 PNJ :",
+"2|{npc:2571}",
+"3|{npc:2438}",
+"4|{npc:2437}",
+"5|{npc:2442}",
+"7|3. Aller 1 map en bas",
+"8|4. Aller 2 maps à droite jusqu'à [5,2]"
+]
+},
+"2263.665": {
+"of": "1f9688e32212",
+"lines": [
+"1|Alignement 100 atteint : la cinquième quête d'ordre se débloque",
+"2|Choisir votre ordre et suivre seulement ses étapes :",
+"3|Ordre du Cœur Saignant : de l'étape 666 à l'étape 675",
+"4|Ordre de l'Œil Putride : de l'étape 676 à l'étape 685",
+"5|Ordre de l'Esprit Malsain : de l'étape 686 à l'étape 695",
+"7|Sortir",
+"8|Aller en [-22,33]"
+],
+"told": [
+1
 ]
 },
 "2286.2": {
