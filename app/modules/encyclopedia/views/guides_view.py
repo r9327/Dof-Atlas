@@ -17,6 +17,7 @@ from app.constants import CLIENT_INDEX_JSON, PROFILE_FILE, QUEST_PROGRESS_FILE
 from app.ui.guide_glyphs import atlas_icon
 from app.modules.encyclopedia.models import Guide
 from app.modules.encyclopedia.providers import AchievementProvider, GuideProvider, QuestProvider
+from app.modules.encyclopedia.services.guide_sheets import GuideSheets
 from app.modules.encyclopedia.services import (
     ACHIEVEMENT_PROGRESS_FILE,
     GUIDE_PROGRESS_FILE,
@@ -726,16 +727,10 @@ class GuidesView(
             character_key=self.current_character_key,
             quest_provider=self.quest_provider,
             participant_service=self.guide_participant_service,
-            has_sheet=self._has_sheet,
+            has_sheet=GuideSheets(self.quest_provider, self.achievement_provider),
         )
         view.navigate_entity = self.link_service.navigate_to_entity
         return view
-
-    def _has_sheet(self, kind: str, number: int) -> bool:
-        """Whether Atlas can open it: a monster has no sheet yet."""
-        if kind == "quest":
-            return self.quest_provider.get_quest(number) is not None
-        return kind == "achievement" and self.achievement_provider.is_retained(number)
 
     def ensure_guide_ultime_view(self) -> SharedGuideManualView | None:
         if self.guide_ultime_view is not None:

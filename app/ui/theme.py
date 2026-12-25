@@ -3211,8 +3211,7 @@ QPushButton#GuideManualGuideButton:hover {
     background: @GUIDE_TOGGLE_HOVER;
     border-color: @GUIDE_TOGGLE_ACTIVE_BORDER;
 }
-QPushButton#GuideManualGuideButton:pressed,
-QFrame#GuideManualLineRow[marked="true"] {
+QPushButton#GuideManualGuideButton:pressed {
     background: @GUIDE_TOGGLE_ACTIVE;
 }
 
@@ -3487,7 +3486,6 @@ QFrame#GuideManualCombatInlineRow {
     border-radius: @RADIUS_XS;
 }
 
-QFrame#GuideManualLineRow[marked="true"],
 QFrame#GuideManualCombatSection {
     border-radius: @RADIUS_SM;
 }
