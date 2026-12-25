@@ -498,6 +498,7 @@ def _answers(text: str, npcs: list[int], names: GameNames) -> list[tuple[int, in
 
 # Where an answer starts, and where the source stops quoting it.
 _TOLD_NEXT = re.compile(r"(?:\b(?:to|and|then|or|finally|choose|say|answer)\s+|^\W*|\.\.\.\s*|[,:]\s*)(?=[a-z\"])")
+_TALKING = re.compile(r"(?:talk|speak) (?:again |back )?(?:to|with) ")
 _TOLD_END = re.compile(r"\s?\.\.\.|[.!?]*\s*$|[.!?]\s|,?\s(?:then|and|to (?:start|finish|complete|end|launch|obtain|get|take))\s|\s?[\x02\x04:]")
 
 
@@ -508,6 +509,8 @@ def _alike_answers(flat: str, npcs: list[int], names: GameNames, taken: list[tup
     found: list[tuple[int, int, int]] = []
     for begin in _TOLD_NEXT.finditer(flat) if npcs else ():
         start = begin.end()
+        if _TALKING.match(flat, start):
+            continue  # "Talk to Wulan" is the gesture, not the answer "Call to Wulan"
         for end in _TOLD_END.finditer(flat, start + 5):
             said = normalize(flat[start:end.start()])
             if len(said) < 5 or any(a < end.start() and start < b for a, b, _ in (*taken, *found)):

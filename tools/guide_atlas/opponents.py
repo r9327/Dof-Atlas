@@ -2,7 +2,8 @@
 
 Proofs, in order: a quest of the step asks to beat a monster with the name of the
 NPC who starts the fight, or named by the chosen answer; a quest sentence or the
-answer itself says to fight that NPC; the only fight of a quest that asks for one
+answer itself says to fight that NPC; without an answer, the game gives that NPC
+one that does ("Attaquer le Koffrefor Esseulé"); the only fight of a quest that asks for one
 single fight. Otherwise nothing is written.
 """
 from __future__ import annotations
@@ -80,10 +81,16 @@ def _by_name(fact: dict[str, Any], npcs: list[int], said: list[int], quests: lis
         return [{"monster": attacked}]
     for name in sorted(names - allies):
         fought = re.search(rf"\b{_ATTACK} (?:l[ea]s? |l')?{re.escape(name)}\b", f"{told} {answers}", re.I)
-        monsters = facts.monsters_named(name) if fought or _AT_HIM.search(answers) else []
+        monsters = facts.monsters_named(name) if fought or _AT_HIM.search(answers) or not said and _fights_back(name, npcs, facts) else []
         if monsters:
             return [{"monster": monsters[0]}]
     return []
+
+
+def _fights_back(name: str, npcs: list[int], facts: Facts) -> bool:
+    """The game gives this NPC an answer that says to fight them, by name."""
+    said = re.compile(rf"{_ATTACK} (?:l[ea]s? |l')?{re.escape(name)}\b", re.I)
+    return any(said.match(facts.text(text)) for npc in npcs for text in facts.npc_replies(npc))
 
 
 def _attacked(answers: str, facts: Facts) -> int:

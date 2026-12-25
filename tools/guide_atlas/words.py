@@ -133,7 +133,7 @@ PHRASES = {
     "prerequisites": "Prérequis", "prerequisites_optional": "Prérequis facultatifs", "recipe": "Recette",
     "objectives": "Objectifs", "fight_steps": "Déroulement du combat", "possibilities": "{0} cas possibles",
     "nothing": "Vous n'obtenez rien", "attacked": "{0} à {1} monstres vous attaquent", "path_below": "Suivre le chemin de la capture",
-    "place_below": "Se placer comme sur la capture", "positions": "Positions possibles", "kill_list": "Vaincre les monstres suivants",
+    "place_below": "Se placer comme sur la capture", "positions": "Positions possibles", "positions_in_order": "Passer par ces positions, dans l'ordre", "kill_list": "Vaincre les monstres suivants",
     "talk_list": "Parler aux PNJ suivants", "levers_together": "Tous les personnages activent leur levier en même temps",
     "pass_map": "Passer par la carte pour faire avancer la quête", "quest_updated": "La quête avance",
     "dialogue": "Choisir les réponses suivantes", "capture_list": "À capturer", "consists": "Contenu : {0} quêtes, {1} donjon",

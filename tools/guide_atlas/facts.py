@@ -52,6 +52,11 @@ class Facts:
         """Monsters of that exact name, whatever its capitals."""
         return self._monster_names.get(name.casefold(), [])
 
+    def npc_replies(self, npc: int) -> list[int]:
+        """Text IDs of every answer the game lets you give to this NPC."""
+        rows = (self.tables["npcs"].get(npc) or {}).get("dialogReplies", {}).get("Array", ())
+        return [text for row in rows for text in row["values"]["Array"]]
+
     @cached_property
     def _monster_names(self) -> dict[str, list[int]]:
         found: dict[str, list[int]] = defaultdict(list)

@@ -415,11 +415,11 @@ class GuideAtlasTests(unittest.TestCase):
 
     # -- fights ------------------------------------------------------------------
     @staticmethod
-    def _game(objectives: list[dict], text: str = "") -> SimpleNamespace:
+    def _game(objectives: list[dict], text: str = "", replies: tuple[int, ...] = ()) -> SimpleNamespace:
         names = {"npcs": {5: "Ravel"}, "monsters": {7: "Ravel", 8: "Bouftou"}}
         return SimpleNamespace(
             name=lambda table, number: names[table].get(number, ""), text=lambda number: text, objective_text=lambda number: "",
-            quests={1: {"objectives": objectives}},
+            quests={1: {"objectives": objectives}}, npc_replies=lambda npc: replies,
             monsters_named=lambda name: [number for number, known in names["monsters"].items() if known.casefold() == name.casefold()])
 
     def _foes(self, path: list[dict], game: SimpleNamespace) -> list[dict] | None:
@@ -431,6 +431,8 @@ class GuideAtlasTests(unittest.TestCase):
         beat = {"id": 1, "type": opponents.IN_ONE_FIGHT, "monster": 7, "quantity": 2}
         self.assertEqual(self._foes([talk, fight], self._game([beat])), [{"monster": 7, "quantity": 2}])
         self.assertIsNone(self._foes([talk, fight], self._game([])))  # the same name proves nothing by itself
+        self.assertEqual(self._foes([talk, fight], self._game([], "Attaquer Ravel", (1,))), [{"monster": 7}])  # an answer the game gives him
+        self.assertIsNone(self._foes([talk, fight], self._game([], "Attaquer les bandits", (1,))))
         answer = [talk, {"do": "say", "text": 1}, fight]
         self.assertEqual(self._foes(answer, self._game([], "L'attaquer")), [{"monster": 7}])
         self.assertEqual(self._foes(answer, self._game([], "Attaquer le bouftou")), [{"monster": 8}])
