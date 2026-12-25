@@ -162,6 +162,21 @@ def is_zone(fact: Fact) -> bool:
     return fact["do"] == "in_place" and "at" not in fact
 
 
+_INN = 848546  # "Taverne du Pandazaap": the zaap of Pandala stands inside
+
+
+def is_inn(last: Fact, fact: Fact) -> bool:
+    """The inn a zaap stands in: one goes out of it only when one took that zaap."""
+    return last["do"] == "zaap" and fact["do"] == "exit" and fact.get("name") == _INN
+
+
+def past_the_inn(slots: list[Slot]) -> None:
+    """"Out of the inn, [x,y]" once the zaap is no longer written: the position is enough."""
+    for last, slot, after in zip([None, *slots], slots, slots[1:], strict=False):
+        if slot.fact["do"] == "exit" and slot.fact.get("name") == _INN and after.fact["do"] == "at" and not (last and last.fact["do"] in ("at", "zaap")):
+            slot.drop()
+
+
 def _rank(slot: Slot) -> int:
     return next(rank for rank, unit in enumerate(slot.action["units"]) if unit is slot.unit)
 
@@ -177,7 +192,7 @@ def way_after(slots: list[Slot], after: Place | None) -> tuple[Slot, list[Slot],
     if found is None or slots[found].stuck:
         return None
     heading, rest = slots[found], slots[found + 1:]
-    about = list(itertools.takewhile(lambda slot: is_zone(slot.fact) or slot.fact["do"] in _THERE or slot.fact["do"] == "ref" and "dungeon" in slot.fact, rest))
+    about = list(itertools.takewhile(lambda slot: is_zone(slot.fact) or slot.fact["do"] == "surface" and slot.unit is heading.unit or slot.fact["do"] in _THERE or slot.fact["do"] == "ref" and "dungeon" in slot.fact, rest))
     way = rest[len(about):]
     codes = [slot.fact["do"] for slot in way]
     watch = codes and way[-1].fact.get("item") in WATCHES

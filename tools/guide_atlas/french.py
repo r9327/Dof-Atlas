@@ -12,7 +12,7 @@ from typing import Any
 from tools.guide_atlas import catalog
 from tools.guide_atlas.facts import WORN, Facts
 from tools.guide_atlas.words import (
-    BAGS, DIRECTIONS, EXITS, LOOKS, PLACES, RANKS, RELATIONS, SIDES, UNITS, WATCHES, bare, of, times, with_article,
+    BAGS, DIRECTIONS, EXITS, PLACES, RANKS, RELATIONS, SIDES, UNITS, WATCHES, bare, looked, of, times, with_article,
 )
 
 Run = list[Any]
@@ -120,10 +120,9 @@ class French:
             if fact.get(table):
                 return self.facts.common_name(table, fact[table])
         noun = PLACES.get(fact.get("at") or "", "")
-        looks = [LOOKS[key] for key in fact.get("look", ())]
         second = PLACES.get(fact.get("of") or "", "")
         inner = [f"({bare(second)})"] if second else []
-        return " ".join([noun, *inner, *looks]) if noun else ""
+        return " ".join([looked(noun, fact.get("look", ())), *inner]) if noun else ""
 
     def person(self, ids: list[int]) -> Run | None:
         name = self.facts.common_name("npcs", ids)
@@ -369,8 +368,7 @@ class French:
 
     @staticmethod
     def _path_follow(fact: dict[str, Any]) -> Said:
-        looks = "".join(f" {LOOKS[key]}" for key in fact.get("look", ()))
-        return [[f"suivre le chemin{looks}" + (" de la capture" if fact["shown"] else "")]], "capture" if fact["shown"] else ""
+        return [[f"suivre {looked('le chemin', fact.get('look', ()))}" + (" de la capture" if fact["shown"] else "")]], "capture" if fact["shown"] else ""
 
     def _furthest(self, fact: dict[str, Any]) -> Said:
         return [[f"le plus {DIRECTIONS.get(fact['to'], SIDES.get(fact['to'], ''))}"]], ""

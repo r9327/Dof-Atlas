@@ -232,3 +232,10 @@ def misread(markup: str, source: dict[str, Any]) -> list[str]:
             problems.append(f"{name} de la source : il manque {list(missing)[:4]}, en trop {list(added)[:4]}"
                             if missing or added else f"{name} de la source : ordre différent")
     return problems
+
+
+def unlinked(markup: str, step: dict[str, Any]) -> list[str]:
+    """Another guide named in a step whose source links guides, without that one among them."""
+    linked = {catalog.title(int(number)) for kind, number in _RAW_TAG.findall(markup) if kind == "guide" and int(number) in catalog.GUIDES}
+    named = {name for kind, name, *_ in written(step["lines"], {}) if kind == "guide"} if linked else set()
+    return [f"guide « {name} » : la source renvoie à {sorted(linked)}" for name in sorted(named - linked)]

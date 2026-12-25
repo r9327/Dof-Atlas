@@ -1,6 +1,8 @@
 """French words of the Atlas guides: places, sides, directions and conditions."""
 from __future__ import annotations
 
+import re
+
 # Objects a way names on their own: the two watches of Xélorium, one uses them there.
 WATCHES = frozenset({15909, 15910})
 SKIS = frozenset({11994, 11995, 11996, 11997})
@@ -85,14 +87,19 @@ EXITS = {"left": "par la gauche", "right": "par la droite", "top": "par le haut"
 DIRECTIONS = {"up": "en haut", "down": "en bas", "top": "en haut", "bottom": "en bas", "left": "à gauche", "right": "à droite", "back": "en arrière",
               "up-left": "en haut à gauche", "up-right": "en haut à droite", "down-left": "en bas à gauche",
               "down-right": "en bas à droite"}
-LOOKS = {"blue": "de couleur bleue", "red": "de couleur rouge", "green": "de couleur verte", "white": "de couleur blanche",
-         "yellow": "de couleur jaune", "black": "de couleur noire", "purple": "de couleur violette", "pink": "de couleur rose",
-         "orange": "de couleur orange", "grey": "de couleur grise", "golden": "de couleur dorée", "large": "de grande taille",
-         "small": "de petite taille", "wooden": "en bois", "broken": "en mauvais état", "buried": "à moitié sous terre",
-         "glowing": "qui brille", "lit": "avec de la lumière", "open": "déjà en position ouverte", "closed": "en position fermée",
+LOOKS = {"blue": "bleu", "red": "rouge", "green": "vert", "white": "blanc",
+         "yellow": "jaune", "black": "noir", "purple": "violet", "pink": "rose",
+         "orange": "orange", "grey": "gris", "golden": "doré", "large": "grand",
+         "small": "petit", "wooden": "en bois", "broken": "en mauvais état", "buried": "à moitié enterré",
+         "glowing": "qui brille", "lit": "éclairé", "open": "ouvert", "closed": "fermé",
          "pierced": "avec un trou", "dragon": "en forme de dragon", "frozen": "pris dans la glace", "same": "(le même endroit)",
-         "flaming": "en feu", "ruined": "en ruine", "temporal": "du temps", "empty": "sans rien dedans",
-         "abandoned": "à l'abandon", "charred": "qui a brûlé", "just_opened": "qui vient de s'ouvrir"}
+         "flaming": "en feu", "ruined": "en ruine", "temporal": "du temps", "empty": "vide",
+         "abandoned": "à l'abandon", "charred": "brûlé", "just_opened": "qui vient de s'ouvrir"}
+_FEMININE = {"blanc": "blanche", "violet": "violette", "gris": "grise", "vert": "verte"}
+_AGREES = frozenset(LOOKS[key] for key in ("blue", "red", "green", "white", "yellow", "black", "purple", "pink", "grey", "golden", "open", "closed", "buried",
+                                           "lit", "empty", "charred", "large", "small"))
+_SHE = frozenset({"étoile", "armoire", "épave", "église", "échelle", "étable", "île", "arche", "idole", "auberge", "épicerie", "arène",
+                  "algues", "archives", "catacombes", "fougères", "latrines", "planches", "racines", "ronces", "ruines", "traces"})
 RELATIONS = {"behind": "derrière", "beside": "à côté de", "front": "devant", "under": "sous", "near": "près de", "in": "dans",
              "on": "sur", "with": "avec", "between": "entre", "left": "à gauche de", "right": "à droite de"}
 RANKS = {"first": "la première salle", "second": "la deuxième salle", "third": "la troisième salle",
@@ -145,6 +152,26 @@ _MORE_NOUNS = {"quai": "le quai", "caverne": "la caverne", "île": "l'île", "vi
                "manoir": "le manoir", "monastère": "le monastère", "théâtre": "le théâtre", "archives": "les archives",
                "catacombes": "les catacombes", "jardins": "les jardins", "jardin": "le jardin", "plaine": "la plaine",
                "plaines": "les plaines", "racines": "les racines", "racine": "la racine", "coin": "le coin", "mont": "le mont"}
+
+
+def looked(noun: str, looks: tuple[str, ...] | list[str]) -> str:
+    """"la porte" that is red, or small: "la porte rouge", "la petite porte"."""
+    first = re.sub(r"^(?:l'|les |la |le )", "", noun).split(" ")[0]
+    she, many = noun.startswith("la ") or first in _SHE, noun.startswith("les ")
+    before, after = "", []
+    for key in (LOOKS[name] for name in looks):
+        look = key
+        if look == "éclairé" and first in {"bougie", "lanterne"}:
+            look = "allumé"
+        if key in _AGREES or look == "allumé":
+            look = (_FEMININE.get(look) or look + "e" * (look[-1] != "e")) if she else look
+        if look.startswith(("grand", "petit")) and not many:
+            before += look + " "
+        else:
+            after.append("de grande taille" if look == "grand" else "de petite taille" if look == "petit" else look + "s" * (many and look[-1] != "s" and key in _AGREES))
+    if before:
+        noun = re.sub(r"^(?:l'|la |le )", "la " if she else "le ", noun).replace(" ", f" {before}", 1)
+    return " ".join([noun, *after])
 
 
 def bare(noun: str) -> str:

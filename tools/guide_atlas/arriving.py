@@ -88,6 +88,9 @@ def word(row: Row) -> None:
     for run, after in pairwise(runs):
         if len(run) == 1 and after[1:2] in (["monster"], ["boss"]):
             run[0] = re.sub(r"( %|^|obtenir) depuis $", r"\1 sur ", run[0]).replace("  ", " ")
+    for run, after in pairwise(runs):
+        if run[1:2] == ["quest"] and len(after) == 1:  # "la quête X, le guide « Y »": where that quest is told
+            after[0] = re.sub(r"^, le guide (« [^»]+ »)( de l'étape \d+ à l'étape \d+)?", lambda found: f" (guide {found[1]}{',' if found[2] else ''}{found[2] or ''})", after[0])
     if runs[0][0] == "Aller au donjon " and len(runs) > 2:
         runs[2][0] = re.sub(r"^ (?=dans )", ", ", runs[2][0])
     buys = bool(re.search(r"(?:^A|: a)cheter $", runs[0][0]) or runs[0][0].startswith("Acheter "))
@@ -96,12 +99,36 @@ def word(row: Row) -> None:
             said = " à " if buys and run[0] == " avec " else run[0].replace("» ou répondre «", "» ou «")
             said = re.sub(r"^Conseil : but, (?=[Vv]aincre|obtenir)", "But : ", said).replace("But : Vaincre", "But : vaincre")
             said = re.sub(r"^Conseil : \((\d+ vagues)\)$", r"Le combat compte \1", said).replace("Conseil : Ne ", "Conseil : ne ")
+            said = {"Monter (à la surface)": "Monter à la surface", "En passant sur la map": "La quête avance en entrant sur la carte",
+                    "Retour arrière": "Revenir en arrière"}.get(said, said)
+            said = re.sub(r"^Puis encore : (?:passer par|(aller)) ", lambda found: "Aller encore " if found[1] else "Prendre encore ", said)
+            said = re.sub(r"\(l'(étape \d+)\)", r"(\1)", said)
+            said = re.sub(r"^Passer par (l'échelle|l'escalier|le passage)\b", r"Prendre \1", said)
+            said = re.sub(r"^Passer par la carte$", "Traverser simplement cette carte", said)
+            said = re.sub(r"^Passer par le bateau\b", "Prendre le bateau", said)
+            said = re.sub(r"^À la fin du donjon, Ne pas sortir.*", "Ne pas sortir à la fin du donjon", said)
+            said = re.sub(r"^L'(?=Avant-poste des Voyageurs$)", "Dans l'", said)
+            said = re.sub(r"téléporté, l'avant-poste", "téléporté dans l'Avant-poste", said, flags=re.I)
             said = re.sub(r"\b(\d+ vagues)( de \d+ monstres.*) \(\1\)$", r"\1\2", said)
             said = re.sub(r"» (\d[\d ]*kamas)$", r"» (\1)", said)
             said = re.sub(r"\b(\d{2,3})(\d{3})(?= kamas)", r"\1 \2", said)
             said = re.sub(r"^, (l'étape \d+) jusqu'à (?=l'étape)", r" : de \1 à ", said)
             said = re.sub(r"(?:^|,)( ?)à (\d+) à (\d+ %)|(?<=obtenir) à (\d+) à (\d+ %)", _rate, said)
             run[0] = re.sub(r"\b(en solo|de groupe), (\d+ vagues) contre\b", r"\1, en \2, contre", said)
+
+
+def tip(row: Row) -> None:
+    """A piece of advice that is in fact a condition, a check or a way out is said as one."""
+    runs = row["t"]
+    said = runs[0][0]
+    if re.match(r"Conseil : avoir terminé la quête $", said) and len(runs) > 2 and runs[2][0].removeprefix(" dans l'ordre") in (", lui parler à nouveau", ", entrer"):
+        then = "lui parler à nouveau" if "parler" in runs[2][0] else "il est possible d'entrer"
+        row["t"] = [["Si la quête "], runs[1], [f" est terminée, {then}"], *runs[3:]]
+        return
+    for before, after in (("avoir terminé", "Il faut avoir terminé"), ("vérifier que", "Vérifier que"), ("faire un défi sur", "Faire si possible un défi sur"),
+                          ("prévoir", "Prévoir"), ("en cas d'échec", "En cas d'échec"), ("ne pas", "Ne pas"), ("affronter", "Le combat est contre")):
+        if said.startswith("Conseil : " + before):
+            runs[0][0] = after + said.removeprefix("Conseil : " + before)
 
 
 def titled(rows: list[Row], names: Container[str]) -> None:
@@ -145,8 +172,11 @@ def _joins(last: Row, row: Row) -> bool:
     first = row["t"][0]
     if row.get("check") or len(first) > 1:
         return False
-    if before == "Entrer" and first[0].startswith("Passer par la porte"):
+    if before == "Entrer" and re.match(r"Passer par la (?:grande |petite )?(?:porte|grille|bouche)", first[0]):
         last["t"] = [["Entrer" + first[0].removeprefix("Passer")], *row["t"][1:]]
+        return True
+    if [first[0]] == ["Entrer"] and len(row["t"]) == 1 and re.match(r"(?:Cliquer sur|Parler à) [^,:]*$", before):
+        last["t"] = tidy([*last["t"], [" pour entrer"]])
         return True
     waits = re.match(r"(?:Une fois (?:que vous avez|dans|sur|à|au)|Après avoir vaincu) [^,:]*$", before)
     again = first[0].removeprefix("En arrivant, ")

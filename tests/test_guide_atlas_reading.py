@@ -8,10 +8,12 @@ import unittest
 
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
-from tools.guide_atlas import catalog, header, layout, needs, rewrites
+from tools.guide_atlas import arrivals, arriving, catalog, header, layout, needs, rewrites
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load
+from tools.guide_atlas.fidelity import unlinked
 from tools.guide_atlas.reading import unreadable
+from tools.guide_atlas.words import looked
 
 
 def _json(path):
@@ -148,7 +150,7 @@ class GuideReadingTests(unittest.TestCase):
         said = {number: [layout.text(row) for step in guide["steps"] for row in step["lines"]] for number, guide in self.guides.items()}
         self.assertIn("Revenir à la liste, à l'étape 66", said[2289])  # "return to the list at step 66"
         self.assertTrue(any(line.endswith("(voir l'étape 1)") for line in said[3794]))  # "(see step 1)"
-        self.assertIn("Aller à l'étape 29", said[2271])  # "go directly to step 29"
+        self.assertIn("Puis aller directement à l'étape 29", said[2271])  # "go directly to step 29"
 
     def test_a_step_to_read_again_goes_with_the_line_it_explains(self) -> None:
         self.assertEqual(_read(_row(1, "Avoir la clef"), _row(2, "Voir l'étape 3"), _row(3, "Sortir")), ["Avoir la clef (voir l'étape 3)", "Sortir"])
@@ -191,6 +193,48 @@ class GuideReadingTests(unittest.TestCase):
         self.assertEqual(header.WORN, 23)
         self.assertTrue(header.ONE)
         self.assertFalse({row["id"] for guide in self.guides.values() for row in guide["header"]["preparation"]["items"]} & set(header.FOUND_THERE))
+
+    # -- phrases said the way a player says them -------------------------------------
+    def test_the_colour_and_the_size_agree_with_the_object(self) -> None:
+        for noun, look, said in (("la porte", "red", "la porte rouge"), ("la porte", "small", "la petite porte"), ("le livre", "open", "le livre ouvert"),
+                                 ("la porte", "open", "la porte ouverte"), ("les planches", "open", "les planches ouvertes"), ("les débris", "grey", "les débris gris")):
+            self.assertEqual(looked(noun, [look]), said)
+
+    def test_a_set_phrase_reads_like_a_gesture(self) -> None:
+        for before, after in (
+            ("Passer par l'échelle", "Prendre l'échelle"), ("Passer par le bateau", "Prendre le bateau"), ("Retour arrière", "Revenir en arrière"),
+            ("Puis encore : passer par le passage à gauche", "Prendre encore le passage à gauche"), ("Puis encore : aller 1 map à gauche", "Aller encore 1 map à gauche"),
+            ("Le donjon (l'étape 50)", "Le donjon (étape 50)"), ("En passant sur la map", "La quête avance en entrant sur la carte"),
+        ):
+            row = _row(1, before)
+            arriving.word(row)
+            self.assertEqual(layout.text(row), after)
+
+    def test_a_condition_is_not_called_a_piece_of_advice(self) -> None:
+        for before, after in (("Conseil : vérifier que tout y est", "Vérifier que tout y est"), ("Conseil : prévoir 3 clefs", "Prévoir 3 clefs"),
+                              ("Conseil : en cas d'échec, recommencer", "En cas d'échec, recommencer"), ("Conseil : rester loin", "Conseil : rester loin")):
+            row = _row(1, before)
+            arriving.tip(row)
+            self.assertEqual(layout.text(row), after)
+        row = {"id": "a1", "t": [["Conseil : avoir terminé la quête "], ["Star ski et Dutch", "quest", 1], [", lui parler à nouveau"]]}
+        arriving.tip(row)
+        self.assertEqual(layout.text(row), "Si la quête Star ski et Dutch est terminée, lui parler à nouveau")
+
+    def test_a_gesture_and_its_purpose_make_one_line(self) -> None:
+        self.assertEqual(_read(_row(1, "Cliquer sur la porte"), _row(1, "Entrer")), ["Cliquer sur la porte pour entrer"])
+        self.assertEqual(_read(_row(1, "Entrer"), _row(1, "Passer par la grille à droite")), ["Entrer par la grille à droite"])
+
+    def test_one_goes_out_of_the_inn_only_after_its_zaap(self) -> None:
+        self.assertTrue(arrivals.is_inn({"do": "zaap"}, {"do": "exit", "name": 848546}))
+        self.assertFalse(arrivals.is_inn({"do": "enter"}, {"do": "exit", "name": 848546}))
+        self.assertFalse(arrivals.is_inn({"do": "zaap"}, {"do": "exit", "name": 1}))
+
+    def test_a_guide_the_source_does_not_link_is_refused(self) -> None:
+        page = '<guide data-id="2278">a</guide><guide data-id="2279">b</guide>'
+        step = {"lines": [_row(1, f"Terminer le guide « {catalog.title(2278)} »")]}
+        self.assertEqual(unlinked(page, step), [])
+        step["lines"].append(_row(2, f"Terminer le guide « {catalog.title(2212)} »"))
+        self.assertEqual(len(unlinked(page, step)), 1)
 
     # -- steps and sentences written by hand ------------------------------------------
     def test_a_step_written_by_hand_is_written_from_the_source_of_today(self) -> None:

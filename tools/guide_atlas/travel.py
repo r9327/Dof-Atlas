@@ -13,6 +13,7 @@ import itertools
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from tools.guide_atlas import arrivals, routes, worlds
@@ -167,6 +168,7 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
         arrivals.arrival_last(slots_of(step), here, after)
         arrivals.straight(slots_of(step), after, facts)
         arrivals.one_goal(slots_of(step))
+        arrivals.past_the_inn(slots_of(step))
         if said.step(here, known[index], slots_of(step)):
             step["start"] = True
     for step in steps:
@@ -325,6 +327,7 @@ def lost(step: dict[str, Any], simple: dict[str, Any], facts: Facts, world: str 
     ways = {*WAY, *_EDGE, "at", "reach"} if world == WORLD else {"zaap", "zaapi", "at", "reach"}
     named = [fact for fact in before if fact["do"] in ("quest", "quest_moves") and fact.get("quest") in quests]
     freed = [id(fact) for rank, fact in enumerate(before) if fact["do"] == "walk" and _from_zaap(before[:rank])]
+    freed += [id(fact) for last, fact in pairwise(before) if arrivals.is_inn(last, fact)]
     road = routes.road(slots_of(step), after)
     passed = {tuple(slot.fact["to"]) for slot in road[1] if slot.fact["do"] == "at"} if road else set()
     out = next((slot for slot in road[1] if slot.fact["do"] == "exit"), None) if road else None

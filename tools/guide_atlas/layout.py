@@ -127,6 +127,8 @@ def _together(rows: list[Row]) -> list[Row]:
     out: list[Row] = []
     for row in rows:
         last = next((made for made in reversed(out) if not _owner(made)), None)
+        if text(row) == "(à la surface)":
+            row = {**row, "t": [["Remonter à la surface"]]}
         said = _BRACKETS.match(text(row))
         if said and len(row["t"]) == 1 and last and not text(last).endswith(" :") and " : " not in said[1]:
             last["t"] = tidy([*last["t"], [f" ({said[1]})"]])
@@ -249,8 +251,11 @@ def _ways(rows: list[Row]) -> list[Row]:
     arriving.listed(rows)
     for row in rows:
         arriving.word(row)
+        arriving.tip(row)
         for run in row["t"][:1]:
             run[0] = re.sub(r"^(Une fois [^,:«]*, )([A-ZÉ])(?=[a-z]+(?:er|re|ir)\b)", lambda found: found[1] + found[2].lower(), run[0])
+        if text(row).endswith("e placer au bon endroit") and row.get("img"):
+            row["t"][-1][0] += " (photo à ajouter)"
         way = _WAY.match(row["t"][0][0]) if row["t"] and len(row["t"][0]) == 1 and not _owner(row) and not row.get("check") else None
         if way and not re.search(r":$|étape", text(row)):
             row["t"] = [[_VERBS[way[1].lower()] + row["t"][0][0][way.end():]], *row["t"][1:]]
