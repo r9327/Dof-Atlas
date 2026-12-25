@@ -70,14 +70,9 @@ class SettingsPage(QWidget):
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(12)
         layout.addWidget(AtlasPageTitle("Paramètres"))
-        self.topmost_check = QCheckBox("Toujours au premier plan")
-        self.topmost_check.setChecked(topmost)
-        self.topmost_check.toggled.connect(set_topmost)
+        self.topmost_check = self._check("Toujours au premier plan", topmost, set_topmost)
+        self.copy_check = self._check("Guides : copier la position suivante quand je valide", options.on_validate, options.save_on_validate)
         layout.addWidget(self.topmost_check)
-
-        self.copy_check = QCheckBox("Guides : copier la position suivante quand je valide")
-        self.copy_check.setChecked(options.on_validate)
-        self.copy_check.toggled.connect(options.save_on_validate)
         layout.addWidget(self.copy_check)
         self.hotkey_note = self._note("")
         self.hotkey_button = HotkeyButton(options, shortcut_saved, self._say)
@@ -97,6 +92,13 @@ class SettingsPage(QWidget):
         developer_button.clicked.connect(lambda _checked=False: open_dev_ui())
         layout.addWidget(developer_button)
         layout.addStretch(1)
+
+    @staticmethod
+    def _check(text: str, checked: bool, saved: Callable[[bool], None]) -> QCheckBox:
+        check = QCheckBox(text)
+        check.setChecked(checked)
+        check.toggled.connect(saved)
+        return check
 
     @staticmethod
     def _note(text: str) -> QLabel:

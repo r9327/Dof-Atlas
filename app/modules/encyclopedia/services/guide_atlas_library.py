@@ -55,7 +55,7 @@ class AtlasGuideLibrary:
 
     def by_title(self) -> dict[str, tuple[str, int]]:
         """Title -> (guide, number of steps): how the lines of a guide name another one."""
-        return {str(self.rows()[guide.id.removeprefix(PREFIX)]["title"]): (guide.id, guide.total_steps) for guide in self.catalog()}
+        return {str(self.rows()[guide.id.removeprefix(PREFIX)]["title"]): (guide.id, len(guide.source_step_ids or ())) for guide in self.catalog()}
 
     def load(self, guide_id: str) -> dict[str, Any]:
         """The guide itself, only if its bytes are the ones the index names."""

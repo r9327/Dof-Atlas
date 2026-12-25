@@ -3211,7 +3211,8 @@ QPushButton#GuideManualGuideButton:hover {
     background: @GUIDE_TOGGLE_HOVER;
     border-color: @GUIDE_TOGGLE_ACTIVE_BORDER;
 }
-QPushButton#GuideManualGuideButton:pressed {
+QPushButton#GuideManualGuideButton:pressed,
+QFrame#GuideManualLineRow[marked="true"] {
     background: @GUIDE_TOGGLE_ACTIVE;
 }
 
@@ -3486,31 +3487,24 @@ QFrame#GuideManualCombatInlineRow {
     border-radius: @RADIUS_XS;
 }
 
+QFrame#GuideManualLineRow[marked="true"],
 QFrame#GuideManualCombatSection {
     border-radius: @RADIUS_SM;
 }
 
+QFrame#GuideManualWarningSection QLabel#GuideManualLine,
+QLabel#GuideManualCombatInlineText,
 QFrame#GuideManualLineRow,
 QFrame#GuideManualActionGroup {
     background: transparent;
     border: none;
 }
 
-/* The step a link has just opened, for a moment. */
-QFrame#GuideManualLineRow[marked="true"] {
-    background: @GUIDE_TOGGLE_ACTIVE;
-    border-radius: @RADIUS_SM;
-}
-
 QLabel#GuideManualCombatInlineText {
-    background: transparent;
-    border: none;
     padding: 5px 7px;
 }
 
 QFrame#GuideManualWarningSection QLabel#GuideManualLine {
-    background: transparent;
-    border: none;
     padding: @SPACE_XXS 0;
 }
 
