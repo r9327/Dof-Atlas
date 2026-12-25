@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+import re
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -37,6 +38,7 @@ _MIN_ZAAP_PROOFS = 3
 
 
 _STAIRS = frozenset({733383, 545571})  # "Monter les marches", "Descendre l'escalier"
+_ENTERED = re.compile(r"Entrer dans (?:la |le |les |l'|une? )(grotte|mine|crypte|caverne|souterrain|terrier|tunnel|égouts)\b", re.I)
 
 
 @dataclass
@@ -154,7 +156,7 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
     """
     steps = copy.deepcopy(steps)
     known = worlds.of_steps(steps, facts)
-    inside, last = "", None
+    inside, last, climbed = "", None, None
     from_zaap: set[int] = set()
     for index, step in enumerate(steps):
         place = step.get("position")
@@ -166,10 +168,11 @@ def simplify(steps: list[dict[str, Any]], facts: Facts, quests: list[list[int]] 
             continue
         follow = steps[index + 1].get("position") if index + 1 < len(steps) else None
         after = (follow["x"], follow["y"]) if follow and known[index + 1] == WORLD else None
-        if last not in (None, (place["x"], place["y"])):
+        if last not in (None, (place["x"], place["y"])) or climbed not in (None, (place["x"], place["y"])):
             inside = ""  # one travelled since
         reader = _Step(step, facts, inside, after)
         inside, last = reader.run(), reader.here
+        climbed = (place["x"], place["y"]) if reader.climbed else None
     said = arrivals.Said()
     for index, step in enumerate(steps):
         here, after = arrivals.place_of(step), arrivals.place_of(steps[index + 1]) if index + 1 < len(steps) else None
@@ -209,6 +212,7 @@ class _Step:
         self.slots = slots_of(step)
         # "": outside; "room": a house; "deep": a cave, a dungeon, stairs, or unknown.
         self.step, self.facts, self.inside, self.after = step, facts, inside, after
+        self.climbed = False  # inside only because of stairs: the next position written is outdoors again
         self.starts_out = inside != "deep"  # the step starts at a written position, and nothing went in since
         self.here: Place | None = (step["position"]["x"], step["position"]["y"])
 
@@ -234,6 +238,11 @@ class _Step:
                     self.here = None  # the stairs are on the way there
             elif code in _INSIDE:
                 self._goes_in(slot.fact)
+            elif code == "named" and (entered := _ENTERED.match(self.facts.text(slot.fact["name"]))):
+                self._goes_in({"do": "enter", "at": entered[1].casefold()})  # the game's own words: "Entrer dans la grotte."
+            elif code == "named" and slot.fact["name"] in _STAIRS and not self.inside:
+                self.climbed = True
+                self._goes_in({"do": "up"})  # upstairs or downstairs: maybe in a house nobody said one is in
             return max(stop, index + 1)
         if self._only_a_zaap(slot if written else None, way, stop):
             for row in way:
@@ -243,7 +252,7 @@ class _Step:
         moves = [row.fact for row in way]
         arrival = walked(self.here, moves, self.facts.zaaps)
         goal = self._goal(written, arrival, stop)
-        leaves = any(fact["do"] in ("exit", "zaap") for fact in moves)
+        leaves = any(fact["do"] in ("exit", "zaap", *(["zaapi"] if self.climbed else ())) for fact in moves)
         open_air = leaves or not self.inside or self.inside == "room" and written is not None and (
             written == arrival or self.starts_out)
         codes = [fact["do"] for fact in moves]

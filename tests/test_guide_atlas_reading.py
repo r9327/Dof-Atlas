@@ -9,7 +9,6 @@ import unittest
 
 from tests.atlas_guide_whole import all_whole
 from tools.ganymede_guides import hand
-from tools.guide_atlas import __main__ as cli
 from tools.guide_atlas import arrivals, arriving, catalog, header, layout, needs, rewrites
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.facts import GUIDES, load

@@ -109,7 +109,7 @@ def _said(row: Row, facts: Facts) -> Row:
     runs = _without_ends(row["t"])
     if runs and len(runs[-1]) == 1:  # a name the game has twice is written without a link
         named = _ENDS_PLAIN.search(runs[-1][0])
-        if named and (len(runs) > 1 or named.start()) and (not named["name"] or named["name"].casefold() in facts.quest_names):
+        if named and (len(runs) > 1 or named.start()) and (not named["name"] or "«" in named[0] or named["name"].casefold() in facts.quest_names):
             runs = [*runs[:-1], [runs[-1][0][:named.start()]]]
     row["t"] = _same_words(runs)
     return row
@@ -171,7 +171,15 @@ def _thing(row: Row) -> bool:
     runs = row["t"]
     if row.get("r") or row.get("img") or not any(run[1:2] == ["item"] for run in runs) or any(run[1:2] and run[1] in _KEPT_ROLES - {"item"} for run in runs):
         return False
-    return bool(_THING.match(runs[0][0]) if len(runs[0]) == 1 else runs[0][1] == "item") and ":" not in text(row)
+    return bool(_THING.match(runs[0][0]) if len(runs[0]) == 1 else runs[0][1] == "item") and not text(row).endswith(":")
+
+
+def _noted(runs: list[Run]) -> list[Run]:
+    """"1 × Agathe : chez Urakoru" -> "1 × Agathe (chez Urakoru)", since a comma follows."""
+    for index, run in enumerate(runs):
+        if len(run) == 1 and " : " in run[0] and "(" not in run[0]:
+            return [*runs[:index], [run[0].replace(" : ", " (", 1)], *runs[index + 1:], [")"]]
+    return runs
 
 
 def _things(rows: list[Row]) -> list[Row]:
@@ -187,9 +195,9 @@ def _things(rows: list[Row]) -> list[Row]:
         while index < len(rows) and _thing(rows[index]):
             line, thing = out[-1], rows[index]
             if len(text(line)) + len(text(thing)) > (LONGEST - 5 if first else LIST):
-                out.append({key: value for key, value in thing.items() if key != "check"})
+                out.append({**{key: value for key, value in thing.items() if key != "check"}, "t": _noted(thing["t"])})
             else:
-                line["t"] = tidy([*line["t"], [" " if first else ", "], *thing["t"]])
+                line["t"] = tidy([*line["t"], [" " if first else ", "], *_noted(thing["t"])])
                 _absorb(line, thing)
             first = False
             index += 1
@@ -236,6 +244,8 @@ class _Ways:
                 if _arrival(rows[index + size - 1]) or _elsewhere(rows[index + size - 1]):
                     break
             if not size:
+                if self.out and _goal(rows[index]) and out and _WALK.match(text(out[-1])) and _plain(out[-1]) and not self.away:
+                    _absorb(rows[index], out.pop())  # a few maps to a zaap nobody takes any more
                 self._pass(rows[index])
                 out.append(rows[index])
                 index += 1
@@ -401,10 +411,11 @@ def _photo(row: Row) -> bool:
 
 
 def _once(rows: list[Row]) -> list[Row]:
-    """The zaap of Pandala, then out of its inn, then elsewhere: elsewhere is enough. Any other "Aller en" is a place to pass by."""
+    """The zaap of Pandala, out of its inn or a few maps, then elsewhere: elsewhere is enough. Any other "Aller en" is a place to pass by."""
     out: list[Row] = []
     for row in rows:
-        if _goal(row) and len(out) > 1 and text(out[-1]) in (_INN, "Sortir") and _goal(out[-2]) == _INN_AT and _plain(out[-1]) and _plain(out[-2]) and out[-2]["id"] != arrivals.START:
+        if _goal(row) and len(out) > 1 and _goal(out[-2]) and _plain(out[-1]) and _plain(out[-2]) and out[-2]["id"] != arrivals.START and (
+                _goal(out[-2]) == _INN_AT and text(out[-1]) in (_INN, "Sortir") or _WALK.match(text(out[-1]))):
             for gone in (out[-1], out[-2]):
                 _absorb(row, gone)
                 out.pop()

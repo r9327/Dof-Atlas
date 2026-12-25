@@ -7976,10 +7976,10 @@
 "lines": [
 "1|Descendre l'escalier",
 "1|Parler à {npc:320}",
-"1|Aller en [-33,-57]",
+"1|Aller 1 map à gauche",
 "1|Parler au garde de la prison pour lancer un combat faisable en groupe : 8 × {monster:4127}",
 "1|Cliquer sur le levier",
-"1|Aller en [-32,-57]",
+"1|Aller 1 map à droite",
 "1|Parler à {npc:320} pour obtenir {item:2134} (personnage qui vous suit)",
 "2|Monter les marches",
 "3|Aller en [-25,33]"
@@ -9373,7 +9373,7 @@
 "of": "286578d513bc",
 "lines": [
 "1|1. Entrer dans la grotte",
-"2|2. Aller en [16,-31]",
+"2|2. Aller 1 map à droite",
 "3|3. Entrer dans le temple",
 "5|4. La première fois seulement : parler à {npc:6019}, répondre « En savoir plus sur cet endroit »",
 "6|Première question, selon votre classe :",
@@ -11786,7 +11786,7 @@
 "of": "6b07d35abb17",
 "lines": [
 "1|Entrer dans la grotte",
-"1|Aller en [-6,10]",
+"1|Aller 1 map à gauche",
 "1|Parler à {npc:6711}, répondre « Lui dire que vous êtes à la recherche d'un mage bwork » pour terminer la quête {quest:2034}",
 "2|Lui parler à nouveau pour commencer la quête {quest:2045}",
 "2|Vérifier que vous avez :",

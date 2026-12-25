@@ -17,7 +17,7 @@ _N = r"(\d+|un|deux|trois|quatre|cinq|six|sept|huit)"
 _WHO = r"(?:autres )?(?:personnages?|joueurs?|Brâkmariens?|Bontariens?)"
 # (pattern, whether the player comes on top of that number)
 _TEAM = ((re.compile(rf"\baide d(?:e |'au moins |')(?:\d+ (?:à|ou) )?{_N} {_WHO}\b"), True),
-         (re.compile(rf"\baide d'(un) (?!autres?\b)[A-ZÉ]\w+"), True),
+         (re.compile(r"\baide d'(un) (?!autres?\b)[A-ZÉ]\w+"), True),
          (re.compile(rf"\b{_N} personnages en tout\b"), False),
          (re.compile(rf"\b[Rr]éunir {_N} personnages\b"), False),
          (re.compile(rf"\bIl faut {_N} personnages\b"), False),
