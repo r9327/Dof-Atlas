@@ -1112,7 +1112,7 @@
 "1|Parler à {npc:1273}",
 "1|Parler à {npc:1300}, répondre « Demander un rapport sur la situation des pêcheurs disparus » pour terminer la quête {quest:583}",
 "2|Lui parler à nouveau, répondre « Hocher la tête » pour commencer la quête {quest:1286}",
-"3|Une fois téléporté, lancer le combat contre {monster:3370}",
+"3|Une fois téléporté, lancer le combat de groupe contre {monster:3370}",
 "3|Une fois le combat gagné, remonter"
 ]
 },

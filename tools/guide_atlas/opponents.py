@@ -228,7 +228,7 @@ def tell_unknown(row: dict[str, Any], after: dict[str, Any] | None) -> None:
     if after and after["t"][0][0].startswith("Vaincre "):
         return  # the next line names them
     text = "".join(run[0] for run in row["t"])
-    if "Conseil à écrire" in text or UNKNOWN in text:
+    if any(said in text for said in ("Conseil à écrire", UNKNOWN, UNKNOWN_BOTH, UNKNOWN_MODE)):
         return
     for index, run in enumerate(row["t"]):
         found = _STARTED.search(run[0]) if len(run) == 1 else None

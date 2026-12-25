@@ -224,7 +224,7 @@ class GuideReadingTests(unittest.TestCase):
             self.assertEqual(layout.text(row), after)
         row = {"id": "a1", "t": [["Conseil : avoir terminé la quête "], ["Star ski et Dutch", "quest", 1], [", lui parler à nouveau"]]}
         arriving.tip(row)
-        self.assertEqual(layout.text(row), "Si la quête Star ski et Dutch est terminée, lui parler à nouveau")
+        self.assertEqual(layout.text(row), "Il faut avoir terminé la quête Star ski et Dutch pour lui parler")
 
     def test_a_gesture_and_its_purpose_make_one_line(self) -> None:
         self.assertEqual(_read(_row(1, "Cliquer sur la porte"), _row(1, "Entrer")), ["Cliquer sur la porte pour entrer"])

@@ -10,7 +10,7 @@
 by rank ({"1": [...]}) when the step has several fights,
 ``starts`` an answer (text ID) -> the fight it starts, when the French answer alone does not say it,
 ``gesture`` a text of the game (its ID) that is a move of the player here, not an answer to an NPC,
-``mode`` "unknown": two guides say solo and group of the same fight, only the game can tell,
+``mode`` "unknown": two guides say solo and group of the same fight, only the game can tell; "group": said in the advice,
 ``rewards`` true when the objects of the step are what a quest gives, not what to bring,
 ``stands`` true when the position is right though the game only knows an NPC of the step one slip away,
 ``nowhere`` positions of the source that no map of the game has, and nothing corrects: told as unknown.
@@ -28,6 +28,7 @@ from typing import Any
 
 from tools.guide_atlas.rewrites import fingerprint
 
+_MODES = {"unknown": "fight", "group": "group_fight"}
 TABLE = Path(__file__).with_name("settled.json")
 
 
@@ -63,7 +64,7 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
             rank += 1
             named = foes if isinstance(foes, list) else foes.get(str(rank))
             fact |= {"foes": named} if named else {}
-            fact |= {"do": "fight"} if entry.get("mode") else {}
+            fact |= {"do": _MODES[entry["mode"]]} if "mode" in entry else {}
         if fact["do"] == "say" and fact["text"] == entry.get("gesture"):
             fact |= {"do": "named", "name": fact.pop("text")}
         if fact.get("item") in count:
