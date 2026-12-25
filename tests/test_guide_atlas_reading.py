@@ -52,6 +52,8 @@ class GuideReadingTests(unittest.TestCase):
             ("Suivre un guide à repérer", "guide inconnu"), ("Parler à Le Tavernier", "article"),
             ("Suivre le le guide", "article"), ("Répondre « »", "réponse coupée"), ("Vérifier les objets :", "sans liste"),
             ("Aller à l'étape 9", "renvoi à l'étape 9"), ("a" * 241, "241 caractères"),
+            ("Sinon", "mot seul"), ("Dans la mine", "lieu sans verbe"), ("Se placer ainsi  IMG", "ponctuation"),
+            ("Une fois terminé, Vérifier la carte", "majuscule après la virgule"),
         ):
             with self.subTest(said=said[:40]):
                 self.assertIn(name, " | ".join(unreadable(self._guide("Sortir", said))))
@@ -71,6 +73,10 @@ class GuideReadingTests(unittest.TestCase):
         self.assertEqual(unreadable(self._guide(
             "Vérifier les objets :", "1 × Pomme", "Répondre « Tenter de le calmer »", "Aller à l'étape 3",
             "Suivre le guide « Krosmoz » jusqu'à l'étape 200", "Parler au PNJ Le Grandapan", more=3)), [])
+
+    def test_a_way_inside_says_to_stay_there(self) -> None:
+        rows = [{"id": "a1", "t": [["Dans la mine"]]}, {"id": "a2", "t": [["Aller 1 map en bas"]]}]
+        self.assertEqual([layout.text(row) for row in layout.arrange(rows)], ["Rester dans la mine", "Aller 1 map en bas"])
 
     def test_the_blocking_check_reads_the_header_too(self) -> None:
         guide = copy.deepcopy(self.guides[2212])

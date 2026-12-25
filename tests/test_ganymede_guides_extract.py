@@ -8,12 +8,18 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import tools.ganymede_guides.__main__ as cli
-from tools.ganymede_guides import hand, npc_names, source
+from tools.ganymede_guides import hand, npc_names, path, source
 from tools.ganymede_guides.actions import ACTION_TYPES
-from tools.ganymede_guides.extract import build_crosswalk, build_guide, build_step, fingerprint
+from tools.ganymede_guides.extract import (
+    build_crosswalk,
+    build_guide,
+    build_step,
+    fingerprint,
+)
 from tools.ganymede_guides.segments import split_step
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ganymede_guides"
@@ -195,6 +201,11 @@ class ActionTests(unittest.TestCase):
         markup = "<checkbox>Talk to the Invented Keeper to Ask about the hidden room...</checkbox>"
         step = build_step(901, source.SourceStep(None, 1, None, None, None, markup), {}, names)
         self.assertNotIn("901", json.dumps(step["actions"][0].get("units")))
+
+    def test_talk_to_someone_is_not_an_answer_that_looks_like_it(self) -> None:
+        names = SimpleNamespace(replies={7: (("call to wulan", 3),)}, only_answer=lambda _said: 0)
+        self.assertEqual(path._alike_answers("then talk to wulan", [7], names, []), [])
+        self.assertEqual([found[2] for found in path._alike_answers("then cal to wulan", [7], names, [])], [3])
 
     def test_highlighted_npc_name_gives_game_ids_only(self) -> None:
         table = npc_names.build_table(

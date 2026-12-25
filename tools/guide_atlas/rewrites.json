@@ -366,6 +366,28 @@
 1
 ]
 },
+"2208.36": {
+"of": "dbbd15b3bbe3",
+"lines": [
+"1|Vérifier que vous avez :",
+"2|Pour la quête {quest:1671} :",
+"3|☐ 11 × {item:1002} : à 48 % sur {monster:209}, ou à l'hôtel de vente",
+"4|☐ 8 × {item:1004} : à 12 % sur les Kannibouls",
+"5|☐ 1 × {item:17384} : obtenu à l'étape 22",
+"6|☐ 8 × {item:1009} : à 12 % sur les squelettes pirates",
+"7|☐ 6 × {item:2620} : à 39 % sur {monster:4161}, ou à l'hôtel de vente",
+"8|☐ 10 × {item:1018} : à 6 % sur les monstres de la forêt des Masques, ou à l'hôtel de vente",
+"9|Pour la quête {quest:1673} :",
+"10|☐ 8 × {item:10831} : à 1,2 % sur presque tous les monstres de l'île, ou à l'hôtel de vente",
+"11|Pour la quête {quest:1675} :",
+"12|☐ Obtenir 5 × {item:1014} à 24 % sur {monster:212}",
+"13|☐ Obtenir 5 × {item:1015} à 24 % sur {monster:214}",
+"14|☐ Obtenir 5 × {item:1016} à 24 % sur {monster:4151}",
+"15|☐ Obtenir 5 × {item:1017} à 24 % sur {monster:213}",
+"17|Aller 4 maps à gauche",
+"18|Aller 2 maps en haut jusqu'à [31,10]"
+]
+},
 "2209.2": {
 "of": "2ab331dc8730",
 "lines": [
@@ -976,7 +998,7 @@
 "1|Entrer dans le donjon {dungeon:54}",
 "1|Salle 6, avant le boss : garder seulement les Dofus et les trophées, enlever le reste de l'équipement",
 "1|Équiper {item:13423}",
-"1|Finir le donjon ainsi",
+"1|Finir le donjon avec cet équipement",
 "3|Sortir 2 fois",
 "5|Aller en [17,-34]"
 ],
@@ -1006,7 +1028,7 @@
 "4|☐ {item:11963}",
 "5|☐ {item:11964}",
 "6|Parler à {npc:1393}, répondre « Donner les reliques pour ouvrir la porte »",
-"6|S'arrêter là, dans la quatrième salle  IMG"
+"6|S'arrêter là, dans la quatrième salle"
 ]
 },
 "2215.53": {
@@ -1186,6 +1208,20 @@
 "5|Aller 1 map à gauche jusqu'à [-68,-78] · Château de Harebourg"
 ]
 },
+"2216.92": {
+"of": "3aa776bf6ad0",
+"lines": [
+"1|Entrer dans la maison",
+"1|2 cas possibles :",
+"2|Si l'énigme est déjà résolue, parler à {npc:7842}, puis passer à l'étape suivante",
+"3|Si l'énigme n'est pas résolue, continuer cette étape",
+"4|Prévoir 7 personnages en tout pour résoudre l'énigme",
+"4|Cliquer sur l'étoile jaune au centre #",
+"4|Emprunter le passage",
+"4|Avec l'aide de 6 joueurs, se placer sur les dalles comme sur la photo (photo à ajouter)",
+"4|Dans la deuxième salle, se placer comme sur la seconde photo (photo à ajouter)"
+]
+},
 "2216.106": {
 "of": "7fa9e69ed1fc",
 "lines": [
@@ -1227,6 +1263,19 @@
 "of": "f2a7be2846f3",
 "lines": [
 "1|Les ressources de {quest:1661} sont aussi dans « À préparer », en haut du guide"
+]
+},
+"2217.23": {
+"of": "4bc71bcce0c8",
+"lines": [
+"1|Monter l'échelle",
+"1|Parler à {npc:389}, répondre « Dire que Mériana vous envoie à nouveau »",
+"1|Descendre l'échelle au centre",
+"1|Parler à {npc:383} pour lancer le combat de groupe",
+"1|Une fois terminé, lui parler à nouveau",
+"1|Une fois téléporté, monter l'escalier",
+"1|Utiliser {item:17080} et {item:17081} dans vos objets de quête",
+"1|Cliquer sur l'arche"
 ]
 },
 "2217.38": {
@@ -2549,6 +2598,17 @@
 "8|Aller 2 maps en bas jusqu'à [20,-27]"
 ]
 },
+"2234.34": {
+"of": "87ac0b99b2b6",
+"lines": [
+"1|Entrer dans l'Atelier des alchimistes",
+"1|Parler à {npc:5670} pour terminer la quête {quest:2163}",
+"3|La partie suivante porte sur le succès « Des larmes de pierre » (Akwadala et Terrdala)",
+"4|Vérifier que vous avez les ressources de cette partie (« À préparer », ou l'étape 2)",
+"7|Sortir",
+"8|Aller en [21,-26]"
+]
+},
 "2234.45": {
 "of": "edd3f2374eba",
 "lines": [
@@ -2589,7 +2649,7 @@
 "7|Une fois les monstres vaincus, la quête {quest:2171} se termine",
 "8|Vous obtenez le succès « Des larmes de pierre »",
 "9|La suite prépare le succès « Sous des nuages de cendre » (Feudala et Aerdala)",
-"10|4. Vérifier que vous avez les ressources de cette partie, listées à l'étape 2",
+"10|4. Vérifier que vous avez les ressources de cette partie (« À préparer », ou l'étape 2)",
 "13|5. Sortir",
 "14|6. Aller en [18,-30]"
 ],
@@ -2688,6 +2748,16 @@
 "told": [
 2,
 6
+]
+},
+"2234.132": {
+"of": "111c64ad20a7",
+"lines": [
+"1|Avant de continuer, avoir terminé {quest:2163} et {quest:2151}",
+"1|La première est dans ce guide, la seconde dans le guide « Domakuro »",
+"1|Cliquer sur le bol d'offrandes #",
+"4|Sortir",
+"4|Aller en [23,-29]"
 ]
 },
 "2234.134": {
@@ -3012,6 +3082,51 @@
 "1|Parler à {npc:2167}, répondre « Annoncer que vous avez réglé le problème de la pollution de la rivière » pour terminer la quête {quest:1444}",
 "1|La série de quêtes principale des Justiciers est terminée",
 "4|Il reste des quêtes à faire pour les autres succès : elles commencent à l'étape suivante"
+]
+},
+"2236.43": {
+"of": "035cc9d0302c",
+"lines": [
+"1|Pour le succès Nouvelle fournée de Justiciers, commencer d'abord 5 quêtes",
+"2|Avant de les lancer, parler à {npc:2203} à la base des Justiciers et combattre les cibles une par une",
+"3|Chaque combat se fait à 4 au maximum",
+"4|Pour la quête {quest:1456}, capturer :",
+"5|☐ {monster:463}",
+"6|☐ {monster:3525}, {monster:3526}",
+"7|☐ {monster:460}",
+"8|☐ {monster:462}",
+"9|Pour la quête {quest:1457}, capturer :",
+"10|☐ {monster:554}",
+"11|☐ {monster:464}",
+"12|☐ {monster:3527}",
+"13|☐ {monster:481}",
+"14|☐ {monster:446}",
+"15|☐ {monster:552}",
+"16|☐ {monster:550}",
+"17|Pour la quête {quest:1458}, capturer :",
+"18|☐ {monster:2901}",
+"19|☐ {monster:459}",
+"20|☐ {monster:3524}",
+"21|☐ {monster:2902}",
+"22|Pour la quête {quest:1459}, capturer :",
+"23|☐ {monster:3528}",
+"24|☐ {monster:2903}",
+"25|☐ {monster:555}",
+"26|☐ {monster:2904}",
+"27|☐ {monster:2905}",
+"28|☐ {monster:2906}",
+"29|☐ {monster:2970}",
+"30|Pour la quête {quest:1460}, capturer :",
+"31|☐ {monster:2908}",
+"32|☐ {monster:2909}",
+"33|☐ {monster:2910}",
+"34|☐ {monster:3400}",
+"35|☐ {monster:3533}",
+"36|☐ {monster:3373}",
+"37|☐ {monster:3401}",
+"38|☐ {monster:3413}",
+"39|☐ {monster:3403}",
+"40|☐ {monster:3402}"
 ]
 },
 "2236.45": {
@@ -4530,7 +4645,7 @@
 "2249.711": {
 "of": "8b0a509bc6b3",
 "lines": [
-"1|Entrer dans la grotte  IMG",
+"1|Entrer dans la grotte",
 "1|Se placer comme sur la photo (photo à ajouter)",
 "1|Dans la deuxième salle, se placer comme sur la seconde photo (photo à ajouter)"
 ]
@@ -6754,6 +6869,38 @@
 2
 ]
 },
+"2253.2": {
+"of": "e50770cff7a4",
+"lines": [
+"1|Pour la quête Sombre mystère :",
+"1|100 × {item:1984}",
+"1|10 × « Viande fraîche »",
+"1|10 × {item:11340}",
+"1|5 × {item:7410}",
+"1|Pour la quête Si loin, si proches :",
+"1|5 × {item:12744}",
+"1|1 × {item:15457}",
+"1|10 × {item:15167}",
+"1|10 × {item:8315}",
+"1|3 × {item:8769}",
+"1|Pour la quête Gobstination d'un grobelin :",
+"1|30 × {item:23693}",
+"1|30 × {item:7407}",
+"1|30 × {item:7405}",
+"1|30 × {item:7379}",
+"1|30 × {item:7404}",
+"1|30 × {item:1334}, vendue en [-77,-45]",
+"1|Si la quête {quest:2173} n'est pas commencée, prévoir aussi :",
+"1|1 × {item:23598}",
+"1|Si vous l'avez acheté, aller à la fin de l'étape 5",
+"1|Aller en [20,-29]",
+"1|Sortir de la Taverne du Pandazaap",
+"1|Aller 2 maps en bas, 1 map à gauche",
+"1|Prendre la barque vers Akwadala",
+"1|Aller 1 map en haut",
+"1|Aller 1 map à gauche jusqu'à [20,-20]"
+]
+},
 "2253.4": {
 "of": "9b28e8a63007",
 "lines": [
@@ -6845,6 +6992,21 @@
 "1|Aller en [-10,31]"
 ]
 },
+"2254.13": {
+"of": "4966536be262",
+"lines": [
+"1|Utiliser {item:18843} dans vos objets de quête",
+"1|Parler ensuite, dans l'ordre, à :",
+"2|{npc:3899}",
+"3|{npc:3898}",
+"4|{npc:3900}",
+"5|{npc:3901}pour commencer la quête {quest:1863}",
+"7|Aller 1 map en haut",
+"8|Aller 3 maps à droite",
+"9|Aller 1 map en haut",
+"10|Aller 1 map à droite jusqu'à [-10,29] (Caverne des Fungus)"
+]
+},
 "2254.27": {
 "of": "b4f713ef8841",
 "lines": [
@@ -6875,6 +7037,19 @@
 ],
 "told": [
 1
+]
+},
+"2254.46": {
+"of": "b595053a898c",
+"lines": [
+"1|Parler à {npc:3893} 2 fois pour donner les ressources :",
+"2|☐ 1 × {item:1468} (acheter à Huta Wouite, à l'épicerie, en [-33,-57])",
+"3|☐ 1 × {item:14275}",
+"4|☐ 1 × {item:13502}",
+"5|☐ 1 × {item:11226}",
+"7|Aller 2 maps à droite",
+"8|Aller 1 map en haut",
+"9|Aller 1 map à gauche jusqu'à [-11,31] (Caverne des Fungus)"
 ]
 },
 "2254.50": {
@@ -7774,7 +7949,7 @@
 "2263.276": {
 "of": "8a63be319f18",
 "lines": [
-"1|Placer les 4 personnages ainsi (photo à ajouter)  IMG",
+"1|Placer les 4 personnages ainsi (photo à ajouter)",
 "1|Cliquer sur l'os #",
 "1|Lancer le combat de groupe contre {npc:3023}",
 "3|Aller en [-22,33]"
@@ -9133,7 +9308,7 @@
 "lines": [
 "1|Parler à {npc:2218}",
 "1|Une fois téléporté, passer par le passage éclairé en haut à gauche #",
-"1|Cliquer sur les plantes dans l'ordre (photo à ajouter)  IMG",
+"1|Cliquer sur les plantes dans l'ordre (photo à ajouter)",
 "1|Entrer dans le tronc",
 "1|Parler à {npc:3498}, demander à être conduit devant {npc:3499}",
 "1|Une fois téléporté, parler à Terrakourial, répondre « Rester sur place »",
@@ -9195,6 +9370,15 @@
 "6|Répondre « Le choix des Veilleurs... La voie de Septange. » : un titre et une aura bleu turquoise",
 "7|Répondre « Répondre que vous acceptez le choix du destin... mais à vos conditions » : titre de la main du destin et aura verte",
 "8|Avant le combat, lire l'étape suivante"
+]
+},
+"2274.3": {
+"of": "64596d601c7d",
+"lines": [
+"1|Parler à {npc:2632}, répondre « Accepter sa proposition »",
+"1|Une fois téléporté au Roc des Salbatroces, reparler à {npc:2632}, répondre « Proposer d'y remédier » pour commencer la quête {quest:1569}",
+"3|Aller 1 map à gauche",
+"4|Aller 1 map en bas jusqu'à [-84,-57]"
 ]
 },
 "2274.11": {
@@ -9669,6 +9853,18 @@
 "2|Parler à {npc:6002}, puis répondre dans l'ordre :",
 "2|1. « Dire que vous cherchez à rencontrer Tanukang Jei »",
 "2|2. « Lui donner une chope de Gnôle de Grobe, sa bière préférée »"
+]
+},
+"2281.19": {
+"of": "c8cdbc5552ed",
+"lines": [
+"1|Parler à {npc:6208}, répondre « Annoncer à Urazaki que vous êtes prêt à plonger dans son rêve »",
+"1|Parler à {npc:6200}",
+"1|Parler à {npc:6201} (cercle bleu)",
+"1|Parler à {npc:6201} (cercle rouge)",
+"1|Parler à {npc:6201} (cercle noir)",
+"1|Parler à {npc:6208}, répondre « S'incliner pour témoigner de votre respect au Kozaru »",
+"2|Une fois les {monster:6536} apparus, passer à l'étape suivante"
 ]
 },
 "2281.35": {
@@ -10486,7 +10682,7 @@
 "2287.11": {
 "of": "c6b242ae0961",
 "lines": [
-"1|Parler à {npc:4287}  IMG",
+"1|Parler à {npc:4287}",
 "1|Si 2 épées apparaissent à gauche de « Rester aux aguets », fermer le dialogue et recommencer",
 "1|Cela évite de lancer un combat de groupe contre {monster:5202}",
 "1|Une fois {item:19555} obtenu, passer à l'étape suivante"

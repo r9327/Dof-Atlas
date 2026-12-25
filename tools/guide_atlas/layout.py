@@ -34,6 +34,7 @@ ANNOUNCES = re.compile(
     r"terminer|réponses?|pour|manières|façons|vagues|règles|effets|états?|mécaniques|étapes|conditions|positions|personnages|dépend|1 sur|une seule)\b", re.I)
 _BRACKETS = re.compile(r"^\((.*)\)\.?$", re.S)
 _OBJECT = re.compile(r", (?=\d+ × $)")
+_INSIDE = re.compile(r"^Dans (?:la mine|les égouts|la grotte)$")
 _CHOICES = re.compile(r"\bpositions (?:possibles|suivantes)|\bces positions", re.I)
 _TO_SAY = re.compile(r"\bchoisir les réponses suivantes( pour [^:]*?)? :$", re.I)
 _SEE = re.compile(r"(?:Conseil : )?[Vv]oir la capture")
@@ -70,7 +71,7 @@ def text(row: Row) -> str:
 def arrange(rows: list[Row], by_hand: bool = False, quests: Container[str] = ()) -> list[Row]:
     """``by_hand``: a step written whole by Atlas, whose colons were put on purpose; ``quests``: their names in the game."""
     rows = arriving.choices(rows, _absorb)
-    placed = _places(_together(_answers([part for row in _met(rows) for part in objects(row)])))
+    placed = _places(_staying(_together(_answers([part for row in _met(rows) for part in objects(row)]))))
     arriving.titled([row for row in placed if not _owner(row)], quests)
     out = _pictures(_ways(placed))
     return out if by_hand else _colons(out)
@@ -184,6 +185,14 @@ def _places(rows: list[Row]) -> list[Row]:
                 _absorb(row, place)
             index += size
     return out
+
+
+def _staying(rows: list[Row]) -> list[Row]:
+    """"Dans la mine" alone, then the way: the player is inside already and must not leave."""
+    for row in rows:
+        if _INSIDE.search(text(row)):
+            row["t"] = [["Rester " + text(row)[0].lower() + text(row)[1:]]]
+    return rows
 
 
 def _lone(row: Row, after: list[Row]) -> bool:

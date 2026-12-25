@@ -15,6 +15,10 @@ _DEFECTS = (
     ("« sommaire » n'existe plus", re.compile(r"\bsommaires?\b", re.I)),
     ("guide inconnu", re.compile(r"\bun guide à repérer\b", re.I)),
     ("article en double", re.compile(r"\b(le|la|les|du|des) \1\b|\b(?:à|de) (?:[Ll]e|[Ll]es) (?=[A-Z])")),
+    ("mot seul", re.compile(r"^(?:Sinon|Ensuite|Puis|Et|Ou)$")),
+    ("lieu sans verbe", re.compile(r"^Dans (?:la|le|les) (?:mine|égouts|grotte)$")),
+    ("majuscule après la virgule", re.compile(r"\bUne fois [^,«]{3,60}, (?:Aller|Cliquer|Entrer|Parler|Passer|Prendre|Sortir|Utiliser|Vérifier)\b")),
+    ("ponctuation de trop", re.compile(r"\( | \)| ,|,,|\S  \S")),
     ("réponse coupée", re.compile(r"«\s*»|^[^«]*»")),
 )
 _STEP = re.compile(r"\bétapes? (\d+)")

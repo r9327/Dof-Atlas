@@ -9,7 +9,7 @@ Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
   `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
 - **Guides « pas à pas »** : 95 guides, 7 704 étapes, écrits par Atlas depuis les faits
-  de Ganymède et du jeu, ouverts dans l'app. Essai Windows avec Dofus : à faire (#569).
+  de Ganymède et du jeu. Essai Windows avec Dofus : à faire (#569).
 - **Parcours générés** Ultime et Rush : aperçus, non branchés.
 
 ## Règles produit
@@ -121,14 +121,15 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
 
 - Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
   devient sa position d'arrivée.
-- « Modifier » compte photos à faire, conseils à écrire, infos à compléter; un clic ouvre la
-  prochaine ligne, modifiable sur place.
+- « Modifier » compte photos, conseils et infos à compléter; un clic ouvre la prochaine
+  ligne.
 - Textes et captures : `data/local/guide_edits/`, hors Git. Ils suivent leur ligne après une
   régénération; si elle a changé, elle passe dans « Infos à compléter ».
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
   seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
 - Combat : adversaires lus dans la source ou prouvés par le jeu, jamais devinés.
-- Phrase mal lue : l'écrire dans `hand_written.json`; elle reste contrôlée.
+- Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
+- Lecture : `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
 - Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Valider et continuer »
   coche la page; « Annuler » 8 secondes.
 - « Ressources » : cases. « À faire » : liste à lire.
