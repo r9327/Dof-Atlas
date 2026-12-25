@@ -127,8 +127,8 @@ def tip(row: Row) -> None:
     runs = row["t"]
     said = runs[0][0]
     if re.match(r"Conseil : avoir terminé la quête $", said) and len(runs) > 2 and runs[2][0].removeprefix(" dans l'ordre") in (", lui parler à nouveau", ", entrer"):
-        then = "lui parler à nouveau" if "parler" in runs[2][0] else "il est possible d'entrer"
-        row["t"] = [["Si la quête "], runs[1], [f" est terminée, {then}"], *runs[3:]]
+        then = "lui parler" if "parler" in runs[2][0] else "entrer"
+        row["t"] = [["Il faut avoir terminé la quête "], runs[1], [f" pour {then}"], *runs[3:]]
         return
     for before, after in (("avoir terminé", "Il faut avoir terminé"), ("vérifier que", "Vérifier que"), ("faire un défi sur", "Faire si possible un défi sur"),
                           ("prévoir", "Prévoir"), ("en cas d'échec", "En cas d'échec"), ("ne pas", "Ne pas"), ("affronter", "Le combat est contre")):

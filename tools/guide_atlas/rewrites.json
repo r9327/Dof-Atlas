@@ -7016,6 +7016,11 @@
 "walk",
 2,
 "à gauche"
+],
+[
+"at",
+20,
+-29
 ]
 ]
 },
@@ -7448,7 +7453,7 @@
 "1|Ne pas sortir à la fin du donjon",
 "1|Parler à {npc:3963}, répondre « Lui présenter Funestaro »",
 "1|Parler à {npc:4098}",
-"1|Avec une paire de skis rustiques jetables, aller à la Crevasse Perge",
+"1|Depuis [-78,-41], avec une paire de skis rustiques jetables, aller à la Crevasse Perge",
 "1|Aller 2 maps en bas",
 "1|Aller 2 maps à droite jusqu'à [-76,-80]"
 ]
@@ -10777,7 +10782,7 @@
 "1|Parler à {npc:4207}, répondre « Accepter » pour commencer la quête {quest:1948}",
 "2|Vérifier que vous avez les ressources de l'étape : elles sont dans « À préparer »",
 "9|Sortir",
-"11|Rejoindre l'Hôtel de vente des ressources",
+"11|Depuis [-26,37], rejoindre l'Hôtel de vente des ressources",
 "12|Aller 2 maps en haut",
 "13|Aller 1 map à droite",
 "14|Aller 1 map en haut",
@@ -11272,7 +11277,7 @@
 "lines": [
 "1|Parler à {npc:4497} pour lancer le combat en solo contre {monster:5338}",
 "1|Une fois terminé, parler à {npc:4498} pour terminer la quête {quest:2017}",
-"1|Utiliser Paire de skis glissants jetables",
+"1|Depuis [-78,-41], utiliser Paire de skis glissants jetables",
 "1|Aller 1 map en bas jusqu'à [-84,-48]"
 ]
 },
@@ -13019,6 +13024,11 @@
 "walk",
 3,
 "à gauche"
+],
+[
+"at",
+-78,
+-41
 ]
 ]
 },

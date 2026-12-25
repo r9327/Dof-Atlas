@@ -270,11 +270,16 @@ class _Step:
         """The arrival when it is certain: an outdoor map of the game, and nothing says otherwise."""
         ahead = next((slot.fact for slot in self.slots[stop:] if slot.fact["do"] in {"at", "exit", *WAY, *_INSIDE}), None)
         confirmed = tuple(ahead["to"]) if ahead and ahead["do"] == "at" else self.after if ahead is None else None
+        if written and self.slots[stop:stop + 1] and self._boat(self.slots[stop].fact):
+            return None  # the way so far leads to the boat
         if written:
             return written if written in self.facts.outside and written in (arrival, confirmed) else None
         if arrival not in self.facts.outside or ahead is None and self.after not in (None, arrival):
             return None
         return arrival
+
+    def _boat(self, fact: Fact) -> bool:
+        return fact["do"] == "ride" or fact["do"] == "named" and self.facts.text(fact["name"]).startswith("Bateau")
 
     @staticmethod
     def _clear(heading: Slot, way: list[Slot]) -> bool:

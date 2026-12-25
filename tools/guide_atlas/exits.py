@@ -26,7 +26,7 @@ _BUILDING = re.compile(
     r"\b[Ee]ntrer (?:à nouveau )?(?:dans|à) (?:une? |la |le |les |l')(?:[Aa]telier|maison|[Tt]averne|[Tt]our\b|[Tt]emple|[Bb]ibliothèque|[Pp]alais|[Mm]ilice|"
     r"[Aa]vant-poste|tente|dojo|château|cabinet|hôtel|[Hh]ôtel|bâtiment|épicerie|[Aa]uberge|phare|distillerie|cabane|banque|boutique|"
     r"forge\b|musée|prison|caserne|bar\b|café|église|serre|cathédrale|bureau|étable|chapiteau|relais|volière|laboratoire|ferme|hutte|grange)")
-_HOLE = re.compile(r"\b[Ee]ntrer dans (?:une? |la |le |les |l')(?:grotte|mine|[Cc]rypte|égouts|tombeau|ruche|puits|nid|caverne|terrier)")
+_HOLE = re.compile(r"\b(?:[Ee]ntrer dans|[Aa]ller au fond de) (?:une? |la |le |les |l')(?:grotte|mine|[Cc]rypte|égouts|tombeau|ruche|puits|nid|caverne|terrier)")
 _ENTERS = re.compile(r"\b[Ee]ntrer\b")
 _IF = re.compile(r"^(?:Si |Sinon|Facultatif|Pour )|\((?:facultatif|si )", re.I)
 _LED_OUT = re.compile(

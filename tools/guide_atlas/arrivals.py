@@ -85,16 +85,22 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         if ahead[:1] == ["exit"] and "to" in chain[-1].fact and len(ahead) > 1 and _is_stop(slots[index + 1], facts):
             _later(chain, slots[index + 1])
             continue
-        goal, near = None, here
+        goal, near, base = None, here, None
         for slot in chain:
             known = slot.fact.get("to") or facts.zaaps.get(stop_key(slot.fact, near))
             goal = (known[0], known[1]) if known else None if stop_key(slot.fact, (0, 0)) else goal
             near = goal or near
+            base = (slot, goal) if goal and slot is not chain[-1] else base
         worlds = [key for key in facts.worlds_of(chain[-1].fact) or facts.worlds_at(goal)] if goal else []
         world = {"world": worlds[0]} if len(worlds) == 1 else {}
         head = slots[first - 1] if first and _at(slots[first - 1].fact) else None
-        told = ahead[:1] == ["at"] or ahead in (["exit", "at"], ["go_place", "at"]) or bool(head and ahead[:1] and ahead[0] not in _ON_THE_WAY)
+        turned = way_after([slot for slot in slots if any(fact is slot.fact for fact in slot.unit["path"])], after)  # its position goes to the end of the way: the zaap is where that way starts
+        first_leg = bool(turned and (goal or base) and turned[0].fact is (head.fact if head else None) and _one_leg(slots[index:]))
+        beside = head and ahead[:1] and ahead[0] not in _ON_THE_WAY and not first_leg
+        told = ahead[:1] == ["at"] or ahead in (["exit", "at"], ["go_place", "at"]) or bool(beside)
         if told or not ahead and (head or after):
+            if turned and not ahead and first and slots[first - 1].fact["do"] == "walk" and goal != after:
+                _then_there(*turned[:2], chain[-1])
             crosses = any(slot.fact["do"] in {"ride", "through"} for slot in slots[index:])
             next_place = next((slot for slot in slots[index:index + 2] if _at(slot.fact)), None) if ahead[:1] in (["at"], ["exit"]) else None
             _name_world(next_place or (None if crosses else head), world, facts)
@@ -104,16 +110,36 @@ def without_stops(slots: list[Slot], here: Place | None, after: Place | None, fa
         last = chain[-1]
         named = {key: last.fact[key] for key in ("subareas", "areas", "name", "at") if last.fact.get(key)}
         if goal:
-            last.replace({"do": "at", "to": list(goal), "stop": True, **world})
+            last.replace({"do": "at", "to": list(goal), "stop": True, **world, **({"first_leg": True} if first_leg and ahead[0] not in _ON_THE_WAY else {})})
         elif named:
-            last.replace({"do": "reach", **named})
+            last.replace({"do": "reach", **named, **({"first_leg": True} if first_leg and ahead[0] not in _ON_THE_WAY else {})})
         elif not ahead:
             continue
         else:
             last.drop()
         here = goal
+        kept = base[0] if base and not goal and last.fact["do"] == "reach" else None  # a zaap, then a zaapi whose stop is only named
+        if kept and base:
+            kept.replace({"do": "at", "to": list(base[1]), "stop": True, "first_leg": True})
         for slot in chain[:-1]:
-            slot.drop()
+            if slot is not kept:
+                slot.drop()
+
+
+def _then_there(heading: Slot, about: list[Slot], last: Slot) -> None:
+    """One walks, then takes the zaap: the position, and the zone said of it, come last, on their own line."""
+    zones = [slot for slot in about if is_zone(slot.fact)]
+    for slot in zones:
+        slot.drop()
+    goal = {**heading.fact, "stop": True}
+    heading.move_after(last, goal, alone=True)
+    holder = next(unit for unit in last.action["units"] if any(fact is goal for fact in unit.get("path", ())))
+    holder["path"] += [slot.fact for slot in zones]
+
+
+def _one_leg(way: list[Slot]) -> bool:
+    """From the zaap to the end of the way, no other position, no other zaap, no way out but that of the inn it stands in."""
+    return not any(slot.fact["do"] in STOPS or _at(slot.fact) or slot.fact["do"] == "exit" and slot.fact.get("name") != _INN for slot in way)
 
 
 def _later(chain: list[Slot], taken: Slot) -> None:

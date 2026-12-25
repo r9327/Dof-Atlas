@@ -141,8 +141,13 @@ def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
     out = []
     pictured = [index for index, line in enumerate(lines) if "capture" in line.todo]
     shown = (pictured or [0])[0] if action.get("image") else -1
+    legs = 0
     for index, line in enumerate(lines):
-        row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{index}" if index else ""), "t": line.runs, "line": line}
+        # The zaap a way starts from hangs on the line beside it: the others keep their identifiers.
+        leg = next((fact["do"] for fact in line.facts if fact.get("first_leg")), "") if len(lines) > 1 else ""
+        rank = index - legs
+        legs += bool(leg)
+        row: dict[str, Any] = {"id": f"a{action['n']}" + (f".{rank}" if rank else "") + {"at": "-zaap", "reach": "-zaapi"}.get(leg, ""), "t": line.runs, "line": line}
         if action["checklist"] and line.listed:
             row["check"] = 1
         if line.todo:
