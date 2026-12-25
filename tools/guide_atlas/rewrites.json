@@ -4931,6 +4931,17 @@
 "10|5. Aller 3 maps à droite jusqu'à [3,1]"
 ]
 },
+"2280.32": {
+"of": "4d1cda710a88",
+"lines": [
+"1|1. Parler à Kernuros",
+"1|2. Vérifier que vous avez 80 × {item:311} (étape 28)",
+"1|3. Cliquer sur les plantes à pistils bleus, à ces positions du Royaume Corrompu :",
+"1|[0,2], [0,1], [2,1], [2,2]",
+"1|[3,2], [4,3], [3,3], [2,3]",
+"11|4. Aller 2 maps à gauche jusqu'à [0,3]"
+]
+},
 "2280.40": {
 "of": "cf183905887d",
 "lines": [
