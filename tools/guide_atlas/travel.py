@@ -212,6 +212,7 @@ class _Step:
         self.slots = slots_of(step)
         # "": outside; "room": a house; "deep": a cave, a dungeon, stairs, or unknown.
         self.step, self.facts, self.inside, self.after = step, facts, inside, after
+        self.named = False  # just went in, in the game's own words
         self.climbed = False  # inside only because of stairs: the next position written is outdoors again
         self.starts_out = inside != "deep"  # the step starts at a written position, and nothing went in since
         self.here: Place | None = (step["position"]["x"], step["position"]["y"])
@@ -230,6 +231,9 @@ class _Step:
         way = _way(self.slots, index + (1 if written else 0))
         stop = index + (1 if written else 0) + len(way)
         if not any(row.fact["do"] in WAY for row in way):
+            if written and self.named and self.slots[stop:stop + 1] and self.slots[stop].fact["do"] == "talk":
+                slot.fact["arrive"] = True  # "Entrer dans la grotte", then who waits there: one is taken there, not to walk there
+            self.named = False
             if code == "exit" or written and any(row.fact["do"] == "exit" for row in way):
                 self.inside = ""
             if written:  # "[5,2] in this dimension: the way there": nobody stands there yet
@@ -240,6 +244,7 @@ class _Step:
                 self._goes_in(slot.fact)
             elif code == "named" and (entered := _ENTERED.match(self.facts.text(slot.fact["name"]))):
                 self._goes_in({"do": "enter", "at": entered[1].casefold()})  # the game's own words: "Entrer dans la grotte."
+                self.named = True
             elif code == "named" and slot.fact["name"] in _STAIRS and not self.inside:
                 self.climbed = True
                 self._goes_in({"do": "up"})  # upstairs or downstairs: maybe in a house nobody said one is in

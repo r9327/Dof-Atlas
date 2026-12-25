@@ -53,6 +53,8 @@ _THEN = re.compile(r"^(?:,| et) (?=commencer )")
 
 # -- ways -----------------------------------------------------------------------
 _STEP = r"\d+ maps? (?:à|en) (?:haut|bas|droite|gauche)(?: à (?:droite|gauche))?"
+_AGAIN = re.compile(r"\b([Ll])ui reparler")
+_MET = re.compile(r"\b(?:re)?parler\b|\bdiscuter\b|\bcombat\b|une fois terminé|\brépondre\b|\bquestion\b", re.I)
 _WALK = re.compile(rf"^Aller {_STEP}(?:, {_STEP})*(?: jusqu'à )?$")
 _DOOR = re.compile(r"^(?:Monter|Descendre|Prendre|Passer par|Traverser|Entrer|Rejoindre|Aller (?:dans|à|au|aux) )(?!.*(?:\bpour\b|[:«;]|\bétape|\bpuis\b|\bou\b|\bsi\b|téléport))")
 _RIDE = re.compile(r"\b(?:bateau|barque|navire|péniche|voilier|scaraplane|sous-marin|dirigeable|train|traîneau|kart|diligence|transporteur|plate-forme|tyrolienne|portail|ascenseur|skis?)\b", re.I)
@@ -79,7 +81,7 @@ def shorten(guide: dict[str, Any], facts: Facts) -> dict[str, Any]:
     guide = copy.deepcopy(guide)
     ways = _Ways(facts)
     for step in guide["steps"]:
-        rows = [row for row in (_said(line, facts) for line in step["lines"]) if row["t"]]
+        rows = _first_words([row for row in (_said(line, facts) for line in step["lines"]) if row["t"]])
         rows = _things(unclear.clear(guide["id"], step, rows))
         step["lines"] = ways.read(step, rows) or [{"id": "a0", "t": [["Passer à l'étape suivante."]]}]
         for tip in step["tips"]:
@@ -88,6 +90,18 @@ def shorten(guide: dict[str, Any], facts: Facts) -> dict[str, Any]:
     for row in (*top["prerequisites"]["told"], *top["preparation"]["notes"]):
         row["t"] = _same_words(row["t"])
     return guide
+
+
+def _first_words(rows: list[Row]) -> list[Row]:
+    """"Lui reparler" for somebody the step has just made appear: "Lui parler". A step that opens with it goes on with the last one."""
+    for index, row in enumerate(rows):
+        said = text(row)
+        if index and _AGAIN.search(said) and not said.casefold().startswith("parler"):
+            again = next(rank for rank, run in enumerate(row["t"]) if _AGAIN.search(run[0]))
+            row["t"][again][0] = _AGAIN.sub(lambda m: f"{m[1]}ui parler", row["t"][again][0], count=1)
+        if _MET.search(said):
+            break
+    return rows
 
 
 def _owner(row: Row) -> bool:

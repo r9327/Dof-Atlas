@@ -2575,7 +2575,7 @@
 "of": "2d2d790f3887",
 "lines": [
 "1|Entrer dans la grotte",
-"1|Aller en [-29,25]",
+"1|Arriver en [-29,25]",
 "1|Une fois téléporté, parler à Volkaragnar, répondre « Dire à Volkaragnar que des assassins morts-vivants ont tenté d'assassiner les maîtres des temples »",
 "1|Lui parler à nouveau pour sortir",
 "1|Aller 1 map en haut à gauche",
@@ -9840,7 +9840,7 @@
 "of": "0e239963ba37",
 "lines": [
 "1|Entrer dans la grotte",
-"1|Aller en [-29,25]",
+"1|Arriver en [-29,25]",
 "1|Une fois téléporté, parler à {npc:3923}, répondre « Lui expliquer la situation de Draconiros »",
 "1|Vérifier que vous avez :",
 "2|☐ 1 × {item:1460} : chez {npc:280} en [-22,33]",
