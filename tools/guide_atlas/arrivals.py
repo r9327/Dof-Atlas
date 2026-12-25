@@ -185,6 +185,9 @@ def quiet_quests(slots: list[Slot], quests: Sequence[int]) -> None:
             slot.drop()
 
 
+_WHOLE = frozenset({"run_guide", "complete", "end_quest"})  # another guide, a dungeon: one comes back from anywhere
+
+
 class Said:
     """Follows the reader through the guide: where they stand, and whether the guide said it."""
 
@@ -211,8 +214,13 @@ class Said:
             self.told, self.moved, self.before = True, False, (place, world)
             if opens and not same:
                 self.moved, slots = True, slots[1:]
+        else:
+            self._elsewhere()
         self._follow(slots, only=len(slots) == 1)
         return starts
+
+    def _elsewhere(self) -> None:
+        self.here, self.told = None, False
 
     def _follow(self, slots: list[Slot], only: bool) -> None:
         for slot in slots:
@@ -226,8 +234,8 @@ class Said:
                 shift = _shift([slot.fact])
                 self.here = (self.here[0] + shift[0], self.here[1] + shift[1]) if shift else None
                 self.told = self.here is not None and self.here == self.read
-            elif code in _AWAY | STOPS:
-                self.here, self.told = None, False
+            elif code in _AWAY | STOPS or code in _WHOLE:
+                self._elsewhere()
         self.last = slots[-1] if slots else None
 
 

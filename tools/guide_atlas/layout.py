@@ -34,6 +34,11 @@ _BRACKETS = re.compile(r"^\((.*)\)\.?$", re.S)
 _OBJECT = re.compile(r", (?=\d+ × $)")
 _CHOICES = re.compile(r"\bpositions (?:possibles|suivantes)|\bces positions", re.I)
 _TO_SAY = re.compile(r"\bchoisir les réponses suivantes( pour [^:]*?)? :$", re.I)
+_VERBS = {"bateau": "Prendre le bateau", "kart": "Prendre le kart", "péniche": "Prendre la péniche", "barque": "Prendre la barque",
+          "plate-forme": "Prendre la plate-forme", "escalier": "Prendre l'escalier", "zaapi": "Prendre le zaapi", "zaap": "Prendre le zaap",
+          "portail": "Passer par le portail", "tunnel": "Passer par le tunnel", "passage": "Passer par le passage",
+          "porte": "Passer par la porte", "l'arche": "Passer par l'arche"}
+_WAY = re.compile(rf"({'|'.join(_VERBS)})\b", re.I)
 _ANSWERED = re.compile(r"(?:\d+\. )?répondre « ([^«»]*) »", re.I)
 # A line of the guide, not something to say to an NPC.
 _GESTURE = re.compile(r"(?:aller|parler|quête|une fois|entrer|sortir|obtenir|utiliser|cliquer|passer|monter|descendre|lui |reparler|vérifier|un combat|voir|combat|\d+ (?:×|cas))\b", re.I)
@@ -46,7 +51,7 @@ def text(row: Row) -> str:
 
 def arrange(rows: list[Row], by_hand: bool = False) -> list[Row]:
     """``by_hand``: a step written whole by Atlas, whose colons were put on purpose."""
-    out = _back_to_list(_places(_together(_answers([part for row in rows for part in _objects(row)]))))
+    out = _ways(_places(_together(_answers([part for row in rows for part in _objects(row)]))))
     return out if by_hand else _colons(out)
 
 
@@ -190,9 +195,12 @@ def _is_answer(row: Row) -> bool:
         "«" not in text(row) or bool(_ANSWERED.fullmatch(text(row))))
 
 
-def _back_to_list(rows: list[Row]) -> list[Row]:
-    """The source's link to the list one comes from, alone on its line."""
+def _ways(rows: list[Row]) -> list[Row]:
+    """A way the source only names gets its verb; its link to the list one comes from says so."""
     for row in rows:
+        way = _WAY.match(row["t"][0][0]) if row["t"] and len(row["t"][0]) == 1 and not _owner(row) and not row.get("check") else None
+        if way and not re.search(r":$|étape", text(row)):
+            row["t"] = [[_VERBS[way[1].lower()] + row["t"][0][0][way.end():]], *row["t"][1:]]
         if re.fullmatch(r"L'étape \d+", text(row)):
             row["t"] = [[f"Revenir à la liste, à {text(row)[0].lower()}{text(row)[1:]}"]]
     return rows

@@ -198,6 +198,1893 @@
 "2|Terminé quand vous recevez {item:737}"
 ]
 },
+"2251.1": {
+"of": "928c3b618419",
+"lines": [
+"1|Guide complet : tous les Dofus, les donjons et les quêtes, dans un ordre qui fait monter de niveau peu à peu"
+]
+},
+"2251.2": {
+"of": "3c592663f2ca",
+"lines": [
+"2|Ce guide aide à terminer 100 % des donjons, des quêtes de zone et des quêtes principales, et à obtenir tous les Dofus",
+"4|Ce qui ne sert ni à un Dofus ni à une quête principale est marqué « facultatif »",
+"5|À chaque donjon, les quêtes à faire en même temps sont indiquées, pour en profiter au mieux",
+"6|Les étapes bonus améliorent l'équipement ou montent un métier : elles peuvent attendre"
+],
+"told": [
+2,
+6
+]
+},
+"2251.3": {
+"of": "6f59972da022",
+"lines": [
+"1|Abréviations utilisées dans les guides de combat :",
+"2|PA : points d'action ; PM : points de mouvement",
+"2|OS : tuer en un seul coup ; OT : tuer en un seul tour"
+]
+},
+"2251.4": {
+"of": "fa57931be21b",
+"lines": [
+"1|Toujours lire l'étape en entier avant de la faire",
+"4|Les lignes avec une case indiquent les étapes de guide à suivre",
+"5|☐ Quand un donjon porte la mention du {item:7754}, capturer son gardien pour le {item:7754}"
+],
+"out": [
+[
+"phrase écrite à la main",
+"monster",
+489
+],
+[
+"phrase écrite à la main",
+"item",
+15990
+],
+[
+"phrase écrite à la main",
+"guide",
+"Dofus Argenté"
+],
+[
+"phrase écrite à la main",
+"quest",
+1631
+],
+[
+"phrase écrite à la main",
+"dungeon",
+24
+]
+]
+},
+"2251.5": {
+"of": "1f9dbb80bbe3",
+"lines": [
+"1|Objectifs : terminer Incarnam et commencer Krosmoz",
+"2|1. Commencer le guide « Dofus Argenté » jusqu'à l'étape 25, sans aller à l'étape 26",
+"3|2. Commencer le guide « Krosmoz » jusqu'à l'étape 8",
+"4|3. Reprendre le guide « Dofus Argenté » de l'étape 25 à l'étape 58, sans cliquer sur le portail vers Astrub",
+"4|Revenir ensuite à ce guide pour la suite",
+"7|En reprenant à l'étape 25, suivre directement le chemin en bas de l'étape : le reste est déjà fait",
+"8|Vers l'étape 31, le pilote automatique est débloqué : double-cliquer sur une map de la minimap pour y aller",
+"9|À l'étape 50, faire le plus de succès possible dans {dungeon:90}",
+"10|Faire le plus possible de défis dans les salles des donjons et de succès dans la salle du gardien"
+],
+"out": [
+[
+"step",
+1
+],
+[
+"step",
+25
+],
+[
+"guide",
+2251
+]
+]
+},
+"2251.6": {
+"of": "09405cc00bb0",
+"lines": [
+"1|Étape bonus : monter paysan ou alchimiste, et chasseur, jusqu'au niveau 10",
+"1|1. Tant que vous êtes à Incarnam, monter paysan ou alchimiste au niveau 10 :",
+"1|Paysan : récolter du {item:289} ou fabriquer du {item:468} (peu de trajets, mais beaucoup de concurrence)",
+"1|Alchimiste : récolter de l'{item:421} ou fabriquer des {item:1182} (moins de concurrence, mais plus de trajets)",
+"1|2. Monter chasseur au niveau 10 : prévoir 77 × « Viande Intangible », puis fabriquer un objet avec à l'Atelier des chasseurs, en [-1,-2]",
+"1|Ces métiers serviront : niveau 50 pour une quête du guide « Dofus Émeraude »",
+"1|Niveau 200 pour une quête du guide « Enutrosor 3 » et une du guide « Dofus Abyssal »",
+"1|Paysan ou alchimiste au niveau 200 pour une quête du guide « Dofus Vulbis »",
+"1|Chasseur n'est pas obligatoire, mais il donne du butin en plus à chaque combat",
+"1|La Bounihime, une fois équipée, permet d'obtenir de la viande en combat"
+],
+"told": [
+1
+],
+"out": []
+},
+"2251.7": {
+"of": "601e4291cb13",
+"lines": [
+"1|Objectifs : Krosmoz et Almanax",
+"2|Prendre le portail vers Astrub, en [4,-3]",
+"3|Débloquer le zaap de la cité d'Astrub",
+"4|Facultatif : commencer la quête {quest:953} en [3,-21]",
+"5|Débloquer le zaap de la plaine des Porkass en [-5,-23]",
+"6|Suivre le guide « Krosmoz » de l'étape 9 à l'étape 10",
+"7|Terminer la quête {quest:953} dans le temple de l'Almanax",
+"8|Pour en savoir plus sur l'Almanax, lire le guide « Dolmanax » : jouer régulièrement donne le {item:13344}",
+"9|À l'étape 10 du guide « Krosmoz » commence la quête {quest:1198}, qui demande de ramasser des barres de rabmarac petit à petit",
+"11|Le temple de l'Almanax récompense chaque jour de connexion"
+]
+},
+"2251.8": {
+"of": "973c8d486184",
+"lines": [
+"2|Étape bonus : améliorer votre équipement",
+"3|1. À la cité d'Astrub, vaincre des Pious pour obtenir la panoplie du Piou de votre élément",
+"4|Faire des défis de butin pour augmenter vos chances",
+"5|En profiter pour faire le succès des Pious",
+"5|2. Facultatif : échanger 100 × {item:287} et 50 plumes contre un familier, selon votre élément :",
+"7|☐ 50 × {item:6897} : {item:7708}, en [9,-28] (+120 en Chance, +40 aux dommages critiques)",
+"8|☐ 50 × {item:6900} : {item:7711}, en [-3,-13] (+120 en Intelligence, +40 aux dommages critiques)",
+"9|☐ 50 × {item:6902} : {item:7709}, en [4,-22] (+120 en Agilité, +40 aux dommages critiques)",
+"10|☐ 50 × {item:6899} : {item:7712}, en [11,-11] (+120 en Force, +40 aux dommages critiques)",
+"11|☐ 50 × {item:6898} : {item:7713}, en [10,-20] (+70 en Puissance, +2 invocations)",
+"12|☐ 50 × {item:6903} : {item:7710}, en [5,-17] (+70 en Puissance, +2 en Portée)",
+"13|Nourrir le familier : il monte de niveau et ses caractéristiques augmentent",
+"15|3. Briser les équipements en trop au concasseur : cela donne des runes de forgemagie",
+"16|Le concasseur le plus proche est à l'Atelier des forgemages en [-5,-13]"
+],
+"told": [
+6
+]
+},
+"2251.9": {
+"of": "25cbd01180f1",
+"lines": [
+"2|Étape bonus : monter chasseur du niveau 10 au niveau 20",
+"3|1. Réunir 159 × {item:17123}, à obtenir sur les Pious",
+"4|2. Vérifier ce que vous avez déjà, puis obtenir ou acheter le reste",
+"5|3. Avec cette viande, fabriquer {item:17168} à l'Atelier des chasseurs, en [5,-20]",
+"6|Les équipements de Piou obtenus se revendent à l'hôtel de vente des équipements"
+]
+},
+"2251.11": {
+"of": "7a8b89656520",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 20, et chasseur au niveau 30",
+"3|1. Paysan ou alchimiste, du niveau 10 au niveau 20 :",
+"5|Paysan : récolter {item:289} ou fabriquer {item:468}",
+"6|Alchimiste : récolter {item:421} ou fabriquer {item:1182}",
+"8|2. Chasseur, du niveau 20 au niveau 30, réunir :",
+"9|☐ 197 × {item:17124}",
+"10|☐ 197 × {item:289}",
+"11|Avec ces ressources, fabriquer {item:17169} à l'Atelier des chasseurs en [5,-20]",
+"12|Pour savoir quels monstres donnent {item:17124} : la chercher dans l'encyclopédie (touche B), parmi les ressources"
+]
+},
+"2251.13": {
+"of": "a3edca29bbea",
+"lines": [
+"2|Étape bonus : monter chasseur du niveau 30 au niveau 40",
+"3|Réunir :",
+"4|☐ 183 × {item:17126}",
+"5|☐ 183 × {item:289}",
+"6|Avec ces ressources, fabriquer {item:17171} à l'Atelier des chasseurs en [5,-20]",
+"7|Pour savoir quels monstres donnent {item:17126} : la chercher dans l'encyclopédie (touche B), parmi les ressources"
+]
+},
+"2251.14": {
+"of": "835429c97ee8",
+"lines": [
+"1|Objectifs : {item:19629} et guide « Krosmoz »",
+"2|1. Suivre le guide « Dofus Argenté » de l'étape 145 à l'étape 172",
+"3|2. Reprendre le guide « Krosmoz » de l'étape 11 à l'étape 34, sans prévoir {item:281} à la fin",
+"4|3. Terminer le guide « Dofus Argenté »",
+"4|À son étape 232, bien commencer la quête {quest:1607}",
+"5|4. Commencer le guide « Fratrie des Oubliés » jusqu'à l'étape 6",
+"6|Le guide « Dofus Argenté », une fois terminé, donne le {item:19629}",
+"7|Le combat contre {monster:3140} est difficile : le faire en groupe"
+]
+},
+"2251.16": {
+"of": "74a3d8da3166",
+"lines": [
+"1|Objectif : alignement",
+"2|Choisir maintenant votre cité d'alignement",
+"3|Choisir entre Bonta, la cité du bien, et Brâkmar, la cité du mal",
+"4|Pour rejoindre Bonta, commencer le guide « Alignement Bonta » jusqu'à l'étape 6",
+"5|Pour rejoindre Brâkmar, commencer le guide « Alignement Brâkmar » jusqu'à l'étape 6, sans les objets à obtenir",
+"7|Choisir la cité que vous préférez",
+"9|Cette suite de 105 quêtes prépare {item:7115}"
+]
+},
+"2251.17": {
+"of": "5a037466e6ae",
+"lines": [
+"1|Objectifs : tour du monde et alignement",
+"2|Lire toute l'étape avant de commencer",
+"3|Aller en [-6,-37]",
+"3|Parler à {npc:813}",
+"4|Si vous êtes bontarien, vérifier que vous avez commencé {quest:58}, étape 6 comprise",
+"5|Si vous êtes brâkmarien, vérifier que vous avez commencé {quest:378}, étape 6 comprise",
+"6|Terminer le donjon {dungeon:47}",
+"7|Pour rejoindre le donjon, aller en [10,15], se placer sur cette dalle, puis entrer dans le passage qui vient de s'ouvrir#",
+"8|☐ Obtenir 32 × {item:1870} (Cimetière)",
+"9|Aller en [-6,-37]",
+"9|Parler à {npc:813}",
+"10|Conseil : obtenir {item:1870} selon votre alignement",
+"12|Il faut exactement 32 × {item:1870}, pas un de plus",
+"13|Certains donjons ont un monstre unique, présent seulement dans le donjon",
+"14|Faire un défi sur ce monstre pour le succès du monstre",
+"15|Par exemple, {monster:3240} est le monstre unique de ce donjon",
+"16|À la fin du donjon, parler à {npc:6459} pour apprendre le sort d'invocation du Chaferfu"
+]
+},
+"2251.18": {
+"of": "0b88cb1d66c1",
+"lines": [
+"1|Objectif : Tour du monde",
+"2|Terminer le donjon {dungeon:48}",
+"3|Aller en [-6,-37]",
+"3|Parler à {npc:813} pour terminer la quête {quest:153}",
+"4|Aller en [5,0]",
+"4|Parler à {npc:814} pour commencer la quête {quest:154}",
+"5|Aller en [-1,2]",
+"5|Parler à {npc:58} pour commencer les quêtes suivantes :",
+"6|La quête {quest:675}",
+"7|La quête {quest:681}",
+"8|La quête {quest:673}",
+"9|Terminer le donjon {dungeon:34}",
+"10|Aller en [1,-15]",
+"10|Parler à {npc:1577} pour terminer la quête {quest:897}",
+"11|Lui parler à nouveau pour commencer la quête {quest:2504}",
+"12|Faire un défi sur {monster:808} dans le donjon, et sur {monster:98} à l'extérieur"
+]
+},
+"2251.19": {
+"of": "3c5a4734afa6",
+"lines": [
+"1|Objectifs : Sufokia et tour du monde",
+"2|Facultatif : commencer le guide « Sufokia » jusqu'à l'étape 23",
+"3|Terminer le donjon {dungeon:45}",
+"4|Aller en [5,0]",
+"4|Parler à {npc:814}",
+"5|Conseil : faire un défi sur {monster:795}"
+]
+},
+"2251.20": {
+"of": "d0486da78e36",
+"lines": [
+"1|Objectif : Tour du monde",
+"1|Terminer le donjon « Akadémie des Gobs » en [-5,3]",
+"1|Aller en [1,-15]",
+"1|Parler à {npc:1577}",
+"1|Terminer le « Donjon éducatif »",
+"1|Lui parler à nouveau pour commencer la quête {quest:898}",
+"1|Double-cliquer ensuite sur « Parchemin du Foudroiement de Grunob » pour apprendre le sort",
+"1|Faire un défi sur un {monster:6900}"
+]
+},
+"2251.21": {
+"of": "688f5d4020a1",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 30, et chasseur au niveau 50",
+"3|1. Paysan ou alchimiste, du niveau 20 au niveau 30 :",
+"5|Paysan : récolter {item:400} ou fabriquer {item:528}",
+"6|Alchimiste : récolter {item:428} ou fabriquer {item:1183}",
+"8|2. Chasseur, du niveau 40 au niveau 50, réunir :",
+"9|☐ 175 × {item:17128}",
+"10|☐ 175 × {item:400}",
+"11|☐ 175 × {item:1736} ou 18 × {item:16822}",
+"12|Avec ces ressources, fabriquer {item:17173}",
+"13|Pour savoir quels monstres donnent {item:17128} : la chercher dans l'encyclopédie (touche B), parmi les ressources"
+]
+},
+"2251.22": {
+"of": "2a49862f88c2",
+"lines": [
+"1|Objectifs : Sufokia, tour du monde et alignement",
+"2|Si vous êtes bontarien, avancer les 2 guides en parallèle jusqu'au donjon {dungeon:21}",
+"3|Facultatif : suivre le guide « Sufokia » de l'étape 23 à l'étape 29",
+"4|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 6 à l'étape 37",
+"5|Terminer le donjon {dungeon:21} :",
+"6|Si vous êtes bontarien, à la fin du donjon, cliquer sur le pot",
+"7|Aller en [5,0]",
+"7|Parler à {npc:814}"
+]
+},
+"2251.23": {
+"of": "8f492df2e1c5",
+"lines": [
+"1|Objectifs : tour du monde et alignement",
+"2|Lire toute l'étape avant de commencer",
+"3|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 6 à l'étape 21",
+"4|Terminer le donjon {dungeon:32}",
+"5|À la fin du donjon, parler à {npc:5817} pour obtenir le sort Capture d'âmes",
+"6|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur l'œuf",
+"7|Aller en [1,-15]",
+"7|Parler à {npc:1577} pour terminer la quête {quest:898}",
+"8|Lui parler à nouveau pour commencer la quête {quest:899}",
+"9|Faire un défi dans les salles 1 à 4 du donjon pour le succès des monstres",
+"10|Capture d'âmes permet de capturer un groupe de monstres pour {item:7754} ou pour le combattre à nouveau en arène"
+]
+},
+"2251.24": {
+"of": "aec14ade0f44",
+"lines": [
+"2|Étape bonus : améliorer votre équipement",
+"3|1. Du niveau 40 au niveau 60, la panoplie du Kwak s'obtient très facilement sur les Kwaks",
+"4|2. Choisir celle de votre élément :",
+"5|Terre",
+"6|Eau",
+"7|Feu",
+"8|Air",
+"9|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"9|Trophées et dragodinde : au choix, selon vos kamas"
+]
+},
+"2251.26": {
+"of": "49199e212701",
+"lines": [
+"1|Objectifs : Ocre d'ambre, Gobelins et Bworks",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:138}",
+"4|Facultatif : commencer le guide « Camps des Bworks et des Gobelins » jusqu'à l'étape 11",
+"5|Commencer le guide « Ocre d'ambre » jusqu'à l'étape 6",
+"6|Terminer le donjon {dungeon:138}",
+"7|Dans les 2 guides, devant {monster:6903}, choisir la réponse qui évite de sortir du donjon",
+"8|Les quêtes « Ocre d'ambre » font découvrir {item:26280} et {item:26264}",
+"9|À l'étape 6 de ce guide commence la quête {quest:439}, pour le {item:7754}",
+"10|Tout est expliqué dans le guide « Dofus Ocre »",
+"11|Le sort Capture d'âmes sert à capturer les monstres et les gardiens demandés pour le {item:7754}",
+"12|Dans ce guide, un donjon à capturer porte la mention du {item:7754}",
+"13|Faire un défi sur {monster:6900} pour le succès du monstre"
+]
+},
+"2251.27": {
+"of": "fc4f87cf6a6b",
+"lines": [
+"1|Objectifs : tour du monde, Gobelins et Bworks",
+"2|Facultatif : terminer le guide « Camps des Bworks et des Gobelins » à partir de l'étape 12",
+"3|Terminer le donjon {dungeon:13} (gardien à capturer pour le {item:7754})",
+"4|Aller en [5,0]",
+"4|Parler à {npc:814}"
+]
+},
+"2251.28": {
+"of": "5bcd69f458d9",
+"lines": [
+"1|Objectifs : tour du monde et alignement",
+"2|1. Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 21 à l'étape 26",
+"3|2. Terminer le {dungeon:33} (gardien à capturer pour le {item:7754})",
+"4|Si vous êtes brâkmarien, à la fin du donjon, parler à {npc:2925}",
+"5|Aller en [5,0]",
+"5|Parler à {npc:814}",
+"6|Pour entrer, si vous êtes brâkmarien : garder {item:7423} et utiliser {item:2272}, donnée par {npc:6401}, obligatoire pour la quête",
+"9|Sinon, pour entrer, utiliser {item:7423} dans vos consommables",
+"10|Faire un défi sur chacune de ces larves :",
+"11|☐ {monster:412}",
+"12|☐ {monster:413}",
+"13|☐ {monster:414}",
+"14|☐ {monster:456}"
+]
+},
+"2251.29": {
+"of": "87b6a882b40d",
+"lines": [
+"1|Objectifs : tour du monde et Valonia 1",
+"2|Suivre le guide « Valonia 1 »",
+"3|Terminer le donjon {dungeon:142} (gardien à capturer pour le {item:7754})",
+"4|Aller en [5,0]",
+"4|Parler à {npc:814}",
+"5|Conseil : faire un défi sur {monster:7196}"
+]
+},
+"2251.30": {
+"of": "58a3aa839958",
+"lines": [
+"1|Objectifs : Ocre d'ambre, Justiciers et tour du monde",
+"2|Lire toute l'étape avant de commencer",
+"3|Commencer le guide « Justiciers » jusqu'à l'étape 6",
+"3|Terminer la quête {quest:1423}",
+"4|Suivre le guide « Ocre d'ambre » de l'étape 6 à l'étape 11",
+"5|Terminer le donjon {dungeon:25} (gardien à capturer pour le {item:7754})",
+"6|Aller en [1,-15]",
+"6|Parler à {npc:1577}",
+"7|Aller en [2,-1]",
+"7|Entrer au centre",
+"7|Passer par la porte à gauche",
+"7|Parler à {npc:1578} pour terminer la quête {quest:899}",
+"8|Lui parler à nouveau pour commencer la quête {quest:2505}",
+"9|Sous l'effet « Coralaction Magistrale », {monster:1027} tue en un coup au corps à corps"
+]
+},
+"2251.31": {
+"of": "c5bed313bfcc",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 40, et chasseur au niveau 60",
+"3|1. Paysan ou alchimiste, du niveau 30 au niveau 40 :",
+"5|Paysan : récolter {item:400} ou fabriquer {item:524}",
+"6|Alchimiste : récolter {item:428} ou fabriquer {item:16404}",
+"8|2. Chasseur, du niveau 50 au niveau 60, réunir :",
+"9|☐ 171 × {item:17130}",
+"10|☐ 171 × {item:400}",
+"11|☐ 171 × {item:1974} ou 18 × {item:16826}",
+"12|Avec ces ressources, fabriquer {item:17175}",
+"13|Pour savoir quels monstres donnent {item:17130} : la chercher dans l'encyclopédie (touche B), parmi les ressources"
+]
+},
+"2251.35": {
+"of": "50477d61c985",
+"lines": [
+"1|Objectifs : Île de la Cawotte et tour du monde",
+"2|Commencer le guide « Dofus Cawotte » jusqu'à l'étape 49",
+"3|Terminer le donjon {dungeon:52} (gardien à capturer pour le {item:7754})",
+"4|Aller en [2,-1]",
+"4|Entrer au centre",
+"4|Passer par la porte à gauche",
+"4|Parler à {npc:1578} pour terminer la quête {quest:905}",
+"5|Lui parler à nouveau pour commencer la quête {quest:906}",
+"6|Le pilotage automatique et le havre-sac marchent maintenant sur l'Île de la Cawotte"
+]
+},
+"2251.36": {
+"of": "e24964ac49fb",
+"lines": [
+"1|Objectifs : Sufokia, alignement et tour du monde",
+"2|Lire toute l'étape avant de commencer",
+"3|Facultatif : terminer le guide « Sufokia » à partir de l'étape 30, avec ce donjon à l'étape 37",
+"4|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 26 à l'étape 51",
+"5|Terminer le donjon {dungeon:24} (gardien à capturer pour le {item:7754})",
+"6|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur l'arbre à gelée jaune",
+"7|Aller en [2,-1]",
+"7|Entrer au centre",
+"7|Passer par la porte à gauche",
+"7|Parler à {npc:1578} pour terminer la quête {quest:906}",
+"8|Lui parler à nouveau pour commencer la quête {quest:2506}",
+"9|Pour affronter les 4 Gelées Royales, choisir dans chaque salle un groupe surtout composé de Gelées pas encore combattues",
+"10|Exemple de groupe à vaincre :",
+"11|Salle 1, {monster:55} salle 2, {monster:56} salle 3, {monster:57} salle 4, {monster:429}"
+]
+},
+"2251.37": {
+"of": "9174c72392c0",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 50, et chasseur au niveau 70",
+"3|1. Paysan ou alchimiste, du niveau 40 au niveau 50 :",
+"5|Paysan : récolter {item:533} ou fabriquer {item:536}",
+"6|Alchimiste : récolter {item:395} ou fabriquer {item:283}",
+"8|2. Chasseur, du niveau 60 au niveau 70, réunir :",
+"9|☐ 168 × {item:17132}",
+"10|☐ 168 × {item:533}",
+"11|☐ 168 × {item:1973} ou 17 × {item:16829}",
+"12|Avec ces ressources, fabriquer {item:17177}"
+]
+},
+"2251.38": {
+"of": "e51e3690b7df",
+"lines": [
+"1|Objectifs : Cania 1, alignement et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Facultatif : faire le guide « Cania 1 » en entier ; les combats des étapes 57 à 59 sont difficiles, l'étape 53 de ce guide les rappelle",
+"1|1. Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 69 à l'étape 97",
+"1|1. Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 51 à l'étape 85",
+"1|2. Terminer le donjon {dungeon:18} (gardien à capturer pour le {item:7754})",
+"1|Si vous êtes bontarien, à la fin du donjon, cliquer sur le rocher",
+"1|Aller en [5,0]",
+"1|Parler à {npc:814}",
+"1|3. Aller en [-29,-47] et parler à {npc:815} pour commencer la quête {quest:155}",
+"1|Les guides d'alignement font découvrir les quêtes d'ordre : chacune des 5 donne un titre et un ornement",
+"1|Dans la sixième salle du donjon, activer la grille, puis traverser le vide en restant sur la ligne du centre"
+]
+},
+"2251.40": {
+"of": "474ae576b188",
+"lines": [
+"1|Objectif : tour du monde",
+"1|Facultatif : faire le guide « Otomaï 2 »",
+"1|Terminer le donjon {dungeon:39} (gardien à capturer pour le {item:7754})",
+"1|Aller en [2,-1]",
+"1|Entrer au centre",
+"1|Passer par la porte à gauche",
+"1|Parler à {npc:1578}",
+"1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:907}",
+"1|Lui parler à nouveau pour commencer la quête {quest:908}"
+]
+},
+"2251.41": {
+"of": "5a6c59b29c3f",
+"lines": [
+"1|Objectifs : Krosmoz, Sidimote 1 et alignement",
+"1|Lire toute l'étape avant de commencer : il y a beaucoup d'actions",
+"1|Avancer les 3 guides en parallèle jusqu'au donjon {dungeon:35}",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 97 à l'étape 134",
+"1|Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 85 à l'étape 104",
+"1|Terminer le guide « Krosmoz » à partir de l'étape 34, en prévoyant seulement 1 × {item:281}",
+"1|Faire le guide « Sidimote 1 » en entier",
+"1|Terminer le donjon « Laboratoire de Brumen Tinctorias »",
+"1|Capturer le {monster:3100} pour le guide « Dofus Émeraude »",
+"1|Si vous êtes bontarien, à la fin du donjon, cliquer sur le tuyau qui brille",
+"1|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur le tuyau de couleur verte",
+"1|À l'étape 20 du guide « Sidimote 1 », penser à cliquer dans chaque salle du donjon",
+"1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:908}",
+"1|Lui parler à nouveau pour commencer la quête {quest:909}",
+"1|Faire un défi sur un {monster:301}",
+"1|Capturer le {monster:3100} autant de fois que vous avez de personnages"
+]
+},
+"2251.42": {
+"of": "8e1c44fc55bf",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, pour le niveau 60 à 100",
+"3|1. Regarder si la portée de vos sorts est modifiable : la portée ne sert que dans ce cas",
+"6|2. Choisir un équipement de votre élément, avec ou sans portée :",
+"7|Terre",
+"8|Eau",
+"9|Feu",
+"10|Air",
+"11|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"11|Trophées et dragodinde : au choix, selon vos kamas"
+],
+"told": [
+3
+]
+},
+"2251.43": {
+"of": "6d9adcd6c6a8",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 60, et chasseur au niveau 80",
+"3|1. Paysan ou alchimiste, du niveau 50 au niveau 60 :",
+"5|Paysan : récolter {item:533} ou fabriquer {item:16431}",
+"6|Alchimiste : récolter {item:395} ou fabriquer {item:580}",
+"8|2. Chasseur, du niveau 70 au niveau 80, réunir :",
+"9|☐ 166 × {item:17134}",
+"10|☐ 166 × {item:533}",
+"11|☐ 166 × {item:1975} ou 17 × {item:16832}",
+"12|Avec ces ressources, fabriquer {item:17179}"
+]
+},
+"2251.44": {
+"of": "f314b834a169",
+"lines": [
+"1|Objectifs : Saharach 1 et tour du monde",
+"1|Facultatif : faire le guide « Saharach 1 »",
+"1|Terminer le donjon « Cimetière des mastodontes »",
+"1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:909}",
+"1|Lui parler à nouveau pour commencer la quête {quest:1431}",
+"1|À la fin du donjon, cliquer sur l'os pour obtenir « Parchemin du Mantiscroc » :",
+"1|Double-cliquer sur « Parchemin du Mantiscroc », dans vos consommables, pour apprendre le sort et sa variante"
+]
+},
+"2251.45": {
+"of": "155fa12518e0",
+"lines": [
+"1|Objectifs : Dofus Cawotte et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Terminer le guide « Dofus Cawotte » à partir de l'étape 50",
+"1|Terminer le donjon « Terrier du Wa Wabbit »",
+"1|Capturer le {monster:3460} pour le guide « Dofus Émeraude »",
+"1|Terminer le guide « Dofus Cawotte » donne le Dofus Cawotte",
+"1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:1431}",
+"1|Lui parler à nouveau pour commencer la quête {quest:2507}",
+"1|Capturer le {monster:3460} autant de fois que vous avez de personnages"
+]
+},
+"2251.46": {
+"of": "8a588329517f",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 70, et chasseur au niveau 90",
+"3|1. Paysan ou alchimiste, du niveau 60 au niveau 70 :",
+"5|Paysan : récolter {item:401} ou fabriquer {item:2024}",
+"6|Alchimiste : récolter {item:380} ou fabriquer {item:282}",
+"8|2. Chasseur, du niveau 80 au niveau 90, réunir :",
+"9|☐ 164 × {item:17136}",
+"10|☐ 164 × {item:401}",
+"11|☐ 164 × {item:1983} ou 17 × {item:16827}",
+"12|Avec ces ressources, fabriquer {item:17181}"
+]
+},
+"2251.47": {
+"of": "1f0ca351d733",
+"lines": [
+"1|Objectifs : île de Moon et tour du monde",
+"1|Continuer le guide « Dokoko » de l'étape 19 à l'étape 22",
+"1|Terminer le donjon « Bateau de Chouque »",
+"1|Aller en [-16,2] et parler à {npc:1579} pour terminer la quête {quest:2507}",
+"1|Lui parler à nouveau pour commencer la quête {quest:2508}"
+]
+},
+"2251.48": {
+"of": "0f4fc79bc4d8",
+"lines": [
+"1|Objectifs : le guide « Sidimote 2 » et tour du monde",
+"1|Facultatif : commencer le guide « Sidimote 2 » jusqu'à l'étape 39",
+"1|Terminer le donjon {dungeon:105} (gardien à capturer pour le {item:7754})",
+"1|Aller en [-16,2] et parler à {npc:1579}",
+"1|Aller en [-45,19]",
+"1|Parler à {npc:1580}",
+"1|Terminer le donjon « Le spectacle vivant »",
+"1|Lui parler à nouveau pour commencer la quête {quest:2509}"
+]
+},
+"2251.49": {
+"of": "20b1b4e63ff1",
+"lines": [
+"1|Objectifs : prérequis du Dofus Sylvestre, Ocre d'ambre, alignement et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Avancer les guides en parallèle jusqu'au donjon {dungeon:89}",
+"1|Commencer le guide « L'arbre qui cache la forêt » jusqu'à l'étape 15",
+"1|Continuer le guide « Ocre d'ambre » de l'étape 11 à l'étape 13",
+"1|Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 104 à l'étape 114",
+"1|Terminer le donjon {dungeon:89} (gardien à capturer pour le {item:7754}) et :",
+"1|Si vous êtes brâkmarien, cliquer d'abord sur la boule de soie à la fin du donjon",
+"1|À la fin du donjon, parler à {npc:2846}",
+"1|Aller en [-45,19]",
+"1|Parler à {npc:1580}",
+"1|Terminer la quête « Tour du propriétaire »",
+"1|Lui parler à nouveau pour commencer la quête {quest:2510}"
+]
+},
+"2251.50": {
+"of": "411c97647120",
+"lines": [
+"1|Objectifs : prérequis du Dofus Sylvestre, alignement et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Si vous êtes bontarien, avancer les 2 guides jusqu'au donjon {dungeon:9}",
+"1|Continuer le guide « L'arbre qui cache la forêt » de l'étape 15 à l'étape 25",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 134 à l'étape 146",
+"1|Terminer le donjon {dungeon:9} (gardien à capturer pour le {item:7754})",
+"1|À la fin du donjon, parler à {npc:2863}",
+"1|Aller en [-29,-47]",
+"1|Parler à {npc:815}"
+]
+},
+"2251.51": {
+"of": "c562aaf3f013",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 80, et chasseur au niveau 100",
+"3|1. Paysan ou alchimiste, du niveau 70 au niveau 80 :",
+"5|Paysan : récolter {item:401} ou fabriquer {item:692}",
+"6|Alchimiste : récolter {item:380} ou fabriquer {item:1712}",
+"8|2. Chasseur, du niveau 90 au niveau 100, réunir :",
+"9|☐ 163 × {item:17138}",
+"10|☐ 163 × {item:401}",
+"11|☐ 163 × {item:1731} ou 17 × {item:16823}",
+"12|Avec ces ressources, fabriquer {item:17183}"
+]
+},
+"2251.53": {
+"of": "4fea22f49860",
+"lines": [
+"1|Objectif : tour du monde",
+"1|Facultatif : terminer le guide « Cania 1 » si les combats des étapes 57 à 59 n'étaient pas réussis",
+"1|Terminer le donjon « Repaire du Kharnozor »",
+"1|Aller en [-45,19]",
+"1|Parler à {npc:1580}",
+"1|Terminer la quête « Tour d'honneur »",
+"1|Lui parler à nouveau pour commencer la quête {quest:1432}"
+]
+},
+"2251.54": {
+"of": "b8ddf3edbcdf",
+"lines": [
+"1|Objectifs : Domakuro, Justiciers et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Commencer le guide « Domakuro » jusqu'à l'étape 30",
+"1|Facultatif : continuer le guide « Justiciers » de l'étape 6 à l'étape 13",
+"1|Commencer le guide « Frigost 1 » jusqu'à l'étape 5, sans prévoir les ressources de l'étape 2",
+"1|À l'étape 13 du guide « Justiciers », penser au zaap de la Bourgade",
+"1|Facultatif : continuer le guide « Justiciers » de l'étape 14 à l'étape 19, pour finir {quest:1425}",
+"1|Terminer le donjon « Théâtre de Dramak »",
+"1|À la fin du donjon, à l'étape 18, parler à {npc:2174}",
+"1|Aller en [-45,19]",
+"1|Parler à {npc:1580}",
+"1|Terminer la quête « Tour de marionnettes »",
+"1|Lui parler à nouveau pour commencer la quête {quest:910}"
+]
+},
+"2251.55": {
+"of": "91dc3c88a1ab",
+"lines": [
+"1|Objectifs :",
+"1|Dokoko et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Terminer le guide « Dokoko » à partir de l'étape 22",
+"1|Terminer le donjon {dungeon:92} (gardien à capturer pour le {item:7754})",
+"1|À la fin du donjon, à l'étape 32, parler à {npc:160}",
+"1|Le guide « Dokoko », une fois terminé, donne le Dokoko",
+"1|Aller en [-45,19]",
+"1|Parler à {npc:1580}",
+"1|Terminer la quête « Tour d'horizon »",
+"1|Lui parler à nouveau pour commencer la quête {quest:911}",
+"1|{item:272} : le monter de niveau aide à obtenir du butin",
+"1|Faire un défi sur un Domoizelle"
+]
+},
+"2251.56": {
+"of": "c1c84662519f",
+"lines": [
+"1|Objectifs : Dofus Turquoise et tour du monde",
+"1|Commencer le guide « Dofus Turquoise » jusqu'à l'étape 7, sans acheter les ressources des étapes 2 à 4",
+"1|Terminer le donjon « Antre du Dragon Cochon » (gardien à capturer pour le {item:7754})",
+"1|À la fin du donjon, cliquer sur le piédestal à gauche du trône",
+"1|Aller en [-29,-47]",
+"1|Parler à {npc:815}"
+]
+},
+"2251.57": {
+"of": "8b48061f14b8",
+"lines": [
+"1|Objectifs : Koalaks, tour du monde et alignement",
+"1|Facultatif : commencer le guide « Koalaks » jusqu'à l'étape 3",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 146 à l'étape 175",
+"1|Terminer le donjon {dungeon:30} (gardien à capturer pour le {item:7754})",
+"1|Si vous êtes bontarien, parler au Koulosse à la fin du donjon",
+"1|Aller en [-29,-47]",
+"1|Parler à {npc:815}",
+"1|Pour entrer dans le donjon, se placer sur la case devant le PNJ",
+"1|Faire un défi sur {monster:671} et {monster:672}, dans l'Antre du Koulosse"
+]
+},
+"2251.58": {
+"of": "bf3cc48db740",
+"lines": [
+"1|Objectifs : le guide « Royaume d'Amakna », le guide « Koalaks » et le guide « Otomaï 1 »",
+"2|Lire toute l'étape avant de commencer",
+"3|Facultatif : terminer le guide « Koalaks » à partir de l'étape 3",
+"4|Pendant la quête sur les dragodindes, en profiter pour capturer au filet :",
+"5|☐ 3 × {item:7809}",
+"6|☐ 2 × {item:7807}",
+"7|☐ 1 × {item:7864}",
+"8|Facultatif : terminer le guide « Royaume d'Amakna » à partir de l'étape 5, avec les ressources de l'étape 2",
+"9|Facultatif : terminer le guide « Otomaï 1 » à partir de l'étape 5",
+"10|Les dragodindes servent aux 2 guides ci-dessous, puis au guide « Dofus Émeraude »",
+"11|Sans le contenu facultatif, prévoir un seul de chaque pour {item:737}"
+]
+},
+"2251.60": {
+"of": "51f3bc73d15f",
+"lines": [
+"1|Objectifs : Sidimote 2, tour du monde, Dofus Émeraude et alignement",
+"1|Avancer les guides en parallèle jusqu'au donjon {dungeon:15}",
+"1|Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 114 à l'étape 135",
+"1|Continuer le guide « Sidimote 2 » de l'étape 39 à l'étape 52",
+"1|Terminer le guide « Dofus Émeraude » à partir de l'étape 42",
+"1|Terminer le donjon {dungeon:15} (gardien à capturer pour le {item:7754})",
+"1|Terminer le guide « Dofus Émeraude » donne le Dofus Émeraude",
+"1|Terminer le guide « Sidimote 2 ». Aller en [-29,-47] et parler à {npc:815}",
+"1|Cette fois, le guide « Sidimote 2 » n'est pas facultatif : 2 quêtes, de l'étape 40 à la fin, sont des prérequis du Dofus Ivoire"
+]
+},
+"2251.61": {
+"of": "df71a015a74b",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, pour le niveau 100 à 120",
+"3|1. À partir d'ici, choisir un équipement adapté à votre classe et à votre élément",
+"4|Un site de création d'équipements aide à choisir",
+"9|2. Forgemager vos objets pour augmenter votre vitalité",
+"10|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"10|Trophées et dragodinde : au choix"
+],
+"told": [
+3,
+5,
+9
+]
+},
+"2251.62": {
+"of": "36d816f121db",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 90, et chasseur au niveau 110",
+"3|1. Paysan ou alchimiste, du niveau 80 au niveau 90 :",
+"5|Paysan : récolter {item:423} ou fabriquer {item:522}",
+"6|Alchimiste : récolter {item:593} ou fabriquer {item:1405}",
+"8|2. Chasseur, du niveau 100 au niveau 110, réunir :",
+"9|☐ 162 × {item:17140}",
+"10|☐ 162 × {item:423}",
+"11|☐ 162 × {item:2331} ou 17 × {item:16819}",
+"12|Avec ces ressources, fabriquer {item:17185}"
+]
+},
+"2251.63": {
+"of": "ca06d34641f3",
+"lines": [
+"1|Objectifs : Bonta et Brâkmar, alignement et tour du monde",
+"1|Facultatif : commencer le guide « Bonta et Brâkmar » jusqu'à l'étape 17",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 175 à l'étape 201",
+"1|Terminer le donjon « Garde-manger du Rat Blanc »",
+"1|À la fin du donjon, parler à {npc:6612}",
+"1|Aller en [-29,-47]",
+"1|Parler à {npc:815}",
+"1|Ne pas capturer le Rat Blanc pour le Dofus Ocre : il se capture plus tard avec le {monster:943}"
+]
+},
+"2251.64": {
+"of": "f673d3b75334",
+"lines": [
+"1|Objectifs : Bonta et Brâkmar, alignement et tour du monde",
+"1|Facultatif : reprendre le guide « Bonta et Brâkmar » de l'étape 17 à l'étape 42",
+"1|Si vous êtes brâkmarien, reprendre le guide « Alignement Brâkmar » de l'étape 135 à l'étape 165",
+"1|Terminer le donjon « Sousouricière du Rat Noir »",
+"1|Parler à {npc:6616} dans la salle 3, puis au {npc:6614} à la fin du donjon",
+"1|Facultatif : terminer le guide « Bonta et Brâkmar »",
+"1|Aller en [-29,-47]",
+"1|Parler à {npc:815}",
+"1|Aller en [-19,30]",
+"1|Parler à {npc:817}",
+"1|Terminer la quête « Un juge hystérique »",
+"1|Lui parler à nouveau pour commencer la quête {quest:156}",
+"1|Ne pas capturer le Rat Noir pour le Dofus Ocre : il se capture plus tard avec le {monster:943}"
+]
+},
+"2251.65": {
+"of": "7f6234608d4c",
+"lines": [
+"1|Objectifs : Dofus Pourpre, Cania 2 et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:3}",
+"1|Commencer le guide « Dofus Pourpre » jusqu'à l'étape 11",
+"1|Facultatif : commencer le guide « Cania 2 » jusqu'à l'étape 14",
+"1|Terminer le donjon {dungeon:3} (gardien à capturer pour le {item:7754})",
+"1|Parler à {npc:3405} avant et après le Maître Corbac",
+"1|Aller en [-19,30]",
+"1|Parler à {npc:817}",
+"1|Faire un défi sur ces monstres :",
+"1|Rono le Renarbo",
+"1|Horace le Corbac Apprivoisé",
+"1|Kapotie le Buveur",
+"1|Capsaaloock"
+],
+"told": [
+1
+]
+},
+"2251.66": {
+"of": "8b9e6f993e28",
+"lines": [
+"1|Objectifs : {item:23237}, le guide « Pandala 1 » et Ocre d'ambre",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 3 guides en parallèle jusqu'au donjon {dungeon:125}",
+"4|Facultatif : commencer le guide « Pandala 1 » jusqu'à l'étape 31",
+"5|Suivre le guide « Ocre d'ambre » de l'étape 13 à l'étape 19",
+"6|Suivre le guide « Domakuro » de l'étape 30 à l'étape 34",
+"7|Terminer le donjon {dungeon:125} (gardien à capturer pour le {item:7754}) :",
+"8|Faire les 2 tâches de la salle 4, puis parler à {npc:5606} à la fin du donjon pour valider les étapes",
+"9|À l'étape 33, ne pas suivre le chemin de la fin d'étape avant d'avoir avancé les autres guides",
+"10|Valider les quêtes avant de parler à Lumière dorée : elle fait sortir du donjon",
+"11|Faire un défi sur {monster:6322} pour le succès du monstre"
+]
+},
+"2251.67": {
+"of": "1cd9057eb7fc",
+"lines": [
+"1|Objectif : Ecaflipus 1",
+"2|Facultatif : suivre le guide « Ecaflipus 1 »",
+"4|Faire un défi sur {monster:4278}, donjon {dungeon:93} pour le succès du monstre"
+]
+},
+"2251.68": {
+"of": "a2090d7202d2",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 100, et chasseur au niveau 120",
+"3|1. Paysan ou alchimiste, du niveau 90 au niveau 100 :",
+"5|Paysan : récolter {item:423} ou fabriquer {item:16432}",
+"6|Alchimiste : récolter {item:593} ou fabriquer {item:1713}",
+"8|2. Chasseur, du niveau 110 au niveau 120, réunir :",
+"9|☐ 162 × {item:17142}",
+"10|☐ 162 × {item:423}",
+"11|☐ 162 × {item:6671} ou 17 × {item:16828}",
+"12|Avec ces ressources, fabriquer {item:17187}"
+]
+},
+"2251.69": {
+"of": "e79a94818002",
+"lines": [
+"1|Objectifs : Dofus des Glaces (partie 1) et tour du monde",
+"1|Continuer le guide « Frigost 1 » de l'étape 6 à l'étape 66",
+"1|Terminer le donjon « Serre du Royalmouth »",
+"1|Aller en [-19,30]",
+"1|Parler à {npc:817}"
+]
+},
+"2251.70": {
+"of": "0a149273d451",
+"lines": [
+"1|Objectifs : Dofus Pourpre et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Continuer le guide « Dofus Pourpre » de l'étape 11 à l'étape 14",
+"1|Terminer le donjon « Centre du labyrinthe du Minotoror » :",
+"1|À la fin du donjon, cliquer sur le trône",
+"1|Parler à {npc:2482}",
+"1|Aller en [-19,30]",
+"1|Parler à {npc:817}",
+"1|Ne pas capturer le Minotoror pour le Dofus Ocre : il se capture plus tard avec le {monster:827}"
+]
+},
+"2251.71": {
+"of": "327e2ec11c5b",
+"lines": [
+"1|Objectifs : le guide « Cania 2 », {item:694} et alignement",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 3 guides en parallèle jusqu'au donjon {dungeon:80}",
+"4|Facultatif : suivre le guide « Cania 2 » jusqu'à l'étape 25",
+"5|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 165 à l'étape 243",
+"6|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 201 à l'étape 276",
+"7|Continuer le guide « Dofus Pourpre » de l'étape 15 à l'étape 16",
+"8|Terminer le donjon {dungeon:80} (gardien à capturer pour le {item:7754})",
+"9|Si vous êtes brâkmarien, cliquer sur le livre dans la quatrième salle",
+"10|☐ Capturer {monster:3618}, {item:9688}",
+"11|À la fin du donjon, parler à {npc:2486}",
+"12|☐ Facultatif : capturer {monster:3618} à nouveau",
+"13|Facultatif : terminer le guide « Cania 2 »",
+"14|Conseil : faire un défi sur {monster:3619}",
+"15|Capturer ce gardien 2 fois en tout : une pour {item:7754}, une pour le guide « Cania 2 »",
+"16|Pour ne pas le refaire, garder la capture pour le guide : {item:7754} est moins urgent"
+]
+},
+"2251.72": {
+"of": "a40c3cd75bf1",
+"lines": [
+"1|Objectifs : Dofus Pourpre et tour du monde",
+"1|Reprendre le guide « Dofus Pourpre » de l'étape 16 à l'étape 18, sans faire la {dungeon:50}",
+"1|Terminer le donjon « Goulet du Rasboul » (gardien à capturer pour le {item:7754})",
+"1|Aller en [-45,19]",
+"1|Parler à {npc:1580}",
+"1|Terminer la quête « Tour à tour »",
+"1|Lui parler à nouveau pour commencer la quête {quest:912}"
+]
+},
+"2251.73": {
+"of": "3fbfcd9176c7",
+"lines": [
+"1|Objectifs : Dofus Pourpre et tour du monde",
+"1|Continuer le guide « Dofus Pourpre » de l'étape 18 à l'étape 19",
+"1|Terminer le donjon {dungeon:50} (gardien à capturer pour le {item:7754})",
+"1|Aller en [-19,30]",
+"1|Parler à {npc:817}"
+]
+},
+"2251.74": {
+"of": "a58ab5debc90",
+"lines": [
+"1|Objectifs : Dofus Pourpre et tour du monde",
+"1|Reprendre le guide « Dofus Pourpre » de l'étape 19 à l'étape 23",
+"1|Terminer le donjon « Antre du Blop Multicolore Royal » (gardien à capturer pour le {item:7754})",
+"1|Aller en [-45,19] et parler à {npc:1580} pour faire avancer {quest:912}",
+"1|Aller en [16,27]",
+"1|Parler à {npc:1581}",
+"1|Terminer la quête « Tour de table »",
+"1|Lui parler à nouveau pour commencer la quête {quest:913}"
+]
+},
+"2251.75": {
+"of": "6d49e158cc60",
+"lines": [
+"1|Objectifs : {item:694} et le guide « Srambad 1 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:81}",
+"4|Suivre le guide « Dofus Pourpre » de l'étape 23 à l'étape 28",
+"5|Suivre le guide « Srambad 1 »",
+"6|Terminer le donjon {dungeon:81}",
+"7|À la fin du donjon, parler à {npc:2449} pour les 2 guides",
+"8|Faire un défi contre {monster:3753} pour le succès des monstres"
+]
+},
+"2251.77": {
+"of": "1a9b18307d5d",
+"lines": [
+"1|Objectifs : {item:7114} et le guide « Xélorium 1 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:85}",
+"3|Commencer le guide « Dofus Ébène » jusqu'à l'étape 12",
+"4|Suivre le guide « Xélorium 1 »",
+"5|Terminer le donjon {dungeon:85}",
+"6|À la fin du donjon, utiliser {item:15874}",
+"7|{dungeon:46} se fait une première fois à l'étape 6 du guide « Dofus Ébène », puis à l'étape 79 de ce guide",
+"8|Faire un défi contre {monster:3852} pour le succès des monstres",
+"9|Vous obtenez ainsi 2 × {item:8072}, avec une chance d'avoir un jet parfait"
+]
+},
+"2251.78": {
+"of": "a5b0fb76cab6",
+"lines": [
+"1|Objectifs : Dofus Ébène et tour du monde",
+"1|Lire toute l'étape avant de commencer",
+"1|Continuer le guide « Dofus Ébène » de l'étape 12 à l'étape 31",
+"1|Terminer le donjon {dungeon:7} (gardien à capturer pour le {item:7754})",
+"1|À la fin du donjon, parler à {npc:4655}",
+"1|Aller en [-19,30]",
+"1|Parler à {npc:817}",
+"1|Aller en [-6,-37]",
+"1|Parler à {npc:813}",
+"1|Terminer la quête « Des donjons, encore des donjons »",
+"1|Lui parler à nouveau pour commencer la quête {quest:157}"
+]
+},
+"2251.79": {
+"of": "52f360130ccb",
+"lines": [
+"1|Objectif : Tour du monde",
+"7|Terminer le donjon {dungeon:46} (gardien à capturer pour le {item:7754})",
+"8|À la fin du donjon, parler à {npc:763} pour obtenir le sort Boomerang Perfide",
+"9|Aller en [-6,-37]",
+"9|Parler à {npc:813}"
+]
+},
+"2251.80": {
+"of": "76e4ef3d8170",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, pour le niveau 120 à 130",
+"3|1. Choisir un équipement adapté à votre classe et à votre élément",
+"6|2. Forgemager vos objets pour augmenter votre vitalité",
+"7|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"7|Trophées et dragodinde : au choix"
+],
+"told": [
+3,
+6
+]
+},
+"2251.81": {
+"of": "aad861712229",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 110, et chasseur au niveau 130",
+"3|1. Paysan ou alchimiste, du niveau 100 au niveau 110 :",
+"5|Paysan : récolter {item:532} ou fabriquer {item:539}",
+"6|Alchimiste : récolter {item:594} ou fabriquer {item:1406}",
+"8|2. Chasseur, du niveau 120 au niveau 130, réunir :",
+"9|☐ 161 × {item:17144}",
+"10|☐ 161 × {item:532}",
+"11|☐ 161 × {item:1984} ou 17 × {item:16820}",
+"12|Avec ces ressources, fabriquer {item:17189}"
+]
+},
+"2251.82": {
+"of": "bd8cb63e6f47",
+"lines": [
+"1|Objectifs : {item:23237}, le guide « Pandala 1 », alignement et tour du monde",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 3 guides en parallèle jusqu'au donjon {dungeon:126}",
+"4|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 276 à l'étape 283",
+"5|Suivre le guide « Domakuro » de l'étape 34 à l'étape 45",
+"6|Facultatif : suivre le guide « Pandala 1 » de l'étape 31 à l'étape 39",
+"7|Terminer le donjon {dungeon:126} (gardien à capturer pour le {item:7754})",
+"8|Si vous êtes bontarien, cliquer sur l'échelle salle 4",
+"9|À la fin du donjon, parler à {npc:708}",
+"10|Aller en [-6,-37]",
+"10|Parler à {npc:813}",
+"11|Faire en même temps le donjon de l'étape 45 du guide « Domakuro » et ce qu'il faut obtenir à l'étape 39 du guide « Pandala 1 »",
+"12|Faire un défi sur {monster:6219}"
+]
+},
+"2251.83": {
+"of": "d9e86427f487",
+"lines": [
+"1|Objectifs : {item:23237} et le guide « Pandala 1 »",
+"2|Suivre le guide « Domakuro » de l'étape 45 à l'étape 75",
+"3|Facultatif : suivre le guide « Pandala 1 » de l'étape 39 à l'étape 71",
+"4|Terminer le donjon {dungeon:123}",
+"5|À la fin du donjon, parler à {npc:5619} avec {npc:5618}",
+"6|Faire en même temps le donjon de l'étape 75 du guide « Domakuro » et les monstres à vaincre dès l'étape 71 du guide « Pandala 1 »",
+"7|Faire un défi sur {monster:6247} pour le succès du monstre"
+]
+},
+"2251.84": {
+"of": "aac285243dc7",
+"lines": [
+"1|Objectifs : le guide « Saharach 2 » et prérequis de {item:739}",
+"2|☐ Pour préparer {item:739}, terminer les donjons {dungeon:55} et {dungeon:56}",
+"3|Facultatif : faire en entier le guide « Saharach 2 »",
+"4|Terminer le donjon {dungeon:101}",
+"5|Ces 2 donjons ouvrent l'accès au Berceau d'Alma et aux Larmes d'Ouronigride, nécessaires pour {item:739}",
+"7|Faire un défi sur {monster:4608}"
+]
+},
+"2251.85": {
+"of": "e9badc35a380",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 120, et chasseur au niveau 140",
+"3|1. Paysan ou alchimiste, du niveau 110 au niveau 120 :",
+"5|Paysan : récolter {item:532} ou fabriquer {item:1738}",
+"6|Alchimiste : récolter {item:594} ou fabriquer {item:16409}",
+"8|2. Chasseur, du niveau 130 au niveau 140, réunir :",
+"9|☐ 160 × {item:17146}",
+"10|☐ 160 × {item:532}",
+"11|☐ 160 × {item:1734} ou 16 × {item:16821}",
+"12|Avec ces ressources, fabriquer {item:17191}"
+]
+},
+"2251.86": {
+"of": "e54b0ca12178",
+"lines": [
+"1|Objectifs : alignement et tour du monde",
+"2|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 243 à l'étape 290",
+"3|Terminer le donjon {dungeon:124} (gardien à capturer pour le {item:7754})",
+"4|Aller en [-6,-37]",
+"4|Parler à {npc:813}",
+"5|Conseil : faire un défi sur {monster:6255}",
+"6|{dungeon:124} sera à refaire à l'étape 88 de ce guide"
+]
+},
+"2251.87": {
+"of": "7bab187010be",
+"lines": [
+"1|Objectifs : Dofus Turquoise, prérequis du Dofus Sylvestre, tour du monde et alignement",
+"1|Lire toute l'étape avant de commencer",
+"1|Avancer les guides en parallèle jusqu'au donjon {dungeon:10}",
+"1|Continuer le guide « Dofus Turquoise » de l'étape 7 à l'étape 8",
+"1|Continuer le guide « L'arbre qui cache la forêt » de l'étape 25 à l'étape 33",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 283 à l'étape 347",
+"1|Terminer le donjon {dungeon:10} (gardien à capturer pour le {item:7754})",
+"1|À la fin du donjon, penser à aller dans la salle annexe",
+"1|Aller en [-6,-37] et parler à {npc:813} pour faire avancer {quest:157}"
+]
+},
+"2251.88": {
+"of": "6c2478f2216a",
+"lines": [
+"1|Objectifs : {item:23237} et {item:739}",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:124}",
+"3|Suivre le guide « Domakuro » de l'étape 75 à l'étape 99",
+"4|Facultatif : suivre le guide « Pandala 1 » de l'étape 71 à l'étape 76",
+"5|Suivre le guide « Dofus Turquoise » de l'étape 9 à l'étape 39",
+"6|Terminer le donjon {dungeon:124} avec {item:28444}",
+"7|Obtenir en même temps les objets de l'étape 86 du guide « Domakuro » et ceux de l'étape 76 du guide « Pandala 1 »",
+"8|Ne pas faire le donjon {dungeon:124} : il se commence à la salle 1, à l'étape 99 du guide « Domakuro »"
+]
+},
+"2251.89": {
+"of": "1f3161349d73",
+"lines": [
+"1|Objectifs : {item:23237} et le guide « Pandala 1 »",
+"2|Lire toute l'étape avant de commencer",
+"3|Suivre le guide « Domakuro » de l'étape 99 à l'étape 109",
+"4|Facultatif : suivre le guide « Pandala 1 » de l'étape 76 à l'étape 112",
+"5|Terminer le donjon {dungeon:122} (gardien à capturer pour le {item:7754})",
+"6|À la fin du donjon, parler au PNJ",
+"7|Terminer le guide « Domakuro » : il donne le {item:23237}",
+"9|Faire en même temps le donjon de l'étape 108 du guide « Domakuro » et les monstres à vaincre à l'étape 112 du guide « Pandala 1 »",
+"10|Faire un défi sur {monster:6213} pour le succès du monstre"
+]
+},
+"2251.90": {
+"of": "8448fc632bd0",
+"lines": [
+"1|Objectif : le guide « Pandala 1 »",
+"2|Facultatif : terminer le guide « Pandala 1 » à partir de l'étape 112",
+"2|Il demande de faire chaque jour :",
+"4|1 quête de la série martiale de Pandawushu (dojo)",
+"4|4 esprits à trouver avec {item:23317}, pour la quête {quest:2157}",
+"5|La série de Pandawushu va de Pandala 1 à Pandala 3 et donne l'attitude Pandawushu",
+"6|Tous les succès de Pandala 1 (donjons, quêtes, monstres, exploration) donnent un ornement"
+]
+},
+"2251.91": {
+"of": "db72e5443fb6",
+"lines": [
+"1|Objectifs : {item:7043} (partie 1), {item:739} et tour du monde",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:55}",
+"4|Suivre le guide « Frigost 1 » de l'étape 65 à l'étape 86",
+"5|Suivre le guide « Dofus Turquoise » de l'étape 40 à l'étape 41",
+"6|Terminer le donjon {dungeon:55} avec {item:28448}",
+"7|Terminer le donjon {dungeon:51} (gardien à capturer pour le {item:7754}), avec {item:28447}",
+"8|Aller en [16,27]",
+"8|Parler à {npc:1581} pour terminer la quête {quest:913}",
+"9|Lui parler à nouveau pour commencer la quête {quest:914}",
+"10|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat, sinon la quête peut ne pas se valider"
+]
+},
+"2251.92": {
+"of": "8754eba72bb0",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, pour le niveau 150 à 160",
+"3|1. Choisir un équipement adapté à votre classe et à votre élément",
+"6|2. Forgemager vos objets pour augmenter votre vitalité",
+"7|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"7|Trophées et dragodinde : au choix"
+],
+"told": [
+3,
+6
+]
+},
+"2251.93": {
+"of": "7916f08b36b2",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 130, et chasseur au niveau 150",
+"3|1. Paysan ou alchimiste, du niveau 120 au niveau 130 :",
+"5|Paysan : récolter {item:405} ou fabriquer {item:526}",
+"6|Alchimiste : récolter {item:7059} ou fabriquer {item:16410}",
+"8|2. Chasseur, du niveau 140 au niveau 150, réunir :",
+"9|☐ 160 × {item:17148}",
+"10|☐ 160 × {item:405}",
+"11|☐ 160 × {item:2012} ou 16 × {item:16836}",
+"12|Avec ces ressources, fabriquer {item:17193}"
+]
+},
+"2251.94": {
+"of": "f5e76078354a",
+"lines": [
+"1|Objectifs : Ocre d'ambre et Forêt maléfique",
+"2|Lire toute l'étape avant de commencer",
+"3|Suivre le guide « Ocre d'ambre » de l'étape 19 à l'étape 22",
+"3|Commencer la quête {quest:2451}",
+"4|Facultatif : suivre le guide « Forêt maléfique »",
+"5|Terminer le donjon {dungeon:139} (gardien à capturer pour le {item:7754})",
+"6|Penser à faire les actions des 2 guides à la fin du donjon",
+"7|Pour ne pas faire tout le guide, se limiter aux étapes 19 à 27 du guide « Forêt maléfique »",
+"8|Faire un défi sur {monster:6874}"
+]
+},
+"2251.95": {
+"of": "34b044f12525",
+"lines": [
+"1|Objectifs : Dofus des Glaces (partie 1) et Dofus Turquoise",
+"1|Lire toute l'étape avant de commencer",
+"1|Continuer le guide « Frigost 1 » de l'étape 86 à l'étape 105",
+"1|Continuer le guide « Dofus Turquoise » de l'étape 42 à l'étape 60",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 348 à l'étape 363",
+"1|Si vous êtes brâkmarien, continuer le guide « Alignement Brâkmar » de l'étape 290 à l'étape 304",
+"1|Terminer le donjon {dungeon:44} (gardien à capturer pour le {item:7754}) avec {item:28445}",
+"1|Aller en [16,27]",
+"1|Parler à {npc:1581}",
+"1|Terminer la quête « Tour de rein »",
+"1|Lui parler à nouveau pour commencer la quête {quest:915}"
+]
+},
+"2251.96": {
+"of": "63060b10fa16",
+"lines": [
+"1|Objectifs : tour du monde, {item:739} et le guide « Otomaï 3 »",
+"2|Terminer le donjon {dungeon:53} (gardien à capturer pour le {item:7754})",
+"3|Aller en [-6,-37]",
+"3|Parler à {npc:813}",
+"4|Facultatif : suivre le guide « Otomaï 3 »",
+"5|Suivre le guide « Dofus Turquoise » à partir de l'étape 62",
+"6|Terminer le donjon {dungeon:56} avec {item:28449}",
+"8|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat",
+"9|L'étape 61 est passée pour l'instant : elle se fait plus tard"
+]
+},
+"2251.97": {
+"of": "00667984fb99",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 140, et chasseur au niveau 160",
+"3|1. Paysan ou alchimiste, du niveau 130 au niveau 140 :",
+"5|Paysan : récolter {item:405} ou fabriquer {item:520}",
+"6|Alchimiste : récolter {item:7059} ou fabriquer {item:16412}",
+"8|2. Chasseur, du niveau 150 au niveau 160, réunir :",
+"9|☐ 159 × {item:17150}",
+"10|☐ 159 × {item:405}",
+"11|☐ 159 × {item:1977} ou 16 × {item:16825}",
+"12|Avec ces ressources, fabriquer {item:17195}"
+]
+},
+"2251.98": {
+"of": "3735c5ff7b33",
+"lines": [
+"1|Objectifs : {item:739} et tour du monde",
+"2|Terminer le donjon {dungeon:28} (gardien à capturer pour le {item:7754}) avec {item:28450}",
+"3|Aller en [16,27]",
+"3|Parler à {npc:1581} pour terminer la quête {quest:915}",
+"4|Lui parler à nouveau pour commencer la quête {quest:916}",
+"5|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
+]
+},
+"2251.99": {
+"of": "9e86353dd6f8",
+"lines": [
+"1|Objectifs : Dofus des Glaces (partie 1) et Dofus Turquoise",
+"1|Continuer le guide « Frigost 1 » de l'étape 105 à l'étape 152",
+"1|Terminer le donjon {dungeon:57} avec {item:28451}",
+"1|Continuer le guide « Dofus Turquoise » de l'étape 63 à l'étape 68, pour fabriquer les idoles suivantes",
+"1|Elle sert seulement sans accès aux larmes d'Ouronigride, déjà obtenu à l'étape 84",
+"1|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
+]
+},
+"2251.100": {
+"of": "9c1592603bd7",
+"lines": [
+"1|Objectifs : le guide « Enutrosor 2 » et {item:739}",
+"2|Suivre le guide « Enutrosor 2 »",
+"3|Terminer le donjon {dungeon:79} à partir de l'étape 50, avec {item:28446}",
+"4|Faire un défi contre {monster:3651} pour le succès des monstres",
+"5|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
+]
+},
+"2251.101": {
+"of": "26917665b623",
+"lines": [
+"1|Objectifs : le guide « Cania 3 », {item:739} et alignement",
+"2|Lire toute l'étape avant de commencer",
+"3|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 363 à l'étape 387",
+"4|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 304 à l'étape 341",
+"5|Commencer le guide « Cania 3 » jusqu'à l'étape 50",
+"6|Facultatif : terminer le guide « Cania 3 »",
+"7|Terminer le donjon {dungeon:75} avec {item:28452}",
+"8|À la fin du donjon, parler à {npc:2294}",
+"9|Avancer ce guide au moins jusqu'à l'étape 50 : c'est nécessaire pour un prérequis de {item:26066}",
+"10|Faire un défi sur {monster:3557}",
+"11|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
+]
+},
+"2251.102": {
+"of": "529553a73050",
+"lines": [
+"1|Objectifs : le guide « Ecaflipus 2 » et {item:23408}",
+"2|Facultatif : suivre le guide « Ecaflipus 2 »",
+"3|Commencer le guide « Dorigami » jusqu'à l'étape 15",
+"4|Faire un défi dans {dungeon:94} pour le succès des monstres",
+"5|Faire un défi sur {monster:6387}, donjon {dungeon:132}"
+]
+},
+"2251.103": {
+"of": "67b719a094ed",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 150, et chasseur au niveau 170",
+"3|1. Paysan ou alchimiste, du niveau 140 au niveau 150 :",
+"5|Paysan : récolter {item:425} ou fabriquer {item:2635}",
+"6|Alchimiste : récolter {item:16385} ou fabriquer {item:8913}",
+"8|2. Chasseur, du niveau 160 au niveau 170, réunir :",
+"9|☐ 159 × {item:20448}",
+"10|☐ 318 × {item:425}",
+"11|☐ 159 × {item:311} ou 16 × {item:16824}",
+"12|Avec ces ressources, fabriquer {item:17197}"
+]
+},
+"2251.104": {
+"of": "eaa3d21f0927",
+"lines": [
+"1|Objectifs : Dofus des Glaces (partie 1), Dorigami et Ocre d'ambre",
+"1|Lire toute l'étape avant de commencer",
+"1|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:131}",
+"1|Terminer le guide « Frigost 1 » à partir de l'étape 152",
+"1|Terminer le donjon « Tanière Givrefoux »",
+"1|Terminer le guide « Dorigami » à partir de l'étape 15",
+"1|Terminer le guide « Ocre d'ambre » à partir de l'étape 22",
+"1|Terminer le donjon {dungeon:131}, en faisant en même temps l'étape 17 du guide « Dorigami » et l'étape 26 du guide « Ocre d'ambre »",
+"1|Le guide « Dorigami », une fois terminé, donne le Dorigami",
+"1|Après le donjon, débloquer le zaap du village enneigé en [-77,-73]",
+"1|Faire un défi sur un {monster:6393}"
+]
+},
+"2251.105": {
+"of": "44cff6020266",
+"lines": [
+"1|Objectifs : Pandala 2, Xélorium 2 et alignement",
+"1|Facultatif : faire le guide « Pandala 2 »",
+"1|Faire le guide « Xélorium 2 » en entier",
+"1|Si vous êtes bontarien, continuer le guide « Alignement Bonta » de l'étape 387 à l'étape 477"
+]
+},
+"2251.106": {
+"of": "5802aff82cf5",
+"lines": [
+"1|Objectifs : le guide « Saharach 3 », prérequis de {item:19398} et de {item:26066}",
+"2|Terminer le guide « Fratrie des Oubliés » à partir de l'étape 49, en commençant {quest:1934}",
+"3|Facultatif : commencer le guide « Saharach 3 » jusqu'à l'étape 30",
+"4|Conseil : faire un défi sur {monster:4727}, donjon {dungeon:102}"
+]
+},
+"2251.107": {
+"of": "25373f2a282d",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, pour le niveau 180 à 190",
+"3|1. Choisir un équipement adapté à votre classe et à votre élément",
+"6|2. Forgemager vos objets pour augmenter votre vitalité",
+"7|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"7|Trophées et dragodinde : au choix"
+],
+"told": [
+3,
+6
+]
+},
+"2251.108": {
+"of": "5b13571525d3",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 160, et chasseur au niveau 180",
+"3|1. Paysan ou alchimiste, du niveau 150 au niveau 160 :",
+"5|Paysan : récolter {item:425} ou fabriquer {item:527}",
+"6|Alchimiste : récolter {item:16385} ou fabriquer {item:16414}",
+"8|2. Chasseur, du niveau 170 au niveau 180, réunir :",
+"9|☐ 159 × {item:17154}",
+"10|☐ 318 × {item:425}",
+"11|☐ 159 × {item:519} ou 17 × {item:16833}",
+"12|Avec ces ressources, fabriquer {item:17199}"
+]
+},
+"2251.109": {
+"of": "9f9414698eca",
+"lines": [
+"1|Objectifs : {item:7043} (partie 2), {item:739}, alignement et prérequis de {item:29134}",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 3 guides en parallèle jusqu'au donjon {dungeon:59}",
+"4|Commencer le guide « Frigost 2 » jusqu'à l'étape 32",
+"5|Suivre le guide « L'arbre qui cache la forêt » de l'étape 33 à l'étape 48",
+"6|À la fin du donjon, ne pas sortir",
+"7|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 477 à l'étape 602",
+"7|Ne pas faire les quêtes de l'ordre 4 (de l'étape 507 à l'étape 533) : passer directement à l'étape 534",
+"9|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 341 à l'étape 525",
+"9|Ne pas faire les quêtes de l'ordre 4 (de l'étape 450 à l'étape 478) : passer directement à l'étape 479",
+"11|Terminer le donjon {dungeon:59} avec {item:28453}",
+"12|À chaque essai contre le gardien, double-cliquer sur l'idole avant le combat"
+],
+"told": [
+8,
+10
+]
+},
+"2251.110": {
+"of": "203bb27745f6",
+"lines": [
+"1|Objectifs : {item:739} et le guide « Sidimote 3 »",
+"2|Terminer le guide « Dofus Turquoise » à partir de l'étape 72",
+"3|Facultatif : suivre le guide « Sidimote 3 »",
+"4|Terminer le guide « Dofus Turquoise »",
+"4|Obtenir {item:739}"
+]
+},
+"2251.111": {
+"of": "de7e31ca5e43",
+"lines": [
+"1|Objectif : Tour du monde",
+"2|Terminer le donjon {dungeon:14} (gardien à capturer pour le {item:7754})",
+"3|Aller en [-6,-37]",
+"3|Parler à {npc:813} pour faire avancer la quête {quest:157}",
+"3|Aller en [6,-18]",
+"3|Parler à {npc:4370} pour terminer la quête {quest:157}",
+"4|Lui parler à nouveau pour commencer la quête {quest:893}",
+"5|Aller en [-6,-37]",
+"5|Parler à {npc:813} pour terminer la quête {quest:893}",
+"6|Vous terminez le succès Le tour du monde en 27 donjons",
+"7|Conseil : faire un défi sur {monster:488}"
+]
+},
+"2251.112": {
+"of": "7f0602f24d38",
+"lines": [
+"1|Objectifs : Sidimote 4 et alignement",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:22}",
+"4|Facultatif : suivre le guide « Sidimote 4 »",
+"5|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 507 à l'étape 533",
+"6|Si vous êtes brâkmarien, reprendre le guide « Alignement Brâkmar » de l'étape 450 à l'étape 478",
+"7|Terminer le donjon {dungeon:22} (gardien à capturer pour le {item:7754})",
+"8|Facultatif : avec le guide, cliquer sur les objectifs dans les salles du donjon",
+"9|Aller en [16,27]",
+"9|Parler à {npc:1581} pour terminer la quête {quest:916}",
+"10|Lui parler à nouveau pour commencer la quête {quest:917}"
+]
+},
+"2251.114": {
+"of": "4d9a6aa6c7ac",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 170, et chasseur au niveau 190",
+"3|1. Paysan ou alchimiste, du niveau 160 au niveau 170 :",
+"5|Paysan : récolter {item:16454} ou fabriquer {item:16437}",
+"6|Alchimiste : récolter {item:16387} ou fabriquer {item:16415}",
+"8|2. Chasseur, du niveau 180 au niveau 190, réunir :",
+"9|☐ 158 × {item:17156}",
+"10|☐ 316 × {item:16454}",
+"11|☐ 158 × {item:1986} ou 16 × {item:16834}",
+"12|Avec ces ressources, fabriquer {item:17201}"
+]
+},
+"2251.116": {
+"of": "eaf3fa6159cc",
+"lines": [
+"1|Objectifs : alignement et Justiciers",
+"2|Facultatif : suivre le guide « Justiciers » de l'étape 19 à l'étape 28",
+"3|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 602 à l'étape 648",
+"4|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 525 à l'étape 563",
+"5|Terminer le donjon {dungeon:62}",
+"6|Facultatif : dans la deuxième salle, cliquer sur la caisse",
+"7|Si vous êtes bontarien, à la fin du donjon, parler à {npc:2050}",
+"8|Si vous êtes brâkmarien, à la fin du donjon, cliquer sur la flamme de couleur bleue",
+"9|Conseil : faire un défi sur {monster:2937} pour le succès du monstre"
+]
+},
+"2251.117": {
+"of": "9136632ad5da",
+"lines": [
+"1|Objectifs : Nimotopia et Justiciers",
+"2|Facultatif : suivre le guide « Justiciers » de l'étape 28 à l'étape 30",
+"3|Terminer le donjon {dungeon:74}",
+"4|Facultatif : avec le guide, parler à {npc:2216} à la fin du donjon",
+"5|Faire en entier le guide « Nimotopia »",
+"6|Terminer le donjon {dungeon:104}",
+"7|À l'étape 50, parler à {npc:3821} dans la cinquième salle, puis faire les actions à la fin du donjon",
+"8|Conseil : faire un défi sur {monster:3570} pour le succès du monstre",
+"9|Faire un défi sur {monster:4804} pour le succès du monstre"
+]
+},
+"2251.119": {
+"of": "f0648d4c50bf",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, pour le niveau 199 ou 200",
+"3|1. Selon votre niveau et vos kamas, passer directement à un équipement de niveau 200 peut valoir le coup",
+"4|Sinon, choisir un équipement de niveau 199 adapté à votre classe et à votre élément",
+"7|2. Forgemager vos objets pour augmenter votre vitalité",
+"8|3. Si vous êtes chasseur, forgemager votre arme avec {item:10057}",
+"8|Trophées et dragodinde : au choix"
+],
+"told": [
+4,
+7
+]
+},
+"2251.120": {
+"of": "eec69a48c181",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste au niveau 180, et chasseur au niveau 200",
+"3|1. Paysan ou alchimiste, du niveau 170 au niveau 180 :",
+"5|Paysan : récolter {item:16454} ou fabriquer {item:1737}",
+"6|Alchimiste : récolter {item:16387} ou fabriquer {item:16722}",
+"8|2. Chasseur, du niveau 190 au niveau 200, réunir :",
+"9|☐ 158 × {item:17158}",
+"10|☐ 316 × {item:16454}",
+"11|☐ 158 × {item:1985} ou 16 × {item:16835}",
+"12|Avec ces ressources, fabriquer {item:17203}",
+"13|Vous êtes Chasseur 200",
+"14|Dès maintenant, les gardiens de niveau 200 peuvent donner {item:17161}",
+"15|En garder 2 par personnage pour le guide « Dofus Vulbis »"
+]
+},
+"2251.121": {
+"of": "4744bc81fbf6",
+"lines": [
+"1|Objectifs : {item:6980} et Eliocalypse",
+"2|Commencer le guide « Eliocalypse : résonance » jusqu'à l'étape 26",
+"3|Commencer le guide « Dofus Vulbis » jusqu'à l'étape 10 pour pouvoir obtenir {item:21189}",
+"4|Cette partie compte : chaque gardien de niveau 200 donne une petite chance d'obtenir {item:21189}"
+]
+},
+"2251.123": {
+"of": "ec58bafe58c2",
+"lines": [
+"1|Objectifs : {item:7043} (partie 3) et alignement",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:69}",
+"4|Suivre le guide « Frigost 3 et Dofus des Glaces » de l'étape 82 à l'étape 84",
+"5|Si vous êtes bontarien, suivre le guide « Alignement Bonta » de l'étape 648 à l'étape 718",
+"6|Si vous êtes brâkmarien, suivre le guide « Alignement Brâkmar » de l'étape 563 à l'étape 636",
+"7|Terminer le donjon {dungeon:69}",
+"8|À la fin du donjon, parler à {npc:2040}",
+"9|Conseil : faire un défi sur {monster:3390} pour le succès du monstre"
+]
+},
+"2251.124": {
+"of": "a0d0ac4c9920",
+"lines": [
+"1|Objectif : Dofus des Glaces",
+"1|Terminer le guide « Frigost 3 et Dofus des Glaces » à partir de l'étape 84",
+"1|Facultatif : faire le guide « Frigost : compléments »",
+"1|Terminer le « Donjon du Comte Harebourg »",
+"1|Terminer le guide « Frigost 3 et Dofus des Glaces » donne le Dofus des Glaces",
+"1|Faire un défi contre {monster:3411} pour le succès des monstres",
+"1|Le guide « Frigost : compléments » se fait sur la durée : le finir plus tard est possible",
+"1|Cela ne bloque pas la suite"
+]
+},
+"2251.126": {
+"of": "df5fb5a65157",
+"lines": [
+"1|Objectifs : alignement, Justiciers et tour du monde",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:73}",
+"3|Terminer le guide « Alignement Bonta » ou le guide « Alignement Brâkmar »",
+"4|Facultatif : terminer le guide « Justiciers » à partir de l'étape 30",
+"5|Terminer le donjon {dungeon:73}",
+"6|Aller en [16,27]",
+"6|Parler à {npc:1581} pour terminer la quête {quest:917}",
+"7|Lui parler à nouveau pour commencer la quête {quest:918}"
+]
+},
+"2251.128": {
+"of": "db7946a911e2",
+"lines": [
+"2|Étape bonus : améliorer votre équipement, au niveau 200",
+"3|Le choix est libre, selon vos kamas :",
+"4|Si le {item:7754} est terminé : viser des objets avec PA ou PM en plus",
+"5|Sinon : un équipement peu cher, sans {item:6980} ni {item:7754}"
+],
+"told": [
+3,
+4,
+5,
+6
+]
+},
+"2251.129": {
+"of": "e3578684d982",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste du niveau 180 au niveau 190",
+"4|Paysan : récolter {item:16456} ou fabriquer {item:2636}",
+"5|Alchimiste : récolter {item:16389} ou fabriquer {item:16417}"
+]
+},
+"2251.130": {
+"of": "7a5255a4bebc",
+"lines": [
+"1|Objectifs : {item:7115} et le guide « Ecaflipus 3 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:95}",
+"3|Commencer le guide « Dofus Ivoire » jusqu'à l'étape 11",
+"4|Facultatif : suivre le guide « Ecaflipus 3 »",
+"5|Terminer le donjon {dungeon:95}",
+"6|À la fin du donjon, ne pas sortir : il y a des actions à faire pour les 2 guides",
+"7|Conseil : faire un défi sur {monster:4263} pour le succès du monstre"
+]
+},
+"2251.131": {
+"of": "83b53c3cd073",
+"lines": [
+"1|Objectifs : {item:7115} et le guide « Roc des Salbatroces »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:84}",
+"3|Commencer le guide « Osavora » jusqu'à l'étape 34, sans acheter {item:31653} ni ces ressources",
+"4|Suivre le guide « Dofus Ivoire » jusqu'à l'étape 31",
+"5|Facultatif : suivre le guide « Roc des Salbatroces »",
+"6|Terminer le donjon {dungeon:84}",
+"7|À la fin du donjon, parler à {npc:2635}",
+"8|Facultatif : à la fin du donjon, parler à {npc:2641} salle 4",
+"8|Parler à {npc:2635}",
+"9|But : débloquer les objets de quête des donjons {dungeon:82}, {dungeon:76} et {dungeon:84}",
+"10|Faire un défi sur {monster:3827} pour le succès du monstre"
+]
+},
+"2251.132": {
+"of": "ec3f917461bf",
+"lines": [
+"1|Objectifs : {item:7115} et le guide « Enutrosor 3 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:76}",
+"3|Suivre le guide « Dofus Ivoire » de l'étape 31 à l'étape 38",
+"4|Suivre le guide « Enutrosor 3 »",
+"5|Terminer le donjon {dungeon:76}",
+"6|À la fin du donjon, parler à {npc:4104}",
+"7|À la fin du donjon, parler à Roi Nidas",
+"8|Conseil : faire un défi sur {monster:3648} pour le succès du monstre"
+]
+},
+"2251.133": {
+"of": "0b979afe2325",
+"lines": [
+"1|Objectifs : {item:7115} et le guide « Saharach 3 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:103}",
+"3|Suivre le guide « Dofus Ivoire » de l'étape 38 à l'étape 56",
+"4|Facultatif : terminer le guide « Saharach 3 » à partir de l'étape 31",
+"5|Terminer le donjon {dungeon:103}",
+"6|À la fin du donjon, ne pas sortir : il y a des actions à faire pour les 2 guides",
+"7|Conseil : faire un défi sur {monster:4743} pour le succès du monstre"
+]
+},
+"2251.134": {
+"of": "32d79e5b007c",
+"lines": [
+"1|Objectifs : le guide « Quatre sur cinq » et {item:18043}",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:99}",
+"3|Commencer et terminer le guide « Quatre sur cinq », avec le donjon ci-dessus à l'étape 128",
+"4|Commencer le guide « Dofus Abyssal » jusqu'à l'étape 55",
+"5|Terminer le donjon {dungeon:99} :",
+"6|Parler à {npc:3505} avec {npc:3257}"
+]
+},
+"2251.135": {
+"of": "0b511214c8ba",
+"lines": [
+"1|Objectifs : {item:7115} et {item:18043}",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:97}",
+"4|Suivre le guide « Dofus Ivoire » de l'étape 56 à l'étape 84",
+"5|Suivre le guide « Dofus Abyssal » de l'étape 55 à l'étape 122",
+"6|Terminer le donjon {dungeon:97}",
+"7|À la fin du donjon, parler à {npc:3258} pour {quest:1912}, puis pour {quest:1736}",
+"8|{quest:1912}, du guide « Dofus Ivoire », se valide à l'étape 122 du guide « Dofus Abyssal »",
+"9|À l'étape 85, à la fin du donjon {dungeon:97}, la quête ne se valide pas : il faut d'abord {quest:1736} du guide « Dofus Abyssal »"
+]
+},
+"2251.136": {
+"of": "fbdf6505dd05",
+"lines": [
+"1|Objectifs : {item:7115} et le guide « Sidimote 5 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:106}",
+"3|Terminer le guide « Dofus Ivoire » à partir de l'étape 84",
+"4|Facultatif : suivre le guide « Sidimote 5 »",
+"5|Terminer le donjon {dungeon:106}",
+"6|À la fin du donjon, ne pas sortir : il y a des actions à faire pour les 2 guides",
+"7|Terminer le guide « Dofus Ivoire »",
+"7|Obtenir {item:7115}",
+"8|Conseil : faire un défi sur {monster:4877} pour le succès du monstre"
+]
+},
+"2251.137": {
+"of": "9756c6265955",
+"lines": [
+"2|Étape bonus : monter paysan ou alchimiste du niveau 190 au niveau 200",
+"4|Paysan : récolter {item:16456} ou fabriquer {item:743}",
+"5|Alchimiste : récolter {item:16389} ou fabriquer {item:11506}",
+"6|Terminé quand vous êtes paysan ou alchimiste au niveau 200"
+]
+},
+"2251.138": {
+"of": "6a939a32d7ea",
+"lines": [
+"1|Objectifs : {item:7114} et {item:19398}",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:108}",
+"3|Reprendre le guide « Dofus Forgelave » de l'étape 7 à l'étape 34, sans faire le donjon {dungeon:109}",
+"4|Suivre le guide « Dofus Ébène » de l'étape 31 à l'étape 37",
+"5|Terminer le donjon {dungeon:108}",
+"6|À la fin du donjon, monter l'escalier, cliquer sur la sphère, puis parler à {npc:4292}",
+"7|Vérifier que vous avez obtenu les sacrifices dans les guides précédents ; sinon, finir de les obtenir",
+"8|Faire un défi sur {monster:5111} pour le succès du monstre"
+]
+},
+"2251.139": {
+"of": "dc436a90919f",
+"lines": [
+"1|Objectifs : {item:7114} et {item:18043}",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:98}",
+"3|Suivre le guide « Dofus Ébène » de l'étape 37 à l'étape 60",
+"4|Terminer le guide « Dofus Abyssal » à partir de l'étape 122",
+"5|Terminer le donjon {dungeon:98}",
+"6|À l'étape 140, faire les tâches de la fin du donjon",
+"7|Terminer le guide « Dofus Abyssal »",
+"7|Obtenir {item:18043}"
+]
+},
+"2251.140": {
+"of": "f1bce5088edd",
+"lines": [
+"1|Objectifs : {item:7114} et le guide « Royaume des Martegel »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:110}",
+"3|Suivre le guide « Dofus Ébène » de l'étape 60 à l'étape 89",
+"4|Facultatif : faire en entier le guide « Royaume des Martegel »",
+"5|Terminer le donjon {dungeon:110}",
+"6|À la fin du donjon, ne pas sortir : il y a des actions à faire pour les 2 guides",
+"7|Conseil : faire un défi sur {monster:5314} pour le succès du monstre"
+],
+"out": [
+[
+"say",
+"Royaume des Martegel"
+]
+]
+},
+"2251.141": {
+"of": "9ad35c00e9cf",
+"lines": [
+"1|Objectifs : {item:7114} et le guide « Srambad 3 »",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:83}",
+"3|Suivre le guide « Dofus Ébène » de l'étape 89 à l'étape 129",
+"4|Faire en entier le guide « Srambad 3 »",
+"5|Terminer le donjon {dungeon:83}",
+"6|À la fin du donjon, monter l'escalier",
+"6|Parler à {npc:2447}",
+"7|Conseil : faire un défi sur {monster:3726}"
+]
+},
+"2251.142": {
+"of": "1d28215db3f5",
+"lines": [
+"1|Objectifs : {item:7114} et {item:19398}",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:109}",
+"3|Terminer le guide « Dofus Ébène » à partir de l'étape 129",
+"4|Terminer le guide « Dofus Forgelave » à partir de l'étape 34",
+"5|Terminer le donjon {dungeon:109}",
+"6|À la fin du donjon, monter l'escalier, cliquer sur la sphère, puis parler à {npc:2448}",
+"7|Terminer le guide « Dofus Ébène », le guide « Dofus Forgelave »",
+"7|Obtenir {item:19398}, {item:7114}",
+"8|Conseil : faire un défi sur {monster:5101} pour le succès du monstre"
+]
+},
+"2251.144": {
+"of": "c267998db094",
+"lines": [
+"1|Objectifs : le guide « Xélorium 3 », le guide « Six sur six » et {item:8698}",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:87}",
+"3|Suivre le guide « Xélorium 3 »",
+"4|Commencer le guide « Six sur six » jusqu'à l'étape 39",
+"5|Terminer le donjon {dungeon:87} :",
+"6|À l'étape 70, bien suivre ce qu'il faut faire à la fin du donjon",
+"7|Suivre le guide « Dofus Nébuleux »",
+"8|Obtenir {item:8698}",
+"9|Conseil : faire un défi sur {monster:3835} pour le succès du monstre"
+]
+},
+"2251.146": {
+"of": "e5cfb8b48442",
+"lines": [
+"2|Étape bonus : améliorer votre équipement",
+"3|Avec le {item:6980}, viser un équipement complet à 12 PA et 6 PM",
+"4|Le contenu qui suit est le plus difficile du jeu"
+],
+"told": [
+3,
+5
+]
+},
+"2251.147": {
+"of": "92d4dc38e3eb",
+"lines": [
+"1|Objectifs : Eliocalypse et prérequis du Dofus du Cauchemar",
+"1|Terminer le guide « Eliocalypse : résonance » à partir de l'étape 26",
+"1|Commencer le guide « L'avenir du futur » jusqu'à l'étape 22"
+]
+},
+"2251.148": {
+"of": "be4a665071ef",
+"lines": [
+"1|Objectifs : {item:7112} et le guide « Pandala 3 »",
+"2|Lire toute l'étape avant de commencer",
+"3|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:133}, donjon {dungeon:134}",
+"4|Suivre le guide « Dofus Tacheté »",
+"5|Facultatif : suivre le guide « Pandala 3 »",
+"6|Terminer le donjon {dungeon:133}, donjon {dungeon:134}",
+"7|Aux étapes 49 et 50, parler aux PNJ des donjons",
+"8|À l'étape 123 du guide (facultatif), augmenter votre prospection au maximum pour les donjons",
+"9|Terminer le guide « Dofus Tacheté »",
+"9|Obtenir {item:7112}",
+"10|Tous les succès de Pandala 3 (donjons, quêtes, monstres, exploration) donnent l'ornement D'encre et de papier",
+"11|Le succès « Les secrets du Pandawushu » demande une quête par jour",
+"12|{quest:2203} demande ensuite de réunir des Haïkus, ce qui prend plusieurs jours",
+"13|Ce guide peut s'arrêter là, une fois les haïkus du dragon obtenus à l'étape 123",
+"14|Dans chaque donjon, faire un défi pour les succès des monstres"
+]
+},
+"2251.149": {
+"of": "4be467784d2c",
+"lines": [
+"1|Objectifs : Rasé et Atoll des Possédés",
+"2|Avancer les 2 guides en parallèle jusqu'au donjon {dungeon:135}",
+"3|Suivre le guide « Après la pluie »",
+"4|Suivre le guide « Ravagés »",
+"5|Facultatif : suivre le guide « Atoll des Possédés »",
+"6|Terminer le donjon {dungeon:135}",
+"7|Conseil : faire un défi sur {monster:6656} pour le succès du monstre"
+]
+},
+"2251.152": {
+"of": "2626522eec43",
+"lines": [
+"1|Objectifs : {item:26066} et le guide « Aurore Pourpre »",
+"2|But : obtenir en même temps les objets des 2 guides suivants et du donjon {dungeon:136}",
+"3|Commencer le guide « Dofus du Cauchemar » jusqu'à l'étape 52",
+"4|Facultatif : commencer le guide « Aurore Pourpre » jusqu'à l'étape 18",
+"5|Terminer le donjon {dungeon:136}",
+"6|☐ Faire des défis sur {monster:6790} pour obtenir {item:26096}",
+"7|À la fin du donjon, parler à Cauchemar des Ravageurs",
+"8|Facultatif : faire en entier le guide « Aurore Pourpre »"
+]
+},
+"2251.154": {
+"of": "eaa01da6f597",
+"lines": [
+"1|Objectifs : prérequis de {item:29134} et {item:27803} et {item:29134}",
+"2|Suivre le guide « Dom de Pin »",
+"3|Terminer le guide « L'arbre qui cache la forêt » à partir de l'étape 48",
+"4|Suivre le guide « Dofus Sylvestre »",
+"5|Obtenir {item:27803}, {item:29134}"
+]
+},
+"2251.155": {
+"of": "4fab7da59b99",
+"lines": [
+"1|Objectifs : {item:13344} et {item:31794}",
+"2|Terminer {item:13344}",
+"3|Terminer le guide « Osavora » à partir de l'étape 34",
+"4|Vous devriez avoir obtenu 1 × {item:32056} et 1 × {item:32059}, depuis l'étape 130 jusqu'ici",
+"5|Il ne reste que 1 × {item:32057} à obtenir sur {monster:3752}, dans {dungeon:82}"
+]
+},
+"2251.156": {
+"of": "cf8115e6d6b4",
+"lines": [
+"2|Le guide complet est terminé : bravo !"
+]
+},
 "2286.2": {
 "of": "d7b4849cab02",
 "lines": [

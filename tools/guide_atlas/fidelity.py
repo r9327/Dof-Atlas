@@ -172,7 +172,8 @@ def rewritten(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide:
     """A step written again by hand: nothing of the source is lost, no place, number or answer is new."""
     entry = rewrites.of(guide, step["n"]) or {}
     units = [unit for action in source["actions"] for unit in action.get("units", ())]
-    vague = [unit for unit in units if unit.get("advice") and ("more" in unit or "path" not in unit)]
+    told_now = [unit for action in source["actions"] if action["n"] in entry.get("told", ()) for unit in action.get("units", ())]
+    vague = [unit for unit in units if unit.get("advice") and ("more" in unit or "path" not in unit) and unit not in told_now]
     wanted = Counter(expected([unit for unit in units if unit not in vague], facts, guide))
     wanted.subtract(Counter({tuple(token): 1 for token in entry.get("out", ())}))
     hinted = [line for line in step["lines"] if "conseil" in line.get("r", ())]

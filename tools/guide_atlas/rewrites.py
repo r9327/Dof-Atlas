@@ -8,7 +8,8 @@ A trailing ``#`` puts the empty place of the owner's picture there.
 Nothing may be lost: every position, walk, quantity, answer and game ID of the source facts must be in the
 lines (``fidelity.rewritten``). ``out`` lists what is left out on purpose: a mistake of the
 source that Atlas data proves, or a way replaced by its arrival.
-Lines left to the owner ("Conseil à écrire") are kept after their action.
+Lines left to the owner ("Conseil à écrire") are kept after their action, except those of the
+actions in ``told``: the lines say that advice now.
 """
 from __future__ import annotations
 
@@ -57,6 +58,8 @@ def rows(entry: dict[str, Any], made: list[dict[str, Any]], writer: Writer) -> l
     for row in made:
         number = _number(row)
         if "conseil" in row.get("r", ()):
+            if number in entry.get("told", ()):
+                continue
             place = max((index for index, mine in enumerate(out, 1) if _number(mine) <= number), default=0)
             count[str(number)] = rank = count.get(str(number), -1) + 1
             out.insert(place, {**row, "id": f"a{number}" + (f".{rank}" if rank else "")})
