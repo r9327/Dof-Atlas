@@ -19,6 +19,7 @@ TABLES = ("items", "item_types", "monsters", "npcs", "quests", "quest_objectives
           "dungeons", "achievements", "jobs", "recipes", "maps_information")
 SOUL_STONE_TYPES = frozenset({83, 85})
 TWELVE = 1  # maps_information.worldMap of the World of the Twelve
+WORN = 23  # item_types.id of the Dofus: a character wears one of each
 QUEST_CATEGORY = 3  # item_types.categoryId of quest objects
 # Objects the source still names by an ID the game data no longer has: the source says which one it is.
 RETIRED_ITEMS = {7807: "Dragodinde Amande sauvage", 7809: "Dragodinde Rousse sauvage", 7864: "Dragodinde Dorée sauvage",

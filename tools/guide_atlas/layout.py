@@ -47,6 +47,7 @@ _SHOWN = re.compile(r"\b(?:ainsi|dans l'ordre)\b[^:]* :$")  # only a picture say
 _NEXT = re.compile(r"(?:Une fois|Vérifier|Équiper|Reparler|Entrer|Descendre|Monter|Aller|Parler|Cliquer|Passer|Prendre|Traverser)\b")
 _LISTING = re.compile(r"\b(?:cas|choix|choisir|objectifs|chemin|tâches|étapes|instructions|voulu|suivante?s?|positions?|façons|ces PNJ|S'il)\b|^\d+\. ")
 _VERB = re.compile(r"(?:[A-ZÉ][a-zéè]+(?:er|ir|re)|Se \w+|Une fois|Avec)\b(?<!Pour)")
+_STEPS = re.compile(r"(?:, l'étape \d+)+$")
 _ONE_OF = re.compile(r",? choisir une des réponses suivantes(?=[^:]* :$)")
 _ANSWERED = re.compile(r"(?:\d+\. )?répondre « ([^«»]*) »", re.I)
 # A line of the guide, not something to say to an NPC.
@@ -240,9 +241,27 @@ def _ways(rows: list[Row]) -> list[Row]:
             row["t"] = [[f"Choisir la station {name}" if name != text(row) else f"Cliquer sur « {name} »"]]
         if re.fullmatch(r"L'étape \d+", text(row)):
             row["t"] = [[f"Revenir à la liste, à {text(row)[0].lower()}{text(row)[1:]}"]]
+        _steps(row)
         if len(row["t"]) > 1 and row["t"][0] == ["La quête "] and row["t"][1][1:2] == ["quest"] and re.match(r"$|, donjon $| :$", "".join(run[0] for run in row["t"][2:3])):
             row["t"] = row["t"][1:]  # a line that only names a quest: its colour says what it is
     return rows
+
+
+def _steps(row: Row) -> None:
+    """"X, l'étape 80, l'étape 81": where it comes from, between brackets."""
+    last = row["t"][-1]
+    if len(last) > 1 or _owner(row):
+        return
+    if text(row) == "Aller à l'étape 1, l'étape 2":
+        last[0] = "Revenir à une des listes : étape 1 ou étape 2"
+    found = _STEPS.search(last[0])
+    if found and not re.search(r"étape \d+$", last[0][:found.start()]):
+        numbers = [f"étape {number}" for number in re.findall(r"\d+", found[0])]
+        if len(numbers) == 1 and text(row).startswith("Aller en ["):
+            last[0] = f"{last[0][:found.start()]}, puis passer à l'{numbers[0]}"
+            return
+        last[0] = last[0][:found.start()] + " (" + " et ".join(filter(None, [", ".join(numbers[:-1]), numbers[-1]])) + ")"
+    last[0] = re.sub(r" : l'(étape \d+)$", r" : \1", last[0])
 
 
 # -- colons -------------------------------------------------------------------

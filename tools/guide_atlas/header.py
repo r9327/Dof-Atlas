@@ -13,11 +13,10 @@ from collections.abc import Iterable
 from typing import Any
 
 from tools.guide_atlas import catalog, ready
-from tools.guide_atlas.facts import RETIRED_ITEMS, SOUL_STONE_TYPES, Facts
+from tools.guide_atlas.facts import RETIRED_ITEMS, SOUL_STONE_TYPES, WORN, Facts
 from tools.guide_base.criteria import mandatory, referenced
 
 # Named without a number in the source, and read there: one is enough, or the guide itself gives them.
-WORN = 23  # item_types.id of the Dofus: a character wears one of each
 ONE = frozenset({9718, 9688, 23324, 9687, 15910, 9973, 17442, 17443, 17444, 28342, 29100})
 FOUND_THERE = frozenset({10417, *range(23875, 23882), 23891, 23892, 23893})
 GIVEN = frozenset({"prepare", "deliver", "objective", "collect", "obtain", "craft"})

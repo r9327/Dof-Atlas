@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from tools.guide_atlas import catalog
-from tools.guide_atlas.facts import Facts
+from tools.guide_atlas.facts import WORN, Facts
 from tools.guide_atlas.words import (
     BAGS, DIRECTIONS, EXITS, LOOKS, PLACES, RANKS, RELATIONS, SIDES, UNITS, bare, of, times, with_article,
 )
@@ -374,7 +374,7 @@ class French:
         return [[f"{_related(fact['rel'], self.place(fact))}{side(fact)}"]], ""
 
     def _against(self, fact: dict[str, Any]) -> Said:
-        return [["contre " if "item" in fact or "monster" in fact else "pour "], *self.thing(fact)], ""
+        return [["contre " if "monster" in fact or "item" in fact and self.facts.item_type(fact["item"]) != WORN else "pour "], *self.thing(fact)], ""
 
     def _in_place(self, fact: dict[str, Any]) -> Said:
         place = self.place(fact)
