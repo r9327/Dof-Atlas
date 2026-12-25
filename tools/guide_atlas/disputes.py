@@ -35,6 +35,11 @@ def doubt(entry: Mapping[str, Any]) -> str:
     return settled["proof"] if settled.get("class") == TRY else ""
 
 
+def told(number: int, step: int) -> bool:
+    """Whether the position of the step already has its written proof."""
+    return any(row.startswith(f"{number}.{step}.") and row.endswith(".coords") for row in table())
+
+
 def problems(resolved: Mapping[str, Any]) -> list[str]:
     """Disagreements of a guide without a written proof."""
     return [f"{key(entry)} : {why}" for entry in _open(resolved) if (why := _wrong(entry))]
@@ -58,4 +63,4 @@ def _wrong(entry: Mapping[str, Any]) -> str:
     return ""
 
 
-__all__ = ["SURE", "TRY", "doubt", "key", "known", "problems", "table"]
+__all__ = ["SURE", "TRY", "doubt", "key", "known", "problems", "table", "told"]

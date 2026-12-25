@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.ganymede_guides import source
-from tools.guide_atlas import catalog, conditions, disputes, trust
+from tools.guide_atlas import catalog, conditions, disputes, shared, trust
 from tools.guide_atlas.build import FORMAT, build_guide, dump
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.fidelity import misread, unlinked
@@ -51,6 +51,7 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
     doubts: dict[str, list[trust.Doubt]] = {}
     totals: Counter[str] = Counter()
     disagreements: set[str] = set()
+    common = shared.Shared()
     for number in selected or sorted(catalog.GUIDES):
         extracted = _json(GUIDES / f"ganymede_extracted/{number}.json")
         resolved = _json(GUIDES / f"ganymede_resolved/{number}.json")
@@ -61,6 +62,7 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
         doubts[guide["id"]] = trust.doubts(guide, resolved, facts)
         totals += trust.totals(guide)
         disagreements |= disputes.known(resolved)
+        common.add(guide)
         report["guides"] += 1
         report["steps"] += guide["counts"]["steps"]
         for kind in ("photos", "advice", "infos"):
@@ -69,6 +71,8 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
             (output / f"{guide['id']}.json").write_text(dump(guide), encoding="utf-8")
     if not selected and (useless := sorted(set(disputes.table()) - disagreements)):
         report["blocking"]["disputes.json"] = [f"{key} : preuve d'un désaccord qui n'existe plus" for key in useless]
+    if different := common.problems():
+        report["blocking"]["guides comparés"] = different
     if write:
         (output / "index.json").write_text(index(output), encoding="utf-8")
     if write and not selected:

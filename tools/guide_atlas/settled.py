@@ -6,7 +6,10 @@
 ``world`` the world it is in ("" when the game itself cannot tell: never copied),
 ``swap`` a position written in a line -> the right one,
 ``count`` an item -> the quantity the game asks for,
+``foes`` the monsters of the fight, when another guide has the same fight with them,
+``mode`` "unknown": two guides say solo and group of the same fight, only the game can tell,
 ``rewards`` true when the objects of the step are what a quest gives, not what to bring,
+``stands`` true when the position is right though the game only knows an NPC of the step one slip away,
 ``nowhere`` positions of the source that no map of the game has, and nothing corrects: told as unknown.
 
 The proof always is a fact of the game data or of the source way, never a guess: what
@@ -52,11 +55,19 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     for fact in (fact for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
         if isinstance(fact.get("to"), list) and tuple(fact["to"]) in swap:
             fact["to"] = list(swap[tuple(fact["to"])])
+        if fact["do"].endswith("fight"):
+            fact |= {"foes": entry["foes"]} if entry.get("foes") else {}
+            fact |= {"do": "fight"} if entry.get("mode") else {}
         if fact.get("item") in count:
             fact["quantity"] = count[fact["item"]]
     if entry.get("rewards"):
         step["actions"] = [{**action, "type": "mention"} if action["type"] == "obtain" else action for action in step["actions"]]
     return step
+
+
+def stands(number: int, step: int) -> bool:
+    """Whether the position of the step was read again and kept."""
+    return bool((table().get(f"{number}.{step}") or {}).get("stands"))
 
 
 def nowhere(number: int, step: int) -> set[tuple[int, int]]:

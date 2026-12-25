@@ -5,13 +5,14 @@ NPC who starts the fight, or named by the chosen answer; a quest sentence or the
 answer itself says to fight that NPC; without an answer, the game gives that NPC
 one that does ("Attaquer le Koffrefor Esseulé"); the only fight of a quest that asks for one
 single fight; a quest sentence that names them all, the NPC spoken to among them ("Battre X et Y"), or a band by its
-number and its name ("Vaincre les Trois Crânes": the game has exactly three, made together). Otherwise nothing is written.
+number and its name ("Vaincre les Trois Crânes": the game has exactly three, made together);
+when the step leaves its quest unsaid, a quest of the guide that beats that NPC at that position. Otherwise nothing is written.
 """
 from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from copy import deepcopy
 from typing import Any
 
@@ -36,6 +37,7 @@ def complete(steps: list[dict[str, Any]], quests: list[list[int]], facts: Facts)
     """The steps with ``foes`` on each fight whose opponents the game gives."""
     steps = deepcopy(steps)
     unknown = [found for step, ids in zip(steps, quests, strict=True) for found in _unknown(step, ids)]
+    unsaid = [(found, step.get("position")) for step, ids in zip(steps, quests, strict=True) if not ids for found in _unknown(step, ids)]
     left = []
     for fact, npcs, said, ids in unknown:
         foes = _by_name(fact, npcs, said, ids, facts)
@@ -44,6 +46,10 @@ def complete(steps: list[dict[str, Any]], quests: list[list[int]], facts: Facts)
         else:
             left.append((fact, npcs, ids))
     _only_fight(steps, quests, left, facts)
+    whole = list(dict.fromkeys(quest for ids in quests for quest in ids))
+    for (fact, npcs, _, _), place in unsaid:
+        if place and "foes" not in fact and (foes := _in_guide(npcs, (place["x"], place["y"]), whole, facts)):
+            fact["foes"] = foes
     for step in steps:
         for _, fact in _fights(step):
             _once(fact, facts)
@@ -99,6 +105,14 @@ def _by_name(fact: dict[str, Any], npcs: list[int], said: list[int], quests: lis
     return []
 
 
+def _in_guide(npcs: list[int], place: tuple[int, int], quests: list[int], facts: Facts) -> list[dict[str, Any]]:
+    """A step that leaves its quest unsaid: a quest of the guide asks to beat that very NPC at that very position."""
+    names = {facts.name("npcs", npc).casefold() for npc in npcs} - {""}
+    return next(([foe] for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())
+                 if (spot := facts.spot(row)) and spot[0] == place and (foe := next(iter(_beaten([row])), None))
+                 and facts.name("monsters", foe["monster"]).casefold() in names), [])
+
+
 def _sentences(quests: list[int], facts: Facts) -> list[str]:
     return [facts.objective_text(row["id"]) for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())]
 
@@ -140,9 +154,12 @@ def _attacked(answers: str, facts: Facts) -> int:
 
 
 def _asked(quests: list[int], facts: Facts, kinds: frozenset[int]) -> list[dict[str, Any]]:
+    return _beaten((row for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())), kinds)
+
+
+def _beaten(rows: Iterable[dict[str, Any]], kinds: frozenset[int] = BEATEN) -> list[dict[str, Any]]:
     return [{"monster": row["monster"], **({"quantity": row["quantity"]} if row["type"] == IN_ONE_FIGHT and row.get("quantity", 1) > 1 else {})}
-            for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())
-            if row.get("monster") and row["type"] in kinds]
+            for row in rows if row.get("monster") and row["type"] in kinds]
 
 
 def _only_fight(steps, quests, left, facts) -> None:
@@ -185,7 +202,7 @@ def _once(fact: dict[str, Any], facts: Facts) -> None:
 _STARTED = re.compile(r"(?<!avant de )(?<!celui qui )(?P<how>\bpour lancer (?:le|un)|\blance (?:le|un)|\b[Ll]ancer (?:le|un)|(?<!\w)[Uu]n) combat(?P<kind> tactique)?(?P<mode> en solo| de groupe)?(?!\w)")
 _BEGINS = re.compile(r"^(?: tactique)?(?: en solo| de groupe)? (?:peut commencer|commence)(?!\w)")
 _MODE = re.compile(r"\ben groupe\b|\bà plusieurs\b|\bpersonnages?\b|\bjoueurs\b|\ben solo\b|\bde groupe\b|\bà \d+ au maximum\b|\bà 2 au plus\b", re.I)
-_NAMED = re.compile(r"\bcontre\b|: \d|\(\d| de \d+ monstres|:$", re.I)
+_NAMED = re.compile(r"\bcontre\b|: \d|\(\d(?! vagues)| de \d+ monstres|:$", re.I)
 
 
 def tell_unknown(row: dict[str, Any], after: dict[str, Any] | None) -> None:
@@ -204,5 +221,6 @@ def tell_unknown(row: dict[str, Any], after: dict[str, Any] | None) -> None:
         if not begins or _NAMED.search(rest) or any(len(mine) > 1 and mine[1] in ("monster", "boss") for mine in row["t"][index + 1:]):
             return
         known = found["mode"] or _MODE.search(rest)
-        run[0] = f"{run[0][:found.end()]} ({UNKNOWN if known else UNKNOWN_BOTH}){run[0][found.end():]}"
+        told = f"{run[0][:found.end()]} ({UNKNOWN if known else UNKNOWN_BOTH}){run[0][found.end():]}"
+        run[0] = re.sub(r"\) \((?=\d+ vagues\))", ", ", told)
         return

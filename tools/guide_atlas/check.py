@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from tools.guide_atlas import arrivals, exits, fidelity, header, opponents, ready, rewrites, settled, travel, worlds
+from tools.guide_atlas import arrivals, disputes, exits, fidelity, header, opponents, ready, rewrites, settled, travel, witness, worlds
 from tools.guide_atlas.build import REASONS
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.reading import unreadable
@@ -68,6 +68,8 @@ def blocking(guide: dict[str, Any], extracted: dict[str, Any], facts: Facts) -> 
             problems.append(f"{where} : {len(ids)} lignes, trop pour le lecteur")
         for line in (row["t"] for row in (*step["lines"], *step["tips"])):
             problems += [f"{where} : {found}" for found in _runs(line, facts)]
+    problems += [f"étape {step['step']} : {slip}, sans preuve écrite" for step in extracted["steps"]
+                 if not settled.stands(number, step["step"]) and not disputes.told(number, step["step"]) for slip in witness.slips(step, facts)]
     problems += arrivals.unsaid(guide["steps"])
     problems += exits.missing(guide["steps"], facts)
     problems += worlds.misplaced(guide["steps"], extracted["steps"], facts)

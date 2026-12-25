@@ -143,7 +143,7 @@ class Facts:
     def _world_keys(self) -> dict[int, str]:
         return {world.number: key for key, world in WORLDS.items()}
 
-    def _spot(self, row: dict[str, Any]) -> tuple[tuple[int, int], str] | None:
+    def spot(self, row: dict[str, Any]) -> tuple[tuple[int, int], str] | None:
         """Position and world of an objective or a quest start; a room is in the world of its zone."""
         fact = self.tables["maps_information"].get(int(row.get("map") or 0))
         if fact is None:
@@ -154,7 +154,7 @@ class Facts:
     def quest_spots(self, quest: int) -> list[tuple[tuple[int, int], str]]:
         """Every place the game gives for a quest: where it starts, where its objectives are."""
         row = self.quests.get(quest) or {}
-        return [spot for part in (*row.get("start", ()), *row.get("objectives", ())) if (spot := self._spot(part))]
+        return [spot for part in (*row.get("start", ()), *row.get("objectives", ())) if (spot := self.spot(part))]
 
     @cached_property
     def npc_worlds(self) -> dict[str, dict[tuple[int, int], set[str]]]:
@@ -163,8 +163,17 @@ class Facts:
         for quest in self.quests.values():
             for part in (*quest.get("start", ()), *quest.get("objectives", ())):
                 if part.get("npc") and self.world_of_map(part.get("map")):
-                    place, world = self._spot(part) or ((0, 0), "")
+                    place, world = self.spot(part) or ((0, 0), "")
                     found[self.name("npcs", part["npc"])][place].add(world)
+        return found
+
+    @cached_property
+    def npc_spots(self) -> dict[str, set[tuple[int, int]]]:
+        """NPC name -> every position the quests give, rooms included: a house keeps the position of its door."""
+        found: dict[str, set[tuple[int, int]]] = defaultdict(set)
+        for part in (part for quest in self.quests.values() for part in (*quest.get("start", ()), *quest.get("objectives", ()))):
+            if part.get("npc") and (spot := self.spot(part)) and spot[0] != (0, 0):
+                found[self.name("npcs", part["npc"])].add(spot[0])
         return found
 
     def worlds_of(self, fact: dict[str, Any]) -> set[str]:

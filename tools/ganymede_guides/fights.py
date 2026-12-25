@@ -33,9 +33,10 @@ _ALLY = re.compile(
     rf"|(?:do not|don't) let (?P<pulls>{_ONE}) pull")
 _SUMMONED = re.compile(rf"\bsummon(?:s|ed|ing)?\b(?! to )[^.;:\x02]{{0,60}}?({_LIST})|({_REF}) summoned")
 _FOE = re.compile(
-    rf"(?:^|[.:] |, )(?:\W|when |if |as long as |once |only |on turn \d+,? |also,? |be careful (?:of|with) |the \d+ )*(?:the |an? |\d+ )?({_REF})(?! ?(?:as a|in|to|of|and|is your|{_REF}))"
+    rf"(?:^|[.:] |, )(?:\W|when |if |as long as |once |only |on turn \d+,? |also,? |be careful (?:of|with) |the \d+ )*(?:the |an? |\d+ )?({_REF})(?! ?(?:(?:as a|in|to|of|and|is your)\b|{_REF}))"
     rf"|\b(?:kill|killing|eliminating|defeating|defeat|beat|eliminate|focus|focusing|hit|hitting|attack|push|push back|pull|avoid|tackle|start with|finish with|finish|prioritize|keep|leave|from|against|on|reduce|unlock|remove|vulnerable) (?:on )?(?:his |her |its )?({_LIST})")
 _NEVER = re.compile(r"\b(?:cannot|can't|do not|don't) (?:attack|defeat|kill)|^\W*(?:or )?go (?!focus)")
+_ONE_OF = re.compile(r"\brandom\w*(?! effects?\b)\b")
 _HELPED = re.compile(r"\byour (?:melee|ranged) allies\b")
 _NUMBER = re.compile(r"(?:\b(\d{1,2}) ?x? )?\x02(\d+)\x03")
 
@@ -115,7 +116,7 @@ def _foes(about: list[Sentence], allies: set[int], names: GameNames) -> list[dic
     for row in faced or described:
         if row.get("monster") not in allies and row not in kept:
             kept.append(row)
-    if len(kept) > 1 and any("random" in sentence.text for sentence in about):
+    if len(kept) > 1 and any(_ONE_OF.search(sentence.text) for sentence in about):
         kept[0]["one_of"] = True
     return kept
 

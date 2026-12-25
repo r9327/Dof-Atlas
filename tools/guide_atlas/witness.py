@@ -69,6 +69,32 @@ def met(step: dict[str, Any], facts: Facts) -> set[str]:
     return found or set()
 
 
+def slips(step: dict[str, Any], facts: Facts) -> list[str]:
+    """NPCs the step meets where it starts, that the game only knows one typing slip away: a lost sign, a wrong digit."""
+    place = _place(step)
+    found: list[str] = []
+    said = {tuple(fact["to"]) for fact in _facts(step) if fact["do"] == "at"}
+    for fact in _facts(step) if place else ():
+        if fact["do"] in FAR | {"walk", "zaapi", "at", "exit"} and not _stays(fact, place):
+            break
+        for name in (facts.name("npcs", npc) for npc in fact.get("npcs", ()) if fact["do"] == "talk"):
+            spots = facts.npc_spots.get(name, set())
+            near = any(abs(x - place[0]) + abs(y - place[1]) <= 1 for x, y in spots)
+            found += [f"{name} : écrit en [{place[0]},{place[1]}], le jeu le place en [{x},{y}]" for x, y in sorted(spots - said)
+                      if not near and _slip(place, (x, y))]
+    return found
+
+
+def _slip(one: tuple[int, int], other: tuple[int, int]) -> bool:
+    """[-16,-17] and [-16,17], or [-72,-70] and [-72,-40]: one number changed, by its sign or by one digit."""
+    changed = [(a, b) for a, b in zip(one, other, strict=True) if a != b]
+    if len(changed) != 1:
+        return False
+    old, new = changed[0]
+    digits, others = str(abs(old)), str(abs(new))
+    return old == -new or old * new > 0 and len(digits) == len(others) > 1 and sum(a != b for a, b in zip(digits, others, strict=True)) == 1
+
+
 def asked(step: dict[str, Any], facts: Facts) -> set[str]:
     """Worlds where the quests of the step have something to do at this very position."""
     place = _place(step)
