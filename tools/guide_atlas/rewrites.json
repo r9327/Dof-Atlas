@@ -197,5 +197,940 @@
 "1|Cliquer sur le Dofus au milieu de la map pour terminer la quête {quest:1471}",
 "2|Terminé quand vous recevez {item:737}"
 ]
+},
+"2286.2": {
+"of": "d7b4849cab02",
+"lines": [
+"1|Parler à {npc:6212}, puis répondre dans l'ordre :",
+"2|1. « Évoquer le cauchemar qui attise l'éternel conflit entre Bonta et Brâkmar »",
+"3|2. « Opiner du chef sans révéler que vous avez trouvé les six Dofus »",
+"4|3. « Rassembler votre courage et partir en quête d'un rêve d'harmonie »",
+"5|Quête commencée : {quest:2424}",
+"5|Obtenir {item:25907} à 100 % dans les Songes Infinis, à partir de Songe III"
+]
+},
+"2286.3": {
+"of": "9c6064470a9b",
+"lines": [
+"1|But : placer les 12 classes d'origine sur les 12 cercles du pentacle, en [43,-59]",
+"1|Chaque cercle n'accepte que sa classe. Pour chacune, choisir :",
+"1|Un joueur de cette classe : le faire venir en [43,-59] et le placer sur son cercle",
+"1|Ou un PNJ : lui payer 10 000 kamas pour qu'il se place lui-même",
+"1|Position du PNJ de chaque classe :",
+"2|Pandawa : [40,-56]",
+"3|Crâ : [39,-55]",
+"4|Enutrof : [42,-57]",
+"5|Xélor : [43,-56]",
+"6|Osamodas : [43,-55]",
+"7|Eniripsa : [42,-54]",
+"8|Sacrieur : [43,-54]",
+"9|Iop : [42,-53]",
+"10|Sram : [41,-53]",
+"11|Féca : [40,-53]",
+"12|Sadida : [41,-59]",
+"13|Ecaflip : [42,-58]",
+"14|Terminé quand les 12 cercles sont occupés : aller en [43,-59], puis passer à l'étape suivante"
+]
+},
+"2286.9": {
+"of": "10890e1612fa",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map à droite jusqu'à [2,3]"
+]
+},
+"2286.10": {
+"of": "925188e9e840",
+"lines": [
+"1|Parler à {npc:6636}, puis répondre dans l'ordre :",
+"1|1. « Tenter de parler à la mercenaire »",
+"1|2. « Décider d'en apprendre plus sur cette Douzienne et sur les raisons de sa présence »",
+"1|Quête commencée : {quest:2441}",
+"2|Parler à {npc:6618}",
+"2|Selon le hasard, 3 cas possibles :",
+"3|☐ Vous obtenez {item:26168}",
+"4|Vous n'obtenez rien",
+"5|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"8|Aller 1 map en bas jusqu'à [2,4]"
+]
+},
+"2286.12": {
+"of": "40444223a9a7",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"7|Aller 1 map à droite jusqu'à [4,4]"
+]
+},
+"2286.13": {
+"of": "f6eb149fc8fb",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 3 maps en haut jusqu'à [4,1]"
+]
+},
+"2286.14": {
+"of": "b0c6263ed5e3",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"7|Aller 1 map en haut",
+"8|Aller 1 map à gauche jusqu'à [3,0]"
+]
+},
+"2286.15": {
+"of": "e4384a27bd78",
+"lines": [
+"1|Parler à {npc:6537}, puis répondre dans l'ordre :",
+"1|1. « Ouvrir le sac afin de vérifier son contenu »",
+"1|2. « Récupérer le tout, ainsi que la pelle »",
+"1|Utiliser {item:26086}",
+"2|Parler à {npc:6619}",
+"2|Selon le hasard, 3 cas possibles :",
+"3|☐ Vous obtenez {item:26169}",
+"4|Vous n'obtenez rien",
+"5|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"8|Aller 1 map à gauche jusqu'à [2,0]"
+]
+},
+"2286.17": {
+"of": "f0c0be89e187",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map à gauche",
+"8|Aller 1 map en haut jusqu'à [1,0]"
+]
+},
+"2286.19": {
+"of": "ea08b044b76b",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"7|Aller 2 maps en bas jusqu'à [0,2]"
+]
+},
+"2286.20": {
+"of": "071882030c04",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})"
+]
+},
+"2286.27": {
+"of": "1cbf5eb79fac",
+"lines": [
+"1|Utiliser {item:26142}",
+"1|Parler à {npc:6611}, répondre « Tenter d'arracher l'ancre »",
+"1|2 cas possibles :",
+"2|Soit la quête avance",
+"3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
+"6|Aller en [-35,-60]"
+]
+},
+"2286.28": {
+"of": "927a54b37a4a",
+"lines": [
+"1|Utiliser {item:26142}",
+"1|Parler à {npc:6611}, répondre « Tenter d'arracher l'ancre »",
+"1|2 cas possibles :",
+"2|Soit la quête avance",
+"3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
+"6|Aller en [-35,-55]"
+]
+},
+"2286.29": {
+"of": "a4ea9431aaa2",
+"lines": [
+"1|Passer par le passage (égouts)",
+"1|Aller 1 map en haut",
+"1|Utiliser {item:26142}",
+"1|Parler à {npc:6611}, répondre « Tenter d'arracher l'ancre »",
+"1|2 cas possibles :",
+"2|Soit la quête avance",
+"3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
+"5|Aller en [-30,-49]",
+"6|Aller 1 map en bas",
+"7|Aller 2 maps à droite",
+"8|Aller 2 maps en bas",
+"9|Péniche vers les Champs",
+"10|Aller 1 map en bas",
+"11|Aller 5 maps à droite"
+]
+},
+"2286.31": {
+"of": "ad6511e97bbb",
+"lines": [
+"1|Utiliser {item:26142}",
+"1|Parler à {npc:6611}, répondre « Tenter d'arracher l'ancre »",
+"1|2 cas possibles :",
+"2|Soit la quête avance",
+"3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
+"6|Aller en [-31,31]"
+]
+},
+"2286.33": {
+"of": "aecde3c48dee",
+"lines": [
+"1|Passer par le passage (égouts)",
+"1|Aller 1 map à gauche",
+"1|Utiliser {item:26142}",
+"1|Parler à {npc:6611}, répondre « Tenter d'arracher l'ancre »",
+"1|2 cas possibles :",
+"2|Soit la quête avance",
+"3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
+"6|Aller 1 map à droite",
+"7|Monter l'échelle",
+"8|Aller 1 map en haut",
+"9|Aller en [-21,35]"
+]
+},
+"2286.35": {
+"of": "8f28001b0526",
+"lines": [
+"1|Utiliser {item:26142}",
+"1|Parler à {npc:6611}, répondre « Tenter d'arracher l'ancre »",
+"1|2 cas possibles :",
+"2|Soit la quête avance",
+"3|Soit rien ne change : lui parler à nouveau pour lancer le combat de groupe contre {monster:6775} et 4 monstres de la zone",
+"6|Aller 1 map en haut",
+"7|Aller 3 maps à droite",
+"8|Aller 2 maps en bas",
+"9|Aller 2 maps à droite",
+"10|Aller 3 maps en haut",
+"11|Aller 1 map à droite jusqu'à [-15,36]"
+]
+},
+"2286.37": {
+"of": "3b0d576ea13d",
+"lines": [
+"1|Monter l'escalier",
+"1|Parler à la racine d'orme",
+"1|Parler à {npc:1962} pour lui donner 10 × {item:470}",
+"1|Équiper {item:26131}",
+"1|Parler à {npc:6601}, puis répondre dans l'ordre :",
+"2|1. « Une, deux, Kru'Gor te coupera en deux »",
+"3|2. « Trois, quatre, tu ne pourras pas le battre »",
+"4|3. « Cinq, six, sans croix et sans sacrifice »",
+"5|4. « Sept, huit, si tu t'endors cours très vite »",
+"6|5. « Neuf, dix, et prie pour qu'on en finisse »"
+]
+},
+"2286.40": {
+"of": "10890e1612fa",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map à droite jusqu'à [2,3]"
+]
+},
+"2286.41": {
+"of": "3a0a2f1a35e3",
+"lines": [
+"1|Parler à {npc:6636}, répondre « Déposer 1 kama aux pieds de Théa »",
+"1|Parler à {npc:6632}, répondre « Voir deux autres démons apparaître et engager le combat » pour lancer le combat en solo contre {monster:6849} et {monster:6850}",
+"2|Parler à {npc:6618}",
+"2|Selon le hasard, 3 cas possibles :",
+"3|☐ Vous obtenez {item:26168}",
+"4|Vous n'obtenez rien",
+"5|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"8|Aller 1 map en bas jusqu'à [2,4]"
+]
+},
+"2286.43": {
+"of": "40444223a9a7",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"7|Aller 1 map à droite jusqu'à [4,4]"
+]
+},
+"2286.44": {
+"of": "f6eb149fc8fb",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 3 maps en haut jusqu'à [4,1]"
+]
+},
+"2286.45": {
+"of": "b0c6263ed5e3",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"7|Aller 1 map en haut",
+"8|Aller 1 map à gauche jusqu'à [3,0]"
+]
+},
+"2286.46": {
+"of": "c2f9331eca63",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map à gauche jusqu'à [2,0]"
+]
+},
+"2286.48": {
+"of": "d4e25522492f",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map en haut",
+"8|Aller 1 map à gauche jusqu'à [1,0]"
+]
+},
+"2286.50": {
+"of": "ea08b044b76b",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"7|Aller 2 maps en bas jusqu'à [0,2]"
+]
+},
+"2286.51": {
+"of": "8938f57ec2f2",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map en bas jusqu'à [0,3]"
+]
+},
+"2286.53": {
+"of": "10890e1612fa",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map à droite jusqu'à [2,3]"
+]
+},
+"2286.54": {
+"of": "a00dc0562f52",
+"lines": [
+"1|Parler à {npc:6618}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26168}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6778})",
+"6|Équiper {item:26099}",
+"8|Aller 1 map à droite",
+"9|Aller 1 map en haut jusqu'à [3,2]"
+]
+},
+"2286.56": {
+"of": "b13e3a622913",
+"lines": [
+"1|Parler à {npc:6619}",
+"1|Selon le hasard, 3 cas possibles :",
+"2|☐ Vous obtenez {item:26169}",
+"3|Vous n'obtenez rien",
+"4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
+"7|Aller 1 map en haut jusqu'à [2,0]"
+]
+},
+"3794.1": {
+"of": "cb1a11983ea8",
+"lines": [
+"1|But : terminer Frigost à 100 %, hors quêtes de {item:7043}",
+"8|Il faut aussi terminer deux guides, qui ne sont pas des prérequis : le {guide:2274} et le {guide:2292}",
+"11|Les succès sont indépendants : chaque partie de ce guide peut se faire seule",
+"12|Partie 1, les succès en plusieurs quêtes :",
+"14|1. « Problèmes et solutions » : de l'étape 3 à l'étape 86",
+"15|2. « Jouer au docteur » : de l'étape 87 à l'étape 138",
+"16|3. « Objets trouvés » : de l'étape 139 à l'étape 161",
+"17|4. « Regarde ce que j'ai trouvé » : de l'étape 162 à l'étape 172",
+"18|5. « L'heure, c'est l'heure » : de l'étape 173 à l'étape 189",
+"19|6. « Les carrières de glace » : de l'étape 190 à l'étape 202",
+"20|7. « Ongles incarnés » : de l'étape 203 à l'étape 215",
+"21|8. « Intérimaire frigostien » : de l'étape 216 à l'étape 244"
+]
+},
+"3794.2": {
+"of": "8c41af2ba559",
+"lines": [
+"1|Partie 2, les succès plus courts",
+"3|1. « Chahuteur clandestin » : de l'étape 245 à l'étape 247",
+"4|2. « Chasse gardée » : de l'étape 248 à l'étape 250",
+"5|3. « Œuf à la neige » : de l'étape 251 à l'étape 253",
+"6|4. « Carnage de glace » : de l'étape 254 à l'étape 256",
+"7|5. « Une piqûre de plus » : de l'étape 257 à l'étape 258",
+"8|6. « L'hiver sera rude » : de l'étape 259 à l'étape 260",
+"9|7. « Tourisme hivernal » : de l'étape 261 à l'étape 262",
+"10|8. « Parent indigne » : de l'étape 263 à l'étape 264",
+"11|9. « Dans les dents » : de l'étape 265 à l'étape 266",
+"12|10. « Ondine ensemble ce soir » : de l'étape 267 à l'étape 273",
+"13|Succès où il faut cliquer sur le décor :",
+"14|11. « Des trucs inutiles » : de l'étape 274 à l'étape 279",
+"15|12. « Des trucs sans intérêt » : de l'étape 280 à l'étape 286",
+"17|Succès où il faut refaire des donjons :",
+"17|13. « Porte, monstre, trésor » : l'étape 287",
+"18|14. « Donjons à l'ancienne » : l'étape 288",
+"19|Avancer « Des trucs inutiles » et « Des trucs sans intérêt » en même temps que le reste"
+]
+},
+"3794.3": {
+"of": "45d55d54e79d",
+"lines": [
+"1|But : le succès « Problèmes et solutions »",
+"2|Le {guide:2213} a déjà fait terminer deux de ses quêtes : {quest:646} et {quest:543}",
+"3|Deux autres se font à certaines heures, de l'étape 55 à l'étape 86 : {quest:634} et {quest:643}",
+"4|Les autres quêtes avancent ensemble",
+"24|Aller en [-79,-42]"
+]
+},
+"3794.55": {
+"of": "eaa02010b758",
+"lines": [
+"1|Parler à {npc:1323} pour terminer la quête {quest:635}",
+"2|La suite dépend de l'heure de Dofus (commande /time) :",
+"3|Entre 19 h et 21 h, aller à l'étape 78 pour la quête {quest:643}",
+"4|Entre 17 h et 21 h, continuer ici pour la quête {quest:634}",
+"6|Aller en [-74,-32]"
+]
+},
+"3794.183": {
+"of": "d2986c3c73ca",
+"lines": [
+"1|Parler à {npc:1328} pour terminer la quête {quest:641}",
+"2|La quête suivante est {quest:636} : aller à la position du jour",
+"3|Lundi : [-68,-46]",
+"4|Mardi : [-70,-48]",
+"5|Mercredi : [-58,-53]",
+"6|Jeudi : [-65,-48]",
+"7|Vendredi : [-58,-57]",
+"8|Samedi : [-61,-52]",
+"9|Dimanche : [-62,-49]"
+]
+},
+"3794.185": {
+"of": "1224e9a5ec8e",
+"lines": [
+"1|Entrer dans le cabinet du docteur",
+"1|Parler à {npc:1251}, répondre « Aider le chasseur blessé à s'asseoir » pour terminer la quête {quest:636}",
+"2|La quête suivante, {quest:637}, s'ouvre après 13 heures",
+"3|En attendant, choisir un autre succès dans les listes de l'étape 1 et de l'étape 2",
+"4|Après 13 heures, aller à la position du jour",
+"5|Lundi : [-65,-63]",
+"6|Mardi : [-61,-62]",
+"7|Mercredi : [-64,-58]",
+"8|Jeudi : [-69,-60]",
+"9|Vendredi : [-71,-53]",
+"10|Samedi : [-70,-57]",
+"11|Dimanche : [-74,-54]"
+]
+},
+"3794.187": {
+"of": "7e9a27dbbaa2",
+"lines": [
+"1|Entrer dans le cabinet du docteur",
+"1|Parler à {npc:1251}, répondre « Aider le chasseur blessé à s'asseoir » pour terminer la quête {quest:637}",
+"2|La quête suivante, {quest:638}, s'ouvre après 13 heures",
+"3|En attendant, choisir un autre succès dans les listes de l'étape 1 et de l'étape 2",
+"4|Après 13 heures, aller à la position du jour",
+"5|Lundi : [-56,-66]",
+"6|Mardi : [-53,-63]",
+"7|Mercredi : [-57,-69]",
+"8|Jeudi : [-60,-65]",
+"9|Vendredi : [-53,-67]",
+"10|Samedi : [-58,-60]",
+"11|Dimanche : [-54,-60]"
+]
+},
+"3794.190": {
+"of": "d297d3393e6b",
+"lines": [
+"1|But : le succès « Les carrières de glace »",
+"2|Le {guide:2215} a déjà fait terminer 4 de ses quêtes : {quest:581}, {quest:582}, {quest:583} et {quest:1286}",
+"8|Prévoir 2 × {item:11994} et 3 × {item:11996}",
+"9|Où en êtes-vous de la quête {quest:1287} ?",
+"9|Déjà avancée à l'étape 130 : aller en [-75,-38], puis passer à l'étape 192",
+"9|Sinon : aller en [-58,-69]"
+],
+"out": [
+[
+"walk",
+3,
+"à gauche"
+],
+[
+"walk",
+1,
+"en bas"
+]
+]
+},
+"3794.203": {
+"of": "be460cb5e49d",
+"lines": [
+"1|But : le succès « Ongles incarnés », qui donne 4 compagnons",
+"3|1. {quest:608}, de l'étape 204 à l'étape 206 : {item:27975}",
+"4|2. {quest:609}, de l'étape 206 à l'étape 209 : {item:27977}",
+"5|3. {quest:610}, de l'étape 209 à l'étape 212 : {item:27976}",
+"6|4. {quest:611}, de l'étape 212 à l'étape 215 : {item:27978}",
+"8|Chaque quête demande un objet obtenu à 6 % et l'aide de 6 à 8 autres personnages",
+"9|Un équipement ou un familier de prospection aide (exemple : {item:6716})",
+"10|Aller en [-71,-83]"
+],
+"out": [
+[
+"item",
+11994
+],
+[
+"walk",
+2,
+"à gauche"
+],
+[
+"walk",
+4,
+"en bas"
+]
+]
+},
+"3794.216": {
+"of": "9abaf6b502ed",
+"lines": [
+"1|But : le succès « Intérimaire frigostien »",
+"2|Terminer 2 quêtes de cette liste, selon vos métiers",
+"3|Elles demandent un métier au niveau 200 ; certaines sont quotidiennes",
+"4|Choisir selon votre métier, puis aller à l'étape indiquée :",
+"8|Paysan : {quest:530}, étape 217",
+"9|Paysan : {quest:1272}, étape 218 et étape 219",
+"10|Alchimiste : {quest:531}, étape 220",
+"11|Pêcheur : {quest:532}, étape 221",
+"12|Pêcheur : {quest:1281}, étape 222 et étape 223",
+"13|Mineur : {quest:533}, étape 224",
+"14|Chasseur : {quest:534}, étape 225",
+"15|Chasseur : {quest:1271}, étape 226 et étape 227",
+"16|Bûcheron : {quest:535}, étape 228",
+"18|Bijoutier : {quest:1270}, étape 229 et étape 230",
+"19|Bricoleur : {quest:1273}, étape 231 et étape 232",
+"20|Cordonnier : {quest:1274}, étape 233 et étape 234",
+"21|Façonneur : {quest:1276}, étape 235 et étape 236",
+"22|Tailleur : {quest:1285}, étape 237 et étape 238",
+"23|Forgeron : 5 quêtes, de l'étape 239 à l'étape 241",
+"24|Sculpteur : 3 quêtes, de l'étape 242 à l'étape 244",
+"24|Terminé quand 2 quêtes sont finies : choisir ensuite un autre succès dans les listes de l'étape 1 et de l'étape 2"
+]
+},
+"3794.217": {
+"of": "92bb8ea5477c",
+"lines": [
+"1|Entrer dans l'Atelier des paysans",
+"1|Parler à {npc:1277} pour commencer la quête {quest:530}",
+"1|Récolter du {item:11109} à Frigost jusqu'à obtenir 15 × {item:13107}",
+"2|Revenir en [-83,-44] et entrer dans l'Atelier des paysans",
+"2|Parler à {npc:1277} pour terminer la quête {quest:530}",
+"3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.220": {
+"of": "dc13e56cd93e",
+"lines": [
+"1|Entrer dans l'Atelier des alchimistes",
+"1|Parler à {npc:1260} pour commencer la quête {quest:531}",
+"1|Cueillir des {item:11102} à Frigost jusqu'à obtenir 10 × {item:13108}",
+"2|Revenir en [-81,-44] et entrer dans l'Atelier des alchimistes",
+"2|Parler à {npc:1260} pour terminer la quête {quest:531}",
+"3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.221": {
+"of": "6629fe015094",
+"lines": [
+"1|Entrer dans l'Atelier des pêcheurs",
+"1|Parler à {npc:1245} pour commencer la quête {quest:532}",
+"1|Pêcher du {item:11106} à Frigost jusqu'à obtenir 10 × {item:13109}",
+"2|Revenir en [-82,-42] et entrer dans l'Atelier des pêcheurs",
+"2|Parler à {npc:1245} pour terminer la quête {quest:532}",
+"3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.224": {
+"of": "4c186b29e9ce",
+"lines": [
+"1|Entrer dans la Taverne d'Argent",
+"1|Monter les marches",
+"1|Parler à {npc:1249} pour commencer la quête {quest:533}",
+"1|Miner de l'{item:11110} à Frigost jusqu'à obtenir 10 × {item:13110}",
+"2|Revenir en [-77,-44] et entrer dans la Taverne d'Argent",
+"2|Monter les marches",
+"2|Parler à {npc:1249} pour terminer la quête {quest:533}",
+"3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.228": {
+"of": "342e0057486c",
+"lines": [
+"1|Parler à {npc:1242} pour commencer la quête {quest:535}",
+"1|Couper du {item:11107} à Frigost jusqu'à obtenir 10 × {item:13111}",
+"2|Revenir en [-76,-33]",
+"2|Parler à {npc:1242} pour terminer la quête {quest:535}",
+"3|Pour une autre quête du succès, revenir à la liste de l'étape 216"
+]
+},
+"3794.233": {
+"of": "f85b4b65ccf1",
+"lines": [
+"1|Entrer dans l'Atelier des cordonniers",
+"1|Parler à {npc:1360} pour commencer la quête {quest:1274}",
+"1|Ramasser 3 × {item:13861}, un à chacune de ces positions :",
+"1|1. En [-68,-36], cliquer sur la pelle en bas",
+"1|2. En [-66,-53], cliquer sur les caisses au centre",
+"1|3. En [-54,-58], cliquer sur la main au centre",
+"1|Vérifier que vous avez :",
+"2|☐ 1 × {item:11250}",
+"3|☐ 1 × {item:11254}",
+"4|☐ 1 × {item:11257}",
+"5|☐ 1 × {item:11253}",
+"6|☐ 1 × {item:11475}",
+"9|Aller en [-74,-42]"
+]
+},
+"3794.235": {
+"of": "25f0efaac536",
+"lines": [
+"1|Entrer dans l'Atelier des mineurs",
+"1|Parler à {npc:1995} pour commencer la quête {quest:1276}",
+"1|Ramasser 3 × {item:13863}, un à chacune de ces positions :",
+"1|1. En [-85,-44], cliquer sur les sacs à gauche",
+"1|2. En [-65,-57], cliquer sur le traîneau en bas",
+"1|3. En [-63,-47], cliquer sur la caisse en haut à droite",
+"1|Vérifier que vous avez :",
+"2|☐ 1 × {item:11250}",
+"3|☐ 1 × {item:11254}",
+"4|☐ 1 × {item:11257}",
+"5|☐ 1 × {item:11253}",
+"6|☐ 1 × {item:11475}",
+"9|Aller en [-74,-33]"
+]
+},
+"3794.237": {
+"of": "ea3e9786dacd",
+"lines": [
+"1|Entrer dans l'Atelier des tailleurs",
+"1|Parler à {npc:1996} pour commencer la quête {quest:1285}",
+"1|Ramasser 3 × {item:13872}, un à chacune de ces positions :",
+"1|1. En [-87,-40], cliquer sur la charrette en haut à gauche",
+"1|2. En [-69,-49], cliquer sur les rouleaux de tissu à droite",
+"1|3. En [-60,-55], cliquer sur les rouleaux de tissu en bas à gauche",
+"1|Vérifier que vous avez :",
+"2|☐ 1 × {item:11250}",
+"3|☐ 1 × {item:11254}",
+"4|☐ 1 × {item:11257}",
+"5|☐ 1 × {item:11253}",
+"6|☐ 1 × {item:11475}",
+"9|Aller en [-76,-40]"
+]
+},
+"3794.240": {
+"of": "d87346061f15",
+"lines": [
+"1|But : ramasser les sacs aux 15 positions ci-dessous",
+"2|Utiliser {item:11995} pour les 4 premières :",
+"3|1. En [-84,-48], cliquer sur les sachets en haut à gauche",
+"4|2. En [-83,-47], cliquer sur la charrette en haut",
+"5|3. En [-82,-49], cliquer sur les sacs à gauche",
+"6|4. En [-79,-47], cliquer sur la pierre en haut",
+"7|Utiliser {item:11994} pour les 11 suivantes :",
+"8|5. En [-69,-34], cliquer sur les sacs en bas à gauche",
+"9|6. En [-68,-47], cliquer sur la caisse au centre",
+"10|7. En [-72,-51], cliquer sur le traîneau à droite",
+"11|8. En [-67,-55], cliquer sur le traîneau en bas",
+"12|9. En [-66,-54], cliquer sur le traîneau au centre",
+"13|10. En [-63,-54], cliquer sur le traîneau à gauche",
+"14|11. En [-61,-55], cliquer sur la main en bas",
+"15|12. En [-60,-56], cliquer sur le traîneau à droite",
+"16|13. En [-57,-57], cliquer sur la pelle au centre",
+"17|14. En [-54,-59], cliquer sur la main au centre",
+"18|15. En [-65,-60], cliquer sur les caisses à droite",
+"21|Aller en [-74,-33]"
+]
+},
+"3794.243": {
+"of": "48aa1f68e83a",
+"lines": [
+"1|But : ramasser les sacs aux 9 positions ci-dessous",
+"2|Utiliser {item:11995} pour les 2 premières :",
+"3|1. En [-86,-45], cliquer sur la fourche au centre",
+"4|2. En [-87,-41], cliquer sur la fourche à gauche",
+"5|Utiliser {item:11994} pour la suivante :",
+"6|3. En [-69,-36], cliquer sur la caisse en haut à droite",
+"7|Utiliser {item:11996} pour les 6 dernières :",
+"8|4. En [-64,-50], cliquer sur les planches au centre",
+"9|5. En [-68,-52], cliquer sur le traîneau au centre",
+"10|6. En [-65,-55], cliquer sur le traîneau au centre",
+"11|7. En [-61,-57], cliquer sur le traîneau en bas",
+"12|8. En [-59,-62], cliquer sur les bûches en haut",
+"13|9. En [-68,-60], cliquer sur les caisses à droite",
+"14|Aller en [-72,-70]"
+]
+},
+"3794.247": {
+"of": "851eb3f0f99a",
+"lines": [
+"1|Le succès « Chahuteur clandestin » est obtenu",
+"1|Facultatif : {npc:1254} échange les {item:11540} contre des titres :",
+"2|1 × {item:11540} : « Chahuteur clandestin »",
+"3|5 × {item:11540} : « Querelleur Clandestin »",
+"4|10 × {item:11540} : « Bagarreur clandestin »",
+"5|50 × {item:11540} : « Lutteur Clandestin »",
+"6|75 × {item:11540} : « Combattant Clandestin »",
+"7|100 × {item:11540} : « Champion Clandestin »",
+"8|Après 10 × {item:11540}, ou 10 semaines, lui parler lance la quête {quest:658}, puis une autre de cette suite tous les 10, jusqu'à 140",
+"8|Chacune donne 30 000 à 50 000 kamas, {item:11196} et des parchemins de caractéristiques",
+"8|Finir la suite demande de faire 140 fois {quest:656}, soit 2 ans, 8 mois et 10 jours, sans point de succès",
+"11|Passer à l'étape suivante, ou choisir un autre succès dans les listes de l'étape 1 et de l'étape 2"
+],
+"out": [
+[
+"monster",
+4661
+]
+]
+},
+"3794.265": {
+"of": "8454b7e42099",
+"lines": [
+"1|But : le succès « Dans les dents »",
+"2|Il demande la quête {quest:680}",
+"3|Elle ne commence que si les Givrefoux envahissent le Village enseveli",
+"4|L'invasion a lieu quand {monster:2970} est présent dans la zone du donjon {dungeon:58}",
+"5|1. En [-80,-75], parler à {npc:1385}, répondre « Vérifier la présence de Fuji Givrefoux », ou attendre au Village enseveli",
+"6|2. Ne pas vaincre {monster:2970} avant la fin de la quête : sa mort arrête l'invasion",
+"8|3. Pendant l'invasion, aller en [-75,-74]"
+]
+},
+"3794.268": {
+"of": "ffc7146cd5a3",
+"lines": [
+"1|But : avoir {item:11563} pour la quête {quest:676}",
+"2|L'acheter à l'hôtel de vente des équipements, ou la faire fabriquer par un bijoutier de niveau 127",
+"3|Pour la fabriquer, réunir :",
+"4|☐ 1 × {item:11559}",
+"5|☐ 1 × {item:11560}",
+"6|☐ 1 × {item:11561}",
+"7|☐ 1 × {item:11562}",
+"8|Chaque pierre demande 4 fragments (exemple : {item:11543}), au concasseur d'un Atelier des forgemages",
+"9|Les fragments se trouvent parfois dans les {item:11134}, à obtenir ainsi :",
+"10|1. Cliquer sur les blocs de glace des donjons {dungeon:55} et {dungeon:58}",
+"11|2. Faire la quête quotidienne {quest:555}, du succès « Objets trouvés » (voir l'étape 1)",
+"12|3. Ou acheter les fragments à l'hôtel de vente des ressources",
+"14|Ouvrir 5 × {item:11134} sert aussi à un succès de « Des trucs inutiles » (voir l'étape 2)",
+"15|Terminé quand vous avez {item:11563} : aller en [-73,-84]"
+],
+"out": [
+[
+"walk",
+4,
+"à gauche"
+],
+[
+"walk",
+3,
+"en bas"
+],
+[
+"item",
+11994
+]
+]
+},
+"3794.275": {
+"of": "ac8c80262426",
+"lines": [
+"1|But : le succès « On a tous 5 Apéwicubes en commun »",
+"1|Double-cliquer sur 5 × {item:11134}, à obtenir ainsi :",
+"3|1. Cliquer sur les blocs de glace des donjons {dungeon:55} et {dungeon:58}",
+"4|2. Faire la quête quotidienne {quest:555}, du succès « Objets trouvés » (voir l'étape 1)",
+"5|Pour le succès suivant, revenir à la liste de l'étape 274"
+]
+},
+"3794.276": {
+"of": "e95fd8e30245",
+"lines": [
+"1|But : le succès « Trésor public »",
+"1|Cliquer sur 1 coffre, à l'une de ces positions :",
+"2|Berceau d'Alma : [-54,-73] ou [-52,-71]",
+"5|Larmes d'Ouronigride : [-70,-88] ou [-67,-87]",
+"8|Exemple de coffre : [-67,-87]#",
+"10|Pour le succès suivant, revenir à la liste de l'étape 274"
+]
+},
+"3794.277": {
+"of": "08eb7b4c241c",
+"lines": [
+"1|But : le succès « Tomber dans le panneau »",
+"1|Cliquer sur 10 panneaux de la Crevasse Perge",
+"2|Il y en a beaucoup dans la zone, par exemple en [-80,-78]#",
+"3|Pour le succès suivant, revenir à la liste de l'étape 274"
+]
+},
+"3794.278": {
+"of": "b8cb635dfb4e",
+"lines": [
+"1|But : le succès « Corruption de Dremoan »",
+"1|Cliquer sur 5 dremoans en décomposition de la Forêt pétrifiée",
+"2|Il y en a beaucoup dans la zone, par exemple en [-76,-65]#",
+"3|Chaque clic vous donne l'effet {item:14231}",
+"4|Pour le succès suivant, revenir à la liste de l'étape 274"
+]
+},
+"3794.279": {
+"of": "698908234316",
+"lines": [
+"1|But : le succès « Se mettre aux vers »",
+"1|Cliquer sur 20 vers de la Ruche des Gloursons",
+"2|Il y en a beaucoup dans la zone#",
+"3|Pour le succès suivant, revenir à la liste de l'étape 274"
+]
+},
+"3794.280": {
+"of": "ba28152b7970",
+"lines": [
+"1|But : le succès « Des trucs sans intérêt », composé de 5 succès :",
+"3|1. « Expérimentations hasardeuses » : étape 282",
+"4|2. « Drôle d'assemblage » : étape 283",
+"5|3. « Faire la peau » : étape 284",
+"6|4. « Collection martiale » : étape 285",
+"7|5. « Kling Klong » : étape 286",
+"8|Chacun demande de cliquer plusieurs fois sur des éléments du décor",
+"10|Tout le serveur se les partage : si l'un est déjà pris, attendre quelques heures ou en chercher un autre dans la zone",
+"12|Il faut d'abord acheter des outils spéciaux : aller en [-77,-45]"
+]
+},
+"3794.282": {
+"of": "9330ba6cf511",
+"lines": [
+"1|But : le succès « Expérimentations hasardeuses »",
+"1|Ramasser 5 × {item:14222} dans les Jardins d'Hiver",
+"2|Cliquer sur l'un d'eux peut lancer un combat contre des monstres de la zone",
+"3|Positions possibles : [-61,-72], [-60,-73], [-61,-69], [-57,-73], [-58,-75]",
+"9|Exemple : [-61,-72]#",
+"10|Pour le succès suivant, revenir à la liste de l'étape 280"
+]
+},
+"3794.283": {
+"of": "f0a4ddbf60ee",
+"lines": [
+"1|But : le succès « Drôle d'assemblage »",
+"1|1. Ramasser 5 × {item:14223} aux Remparts à vent",
+"2|Positions possibles : [-55,-88] (à l'intérieur), [-55,-87], [-54,-85], [-54,-84], [-53,-84], [-52,-82], [-53,-83]",
+"10|Exemple : [-55,-88]#",
+"11|2. Avec les 5 × {item:14223}, aller en [-53,-82]",
+"12|3. Passer la porte et cliquer sur le robot de la salle pour obtenir {item:14228}",
+"14|Pour le succès suivant, revenir à la liste de l'étape 280"
+]
+},
+"3794.284": {
+"of": "9c0f0180853e",
+"lines": [
+"1|But : le succès « Faire la peau »",
+"1|Ramasser 5 × {item:14229} à la Tannerie Écarlate",
+"2|Positions possibles : [-61,-92], [-64,-93], [-63,-92], [-62,-91], [-61,-89], [-62,-89] (à l'intérieur)",
+"8|Exemple : [-62,-89]#",
+"10|Pour le succès suivant, revenir à la liste de l'étape 280"
+]
+},
+"3794.285": {
+"of": "71b51b8124f0",
+"lines": [
+"1|But : le succès « Collection martiale »",
+"1|Ramasser 5 × {item:14230} au Bastion des froides légions",
+"2|Positions possibles : [-70,-88], [-72,-85], [-70,-86], [-69,-85], [-70,-84], [-71,-83], [-71,-84]",
+"10|Exemple : [-72,-85]#",
+"11|Pour le succès suivant, revenir à la liste de l'étape 280"
+]
+},
+"3794.286": {
+"of": "ff9e32f54da8",
+"lines": [
+"1|But : le succès « Kling Klong »",
+"1|Ramasser 5 × {item:14260} à la Tour de la Clepsydre",
+"2|Positions possibles : [-60,-84] (2 objets), [-58,-83], [-58,-85], [-58,-87], [-60,-87]",
+"8|Exemple : [-58,-87]#",
+"9|Pour le succès suivant, revenir à la liste de l'étape 280"
+]
+},
+"3794.287": {
+"of": "bac5ceb73a43",
+"lines": [
+"1|But : le succès « Porte, monstre, trésor »",
+"2|Refaire les 8 donjons de Frigost 1 et 2 : chaque quête commence à l'entrée et se termine à la sortie, une fois le boss vaincu",
+"3|1. {quest:686}",
+"4|2. {quest:687}",
+"5|3. {quest:688}",
+"6|4. {quest:689}",
+"7|5. {quest:690}",
+"8|6. {quest:691}",
+"9|7. {quest:692}",
+"10|8. {quest:693}",
+"13|Exemple : {quest:692} demande le donjon {dungeon:60}",
+"14|Si vous avez déjà refait ces donjons pour « Objets trouvés » (voir l'étape 1), le succès est normalement validé"
+]
+},
+"3794.288": {
+"of": "e5805b0d8988",
+"lines": [
+"1|But : le succès « Donjons à l'ancienne »",
+"2|Refaire les 5 donjons de Frigost 3 : chaque quête commence à l'entrée et se termine à la sortie, une fois le boss vaincu",
+"3|1. {quest:1311}",
+"4|2. {quest:1312}",
+"5|3. {quest:1313}",
+"6|4. {quest:1314}",
+"7|5. {quest:1315}",
+"10|Exemple : {quest:1311} demande le donjon {dungeon:70}",
+"11|Si vous avez déjà refait ces donjons pour « Regarde ce que j'ai trouvé » (voir l'étape 1), le succès est normalement validé"
+]
 }
 }

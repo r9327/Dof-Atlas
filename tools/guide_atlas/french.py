@@ -376,7 +376,8 @@ class French:
         return [["contre " if "item" in fact or "monster" in fact else "pour "], *self.thing(fact)], ""
 
     def _in_place(self, fact: dict[str, Any]) -> Said:
-        return [[f"({self.place(fact)})"]], ""
+        place = self.place(fact)
+        return [[f"à {place}" if place.startswith("l'Atelier") else f"({place})"]], ""
 
     def _near(self, fact: dict[str, Any]) -> Said:
         person = self.person(fact["npcs"])

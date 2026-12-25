@@ -113,7 +113,7 @@ def _step(step: dict[str, Any], solved: dict[str, Any], writer: Writer, facts: F
         "id": step["stable_id"], "n": step["step"], "at": [where["x"], where["y"]] if where else None,
         "quests": _quests(solved),
         "tips": [{"id": f"t{index}", "t": runs} for index, runs in enumerate(advice, 1)],
-        "lines": layout.arrange(rows),
+        "lines": layout.arrange(rows, bool(by_hand)),
     }
 
 

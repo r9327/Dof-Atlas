@@ -33,6 +33,10 @@ ANNOUNCES = re.compile(
 _BRACKETS = re.compile(r"^\((.*)\)\.?$", re.S)
 _OBJECT = re.compile(r", (?=\d+ × $)")
 _CHOICES = re.compile(r"\bpositions (?:possibles|suivantes)|\bces positions", re.I)
+_TO_SAY = re.compile(r"\bchoisir les réponses suivantes( pour [^:]*?)? :$", re.I)
+_ANSWERED = re.compile(r"(?:\d+\. )?répondre « ([^«»]*) »", re.I)
+# A line of the guide, not something to say to an NPC.
+_GESTURE = re.compile(r"(?:aller|parler|quête|une fois|entrer|sortir|obtenir|utiliser|cliquer|passer|monter|descendre|lui |reparler|vérifier|un combat|voir|combat|\d+ (?:×|cas))\b", re.I)
 LONG = 150
 
 
@@ -40,8 +44,10 @@ def text(row: Row) -> str:
     return "".join(run[0] for run in row["t"])
 
 
-def arrange(rows: list[Row]) -> list[Row]:
-    return _colons(_back_to_list(_places(_together([part for row in rows for part in _objects(row)]))))
+def arrange(rows: list[Row], by_hand: bool = False) -> list[Row]:
+    """``by_hand``: a step written whole by Atlas, whose colons were put on purpose."""
+    out = _back_to_list(_places(_together(_answers([part for row in rows for part in _objects(row)]))))
+    return out if by_hand else _colons(out)
 
 
 def _owner(row: Row) -> bool:
@@ -151,6 +157,37 @@ def _lone(row: Row, after: list[Row]) -> bool:
     """A position with nothing to do there."""
     return (len(row["t"]) == 2 and row["t"][0] == ["Aller en "] and not row.get("img") and not row.get("r")
             and (not after or after[0]["id"].split(".")[0] != row["id"].split(".")[0]))
+
+
+def _answers(rows: list[Row]) -> list[Row]:
+    """"choisir les réponses suivantes :" then one answer a line: numbered, as any dialogue."""
+    index = 0
+    while index < len(rows):
+        match = _TO_SAY.search(text(rows[index]))
+        index += 1
+        if not match or _owner(rows[index - 1]):
+            continue
+        size = 0
+        while index + size < len(rows) and _is_answer(rows[index + size]):
+            size += 1
+        if size:
+            heading, last = rows[index - 1], rows[index - 1]["t"][-1][0]
+            start = len(last) - len(match[0])
+            words = ("répondre dans l'ordre" if size > 1 else "répondre") + (match[1] or "") + " :"
+            before = last[:start].rstrip(" ,")
+            joined = f"{before}, puis {words}" if start or len(heading["t"]) > 1 else words[0].upper() + words[1:]
+            heading["t"] = tidy([*heading["t"][:-1], [joined.replace("puis, puis", "puis")]])
+            for number, row in enumerate(rows[index:index + size], 1):
+                said = _ANSWERED.sub(r"\1", text(row)).strip(" «»")
+                row["t"] = [[f"{number}. « {said} »" if size > 1 else f"« {said} »"]]
+                row.pop("check", None)
+            index += size
+    return rows
+
+
+def _is_answer(row: Row) -> bool:
+    return len(row["t"]) == 1 and len(row["t"][0]) == 1 and not row.get("r") and not row.get("img") and not _GESTURE.match(text(row)) and not text(row).endswith(":") and (
+        "«" not in text(row) or bool(_ANSWERED.fullmatch(text(row))))
 
 
 def _back_to_list(rows: list[Row]) -> list[Row]:
