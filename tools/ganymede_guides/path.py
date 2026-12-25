@@ -588,7 +588,7 @@ def _read(unit: units.Unit, names: GameNames, speakers: list[int]) -> dict[str, 
     text = _readable(unit.text)
     out: dict[str, Any] = {"advice": True} if unit.advice else {}
     when, phrase, text = phrases.read(text)
-    called = 0 if phrase or "\x02" in text else names.official.get(normalize(text), 0)
+    called = 0 if phrase or "\x02" in text or text.strip().lower().startswith("exit ") else names.official.get(normalize(text), 0)
     if called and len(normalize(text).split()) > 1 and not names.npcs.get(normalize(text)):
         return {**out, **({"when": when} if when else {}), **({"list": True} if unit.text.rstrip().endswith(":") else {}), "path": [{"do": "named", "name": called}]}
     for match in _TALKED.finditer(text):

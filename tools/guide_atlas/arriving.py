@@ -105,6 +105,9 @@ def word(row: Row) -> None:
             said = re.sub(r"\(l'(étape \d+)\)", r"(\1)", said)
             said = re.sub(r"^Passer par (l'échelle|l'escalier|le passage)\b", r"Prendre \1", said)
             said = re.sub(r"^Passer par la carte$", "Traverser simplement cette carte", said)
+            said = re.sub(r"^(|Lui parler à nouveau(?: \d fois)?), (?=donner les ressources\b)", r"\1 pour ", said)
+            said = re.sub(r"^, donner (?=\d|l'|la |le )", " et lui donner ", said)
+            said = re.sub(r"^La (Salle des Dopeuls), aller", r"Dans la \1, aller", said)
             said = re.sub(r"^Passer par le bateau\b", "Prendre le bateau", said)
             said = re.sub(r"^À la fin du donjon, Ne pas sortir.*", "Ne pas sortir à la fin du donjon", said)
             said = re.sub(r"^L'(?=Avant-poste des Voyageurs$)", "Dans l'", said)
@@ -114,6 +117,7 @@ def word(row: Row) -> None:
             said = re.sub(r"\b(\d{2,3})(\d{3})(?= kamas)", r"\1 \2", said)
             said = re.sub(r"^, (l'étape \d+) jusqu'à (?=l'étape)", r" : de \1 à ", said)
             said = re.sub(r"(?:^|,)( ?)à (\d+) à (\d+ %)|(?<=obtenir) à (\d+) à (\d+ %)", _rate, said)
+            said = re.sub(r"\b(de groupe), (à \d+ au plus) contre\b", r"\1 (\2) contre", said)
             run[0] = re.sub(r"\b(en solo|de groupe), (\d+ vagues) contre\b", r"\1, en \2, contre", said)
 
 
@@ -159,7 +163,7 @@ def listed(rows: list[Row]) -> None:
     for row in rows:
         if row.get("check"):
             verb = re.match(r"(Rapporter|Montrer|Obtenir) (?=\d|$)", row["t"][0][0])
-            if verb and re.search(r"obtenir|vaincre|vérifier|avez" if verb[1] == "Obtenir" else r"vérifier|avez|préparer|réuni", heading, re.I):
+            if verb and re.search(r"obtenir|vaincre|vérifier|avez|fabriquer" if verb[1] == "Obtenir" else r"vérifier|avez|préparer|réuni|obtenir|récupérer|donner|acheter", heading, re.I):
                 row["t"] = tidy([[row["t"][0][0][verb.end():], *row["t"][0][1:]], *row["t"][1:]])
         elif not row.get("r"):
             said_ = "".join(run[0] for run in row["t"])

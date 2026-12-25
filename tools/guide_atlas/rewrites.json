@@ -24,6 +24,15 @@
 "1|Entrer par la grille d'entrée"
 ]
 },
+"2203.174": {
+"of": "c9ad62640b34",
+"lines": [
+"1|Parler à Rathrosk pour obtenir {item:19661} (personnage qui vous suit)",
+"2|Vérifier que vous avez les ressources de l'étape : elles sont dans « À préparer »",
+"9|Sortir",
+"10|Aller en [2,-14]"
+]
+},
 "2205.1": {
 "of": "10291d33a5ae",
 "lines": [
@@ -39,6 +48,17 @@
 2
 ]
 },
+"2205.24": {
+"of": "1a12a4f9a763",
+"lines": [
+"1|Suivre le chemin rouge #",
+"1|Cliquer sur le passage en bas",
+"1|Sortir",
+"3|Aller 2 maps à gauche",
+"4|Sortir de la maison",
+"4|Arriver en [22,-6]"
+]
+},
 "2205.51": {
 "of": "325a2199dc15",
 "lines": [
@@ -52,6 +72,19 @@
 ],
 "told": [
 1
+]
+},
+"2205.56": {
+"of": "84f2ce58202f",
+"lines": [
+"1|Parler à un des 3 pwinces, puis les combattre en groupe",
+"1|Une fois terminé, parler à {npc:2154}, répondre « Donner le Necronobacon » pour terminer la quête {quest:845}",
+"1|Sortir",
+"1|Aller 1 map à gauche",
+"1|Aller 1 map en haut",
+"1|Aller 1 map à gauche",
+"1|Sortir de la maison",
+"1|Arriver en [21,-11]"
 ]
 },
 "2205.61": {
@@ -114,6 +147,7 @@
 "1|Parler à {npc:6832}, répondre « Vous défendre face à la menace animale » pour lancer le combat de groupe",
 "1|Une fois terminé, cliquer sur le parchemin dans la tente",
 "1|Pour prendre le passage en bas : monter l'échelle, puis redescendre par la trappe",
+"4|Aller 2 maps en bas",
 "4|Sortir",
 "4|Aller en [36,-77]"
 ]
@@ -142,6 +176,18 @@
 "2|La quête {quest:163} se termine",
 "4|Aller 1 map à gauche",
 "5|Aller 4 maps en haut jusqu'à [-4,4]"
+]
+},
+"2207.15": {
+"of": "46e5e0d9d823",
+"lines": [
+"1|Entrer dans la tente",
+"2|Parler à {npc:836} pour échanger contre des {item:8145} :",
+"3|☐ 1 × {item:8520} contre 16 × {item:8145}",
+"4|☐ 1 × {item:8519} contre 20 × {item:8145}",
+"5|☐ 8 × {item:8525} contre 16 × {item:8145}",
+"7|Sortir",
+"8|Aller en [-4,3]"
 ]
 },
 "2207.23": {
@@ -183,6 +229,12 @@
 1
 ]
 },
+"2209.2": {
+"of": "2ab331dc8730",
+"lines": [
+"1|Aller à la Tour des Voyageurs, en [-22,-24]"
+]
+},
 "2209.5": {
 "of": "9d885a9c3879",
 "lines": [
@@ -196,6 +248,96 @@
 "8|{monster:8173} est invulnérable : tuer les 4 monstres qui apparaissent avec elle",
 "8|Tous ceux qui font ce combat ont accès à la dimension, même sans avoir fait la chasse",
 "8|Facultatif, pour faire aussi le guide « Enutrosor 1 » : parler à {npc:2334}, répondre « Dire que vous êtes prêt pour une autre mission en Enutrosor » pour commencer {quest:1487}"
+]
+},
+"2209.7": {
+"of": "d9530939bb4f",
+"lines": [
+"1|1. Parler à Zap Gobdon",
+"1|2. Répondre « Se tourner vers le Berserkoffre Affectueux » pour lancer le combat en solo",
+"1|3. Une fois terminé, parler à Zap Gobdon",
+"1|4. Pour faire avancer la quête {quest:1486}, passer sur ces cartes, dans l'ordre :",
+"1|[-6,-2] · Enutrosor : passer par la grille",
+"1|[-9,-6] · Enutrosor : cliquer sur l'échelle en haut",
+"1|[-5,-5] · Enutrosor : cliquer sur la serrure",
+"1|[-2,-3] · Enutrosor : prendre le passage à droite",
+"1|[3,-5] · Enutrosor",
+"1|5. Prendre le passage à gauche 2 fois",
+"1|6. Aller 1 map en bas, 1 map à gauche",
+"1|7. Prendre le passage à gauche",
+"1|8. Descendre l'escalier",
+"1|9. Aller 1 map en bas jusqu'à [-1,-1] · Enutrosor"
+]
+},
+"2209.24": {
+"of": "0ef005a9b273",
+"lines": [
+"1|Parler à {npc:2543}, répondre « Entrer »",
+"1|Cliquer sur la porte",
+"1|Cliquer sur le coffre",
+"1|Une fois en prison, 2 choix possibles :",
+"2|Récolter 20 × {item:15530}",
+"3|Attirer {monster:3797} pour lancer le combat en solo, puis lui parler à nouveau pour sortir",
+"6|Sortir",
+"7|Aller 2 maps à gauche",
+"8|Descendre l'escalier",
+"9|Aller 1 map en haut",
+"10|Aller 1 map à droite jusqu'à [5,2] · Srambad"
+]
+},
+"2209.42": {
+"of": "6f82bb2e9186",
+"lines": [
+"1|Entrer dans « Malle aux Trésors »",
+"1|Prendre le passage",
+"1|Parler à {npc:2348}, répondre « Proposer de partir à la recherche de Vardo » pour commencer la quête {quest:1608}",
+"1|Aller en [7,-4]",
+"1|Aller 5 maps en bas, 2 maps à droite",
+"1|Passer par le Sous-marin Steamer",
+"1|Répondre « Se rendre à Sufokia »",
+"1|Arriver en [22,19]"
+]
+},
+"2209.53": {
+"of": "128a8de8cf18",
+"lines": [
+"1|Entrer dans « Malle aux Trésors »",
+"1|Prendre le passage",
+"1|Parler à {npc:2348}, répondre « Donner la lettre de Vardo » pour terminer la quête {quest:1608}",
+"1|Aller en [-22,-24]"
+]
+},
+"2210.18": {
+"of": "2c5cf709dee5",
+"lines": [
+"1|Entrer dans la grotte en haut",
+"1|Parler à {npc:3519}",
+"1|Cliquer sur le grand os #",
+"1|Parler à {npc:3518}",
+"1|Parler à {npc:3519}",
+"2|Sortir de la grotte",
+"2|Parler à {npc:3630}, répondre « Lui demander ce qu'il fait dans cet endroit tout seul » pour commencer la quête {quest:1819}",
+"4|Aller en [15,-59]"
+]
+},
+"2210.23": {
+"of": "faf326c897da",
+"lines": [
+"1|Cliquer dans cet ordre, autour de la porte du phare : #",
+"2|1. La pierre à gauche de la porte",
+"3|2. La porte",
+"4|3. Le coffre près de cette pierre",
+"5|4. La même pierre, une deuxième fois",
+"6|5. Le grand tas de pierres à droite de la porte",
+"7|6. Ce tas de pierres à nouveau, pour entrer dans le phare"
+]
+},
+"2210.43": {
+"of": "7b1c119f6156",
+"lines": [
+"1|Aller tout droit, en passant sur ces 2 cartes :",
+"1|[18,-62]",
+"1|[19,-62]"
 ]
 },
 "2210.69": {
@@ -213,6 +355,14 @@
 "10|9. Parler à {npc:3646}, répondre « En savoir plus »",
 "11|10. Sortir et parler à {npc:3607}",
 "13|11. Aller en [18,-59]"
+]
+},
+"2210.76": {
+"of": "9503e4819c19",
+"lines": [
+"1|Parler à {npc:3630}, répondre « Lui dire que vous avez la boisson cacterre » pour lancer le combat en solo contre {monster:4619}",
+"1|Une fois terminé, lui parler à nouveau pour terminer la quête {quest:1819}",
+"3|Toutes les quêtes de ce guide sont terminées"
 ]
 },
 "2211.1": {
@@ -541,6 +691,93 @@
 "18|Si vous n'avez rien gardé du guide « Frigost 1 », voir aussi les ressources de l'étape suivante, dans « À préparer »"
 ]
 },
+"2215.4": {
+"of": "efc79a47f523",
+"lines": [
+"1|Suite des ressources de la quête {quest:581} : elles sont dans « À préparer », en haut du guide"
+]
+},
+"2215.37": {
+"of": "7265d714b866",
+"lines": [
+"1|Cliquer sur la charrette rouge pour lancer le combat en solo",
+"1|Cliquer sur la charrette rouge à nouveau",
+"1|Selon votre alignement :",
+"2|Neutre : parler à {npc:2014} en [4,-6]",
+"3|Brâkmarien : parler à {npc:2016} en [-22,33]",
+"4|Bontarien : parler à {npc:2015} en [-34,-58]",
+"6|Aller en [5,-21]"
+]
+},
+"2215.47": {
+"of": "8e408b1dd299",
+"lines": [
+"1|Entrer dans {dungeon:60}",
+"1|Entrer par chacune des portes à gauche et gagner le combat pour obtenir ces reliques :",
+"2|☐ {item:11960}",
+"3|☐ {item:11961}",
+"4|☐ {item:11963}",
+"5|☐ {item:11964}",
+"6|Parler à {npc:1393}, répondre « Donner les reliques pour ouvrir la porte »",
+"6|S'arrêter là, dans la quatrième salle  IMG"
+]
+},
+"2215.53": {
+"of": "bc4f803d13c5",
+"lines": [
+"1|Il faut maintenant obtenir ces ressources :",
+"2|☐ 10 × {item:12047}",
+"3|☐ 10 × {item:12048}",
+"4|☐ 10 × {item:12049}",
+"5|☐ 10 × {item:12050}",
+"6|☐ 10 × {item:12051}",
+"7|☐ 10 × {item:12052}",
+"8|☐ 10 × {item:12053}",
+"9|☐ 10 × {item:14023}",
+"11|{monster:2884} se trouve seulement dans le donjon {dungeon:60}",
+"13|Sortir",
+"14|Aller en [-76,-71]"
+]
+},
+"2215.57": {
+"of": "00d811141c72",
+"lines": [
+"1|Parler à {npc:1402}",
+"1|Aller dans la dernière salle du donjon, celle de {monster:2986}",
+"2|Si vous n'avez pas encore accès au mont Torrideau, terminer le donjon {dungeon:60}",
+"7|Sortir",
+"8|Aller en [-80,-71]"
+]
+},
+"2215.80": {
+"of": "56a32bc6a283",
+"lines": [
+"1|Parler à {npc:1276}, répondre « En savoir plus sur l'hôtel » pour commencer la quête {quest:581}",
+"1|Ces objets s'achètent ou se fabriquent ; pour les fabriquer, il faut les ressources de l'étape 3 et de l'étape 4 :",
+"2|☐ 5 × {item:11279} : Forgeron 100",
+"3|☐ 5 × {item:11280} : Mineur 100",
+"4|☐ 5 × {item:11281} : Tailleur 100",
+"5|☐ 5 × {item:11282} : Bijoutier 100"
+]
+},
+"2215.90": {
+"of": "f994be3683b7",
+"lines": [
+"1|Entrer dans le cabinet du docteur",
+"1|Parler à {npc:1251}, répondre « Demander trente doses de vaccin contre le rube »",
+"5|Aller en [-60,-57]"
+]
+},
+"2215.95": {
+"of": "02e1d8c23cf8",
+"lines": [
+"1|Parler à {npc:1273}",
+"1|Parler à {npc:1300}, répondre « Demander un rapport sur la situation des pêcheurs disparus » pour terminer la quête {quest:583}",
+"2|Lui parler à nouveau, répondre « Hocher la tête » pour commencer la quête {quest:1286}",
+"3|Une fois téléporté, lancer le combat contre {monster:3370}",
+"3|Une fois le combat gagné, remonter"
+]
+},
 "2216.1": {
 "of": "96e9613e5741",
 "lines": [
@@ -597,6 +834,12 @@
 3
 ]
 },
+"2217.3": {
+"of": "f2a7be2846f3",
+"lines": [
+"1|Les ressources de {quest:1661} sont aussi dans « À préparer », en haut du guide"
+]
+},
 "2217.38": {
 "of": "478316f79248",
 "lines": [
@@ -646,6 +889,17 @@
 ],
 "told": [
 1
+]
+},
+"2217.72": {
+"of": "ec27b6d554a6",
+"lines": [
+"1|Parler à Disciple de Foluk pour terminer la quête {quest:1662}",
+"1|Lui parler à nouveau pour faire avancer la quête {quest:1659}",
+"1|Pour rejoindre Incarnam, aller en [6,-19]",
+"1|Entrer dans le Temple des Douze",
+"1|Passer par le portail",
+"1|Aller en [-1,-1] · Incarnam"
 ]
 },
 "2217.73": {
@@ -706,6 +960,19 @@
 -54,
 16
 ]
+]
+},
+"2218.6": {
+"of": "0576bedec9f9",
+"lines": [
+"1|Aller en [-53,18]",
+"1|Monter les marches",
+"1|Aller 1 map à droite, 2 maps en haut, 3 maps à gauche",
+"1|Devant la maison d'Otomaï, passer à l'étape suivante",
+"1|Chemin inverse, de la maison d'Otomaï au zaap du Village des Zoths :",
+"1|Aller 3 maps à droite, 2 maps en bas, 1 map à gauche",
+"1|Descendre l'escalier",
+"1|Prendre le passage"
 ]
 },
 "2218.8": {
@@ -1229,6 +1496,14 @@
 "9|Une fois ces objets obtenus, aller en [6,30]"
 ]
 },
+"2229.22": {
+"of": "de44ed0397aa",
+"lines": [
+"1|Parler à {npc:3782} pour obtenir {item:18747} (20 kamas)",
+"2|Parler à {npc:3768} pour obtenir {item:18738} (100 kamas)",
+"4|Aller en [-68,31]"
+]
+},
 "2229.38": {
 "of": "fb8c17c5a47e",
 "lines": [
@@ -1637,6 +1912,33 @@
 "1|Aller en [-28,33]"
 ]
 },
+"2233.51": {
+"of": "a7a4c03712a6",
+"lines": [
+"1|Parler à {npc:2585}, répondre « Demander à rencontrer le chef du clan des Désosseurs » pour lancer le combat en solo",
+"1|En cas d'échec, reprendre {item:19428} dans la Taverne du Bourreau, en [5,2] · Srambad",
+"1|Une fois terminé, lui parler à nouveau",
+"3|Prendre le passage en haut",
+"4|Aller 1 map en bas",
+"5|Aller 1 map à droite",
+"6|Descendre l'échelle",
+"7|Aller 1 map à gauche",
+"8|Descendre l'escalier à gauche",
+"9|Prendre le passage à gauche",
+"10|Aller 1 map à gauche",
+"11|Descendre l'échelle",
+"12|Aller 1 map à droite",
+"13|Passer par la bouche d'égout",
+"14|Descendre l'échelle",
+"15|Descendre l'escalier",
+"16|Aller 1 map à gauche",
+"17|Descendre l'escalier",
+"18|Aller 1 map en bas",
+"19|Prendre le passage à droite",
+"20|Monter les marches",
+"20|Arriver en [8,8] · Srambad"
+]
+},
 "2233.53": {
 "of": "e68294bfe356",
 "lines": [
@@ -1659,6 +1961,21 @@
 6
 ]
 },
+"2233.54": {
+"of": "a126f5ab0226",
+"lines": [
+"1|1. Aller sur les cases de votre solution",
+"1|2. Une fois de l'autre côté, prendre le passage en haut",
+"1|3. Cliquer sur le coffre pour obtenir « Clef de Venimeuse »",
+"1|4. Aller 1 map en arrière",
+"1|5. Cliquer sur le bidon d'huile",
+"1|6. Aller sur la dalle avec une tête de mort",
+"1|7. Aller sur la case du premier chiffre de votre solution",
+"1|8. Cliquer sur la Boîte grinçante pour obtenir « Eau de Nivunikonu »",
+"1|9. Faire la suite de la solution pour revenir sur la case à tête de mort",
+"1|10. Aller 1 map en bas à gauche"
+]
+},
 "2233.56": {
 "of": "922b000ba8c6",
 "lines": [
@@ -1677,7 +1994,7 @@
 ]
 },
 "2233.76": {
-"of": "ce681041f9d7",
+"of": "c219513830ad",
 "lines": [
 "1|Entrer dans le Temple Ouginak",
 "1|Parler à {npc:3712}, répondre « Annoncer avec une certaine fierté que vous avez vaincu l'assassin qui menaçait le maître de votre temple » pour terminer la quête Le jour des assassins",
@@ -2412,7 +2729,7 @@
 ]
 },
 "2241.52": {
-"of": "557bf930e10e",
+"of": "7957d65f7a48",
 "lines": [
 "1|1. Entrer dans la maison",
 "1|2 cas possibles :",
@@ -2426,7 +2743,24 @@
 "4|« Passer outre et lui dire que vous avez un grave problème à résoudre »",
 "4|« L'informer qu'une déchirure temporelle a permis à des Hordémons d'entrer dans le Xélorium »",
 "6|7. Sortir de la maison",
-"7|8. Aller 1 map à droite jusqu'à [3,1]"
+"7|8. Aller en [3,1]"
+]
+},
+"2241.53": {
+"of": "db0019ee984c",
+"lines": [
+"1|Cliquer sur le buisson à gauche de l'entrée du Temple Xélor",
+"1|Vérifier que vous avez {item:15219}",
+"3|Passer sur la carte juste à droite",
+"4|Utiliser la {item:15910}",
+"4|Arriver en [1,1] (Xélorium)"
+],
+"out": [
+[
+"at",
+4,
+1
+]
 ]
 },
 "2241.58": {
@@ -2466,7 +2800,7 @@
 "2243.2": {
 "of": "fc3c7355ab5d",
 "lines": [
-"1|Prévoir les ressources de {quest:1599} : elles sont dans « Ressources », en haut du guide",
+"1|Les ressources de {quest:1599} sont dans « À préparer », en haut du guide",
 "7|Pour {quest:1581} : 1 Dofus primordial, au choix (facultatif : évite un combat)",
 "9|Pour {quest:1601} et {quest:1582} :",
 "10|☐ 1 × {item:15808} (le trousseau de clefs ne marche pas dans les dimensions divines)",
@@ -5540,6 +5874,34 @@
 "1|Aller en [-22,-24]"
 ]
 },
+"2257.66": {
+"of": "735c0a48c169",
+"lines": [
+"1|Parler à {npc:3147}",
+"1|Parler à {npc:3146}, répondre « Demander pourquoi il est aussi excité »",
+"1|Reparler à {npc:3147}",
+"1|Lui parler à nouveau pour donner {item:17152} (5 fois)",
+"1|Reparler à {npc:3146}, répondre « Lui dire de préparer sa machine »",
+"1|Parler à Mug Umogu, répondre « Parler de l'épidémie de chakungunya »",
+"3|Aller 4 maps à droite",
+"4|Aller 2 maps en bas jusqu'à [4,2] · Ecaflipus"
+]
+},
+"2257.70": {
+"of": "f41cc9543863",
+"lines": [
+"1|Parler à {npc:3112} pour acheter {item:17663} (1 000 kamas)",
+"3|Aller 2 maps à gauche",
+"4|Aller 2 maps en haut",
+"5|Aller 1 map à droite",
+"6|Aller 1 map en haut",
+"7|Aller 1 map à gauche",
+"8|Aller 1 map en haut",
+"9|Aller 1 map à droite",
+"10|Aller 1 map en haut",
+"11|Aller 1 map à gauche jusqu'à [-1,-6] · Ecaflipus"
+]
+},
 "2258.2": {
 "of": "8c8e73ced8c3",
 "lines": [
@@ -5602,6 +5964,18 @@
 "1|La Nuit-qui-rugit",
 "1|Les raisons de la colère",
 "1|Le temps des secrets"
+]
+},
+"2260.5": {
+"of": "38201c1821da",
+"lines": [
+"1|Entrer dans la maison",
+"1|Parler à {npc:4961}, répondre « Tenter de le calmer et lui dire que vous ne lui voulez aucun mal » pour lancer le combat en solo",
+"1|Une fois le combat gagné, équiper le faux Dofus Vulbis obtenu",
+"1|Répondre « Sortir de la maison »",
+"1|Cliquer sur la faille",
+"1|Sortir",
+"1|Aller en [2,1]"
 ]
 },
 "2260.12": {
@@ -5743,6 +6117,30 @@
 "4|Aller en [-63,-75]"
 ]
 },
+"2262.36": {
+"of": "1d185cd2cd1a",
+"lines": [
+"1|Entrer dans la maison",
+"1|Parler à {npc:2316} puis répondre selon votre personnage :",
+"2|Si c'est un homme : répondre « Mortsono »",
+"3|Si c'est une femme : répondre « Mortosno »",
+"4|Utiliser {item:15140} dans vos objets de quête pour lancer le combat de groupe",
+"4|Une fois le combat gagné, reparler à {npc:2316}",
+"4|Utiliser {item:15142} dans vos objets de quête",
+"4|Reparler à {npc:2316}",
+"6|Sortir",
+"7|Aller en [-4,-56]"
+]
+},
+"2262.54": {
+"of": "d49f9ca1ccc9",
+"lines": [
+"1|Parler à {npc:2307} 2 fois",
+"1|Parler à {npc:2304}",
+"1|Monter l'échelle, puis descendre l'échelle",
+"1|Aller en [-3,-52]"
+]
+},
 "2262.57": {
 "of": "3f425bb50e7f",
 "lines": [
@@ -5825,6 +6223,16 @@
 "1|5. Passer par le passage en bas à gauche",
 "1|6. La dernière classe (Osamodas, Pandawa ou Ouginak) clique sur le levier",
 "1|7. Passer par le passage qui vient de s'ouvrir derrière la bibliothèque"
+]
+},
+"2263.219": {
+"of": "96dca59debb1",
+"lines": [
+"1|Équiper 3 × {item:9686}, puis obtenir :",
+"2|☐ 1 × {item:34234} sur {monster:153}",
+"3|☐ 1 × {item:34236} sur {monster:118}",
+"4|☐ 1 × {item:34235} sur {monster:119}",
+"6|Prévoir l'aide de 4 Brâkmariens d'alignement supérieur à 20, en plus de vous, puis aller en [14,18]"
 ]
 },
 "2263.243": {
@@ -6033,6 +6441,40 @@
 "14|Aller 1 map à gauche jusqu'à [-23,21]"
 ]
 },
+"2263.491": {
+"of": "a9a13ba682b6",
+"lines": [
+"1|Entrer dans la maison",
+"1|Passer par la porte à gauche",
+"1|Parler à {npc:1176}, répondre « Parler des besoins pour la Tour de Gisgoul »",
+"1|Parler à {npc:1177}, répondre « Se renseigner sur la Confrérie des Modeleurs »",
+"2|Sortir de la maison",
+"2|Aller en [-25,33]"
+]
+},
+"2263.505": {
+"of": "4ff3573203b8",
+"lines": [
+"1|Entrer dans la maison",
+"1|Passer par la porte à gauche",
+"1|Parler à {npc:1177}, répondre « Se renseigner sur les Minipouffs »",
+"1|Lui parler à nouveau, répondre « Donner les ressources »",
+"1|Vérifier que vous avez {item:15990}",
+"2|Sortir de la maison",
+"2|Aller en [4,-19]"
+]
+},
+"2263.509": {
+"of": "8cb7949e6699",
+"lines": [
+"1|Entrer dans la maison",
+"1|Passer par la porte à gauche",
+"1|Parler à {npc:1177}, répondre « Donner les objets et le plan »",
+"1|Lui parler à nouveau, répondre « Demander où en est la fabrication du château »",
+"2|Sortir de la maison",
+"2|Aller en [4,12]"
+]
+},
 "2263.530": {
 "of": "ff019bdc9da7",
 "lines": [
@@ -6178,6 +6620,26 @@
 1
 ]
 },
+"2268.7": {
+"of": "ea2da58ae363",
+"lines": [
+"1|Entrer dans l'Avant-poste des Voyageurs",
+"1|Prendre le passage à gauche",
+"1|Parler à {npc:2652}, répondre « Présenter Entropix »",
+"3|Sortir de la dimension",
+"4|Aller en [2,1]"
+]
+},
+"2268.16": {
+"of": "815fdda7cbd4",
+"lines": [
+"1|Parler à {npc:2838}",
+"1|Une fois téléporté, parler à {npc:2843}, répondre « Accepter le marché » pour lancer le combat tactique en solo contre {monster:3989}, {monster:3987}, {monster:3988} et {monster:3984}",
+"1|Une fois le combat gagné, reparler à {npc:2843}",
+"1|Une fois téléporté, parler à {npc:2838}",
+"1|Parler à {npc:1367} pour terminer la quête {quest:657}"
+]
+},
 "2268.22": {
 "of": "d81bf8bb258f",
 "lines": [
@@ -6190,6 +6652,18 @@
 "6|[4,-20], Cité d'Astrub",
 "7|[3,-20], Cité d'Astrub",
 "10|4. Aller en [7,25]"
+]
+},
+"2268.25": {
+"of": "25ac20ecf50a",
+"lines": [
+"1|Équiper {item:21009} et {item:21010}",
+"1|Cliquer sur le Zaap, répondre « Suivre Entropix et entrer dans l'anomalie »",
+"1|Parler à Martalo, répondre « Essayer de le tirer de sa torpeur »",
+"1|Lancer ensuite le combat contre {monster:5771}, en solo avec un compagnon",
+"1|Facultatif : {item:28290} peut aider",
+"1|Une fois le combat gagné, reparler à Martalo, répondre « Demander ce qui s'est passé »",
+"3|Aller en [2,1]"
 ]
 },
 "2268.51": {
@@ -6215,6 +6689,157 @@
 ],
 "told": [
 1
+]
+},
+"2268.59": {
+"of": "21c673bba81a",
+"lines": [
+"1|Monter l'escalier",
+"1|Parler à {npc:4638}, répondre « Rejoindre le rêve du creuset onirique »",
+"1|Une fois téléporté, lui parler à nouveau, répondre « Informer Draconiros que le Horlemar n'a pas été détruit par le sable draconique » pour terminer la quête {quest:2098}",
+"2|Lui parler à nouveau pour commencer la quête {quest:2099}",
+"2|Avec le métier Sculpteur 10, fabriquer {item:21878} avec :",
+"3|☐ 100 × {item:14635}",
+"4|☐ 20 × {item:476}",
+"5|☐ 6 × {item:643}",
+"6|☐ 1 × {item:547}",
+"7|☐ 1 × {item:544}",
+"8|☐ 1 × {item:546}",
+"9|☐ 1 × {item:545}",
+"10|☐ 1 × {item:21948} (déjà en votre possession)",
+"12|Aller en [-1,-31]"
+]
+},
+"2268.62": {
+"of": "c93381b8b99a",
+"lines": [
+"1|Entrer dans le Temple Sadida",
+"1|Avancer de 2 maps",
+"1|Cliquer sur la racine à droite",
+"4|Aller en [-55,15] · Village de la Canopée"
+]
+},
+"2268.66": {
+"of": "b5edae2bf8d5",
+"lines": [
+"1|Entrer dans le Temple Sadida",
+"1|Avancer de 2 maps",
+"1|Parler à {npc:5282} pour lancer le combat en solo contre {monster:5965} (ce PNJ)",
+"4|Aller en [-55,15] · Village de la Canopée"
+]
+},
+"2268.73": {
+"of": "5fa99866e3c0",
+"lines": [
+"1|Aller sur 3 cartes et, sur chacune, parler à {npc:5373} pour lancer le combat en solo : [-6,-8], [-3,-6], [-2,-6]",
+"6|Aller en [13,26]",
+"7|Aller 1 map à droite",
+"8|Passer par le portail Eliotrope",
+"9|Aller 2 maps à droite jusqu'à [17,32]"
+]
+},
+"2268.77": {
+"of": "8c31b747111d",
+"lines": [
+"1|Parler à {npc:5441}, répondre « Partir chasser dans le désert de Misère »",
+"1|Aller à ces 5 positions et, sur chacune, lancer le combat en solo contre {monster:6083} :",
+"2|[2,1] · Désert de Misère",
+"3|[0,0] · Désert de Misère",
+"4|[-1,2] · Désert de Misère",
+"5|[0,3] · Désert de Misère",
+"6|[1,2] · Désert de Misère",
+"8|Une fois les 5 combats gagnés, aller en [4,2] · Désert de Misère"
+]
+},
+"2268.80": {
+"of": "819e712adfb3",
+"lines": [
+"1|Obtenir {item:22306} à 12 % sur {monster:6086} : lancer un combat en solo à ces positions :",
+"2|[2,-1] · Blessures de Guerre",
+"3|[3,-1] · Blessures de Guerre",
+"4|[4,-2] · Blessures de Guerre",
+"5|[4,0] · Blessures de Guerre",
+"7|Une fois l'aiguille obtenue, retourner en [0,0] · Blessures de Guerre"
+]
+},
+"2268.83": {
+"of": "bf78d34d963e",
+"lines": [
+"1|Passer par le portail",
+"1|Prendre le portail vers Royaume Corrompu",
+"1|Parler à {npc:5448} pour lancer le combat en solo, à chacune de ces 3 positions :",
+"2|[3,3]",
+"3|[4,1]",
+"4|[1,0]",
+"6|Aller en [-1,2]",
+"7|Prendre le portail vers Galère de Servitude",
+"8|Aller 1 map en haut",
+"9|Aller 1 map à droite jusqu'à [2,-1] (Galère de Servitude)"
+]
+},
+"2268.84": {
+"of": "036f50808f34",
+"lines": [
+"1|Descendre l'escalier",
+"1|Passer par la porte à droite",
+"1|Parler à Joullier pour lancer le combat en solo, en 3 vagues, contre {monster:6091}, {monster:6092} et {monster:6093}",
+"1|Une fois le combat gagné, reparler à Joullier",
+"1|Parler à Servitude",
+"1|Parler à Entropix",
+"3|Aller en [2,1]"
+]
+},
+"2268.86": {
+"of": "cb05d89e382c",
+"lines": [
+"1|Utiliser {item:22306} dans vos objets de quête",
+"4|Depuis le zaap de l'île de Moon, aller 4 maps à gauche",
+"5|Aller 2 maps en haut",
+"6|Aller 1 map à gauche jusqu'à [30,9]"
+]
+},
+"2268.87": {
+"of": "5a08b51e6b25",
+"lines": [
+"1|Parler à Joullier pour lancer le combat en solo, 2 vagues",
+"1|Une fois le combat gagné, lui parler à nouveau",
+"1|Une fois téléporté, parler à Joullier pour obtenir {item:22375} (personnage qui vous suit)",
+"4|Cliquer sur le zaap de l'Arche de Vili et choisir de voyager dans le temps",
+"5|Aller 1 map à droite",
+"6|Monter les marches",
+"6|Arriver en [15,-20] · Songes Infinis"
+]
+},
+"2268.96": {
+"of": "26766a063d6e",
+"lines": [
+"1|Parler à {npc:5462}",
+"1|Vaincre ensuite ces 4 monstres, seul :",
+"2|☐ {monster:6131} en [0,-6] à Ecaflipus",
+"3|☐ {monster:6132} en [3,3] à Srambad",
+"4|☐ {monster:6130} en [-2,-1] en Enutrosor",
+"5|☐ {monster:6129} en [2,7] à Xélorium",
+"6|Une fois les monstres vaincus, aller en [-32,-10]"
+]
+},
+"2268.97": {
+"of": "9fae85184177",
+"lines": [
+"1|Parler à {npc:5462}",
+"4|Cliquer sur le zaap de l'Arche de Vili et choisir de voyager dans le temps",
+"5|Aller 1 map à droite",
+"6|Monter les marches",
+"6|Arriver en [15,-20] · Songes Infinis"
+]
+},
+"2268.98": {
+"of": "a0252185ec0f",
+"lines": [
+"1|Parler à {npc:5464}",
+"1|Parler à {npc:4822} et l'interroger",
+"1|Reparler à {npc:5464}",
+"1|Une fois téléporté, lui parler à nouveau pour lancer le combat en solo",
+"1|Une fois le combat gagné, parler à {npc:5428}, qui vous téléporte à nouveau"
 ]
 },
 "2268.100": {
@@ -6652,7 +7277,7 @@
 ]
 },
 "2275.4": {
-"of": "29f05395f7ac",
+"of": "b485c6525535",
 "lines": [
 "1|Entrer dans la maison",
 "1|Parler à {npc:2314}, répondre « Mentir et prétendre que Kanigroula a requis votre présence »",
@@ -7868,6 +8493,26 @@
 "4|Aller 2 maps à droite jusqu'à [-47,-80] · Épaves Silencieuses"
 ]
 },
+"2287.92": {
+"of": "dae8394ebb8a",
+"lines": [
+"1|Parler à {npc:4207}, répondre « Accepter » pour commencer la quête {quest:1948}",
+"2|Vérifier que vous avez les ressources de l'étape : elles sont dans « À préparer »",
+"9|Sortir",
+"11|Rejoindre l'Hôtel de vente des ressources",
+"12|Aller 2 maps en haut",
+"13|Aller 1 map à droite",
+"14|Aller 1 map en haut",
+"15|Aller 3 maps à gauche",
+"16|Aller 1 map en haut jusqu'à [-28,28]"
+]
+},
+"2288.1": {
+"of": "f2ad66012f7d",
+"lines": [
+"4|Terminer aussi le guide « Dofus Argenté Scintillant », seulement s'il est débloqué ou déjà commencé"
+]
+},
 "2288.8": {
 "of": "0f85ca8ef692",
 "lines": [
@@ -7917,6 +8562,34 @@
 1
 ]
 },
+"2288.49": {
+"of": "8d056bb182fb",
+"lines": [
+"1|Cliquer sur le bateau",
+"1|Parler à {npc:4325}",
+"1|Cliquer sur le bateau à nouveau",
+"1|Une fois téléporté, passer par la porte",
+"1|Passer par la grille d'entrée à droite",
+"1|Parler à Godefon de Bouilloire",
+"1|Sortir",
+"1|Prendre le bateau",
+"1|Aller en [4,-19]"
+]
+},
+"2288.51": {
+"of": "808919825d1f",
+"lines": [
+"1|Cliquer sur le bateau",
+"1|Passer par la porte",
+"1|Passer par la grille d'entrée à droite",
+"1|Parler à {npc:4325}",
+"1|Parler à {npc:2014}",
+"1|Une fois téléporté, parler à Godefon de Bouilloire, répondre « Se préparer à un âpre combat » pour lancer le combat en solo",
+"1|Une fois terminé, lui parler à nouveau",
+"1|Prendre le bateau",
+"1|Aller en [-32,-57]"
+]
+},
 "2288.69": {
 "of": "a9b2dfdf0c72",
 "lines": [
@@ -7940,6 +8613,17 @@
 "lines": [
 "1|Parler à l'Esprit d'un Blanchebière pour commencer la quête L'heure des adieux",
 "1|Aller en [33,-84]"
+]
+},
+"2288.78": {
+"of": "a995b29f0cb1",
+"lines": [
+"1|Vérifier que vous avez toujours l'effet du souffle de pierrecendre",
+"1|Parler à {npc:6917}, répondre « Pénétrer dans la caverne de Cire Momore »",
+"1|Vaincre {monster:7222}",
+"1|Une fois terminé, parler à {npc:5824}",
+"3|En [34,-70] et [35,-70], suivre les chemins comme à l'étape 38 et à l'étape 39",
+"3|Aller en [31,-63] · Galeries d'Ereboria"
 ]
 },
 "2289.1": {
@@ -9383,6 +10067,21 @@
 "13|Pour les quêtes non répétables, passer à l'étape suivante"
 ]
 },
+"3738.3": {
+"of": "e6da23332364",
+"lines": [
+"1|Entrer dans la Tour des Voyageurs",
+"1|Parler à {npc:2337}, puis répondre dans l'ordre :",
+"1|1. « L'interroger à propos de la dimension Osavora »",
+"1|2. « Proposer votre aide »",
+"1|Quête commencée : {quest:2515}",
+"1|Prendre le téléporteur vers la Salle de localisation",
+"1|Parler à Gladis, répondre « Répondre que vous ne parlerez qu'en présence de l'Explorancienne et des officiers de l'ordre »",
+"1|Cliquer sur le piédestal d'Osavora, en haut, pour lancer la chasse au portail",
+"1|Suivre la chasse au portail jusqu'au bout : elle se termine par un combat",
+"1|Une fois le combat gagné, aller en [-22,-24]"
+]
+},
 "3738.9": {
 "of": "73c8424ab40a",
 "lines": [
@@ -9458,6 +10157,23 @@
 "6|Arriver en [21,26]"
 ]
 },
+"3738.35": {
+"of": "691f349e8916",
+"lines": [
+"1|Parler à {npc:7716}",
+"1|Lui parler à nouveau pour lancer un petit jeu : trouver la bonne recette",
+"1|Une fois le bon plat trouvé, parler à {npc:7717} pour terminer la quête {quest:2536}",
+"1|Pour la suite, il faut avoir l'accès au Royaume de Gelaxième : quête « Frappez, ami, et entrez »",
+"1|Sortir : aller 1 map à droite",
+"1|Prendre le portail pour quitter la dimension",
+"1|Aller en [-77,-73]",
+"1|Aller 1 map à gauche, 4 maps en bas, 6 maps à droite, 2 maps en haut",
+"1|Aller 3 maps à droite",
+"1|Passer par la porte",
+"1|Monter les marches",
+"1|Aller 3 maps à droite jusqu'à [-65,-72]"
+]
+},
 "3738.39": {
 "of": "331872a8fe3e",
 "lines": [
@@ -9487,6 +10203,57 @@
 7
 ]
 },
+"3738.43": {
+"of": "e6c4a46a3fb9",
+"lines": [
+"1|Entrer dans la tente",
+"1|Parler à {npc:7754}",
+"1|Puis choisir votre cas :",
+"1|A. Avec le signal de Mirh :",
+"1|1. Parler à Mirh",
+"1|2. Reparler à {npc:7754}",
+"1|3. Obtenir « Marque de joueur de tambour »",
+"1|4. Vérifier que vous avez 3 × « Os Divinatoire de Voracle »",
+"1|5. Aller en [11,3], puis passer à l'étape 45",
+"1|B. Sans le signal de Mirh :",
+"1|1. Vérifier que vous avez 10 × « Éklâme suprême »",
+"1|2. Sortir",
+"1|3. Aller 1 map à droite, 2 maps en bas",
+"1|4. Cliquer sur « Toorbz Moboorgrrbz »",
+"1|5. Passer par le trou en haut",
+"1|6. Choisir la station Boorzzbz",
+"1|7. Passer par le trou en haut",
+"1|8. Aller 1 map à gauche",
+"1|9. Sortir",
+"1|10. Aller 6 maps à gauche, 1 map en bas, 2 maps à gauche, 1 map en bas",
+"1|11. Aller 1 map à droite",
+"1|12. Prendre le portail pour quitter la dimension",
+"1|13. Aller en [5,7]",
+"1|14. Aller 5 maps à gauche",
+"1|15. Aller 1 map en haut jusqu'à [0,6] (le Monde des Douze)"
+]
+},
+"3738.47": {
+"of": "c048c06eb23b",
+"lines": [
+"1|Parler à {npc:7753}, puis choisir votre cas :",
+"3|Sans le métier Chasseur 20 : aller en [0,31], puis passer à l'étape 50",
+"4|Avec le métier Chasseur 20 :",
+"5|1. Cliquer sur le coffre 3 fois (photo à ajouter) #",
+"7|2. Aller 1 map en bas",
+"8|3. Aller 1 map à droite jusqu'à [12,5]"
+]
+},
+"3738.49": {
+"of": "c9cfe5c5825a",
+"lines": [
+"1|Avec l'établi, fabriquer {item:31706} (photo à ajouter) #",
+"1|Parler à {npc:7753}",
+"1|Obtenir {item:31741}",
+"1|Vérifier que vous avez 3 × {item:31653}",
+"2|Aller 1 map à droite jusqu'à [12,4], puis passer à l'étape 52"
+]
+},
 "3738.62": {
 "of": "9489dc77d6ce",
 "lines": [
@@ -9506,6 +10273,33 @@
 "8|Il frappe à 5 cases et attire de 4 cases, à 7 cases en ligne",
 "8|7. Une fois terminé, lui parler à nouveau",
 "9|8. Retourner en [13,2], puis passer à l'étape suivante"
+]
+},
+"3738.65": {
+"of": "70ff4a1cbce7",
+"lines": [
+"1|Cliquer sur le téléporteur",
+"1|Une fois téléporté, aller 2 maps à droite",
+"1|Entrer dans {npc:7751}",
+"1|Parler à {npc:7701}, puis répondre dans l'ordre :",
+"1|1. « Lui poser quelques questions »",
+"1|2. « Solliciter son opinion sur la méthode pour débusquer le parasite »",
+"1|3. « Dire que vous êtes déterminé à réussir »",
+"1|Combat contre Gargandyas : ouvert du vendredi 19 h au lundi 8 h ; s'il est fermé, continuer à l'étape 68",
+"1|2 façons de le réussir : vaincre Gargandyas, ou fuir avant la phase 4 avec le sort de fuite, quand la Corruption du Graogarm est là",
+"1|Se placer devant {npc:7752}",
+"1|Ne pas sortir à la fin du donjon",
+"1|Parler à Parasite d'Osavora, puis répondre dans l'ordre :",
+"1|1. « Tenter de communiquer avec la conscience du parasite »",
+"1|2. « Prononcer distinctement le nom “Osamodas.” »",
+"1|3. « Rester sur un rapport de force et lui ordonner de se calmer »",
+"1|4. « Asseoir votre domination grâce au pouvoir de la bénédiction d'Osamodas »",
+"1|Lui parler à nouveau",
+"1|Sortir",
+"1|Aller 2 maps en bas",
+"1|Passer par le téléporteur",
+"1|Aller 6 maps à gauche, 5 maps en bas",
+"1|Aller 2 maps à gauche jusqu'à [2,16]"
 ]
 },
 "3738.80": {

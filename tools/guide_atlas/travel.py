@@ -230,9 +230,12 @@ class _Step:
         leaves = any(fact["do"] in ("exit", "zaap") for fact in moves)
         open_air = leaves or not self.inside or self.inside == "room" and written is not None and (
             written == arrival or self.starts_out)
-        if self.inside and not written:  # what is walked before going out stays: it is walked inside
-            out = next((rank for rank, row in enumerate(way) if row.fact["do"] in ("exit", "zaap")), 0)
-            way = way[out:]
+        codes = [fact["do"] for fact in moves]
+        start = list(itertools.takewhile(lambda code: code in ("walk", "exit"), codes))
+        ends = [rank for rank, code in enumerate(start) if code == "exit" and "walk" in start[:rank]]
+        if self.inside and not written and codes[len(start):] and "exit" not in start:
+            ends = [len(start)]  # the zaap that takes one out
+        way = way[max(ends, default=0):]  # what is walked before going out stays: it is walked inside
         if goal and open_air and self._clear(slot, way):
             self._replace(slot if written else None, way, goal)
         self.inside = "" if open_air else self.inside
