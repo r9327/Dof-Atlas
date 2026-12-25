@@ -88,7 +88,8 @@ class AtlasGuideReaderTests(unittest.TestCase):
         reader = self.start()
         view = reader.open(2203)
         steps = view.service.atlas_guide["steps"]
-        index = next(index for index in view.step_pages.rendered if step_quests(steps[index]))
+        index = next(index for index, step in enumerate(steps) if step_quests(step))
+        view._show_index(index)
         network = GuideAutoSteps(GuideProgressService(reader.progress.path), reader.library)
         quests = step_quests(steps[index])
         reader.quest_progress.set_quests_completed("character:1", quests, True)
