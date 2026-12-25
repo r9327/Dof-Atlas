@@ -500,6 +500,7 @@ _TOLD_END = re.compile(r"\s?\.\.\.|[.!?]*\s*$|[.!?]\s|,?\s(?:then|and|to (?:star
 def _alike_answers(flat: str, npcs: list[int], names: GameNames, taken: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
     """Answers cut very short ("Ask how...") or misspelt: kept only when one answer of these NPCs fits."""
     known = {answer: text_id for npc in npcs for answer, text_id in reversed(names.replies.get(npc, ()))}
+    others = not known  # what another NPC of the game says is no proof when the answers of this one are known
     found: list[tuple[int, int, int]] = []
     for begin in _TOLD_NEXT.finditer(flat) if npcs else ():
         start = begin.end()
@@ -509,7 +510,7 @@ def _alike_answers(flat: str, npcs: list[int], names: GameNames, taken: list[tup
                 break
             fits = [answer for answer in known if answer.startswith(said)] if "..." in end.group() else []
             best = fits[0] if len(fits) == 1 else closest(said, known) if len(said) >= 10 and not fits else ""
-            told = known[best] if best else names.only_answer(said) if "..." in end.group() and len(said.split()) >= 4 else 0
+            told = known[best] if best else names.only_answer(said) if others and "..." in end.group() and len(said.split()) >= 4 else 0
             if told:
                 found.append((start, end.end() if "..." in end.group() else end.start(), told))
                 break

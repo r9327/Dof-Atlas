@@ -1,4 +1,75 @@
 {
+"2205.1": {
+"of": "10291d33a5ae",
+"lines": [
+"1|But : obtenir le {item:972}, puis, si vous voulez, finir à 100 % l'Île de la Cawotte",
+"2|Il faut être niveau 60 pour équiper la Panoplie du Wa et finir le Dofus",
+"3|Une fois le {item:972} obtenu, vous pouvez vous arrêter ou continuer",
+"4|Le pilote automatique marche sur l'Île de la Cawotte",
+"5|Il faut avoir terminé le guide « Mais où sont les Dofus ? », et surtout ces quêtes :",
+"6|{quest:827}",
+"7|{quest:2193}"
+],
+"told": [
+2
+]
+},
+"2205.51": {
+"of": "325a2199dc15",
+"lines": [
+"1|1. Équiper « Panoplie du Wa »",
+"1|2. Parler à {npc:147} pour lancer le donjon {dungeon:17}, sans sortir à la fin",
+"1|Pendant le donjon, la panoplie peut être retirée",
+"1|Faire aussi le succès du gardien ; et capturer son âme si vous voulez le Dofus Émeraude",
+"1|3. Une fois {monster:3460} vaincu, équiper de nouveau la Panoplie du Wa",
+"1|4. Parler à {npc:148} pour prendre le Dofus Cawotte",
+"1|5. Aller en [23,-4]"
+],
+"told": [
+1
+]
+},
+"2205.64": {
+"of": "32044ea0c269",
+"lines": [
+"1|1. Parler à {npc:145} pour commencer la quête {quest:846}",
+"2|2. Lui parler à nouveau, répondre « Montrer les cartes » pour terminer la quête {quest:846}",
+"3|3. Lui parler à nouveau, répondre « Commencer la manche » pour commencer la quête {quest:847}",
+"4|4. Jouer les cartes voulues : la quête avance, que vous gagniez ou perdiez",
+"4|5. Répondre « Retourner les cartes »",
+"4|6. Puis répondre « Déterminer le gagnant »",
+"4|7. Jouer encore 2 manches de la même façon",
+"5|8. À la fin, répondre « Demander qui a gagné la partie » pour terminer la quête {quest:847}",
+"6|Vous obtenez l'attitude « Jouer aux cartes » et l'ornement",
+"7|Pour compléter les succès des monstres :",
+"8|Le succès des Wabbits mutants se fait sur les monstres des Labowatoiwes abandonnés"
+],
+"told": [
+6,
+8
+],
+"out": [
+[
+"step",
+2
+]
+]
+},
+"2209.5": {
+"of": "9d885a9c3879",
+"lines": [
+"1|Parler à {npc:2340}, répondre « Dire que vous avez hâte de partir en mission pour découvrir la dimension Enutrosor » pour terminer la quête {quest:1484}",
+"2|Lui parler à nouveau pour commencer la quête {quest:1485}",
+"2|Puis choisir votre cas :",
+"2|Portail vers Enutrosor déjà ouvert : y aller par la salle des portails dimensionnels",
+"2|Portail pas encore ouvert : cliquer sur la console en bas à droite pour lancer la chasse au portail",
+"4|Chasse au portail : suivre les indices pour trouver le portail, avec un outil de chasse au trésor si besoin",
+"5|À la fin, gagner le combat contre {monster:8173}",
+"8|{monster:8173} est invulnérable : tuer les 4 monstres qui apparaissent avec elle",
+"8|Tous ceux qui font ce combat ont accès à la dimension, même sans avoir fait la chasse",
+"8|Facultatif, pour faire aussi le guide « Enutrosor 1 » : parler à {npc:2334}, répondre « Dire que vous êtes prêt pour une autre mission en Enutrosor » pour commencer {quest:1487}"
+]
+},
 "2211.1": {
 "of": "14a90053cb99",
 "lines": [
@@ -196,6 +267,469 @@
 "1|Une fois gagné, parler à Goultard, puis à Mériana",
 "1|Cliquer sur le Dofus au milieu de la map pour terminer la quête {quest:1471}",
 "2|Terminé quand vous recevez {item:737}"
+]
+},
+"2213.1": {
+"of": "8b9d92f34a9b",
+"lines": [
+"1|Ce guide couvre les quêtes de Frigost 1, pour obtenir {item:7043}",
+"2|Niveau conseillé : environ 150",
+"3|Ne vendre aucune ressource des monstres de ces zones :",
+"4|La Bourgade",
+"5|La terre banquise",
+"6|Forêt des pins perdus",
+"7|Lac gelé",
+"8|Ces ressources serviront à la fin du guide « Frigost 2 »"
+]
+},
+"2213.12": {
+"of": "dc17ce8a3968",
+"lines": [
+"1|1. Entrer dans la milice",
+"1|2. Parler à {npc:1252}",
+"1|3. Parler à {npc:1253}",
+"11|4. Ramasser les avis de recherche de Frigost, dans la salle de gauche",
+"13|5. Sortir",
+"14|6. Aller en [-76,-46]",
+"14|Facultatif : {npc:1253} donne chaque jour une de ces 6 quêtes, tuer 50 monstres dans une zone",
+"14|Elles ne servent pas pour {item:7043} :",
+"14|{quest:536} : Champs de glace",
+"14|{quest:537} : Forêt des pins perdus",
+"14|{quest:538} : Lac gelé",
+"14|{quest:539} : Berceau d'Alma",
+"14|{quest:541} : {dungeon:57}",
+"14|{quest:540} : Larmes d'Ouronigride"
+]
+},
+"2213.159": {
+"of": "5127e7dbc5d0",
+"lines": [
+"1|1. Entrer dans la milice",
+"1|2. Passer par la même porte qu'à l'étape 156",
+"1|3. Parler à {npc:1263}",
+"1|4. Lui parler à nouveau et choisir le style qui va avec vos caractéristiques (chance, intelligence, force ou agilité) :",
+"1|« Adopter un style de jeu offensif »",
+"1|« Adopter un style de jeu défensif »",
+"1|« Compter sur la chance uniquement »",
+"1|5. Mettre la paire de skis sombres jetables",
+"1|6. Aller 1 map à droite, 3 maps en haut jusqu'à [-63,-58]"
+]
+},
+"2216.1": {
+"of": "96e9613e5741",
+"lines": [
+"1|Ce guide est la suite du guide « Frigost 2 », pour obtenir {item:7043}",
+"2|Niveau conseillé : 190",
+"3|Vérifier que ces 2 quêtes sont commencées, sinon aller les prendre en [-77,-42] :",
+"4|{quest:1326} : auprès de la mairesse Cantille",
+"5|{quest:919} : auprès de {npc:1246}",
+"7|Si {quest:646} est terminée, racheter quelques skis"
+]
+},
+"2216.62": {
+"of": "f8e61de416ca",
+"lines": [
+"1|But : battre {npc:2028} avant le tour 9, sans rester loin de lui",
+"1|Portée : à partir de ces distances de {npc:2028}, vous êtes pacifiste pendant 2 tours :",
+"1|Tour 3 : 11 cases ou plus",
+"1|Tour 5 : 9 cases ou plus",
+"1|Tour 7 : 7 cases ou plus",
+"1|Tour 9 : 5 cases ou plus",
+"1|Placement : finir son tour au contact d'un allié tue le personnage",
+"1|Le frapper à distance échange votre place avec la sienne et fait des dégâts à 2 cases autour de l'arrivée : s'en servir contre les ennemis, loin des alliés",
+"1|Le frapper au corps à corps le soigne et le renforce, 2 tours sur 3",
+"1|Plus sa vie baisse, plus il frappe fort :",
+"1|De 100 à 75 % de sa vie : chaque attaque donne 1 % de dommages finaux, mais retire 2 % de résistances",
+"1|De 74 à 40 % : 10 % de soins finaux en plus, mais chaque soin fait des dégâts neutres",
+"1|De 39 à 0 % : chaque coup critique donne 30 % de critique, mais retire 1 PM pendant 2 tours, sans limite de cumul"
+]
+},
+"2216.117": {
+"of": "50ec9c8520c4",
+"lines": [
+"1|1. Avant le donjon, vérifier que la quête {quest:655} est terminée",
+"1|2. Terminer le donjon du comte Harebourg",
+"1|3. Ne pas sortir à la fin du donjon",
+"1|4. Parler à {npc:2008}, répondre « Monter jusqu'au sommet de la tour »",
+"1|5. Combattre le comte Harebourg",
+"1|6. Parler à {npc:2047}, répondre « Tendre la montre au comte »",
+"1|7. Cliquer sur le socle du Dofus des Glaces",
+"1|8. Parler à nouveau à {npc:2047}, répondre « L'interroger à propos de la glaciation de Frigost »",
+"1|Terminé quand Djaul et Jiva apparaissent"
+]
+},
+"2217.1": {
+"of": "a87ab7eb4bd5",
+"lines": [
+"1|Ce guide couvre tout ce qu'il faut pour obtenir {item:739}",
+"2|Niveau 180 environ conseillé pour tout faire d'un coup",
+"3|Il demande 12 donjons, et ces accès :",
+"4|Accès à Otomaï",
+"5|Accès à Frigost 2"
+],
+"told": [
+3
+]
+},
+"2217.38": {
+"of": "478316f79248",
+"lines": [
+"1|1. Fabriquer ces 3 idoles à l'atelier, puis terminer les 3 donjons dans l'ordre voulu :",
+"1|{dungeon:124} : avec {item:28444} (voir l'étape 39)",
+"1|{dungeon:55} : avec {item:28448} (voir l'étape 40)",
+"1|{dungeon:51} : avec {item:28447} (voir l'étape 41)",
+"1|Chaque idole change le combat : lire ses effets avant de commencer",
+"1|2. Une fois les donjons terminés, passer à l'étape 42 et aller en [27,-30] :",
+"1|Aller en [20,-29]",
+"1|Sortir",
+"1|Aller 7 maps à droite, 1 map en haut"
+],
+"told": [
+1
+]
+},
+"2217.59": {
+"of": "d462794dd437",
+"lines": [
+"1|1. Fabriquer ces 4 idoles à l'atelier :",
+"2|☐ {item:28445}",
+"3|☐ {item:28449}",
+"4|☐ {item:28450}",
+"5|☐ {item:28451}",
+"6|2. Terminer ces donjons dans l'ordre voulu :",
+"7|{dungeon:44} : avec {item:28445} (voir l'étape 60)",
+"8|{dungeon:28} : avec {item:28450} (voir l'étape 61)",
+"9|{dungeon:56} : avec {item:28449} (voir l'étape 62)",
+"10|{dungeon:57} : avec {item:28451} (voir l'étape 63)",
+"11|Chaque idole change le combat : lire ses effets avant de commencer",
+"12|3. Une fois les donjons terminés, aller en [-69,-88] (Larmes d'Ouronigride) et passer à l'étape 64"
+],
+"told": [
+11
+]
+},
+"2217.68": {
+"of": "0487a9ff385d",
+"lines": [
+"1|1. Fabriquer ces 3 idoles à l'atelier, puis terminer les 3 donjons dans l'ordre voulu :",
+"1|{dungeon:79} : avec {item:28446} (voir l'étape 69)",
+"1|{dungeon:59} : avec {item:28453} (voir l'étape 70)",
+"1|{dungeon:75} : avec {item:28452} (voir l'étape 71)",
+"1|Chaque idole change le combat : lire ses effets avant de commencer",
+"1|2. Une fois les donjons terminés, aller en [-57,12], puis passer à l'étape 72"
+],
+"told": [
+1
+]
+},
+"2218.1": {
+"of": "29908013559e",
+"lines": [
+"1|But : obtenir {item:7754} avec une seule quête, {quest:439}",
+"2|Il faut être au moins niveau 50",
+"3|Il faut aussi le sort Capture d'âme : il s'obtient en parlant à l'Esprit frivole, à la fin du donjon {dungeon:32}",
+"5|Le site Metamob, fait pour cette quête, aide à suivre et échanger les captures",
+"6|La liste des gardiens de donjon et des archimonstres commence à l'étape 16"
+],
+"told": [
+5
+]
+},
+"2218.2": {
+"of": "50ce93396d54",
+"lines": [
+"1|Pour commencer, monter en haut de l'arbre Hakam. Choisir votre chemin :",
+"2|Du zaap du Village côtier au zaap du Village de la Canopée : de l'étape 3 à l'étape 4",
+"3|Du zaap du Village de la Canopée jusqu'à Otomaï : étape 5",
+"4|Du zaap du Village des Zoths jusqu'à Otomaï : étape 6",
+"5|D'Otomaï au zaap du Village des Zoths : étape 6 aussi",
+"6|Si vous connaissez déjà le chemin vers Otomaï : aller à l'étape 7"
+]
+},
+"2218.9": {
+"of": "d1a0b4aa0e0b",
+"lines": [
+"1|{item:26264} s'obtient après un combat contre un archimonstre, sans pierre d'âme équipée ou avec la mauvaise",
+"2|3 × {item:26264} s'échangent contre 1 × {item:26280}, auprès de Jykel en [-55,15]",
+"3|Jykel n'apparaît que si le guide « Ocre d'ambre » est fait jusqu'à l'étape 9",
+"4|{item:26280} donne un Bouataklône au hasard, de n'importe quelle étape de la quête",
+"5|Par exemple, {item:26265} donne une chance d'avoir un archimonstre de cette étape de la quête",
+"6|La suite est à l'étape suivante"
+],
+"told": [
+3,
+4,
+5
+],
+"out": [
+[
+"step",
+20
+]
+]
+},
+"2218.12": {
+"of": "400acdaa2078",
+"lines": [
+"1|Sur Metamob, vous pouvez tenir à jour la liste des gardiens de donjon et des archimonstres capturés",
+"1|L'onglet « Communauté » montre qui cherche vos doubles, et qui propose ceux qu'il vous manque",
+"1|L'onglet « Kralamour » donne les dates des prochaines ouvertures de l'Antre du Kralamoure Géant",
+"1|La liste des gardiens de donjon et des archimonstres commence à l'étape 16"
+],
+"told": [
+1
+]
+},
+"2218.14": {
+"of": "911f0b7f6ce7",
+"lines": [
+"1|1. Réunir 48 personnages et les placer sur les dalles de 4 salles :",
+"2|[-52,15] : Feuillage de l'arbre Hakam",
+"3|[-49,9] : Plage de Corail",
+"4|[-56,4] : Plaines herbeuses",
+"5|[-55,11] : Jungle obscure",
+"6|Le donjon {dungeon:31} reste alors ouvert 40 minutes",
+"6|2. Équiper {item:9718}",
+"6|3. Vaincre {monster:423} : inutile de lancer le sort Capture d'âme sur lui",
+"7|4. Retourner voir {npc:914} en [-55,15]"
+],
+"told": [
+6
+]
+},
+"2225.1": {
+"of": "7e7c1096ec57",
+"lines": [
+"1|Niveau conseillé : 80 à 90 et plus",
+"2|But : finir les 8 quêtes du succès, dont 2 donjons :",
+"3|{quest:1877}",
+"4|{quest:1878}",
+"5|{quest:1879}",
+"6|{quest:1880}",
+"7|{quest:1881}, donjon {dungeon:105}",
+"8|{quest:1870}",
+"9|{quest:1871}",
+"10|{quest:1872}, donjon {dungeon:15}",
+"11|Pour les seuls prérequis de {item:7115}, commencer à l'étape 40",
+"13|Facultatif, pour ne faire ces 2 donjons qu'une fois, avancer d'abord jusqu'à ces quêtes :",
+"13|Tour du monde des donjons, {quest:2508} : elle demande {dungeon:105}",
+"14|Tour du monde en 27 donjons, {quest:155} : elle demande {dungeon:15}",
+"15|Alignement 34 de Bonta, {quest:88} : un objet à prendre dans la salle 2 de {dungeon:105}",
+"16|Alignement 40 de Brâkmar, {quest:414} : elle demande {dungeon:15}"
+]
+},
+"2225.25": {
+"of": "3dce9634ca5b",
+"lines": [
+"1|1. Entrer dans la gueule",
+"1|2. Parler à ces PNJ, dans l'ordre :",
+"1|{npc:3983}",
+"1|{npc:3982}",
+"1|{npc:3978}",
+"1|{npc:3993}",
+"1|{npc:3983}",
+"1|{npc:3982}",
+"1|{npc:3993}",
+"1|3. Parler à {npc:3983} pour terminer la quête {quest:1878}",
+"1|4. Lui parler à nouveau pour commencer la quête {quest:1879}",
+"1|S'il n'est pas dans la salle, il est en [-28,12]",
+"1|5. Aller en [-5,-13]"
+],
+"out": [
+[
+"say",
+"S'adresser à MC Dimote"
+]
+]
+},
+"2225.39": {
+"of": "64197c34ecca",
+"lines": [
+"1|1. Entrer dans la grande tente",
+"1|2. Parler à {npc:3966} pour entrer dans le donjon {dungeon:105}",
+"1|3. Terminer le donjon, sans sortir à la fin",
+"1|4. Parler à {npc:3977}, répondre « Annoncer l'arrivée imminente de Chourave »",
+"1|5. Parler à ces PNJ, dans l'ordre :",
+"1|{npc:3983}",
+"1|{npc:3977} : ne pas choisir de partir",
+"1|{npc:3979}",
+"1|{npc:3981}",
+"1|6. Parler à {npc:3979} pour terminer la quête {quest:1881}",
+"1|7. Sortir du donjon",
+"1|8. Depuis [-25,12], aller 1 map à droite",
+"1|9. Prendre le Kart de Satanusse 5 fois",
+"1|10. Aller 3 maps à gauche, 2 maps en bas jusqu'à [-26,-5]"
+]
+},
+"2230.1": {
+"of": "17834732aa8e",
+"lines": [
+"2|But : terminer les succès « L'osmose » (7 quêtes) et « Faire le keke » (3 quêtes)",
+"2|Commencer dès le niveau 10 est possible, et même utile pour obtenir tôt des barres Rabmarac",
+"4|Il faudra être niveau 70 environ pour le donjon {dungeon:35} : mettre le guide en pause en attendant",
+"4|À la fin, vous obtenez une attitude pour votre personnage",
+"7|Pour faire {dungeon:35} une seule fois, avancer aussi, si vous voulez :",
+"7|Le guide « Sidimote 1 », jusqu'à la quête {quest:1861}",
+"9|La quête d'alignement 29 : {quest:83} à Bonta, ou {quest:403} à Brâkmar",
+"10|La quête {quest:908}, du tour du monde de Belina Thumb"
+],
+"told": [
+4
+]
+},
+"2230.39": {
+"of": "0ddb8e63290e",
+"lines": [
+"1|1. Entrer dans l'Atelier des bricoleurs",
+"1|2. Parler à {npc:1589} pour terminer la quête « À la recherche des instants perdus »",
+"1|3. La suite dépend de votre accès à l'île des Cawottes :",
+"1|Avec l'accès : aller tout de suite en [24,-4]",
+"1|Sans l'accès : prévoir ces ressources et aller en [-2,-4] :",
+"1|☐ 1 × {item:1456}",
+"1|☐ 1 × {item:1455}",
+"1|☐ 1 × {item:1457}",
+"1|☐ 1 × {item:1458}",
+"1|En [-2,-4], parler à {npc:119} pour commencer la quête {quest:827}",
+"1|Lui parler à nouveau pour terminer la quête {quest:827}",
+"1|Prendre le bateau vers l'île des Wabbits en [9,-2], puis aller en [24,-4]"
+]
+},
+"2230.50": {
+"of": "3caea964716c",
+"lines": [
+"1|But : terminer la quête {quest:1198}, commencée à l'étape 9",
+"1|1. Obtenir les 8 blagues de chaque parfum, soit 48 en tout ; utiliser une barre Rabmarac donne une blague",
+"1|Les 6 parfums : Caramel, Fraise, Citron, Orange, Kola et Nougat",
+"1|Les barres s'obtiennent rarement sur les monstres ; celle au Nougat, à 5 % sur les gardiens de donjon",
+"1|Elles s'achètent aussi à l'hôtel de vente des ressources, ou s'échangent entre joueurs",
+"1|2. Une fois la collection complète, aller en [-4,-24]"
+],
+"told": [
+1
+]
+},
+"2231.1": {
+"of": "ebcd06bfd39e",
+"lines": [
+"1|Commencer au niveau 30 ; il faut le niveau 70 pour finir",
+"1|But : 4 succès",
+"1|La vallée du château : 3 quêtes",
+"1|Destinations Aventure : 3 quêtes et 3 donjons",
+"1|Être plus royaliste que le roi : 9 quêtes",
+"1|Lèche-bottes : 3 quêtes",
+"1|Donjons à faire :",
+"1|{dungeon:34}",
+"1|{dungeon:32}",
+"1|{dungeon:27}",
+"1|Obligatoire : avoir terminé {quest:827}",
+"1|Facultatif, pour ne faire ces donjons qu'une fois, avancer d'abord jusqu'à ces quêtes :",
+"1|Tour du monde de {npc:1577}, {quest:897} : elle demande {dungeon:34}",
+"1|Tour du monde de {npc:1577}, {quest:898} : elle demande {dungeon:32}",
+"1|Alignement 11 de Brâkmar, {quest:385} (étape 21) : elle demande {dungeon:32}",
+"1|Tour du monde de {npc:1577}, {quest:904} : elle demande {dungeon:27}",
+"1|Guide « Dokoko », {quest:1668} : elle demande {dungeon:27}"
+]
+},
+"2231.4": {
+"of": "961e5bd9c41d",
+"lines": [
+"1|1. Terminer {dungeon:34} (Boostache)",
+"1|2. Terminer {dungeon:32}",
+"1|3. Équiper 1 × {item:1019} et 1 × {item:1021}",
+"1|4. Aller en [11,10] et parler à {npc:153}",
+"1|5. Cliquer sur le canon",
+"1|6. Terminer {dungeon:27} ({npc:3021})",
+"1|Terminé quand le succès Destinations Aventure est obtenu",
+"1|7. Aller en [6,-5]"
+]
+},
+"2233.1": {
+"of": "7ef128976495",
+"lines": [
+"1|But : terminer les 10 quêtes du succès « La Fratrie des Oubliés »",
+"1|Le niveau des quêtes s'adapte au vôtre, à partir du niveau 50 : il faut un très bon équipement",
+"1|Tous les combats se font seul et sont plutôt difficiles",
+"1|Les quêtes, dans l'ordre :",
+"1|{quest:1607} (Cache de Kankreblath)",
+"1|Ne tirez pas sur le messager",
+"1|À la rescousse des magypus",
+"1|Dernier contact",
+"1|La voix des morts",
+"1|{quest:1869} : demandée par le Dofus Ébène",
+"1|Le gang des Toxines",
+"1|Sombres desseins",
+"1|Le jour des assassins",
+"1|Le piège se referme",
+"1|Il faut avoir terminé :",
+"1|{quest:894}, dans le guide « Krosmoz »",
+"1|{quest:232}, dans le guide « Otomaï 1 », pour accéder à l'Île d'Otomaï",
+"1|{quest:1938}, dans le guide « Dofus Forgelave », pour accéder au Domaine des dieux",
+"1|Les quêtes de {quest:1607} à {quest:1869} servent aussi pour :",
+"1|Les 4 Cavaliers de l'Eliocalypse, puis {item:26066}",
+"1|Le Dofus Ébène",
+"1|{item:19398}"
+],
+"told": [
+1
+]
+},
+"2233.14": {
+"of": "29799ce7c411",
+"lines": [
+"1|1. Parler à {npc:3738}",
+"1|2. Parler à {npc:3737} pour lancer le combat en solo contre {monster:4832} et {monster:4826}",
+"1|Vaincre vite {monster:4832} et jouer à distance : {monster:4826} attire en ligne et frappe fort au corps à corps",
+"1|3. Une fois terminé, lui parler à nouveau, répondre « Lui ordonner de vous remettre les clefs, ou vous le corrigez à nouveau »",
+"1|4. Une fois téléporté, parler à ces PNJ dans l'ordre :",
+"2|{npc:3739}",
+"3|{npc:3740}",
+"4|{npc:3742}",
+"5|{npc:3741}",
+"6|5. Reparler à {npc:3739}",
+"8|6. Sortir",
+"9|7. Aller en [-63,29]"
+],
+"told": [
+1
+]
+},
+"2233.53": {
+"of": "e68294bfe356",
+"lines": [
+"1|1. Passer par le passage en haut",
+"1|2. Prendre la porte à gauche",
+"1|3. Cliquer sur les parchemins à gauche",
+"1|4. Trouver le code à trois chiffres caché dans l'énigme, dans l'ordre du texte",
+"1|Il existe 24 énigmes différentes selon le personnage ; pour trouver les chiffres, regarder :",
+"1|Les nombres cachés dans le texte ou dans la prononciation des mots",
+"1|Les majuscules et les initiales, qui peuvent former un code",
+"5|Les éléments des cartes de la zone",
+"6|Le nombre de fois où un mot revient, les mois de l'année, l'histoire de Dofus",
+"6|Les calculs à faire avec les indices, une lettre pouvant valoir un nombre",
+"12|Sans envie de chercher : les solutions se trouvent aussi sur Internet",
+"12|5. Une fois la solution trouvée, revenir 1 map en arrière",
+"12|6. Prendre la porte à droite, puis passer à l'étape suivante"
+],
+"told": [
+1,
+6
+]
+},
+"2233.56": {
+"of": "922b000ba8c6",
+"lines": [
+"1|1. Parler à ces PNJ, dans l'ordre :",
+"2|{npc:2541}",
+"3|{npc:4191}",
+"4|{npc:2541}",
+"5|{npc:4191}",
+"6|2. Une fois {monster:5187} seule, lui parler à nouveau",
+"6|3. Parler à {npc:3502}, qui vient d'apparaître",
+"6|4. Une fois téléporté, lui parler à nouveau pour terminer la quête {quest:1934}",
+"7|5. Lui parler encore pour commencer la quête {quest:1935}",
+"8|6. Aller en [4,8] par les égouts :",
+"10|Aller 3 maps en bas",
+"11|Aller 3 maps à gauche"
 ]
 },
 "2234.1": {
@@ -476,6 +1010,394 @@
 ],
 "told": [
 7
+]
+},
+"2236.1": {
+"of": "d98864963e75",
+"lines": [
+"1|Niveau 50 conseillé pour commencer",
+"2|Niveau 200 conseillé pour terminer",
+"3|Ce guide donne un succès de 5 quêtes et 3 donjons :",
+"4|{quest:1423} : niveau 50, quête répétable",
+"5|{quest:1424} : niveau 100",
+"6|{quest:1425} : niveau 100, avec {dungeon:72}",
+"7|{quest:1461} : niveau 190, avec {dungeon:74}",
+"8|{quest:1444} : niveau 200, avec {dungeon:73}",
+"9|Les autres succès de Justicier sont expliqués à partir de l'étape 41",
+"11|Il faut avoir terminé la quête {quest:1960}, dans le guide « Dofus Argenté »",
+"12|Il faut avoir rencontré la Daïmya pendant la quête {quest:2150}, dans le guide « Domakuro » à l'étape 25",
+"14|Facultatif, pour faire les donjons une seule fois, avancer aussi :",
+"14|La quête {quest:1432}, du tour du monde d'Emma Tompouce : elle demande {dungeon:72}",
+"15|La quête d'ordre 5 de Bonta ou de Brâkmar : elle demande {dungeon:73}",
+"16|La quête {quest:917}, de l'autre tour du monde : elle demande aussi {dungeon:73}"
+],
+"told": [
+3
+]
+},
+"2236.18": {
+"of": "f884a1a3700e",
+"lines": [
+"1|1. Terminer le donjon {dungeon:72}, sans sortir à la fin",
+"2|Salle 3 : pour apprendre l'attitude « Jongler », activer les leviers de gauche à droite dans cet ordre : 2, 1, 5, 4, 3",
+"3|Prendre ensuite le passage secret et parler à {npc:2180}",
+"4|Salle 4 : frapper {monster:3483} jusqu'à en prendre le contrôle",
+"5|Lancer alors son sort sur {monster:3482} : il devient vulnérable pendant 2 tours",
+"6|Salle 5 : vaincre les 5 pantins en moins de 4 tours pour rendre {monster:3476} vulnérable 2 tours",
+"7|Il devient vulnérable à son tour de jeu ; sinon, il fait revenir les pantins au début du tour 5",
+"8|Salle 6 : parler à {npc:2174}, répondre « Exiger des explications à propos de Makia Vhel et du traité des Six »",
+"10|2. Aller en [0,0]"
+],
+"told": [
+4,
+5,
+6,
+7
+]
+},
+"2236.45": {
+"of": "a6695e9cc1ef",
+"lines": [
+"1|Une fois tous les succès obtenus, vous recevez :",
+"2|Le méta-succès Diplôme de Justicier",
+"3|L'ornement Justicier",
+"4|Le titre de Justicier du Krosmoz"
+],
+"told": [
+4
+]
+},
+"2239.1": {
+"of": "e454075ef134",
+"lines": [
+"2|But : terminer les succès « Le roi et moi » et « Raisons de retraite », nécessaires pour le {item:8698}",
+"2|Niveau 200 conseillé",
+"3|Succès « Le roi et moi », 6 quêtes et 1 donjon :",
+"4|{quest:1492}",
+"5|{quest:1493}",
+"6|{quest:1494}",
+"7|{quest:1495}, avec le donjon {dungeon:76}",
+"8|{quest:1496}",
+"9|{quest:1514}, avec le donjon {dungeon:76}",
+"10|Succès « Raisons de retraite », 9 quêtes :",
+"11|{quest:1489}",
+"12|{quest:1491}",
+"13|{quest:1503}",
+"14|{quest:1510}",
+"15|{quest:1511}",
+"16|{quest:1512}",
+"17|{quest:1513}",
+"18|{quest:1515}",
+"19|{quest:1516}",
+"22|Pour commencer, il faut au moins 3000 points de succès",
+"23|Il faut aussi un métier au niveau 200",
+"25|Facultatif : avancer {item:7115} jusqu'à la quête {quest:1908}, qui demande le donjon {dungeon:76}"
+]
+},
+"2239.2": {
+"of": "1c4f08090644",
+"lines": [
+"1|Préparer, par quête :",
+"1|Quête « La grève de la fin » :",
+"1|200000 kamas",
+"1|Quête « Coiffeur de génie », à obtenir aussi plus tard :",
+"1|☐ 1 × {item:15177}",
+"1|☐ 1 × {item:15178}",
+"1|☐ 1 × {item:15179}",
+"1|☐ 1 × {item:15180}",
+"1|Quête « Malle des profondeurs » :",
+"1|☐ 1 × {item:15278} (le trousseau de clefs ne marche pas dans les dimensions divines)",
+"1|Les quêtes {quest:1514} et « Un morceau de roi » :",
+"1|☐ 1 × {item:15280} (même remarque pour le trousseau)",
+"1|Aller en [-22,-24]"
+]
+},
+"2239.11": {
+"of": "8c2fd85ec71e",
+"lines": [
+"1|1. Chercher {npc:2431}, déjà vu à ces positions :",
+"2|[-7,-4], [-7,-5], [-8,-6], [-8,-5], [-9,-5], [-10,-6], [-9,-4]",
+"9|Sinon, chercher dans toute la zone",
+"10|2. Une fois trouvé, lui parler",
+"10|3. Retenir sa position pour l'étape suivante",
+"11|4. Retourner en [-8,-5]"
+]
+},
+"2239.13": {
+"of": "9d25227f2981",
+"lines": [
+"1|1. Parler à {npc:2424}, répondre « Demander si un Roublard s'est présenté ici »",
+"1|2. Lui parler à nouveau, répondre « Accéder au bâtiment de la Koffrérie »",
+"1|3. Une fois téléporté, traverser les 3 premières maps",
+"1|4. Parler à {npc:2430}",
+"1|5. Une fois téléporté, parler à {npc:2429} pour lancer le combat en solo contre {monster:3714} (ce PNJ)",
+"1|6. Aller 1 map à droite",
+"1|7. Reparler à {npc:2430} pour terminer la quête {quest:1511}",
+"2|8. Lui parler à nouveau, répondre « Entrer dans la pièce des grévistes »",
+"2|9. Une fois téléporté, parler à {npc:2432} pour commencer la quête {quest:1512}",
+"2|10. Parler ensuite, dans l'ordre, à ces 3 PNJ :",
+"3|{npc:2433} : il faut 3000 points de succès",
+"4|{npc:2428} : il faut avoir 200 000 kamas",
+"5|{npc:2427} : il faut un métier au niveau 200",
+"6|11. Aller 5 maps à droite pour sortir du bâtiment de la Koffrérie"
+]
+},
+"2239.31": {
+"of": "3b0255496ed9",
+"lines": [
+"1|Prévoir l'aide d'autres joueurs pour ce combat",
+"1|1. Parler à {npc:2380} pour lancer le combat de groupe contre {monster:3655} : {monster:3691} combat avec vous et ne doit pas mourir",
+"1|Un personnage devenu vert doit être le premier à frapper {monster:3655} pour perdre cet état ; il meurt en un coup s'il est encore vert quand {monster:3655} joue",
+"1|Vaincre {monster:3655} avant son tour retire aussi cet état",
+"1|2. Une fois le combat gagné, parler à ces PNJ dans l'ordre :",
+"2|{npc:2380}",
+"3|{npc:2381}",
+"4|{npc:2380}",
+"5|{npc:2381}",
+"6|3. Parler une dernière fois à {npc:2380}",
+"7|4. Aller en [-8,-4] par ce chemin :",
+"8|Emprunter le passage",
+"9|Aller 1 map en bas",
+"10|Aller 1 map à droite"
+],
+"told": [
+1
+]
+},
+"2239.35": {
+"of": "dcd8712f46ec",
+"lines": [
+"1|1. Parler à ces PNJ, dans l'ordre :",
+"2|{npc:2380}",
+"3|{npc:2381}",
+"4|{npc:2380}",
+"5|{npc:2381}",
+"6|2. Parler une dernière fois à {npc:2380}",
+"8|3. Sortir de la map",
+"9|4. Aller 1 map en bas",
+"10|5. Aller 1 map à droite jusqu'à [-8,-4]"
+]
+},
+"2241.32": {
+"of": "b041dfcce6e8",
+"lines": [
+"1|1. Parler à {npc:2722}, puis répondre dans l'ordre :",
+"1|« Refuser »",
+"1|« Répondre que vous suivrez son conseil et s'en aller »",
+"2|2. Trouver {npc:2685} selon l'heure :",
+"3|De minuit à 6 h : [4,-1]",
+"4|De 6 h à midi : [5,0]",
+"5|De midi à 18 h : [6,1]",
+"6|De 18 h à minuit : [0,3]",
+"7|3. Lui parler et retenir sa position : elle sert encore à l'étape 50",
+"8|4. Aller en [1,6], à l'Avant-poste des Voyageurs"
+]
+},
+"2241.50": {
+"of": "33d26a63ceae",
+"lines": [
+"1|1. Retrouver {npc:2685} selon l'heure, comme à l'étape 32 :",
+"2|De minuit à 6 h : [4,-1]",
+"3|De 6 h à midi : [5,0]",
+"4|De midi à 18 h : [6,1]",
+"5|De 18 h à minuit : [0,3]",
+"6|2. Lui parler 2 fois",
+"7|3. Aller en [1,6], à l'Avant-poste des Voyageurs"
+]
+},
+"2243.1": {
+"of": "e5abb48342f5",
+"lines": [
+"1|Niveau conseillé : 200",
+"2|Ce guide aide à terminer 2 succès, nécessaires pour {item:8698}",
+"3|Le puits du fou, 5 quêtes et un donjon :",
+"4|{quest:1579}",
+"5|{quest:1580}",
+"6|{quest:1581}",
+"7|{quest:1582} : {dungeon:87}",
+"8|{quest:1601} : {dungeon:87}",
+"9|Moments d'égarement, 6 quêtes :",
+"10|{quest:1590}",
+"11|{quest:1597}",
+"12|{quest:1598}",
+"13|{quest:1599}",
+"14|{quest:1600}",
+"15|{quest:1602}"
+]
+},
+"2243.12": {
+"of": "52b935adfa08",
+"lines": [
+"1|1. Parler à ces PNJ, dans l'ordre :",
+"2|{npc:2710}",
+"3|{npc:2685}",
+"4|{npc:2702}",
+"5|{npc:2710}",
+"6|2. Aller en [4,-3] :",
+"7|1 map en bas",
+"8|1 map à droite",
+"9|Utiliser la {item:15910}"
+]
+},
+"2243.43": {
+"of": "0c98577d02de",
+"lines": [
+"1|1. Cliquer sur la fleur du temps",
+"2|2. Équiper un Dofus primordial, au choix :",
+"2|{item:737}",
+"2|{item:694}",
+"2|{item:739}",
+"2|{item:7754}",
+"2|{item:7115}",
+"2|{item:7114}",
+"2|3. Parler à {npc:2740}, répondre « Brandir un Dofus sous son nez »",
+"3|4. Aller en [1,-3] :",
+"4|1 map à droite",
+"5|Utiliser la {item:15909} 2 fois",
+"6|1 map en bas",
+"7|Utiliser la {item:15910} 2 fois"
+]
+},
+"2248.1": {
+"of": "2cd4624eecb6",
+"lines": [
+"2|Ce guide explique comment obtenir {item:13344} et faire une offrande",
+"2|Il faut être au moins niveau 20 pour commencer l'Almanax",
+"3|Le Sanctuaire de l'Almanax est en [-5,-23] ; on peut aussi y aller avec {item:13442}",
+"5|Comment marche l'Almanax : étape 2",
+"6|À quoi servent les {item:13330} : étape 3",
+"7|Astuces : étape 4",
+"8|Les jours de bonus les plus utiles :",
+"9|Économie d'ingrédients : étape 5",
+"10|Expérience de métier : étape 6",
+"11|Forgemagie améliorée : étape 7",
+"12|Objets en double : étape 8",
+"13|Objets de qualité : étape 9"
+]
+},
+"2248.2": {
+"of": "9ab78f0d1a84",
+"lines": [
+"1|L'Almanax est un calendrier qui donne un bonus différent chaque jour, même si vous ne faites pas la quête du jour",
+"2|But : rapporter 365 × {item:13345} pour finir la quête {quest:954} et obtenir {item:13344}",
+"4|Chaque jour, au Sanctuaire de l'Almanax :",
+"5|1. Parler à {npc:1625} en [-4,-24], annoncer que vous êtes prêt",
+"6|2. Lui parler à nouveau et donner l'offrande du jour",
+"12|3. Monter les marches",
+"13|4. Entrer par la porte ouverte, celle de la saison actuelle",
+"14|5. Cliquer sur l'autel au centre",
+"15|6. Parler à l'esprit du jour",
+"16|7. Retourner voir {npc:1625} et répondre que c'est fait : la quête du jour est terminée",
+"18|Vous obtenez des kamas, de l'expérience selon votre niveau et :",
+"19|1 × {item:13345}",
+"20|Des {item:13330} (voir l'étape 3)",
+"22|Recommencer le lendemain, et ainsi de suite",
+"22|L'offrande des jours suivants se voit dans le calendrier du jeu"
+],
+"told": [
+7,
+17
+]
+},
+"2248.3": {
+"of": "591c3258a6de",
+"lines": [
+"1|Les {item:13330} servent de monnaie auprès de {npc:1628}, dans la salle des 4 saisons du Sanctuaire de l'Almanax",
+"2|Ils servent surtout à obtenir :",
+"3|{item:721} : 200 × {item:13330}",
+"4|Le compagnon Kubitus, avec {item:28285} : 750 × {item:13330}",
+"5|Le compagnon Logram, avec {item:27982} : 750 × {item:13330}",
+"6|La montilière {item:29735} : 1000 × {item:13330}",
+"7|{item:13365} : 3 × {item:13330}",
+"8|{item:13366} : 15 × {item:13330}",
+"9|{item:13367} : 75 × {item:13330}",
+"10|Des attitudes pour votre personnage",
+"11|Des titres"
+],
+"told": [
+10
+]
+},
+"2248.4": {
+"of": "ec9fb56b27cb",
+"lines": [
+"1|Astuces pour ne rater aucun jour :",
+"1|Préparer à l'avance les offrandes de la semaine, par exemple le dimanche",
+"1|Prendre une habitude : faire l'Almanax à la première connexion, ou mettre une alarme",
+"1|Garder des {item:13442} en réserve pour arriver devant {npc:1625}",
+"1|Acheter les offrandes en avance : leur prix monte souvent la veille et le jour même"
+]
+},
+"2248.5": {
+"of": "2574e72da174",
+"lines": [
+"1|Économie d'ingrédients : 15 % de chance d'en garder pendant une fabrication. Les jours, par métier :",
+"2|Paysan : 2 janvier",
+"3|Forgeron : 6 février",
+"4|Chasseur : 16 février",
+"5|Bijoutier : 1er mars",
+"6|Pêcheur : 12 mars",
+"7|Artisans : 20 mai",
+"8|Bricoleur : 14 juin",
+"9|Alchimiste : 3 juillet",
+"10|Mineur : 8 août",
+"11|Sculpteur : 27 octobre",
+"12|Tailleur : 3 novembre",
+"13|Bûcheron : 19 novembre",
+"14|Cordonnier : 11 décembre"
+]
+},
+"2248.6": {
+"of": "b8e7218a29c0",
+"lines": [
+"1|Expérience de métier : 50 % d'expérience en plus. Les jours, dans l'ordre :",
+"2|2 février : Chasseur, Paysan et Pêcheur",
+"3|29 février : tous les métiers",
+"4|10 mars : tous les métiers, mais 25 % seulement",
+"5|1er mai : tous les métiers",
+"6|11 mai : Forgemage et Sculptemage",
+"7|21 mai : Bijoutier, Cordonnier et Tailleur",
+"8|22 octobre : Bûcheron, Mineur et Alchimiste",
+"9|2 décembre : Bricoleur, Forgeron, Sculpteur et Façonneur"
+]
+},
+"2248.7": {
+"of": "f08e95520c37",
+"lines": [
+"1|Forgemagie améliorée : 15 % de chance de garder une rune. Les jours, par métier :",
+"2|Sculptemage : 23 janvier",
+"3|Façomage : 18 mars",
+"4|Forgemage : 30 mai",
+"5|Cordomage : 9 juillet",
+"6|Runes obtenues en brisant des objets : 18 juillet (10 % seulement)",
+"7|Costumage : 31 août",
+"8|Joaillomage : 14 novembre"
+]
+},
+"2248.8": {
+"of": "603f3914f7cb",
+"lines": [
+"1|Objets en double : 25 % de chance de fabriquer un second objet. Les jours, par métier :",
+"2|Alchimiste : 21 janvier",
+"3|Paysan : 27 janvier",
+"4|Bricoleur : 15 avril",
+"5|Pêcheur : 27 mai",
+"6|Bûcheron : 4 septembre (10 % seulement)",
+"7|Chasseur : 21 octobre",
+"8|Mineur : 20 décembre (10 % seulement)"
+]
+},
+"2248.9": {
+"of": "ed896b9ad071",
+"lines": [
+"1|Objets de qualité : les objets fabriqués dans une cité sont de meilleure qualité. Les jours, par cité :",
+"2|Bonta : 9 janvier",
+"3|Frigost : 6 mars",
+"4|Sufokia : 4 avril",
+"5|Amakna : 14 mai",
+"6|Pandala : 26 juin",
+"7|Astrub : 19 août",
+"8|Brâkmar : 21 septembre"
 ]
 },
 "2249.73": {
@@ -2629,6 +3551,207 @@
 "2|Le guide complet est terminé : bravo !"
 ]
 },
+"2252.1": {
+"of": "6d1a9571aaf2",
+"lines": [
+"2|But : terminer un succès de 6 quêtes ; niveau 40 pour commencer, niveau 150 conseillé pour finir :",
+"5|{quest:236} : niveau 40",
+"6|{quest:235} : niveau 40",
+"7|{quest:234} : niveau 40",
+"8|{quest:237} : niveau 90",
+"9|{quest:238} : niveau 120",
+"10|{quest:241} : niveau 150, donne 5 × {item:8808}",
+"12|Il faut l'accès à l'Île d'Otomaï, par le guide « Otomaï 1 »",
+"13|Il faut l'accès à la Tourbière sans fond, par le guide « Otomaï 2 »"
+],
+"told": [
+2
+]
+},
+"2252.2": {
+"of": "1f7139afc21e",
+"lines": [
+"1|Pour éviter des allers-retours, réunir les ressources de chaque quête :",
+"1|Quête « La Potion Bulbique » :",
+"1|☐ 1 × {item:8913}",
+"1|Quête « Paulette Pain-bèche la boulangère » :",
+"1|☐ 20 × {item:289}",
+"1|☐ 18 × {item:400}",
+"1|☐ 16 × {item:533}",
+"1|☐ 14 × {item:401}",
+"1|☐ 12 × {item:423}",
+"1|☐ 10 × {item:532}",
+"1|☐ 8 × {item:405}",
+"1|☐ 6 × {item:425}",
+"1|☐ 4 × {item:16456}",
+"1|☐ 2 × {item:11109}",
+"1|Quête « Polka Merer a besoin de vous » :",
+"1|☐ 10 × {item:16489}",
+"1|☐ 5 × {item:33313}",
+"1|☐ 5 × {item:33314}",
+"1|☐ 5 × {item:33309}",
+"1|☐ 5 × {item:33312}",
+"1|Aller en [-48,19]"
+]
+},
+"2252.6": {
+"of": "8d22dcb245f0",
+"lines": [
+"1|1. Parler à {npc:930} pour commencer la quête {quest:237}",
+"1|2. Vous êtes téléporté dans un petit donjon : gagner ces combats, faisables en groupe :",
+"1|Salle 1 : {monster:5706} et Craqueboule Poli du laboratoire",
+"1|Salle 2 : {monster:5704} et Craqueboule Poli du laboratoire",
+"1|Salle 3 : {monster:5703} et {monster:5708}",
+"1|Salle 4 : {monster:5703} et {monster:5707}",
+"1|Salle 5 : parler à {npc:932}, répondre « Rentrer dans le laboratoire » pour sortir du petit donjon",
+"1|3. Reparler à {npc:930} pour terminer la quête {quest:237}",
+"1|4. Aller en [-52,16] :",
+"1|Aller en [-53,18]",
+"1|Descendre l'escalier 2 fois",
+"1|Aller 1 map en haut"
+]
+},
+"2255.1": {
+"of": "824e5ac4083b",
+"lines": [
+"2|But : terminer le succès « Mortelle randonnée » de la Forêt maléfique",
+"2|Niveau 150 ou plus conseillé",
+"3|Le succès compte 4 quêtes et 1 donjon :",
+"4|{quest:2450}",
+"5|{quest:2451}, avec le donjon {dungeon:139}",
+"6|{quest:2452}",
+"7|{quest:2453}",
+"8|Facultatif : la fin du guide aide pour le succès « Cherche et trouve » et ses 7 secrets",
+"10|La quête {quest:2446}, du guide « Ocre d'ambre », demande de parler à un PNJ dans la dernière salle de {dungeon:139} : la faire en même temps évite de refaire le donjon"
+]
+},
+"2255.36": {
+"of": "0b80547df495",
+"lines": [
+"1|1. Parler à {npc:6741} pour terminer la quête {quest:2452}",
+"2|Vous obtenez le succès « Mortelle randonnée »",
+"3|La suite est facultative : elle mène au succès « Cherche et trouve »",
+"4|Il raconte l'histoire de la Forêt maléfique et donne 1 point de succès",
+"5|Il est très long : ses ressources sont rares et demandent des conditions précises",
+"6|2. Pour continuer, passer à l'étape suivante"
+],
+"told": [
+2
+]
+},
+"2255.42": {
+"of": "6c73d01cfae1",
+"lines": [
+"1|Secret n° 6 : le coffre verrouillé",
+"2|1. Obtenir {item:26777} sur les monstres de la Forêt maléfique : c'est une question de chance, sans condition ni map connue",
+"3|2. Une fois le coffre obtenu, aller en [-6,20]",
+"4|3. Cliquer sur la clef entre 2 champignons rouges à points blancs",
+"5|4. Gagner le combat en solo qui commence : le secret est débloqué"
+]
+},
+"2255.43": {
+"of": "3a3be8c543bd",
+"lines": [
+"1|Secret n° 7 : le couteau abîmé",
+"2|1. Obtenir {item:26775} sur {monster:107}, dans le donjon {dungeon:139}",
+"3|Il faut peut-être la vaincre avec une arme de chasse : ce n'est pas prouvé",
+"4|2. Une fois le couteau obtenu, aller en [-5,16]",
+"5|3. Cliquer sur le tronc d'arbre mort couché",
+"6|Les 7 secrets de la Forêt maléfique sont découverts : vous obtenez le succès"
+],
+"told": [
+3
+]
+},
+"2256.1": {
+"of": "edcb95b2784a",
+"lines": [
+"1|Ce guide permet d'obtenir le {item:7115}",
+"1|Il faut avoir terminé ces guides, comme indiqué dans l'en-tête :",
+"5|Le guide « Enutrosor 3 » : la liste des quêtes utiles est à l'étape 37",
+"6|Le guide « Frigost 1 » : seulement jusqu'à la fin de la quête {quest:1317}",
+"7|Le guide « Sidimote 2 » : la liste des quêtes utiles est à l'étape 57"
+]
+},
+"2256.33": {
+"of": "e24206e06023",
+"lines": [
+"1|1. Équiper {item:19165}",
+"1|2. Cliquer sur le portail vert",
+"1|3. Parler à {npc:4060}, puis répondre dans l'ordre :",
+"2|« Tendre le bras en espérant que ce ne sera pas trop douloureux »",
+"3|« Souffrir en silence »",
+"4|« Demander poliment au Krokmor de cesser son examen »",
+"5|4. Faire avancer la quête {quest:1907} en parlant à ces PNJ :",
+"6|{npc:4066}, sur le pont",
+"7|{npc:4065}, sur le pont",
+"8|{npc:4064}, sur le pont",
+"10|{npc:4063}, en [12,15]",
+"11|{npc:4062}, en [12,15]",
+"12|{npc:4069}, en [14,13]",
+"13|Terminé quand la quête demande d'entrer dans la citadelle : passer à l'étape suivante"
+]
+},
+"2256.43": {
+"of": "529e8a219e2e",
+"lines": [
+"1|Il faut avoir terminé la quête « Malédiction ! », du guide « Frigost 1 »",
+"1|1. Parler à {npc:2026} pour entrer",
+"1|2. Parler à ces 3 PNJ, répondre « Dire que vous êtes ici pour parler du destin de Dardondakal » à chacun :",
+"2|Atroskulda",
+"3|Clothurde",
+"4|Lachandi",
+"5|3. Reparler à Atroskulda",
+"6|4. Aller en [-59,-58]"
+],
+"told": [
+1
+]
+},
+"2261.33": {
+"of": "9935633ffd71",
+"lines": [
+"1|1. Monter l'escalier",
+"1|2. Parler à {npc:4638}, répondre « Se présenter et parler de Crocobur »",
+"1|But : parler aux 12 rêves de Crocobur, dans les Songes",
+"1|3. Lancer une plongée onirique, de Songe III à Cauchemar III",
+"1|Le rêve de Crocobur apparaît au hasard dans les salles",
+"1|À partir du 7e, il faut une tranche minimum :",
+"2|7e rêve : tranche I ou plus",
+"3|8e rêve : tranche II ou plus",
+"4|9e rêve : tranche III ou plus",
+"5|10e rêve : tranche IV ou plus",
+"6|11e rêve : tranche V ou plus",
+"7|12e rêve : salle du gardien",
+"8|4. Avec les 12 rêves, aller en [-29,25]"
+]
+},
+"2261.64": {
+"of": "39bcb8b015be",
+"lines": [
+"1|1. Cliquer sur les 3 Lins de la destinée pour obtenir 3 × {item:20165}",
+"1|Il faut le métier Paysan 80 pour les récolter ; ils repoussent en 3 minutes",
+"1|But : 7 × {item:20165} en tout. S'il en manque, aller voir :",
+"2|[10,7] : 2 Lins de la destinée",
+"3|[11,6] : 3 Lins de la destinée",
+"4|[11,7] : 2 Lins de la destinée",
+"5|[12,6] : 2 Lins de la destinée",
+"7|2. Aller en [-10,-12]"
+]
+},
+"2261.89": {
+"of": "3cb8366440f4",
+"lines": [
+"1|1. Passer par la porte en [-69,-71] pour faire avancer la quête",
+"1|Avant le donjon, regarder où vous en êtes dans {quest:2011} :",
+"2|Quête terminée : refaire le donjon",
+"3|Quête à l'étape de la brasserie : faire le donjon une fois, il compte pour les deux quêtes",
+"4|2. Terminer le donjon {dungeon:110}, sans sortir à la fin",
+"4|3. Parler à {npc:4500}, répondre « Évoquer le portail magique caché dans les marécages »",
+"5|4. Aller en [-63,-75]",
+"5|Si vous suivez aussi le guide « Royaume des Martegel », lire son étape 24"
+]
+},
 "2263.56": {
 "of": "5a64e45527d3",
 "lines": [
@@ -2699,6 +3822,13 @@
 ],
 "told": [
 1
+]
+},
+"2263.285": {
+"of": "1f1f021a0709",
+"lines": [
+"1|Cette partie couvre les quêtes d'alignement 61 à 80 et la quatrième quête d'ordre",
+"1|Vérifier leurs ressources : elles sont dans « À préparer »"
 ]
 },
 "2263.306": {
@@ -2877,6 +4007,264 @@
 ],
 "told": [
 1
+]
+},
+"2268.1": {
+"of": "df203c328875",
+"lines": [
+"1|Le niveau des quêtes s'adapte au vôtre, à partir du niveau 50",
+"2|Il faut les métiers Sculpteur au niveau 10 et Alchimiste au niveau 20",
+"15|Il faut aussi l'accès à la Forêt maléfique : quête {quest:2450}, au début du guide « Forêt maléfique »",
+"15|Les quêtes, dans l'ordre :",
+"15|{quest:2062}",
+"15|{quest:2063}",
+"15|{quest:657} : hors succès, donne l'attitude « Rire »",
+"15|{quest:2064} : demandée par le {item:6980}",
+"15|{quest:2097}",
+"15|{quest:2098}",
+"15|{quest:2099}",
+"15|{quest:2120}",
+"15|{quest:2133}",
+"15|{quest:2135}"
+],
+"told": [
+1
+]
+},
+"2268.22": {
+"of": "d81bf8bb258f",
+"lines": [
+"1|1. Entrer dans la bibliothèque",
+"1|2. Parler à {npc:1590}, répondre « Solliciter son expertise pour un hypothétique voyage temporel »",
+"1|3. Aller à ces 5 positions ; à chacune, lancer un combat en solo contre {monster:5769} :",
+"2|[2,1], Village d'Amakna",
+"3|[3,1], Village d'Amakna",
+"5|[4,-19], Cité d'Astrub",
+"6|[4,-20], Cité d'Astrub",
+"7|[3,-20], Cité d'Astrub",
+"10|4. Aller en [7,25]"
+]
+},
+"2268.51": {
+"of": "d222c55cee86",
+"lines": [
+"1|1. Parler à Hinss Hairt",
+"1|2. Obtenir les 12 poupées maléfiques, à 25 % sur le Dopeul de chaque temple de classe :",
+"1|Un seul combat par jour : prévoir de la Prospection et réussir les deux défis augmente les chances",
+"1|S'il manque une poupée, attendre le lendemain à 7 h",
+"1|☐ Temple Sram : {item:21933}",
+"1|☐ Temple Sacrieur : {item:21931}",
+"1|☐ Temple Enutrof : {item:21926}",
+"1|☐ Temple Ecaflip : {item:21924}",
+"1|☐ Temple Pandawa : {item:21930}",
+"1|☐ Temple Xélor : {item:21934}",
+"1|☐ Temple Eniripsa : {item:21925}",
+"1|☐ Temple Osamodas : {item:21929}",
+"1|☐ Temple Féca : {item:21927}",
+"1|☐ Temple Crâ : {item:21923}",
+"1|☐ Temple Iop : {item:21928}",
+"1|☐ Temple Sadida : {item:21932}",
+"1|3. Une fois les 12 poupées obtenues, retourner en [-11,-37]"
+],
+"told": [
+1
+]
+},
+"2268.100": {
+"of": "1b5bd88089cf",
+"lines": [
+"1|1. Cliquer sur l'orbe",
+"1|2. Parler aux 4 Cavaliers, dans cet ordre :",
+"2|Servitude",
+"3|Guerre",
+"4|Misère",
+"5|Corruption",
+"6|Servitude",
+"7|3. Une fois téléporté, parler à Martalo, répondre « Raconter ce qui s'est passé dans la caverne de la source »",
+"8|4. Aller en [2,1] par ce chemin :",
+"9|Descendre l'escalier",
+"10|Aller 1 map en bas",
+"11|Passer par le portail"
+]
+},
+"2276.11": {
+"of": "a79f94ec21a9",
+"lines": [
+"1|1. Terminer le donjon « Bibliothèque du Maître Corbac »",
+"1|Pour entrer dans la salle du Maître Corbac, vaincre d'abord ces 3 monstres :",
+"1|Rono le Renarbo",
+"1|Horace le Corbac Apprivoisé",
+"1|Kapotie le Buveur",
+"1|Chacun n'apparaît qu'une fois : s'il est déjà en combat, attendre qu'il réapparaisse",
+"1|Retourner ensuite à la salle 1 et parler à {npc:774} pour entrer dans la salle du Corbac suivant ; une fois celui-ci vaincu, vous arrivez devant le Maître Corbac",
+"1|Une fois le gardien vaincu, vous obtenez « Livre des Taures » et « Os du Maître Corbac »",
+"1|2. Aller dans les Marécages nauséabonds en [-6,-3]"
+],
+"told": [
+1
+]
+},
+"2276.30": {
+"of": "15e4ea1767bc",
+"lines": [
+"1|1. Entrer dans la maison en haut à gauche",
+"1|2. Cliquer sur le coffre en mauvais état pour lancer le combat de groupe : il donne « Toile Spirituelle »",
+"1|3. Obtenir 13 × {item:15423} à 25 % sur ces monstres de Feudala :",
+"1|{monster:6254}",
+"1|Crachefoux",
+"1|{monster:6253}",
+"1|{monster:6252}",
+"1|4. Sortir",
+"1|5. Aller en [22,-28]"
+]
+},
+"2276.38": {
+"of": "1d88ace49bca",
+"lines": [
+"1|1. Entrer dans « Malle aux Trésors »",
+"1|S'il n'y a pas {npc:2487}, terminer d'abord la quête {quest:1527}, de l'étape 15 à l'étape 19",
+"1|2. Parler à {npc:2487} : chaque morceau de la tablette coûte 5 × {item:32378}",
+"1|Il faut les 5 morceaux, de 1/5 à 5/5",
+"1|3. Aller dans la salle à gauche",
+"1|4. Assembler {item:15391} au bureau",
+"1|5. Parler à {npc:2348}, répondre « Montrer la tablette de Totankama »",
+"1|6. Vérifier que vous avez ces objets de quête :",
+"1|☐ 1 × {item:15420}",
+"1|5 × « Poudre d'Éternaile »",
+"1|☐ 1 × {item:15418}",
+"1|☐ 1 × {item:15391}",
+"1|7. Aller dans les Marécages nauséabonds en [-6,-3]"
+],
+"told": [
+1
+]
+},
+"2281.1": {
+"of": "365614e34df6",
+"lines": [
+"1|Ce guide mène au succès « Après la pluie »",
+"1|Il faut avoir terminé les guides « Dofus Tacheté » et « Eliocalypse : résonance »",
+"1|Il faut aussi avoir terminé ces quêtes :",
+"1|{quest:2162}, dans le guide « Pandala 2 »",
+"1|{quest:2204}, dans le guide « Pandala 3 »",
+"1|{quest:1621}, dans le guide « L'arbre qui cache la forêt »",
+"1|{quest:2163} et {quest:2161}, dans le guide « Pandala 1 »"
+]
+},
+"2283.6": {
+"of": "e105853514b5",
+"lines": [
+"1|But : placer les 12 classes d'origine sur les 12 cercles du pentacle, en [43,-59]",
+"1|Chaque cercle n'accepte qu'une classe. Pour chacune, au choix :",
+"1|Un joueur de cette classe se place sur son cercle",
+"1|Ou payer 10000 kamas au PNJ de cette classe, en choisissant de remettre la somme",
+"1|Payer les 12 PNJ coûte 120000 kamas : mélanger joueurs et PNJ coûte moins cher",
+"1|Avec plusieurs comptes, un seul personnage suffit pour ouvrir à tout le groupe",
+"1|Position des PNJ, par classe :",
+"1|Pandawa : [40,-56]",
+"1|Crâ : [39,-55]",
+"1|Enutrof : [42,-57]",
+"1|Xélor : [43,-56]",
+"1|Osamodas : [43,-55]",
+"1|Eniripsa : [42,-54]",
+"1|Sacrieur : [43,-54]",
+"1|Iop : [42,-53]",
+"1|Sram : [41,-53]",
+"1|Féca : [40,-53]",
+"1|Sadida : [41,-59]",
+"1|Ecaflip : [42,-58]",
+"1|Aller ensuite en [43,-59], puis passer à l'étape suivante"
+],
+"told": [
+1
+]
+},
+"2283.28": {
+"of": "2e335b361b9b",
+"lines": [
+"1|1. Parler à Mâne Ravageur, répondre « Dire que vous êtes ici pour rencontrer leur reine »",
+"1|Bien lire la suite : une erreur peut obliger à refaire le combat de l'étape précédente",
+"1|2. Parler aux 4 petits Mâne Ravageur, et répondre à chacun dans l'ordre :",
+"2|« Savoir s'il est le timonier de corvée »",
+"3|« Renouveler votre demande, mais méchamment »",
+"4|« Avoir un doute et poser la même question à d'autres démons »",
+"4|3. Chacun montre une arête de poisson de X centikamètres : retenir celui qui a la plus petite",
+"5|4. Lui parler à nouveau, répondre « En déduire qu'il est bien celui que vous cherchez » à la fin",
+"5|5. Parler à {npc:6499}",
+"6|Quand Helzbeth la Mère des Ravageurs apparaît, passer à l'étape suivante"
+],
+"told": [
+1
+]
+},
+"2283.29": {
+"of": "7db41d97040f",
+"lines": [
+"1|1. Parler à {npc:6390}, répondre « S'incliner devant la démone »",
+"1|2. Gagner le combat en solo contre 4 peurs, à battre dans cet ordre :",
+"1|{monster:6758}",
+"1|{monster:6756}",
+"1|{monster:6757}",
+"1|{monster:6755}, invulnérable : tuer {monster:6760} la rend vulnérable",
+"1|Avant le combat : environ 4 000 d'initiative pour jouer en premier, des dommages et des résistances",
+"1|Objets utiles : {item:17078}, {item:7115} ou {item:23408}",
+"1|Commencer loin de {monster:6755}, et ne jamais finir son tour sur son glyphe rose",
+"1|{monster:6758} appelle {monster:6759}, qui attire de 7 cases en ligne",
+"1|{monster:6756} frappe à 6 cases autour d'elle et appelle {monster:6761}",
+"1|{monster:6757} frappe à 9 cases, plus fort au corps à corps, et appelle {monster:6762}, qui soigne",
+"1|{monster:6760} frappe à 6 cases et retire des résistances",
+"1|3. Une fois terminé, lui parler à nouveau et l'interroger sur ses intentions",
+"1|4. Répondre « Accepter en restant sur vos gardes »"
+]
+},
+"2283.37": {
+"of": "796c7381aa59",
+"lines": [
+"1|1. Parler à {npc:6354} pour commencer la quête {quest:2425}",
+"1|2. Obtenir 6 totems sur les gardiens de donjon ; pour chaque totem, voici les donjons possibles :",
+"1|{item:26076} :",
+"2|{dungeon:68}",
+"3|{dungeon:73}",
+"4|{dungeon:133}",
+"5|{dungeon:76}",
+"6|{dungeon:118}",
+"7|{item:26077} :",
+"8|{dungeon:97}",
+"9|{dungeon:134}",
+"10|{dungeon:67}",
+"11|{dungeon:114}",
+"12|{dungeon:87}",
+"13|{item:26078} :",
+"14|{dungeon:106}",
+"15|{dungeon:107}",
+"16|{dungeon:98}",
+"17|{dungeon:119}",
+"17|La liste des 3 autres totems est à l'étape suivante"
+]
+},
+"2283.38": {
+"of": "89d81c76b484",
+"lines": [
+"1|Suite de la liste, pour les 3 autres totems :",
+"1|{item:26079} :",
+"2|{dungeon:110}",
+"3|{dungeon:120}",
+"4|{dungeon:69}",
+"5|{dungeon:109}",
+"6|{dungeon:103}",
+"7|{item:26080} :",
+"8|{dungeon:108}",
+"9|{dungeon:117}",
+"10|{dungeon:99}",
+"11|{dungeon:70}",
+"12|{dungeon:84}",
+"13|{item:26081} :",
+"14|{dungeon:95}",
+"15|{dungeon:71}",
+"16|{dungeon:135}",
+"17|{dungeon:111}",
+"18|{dungeon:83}",
+"19|Une fois les 6 totems obtenus, retourner en [2,4], dans le Cauchemar des Ravageurs"
 ]
 },
 "2286.2": {
@@ -3256,6 +4644,220 @@
 "3|Vous n'obtenez rien",
 "4|1 ou 2 monstres vous attaquent (exemple : {monster:6779})",
 "7|Aller 1 map en haut jusqu'à [2,0]"
+]
+},
+"2288.8": {
+"of": "0f85ca8ef692",
+"lines": [
+"1|1. Parler à {npc:6954}",
+"1|2. Obtenir 10 × {item:27748} : elles tombent à 10 % sur {monster:7301}, ou en cliquant sur les épines de ces positions :",
+"2|2 épines en [22,-81]",
+"3|1 épine en [23,-80]",
+"3|Les épines réapparaissent toutes les 5 minutes ; un combat donne 7 × {item:27748} au plus, et elles s'échangent entre joueurs",
+"4|Cliquer peut lancer un combat de groupe contre 7 × {monster:7301} et 1 × {monster:7300}",
+"4|Ils renvoient 25 % des dégâts à toute l'équipe, sauf le poison et la poussée : éviter les sorts de zone et le corps à corps",
+"5|3. Retourner en [22,-80]"
+],
+"told": [
+1,
+4
+]
+},
+"2288.32": {
+"of": "98a4f6d19661",
+"lines": [
+"1|1. Parler à ces PNJ, dans l'ordre :",
+"1|{npc:6941}",
+"1|{npc:6939}",
+"1|{npc:6941}",
+"1|{npc:6939}",
+"1|{npc:6941}",
+"1|2. Aller en [4,-19]"
+]
+},
+"2288.46": {
+"of": "75bfd97988b8",
+"lines": [
+"1|1. Parler à {npc:6901}",
+"1|2. Une fois téléporté, parler à Thorbjarn",
+"1|3. Parler à {npc:7008}, répondre « Attaquer ces créatures impies » pour lancer le combat en solo : 3 monstres du Royaume Corrompu",
+"1|Un compagnon est autorisé pour ce combat",
+"1|4. Une fois terminé, lui parler à nouveau",
+"1|5. Parler à ces PNJ, dans l'ordre :",
+"1|Gidrud",
+"1|Thorbjarn",
+"1|Gidrud",
+"1|Thorbjarn",
+"1|Gidrud",
+"1|6. Aller en [36,-77]"
+],
+"told": [
+1
+]
+},
+"2288.69": {
+"of": "3fc20ad50c48",
+"lines": [
+"1|1. Entrer dans la caserne",
+"1|2. Prendre le couloir du milieu, au fond",
+"1|3. Cliquer sur le bouton à droite du panneau",
+"1|4. Emprunter le passage secret",
+"1|5. Aller 1 map à gauche",
+"1|6. Terminer le donjon « Belvédère d'Ilyzaelle », sans sortir à la fin",
+"1|Si le gardien du donjon propose de vous téléporter à la salle qui suit {npc:4057}, le donjon n'est pas à refaire ; c'est possible si le Dofus Ivoire n'est pas terminé",
+"1|7. Parler à Ilyzaelle, répondre « Lui montrer l'insigne de Nascherite »",
+"1|8. Sortir",
+"1|9. Aller en [-31,-56], puis en [-36,-60]"
+],
+"told": [
+1
+]
+},
+"2289.1": {
+"of": "2df20d7d6b76",
+"lines": [
+"1|Ce guide mène au succès « L'arbre qui cache la forêt »",
+"2|Il a 5 parties, selon votre niveau :",
+"3|Niveau 80 : de l'étape 2 à l'étape 25",
+"4|Niveau 120 : de l'étape 25 à l'étape 36",
+"5|Niveau 160 : de l'étape 36 à l'étape 48, après la quête {quest:2445} du guide « Ocre d'ambre »",
+"6|Niveau 180 : de l'étape 48 à l'étape 64, après la quête {quest:2176} du guide « Pandala 2 » et la quête {quest:2408} du guide « Après la pluie »",
+"7|Niveau 200 : de l'étape 64 à l'étape 112, après la quête {quest:2446} du guide « Ocre d'ambre » et la quête {quest:2164} du guide « Pandala 1 »",
+"7|Il faut aussi avoir terminé les guides « Corruption », « Dofus du Cauchemar » et « Frigost 3 et Dofus des Glaces »"
+]
+},
+"2289.56": {
+"of": "4c1c23d2e265",
+"lines": [
+"1|But : obtenir 20 × {item:28438}",
+"1|1. Parler à {npc:7154}, à ces positions :",
+"1|[25,-22], [25,-23], [24,-24], [23,-26], [25,-27]",
+"2|Soit vous obtenez 1 ou 2 × {item:28438}",
+"3|Soit un combat en solo commence contre 1 × {monster:7395} : il donne 2 ou 4 × {item:28438}",
+"10|2. Recommencer : {npc:7154} réapparaît au bout de 20 minutes",
+"11|Faire en même temps tout ce qui va de l'étape 56 à l'étape 61, pour gagner du temps",
+"12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape 62"
+]
+},
+"2289.57": {
+"of": "3b9f14289a52",
+"lines": [
+"1|But : obtenir 20 × {item:28437}",
+"1|1. Parler à {npc:7153}, à ces positions :",
+"1|[26,-28], [25,-30], [26,-32], [25,-34], [24,-33]",
+"2|Soit vous obtenez 1 ou 2 × {item:28437}",
+"3|Soit un combat en solo commence contre 1 × {monster:7395} : il donne 2 ou 4 × {item:28437}",
+"10|2. Recommencer : {npc:7153} réapparaît au bout de 20 minutes",
+"11|Faire en même temps tout ce qui va de l'étape 56 à l'étape 61, pour gagner du temps",
+"12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape 62"
+]
+},
+"2289.58": {
+"of": "61643768be9b",
+"lines": [
+"1|But : obtenir 20 × {item:28441}",
+"1|1. Parler à {npc:7157}, à ces positions :",
+"1|[21,-34], [20,-32], [20,-35], [22,-37], [23,-36]",
+"2|Soit vous obtenez 1 ou 2 × {item:28441}",
+"3|Soit un combat en solo commence contre 1 × {monster:7395} : il donne 2 ou 4 × {item:28441}",
+"10|2. Recommencer : {npc:7157} réapparaît au bout de 20 minutes",
+"11|Faire en même temps tout ce qui va de l'étape 56 à l'étape 61, pour gagner du temps",
+"12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape 62"
+]
+},
+"2289.59": {
+"of": "2c1e1e8f1266",
+"lines": [
+"1|But : obtenir 20 × {item:28440}",
+"1|1. Parler à {npc:7156}, à ces positions :",
+"1|[18,-36], [16,-35], [14,-33], [17,-30], [18,-31]",
+"2|Soit vous obtenez 1 ou 2 × {item:28440}",
+"3|Soit un combat en solo commence contre 1 × {monster:7395} : il donne 2 ou 4 × {item:28440}",
+"10|2. Recommencer : {npc:7156} réapparaît au bout de 20 minutes",
+"11|Faire en même temps tout ce qui va de l'étape 56 à l'étape 61, pour gagner du temps",
+"12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape 62"
+]
+},
+"2289.60": {
+"of": "7f9be1f6a6e1",
+"lines": [
+"1|But : obtenir 20 × {item:28439}",
+"1|1. Parler à {npc:7155}, à ces positions :",
+"1|[21,-24], [19,-22], [20,-21], [23,-22], [23,-23]",
+"2|Soit vous obtenez 1 ou 2 × {item:28439}",
+"3|Soit un combat en solo commence contre 1 × {monster:7395} : il donne 2 ou 4 × {item:28439}",
+"10|2. Recommencer : {npc:7155} réapparaît au bout de 20 minutes",
+"11|Faire en même temps tout ce qui va de l'étape 56 à l'étape 61, pour gagner du temps",
+"12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape 62"
+]
+},
+"2289.61": {
+"of": "78c0430c9e8c",
+"lines": [
+"1|But : obtenir 20 × {item:28442}",
+"1|1. Acheter {item:23598}, ou le fabriquer (Alchimiste 140, voir le guide « Dorigami » de l'étape 24 à l'étape 35)",
+"1|2. L'utiliser : {npc:7158} n'apparaît que sous son effet",
+"1|3. Parler à {npc:7158}, à ces positions :",
+"1|[35,-41], [36,-42], [37,-43], [37,-45], [37,-46]",
+"2|Soit vous obtenez 1 ou 2 × {item:28442}",
+"3|Soit un combat en solo commence contre 1 × {monster:7395} : il donne 2 ou 4 × {item:28442}",
+"10|4. Recommencer : {npc:7158} réapparaît au bout de 20 minutes",
+"11|Faire en même temps tout ce qui va de l'étape 56 à l'étape 60, pour gagner du temps",
+"12|Terminé quand tout est fait, de l'étape 57 à l'étape 61 : aller en [34,-40], puis passer à l'étape suivante"
+]
+},
+"2289.68": {
+"of": "c69862221ecd",
+"lines": [
+"1|1. Entrer dans la caserne",
+"1|2. Obtenir {item:29003} à 100 % sur les monstres de la Caserne du Jour sans fin, selon votre alignement :",
+"2|Brâkmarien : 100",
+"3|Neutre : 50",
+"4|Bontarien : 25",
+"5|En cas de blocage, retourner à l'étape 66 pour obtenir un autre sceau, puis revenir",
+"8|3. Aller en [-34,-58]"
+]
+},
+"2289.82": {
+"of": "eefb2dcacdce",
+"lines": [
+"1|1. Parler au familier de {npc:3449} et bien lire ce qu'il dit#",
+"1|2. Aller à la position qui correspond :",
+"2|Tête vers les plaines rocheuses : [-17,-49]",
+"3|Tête vers les landes : [-11,-47]",
+"4|Tête vers les champs : [-25,-41]",
+"5|Tête vers les pics : [-14,-40]",
+"6|Tête vers le lac : [-6,-37]",
+"7|Tête vers le massif : [-9,-28]",
+"8|3. En arrivant, parler à {npc:3449} pour obtenir {item:28692}",
+"9|4. Revenir à la liste, à l'étape 66, ou continuer si vous suivez l'ordre :",
+"13|Sortir",
+"13|Aller en [23,-29]"
+]
+},
+"2289.90": {
+"of": "746fb11f9488",
+"lines": [
+"1|Pour obtenir {item:28698}, il faut avoir terminé le guide « Frigost 3 et Dofus des Glaces »",
+"1|1. Parler à {npc:4111}",
+"1|2. Prévoir {item:28248}, à acheter au choix :",
+"2|À l'hôtel de vente des cosmétiques",
+"3|À {npc:1381} en [-77,-45], si la quête {quest:611} est terminée",
+"4|3. Aller en [-76,-80]"
+]
+},
+"2289.93": {
+"of": "b1ae2f8f8515",
+"lines": [
+"1|1. Obtenir {item:29101} à 100 % sur les monstres de l'Atoll des Possédés, selon votre alignement :",
+"2|Bontarien : 100",
+"3|Neutre : 50",
+"4|Brâkmarien : 25",
+"5|Bontarien qui a choisi l'avatar de Djaul dans le guide « Six sur six » : seulement 25 × {item:29101}",
+"7|2. Aller en [-22,33]"
+],
+"told": [
+5
 ]
 },
 "2293.1": {
@@ -4246,12 +5848,10 @@
 ]
 },
 "3738.39": {
-"of": "1ca32f453cbf",
+"of": "331872a8fe3e",
 "lines": [
 "1|1. Terminer le donjon {dungeon:164}, sans sortir à la fin",
-"1|2. Parler à {npc:7700}, puis répondre dans l'ordre :",
-"1|« Répondre que vous ne souhaitez qu'aider cette pauvre créature »",
-"1|« Dégainer votre arme »",
+"1|2. Parler à {npc:7700}, dire que vous voulez seulement aider, puis répondre « Dégainer votre arme »",
 "1|3. Combat de groupe contre 3 × {monster:8152}, qui frappent à 15 cases en ligne de vue",
 "1|Il n'est peut-être pas nécessaire de le gagner pour continuer",
 "1|4. Une fois terminé, parler à {npc:7699} pour terminer la quête {quest:2531}",

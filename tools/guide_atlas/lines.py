@@ -102,6 +102,7 @@ class Writer:
 
     def write(self, action: dict[str, Any], solved: dict[str, Any]) -> list[Line]:
         self.french.npc = (solved.get("npc") or {}).get("id")
+        self.french.named = frozenset(npc for unit in action.get("units", ()) for fact in unit.get("path", ()) for npc in fact.get("npcs", ()))
         lines: list[Line] = []
         advice: list[dict[str, Any]] = []
         for unit in action.get("units", ()):

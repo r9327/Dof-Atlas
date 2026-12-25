@@ -136,7 +136,7 @@ def _only_title(units: list[dict[str, Any]]) -> bool:
 
 
 def build_step(guide_id: int, step, crosswalk: Crosswalk,
-               names: GameNames | None = None) -> dict[str, Any]:
+               names: GameNames | None = None, number: int = 0) -> dict[str, Any]:
     """One step's ordered actions.
 
     A picture belongs to the action whose source text holds it (``inside_action``). A
@@ -202,7 +202,7 @@ def build_step(guide_id: int, step, crosswalk: Crosswalk,
     if step.x is not None and step.y is not None:
         position = {"world": step.world, "x": step.x, "y": step.y}
     out: dict[str, Any] = {
-        "step": step.order,
+        "step": number or step.order,
         "stable_id": f"ganymede_{guide_id}_s{step.order:04d}",
         "position": position,
         "actions": actions,
@@ -266,7 +266,7 @@ def guide_coverage(steps: list[dict[str, Any]], listed: int | None,
         "index_listed_steps": listed,
         "source_steps": len(source_orders),
         "extracted_steps": len(steps),
-        "missing_steps": [n for n in source_orders if n not in extracted],
+        "missing_steps": [n for n in range(1, len(source_orders) + 1) if n not in extracted],
         "source_order_gaps": [n for n in range(1, top + 1) if n not in set(source_orders)],
         "index_delta": None if listed is None else len(source_orders) - listed,
         "steps_without_action": sum(1 for s in steps if not s["actions"]),
@@ -296,7 +296,8 @@ def guide_coverage(steps: list[dict[str, Any]], listed: int | None,
 
 def build_guide(guide: SourceGuide, index_row: dict[str, Any], crosswalk: Crosswalk,
                 retrieved_on: str | None, names: GameNames | None = None) -> dict[str, Any]:
-    steps = [build_step(guide.guide_id, step, crosswalk, names) for step in guide.steps]
+    # A reader counts the steps there are: "step 156" of the source is the 156th, even when an order is missing.
+    steps = [build_step(guide.guide_id, step, crosswalk, names, number) for number, step in enumerate(guide.steps, 1)]
     listed = index_row.get("listed_step_count")
     coverage = guide_coverage(steps, listed if type(listed) is int else None,
                               [step.order for step in guide.steps])

@@ -64,6 +64,7 @@ class French:
         self.spoken = ""  # the NPC of the last "talk to"
         self.other_guide = False  # another guide was named just before
         self.npc: int | None = None  # the NPC the resolver settled for this line
+        self.named: frozenset[int] = frozenset()  # those the line names itself: a name nobody knows is somebody else
 
     def say(self, fact: dict[str, Any]) -> Said:
         code = fact["do"]
@@ -205,7 +206,7 @@ class French:
     def _talk(self, fact: dict[str, Any]) -> Said:
         if fact.get("same"):
             return [["lui parler à nouveau"]], ""
-        ids = fact.get("npcs") or ([self.npc] if self.npc else [])
+        ids = fact.get("npcs") or ([self.npc] if self.npc and self.npc not in self.named else [])
         person = self.person(ids) if ids else None
         if person is None:
             return [["parler au PNJ à repérer"]], "info"
