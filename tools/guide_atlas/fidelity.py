@@ -26,7 +26,7 @@ Token = tuple[Any, ...]
 _WAYS = {text: way for way, text in DIRECTIONS.items()}
 _WRITTEN = re.compile(
     rf"\[(?P<x>-?\d+),(?P<y>-?\d+)\]|\b(?P<maps>\d+) maps? (?P<way>{'|'.join(map(re.escape, sorted(_WAYS, key=len, reverse=True)))})"
-    r"|\b(?P<quantity>\d+) × |répondre « (?P<said>[^«»]*) »|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
+    r"|\b(?P<quantity>\d+) × |(?:répondre|^\d+\.) « (?P<said>[^«»]*) »|guide « (?P<title>[^«»]*) »|étape (?P<step>\d+)"
     r"|(?P<kind>objet|monstre|donjon|quête) n° (?P<id>\d+)", re.I)
 _RAW_AT = re.compile(r"\[\s*(?:zaap\s*:\s*)?(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]", re.I)
 _RAW_WALK = re.compile(r"(?<![\d,])(\d{1,2}) maps? (?:to the )?(?:up|down|left|right|top|bottom|north|south|east|west|back|behind|below|above|lower|upper)", re.I)
@@ -132,9 +132,9 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
     covered: set[int] = set()
     lines = [line for line in step["lines"] if line["id"] != START]
     for line in lines:
-        rows.setdefault(line["id"].split(".")[0], []).append(line)
+        rows.setdefault(_action(line), []).append(line)
         covered.update(line.get("with", ()))
-    order = [int(line["id"].split(".")[0][1:]) for line in lines]
+    order = [int(_action(line)[1:]) for line in lines]
     if order != sorted(order):
         problems.append("lignes dans un autre ordre")
     for action in source["actions"]:
@@ -162,6 +162,11 @@ def gaps(step: dict[str, Any], source: dict[str, Any], facts: Facts, guide: int)
         if action["n"] not in covered and any("hand" not in unit and ("miss" in unit or "path" not in unit) for unit in units) and not any(line.get("r") for line in mine):
             problems.append(f"action {action['n']} : lue en partie, sans le signaler")
     return problems
+
+
+def _action(line: dict[str, Any]) -> str:
+    """"a4" for "a4.1" and "a4-2"."""
+    return re.split(r"[.-]", line["id"])[0]
 
 
 def _silent(unit: dict[str, Any]) -> bool:

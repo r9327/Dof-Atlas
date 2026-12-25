@@ -99,6 +99,11 @@ class French:
         step = "" if self.other_guide else step
         return [[f"{title}, {step}" if step else title]]
 
+    def dungeon(self, fact: dict[str, Any]) -> list[Run]:
+        """"donjon Nid du Kwakwa", but "Donjon des Tofus" says it already."""
+        named = self.thing(fact)
+        return named if named[0][0].startswith("Donjon") else [["donjon "], *named]
+
     def quest(self, fact: dict[str, Any]) -> list[Run]:
         ids = [fact["quest"]] if "quest" in fact else fact.get("quests", [])
         name = self.facts.common_name("quests", ids)
@@ -278,7 +283,7 @@ class French:
 
     def _end_quest(self, fact: dict[str, Any]) -> Said:
         if "dungeon" in fact:
-            return [["terminer le donjon "], *self.thing(fact)], ""
+            return [["terminer le "], *self.dungeon(fact)], ""
         return [["terminer "], *self.quest(fact)], ""
 
     def _quest(self, fact: dict[str, Any]) -> Said:
@@ -298,7 +303,7 @@ class French:
 
     def _run_guide(self, fact: dict[str, Any]) -> Said:
         if "dungeon" in fact:
-            return [["faire le donjon "], *self.thing(fact)], ""
+            return [["faire le "], *self.dungeon(fact)], ""
         return [["suivre " if "guide" in fact else "faire avancer "], *self.thing(fact)], ""
 
     def _see(self, fact: dict[str, Any]) -> Said:
@@ -311,7 +316,7 @@ class French:
         return [["faire "], *self.quest(fact)], ""
 
     def _first_rooms(self, fact: dict[str, Any]) -> Said:
-        return [[f"terminer les {fact['count']} premières salles du donjon "], *self.thing(fact)], ""
+        return [[f"terminer les {fact['count']} premières salles du "], *self.dungeon(fact)], ""
 
     def _range(self, fact: dict[str, Any]) -> Said:
         return [[f"obtenir {fact['least']} ou "], *self.thing({**fact, "quantity": fact["count"]})], ""
@@ -321,7 +326,7 @@ class French:
 
     def _ref(self, fact: dict[str, Any]) -> Said:
         if "dungeon" in fact:
-            return [["donjon "], *self.thing(fact)], ""
+            return self.dungeon(fact), ""
         return self.quest(fact) if "quest" in fact else self.thing(fact), ""
 
     # -- precisions -----------------------------------------------------------

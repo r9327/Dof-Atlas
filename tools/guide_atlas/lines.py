@@ -124,7 +124,7 @@ class Writer:
         if path and path[0]["do"] == "phrase":
             lines = [self._phrase(path[0], unit)] if path[0]["key"] not in SILENT else []
         elif path:
-            lines = [self._line(part) for group in _groups(path) for part in _replies(group)]
+            lines = [self._line(group) for group in _groups(path)]
         else:
             lines = self._from_game(solved) or [Line([[UNREAD]], ["info"])]
         if not lines:
@@ -336,15 +336,6 @@ def _groups(path: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return groups
 
 
-def _replies(group: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """A long dialogue: the NPC and the first answer together, then two answers a line."""
-    said = [index for index, fact in enumerate(group) if fact["do"] in ANSWERS]
-    if len(said) < 3:
-        return [group]
-    cuts = [0, *said[1::2], len(group)]
-    return [group[start:stop] for start, stop in itertools.pairwise(cuts)]
-
-
 def _link(before: str, code: str) -> str:
     if before in WALKS and code == "side":
         return ", "
@@ -395,6 +386,10 @@ def tidy(runs: list[Run]) -> list[Run]:
     for run in merged:
         if len(run) == 1:
             run[0] = OF_GUIDE.sub(lambda match: {"guide": "guide «", "à": "au guide «"}.get(match[1], "du guide «"), run[0])
+    for run, after in itertools.pairwise(merged):
+        if len(run) == 1 and after[0].startswith("Donjon"):  # its name says it already
+            run[0] = re.sub(r"\b[Dd]onjon $", "", run[0])
+    merged = [run for run in merged if run != [""]]
     if merged and len(merged[0]) == 1:
         merged[0][0] = merged[0][0].lstrip()
         merged[0][0] = merged[0][0][:1].upper() + merged[0][0][1:]

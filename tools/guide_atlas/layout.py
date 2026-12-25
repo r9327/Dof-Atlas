@@ -1,0 +1,140 @@
+"""Last look at the lines of a step: how they read, never what they say.
+
+- several answers in a row become a numbered list under "Parler à X, puis répondre dans l'ordre :";
+- a colon only stays before a real list;
+- a remark alone between brackets, or the same line twice, joins the line before;
+- a long list of objects takes one line each.
+
+A line cut in several keeps its ID: the parts are ``a1-1``, ``a1-2``.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from tools.guide_atlas.lines import tidy
+
+Row = dict[str, Any]
+Run = list[Any]
+_ANSWER = r"répondre « [^«»]* »"
+_CHAIN = re.compile(rf"(?:, |(?:, | )puis )?({_ANSWER}(?:(?:, puis |, | puis | et ){_ANSWER})+)", re.I)
+_SAID = re.compile(r"« [^«»]* »")
+# What the last answer brings about, once it has its own line.
+_AFTER = ((re.compile(r"^(?:,| pour| :)* commencer la quête "), "Quête commencée : "),
+          (re.compile(r"^(?:,| pour| :)* commencer les quêtes "), "Quêtes commencées : "),
+          (re.compile(r"^(?:,| pour| :)* terminer la quête "), "Quête terminée : "),
+          (re.compile(r"^(?:,| pour| :)* terminer les quêtes "), "Quêtes terminées : "),
+          (re.compile(r"^(?:[,;:]|\)| pour| puis)* +"), ""))
+# Words that announce what follows them.
+ANNOUNCES = re.compile(
+    r"\b(suivant(?:e?s)?|ci-dessous|ces|cas|vérifier|prévoir|préparer|réunir|rassembler|ordre|ainsi|selon|choix|choisir|objectifs?|recette|contenu|"
+    r"déroulement|résumé|ressources|liste|besoin|parmi|chacun|ingrédients|faut|avoir|vaincre|capturer|fabriquer|obtenir|acheter|donner|"
+    r"terminer|réponses?|pour|manières|façons|vagues|règles|effets|états?|mécaniques|étapes|conditions|positions|personnages|dépend|1 sur|une seule)\b", re.I)
+_BRACKETS = re.compile(r"^\((.*)\)\.?$", re.S)
+_OBJECT = re.compile(r", (?=\d+ × $)")
+LONG = 150
+
+
+def text(row: Row) -> str:
+    return "".join(run[0] for run in row["t"])
+
+
+def arrange(rows: list[Row]) -> list[Row]:
+    return _colons(_together([part for row in rows for part in _objects(row)]))
+
+
+def _owner(row: Row) -> bool:
+    return "conseil" in row.get("r", ())
+
+
+# -- dialogues ----------------------------------------------------------------
+def dialogue(row: Row) -> list[Row]:
+    for index, run in enumerate(row["t"]):
+        match = _CHAIN.search(run[0]) if len(run) == 1 and not _owner(row) else None
+        if not match:
+            continue
+        before = tidy([*row["t"][:index], [run[0][:match.start()].rstrip(" ,:")]])
+        alone = not "".join(part[0] for part in before)
+        head = [["Répondre dans l'ordre :"]] if alone else [*before, [", puis répondre dans l'ordre :"]]
+        parts = [head, *[[[f"{number}. {said}"]] for number, said in enumerate(_SAID.findall(match[1]), 1)]]
+        left = [[run[0][match.end():]], *row["t"][index + 1:]]
+        if "".join(part[0] for part in left).strip(" .,"):
+            for pattern, words in _AFTER:
+                if pattern.match(left[0][0]):
+                    left[0] = [pattern.sub(words, left[0][0], count=1)]
+                    break
+            parts.append(left)
+        first, *others = [{"id": f"{row['id']}-{number}", "t": tidy(part)} for number, part in enumerate(parts)]
+        return [{**row, "t": first["t"]}, *others[:-1], *dialogue(others[-1])]
+    return [row]
+
+
+# -- lists --------------------------------------------------------------------
+def _objects(row: Row) -> list[Row]:
+    """"3 × A, 2 × B, 5 × C" too long for one line."""
+    if len(text(row)) <= LONG or _owner(row):
+        return dialogue(row)
+    parts: list[list[Run]] = [[]]
+    for run in row["t"]:
+        cuts = _OBJECT.split(run[0]) if len(run) == 1 else [run[0]]
+        parts[-1].append([cuts[0], *run[1:]])
+        parts += [[[cut]] for cut in cuts[1:]]
+    if len(parts) < 4:
+        return dialogue(row)
+    first, *others = [tidy(part) for part in parts]
+    return [{**row, "t": first}, *[{"id": f"{row['id']}-{number}", "t": part} for number, part in enumerate(others, 1)]]
+
+
+def _together(rows: list[Row]) -> list[Row]:
+    out: list[Row] = []
+    for row in rows:
+        last = next((made for made in reversed(out) if not _owner(made)), None)
+        said = _BRACKETS.match(text(row))
+        if said and len(row["t"]) == 1 and last and not text(last).endswith(" :") and " : " not in said[1]:
+            last["t"] = tidy([*last["t"], [f" ({said[1]})"]])
+            _absorb(last, row)
+            continue
+        if said:
+            runs = [list(run) for run in row["t"]]
+            runs[0][0], runs[-1][0] = runs[0][0].removeprefix("("), runs[-1][0].rstrip(".")
+            runs[-1][0] = runs[-1][0].removesuffix(")")
+            row = {**row, "t": tidy(runs)}
+        if out and row["t"] == out[-1]["t"] and not _owner(row) and not row.get("check"):
+            if text(row) == "Sortir":
+                out[-1]["t"] = [["Sortir 2 fois"]]
+                _absorb(out[-1], row)
+                continue
+            again = [[run[0][:1].lower() + run[0][1:]] if not index and len(run) == 1 else run for index, run in enumerate(row["t"])]
+            row = {**row, "t": tidy([["Puis encore : "], *again])}
+        out.append({**row})
+    return out
+
+
+def _absorb(last: Row, row: Row) -> None:
+    """The line joins the one before, with its picture and its reasons."""
+    if row["id"].split(".")[0] != last["id"].split(".")[0]:
+        last["with"] = [*last.get("with", ()), int(re.split(r"[.-]", row["id"][1:])[0])]
+    last["with"] = [*last.get("with", ()), *row.get("with", ())]
+    if not last["with"]:
+        del last["with"]
+    if row.get("img"):
+        last["img"] = last.get("img", 0) + row["img"]
+    if row.get("r"):
+        last["r"] = [*last.get("r", ()), *[reason for reason in row["r"] if reason not in last.get("r", ())]]
+
+
+# -- colons -------------------------------------------------------------------
+def _colons(rows: list[Row]) -> list[Row]:
+    seen = [row for row in rows if not _owner(row)]
+    for row, after in zip(seen, [*seen[1:], None][:len(seen)], strict=True):
+        if text(row).endswith(":") and not announces(row, after):
+            row["t"] = tidy([*row["t"][:-1], [row["t"][-1][0].rstrip(" :")]])
+    return rows
+
+
+def announces(row: Row, after: Row | None) -> bool:
+    if after is None:
+        return False
+    if after.get("check") or re.match(r"\d+[.)] ", text(after)):
+        return True
+    return bool(ANNOUNCES.search(text(row))) and not text(after).startswith(("Aller en ", "Sortir"))
