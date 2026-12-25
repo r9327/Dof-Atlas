@@ -4,7 +4,8 @@
 ``proof`` (French, one sentence) and what it settles:
 ``at`` the position of the step (null: the source only fills a blank, there is nowhere to go),
 ``world`` the world it is in ("" when the game itself cannot tell: never copied),
-``swap`` a position written in a line -> the right one.
+``swap`` a position written in a line -> the right one,
+``count`` an item -> the quantity the game asks for.
 
 The proof always is a fact of the game data or of the source way, never a guess: what
 nothing proves stays out of this table and is told as unsure.
@@ -45,11 +46,12 @@ def _step(step: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     if "world" in entry and where:
         where["settled"] = entry["world"]
     swap = {tuple(map(int, old.split(","))): new for old, new in entry.get("swap", {}).items()}
-    for action in step["actions"] if swap else ():
-        for unit in action.get("units", ()):
-            for fact in unit.get("path", ()):
-                if isinstance(fact.get("to"), list) and tuple(fact["to"]) in swap:
-                    fact["to"] = list(swap[tuple(fact["to"])])
+    count = {int(item): quantity for item, quantity in entry.get("count", {}).items()}
+    for fact in (fact for action in step["actions"] for unit in action.get("units", ()) for fact in unit.get("path", ())):
+        if isinstance(fact.get("to"), list) and tuple(fact["to"]) in swap:
+            fact["to"] = list(swap[tuple(fact["to"])])
+        if fact.get("item") in count:
+            fact["quantity"] = count[fact["item"]]
     return step
 
 

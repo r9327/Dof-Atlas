@@ -25,7 +25,8 @@ ROOM_FAR = 5
 # After these words one may stand in another world.
 CROSSING = re.compile(r"portail|téléport|anomalie|voyager dans le temps|transporteur|bateau|dimension", re.I)
 _LEAVING = re.compile(CROSSING.pattern + r"|\bzaap|sortir|quitter", re.I)
-_NAMES = {world.name.casefold(): key for key, world in WORLDS.items() if key != TWELVE}
+_NAMES = {name.casefold(): key for key, world in WORLDS.items() if key != TWELVE
+          for name in (world.name, *(zone for zone, _ in world.zones))}
 _NAME = re.compile(r"(?<!\w)(" + "|".join(map(re.escape, sorted(_NAMES, key=len, reverse=True))) + r")(?!\w)", re.I)
 
 

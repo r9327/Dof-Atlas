@@ -3005,6 +3005,37 @@
 3
 ]
 },
+"2236.13": {
+"of": "5ab69e892485",
+"lines": [
+"1|Parler à {npc:6309}, répondre « L'interroger à propos de l'édit de Vhel »",
+"1|Ce chemin marche même sans être jamais allé à Frigost",
+"1|Avec la diligence : la prendre en [0,-18], vers les Routes Rocailleuses",
+"3|Aller en [-34,-16]"
+],
+"out": [
+[
+"at",
+-81,
+-37
+],
+[
+"walk",
+3,
+"en bas"
+],
+[
+"at",
+-78,
+-41
+],
+[
+"walk",
+3,
+"à gauche"
+]
+]
+},
 "2236.17": {
 "of": "0ac6e9a684c1",
 "lines": [
@@ -3774,7 +3805,7 @@
 "3|☐ 1 × {item:15630} à 100 % sur {monster:3569}",
 "4|☐ 1 × {item:15629} à 100 % sur {monster:3568}",
 "5|☐ 1 × {item:15631} à 100 % sur {monster:3566}",
-"6|Aller en [3,7] (Dimension Obscure)",
+"6|Aller à la Dimension Obscure :",
 "7|Entrer dans la faille",
 "8|Passer par le portail",
 "9|Aller 2 maps à gauche",
@@ -3783,7 +3814,7 @@
 "12|Passer par le portail en bas à droite",
 "13|Aller 1 map en bas",
 "14|Passer par le portail",
-"15|Aller 2 maps à droite"
+"15|Aller 2 maps à droite jusqu'à [3,7] (Dimension Obscure)"
 ]
 },
 "2246.34": {

@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, conditions, exits, header, layout, needs, opponents, ready, rewrites, settled, tips, travel, worlds
+from tools.guide_atlas import arrivals, catalog, conditions, disputes, exits, header, layout, needs, opponents, ready, rewrites, settled, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -147,22 +147,10 @@ def _rows(action: dict[str, Any], solved: dict[str, Any], writer: Writer,
             row["r"] = line.todo
         if index == shown:
             row["img"] = action["image"]["count"]
-        if not index and gap is not None:
-            row["gap"] = _gap(gap, writer.facts)
+        if not index and gap is not None and (doubt := disputes.doubt(gap)):
+            row["gap"] = doubt
         out.append(row)
     return out
-
-
-def _gap(gap: Mapping[str, Any], facts: Facts) -> str:
-    """What the source and the game each say, for the owner to settle."""
-    if gap["kind"] == "coords_mismatch":
-        there = f"[{gap['guide'][0]},{gap['guide'][1]}]" if gap["guide"] else "une position inconnue"
-        return f"le guide d'origine donne {there}, le jeu [{gap['game'][0]},{gap['game'][1]}]"
-    if gap["kind"] == "npc_name_mismatch":
-        named = facts.common_name("npcs", gap["source_names"]) or "un autre PNJ"
-        return f"le guide d'origine nomme {named}, la quête du jeu {facts.name('npcs', gap['game'])}"
-    item = facts.name("items", int(gap["ref"].split(":")[1])) if gap["ref"].startswith("item:") else gap["ref"]
-    return f"la quête du jeu demande {gap['game']} × {item}"
 
 
 def _counts(steps: list[dict[str, Any]]) -> dict[str, Any]:
