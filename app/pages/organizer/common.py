@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from app.constants import CLIENT_INDEX_JSON, DATA_DIR
+from app.core.hotkey_owners import CHARACTER_SLOTS, client_slot_hotkey_key as client_slot_hotkey_key
 from app.core.numbers import exact_native_integer
 from app.storage import normalize_key, read_json
 from app.ui.unity_palette import UNITY_ORGANIZER_METRICS_PX
@@ -14,7 +15,7 @@ CLASS_ICON_DIRS = (
     DATA_DIR / "images" / "misc" / "classes",
 )
 CLASS_ICON_EXTENSIONS = (".png", ".webp", ".jpg", ".jpeg", ".ico")
-SESSION_SLOT_COUNT = 8
+SESSION_SLOT_COUNT = CHARACTER_SLOTS
 # Separate physical slot placement from the shared compact character order.
 KEY_SESSION_SLOT_ASSIGNMENTS = "__organizer_slot_assignments__"
 WINDOW_EVENT_DEBOUNCE_MS = 80
@@ -54,10 +55,6 @@ DOFUS_CLASS_DEFINITIONS = {
 
 def empty_session_slot() -> dict[str, Any]:
     return {"nom": "", "hwnd": 0, "_empty_slot": True}
-
-
-def client_slot_hotkey_key(slot_index: int) -> str:
-    return f"__raccourci_personnage_{max(1, int(slot_index) + 1)}__"
 
 
 def session_name(session: dict[str, Any] | None) -> str:

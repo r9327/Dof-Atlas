@@ -8,7 +8,6 @@ from typing import Callable, Literal
 from PySide6.QtCore import QSignalBlocker, QObject, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
-    QApplication,
     QCalendarWidget,
     QCheckBox,
     QComboBox,
@@ -41,6 +40,7 @@ from app.ui.unity_palette import (
     UNITY_SIZES_PX, UNITY_SPACING_PX, UNITY_GUIDE_READING_METRICS_PX,
     UNITY_WINDOW_PRESETS_PX, UNITY_MODULE_GEOMETRY_PX,
 )
+from app.ui.copied import copy_text
 from app.ui.splash_image import clear_connected_dark_background
 from app.ui.unity_skin import sprite_icon_path, unity_guide_chevron_path, apply_unity_panel_shadow
 
@@ -1501,7 +1501,7 @@ def atlas_preparation_copy_button(name: str, display: str | None = None) -> Atla
     button.setToolTip(f"Cliquer pour copier : {name}")
     button.setAccessibleName(f"Copier {name}")
     button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-    button.clicked.connect(lambda _checked=False: QApplication.clipboard().setText(name))
+    button.clicked.connect(lambda _checked=False: copy_text(name, button))
     return button
 
 

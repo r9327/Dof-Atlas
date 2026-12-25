@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout
 
 from app.core.character_identity import is_character_key
 from app.modules.encyclopedia.services.guide_source_reading_pages import paginate_whole_steps, page_lines, step_line_cost
+from app.modules.encyclopedia.views.shared_manual_atlas_links import copy_next_position
 from app.ui.components import AtlasButton, AtlasGuideValidationButton, configure_unity_number_spinbox
 from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
@@ -110,7 +111,7 @@ class AtlasStepPages:
             beside.addWidget(tick)
             beside.addStretch(1)
             layout.addLayout(beside)
-            sheet = view._mount_sheet(number, show_header_title=False)
+            sheet = view._mount_sheet(number, show_header_title=False, links=view.atlas_tools.step_links())
             self.sheets[number] = sheet
             sheet.page_check.hide()
             for panel in sheet.findChildren(QFrame, "GuideManualCombatSection"):
@@ -188,6 +189,8 @@ class AtlasStepPages:
             view.view_index = page.stop  # the next page: what was shown is done
             view._follow_active_after_progress_change()
             view._reset_scroll_to_top()
+            if getattr(view.participant_service, "copies_next_position", lambda: False)():
+                copy_next_position(view, after_last=False)
         else:
             view._follow_active_after_progress_change()
 

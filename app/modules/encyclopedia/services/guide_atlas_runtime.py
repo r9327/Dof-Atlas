@@ -8,6 +8,7 @@ from app.modules.encyclopedia.services.guide_atlas_route import (
     OWN_TIP, LineView, guide_route, shown_rows, step_card_source, step_views,
 )
 from app.modules.encyclopedia.services.guide_imported_manual_runtime_service import ImportedSourceManualRuntimeService
+from app.modules.encyclopedia.services.guide_next_position import Position, guide_positions
 from app.modules.encyclopedia.services.guide_shared_route_contract import project_authorized_guide
 from app.modules.encyclopedia.services.guide_trusted_source_package import source_catalog_progress
 
@@ -17,6 +18,7 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
                  library: Any, guide: dict[str, Any]) -> None:
         self.library = library
         self.atlas_guide = guide
+        self._positions: tuple[Position, ...] | None = None
         self.edits = library.edits.follow(guide["id"], guide["steps"])
         super().__init__(quest_progress, achievement_progress, guide_progress,
                          route=guide_route(guide, self.edits, library.edits))
@@ -45,6 +47,12 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
     def step_lines(self, index: int) -> list[LineView]:
         return step_views(self.atlas_guide["steps"][index], self.edits)
 
+    def positions(self) -> tuple[Position, ...]:
+        """Every place of the guide in order, with the owner's own lines."""
+        if self._positions is None:
+            self._positions = guide_positions(self.step_lines(index) for index in range(len(self.cards)))
+        return self._positions
+
     def own_tip(self, index: int) -> str:
         return self.edits.get(f"{self.atlas_guide['steps'][index]['id']}/{OWN_TIP}", {}).get("text", "")
 
@@ -67,6 +75,7 @@ class AtlasGuideRuntimeService(ImportedSourceManualRuntimeService):
         store, guide = self.library.edits, self.atlas_guide["id"]
         store.save(guide, key, source, text=text, capture=capture, done=done)
         self.edits = store.lines(guide)
+        self._positions = None
         self._refresh_card(index)
 
     def _refresh_card(self, index: int) -> None:

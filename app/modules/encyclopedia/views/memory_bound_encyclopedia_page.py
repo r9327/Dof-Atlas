@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QWidget
 
 from app.modules.encyclopedia.constants import ACHIEVEMENTS_TAB, GUIDES_TAB, QUESTS_TAB
 from app.modules.encyclopedia.views.encyclopedia_page import EncyclopediaPage as BaseEncyclopediaPage
+from app.modules.encyclopedia.views.guide_return import GuideReturn
 from app.modules.encyclopedia.views.related_preload_state import RelatedPreloadGate
 
 
@@ -37,6 +38,23 @@ class EncyclopediaPage(BaseEncyclopediaPage):
         if not kwargs.get("imported_source_services") and not kwargs.get("imported_source_factories"):
             kwargs.update(self._atlas_guides())
         super().__init__(*args, **kwargs)
+        self._guide_return = GuideReturn(self)
+
+    def navigate_to_entity(self, entity_type: str, entity_id: int | str, **context: object) -> bool:
+        """A sheet opened from a guide, or from such a sheet, keeps the way back to that guide."""
+        way_back = self._guide_return
+        from_guide = str(context.get("source") or "").startswith("guide")
+        place = way_back.here() if from_guide else way_back.place
+        opened = super().navigate_to_entity(entity_type, entity_id, **context)
+        on_sheet = opened and entity_type != "guide" and self.current_tab_label() != GUIDES_TAB
+        way_back.offer(place if on_sheet else None)
+        return opened
+
+    def open_pending_lazy_tab(self) -> None:
+        super().open_pending_lazy_tab()
+        way_back = getattr(self, "_guide_return", None)
+        if way_back is not None:
+            way_back.arrived()
 
     def _atlas_guides(self) -> dict:
         """The guides shipped with the app; each one is read only when it opens."""
@@ -260,6 +278,7 @@ class EncyclopediaPage(BaseEncyclopediaPage):
         """Prioritize an explicit shell tab request over stale hidden-tab state."""
 
         requested = str(label or "").strip()
+        self._guide_return.offer(None)
         self._memory_pending_tab_label = requested if requested in self.tab_labels() else ""
         # A visible return cancels a deferred off-screen release request. A worker
         # already running may finish, but its result must remain usable now.
@@ -318,6 +337,8 @@ class EncyclopediaPage(BaseEncyclopediaPage):
         label = self.tabs.tabText(index) if index >= 0 else ""
         if label and label == self._memory_pending_tab_label:
             self._memory_pending_tab_label = ""
+        if label == GUIDES_TAB and not self._initializing:
+            self._guide_return.offer(None)
         self.hibernate_heavy_views(active_label=label)
         if label == QUESTS_TAB and self.quest_page is None:
             restored = self._restore_quests_view()

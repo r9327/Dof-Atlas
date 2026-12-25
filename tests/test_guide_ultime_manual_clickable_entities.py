@@ -68,7 +68,7 @@ class GuideUltimeManualClickableEntityTests(unittest.TestCase):
             _copy_text_for_link=GuideUltimeManualCard._copy_text_for_link,
             travel_command_callback=dispatch,
         )
-        module = "app.modules.encyclopedia.views.guide_ultime_manual_view"
+        module = "app.ui.copied"  # the one place that copies and says so
         with (
             patch(f"{module}.QApplication.clipboard") as clipboard,
             patch(f"{module}.QToolTip.showText") as tooltip,

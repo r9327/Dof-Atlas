@@ -11,6 +11,7 @@ from typing import Any, NamedTuple
 from PySide6.QtWidgets import QLabel
 
 from app.modules.encyclopedia.services.guide_preparation_model import preparation_stock_presentation
+from app.modules.encyclopedia.views.shared_manual_atlas_links import StepLinks
 from app.ui.components import AtlasGuidePreparationRow, set_unity_progress_counts
 from app.ui.guide_fields import AtlasGuideNote, AtlasGuideRichLine
 
@@ -39,8 +40,9 @@ class Do(NamedTuple):
 
 
 class AtlasGuideHeader:
-    def __init__(self, view: Any, rich_label: Callable[[list[list[Any]], int], AtlasGuideRichLine]) -> None:
-        self.view, self.service, self._rich_label = view, view.service, rich_label
+    def __init__(self, view: Any, rich_label: Callable[[list[list[Any]], StepLinks], AtlasGuideRichLine],
+                 new_links: Callable[[], StepLinks]) -> None:
+        self.view, self.service, self._rich_label, self._new_links = view, view.service, rich_label, new_links
         self._place = ""
         self._following = False
         self._tabs = {str(button.property("tabKey")): button for button in view.preparation_tab_group.buttons()}
@@ -132,8 +134,9 @@ class AtlasGuideHeader:
             frame.ready_button.setEnabled(bool(team) and self.service.can_write_progress())
             frame.ready_button.toggled.connect(lambda checked, what=row, who=team: self._set_ready(what, checked, who))
             self.view.preparation_rows_layout.addWidget(frame)
+        links = self._new_links()
         for note in self._notes():
-            self._line(note["t"], note["step"])
+            self._line(note["t"], links, note["step"])
 
     def _manual_id(self, row: Bring) -> str:
         return f"__ui:preparation_ready:{self.service.guide_id}:prerequis:{row.manual}"
@@ -204,8 +207,9 @@ class AtlasGuideHeader:
 
     def render_to_do(self) -> None:
         self._note(self.level_note())
+        links = self._new_links()
         for row in self.to_do():
-            self._line(row.runs, done=self._known_done(row))
+            self._line(row.runs, links, done=self._known_done(row))
         unread = self.service.header["prerequisites"]["unread"]
         if unread:
             self._note(f"Prérequis {UNKNOWN}s pour {len(unread)} quête(s) de ce guide : "
@@ -220,10 +224,10 @@ class AtlasGuideHeader:
     def _from_step(runs: list[list[Any]], step: int) -> list[list[Any]]:
         return runs if step <= FIRST_PAGES else [[f"Pour l'étape {step} : "], *runs]
 
-    def _line(self, runs: list[list[Any]], step: int = 0, *, done: bool = False) -> None:
+    def _line(self, runs: list[list[Any]], links: StepLinks, step: int = 0, *, done: bool = False) -> None:
         runs = self._from_step(runs, step)
         if not done:
-            self.view.preparation_rows_layout.addWidget(self._rich_label(runs, 0))
+            self.view.preparation_rows_layout.addWidget(self._rich_label(runs, links))
             return
         gray = AtlasGuideNote("".join(run[0] for run in runs))
         gray.setToolTip("Déjà fait")

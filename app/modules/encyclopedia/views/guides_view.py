@@ -726,9 +726,16 @@ class GuidesView(
             character_key=self.current_character_key,
             quest_provider=self.quest_provider,
             participant_service=self.guide_participant_service,
+            has_sheet=self._has_sheet,
         )
         view.navigate_entity = self.link_service.navigate_to_entity
         return view
+
+    def _has_sheet(self, kind: str, number: int) -> bool:
+        """Whether Atlas can open it: a monster has no sheet yet."""
+        if kind == "quest":
+            return self.quest_provider.get_quest(number) is not None
+        return kind == "achievement" and self.achievement_provider.is_retained(number)
 
     def ensure_guide_ultime_view(self) -> SharedGuideManualView | None:
         if self.guide_ultime_view is not None:

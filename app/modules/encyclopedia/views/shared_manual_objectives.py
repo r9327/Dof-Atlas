@@ -88,7 +88,7 @@ def _always_current() -> bool:
 
 
 def _source_monster_control(layout, item, *, read_count: Any = None, write_count: Any = None,
-                            is_current=_always_current) -> bool:
+                            is_current=_always_current, markup: Any = None) -> bool:
     target = source_monster_target(item)
     if target is None:
         return False
@@ -106,7 +106,7 @@ def _source_monster_control(layout, item, *, read_count: Any = None, write_count
     count.setAccessibleName(f"Nombre de {monster} vaincus")
     name_run = next(run for run in item["runs"] if run.get("entity_id") == monster_id
                     and run.get("role") in {"monster", "boss"})
-    label = QLabel(SourceTextCard._source_rich_markup(
+    label = QLabel(markup([name_run]) if markup else SourceTextCard._source_rich_markup(
         [name_run], local_entity_links=False,
     ))
     label.setObjectName("GuideManualLine")
@@ -230,6 +230,7 @@ class SourceObjectivesCard(SourceTextCard):
                 lambda value, expected: service.set_source_monster_count(*args, value, expected=expected)
             ) if can_write else None,
             is_current=lambda: self._source_objective_is_current(action_id),
+            markup=self.links.markup if self.links else None,
         )
 
     def _add_source_dungeon(
@@ -312,7 +313,7 @@ class SourceObjectivesCard(SourceTextCard):
                     "GuideManualSectionTitle" if kind == "heading"
                     else "GuideManualLine"
                 )
-                self._set_clickable_text(label, self._source_rich_markup(runs))
+                self._set_clickable_text(label, self._line_markup(runs))
                 label.setWordWrap(True)
                 target_layout.addWidget(label)
                 if allow_objectives:
@@ -326,7 +327,7 @@ class SourceObjectivesCard(SourceTextCard):
                 label = QLabel()
                 label.setObjectName("GuideManualSourceChecklistText")
                 runs = item.get("runs") or [{"text": item["text"], "role": "plain"}]
-                self._set_clickable_text(label, self._source_rich_markup(runs))
+                self._set_clickable_text(label, self._line_markup(runs))
                 label.setWordWrap(True)
                 if allow_objectives:
                     self._add_source_checklist(target_layout, label, item, action_id)

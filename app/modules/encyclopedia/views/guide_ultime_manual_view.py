@@ -3,14 +3,13 @@ from __future__ import annotations
 import html
 import logging
 import re
+from collections.abc import Callable
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote
 
 from PySide6.QtCore import QTimer, Signal, Qt
-from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QFrame,
     QHBoxLayout,
@@ -26,6 +25,7 @@ from app.core.numbers import coerce_positive_int
 from app.core.map_coordinates import BRACKETED_POSITION_RE as _COORD_RE
 from app.core.map_coordinates import DOCUMENTARY_POSITION_RE, normalize_coordinate_pair, travel_command_from_link
 from app.core.text import normalize_key as normalize_text
+from app.ui.copied import copy_text
 from app.ui.theme import PALETTE
 from app.ui.entity_link_roles import entity_link_markup, entity_text_markup
 from app.ui.components import (
@@ -500,9 +500,7 @@ class GuideUltimeManualCard(QFrame):
         value = self._copy_text_for_link(href)
         if not value:
             return
-        QApplication.clipboard().setText(value)
-        QToolTip.showText(QCursor.pos(), "Copié", self)
-        QTimer.singleShot(800, QToolTip.hideText)
+        copy_text(value, self)
 
     def _page_toggled(self, checked: bool) -> None:
         self.service.set_page_checked(self.character_key, self.card, self.index, bool(checked))
@@ -706,9 +704,11 @@ class GuideUltimeManualView(QWidget):
         character_key: str = "",
         quest_provider: Any = None,
         participant_service: Any = None,
+        has_sheet: Callable[[str, int], bool] = lambda _kind, _number: False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self.has_sheet = has_sheet  # asked while the first page is built
         if participant_service is None:
             from app.services.guide_participant_service import GuideParticipantService
 

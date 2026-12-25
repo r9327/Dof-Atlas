@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from logging import Logger
 from typing import Callable
 
-from PySide6.QtCore import QCoreApplication, QObject, Signal, Slot
+from PySide6.QtCore import QCoreApplication
 
 from app.core.admin import audit_client_admin_rights
+from app.core.hotkey_owners import COPY_POSITION
 from app.core.logger import get_runtime_logger, set_debug_logging
 from app.core.macro_lock import MacroLock
+from app.core.runtime_callbacks import RuntimeCallbackBridge as _RuntimeCallbackBridge
 from app.core.settings import AtlasSettings, load_settings
 from app.input.input_state import (
     DeferredMirrorGesture, InputState, MirrorPointerContext, MirrorPointerSnapshot, SyntheticInputGuard,
@@ -30,51 +32,6 @@ RUNTIME_STARTUP_JOIN_TIMEOUT_SECONDS = 5.0
 MACRO_THREAD_JOIN_TIMEOUT_SECONDS = 2.0
 
 
-class _RuntimeCallbackBridge(QObject):
-    """Marshal worker callbacks back to the QObject thread that created runtime."""
-
-    statusRequested = Signal(int, str)
-    activeRequested = Signal(int, bool)
-
-    def __init__(self, status_callback: StatusCallback, active_callback: ActiveCallback) -> None:
-        super().__init__()
-        self._status_callback = status_callback
-        self._active_callback = active_callback
-        self._sequence_lock = threading.Lock()
-        self._status_sequence = 0
-        self._active_sequence = 0
-        # AutoConnection is intentional: UI-thread emissions stay synchronous,
-        # worker-thread emissions are queued onto this bridge's Qt thread.
-        self.statusRequested.connect(self._deliver_status)
-        self.activeRequested.connect(self._deliver_active)
-
-    def publish_status(self, text: str) -> None:
-        with self._sequence_lock:
-            self._status_sequence += 1
-            sequence = self._status_sequence
-        self.statusRequested.emit(sequence, str(text))
-
-    def publish_active(self, active: bool) -> None:
-        with self._sequence_lock:
-            self._active_sequence += 1
-            sequence = self._active_sequence
-        self.activeRequested.emit(sequence, bool(active))
-
-    @Slot(int, str)
-    def _deliver_status(self, sequence: int, text: str) -> None:
-        with self._sequence_lock:
-            if int(sequence) != self._status_sequence:
-                return
-        self._status_callback(text)
-
-    @Slot(int, bool)
-    def _deliver_active(self, sequence: int, active: bool) -> None:
-        with self._sequence_lock:
-            if int(sequence) != self._active_sequence:
-                return
-        self._active_callback(bool(active))
-
-
 @dataclass
 class LastClientPoint:
     hwnd: int = 0
@@ -90,12 +47,13 @@ class AtlasRuntime:
         self,
         status_callback: StatusCallback | None = None,
         active_callback: ActiveCallback | None = None,
+        copy_position_callback: Callable[[], None] | None = None,
     ):
         self.logger: Logger = get_runtime_logger()
         self.status_callback = status_callback or (lambda _text: None)
         self.active_callback = active_callback or (lambda _active: None)
         self._callback_bridge = (
-            _RuntimeCallbackBridge(self.status_callback, self.active_callback)
+            _RuntimeCallbackBridge(self.status_callback, self.active_callback, copy_position_callback)
             if QCoreApplication.instance() is not None
             else None
         )
@@ -710,6 +668,11 @@ class AtlasRuntime:
                 action_id,
             )
             return
+        if action_id == COPY_POSITION:
+            # Clipboard only, on the application's thread: nothing goes to the game.
+            if self._callback_bridge is not None:
+                self._callback_bridge.copyPositionRequested.emit()
+            return
         settings = self.settings
         if action_id == "mirror_toggle":
             self.toggle_mirror()
@@ -1172,6 +1135,7 @@ class AtlasRuntime:
             getattr(settings, "mirror_toggle_hotkey", ""),
             getattr(settings, "next_character_hotkey", ""),
             getattr(settings, "previous_character_hotkey", ""),
+            getattr(settings, "copy_position_hotkey", ""),
         )
         if getattr(settings, "radial_enabled", False) is True:
             reserved_hotkeys += (getattr(settings, "radial_hotkey", ""),)
