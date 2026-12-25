@@ -127,7 +127,7 @@ py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
   régénération; si elle a changé, elle passe dans « Infos à compléter ».
 - Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
   seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
-- Combat : adversaires lus dans la source ou prouvés par le jeu, jamais devinés.
+- Combat : adversaires de la source ou du jeu, jamais devinés.
 - Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
 - Lecture : `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
 - Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Valider et continuer »
