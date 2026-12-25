@@ -43,6 +43,7 @@ _VERBS = {"bateau": "Prendre le bateau", "kart": "Prendre le kart", "péniche": 
           "porte": "Passer par la porte", "l'arche": "Passer par l'arche"}
 _WAY = re.compile(rf"({'|'.join(_VERBS)})\b", re.I)
 _SIGN = re.compile(r"(?:Station )?\w+bz(?: \w+bz)*")  # the signs of Osavora, in the language of the place
+_ONE_OF = re.compile(r",? choisir une des réponses suivantes(?=[^:]* :$)")
 _ANSWERED = re.compile(r"(?:\d+\. )?répondre « ([^«»]*) »", re.I)
 # A line of the guide, not something to say to an NPC.
 _GESTURE = re.compile(r"(?:aller|parler|quête|une fois|entrer|sortir|obtenir|utiliser|cliquer|passer|monter|descendre|lui |reparler|vérifier|un combat|voir|combat|\d+ (?:×|cas))\b", re.I)
@@ -172,7 +173,10 @@ def _answers(rows: list[Row]) -> list[Row]:
     """"choisir les réponses suivantes :" then one answer a line: numbered, as any dialogue."""
     index = 0
     while index < len(rows):
-        match = _TO_SAY.search(text(rows[index]))
+        heading = rows[index]
+        if _ONE_OF.search(heading["t"][-1][0]) and not _owner(heading):
+            heading["t"] = [*heading["t"][:-1], [_ONE_OF.sub(", puis choisir une réponse", heading["t"][-1][0]), *heading["t"][-1][1:]]]
+        match = _TO_SAY.search(text(heading))
         index += 1
         if not match or _owner(rows[index - 1]):
             continue
@@ -230,6 +234,8 @@ def _ways(rows: list[Row]) -> list[Row]:
             row["t"] = [[f"Choisir la station {name}" if name != text(row) else f"Cliquer sur « {name} »"]]
         if re.fullmatch(r"L'étape \d+", text(row)):
             row["t"] = [[f"Revenir à la liste, à {text(row)[0].lower()}{text(row)[1:]}"]]
+        if len(row["t"]) > 1 and row["t"][0] == ["La quête "] and row["t"][1][1:2] == ["quest"] and re.match(r"$|, donjon $| :$", "".join(run[0] for run in row["t"][2:3])):
+            row["t"] = row["t"][1:]  # a line that only names a quest: its colour says what it is
     return rows
 
 
