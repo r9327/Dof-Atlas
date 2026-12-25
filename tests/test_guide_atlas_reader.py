@@ -290,6 +290,20 @@ class AtlasGuideReaderTests(unittest.TestCase):
         button.click()
         self.assertFalse(view.validation_layout.itemAt(0).widget().isEnabled())
 
+    def test_opening_the_header_never_regroups_the_pages(self) -> None:
+        reader = self.start()
+        view = reader.open(2212)
+        for height in (700, 820, 1100):
+            reader.view.resize(1180, height)
+            reader.view.show()
+            QTest.qWait(1)
+            view._show_index(8)
+            pages = view.step_pages.pages()
+            for opened in (True, False):
+                view.global_details_button.setChecked(opened)
+                QTest.qWait(1)
+                self.assertEqual(view.step_pages.pages(), pages, (height, opened))
+
     def test_arrows_change_page_and_a_typed_number_opens_its_step(self) -> None:
         view = self.start().open(2212)
         pages = view.step_pages

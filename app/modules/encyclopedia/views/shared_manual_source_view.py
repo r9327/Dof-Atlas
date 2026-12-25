@@ -491,9 +491,9 @@ class SourceGuideView(ParticipantsView):
             return
         copy_source_link(href)
 
-    def reading_chars(self) -> int:
+    def reading_chars(self, room: int | None = None) -> int:
         """Characters of one reading line, in steps of eight so a small resize changes nothing."""
-        width = max(240, self.scroll.viewport().width() - 60)
+        width = max(240, (self.scroll.viewport().width() if room is None else room) - 60)
         chars = max(24, width // max(5, self.fontMetrics().averageCharWidth()))
         return max(24, int(chars // 8) * 8)
 

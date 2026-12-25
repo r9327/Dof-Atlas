@@ -18,6 +18,9 @@ from app.ui.guide_fields import AtlasGuideDivider, AtlasGuideTick
 from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
 
 UNDO_MS = 8000  # how long "Annuler" stays after "Valider et continuer"
+# The room for lines comes from the window alone: opening the header must not regroup the pages.
+_AROUND_PX = 224  # folded header, bar and footer
+_LINE_PX = 27  # one line of a step, with its spacing
 
 
 class AtlasStepPages:
@@ -37,9 +40,9 @@ class AtlasStepPages:
     # -- which steps are shown --------------------------------------------------
     def pages(self) -> tuple[range, ...]:
         """Regrouped when the reading size changes, never while a line is edited."""
-        cards, chars = self.view.service.cards, self.view.reading_chars()
-        line = self.view.fontMetrics().lineSpacing() + GUIDE_READING_METRICS["row_spacing"]
-        lines = page_lines(self.view.scroll.viewport().height() // line)
+        view, cards = self.view, self.view.service.cards
+        chars = view.reading_chars(view.scroll.width() - view.scroll.verticalScrollBar().sizeHint().width())
+        lines = page_lines((view.height() - _AROUND_PX) // _LINE_PX)
         if self._key != (id(cards), chars, lines):
             self._key = (id(cards), chars, lines)
             self._pages = paginate_whole_steps([
