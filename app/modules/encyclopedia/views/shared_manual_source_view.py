@@ -33,6 +33,7 @@ class SourceGuideView(ParticipantsView):
 
     # Set by the concrete reader when it builds its widgets.
     preparation_rows_layout: Any
+    atlas_tools: Any = None
     navigate_entity: Any
     _preview_preparation_checked: Any
     _source_rendered_anchor: Any
@@ -93,6 +94,8 @@ class SourceGuideView(ParticipantsView):
             self._refresh_preparation_metric()
 
     def _refresh_global_details(self) -> None:
+        if self.atlas_tools is not None:
+            return
         keys = self._progress_participant_keys()
         names = {row.key: row.label for row in self.participant_service.available_characters()} if keys else {}
         lines = []
@@ -133,6 +136,20 @@ class SourceGuideView(ParticipantsView):
             and "source_step_id" in card for card in cards
         )
 
+    def _source_material_rows(self) -> tuple[dict[str, Any], ...]:
+        """One row per item: the guide's own header first, else its authored blocks."""
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import global_source_material_rows
+
+        own_rows: Any = getattr(self.service, "material_rows", None)
+        return tuple(own_rows()) if own_rows is not None else global_source_material_rows(self.service.cards)
+
+    def _source_preparation_notes(self, rows: tuple[dict[str, Any], ...]) -> tuple[Any, ...]:
+        if self.atlas_tools is not None:
+            return self.atlas_tools.header.others()
+        from app.modules.encyclopedia.services.guide_source_preparation_rows import source_preparation_notes
+
+        return tuple(source_preparation_notes(self.service.cards, source_rows=rows))
+
     def _source_global_material_total(self, row: dict[str, Any]) -> int:
         """Explicit manual counter for selected participants, never live stock."""
         item_id, required = row.get("item_id"), row.get("quantity")
@@ -155,9 +172,6 @@ class SourceGuideView(ParticipantsView):
         expected_service: Any | None = None,
     ) -> None:
         """CAS-save one global ID, never invent a character or bypass revocation."""
-        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-            global_source_material_rows,
-        )
         service = self.service
         if expected_service is not None and service is not expected_service:
             return
@@ -165,7 +179,7 @@ class SourceGuideView(ParticipantsView):
         if type(item_id) is not int or type(required) is not int or required <= 0:
             return
         current = next((
-            item for item in global_source_material_rows(self.service.cards)
+            item for item in self._source_material_rows()
             if item["item_id"] == item_id
         ), None)
         if current is None or current["quantity"] != required:
@@ -223,16 +237,12 @@ class SourceGuideView(ParticipantsView):
         if not self._is_imported_source_guide():
             return False
         source_service = self.service
-        from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-            global_source_material_rows, source_preparation_notes,
-        )
         rows = (
-            global_source_material_rows(self.service.cards)
-            if source_rows is None else source_rows
+            self._source_material_rows() if source_rows is None else source_rows
         )
         selected_filter = getattr(self, "_active_preparation_filter", "Tout")
         notes = (
-            source_preparation_notes(self.service.cards, source_rows=rows)
+            self._source_preparation_notes(rows)
             if selected_filter == "Tout" else ()
         )
         if not rows and not notes:
@@ -281,7 +291,7 @@ class SourceGuideView(ParticipantsView):
             )
             ready = bool(can_edit and verified and acquired == required_total)
             button = self._copyable_preparation_item(
-                item["name"], item["name"], item_id
+                item["name"], item.get("label", item["name"]), item_id
                 if type(item_id) is int else None,
             )
             frame = AtlasGuidePreparationRow(
@@ -334,7 +344,12 @@ class SourceGuideView(ParticipantsView):
         # instruction. Keep that prose in the same dedicated preparation panel,
         # without adding a second item row or a fake checkbox.
         note_limit = max(0, self._preparation_visible_limit - len(matching))
-        for source_index, runs in notes[:note_limit]:
+        if self.atlas_tools is not None:
+            self.atlas_tools.header.add_others(notes[:note_limit])
+            shown_notes = ()
+        else:
+            shown_notes = notes[:note_limit]
+        for source_index, runs in shown_notes:
             label = QLabel()
             label.setObjectName("GuidePreparationSourceContext")
             label.setTextFormat(Qt.RichText)
@@ -365,6 +380,9 @@ class SourceGuideView(ParticipantsView):
         rows: list[dict[str, Any]] = []
         if not prerequisites:
             return self._render_source_global_materials()
+        if self.atlas_tools is not None:
+            self.atlas_tools.header.render_to_do()
+            return True
         else:
             for source_index, card in enumerate(self.service.cards):
                 source = card.get("manual_runtime_metadata") or {}
@@ -473,6 +491,12 @@ class SourceGuideView(ParticipantsView):
             return
         copy_source_link(href)
 
+    def reading_chars(self, room: int | None = None) -> int:
+        """Characters of one reading line, in steps of eight so a small resize changes nothing."""
+        width = max(240, (self.scroll.viewport().width() if room is None else room) - 60)
+        chars = max(24, width // max(5, self.fontMetrics().averageCharWidth()))
+        return max(24, int(chars // 8) * 8)
+
     def _source_reading_pages(self) -> tuple[tuple[dict[str, Any], ...], ...]:
         """Only 1 content container is hydrated, for one source reading page.
 
@@ -484,11 +508,7 @@ class SourceGuideView(ParticipantsView):
             review_candidate_reading_blocks,
         )
         cards = self.service.cards
-        viewport = self.scroll.viewport()
-        width = max(240, viewport.width() - 60)
-        font_width = max(5, self.fontMetrics().averageCharWidth())
-        chars = max(24, width // font_width)
-        bucket = max(24, int(chars // 8) * 8)
+        bucket = self.reading_chars()
         key = (id(cards), len(cards), bucket)
         previous = getattr(self, "_source_pages_cache_key", None)
         if previous != key:
@@ -533,6 +553,9 @@ class SourceGuideView(ParticipantsView):
         self._render_window(reset_scroll=True)
 
     def _source_resize_reflow(self) -> None:
+        if self.step_pages is not None:
+            self.step_pages.reflow()
+            return
         if not self._is_continuous_source_reading():
             # A playable source has exactly one mounted sheet. Refit that
             # widget in place; do not rebuild it or replace its validation.

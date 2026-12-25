@@ -37,7 +37,7 @@ class _VerifiedSoloParticipant:
     """Deterministic selected character for validation integration tests."""
 
     def available_characters(self):
-        return (SimpleNamespace(key="character:1", label="Alpha", connected=False),)
+        return (SimpleNamespace(key="character:1", label="Alpha", connected=True),)
 
     def selected_keys(self):
         return ("character:1",)

@@ -1,7 +1,6 @@
 # Guides
 
-Un seul lecteur pour tous les guides, des faits vérifiés, la progression par
-personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
+Vision produit : issues #682 à #687. Ordre des travaux : issue #671.
 
 ## État
 
@@ -9,21 +8,16 @@ personnage. Vision produit : issues #682 à #687. Ordre des travaux : issue #671
   statut `CERTIFIED`. Un seul fichier par contenu, sans version empilée. Verrou :
   `canonical_lock.json`, même dossier.
 - **Dofus Sylvestre** : deuxième guide optimisé.
-- **Guides Ganymède** : 95 guides, 7 705 étapes, extraits et reliés aux IDs du jeu.
-  Aucun n'est activé dans l'app. Pilote : Dofus Cawotte (Dokoko seulement si Cawotte
-  est introuvable), puis un guide à la fois (#451).
-- **Parcours générés** Ultime et Rush : aperçus de développement, non branchés.
-
-Un ancien PASS ne vaut pas pour un nouveau commit.
+- **Guides « pas à pas »** : 95 guides, 7 704 étapes, écrits par Atlas depuis les faits
+  de Ganymède et du jeu. Essai Windows avec Dofus : à faire (#569).
+- **Parcours générés** Ultime et Rush : aperçus, non branchés.
 
 ## Règles produit
 
 - **Une fiche source = une fiche Atlas.** Ordre, actions, notes et choix sont gardés.
   Rien n'est résumé, fusionné ni inventé.
-- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu ni
-  de palette propre aux Guides.
-- Cliquer une coordonnée copie exactement `/travel x,y`. Aucune commande n'est envoyée
-  au jeu. Coordonnée invalide : refusée. Pas de calculateur de Zaap dans les Guides.
+- **Un seul lecteur** : `SharedGuideManualView` et ses cartes. Pas de deuxième rendu.
+- Cliquer une coordonnée copie `/travel x,y`; rien n'est envoyé au jeu. Coordonnée invalide : refusée. Pas de calculateur de Zaap dans les Guides.
 - Quête, succès, monstre et boss ouvrent la fiche Atlas; un objet copie son nom.
 - L'anneau d'un portrait = sa progression sur le guide. La pastille = fiche affichée
   validée par ce personnage.
@@ -31,8 +25,7 @@ Un ancien PASS ne vaut pas pour un nouveau commit.
   est finie. Une case cochée ne termine ni quête ni succès.
 - Préparation : quantités réelles, sans double comptage. Une quantité absente reste
   absente.
-- L'accueil des guides ne charge que les métadonnées. Une route est chargée au clic,
-  libérée au retour.
+- L'accueil ne charge que les métadonnées; une route est chargée au clic.
 
 ## Identités et progression
 
@@ -42,8 +35,8 @@ Un ancien PASS ne vaut pas pour un nouveau commit.
   même vérité.
 - Droits et prérequis sont revérifiés à chaque écriture. Un service libéré ne peut
   plus écrire.
-- Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact, la
-  progression s'affiche « inconnue », jamais 100 %.
+- Un ID retiré du guide n'efface pas la sauvegarde. Sans inventaire exact :
+  « inconnue », jamais 100 %.
 
 ## Contenu Ganymède
 
@@ -61,7 +54,7 @@ Un ancien PASS ne vaut pas pour un nouveau commit.
   les candidats du jeu, et refuse un objectif choisi par élimination s'il nomme un autre PNJ.
 - Parcours : `path` donne les gestes de chaque ligne dans l'ordre (entrer, monter, cliquer,
   parler, répondre, zaap, cartes à parcourir), avec des codes d'Atlas (`places.py`) et des IDs
-  du jeu. `more` signale une ligne qui dit plus que ces faits, `tips` une astuce non reprise.
+  du jeu. `more` : mots non lus; `miss` : ils comptent; `tips` : astuce non reprise.
 - Images : on note seulement qu'une action a une image (`image.count`, `relation`), jamais
   l'image ni son adresse.
 - Quantités : celle du guide, sinon celle de l'objectif de quête qui nomme l'objet ou le
@@ -99,25 +92,48 @@ py -3.13 -m tools.guide_base           # contrôle, n'écrit rien
 py -3.13 -m tools.guide_base --write   # réécrit la base
 ```
 
-Il faut les données du jeu (`docs/donnees.md`) et les guides résolus. Sortie 1 : deux
+Il faut les données du jeu (`docs/donnees.md`). Sortie 1 : deux
 constructions différentes; 2 : entrée absente ou non conforme. Résultats et bilan chiffré
 (`_report.json`) : `data/encyclopedia/guides/unified/`.
 
-## Mettre un guide importé en service
+## Mettre en service un export externe
 
-1. **Comparer** la source et Atlas, avant et après, avec `tools.atlas_guide_conformity`.
-   Zéro écart, inventaire complet, référence indépendante de l'export Atlas.
-2. **Préparer** un candidat hors de l'app : `tools.atlas_guide_pipeline`. Il ne s'active
-   jamais seul.
-3. **Installer** en transaction : `tools.atlas_guide_package_publisher`. Version immuable,
-   sélection vérifiée, retour arrière sans toucher à la progression.
-4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source et version contrôlés, plus
-   un témoin indépendant révocable. Un doute : guide fermé, jamais un autre à la place.
-5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362), avant le guide suivant.
+1. **Comparer** avec `tools.atlas_guide_conformity` : zéro écart, inventaire complet.
+2. **Préparer** un candidat hors de l'app : `tools.atlas_guide_pipeline`.
+3. **Installer** en transaction : `tools.atlas_guide_package_publisher`, retour arrière
+   sans toucher à la progression.
+4. **Ouvrir** par `GuideTrustedSourcePackage` : octets, source, version et témoin
+   indépendant contrôlés. Un doute : guide fermé, jamais un autre à la place.
+5. **Essayer** sous Windows avec Dofus, fiche par fiche (#362).
 
-Le registre de production et ce témoin n'existent pas encore. Un drapeau dans un JSON,
-une empreinte ou un test sur données fictives ne remplacent ni l'un ni l'autre.
-Diagnostic manuel du pilote : `tests/test_atlas_guide_live_cawotte_probe.py`.
+Le registre de production et ce témoin n'existent pas encore.
+
+## Les 95 guides pas à pas
+
+`tools.guide_atlas` écrit un fichier par guide dans `data/encyclopedia/guides/atlas_guides/`
+et leur index. Étapes et ordre de la source; phrases et astuces d'Atlas; aucun texte,
+image ni lien d'origine.
+
+```powershell
+py -3.13 -m tools.guide_atlas           # contrôle, n'écrit rien
+py -3.13 -m tools.guide_atlas --write   # réécrit les 95 guides et l'index
+```
+
+- Un écart avec la source bloque. Seule exception, `travel.py` : un déplacement extérieur sûr
+  devient sa position d'arrivée.
+- « Modifier » compte photos, conseils et infos à compléter; un clic ouvre la prochaine
+  ligne.
+- Textes et captures : `data/local/guide_edits/`, hors Git. Ils suivent leur ligne après une
+  régénération; si elle a changé, elle passe dans « Infos à compléter ».
+- Chaque position garde son monde : `[2,2] · Srambad`. Copie `/travel` : monde normal sûr
+  seulement. Réglage : `travel` dans `services/guide_atlas_worlds.py`.
+- Combat : adversaires de la source ou du jeu, jamais devinés.
+- Phrase mal lue : `hand_written.json`; étape confuse : `rewrites.json`. Les faits restent contrôlés.
+- Lecture : `reading.py` bloque phrase coupée, faux renvoi, chemin mal placé.
+- Pages de 12 à 20 lignes, étape jamais coupée, une case par étape. « Valider et continuer »
+  coche la page; « Annuler » 8 secondes.
+- « Ressources » : cases. « À faire » : liste à lire.
+- Personnages connectés seulement.
 
 ## Générateur de parcours
 
@@ -127,12 +143,9 @@ Diagnostic manuel du pilote : `tests/test_atlas_guide_live_cawotte_probe.py`.
 - On ordonne des **actions** (prise, objectif, combat, rendu), pas des quêtes.
 - Priorité : prérequis et niveaux, puis moins de cartes revisitées, puis moins de marche.
 - Une carte inconnue reste inconnue. Deux cartes aux mêmes coordonnées sont différentes.
-- L'XP ne départage jamais deux quêtes. Un gain au passage ne justifie pas un détour.
 - Combat commun proposé seulement si boss, salle, instance, prises et prérequis
   concordent. Le même boss ne suffit pas.
 - Les stocks sont annoncés, jamais supposés acquis. Événements exclus.
-- Les guides du web servent à comparer; ils ne créent ni prérequis ni verrou.
-- Le parcours d'origine reste disponible si un bloc optimisé ne convient pas.
 
 ```powershell
 py -3.13 -m tools.guide_routes generer --inputs <sources> --stable <export-client> --sortie <nouveau-dossier>
@@ -140,9 +153,7 @@ py -3.13 -m tools.guide_routes bilan --inputs <sources> --snapshot <instantané>
 py -3.13 -m tools.guide_routes regressions --inputs <sources>
 ```
 
-Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460. Premiers cas à
-vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523, 1524,
-1526).
+Un gain calculé n'est pas un temps gagné en jeu : essai réel dans #460.
 
 ## Contrôler les guides
 
@@ -150,7 +161,7 @@ vérifier : Wa Wobot (835 et 1431), Maison Fantôme (897 et 675), Pourpre (1523,
 py -3.13 -m tools.guide_tools_cli doctor
 ```
 
-Entrées officielles, sans numéro de version : `tools.guide_gps` (GPS du joueur),
+Entrées officielles : `tools.guide_gps` (GPS du joueur),
 `tools.guide_forensic`, `tools.validate_guide_ultime_manual_transversals` et
 `tools.guide_tools` (Guide Integrity). Les anciennes versions restent dans l'historique Git.
 
@@ -160,11 +171,8 @@ diagnostics and must not be promoted blindly from REVIEW to HARD.
 
 Après une modification voulue de la route Ultime, réécrire son verrou avec
 `tools.audit_guide_ultime_canonical_lock --write`. Il refuse une empreinte ou un nombre de
-fiches différent, et tout fichier du dossier que le manifeste ne nomme pas. Une phrase de la
-route qui cite une ancienne version renvoie à l'historique Git : ne pas la corriger, car des
-identifiants de progression en dépendent.
-
-Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
+fiches différent, et tout fichier du dossier que le manifeste ne nomme pas. Ne pas
+corriger une phrase de la route qui cite une ancienne version : des identifiants en dépendent.
 
 ## Où c'est dans le code
 
@@ -176,6 +184,8 @@ Les quatre dernières archives restent dans `artifacts/archive/guide_ultime/`.
   `guide_ultime_manual_runtime_service.py`.
 - Import : `services/guide_shared_route_contract.py`,
   `guide_imported_manual_runtime_service.py`, `guide_trusted_source_package.py`.
+- Guides pas à pas : `services/guide_atlas_*.py`, `views/shared_manual_atlas_*.py`,
+  `tools/guide_atlas/`; contrôle des 95 : `tests/test_guide_atlas*.py`.
 - Progression : `services/guide_progress_service.py`.
 - Tests : `tests/test_guide_*.py`, `test_atlas_guide_*.py`, `test_ganymede_*.py`.
 

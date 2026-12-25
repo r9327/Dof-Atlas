@@ -1,0 +1,146 @@
+"""What the shared reader adds on an Atlas guide: the header, and the "Modifier" mode."""
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QWidget
+
+from app.modules.encyclopedia.services.guide_atlas_route import ADVICE, INFO, PHOTO, source_runs
+from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, StepInPlace, TipEditor
+from app.modules.encyclopedia.views.shared_manual_atlas_header import AtlasGuideHeader
+from app.modules.encyclopedia.views.shared_manual_card_text import SourceTextCard
+from app.ui.components import AtlasButton
+from app.ui.guide_fields import AtlasGuideQuestLine, AtlasGuideRichLine
+from app.ui.unity_palette import UNITY_GUIDE_READING_METRICS_PX as GUIDE_READING_METRICS
+
+LISTS = {  # what the owner still has to do: the button's words, and its hint
+    PHOTO: ("Photos à faire", "Aller à la prochaine photo manquante"),
+    ADVICE: ("Conseils à écrire", "Aller au prochain conseil à écrire avec tes mots"),
+    INFO: ("Infos à compléter", "Aller à la prochaine info introuvable"),
+}
+
+
+class AtlasGuideTools:
+    """One "Modifier" button beside the page counter; the rest only shows while editing."""
+
+    def __init__(self, view: Any) -> None:
+        self.view, self.service = view, view.service
+        self.header = AtlasGuideHeader(view, self.rich_label)
+        self._editing = False
+        self._opened: tuple[int, str] = (-1, "")
+        self.steps: dict[int, StepInPlace] = {}
+
+    def build_bar(self) -> QWidget:
+        bar = QFrame(self.view)
+        bar.setObjectName("GuideManualLineRow")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(GUIDE_READING_METRICS["row_spacing"])
+        self.edit_button = AtlasButton("Modifier", size="compact")
+        self.edit_button.setCheckable(True)
+        self.edit_button.toggled.connect(self._edit_toggled)
+        row.addWidget(self.edit_button)
+        self.quest = AtlasGuideQuestLine(bar)
+        self.quest.linkActivated.connect(lambda href: self.view._open_source_requirement_link(href, self.view.view_index))
+        row.addWidget(self.quest, 1)
+        self.list_buttons: dict[str, AtlasButton] = {}
+        for kind, (_, hint) in LISTS.items():
+            button = self.list_buttons[kind] = AtlasButton("", size="compact")
+            button.setToolTip(hint)
+            button.clicked.connect(lambda _checked=False, kind=kind: self.open_next(kind))
+            row.addWidget(button)
+        self._refresh_bar()
+        return bar
+
+    @property
+    def editor(self) -> LineEditor | TipEditor | None:
+        """The only field open in the guide."""
+        step = self.steps.get(self._opened[0])
+        return step.editor if step else None
+
+    # -- the quest under way -------------------------------------------------------
+    def refresh_quest(self) -> None:
+        """Said once for the page: the quests of the first step shown that is not done yet."""
+        view, page = self.view, self.view.step_pages.current()
+        keys = view._progress_participant_keys()
+        index = next((index for index in page if not keys or not all(
+            view._card_complete(key, view.service.cards[index], index) for key in keys)), page.start)
+        names = self.service.atlas_guide["quests"]
+        runs: list[list[Any]] = []
+        for quest in self.service.atlas_guide["steps"][index]["quests"] if page else ():
+            runs += [[("Quête : " if not runs else ", ") + names[str(quest)] + " "], ["↗", "quest", quest]]
+        self.quest.setText(self._markup(runs) if runs else "")
+        self.quest.setToolTip("".join(run[0] for run in runs if len(run) == 1).strip())
+
+    # -- the three lists -----------------------------------------------------------
+    def _refresh_bar(self) -> None:
+        for kind, button in self.list_buttons.items():
+            count = len(self.service.lines_to_do(kind))
+            button.setText(f"{LISTS[kind][0]} · {count}")
+            button.setEnabled(bool(count))
+            button.setVisible(self._editing)
+
+    def open_next(self, kind: str) -> None:
+        """The next line of that list after the open one, else from the steps shown on; then round again."""
+        keys = [(index, view.key) for index, view in self.service.lines_to_do(kind)]
+        if not keys:
+            return
+        start = self._place(self._opened) or (self.view.step_pages.current().start, -1)
+        self.open_line(*next((key for key in keys if (self._place(key) or start) > start), keys[0]))
+
+    def _place(self, opened: tuple[int, str]) -> tuple[int, int] | None:
+        """Where a line stands in the guide: its step, then its rank in the step."""
+        index, key = opened
+        rows = [view.key for view in self.service.step_lines(index)] if key else []
+        return (index, rows.index(key)) if key in rows else None
+
+    # -- editing in place ---------------------------------------------------------
+    def _edit_toggled(self, editing: bool) -> None:
+        self._editing, self._opened = editing, (-1, "")
+        self.edit_button.setText("Terminer" if editing else "Modifier")
+        self._refresh_bar()
+        self.view._render_window()
+
+    def open_line(self, index: int, key: str) -> None:
+        self._opened = (index, key)
+        if index in self.view.step_pages.current():
+            self.view._render_window()
+        else:
+            self.view._show_index(index)
+        editor = self.editor
+        if editor is not None:
+            editor.text.setFocus()
+            QTimer.singleShot(0, editor, lambda: self.view.scroll.ensureWidgetVisible(editor))
+
+    def _closed(self, _saved: bool) -> None:
+        self._refresh_bar()
+        # The clicked button belongs to the row about to be redrawn: leave its event first.
+        QTimer.singleShot(0, self.view, self._redraw_closed)
+
+    def _redraw_closed(self) -> None:
+        index, key = self._opened
+        self._opened = (-1, "")
+        self.view._render_window()
+        self._opened = (index, key)  # the next click on a list goes on from here
+
+    def after_render(self) -> None:
+        """While editing, the sheets just drawn become clickable, and the open line a field."""
+        self.steps = {}
+        if not self._editing:
+            return
+        for index in self.view.step_pages.rendered:
+            opened = self._opened[1] if self._opened[0] == index else ""
+            self.steps[index] = StepInPlace(
+                self.service, index, self.view.step_pages.sheets[index], opened, self.open_line, self._closed)
+
+    def rich_label(self, runs: list[list[Any]], index: int) -> AtlasGuideRichLine:
+        label = AtlasGuideRichLine(self._markup(runs))
+        label.linkActivated.connect(lambda href: self.view._open_source_requirement_link(href, index))
+        return label
+
+    def _markup(self, runs: list[list[Any]]) -> str:
+        return SourceTextCard._source_rich_markup(source_runs(runs), local_entity_links=callable(self.view.navigate_entity))
+
+
+__all__ = ["AtlasGuideTools"]

@@ -48,27 +48,30 @@ _WORDS: dict[str, str] = {
     "tourbillon": "whirlpool", "bouche_d_egout": "sewer grate|manhole|grate|grid", "pont": "bridge", "corde": "rope", "canon": "cannon",
     # things to click or use
     "plante": "plant|plants|hemp|flax", "levier": "lever|levers", "livre": "book|books|pile of books", "caisse": "crate|crates|crate of bottles|crate of apis",
-    "os": "bone|bones", "cawotte": "cawwot|cawwots", "squelette": "skeleton|carcass", "rocher": "rock|rocks|stone|stones|pile of stones|boulder",
-    "sacoche": "satchel|bag", "fleur": "flower|flowers", "tombe": "grave|graves", "idole": "idol|idols", "puits": "well",
+    "os": "bone|bones", "cawotte": "cawwot|cawwots", "squelette": "skeleton|carcass", "rocher": "rock|rocks|boulder", "pierre": "stone|stones", "tas_de_pierres": "pile of stones",
+    "sacoche": "satchel", "sac": "bag", "fleur": "flower|flowers", "tombe": "grave|graves", "idole": "idol|idols", "puits": "well",
     "tuyau": "pipe|pipes|tube|tubes", "oeuf": "egg|eggs", "seau": "bucket", "concombre_sauvage": "wild cucumber", "arbre_a_lanternes": "lantern-tree|lantern tree",
     "bougie": "candle|candles", "champ": "field", "champignon": "mushroom|mushrooms", "potion": "potion|potions|vial",
-    "tas_de_sable": "pile of sand|sand", "tonneau": "barrel|barrels|vat", "coffre": "treasure chest|chest", "machine": "console|panel|machine|digicode",
-    "cristal": "crystal|crystals", "buisson": "bush|berry bush|bushes|thorns|ferns", "statue": "statue|statues|statuette|sculpture|sculptures",
-    "coffre_fort": "strongboxer", "piege": "mouse trap|trap", "coquillage": "shell|shells|clam", "vase": "urn|jar|vase|funeral urn",
-    "bassin": "basin|fountain", "bouton": "button", "stele": "stele|steles", "autel": "altar", "cage": "cage|cell", "touffe_d_herbe": "tuft of grass|grass|clover|clovers",
-    "dalle": "circle|square|tile|glyph", "panier": "basket|banana basket", "point_d_eau": "water|puddle", "tronc": "tree trunk|trunk|stump|log",
-    "arbre": "tree", "crotte": "poop", "document": "parchment|scroll|notes|note|letter|document|message|page", "pot": "pot|cauldron|bowl",
+    "tas_de_sable": "pile of sand|sand", "tonneau": "barrel|barrels", "cuve": "vat", "coffre": "treasure chest|chest", "machine": "console|panel|machine|digicode",
+    "cristal": "crystal|crystals", "buisson": "bush|berry bush|bushes", "ronces": "thorns", "fougeres": "ferns", "statue": "statue|statues|statuette|sculpture|sculptures",
+    "surface": "surface", "profondeurs": "depths", "piedestal": "pedestal", "falaise": "cliff", "nacelle": "nacelle", "sol": "ground|floor",
+    "caisse_de_bombes": "bomb crate", "bar": "bar", "navire": "airship|scaeroplane", "lit": "bed", "fenetre": "window", "mur": "wall", "coin": "corner",
+    "coffre_fort": "strongboxer|safe", "piege": "mouse trap|trap", "coquillage": "shell|shells|clam", "vase": "vase", "urne": "urn|funeral urn", "bocal": "jar",
+    "bassin": "basin|fountain", "bouton": "button", "stele": "stele|steles", "autel": "altar", "cage": "cage", "case": "cell", "touffe_d_herbe": "tuft of grass|grass|clover|clovers",
+    "dalle": "square|tile", "cercle": "circle", "glyphe": "glyph", "panier": "basket|banana basket", "point_d_eau": "water|puddle", "tronc": "tree trunk|trunk|log", "souche": "stump",
+    "arbre": "tree", "crotte": "poop", "parchemin": "parchment|scroll", "document": "notes|note|letter|document|message|page", "pot": "pot", "chaudron": "cauldron", "bol": "bowl",
     "telescope": "telescope", "traces_de_pas": "hoof prints|hoof tracks|footprints|tracks|claw marks", "cratere": "crater", "tapis": "rug|carpet",
     "charrette": "cart|wagon", "chateau_de_sable": "sand castle", "four": "stove|oven", "pilier": "pillar|column", "poubelle": "bin",
-    "etabli": "workbench|bench|alembic|anvil|table|desk|crusher", "lanterne": "lantern|lanterns|lamp|brazier|torch",
-    "tas_de_kamas": "pile of kamas|pile of coins", "panneau": "sign|poster|wanted poster|notice|board|painting", "mecanisme": "gear|mechanism",
+    "etabli": "workbench|bench|desk", "table": "table", "alambic": "alembic", "enclume": "anvil", "concasseur": "crusher",
+    "lanterne": "lantern|lanterns", "lampe": "lamp", "brasero": "brazier", "torche": "torch",
+    "tas_de_kamas": "pile of kamas|pile of coins", "panneau": "sign|poster|wanted poster|notice|board", "tableau": "painting", "mecanisme": "gear|mechanism",
     "bouteille": "bottle|bottles", "drapeau": "flag", "flamme": "flame|fire", "elements": "elements|objects", "armoire": "locker|wardrobe|shelf|cupboard",
-    "cloche": "bell", "feu_de_camp": "campfire|bonfire", "algues": "seaweed|coral|reeds|bamboo", "robinet": "tap", "tamis": "siever|sieve",
+    "cloche": "bell", "feu_de_camp": "campfire|bonfire", "algues": "seaweed", "corail": "coral", "roseaux": "reeds", "bambou": "bamboo", "robinet": "tap", "tamis": "siever|sieve",
     "poterie": "pottery", "minerai": "ore|gold ore|gemstones|ruby|flints", "toile": "web", "debris": "debris|wreckage", "lave": "lava",
     "tambour": "drum", "noix_de_coco": "coconut", "crochet": "hook", "gobelet": "goblet|cup", "module": "module", "roue": "wheel",
     "serrure": "lock|padlock", "piano": "piano", "boite": "box", "vanne": "valve", "traineau": "sleigh", "chaine": "chain|chains",
-    "totem": "totem", "cercueil": "coffin|sarcophagus", "arche": "arch", "nid": "nest", "citadelle": "citadel", "ruines": "ruins",
-    "trone": "throne|chair", "planches": "planks|wood|wood pile", "etoile": "star", "outil_de_chasse_au_tresor": "treasure hunt tool|hunt tool",
+    "totem": "totem", "cercueil": "coffin", "sarcophage": "sarcophagus", "arche": "arch", "nid": "nest", "citadelle": "citadel", "ruines": "ruins",
+    "trone": "throne", "chaise": "chair", "planches": "planks|wood|wood pile", "etoile": "star", "outil_de_chasse_au_tresor": "treasure hunt tool|hunt tool",
 }
 _SPELLINGS = sorted(((spelling, key) for key, words in _WORDS.items() for spelling in words.split("|")),
                     key=lambda pair: (-len(pair[0]), pair[0]))
@@ -80,6 +83,11 @@ _SIDES = (("top_left", r"top[- ]left|upper[- ]left"), ("top_right", r"top[- ]rig
           ("center", r"cent(?:er|re|ral)|middle"))
 _SIDE = tuple((key, re.compile(rf"\b(?:{words})\b")) for key, words in _SIDES)
 KEYS = frozenset(_WORDS)
+# Named alone, these are a way to take; any other noun only says where one is.
+WAYS_THROUGH = frozenset({"porte", "grille_d_entree", "passage", "passage_secret", "escalier", "echelle", "teleporteur", "portail", "tunnel",
+                          "trou", "trappe", "ascenseur", "transporteur_frigostien", "kart", "char_a_voile", "bateau", "barge", "diligence",
+                          "voilier", "sous_marin", "plateforme", "tyrolienne", "faille", "tourbillon", "bouche_d_egout", "pont", "corde",
+                          "canon", "navire", "nacelle", "tuyau", "sortie_nord", "sortie_sud", "sortie_est", "sortie_ouest"})
 SIDES = tuple(key for key, _ in _SIDES)
 
 
@@ -89,6 +97,35 @@ def thing(text: str) -> str | None:
     for match in _THING.finditer(text):
         found = _KEYS[match.group(1)]
     return found
+
+
+# How the source describes a thing: Atlas key, spellings. Kept apart so "blue egg" stays an egg.
+_LOOKS = {"blue": "blue", "red": "red", "green": "green", "white": "white", "yellow": "yellow", "black": "black",
+          "purple": "purple|violet", "pink": "pink", "orange": "orange", "grey": "grey|gray", "golden": "golden|gold", "large": "large|big|giant|huge|enormous|tall", "small": "small|little|tiny",
+          "wooden": "wooden", "broken": "broken|damaged|cracked", "buried": "buried", "glowing": "glowing|shiny|bright|luminous|phosphorescent|fluorescent|shining",
+          "lit": "lit", "open": "open|opened", "closed": "closed", "pierced": "pierced", "dragon": "dragon", "frozen": "frozen",
+          "same": "same", "flaming": "flaming", "ruined": "ruined|collapsed", "temporal": "temporal", "empty": "empty",
+          "abandoned": "abandoned", "charred": "charred", "just_opened": "that just opened"}
+_LOOK = re.compile(r"\b(" + "|".join(sorted((word for words in _LOOKS.values() for word in words.split("|")), key=len, reverse=True)) + r")\b")
+_LOOK_KEYS = {word: key for key, words in _LOOKS.items() for word in words.split("|")}
+LOOKS = frozenset(_LOOKS)
+
+
+def look(text: str) -> tuple[list[str], str]:
+    """Keys of the closed descriptions in a phrase, and the phrase without them."""
+    return [_LOOK_KEYS[word] for word in _LOOK.findall(text)], _LOOK.sub(" ", text)
+
+
+def unsaid(text: str) -> str:
+    """What is left of a short phrase once its thing and its side are named."""
+    last = None
+    for last in _THING.finditer(text):
+        pass
+    if last is not None:
+        text = f"{text[:last.start()]} {text[last.end():]}"
+    for _, pattern in _SIDE:
+        text = pattern.sub(" ", text)
+    return text
 
 
 def side(text: str) -> str | None:

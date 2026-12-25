@@ -1,0 +1,142 @@
+"""Against whom a fight is when the source does not say it: only what the game proves.
+
+Proofs, in order: a quest of the step asks to beat a monster with the name of the
+NPC who starts the fight, or named by the chosen answer; a quest sentence or the
+answer itself says to fight that NPC; without an answer, the game gives that NPC
+one that does ("Attaquer le Koffrefor Esseulé"); the only fight of a quest that asks for one
+single fight. Otherwise nothing is written.
+"""
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from collections.abc import Iterator
+from copy import deepcopy
+from typing import Any
+
+from tools.guide_atlas.facts import Facts
+
+FIGHTS = frozenset({"fight", "solo_fight", "group_fight"})
+IN_ONE_FIGHT = 6  # quest objective "beat N X in one fight"
+BEATEN = frozenset({IN_ONE_FIGHT, 14, 16})
+_ATTACK = r"(?:attaquer|combattre|affronter|vaincre|battre|défier|éliminer|terrasser)"
+_TARGET = re.compile(rf"\b{_ATTACK} (?:l[ea] |l')?([^.,;!?]+)", re.I)
+# "L'attaquer", "Attaquer le tavernier": the answer is given to that NPC; a capital would name someone else.
+_AT_HIM = re.compile(rf"\b(?i:l'{_ATTACK}|l[ea] {_ATTACK}|se défendre|relever (?:le|son) défi)\b|^(?i:{_ATTACK}) (?:l[ea] |l')[a-zà-ÿ-]+[.!]?$")
+
+
+def complete(steps: list[dict[str, Any]], quests: list[list[int]], facts: Facts) -> list[dict[str, Any]]:
+    """The steps with ``foes`` on each fight whose opponents the game gives."""
+    steps = deepcopy(steps)
+    unknown = [found for step, ids in zip(steps, quests, strict=True) for found in _unknown(step, ids)]
+    left = []
+    for fact, npcs, said, ids in unknown:
+        foes = _by_name(fact, npcs, said, ids, facts)
+        if foes:
+            fact["foes"] = foes
+        else:
+            left.append((fact, npcs, ids))
+    _only_fight(steps, quests, left, facts)
+    for step in steps:
+        for _, fact in _fights(step):
+            _once(fact, facts)
+    return steps
+
+
+def _fights(step: dict[str, Any]) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+    for action in step["actions"]:
+        for unit in action.get("units", ()):
+            if not unit.get("advice"):
+                yield from ((unit, fact) for fact in unit.get("path", ()) if fact["do"] in FIGHTS)
+
+
+def _unknown(step: dict[str, Any], quests: list[int]) -> Iterator[tuple[dict[str, Any], list[int], list[int], list[int]]]:
+    """Each fight without opponents: the NPC spoken to on its line, the answers given, the quests."""
+    npcs: list[int] = []
+    for action in step["actions"]:
+        for unit in action.get("units", ()):
+            path = unit.get("path", ())
+            talks = [fact for fact in path if fact["do"] == "talk"]
+            npcs = talks[-1].get("npcs") or npcs if talks else npcs
+            if unit.get("advice") or any("monster" in fact or fact["do"] == "versus" for fact in path):
+                continue
+            said = [fact["text"] for fact in path if fact["do"] == "say"]
+            for fact in path:
+                if fact["do"] in FIGHTS and "foes" not in fact:
+                    yield fact, npcs if talks else [], said, quests
+
+
+def _by_name(fact: dict[str, Any], npcs: list[int], said: list[int], quests: list[int], facts: Facts) -> list[dict[str, Any]]:
+    names = {facts.name("npcs", npc).casefold() for npc in npcs} - {""}
+    answers = " ".join(facts.text(text) for text in said)
+    allies = {facts.name("monsters", ally).casefold() for ally in fact.get("allies", ())}
+    asked = _asked(quests, facts, BEATEN)
+    found = [row for row in asked if (name := facts.name("monsters", row["monster"]).casefold()) not in allies
+             and (name in names or re.search(rf"\b{_ATTACK} (?:l[ea]s? |l')?{re.escape(name)}\b", answers, re.I))]
+    if found:
+        return found[:1]
+    told = " ".join(facts.objective_text(row["id"]) for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ()))
+    attacked = _attacked(answers, facts)
+    if attacked and facts.name("monsters", attacked).casefold() not in allies:
+        return [{"monster": attacked}]
+    for name in sorted(names - allies):
+        fought = re.search(rf"\b{_ATTACK} (?:l[ea]s? |l')?{re.escape(name)}\b", f"{told} {answers}", re.I)
+        monsters = facts.monsters_named(name) if fought or _AT_HIM.search(answers) or not said and _fights_back(name, npcs, facts) else []
+        if monsters:
+            return [{"monster": monsters[0]}]
+    return []
+
+
+def _fights_back(name: str, npcs: list[int], facts: Facts) -> bool:
+    """The game gives this NPC an answer that says to fight them, by name."""
+    said = re.compile(rf"{_ATTACK} (?:l[ea]s? |l')?{re.escape(name)}\b", re.I)
+    return any(said.match(facts.text(text)) for npc in npcs for text in facts.npc_replies(npc))
+
+
+def _attacked(answers: str, facts: Facts) -> int:
+    """"Attaquer le chafer millénaire": the monster the answer names, whole."""
+    for match in _TARGET.finditer(answers):
+        words = match.group(1).split()
+        for size in range(len(words), 0, -1):
+            found = facts.monsters_named(" ".join(words[:size]))
+            if found:
+                return found[0]
+    return 0
+
+
+def _asked(quests: list[int], facts: Facts, kinds: frozenset[int]) -> list[dict[str, Any]]:
+    return [{"monster": row["monster"], **({"quantity": row["quantity"]} if row["type"] == IN_ONE_FIGHT and row.get("quantity", 1) > 1 else {})}
+            for quest in quests for row in (facts.quests.get(quest) or {}).get("objectives", ())
+            if row.get("monster") and row["type"] in kinds]
+
+
+def _only_fight(steps, quests, left, facts) -> None:
+    """A quest with one fight to win and, in the whole guide, one fight: they are the same."""
+    count: dict[int, int] = defaultdict(int)
+    named: dict[int, set[int]] = defaultdict(set)
+    for step, ids in zip(steps, quests, strict=True):
+        fights = sum(1 for _ in _fights(step))
+        beaten = {fact["monster"] for action in step["actions"] for unit in action.get("units", ())
+                  for fact in unit.get("path", ()) if "monster" in fact}
+        for quest in ids:
+            count[quest] += fights
+            named[quest] |= beaten
+    for fact, npcs, ids in left:
+        asked = [row for quest in ids if count[quest] == 1 for row in _asked([quest], facts, BEATEN)]
+        kinds = [row["type"] for quest in ids for row in (facts.quests.get(quest) or {}).get("objectives", ()) if row.get("monster")]
+        if len(asked) == 1 and kinds == [IN_ONE_FIGHT] and asked[0]["monster"] not in {*named[ids[0]], *fact.get("allies", ())}:
+            fact["foes"] = asked
+
+
+def _once(fact: dict[str, Any], facts: Facts) -> None:
+    """Two forms of one monster have one name: it is written once."""
+    seen: set[str] = set()
+    kept = []
+    for row in fact.get("foes", ()):
+        name = facts.name("monsters", row["monster"]) if set(row) == {"monster"} else ""
+        if name and name in seen:
+            continue
+        seen.add(name)
+        kept.append(row)
+    if kept:
+        fact["foes"] = kept

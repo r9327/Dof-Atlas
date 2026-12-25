@@ -29,7 +29,8 @@ _MAX_GUIDES = 95
 _CATALOG_CATEGORIES = {
     "dofus": "Dofus", "alignements": "Alignements",
     "iles": "Îles", "dimensions": "Dimensions",
-    "evenements": "Événements",
+    "evenements": "Événements", "regions": "Zones et régions",
+    "eliocalypse": "Éliocalypse", "aventures": "Autres aventures",
 }
 
 

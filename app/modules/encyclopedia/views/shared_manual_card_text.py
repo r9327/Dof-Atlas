@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from app.core.item_artwork import item_icon_path
 from app.core.map_coordinates import BRACKETED_POSITION_RE, normalize_coordinate_pair
+from app.modules.encyclopedia.services.guide_atlas_worlds import AWAY
 from app.modules.encyclopedia.views.guide_ultime_manual_view import (
     GuideUltimeManualCard,
 )
@@ -262,6 +263,9 @@ class SourceTextCard(GuideUltimeManualCard):
                         text, "position", f"travel-copy:{target}", PALETTE,
                     ))
                     continue
+            if role == AWAY:  # another world, or an unsure one: shown, never offered for /travel
+                result.append(f"<b>{html.escape(text)}</b>")
+                continue
             highlight = GUIDE_SOURCE_HIGHLIGHT_COLOR_ROLES.get(role)
             if role == "warning":
                 highlight = "DANGER_TEXT"

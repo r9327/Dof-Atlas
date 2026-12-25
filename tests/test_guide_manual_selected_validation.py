@@ -71,7 +71,7 @@ class _SavedGuideService(_FakeManualUiService):
 class _ThreeParticipants(_FakeParticipantService):
     def available_characters(self):
         return super().available_characters() + (
-            SimpleNamespace(key="character:3", label="Gamma", connected=False),
+            SimpleNamespace(key="character:3", label="Gamma", connected=True),
         )
 
 

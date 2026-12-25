@@ -187,7 +187,7 @@ class _FakeParticipantService:
     def available_characters(self):
         return (
             SimpleNamespace(key="character:1", label="Alpha", connected=True),
-            SimpleNamespace(key="character:2", label="Beta", connected=False),
+            SimpleNamespace(key="character:2", label="Beta", connected=True),
         )
 
     def selected_keys(self):

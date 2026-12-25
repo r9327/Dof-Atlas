@@ -156,7 +156,7 @@ class GuidePreparationQtFocusedTests(unittest.TestCase):
         class SixParticipants(_ThreeParticipants):
             def available_characters(self):
                 return tuple(SimpleNamespace(
-                    key=f"character:{index}", label=f"Perso {index}", connected=False
+                    key=f"character:{index}", label=f"Perso {index}", connected=True
                 ) for index in range(1, 7))
 
         self.participants = SixParticipants()

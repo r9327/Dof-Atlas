@@ -4,10 +4,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QVBoxLayout,
@@ -20,15 +21,25 @@ from app.modules.encyclopedia.views.guide_ultime_manual_view import (
 )
 from app.ui.components import (
     clear_unity_widget_layout,
+    AtlasButton,
     AtlasGuideParticipantPortrait,
     atlas_guide_symbol_icon as _guide_symbol_icon,
 )
+from app.ui.guide_fields import AtlasGuideNote
 from app.ui.theme import PALETTE
 
 
 
+SHORT_NAME = 4
+CONNECTION_CHECK_MS = 1000  # reads file dates only; nothing is loaded while they do not change
+
+
 class ParticipantsView(GuideUltimeManualView):
-    """Selected characters and their validation of the current sheet."""
+    """Selected characters and their validation of the current sheet.
+
+    Only the characters the Organizer sees connected take part. A selected one
+    that disconnects keeps its saved selection and progress, and is left alone.
+    """
 
     # Set by the concrete reader when it builds its widgets.
     participants_button: Any
@@ -36,9 +47,61 @@ class ParticipantsView(GuideUltimeManualView):
     validation_host: Any
     _participant_buttons: Any
     _preparation_quantity_drafts: Any
+    step_pages: Any = None  # set for a guide read several steps at a time
     if TYPE_CHECKING:
         def _sync_compact_action_labels(self) -> None: ...
         def _render_window(self, *, reset_scroll: bool = False) -> None: ...
+
+    _show_all_characters = False
+    _connection_notice: QFrame | None = None
+    _header_content_layout: Any
+    _connection_timer: QTimer | None = None
+
+    def selected_participant_keys(self) -> tuple[str, ...]:
+        """The chosen characters that are connected, or ticked by hand among all of them."""
+        connected = {row.key for row in self.participant_service.available_characters() if row.connected}
+        by_hand = self._offline_keys if self._show_all_characters else set()
+        return tuple(key for key in super().selected_participant_keys() if key in connected or key in by_hand)
+
+    @property
+    def _offline_keys(self) -> set[str]:
+        """Offline characters picked while all of them are shown; never remembered."""
+        return self.__dict__.setdefault("_offline_picks", set())
+
+    def _show_all_toggled(self, shown: bool) -> None:
+        self._show_all_characters = shown
+        self._offline_keys.clear()
+        self._participants_changed()
+        if shown:
+            self.participants_button.setChecked(True)
+
+    def _participants_changed(self) -> None:
+        """New team, same step: totals, ticks and portraits follow without reopening the guide."""
+        self._preparation_loaded = False
+        self._preparation_needs = ()
+        self._preparation_preview = ()
+        self._preparation_quantity_drafts.clear()
+        self._refresh_participants_panel()
+        if self.service.available:
+            self._refresh_header()
+            self._render_window()
+
+    def _watch_connections(self, watching: bool) -> None:
+        """While the guide is on screen, follow the characters that connect and leave."""
+        if self._connection_timer is None:
+            self._connection_timer = QTimer(self)
+            self._connection_timer.setInterval(CONNECTION_CHECK_MS)
+            self._connection_timer.timeout.connect(self._check_connections)
+        if watching:
+            self._check_connections()
+            self._connection_timer.start()
+        else:
+            self._connection_timer.stop()
+
+    def _check_connections(self) -> None:
+        characters = tuple(self.participant_service.available_characters())
+        if self._participant_roster_signature(characters) != getattr(self, "_last_participant_roster_signature", None):
+            self._participants_changed()
 
     def _participant_source_signature(self) -> tuple[object, ...]:
         from app.services.quest_character_cache import quest_character_source_signature
@@ -60,7 +123,7 @@ class ParticipantsView(GuideUltimeManualView):
     @staticmethod
     def _participant_roster_signature(characters) -> tuple:
         return tuple(
-            (character.key, character.label, getattr(character, "class_key", ""))
+            (character.key, character.label, getattr(character, "class_key", ""), bool(character.connected))
             for character in characters
         )
 
@@ -75,15 +138,16 @@ class ParticipantsView(GuideUltimeManualView):
             self._refresh_participant_progress(characters=characters)
 
     def _refresh_participants_panel(self, *, characters=None, source=None) -> None:
-        characters = (tuple(self.participant_service.available_characters())
-                      if characters is None else characters)
+        everyone = tuple(self.participant_service.available_characters()) if characters is None else characters
+        characters = everyone if self._show_all_characters else tuple(row for row in everyone if row.connected)
         self._last_participant_source_signature = (
             self._participant_source_signature() if source is None else source
         )
-        self._last_participant_roster_signature = self._participant_roster_signature(characters)
+        self._last_participant_roster_signature = self._participant_roster_signature(everyone)
         clear_unity_widget_layout(self.participants_layout, detach_widgets=False, hide_widgets=True)
         self._participant_buttons.clear()
         selected = set(self.selected_participant_keys())
+        classes = [getattr(character, "class_key", "") for character in characters]
         for character in characters:
             progress = self._participant_progress(character.key)
             button = AtlasGuideParticipantPortrait(
@@ -109,12 +173,36 @@ class ParticipantsView(GuideUltimeManualView):
             )
             self._participant_buttons[character.key] = button
             self.participants_layout.addWidget(button)
-        if not characters:
-            empty = QLabel("Aucun personnage vérifié")
-            empty.setObjectName("GuideParticipantsEmpty")
-            self.participants_layout.addWidget(empty)
+            if classes.count(getattr(character, "class_key", "")) > 1:
+                # Two portraits of the same class look alike: the start of the name tells them apart.
+                short = AtlasGuideNote(character.label[:SHORT_NAME])
+                short.setToolTip(character.label)
+                self.participants_layout.addWidget(short)
+        self._refresh_connection_notice(everyone)
         self.participants_layout.addStretch(1)
         self._sync_compact_action_labels()
+
+    def _refresh_connection_notice(self, everyone: tuple[Any, ...]) -> None:
+        """Say when nobody is connected, with the quiet way to every character."""
+        connected = any(character.connected for character in everyone)
+        if self._connection_notice is None:
+            if connected:
+                return
+            self._connection_notice = QFrame(self)
+            row = QHBoxLayout(self._connection_notice)
+            row.setContentsMargins(0, 0, 0, 0)
+            self.connection_label = AtlasGuideNote("")
+            self.show_all_button = AtlasButton("", size="compact")
+            self.show_all_button.clicked.connect(
+                lambda _checked=False: self._show_all_toggled(not self._show_all_characters))
+            row.addWidget(self.connection_label, 1)
+            row.addWidget(self.show_all_button)
+            self._header_content_layout.insertWidget(1, self._connection_notice)
+        self.connection_label.setText("" if connected else "Aucun personnage connecté")
+        self.show_all_button.setText(
+            "Seulement les connectés" if self._show_all_characters else "Voir tous mes personnages")
+        self.show_all_button.setVisible(bool(everyone))
+        self._connection_notice.setVisible(not connected or self._show_all_characters)
 
     @staticmethod
     def _participant_tooltip(character, class_label: str, progress: int | None) -> str:
@@ -208,7 +296,11 @@ class ParticipantsView(GuideUltimeManualView):
         )
 
     def _participant_toggled(self, character_key: str, checked: bool) -> None:
-        selected = list(self.selected_participant_keys())
+        # The saved choice also holds characters that are not connected now.
+        selected = list(self.participant_service.selected_keys())
+        self._offline_keys.discard(character_key)
+        if checked:
+            self._offline_keys.add(character_key)
         if checked and character_key not in selected:
             selected.append(character_key)
         elif not checked:
@@ -262,7 +354,8 @@ class ParticipantsView(GuideUltimeManualView):
             self._render_window()
             return
         self.active_index = actual_index
-        moved = self.view_index == previous and actual_index != previous
+        shown = self.step_pages.current() if self.step_pages is not None else (self.view_index,)
+        moved = previous in shown and actual_index not in shown
         if moved:
             self.view_index = actual_index
         self._refresh_header()
@@ -331,47 +424,55 @@ class ParticipantsView(GuideUltimeManualView):
         self, card: dict[str, Any], index: int, checked: bool,
         *, expected_keys: tuple[str, ...] | None = None,
     ) -> None:
-        service = self.service
         # Ignore deferred signals from an old card after navigation.
-        if index != self.view_index or index >= len(self.service.cards) or self.service.cards[index] is not card:
+        if not self._sheet_is_shown(card, index):
             return
+        if self._write_sheet(card, index, checked, expected_keys=expected_keys) is None:
+            self._render_window()
+        else:
+            self._follow_active_after_progress_change()
+
+    def _sheet_is_shown(self, card: dict[str, Any], index: int) -> bool:
+        shown = self.step_pages.rendered if self.step_pages is not None else (self.view_index,)
+        return index in shown and index < len(self.service.cards) and self.service.cards[index] is card
+
+    def _write_sheet(
+        self, card: dict[str, Any], index: int, checked: bool, *,
+        expected_keys: tuple[str, ...] | None = None, only: tuple[str, ...] | None = None,
+    ) -> tuple[str, ...] | None:
+        """Tick or untick one sheet; the characters changed, or None when nothing was written."""
+        service = self.service
         source_authorized = getattr(self.service, "can_write_progress", None)
         if callable(source_authorized) and (
             source_authorized() is not True or self.service is not service
-            or index != self.view_index or index >= len(self.service.cards)
-            or self.service.cards[index] is not card
+            or not self._sheet_is_shown(card, index)
         ):
-            self._render_window()
-            return
+            return None
         self.service.reload_progress()
         take_snapshot = getattr(service, "source_stage_write_snapshot", None)
         snapshot = take_snapshot(service.page_key(card, index)) if callable(take_snapshot) else None
         statuses = self._validation_status(card, index)
         if expected_keys is not None and tuple(row[0] for row in statuses) != expected_keys:
-            self._render_window()
-            return
+            return None
         all_done = bool(statuses) and all(auto or manual for _, auto, manual, _ in statuses)
         blocked = any(blocked and not (auto or manual) for _, auto, manual, blocked in statuses)
         if not statuses:
             # A visible "Valider" must never silently write to the browsing
             # character. Open the explicit portrait selector on first click.
             self.participants_button.setChecked(True)
-            self._render_window()
-            return
-        if blocked or checked == all_done:
-            self._render_window()
-            return
+            return None
+        if blocked or (only is None and checked == all_done):
+            return None
         # A mixed team click fills only incomplete manual states; undo removes
         # only manually checked states without erasing quest/success evidence.
         targets = (
             tuple(key for key, auto, manual, _ in statuses if not auto and not manual)
-            if checked else tuple(key for key, _, manual, _ in statuses if manual)
+            if checked else tuple(key for key, _, manual, _ in statuses if manual and (only is None or key in only))
         )
         batcher = getattr(getattr(self.service, "guide_progress", None), "set_manual_steps_for_characters", None)
         page_key = getattr(self.service, "page_key", None)
         if not targets or not callable(batcher) or not callable(page_key):
-            self._render_window()
-            return
+            return None
         from app.modules.encyclopedia.services.guide_ultime_generated_service import GUIDE_ULTIME_PROGRESS_ID
         progress_id = str(getattr(self.service, "progress_id", None) or GUIDE_ULTIME_PROGRESS_ID)
         # The source gate evaluator can call external code. Recheck approval
@@ -380,19 +481,16 @@ class ParticipantsView(GuideUltimeManualView):
             source_authorized() is not True
             or self.service is not service
             or self._progress_participant_keys() != tuple(row[0] for row in statuses)
-            or index != self.view_index or index >= len(self.service.cards)
-            or self.service.cards[index] is not card
+            or not self._sheet_is_shown(card, index)
         ):
-            self._render_window()
-            return
+            return None
         # Every team status must still refer to the prerequisites it was read from.
         if card.get("manual_review_only") is True or (
             snapshot is not None and not service.source_stage_write_snapshot_current(
                 page_key(card, index), snapshot, require_gates=checked,
             )
         ):
-            self._render_window()
-            return
+            return None
         try:
             batcher(
                 targets, progress_id, page_key(card, index), checked,
@@ -402,8 +500,8 @@ class ParticipantsView(GuideUltimeManualView):
             # Another instance updated the same page after we read its state.
             # The compare-and-swap service rejects the entire stale batch.
             self.validation_host.setToolTip("Progression modifiée ailleurs ; l’état a été rechargé.")
-        finally:
-            self._follow_active_after_progress_change()
+            return ()
+        return targets
 
     def _add_manual_order_choice(self, card: dict[str, Any]) -> None:
         # Order selection is per character and can be irreversible. Unlike

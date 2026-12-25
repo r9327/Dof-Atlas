@@ -453,12 +453,9 @@ class PreparationView(SourceGuideView):
         )
         source_rows = None
         if imported and not prerequisites_tab:
-            from app.modules.encyclopedia.services.guide_source_preparation_rows import (
-                global_source_material_rows,
-            )
             # One ephemeral projection per visible material refresh. Reuse
             # it for the filter and rows, never cache it across source changes.
-            source_rows = global_source_material_rows(self.service.cards)
+            source_rows = self._source_material_rows()
         self._ensure_preparation_filters(source_rows=source_rows)
         self._clear_preparation_rows()
         if imported:
@@ -692,6 +689,9 @@ class PreparationView(SourceGuideView):
         return frame
 
     def _update_preparation_progress(self, *, ready_count: int | None = None) -> None:
+        if self.atlas_tools is not None:
+            self.atlas_tools.header.refresh_counts()
+            return
         if self._is_imported_source_guide():
             # A source declaration is not game evidence. Preserve this
             # count when expanding/reloading the drawer; no fake percentage.

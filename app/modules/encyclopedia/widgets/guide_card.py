@@ -161,6 +161,9 @@ class GuideListModel(QAbstractListModel):
                 ("", [guide for guide in guides if guide.category == "dofus"]),
                 ("ÎLES", [guide for guide in guides if guide.category == "iles"]),
                 ("DIMENSIONS", [guide for guide in guides if guide.category == "dimensions"]),
+                ("ÉLIOCALYPSE", [guide for guide in guides if guide.category == "eliocalypse"]),
+                ("ZONES ET RÉGIONS", [guide for guide in guides if guide.category == "regions"]),
+                ("AUTRES AVENTURES", [guide for guide in guides if guide.category == "aventures"]),
                 ("ÉVÉNEMENTS", [guide for guide in guides if guide.category == "evenements"]),
             )
         elif column == "catalog":
@@ -273,7 +276,7 @@ class GuideListModel(QAbstractListModel):
 
     @staticmethod
     def _progress_word(guide: Guide, total: int) -> str:
-        return guide_progress_noun(guide, total, empty_counts_as_quests=True)
+        return guide_progress_noun(guide, total, empty_counts_as_quests=not guide.source_step_ids)
 
 
 class GuideCardDelegate(QStyledItemDelegate):

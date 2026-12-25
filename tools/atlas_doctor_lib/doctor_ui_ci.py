@@ -28,6 +28,10 @@ ALL_GUIDES = DEFAULT_SCENARIOS
 UI_CONSUMERS = {
     "app/modules/encyclopedia/views/shared_manual_guide_view.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/shared_manual_card.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_atlas_edit.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_atlas_header.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_atlas_pages.py": ALL_GUIDES,
+    "app/modules/encyclopedia/views/shared_manual_atlas_view.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/shared_manual_card_combat.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/shared_manual_card_text.py": ALL_GUIDES,
     "app/modules/encyclopedia/views/shared_manual_objectives.py": ALL_GUIDES,
