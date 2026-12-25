@@ -43,6 +43,7 @@ from app.services.profile_settings_service import ProfileSettingsService
 from tests.test_guide_ultime_manual_ui_navigation import _FakeParticipantService
 
 DOMAKURO, BAMBOO_STEP = 2212, 38  # "Sous le bois de sa colère", then "Au nom de l'Art" in the next step
+EMERALD, STARTS_A_QUEST = 2211, 5  # "commencer la quête Retourner voir le Dark Vlad", the one of the top bar
 LONG_GUIDE, LONG_STEP = 2239, 56  # 28 lines: taller than a low window whatever the size of the letters
 ARROW = re.compile(r'<a href="atlas-entity:(\w+):(\d+)"')
 
@@ -177,12 +178,17 @@ class GuideClickTests(unittest.TestCase):
         above = view.service.atlas_guide["steps"][BAMBOO_STEP]["quests"]
         self.assertEqual(ARROW.findall(view.atlas_tools.quest.text()), [("quest", str(number)) for number in above])
         sheets = "".join(label.text() for sheet in view.step_pages.sheets.values() for label in sheet.findChildren(QLabel))
-        self.assertIn("Sous le bois de sa colère", sheets)
+        self.assertNotIn("Sous le bois de sa colère", sheets)  # it ends here: the top bar says it
         self.assertFalse({int(number) for _, number in ARROW.findall(sheets)} & set(above))
         self.assertIn("Au nom de l'Art", re.sub("&#x27;", "'", sheets))
         self.assertEqual(sheets.count("↗"), 1)
         view.atlas_tools.quest.linkActivated.emit(f"atlas-entity:quest:{above[0]}")
         self.assertEqual(view.navigate_entity.call_args.args, ("quest", above[0]))
+        view = self.open(EMERALD, STARTS_A_QUEST)
+        above = view.service.atlas_guide["steps"][STARTS_A_QUEST]["quests"]
+        sheet = "".join(label.text() for label in view.step_pages.sheets[STARTS_A_QUEST].findChildren(QLabel))
+        self.assertIn("Retourner voir le Dark Vlad", sheet)
+        self.assertFalse({int(number) for _, number in ARROW.findall(sheet)} & set(above))
 
     def test_no_button_is_added_to_the_lines(self) -> None:
         view = self.open(DOMAKURO, BAMBOO_STEP)

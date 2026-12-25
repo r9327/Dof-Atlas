@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from tests.atlas_guide_whole import all_whole
 from tools.guide_atlas import __main__ as cli
+from tests.atlas_guide_whole import all_whole
 from tools.guide_atlas import arrivals, catalog, conditions, disputes, exits, opponents, settled, shared, trust, witness
 from tools.guide_atlas.facts import GUIDES, load
 from tools.guide_atlas.rewrites import fingerprint
@@ -35,7 +37,7 @@ class GuideDataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.facts = load()
-        cls.guides = {number: _json(cli.OUTPUT / f"{number}.json") for number in catalog.GUIDES}
+        cls.guides = all_whole()
         cls.resolved = {number: _json(GUIDES / f"ganymede_resolved/{number}.json") for number in catalog.GUIDES}
 
     def _lines(self, guide: int, step: int) -> dict[str, str]:

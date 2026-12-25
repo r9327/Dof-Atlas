@@ -7,7 +7,7 @@ from typing import Any
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QWidget
 
-from app.modules.encyclopedia.services.guide_atlas_route import ADVICE, INFO, PHOTO, source_runs
+from app.modules.encyclopedia.services.guide_atlas_route import ADVICE, FIRST, INFO, PHOTO, source_runs
 from app.modules.encyclopedia.services.guide_next_position import NEXT_POSITIONS
 from app.modules.encyclopedia.views.shared_manual_atlas_edit import LineEditor, StepInPlace, TipEditor
 from app.modules.encyclopedia.views.shared_manual_atlas_header import AtlasGuideHeader
@@ -105,18 +105,25 @@ class AtlasGuideTools:
             button.setVisible(self._editing)
 
     def open_next(self, kind: str) -> None:
-        """The next line of that list after the open one, else from the steps shown on; then round again."""
+        """The next line of that list after the open one, else from the steps shown on; then round again.
+
+        The photos a line cannot do without come before the others, wherever one stands.
+        """
         keys = [(index, view.key) for index, view in self.service.lines_to_do(kind)]
         if not keys:
             return
-        start = self._place(self._opened) or (self.view.step_pages.current().start, -1)
-        self.open_line(*next((key for key in keys if (self._place(key) or start) > start), keys[0]))
+        first = self._place(keys[0], kind)
+        start = self._place(self._opened, kind) or (first[0] if first else 1, self.view.step_pages.current().start, -1)
+        self.open_line(*next((key for key in keys if (self._place(key, kind) or start) > start), keys[0]))
 
-    def _place(self, opened: tuple[int, str]) -> tuple[int, int] | None:
-        """Where a line stands in the guide: its step, then its rank in the step."""
+    def _place(self, opened: tuple[int, str], kind: str) -> tuple[int, int, int] | None:
+        """Where a line stands in that list: whether it can wait, its step, then its rank in the step."""
         index, key = opened
-        rows = [view.key for view in self.service.step_lines(index)] if key else []
-        return (index, rows.index(key)) if key in rows else None
+        rows = {view.key: (rank, view) for rank, view in enumerate(self.service.step_lines(index))} if key else {}
+        if key not in rows:
+            return None
+        rank, view = rows[key]
+        return int(kind != PHOTO or not view.line.get(FIRST)), index, rank
 
     # -- editing in place ---------------------------------------------------------
     def _edit_toggled(self, editing: bool) -> None:

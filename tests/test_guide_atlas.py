@@ -12,10 +12,11 @@ from unittest.mock import patch
 
 from app.modules.encyclopedia.services.guide_atlas_edits import GuideEdits
 from app.modules.encyclopedia.services.guide_atlas_library import AtlasGuideLibrary
+from tests.atlas_guide_whole import whole
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
 from tools.guide_atlas import arrivals, catalog, exits, fidelity, header, lines, opponents, ready, routes, settled, travel, worlds
-from tools.guide_atlas.build import _told, build_guide, dump
+from tools.guide_atlas.build import _told, build_guide, dump, shipped
 from tools.guide_atlas.check import _runs, blocking
 from tools.guide_atlas.facts import GUIDES, load
 from tools.guide_atlas.fidelity import expected, gaps, misread
@@ -41,10 +42,10 @@ class GuideAtlasTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.facts = load()
 
-    def test_no_shipped_guide_is_blocked(self) -> None:
+    def test_no_whole_guide_is_blocked(self) -> None:
         for number in catalog.GUIDES:
             with self.subTest(guide=number):
-                guide = _json(cli.OUTPUT / f"{number}.json")
+                guide = whole(number)
                 self.assertEqual(blocking(guide, _json(GUIDES / f"ganymede_extracted/{number}.json"), self.facts), [])
 
     def test_shipped_guides_and_index_are_what_the_generator_writes(self) -> None:
@@ -52,7 +53,7 @@ class GuideAtlasTests(unittest.TestCase):
         for number in (2212, 2263):
             guide = build_guide(_json(GUIDES / f"ganymede_extracted/{number}.json"),
                                 _json(GUIDES / f"ganymede_resolved/{number}.json"), listed[number], self.facts)
-            self.assertEqual(dump(guide), (cli.OUTPUT / f"{number}.json").read_text(encoding="utf-8"))
+            self.assertEqual(dump(shipped(guide, self.facts)), (cli.OUTPUT / f"{number}.json").read_text(encoding="utf-8"))
         self.assertEqual(cli.index(cli.OUTPUT), (cli.OUTPUT / "index.json").read_text(encoding="utf-8"))
         self.assertEqual({row["id"] for row in _json(cli.OUTPUT / "index.json")["guides"]},
                          {str(number) for number in catalog.GUIDES})
@@ -68,7 +69,7 @@ class GuideAtlasTests(unittest.TestCase):
 
     def test_a_moved_step_a_lost_box_a_wrong_name_and_a_foreign_link_block(self) -> None:
         source = _json(GUIDES / "ganymede_extracted/2212.json")
-        good = _json(cli.OUTPUT / "2212.json")
+        good = whole(2212)
 
         def problems(change) -> str:
             guide = copy.deepcopy(good)
@@ -137,7 +138,7 @@ class GuideAtlasTests(unittest.TestCase):
                              len({name for name in names if "Dragodinde" in name}), path.stem)
 
     def test_a_guide_is_resumed_from_the_step_the_source_says(self) -> None:
-        guide = _json(cli.OUTPUT / "2251.json")
+        guide = whole(2251)
         lines = ["".join(run[0] for run in line["t"]) for line in guide["steps"][57]["lines"]]
         self.assertIn("Facultatif, terminer le guide « Koalaks » à partir de l'étape 3", lines)
         for path in cli.OUTPUT.glob("[0-9]*.json"):
@@ -259,13 +260,13 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertTrue(said(_at(-7, -3), talk))  # a position of the source is lost
         self.assertTrue(said(_at(-8, -3), talk, _at(-9, -3)))  # a position nobody wrote
         source = _json(GUIDES / "ganymede_extracted/2211.json")
-        guide = _json(cli.OUTPUT / "2211.json")
+        guide = whole(2211)
         guide["steps"][5]["lines"].pop(2)  # "Sortir"
         self.assertIn("étape 6", " | ".join(blocking(guide, source, self.facts)))
 
     # -- every position once ---------------------------------------------------------
     def _shown(self, number: int, step: int) -> list[str]:
-        return ["".join(run[0] for run in line["t"]) for line in _json(cli.OUTPUT / f"{number}.json")["steps"][step - 1]["lines"]]
+        return ["".join(run[0] for run in line["t"]) for line in whole(number)["steps"][step - 1]["lines"]]
 
     def test_in_a_dimension_one_goes_out_first_and_the_position_ends_the_way(self) -> None:
         self.assertEqual(self._shown(2245, 29)[-2:], ["Sortir", "Aller 2 maps à gauche jusqu'à [2,2] · Srambad"])
@@ -278,7 +279,7 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual([step.get("start", False) for step in travel.simplify(steps, self.facts)], [True, False, True, False])
 
     def test_a_position_that_is_never_said_blocks(self) -> None:
-        guide, source = _json(cli.OUTPUT / "2211.json"), _json(GUIDES / "ganymede_extracted/2211.json")
+        guide, source = whole(2211), _json(GUIDES / "ganymede_extracted/2211.json")
         step = next(step for step in guide["steps"] if step["lines"][0]["id"] == arrivals.START)
         del step["lines"][0]
         self.assertIn("jamais dite", " | ".join(blocking(guide, source, self.facts)))
@@ -349,7 +350,7 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual((centre, notes, needs), (["exit"], [], ["Le guide « Dofus Émeraude » (facultatif)"]))
 
     def test_an_object_that_is_in_neither_place_blocks(self) -> None:
-        source, guide = _json(GUIDES / "ganymede_extracted/2211.json"), _json(cli.OUTPUT / "2211.json")
+        source, guide = _json(GUIDES / "ganymede_extracted/2211.json"), whole(2211)
         bring = guide["header"]["preparation"]
         row = next(row for row in bring["items"] if row["step"] == 5 and row["quantity"])
         row["quantity"] -= 1
@@ -396,10 +397,12 @@ class GuideAtlasTests(unittest.TestCase):
             self.assertEqual(row["counts"]["advice"], sum("conseil" in reasons for reasons in asked))
             self.assertEqual(row["counts"]["photos"], sum("capture" in reasons and "conseil" not in reasons for reasons in asked))
             self.assertEqual(row["counts"]["infos"], sum("info" in reasons for reasons in asked))
-            self.assertEqual(row["counts"]["infos"], 0, row["id"])  # every information was found, or says why it is not
+            unknown = sum(any(said in text(line) for said in (opponents.UNKNOWN, opponents.UNKNOWN_BOTH, opponents.UNKNOWN_MODE)) and "conseil" not in line.get("r", ())
+                          for step in whole(int(row["id"]))["steps"] for line in step["lines"])
+            self.assertEqual(row["counts"]["infos"], unknown, row["id"])  # only the fights nobody can name yet
 
     def test_a_star_or_a_fourth_reason_blocks(self) -> None:
-        guide, source = copy.deepcopy(_json(cli.OUTPUT / "2212.json")), _json(GUIDES / "ganymede_extracted" / "2212.json")
+        guide, source = copy.deepcopy(whole(2212)), _json(GUIDES / "ganymede_extracted" / "2212.json")
         self.assertEqual(blocking(guide, source, self.facts), [])
         line = guide["steps"][0]["lines"][0]
         line["t"], line["r"] = [*line["t"], [" *"]], ["lieu"]
@@ -471,7 +474,7 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertIsNone(foes([click, fight], 2, (11, 40, 900)))  # three monsters that share a word are not a band
 
     def test_the_two_fights_of_the_emerald_dofus_say_against_whom(self) -> None:
-        steps = _json(cli.OUTPUT / "2211.json")["steps"]
+        steps = whole(2211)["steps"]
         self.assertEqual(text(steps[30]["lines"][0]), "Parler à Nikono Klaste pour lancer le combat de groupe contre Profana Tryss et Nikono Klaste")
         self.assertEqual(text(steps[48]["lines"][0]), "Cliquer sur la statue (crâne) pour lancer le combat de groupe contre Malo Crâne, Jude Crâne et Brizh Crâne")
 
@@ -505,7 +508,7 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertEqual([[line["id"] for line in step["lines"]] for step in steps], [["a1", "a2", "a2-out"], ["at"]])
 
     def test_a_forgotten_exit_or_a_name_said_twice_blocks(self) -> None:
-        source, guide = _json(GUIDES / "ganymede_extracted/2211.json"), _json(cli.OUTPUT / "2211.json")
+        source, guide = _json(GUIDES / "ganymede_extracted/2211.json"), whole(2211)
         self.assertEqual(blocking(guide, source, self.facts), [])
         self.assertEqual(text(guide["steps"][12]["lines"][-1]), "Vous êtes ensuite téléporté")  # step 13: nobody walks out
         self.assertEqual([text(line) for line in guide["steps"][22]["lines"]][-2:], ["Sortir", "Aller en [-4,25]"])
@@ -517,12 +520,12 @@ class GuideAtlasTests(unittest.TestCase):
         self.assertIn("nom répété entre parenthèses", found)
 
     def test_the_fight_line_says_against_whom_and_how_many(self) -> None:
-        line = next(line for line in _json(cli.OUTPUT / "2268.json")["steps"][12]["lines"] if "pour lancer le combat" in str(line["t"]))
+        line = next(line for line in whole(2268)["steps"][12]["lines"] if "pour lancer le combat" in str(line["t"]))
         self.assertEqual("".join(run[0] for run in line["t"]),
                          "Parler à Gobelin de l'Aurore Pourpre pour lancer le combat en solo : 4 × Gobelin de l'Aurore Pourpre")
 
     def test_a_forgotten_opponent_blocks(self) -> None:
-        source, guide = _json(GUIDES / "ganymede_extracted/2268.json"), _json(cli.OUTPUT / "2268.json")
+        source, guide = _json(GUIDES / "ganymede_extracted/2268.json"), whole(2268)
         line = next(line for line in guide["steps"][12]["lines"] if "pour lancer le combat" in str(line["t"]))
         line["t"] = [*line["t"][:2], [" pour lancer le combat en solo"]]
         self.assertIn("5764", " ".join(blocking(guide, source, self.facts)))
@@ -561,7 +564,7 @@ class GuideAtlasTests(unittest.TestCase):
 
     def test_a_line_keeps_its_id_as_long_as_its_action_does_not_change(self) -> None:
         for number in catalog.GUIDES:
-            guide, source = _json(cli.OUTPUT / f"{number}.json"), _json(GUIDES / f"ganymede_extracted/{number}.json")
+            guide, source = whole(number), _json(GUIDES / f"ganymede_extracted/{number}.json")
             for step, read in zip(guide["steps"], source["steps"], strict=True):
                 ids = [line["id"] for line in step["lines"]]
                 actions = {f"a{action['n']}" for action in read["actions"]} | {"a0", arrivals.START}

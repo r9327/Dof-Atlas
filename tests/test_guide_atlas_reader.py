@@ -629,13 +629,13 @@ class AtlasGuideReaderTests(unittest.TestCase):
             line = layout.itemAt(place).widget()
             middle = tick.mapTo(view.content, tick.rect().center()).y()
             self.assertLessEqual(abs(line.mapTo(view.content, line.rect().center()).y() - middle), 4)
-        view = self.start().open(2212)
+        view = self.start().open(2230)
         view.window().show()
         self.addCleanup(view.window().hide)
         pages = view.step_pages
-        view._show_index(8)  # a list of objects: its own boxes share a second column
+        view._show_index(9)  # a list of objects: its own boxes share a second column
         QTest.qWait(20)
-        boxes = [box for box in pages.sheets[8].findChildren(QCheckBox, "GuideManualSourceChecklist")]
+        boxes = [box for box in pages.sheets[9].findChildren(QCheckBox, "GuideManualSourceChecklist")]
         self.assertGreater(len(boxes), 5)
         self.assertEqual(len({box.mapTo(view.content, box.rect().topLeft()).x() for box in boxes}), 1)
 

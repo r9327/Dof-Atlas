@@ -7,6 +7,7 @@ import json
 import re
 import unittest
 
+from tests.atlas_guide_whole import all_whole
 from tools.ganymede_guides import hand
 from tools.guide_atlas import __main__ as cli
 from tools.guide_atlas import arrivals, arriving, catalog, header, layout, needs, rewrites
@@ -32,7 +33,7 @@ def _read(*rows: dict, by_hand: bool = False) -> list[str]:
 class GuideReadingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.guides = {number: _json(cli.OUTPUT / f"{number}.json") for number in catalog.GUIDES}
+        cls.guides = all_whole()
 
     def test_a_place_alone_is_no_order(self) -> None:
         for said in (("L'Avant-poste des Voyageurs", "Parler à Rita Foulmétal"), ("Dans l'Avant-poste des Voyageurs", "Sortir")):
@@ -284,10 +285,11 @@ class GuideReadingTests(unittest.TestCase):
         needs.levels(steps, {"advised": 60, "told": []})
         self.assertEqual(len(steps[0]["lines"]), 1)
 
-    def test_every_object_to_bring_has_a_quantity_except_the_six_bars_nobody_counts(self) -> None:
+    def test_every_object_to_bring_has_a_quantity(self) -> None:
         unknown = [(number, row["id"]) for number, guide in self.guides.items() for row in guide["header"]["preparation"]["items"] if not row["quantity"]]
-        self.assertEqual({number for number, _ in unknown}, {2230})
-        self.assertEqual(len(unknown), 6)
+        self.assertEqual(unknown, [])
+        bars = {row["id"]: row["quantity"] for row in self.guides[2230]["header"]["preparation"]["items"] if row["id"] in header.AT_LEAST}
+        self.assertEqual(bars, header.AT_LEAST)  # the quest asks for 8 jokes of each of the 6 flavours
 
     def test_an_object_worn_or_earned_is_asked_once(self) -> None:
         self.assertEqual(header.WORN, 23)

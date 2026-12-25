@@ -14,10 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from tools.ganymede_guides import source
-from tools.guide_atlas import catalog, conditions, disputes, shared, trust
-from tools.guide_atlas.build import FORMAT, build_guide, dump
+from tools.guide_atlas import brief_check, catalog, conditions, disputes, shared, trust
+from tools.guide_atlas.build import FORMAT, build_guide, dump, shipped
 from tools.guide_atlas.check import blocking
 from tools.guide_atlas.fidelity import misread, unlinked
+from tools.guide_atlas.reading import unreadable
 from tools.guide_atlas.facts import GUIDES, FactsError, load
 
 TOOL_SPEC = {
@@ -55,14 +56,15 @@ def run(selected: list[int], output: Path, write: bool) -> tuple[int, dict[str, 
     for number in selected or sorted(catalog.GUIDES):
         extracted = _json(GUIDES / f"ganymede_extracted/{number}.json")
         resolved = _json(GUIDES / f"ganymede_resolved/{number}.json")
-        guide = build_guide(extracted, resolved, listed[number], facts)
-        problems = blocking(guide, extracted, facts) + disputes.problems(resolved) + conditions.problems(guide, resolved["steps"], facts) + _against_source(number, guide, extracted, report)
+        whole = build_guide(extracted, resolved, listed[number], facts)
+        guide = shipped(whole, facts)
+        problems = blocking(whole, extracted, facts) + brief_check.lost(whole, guide, facts) + unreadable(guide) + disputes.problems(resolved) + conditions.problems(whole, resolved["steps"], facts) + _against_source(number, whole, extracted, report)
         if problems:
             report["blocking"][guide["id"]] = problems
-        doubts[guide["id"]] = trust.doubts(guide, resolved, facts)
-        totals += trust.totals(guide)
+        doubts[guide["id"]] = trust.doubts(whole, resolved, facts)
+        totals += trust.totals(whole)
         disagreements |= disputes.known(resolved)
-        common.add(guide)
+        common.add(whole)
         report["guides"] += 1
         report["steps"] += guide["counts"]["steps"]
         for kind in ("photos", "advice", "infos"):

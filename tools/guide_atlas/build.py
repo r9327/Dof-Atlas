@@ -10,7 +10,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from tools.guide_atlas import arrivals, catalog, conditions, disputes, exits, header, layout, needs, opponents, ready, rewrites, settled, tips, travel, worlds
+from tools.guide_atlas import announce, arrivals, brief, catalog, conditions, disputes, exits, header, layout, needs, opponents, ready, rewrites, settled, tips, travel, worlds
 from tools.guide_atlas.facts import Facts
 from tools.guide_atlas.french import Run, position
 from tools.guide_atlas.lines import UNREAD, Line, Writer, tidy
@@ -54,6 +54,19 @@ def build_guide(extracted: dict[str, Any], resolved: dict[str, Any], row: Mappin
         "quests": {str(quest): facts.name("quests", quest) for quest in sorted({quest for step in steps for quest in step["quests"]})},
         "steps": steps,
     }
+    return _signed(guide)
+
+
+def shipped(whole: dict[str, Any], facts: Facts) -> dict[str, Any]:
+    """The guide the player reads: the whole one, checked against its source, said with the fewest words."""
+    guide = brief.shorten(whole, facts)
+    announce.add(guide)
+    guide["counts"] = _counts(guide["steps"])
+    del guide["fingerprint"]
+    return _signed(guide)
+
+
+def _signed(guide: dict[str, Any]) -> dict[str, Any]:
     body = json.dumps(guide, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return {**guide, "fingerprint": hashlib.sha256(body).hexdigest()}
 

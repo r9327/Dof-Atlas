@@ -16,6 +16,7 @@ from app.modules.encyclopedia.services.guide_shared_route_contract import projec
 
 ACTION = "etape"
 OWN_TIP = "astuce"
+FIRST = "first"  # mark of a line nobody can follow without its photo
 START = "at"  # ID of the line that says where the step begins: before any tip
 NOTHING_TO_READ = "Passer à l'étape suivante."
 PHOTO, ADVICE, INFO = "capture", "conseil", "info"
@@ -159,5 +160,5 @@ def _rows(views: list[LineView]) -> list[str]:
     return [key for view in views for key in (view.key, *([""] if view.edit.get("capture") else []))]
 
 
-__all__ = ["ACTION", "ADVICE", "INFO", "LineView", "OWN_TIP", "PHOTO", "TO_DO", "guide_route", "shown_rows", "source_runs",
+__all__ = ["ACTION", "ADVICE", "FIRST", "INFO", "LineView", "OWN_TIP", "PHOTO", "TO_DO", "guide_route", "shown_rows", "source_runs",
            "step_card_source", "step_views"]

@@ -18,6 +18,7 @@ from tools.guide_base.criteria import mandatory, referenced
 
 # Named without a number in the source, and read there: one is enough, or the guide itself gives them.
 ONE = frozenset({9718, 9688, 23324, 9687, 15910, 9973, 17442, 17443, 17444, 28342, 29100})
+AT_LEAST = dict.fromkeys(range(13521, 13527), 8)  # quest "Du rire en barre": 8 different jokes of each flavour, one in each bar
 FOUND_THERE = frozenset({10417, *range(23875, 23882), 23891, 23892, 23893})
 NEXT = 1  # quests of one story follow each other in the game
 GIVEN = frozenset({"prepare", "deliver", "objective", "collect", "obtain", "craft"})
@@ -191,8 +192,8 @@ def _items(steps: list[tuple[dict, dict]], facts: Facts) -> list[dict[str, Any]]
                 made.add(item)
             if ref.get("quantity"):
                 asked[item, quest] = max(asked[item, quest], int(ref["quantity"]))
-            elif item in ONE or facts.item_type(item) == WORN:
-                asked[item, quest] = max(asked[item, quest], 1)
+            elif item in ONE or item in AT_LEAST or facts.item_type(item) == WORN:
+                asked[item, quest] = max(asked[item, quest], AT_LEAST.get(item, 1))
             else:
                 unknown.add(item)
     for quest, start in quests_of(steps).items():
